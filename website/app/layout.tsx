@@ -10,7 +10,7 @@ import { ReleaseProvider } from "@/components/release-context";
 import { getReleaseInfo } from "@/lib/release-info";
 import {
   APP_STORE_URL,
-  RELEASES_URL,
+  DOWNLOAD_PATH,
   REPO_URL,
   SITE_URL,
   TELEGRAM_URL,
@@ -25,8 +25,8 @@ import {
   OPERATING_SYSTEMS,
 } from "@/lib/app-facts";
 import { APP_ID, WEBSITE_ID, jsonLdString } from "@/lib/structured-data";
-import { consentDefaultsScript, tagsRunScript } from "@/lib/consent";
 import { fetchLatestVersion } from "@/lib/github-stats";
+import { googleTagsScript } from "@/lib/google-tags";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -130,10 +130,10 @@ const buildStructuredData = (softwareVersion: string | null) => ({
       operatingSystem: OPERATING_SYSTEMS,
       featureList: FEATURE_LIST,
       url: SITE_URL,
-      image: `${SITE_URL}/screenrecording/start-project-poster.jpg`,
-      screenshot: `${SITE_URL}/screenrecording/agent-parallel-tabs-poster.jpg`,
+      image: `${SITE_URL}/screenshots/lpm-services.jpg`,
+      screenshot: `${SITE_URL}/screenshots/lpm-agents.jpg`,
       ...(softwareVersion ? { softwareVersion } : {}),
-      downloadUrl: RELEASES_URL,
+      downloadUrl: `${SITE_URL}${DOWNLOAD_PATH}`,
       softwareHelp: REPO_URL,
       author: { "@id": PUBLISHER_ID },
       publisher: { "@id": PUBLISHER_ID },
@@ -153,9 +153,6 @@ const buildStructuredData = (softwareVersion: string | null) => ({
     },
   ],
 });
-
-const GA_ID = "G-ZDCK654G10";
-const GOOGLE_ADS_ID = "AW-16987247563";
 
 export default async function RootLayout({
   children,
@@ -201,21 +198,7 @@ export default async function RootLayout({
         <DownloadInstallNote />
         <ConsentBanner />
         <Script id="ga-init" strategy="afterInteractive">
-          {`
-            if (${tagsRunScript}) {
-              window.dataLayer = window.dataLayer || [];
-              window.gtag = function gtag(){dataLayer.push(arguments);};
-              ${consentDefaultsScript}
-              gtag('js', new Date());
-              var page = { page_location: location.href.split('#')[0] };
-              gtag('config', '${GA_ID}', page);
-              gtag('config', '${GOOGLE_ADS_ID}', page);
-              var tag = document.createElement('script');
-              tag.async = true;
-              tag.src = 'https://www.googletagmanager.com/gtag/js?id=${GA_ID}';
-              document.head.appendChild(tag);
-            }
-          `}
+          {googleTagsScript}
         </Script>
       </body>
     </html>

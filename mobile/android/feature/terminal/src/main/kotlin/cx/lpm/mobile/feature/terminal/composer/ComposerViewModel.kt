@@ -477,8 +477,15 @@ class ComposerViewModel @AssistedInject constructor(
         deliver(answers.outgoing(subject.prompt), onSend)
 
     /** What a message does now; one with its own destination is never the question's. */
-    private fun askReply(onSend: ((String) -> Unit)?): AskReply =
-        if (onSend == null) askAnswer.reply() else AskReply.Prompt
+    private fun askReply(onSend: ((String) -> Unit)?): AskReply = when {
+        onSend != null -> AskReply.Prompt
+        openCodeAsks() -> AskReply.Wait
+        else -> askAnswer.reply()
+    }
+
+    /** What OpenCode asks isn't read, but Enter picks its highlighted answer too. */
+    private fun openCodeAsks(): Boolean =
+        terminalCli() == "opencode" && agentState() == AgentState.NeedsYou
 
     private fun lpmCommandsHere(): Boolean =
         lpmCommands.runHere(target.terminalTools, terminalCli())
@@ -547,7 +554,7 @@ class ComposerViewModel @AssistedInject constructor(
             return true
         }
         val agent = conversations?.state?.value?.openAgents?.get(target.termId)
-            ?.takeIf { inChat.value && it.working }
+            ?.takeIf { inChat.value && it.working && terminalCli() == "claude" }
         val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
         return terminals?.submit(target.termId, sent) == true
     }
@@ -559,10 +566,12 @@ class ComposerViewModel @AssistedInject constructor(
         return command.takeIf { chatCommands?.answersInChat(it, terminalCli()) == true }
     }
 
+    private fun agentState(): AgentState? = projects?.state?.value?.project(target.project)
+        ?.let { agentRow(it, target.termId, System.currentTimeMillis())?.state }
+
     /** The chat opens [command]; a rewind waits for a turn under way to end. */
     private fun askChat(command: ChatCommand, body: String): Boolean {
-        val state = projects?.state?.value?.project(target.project)
-            ?.let { agentRow(it, target.termId, System.currentTimeMillis())?.state }
+        val state = agentState()
         if (command == ChatCommand.Rewind &&
             (state == AgentState.Working || state == AgentState.NeedsYou)
         ) {

@@ -57,6 +57,7 @@ object PreferenceKeys {
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
     const val CODE_BLOCK_WRAP = "codeBlock.wrap"
     const val GIT_MERGE_METHOD = "gitMerge.method"
+    const val START_ANYWAY = "lpm.startAnyway"
     const val TIPS_CLOSED = "lpm.tips.closed"
     const val SIDEBAR_HIDDEN = "projects.sidebarHidden"
     const val ALL_MACHINES = "lpm.allMachines"

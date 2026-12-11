@@ -16,6 +16,7 @@ const PLUGIN: Plugin = Plugin {
     source: include_str!("omp_plugin.js"),
     path: &["extensions", "lpm-status.js"],
     remote_dir: "${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}",
+    follows_session: false,
 };
 
 fn install() {

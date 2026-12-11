@@ -112,7 +112,9 @@ data class Project(
  * A service, on the [port] this project runs it on. [configPort] is the port as the
  * config writes it, on a copy whose ports moved; [configCmd] the command as written.
  * A started service whose command ended is [exited]; [exitCode] is null when the
- * shell couldn't say.
+ * shell couldn't say. [restart] is whether it's set to start again when it crashes,
+ * null from a Mac that can't do that; [restarting] that the Mac is about to, and
+ * [gaveUpAfter] how many times it did before leaving the service crashed.
  */
 data class Service(
     val name: String,
@@ -120,7 +122,10 @@ data class Service(
     val exited: Boolean = false,
     val exitCode: Int? = null,
     val configPort: Int? = null,
-    val configCmd: String = ""
+    val configCmd: String = "",
+    val restart: Boolean? = null,
+    val restarting: ServiceRestarting? = null,
+    val gaveUpAfter: Int? = null
 ) {
     val id: String get() = name
 
@@ -131,7 +136,10 @@ data class Service(
             configPort = o.int("configPort"),
             configCmd = o.string("configCmd") ?: o.string("cmd").orEmpty(),
             exited = o.bool("exited") ?: false,
-            exitCode = o.int("exitCode")
+            exitCode = o.int("exitCode"),
+            restart = o.bool("restart"),
+            restarting = (o["restarting"] as? JsonObject)?.let(ServiceRestarting::parse),
+            gaveUpAfter = o.int("gaveUpAfter")
         )
     }
 }

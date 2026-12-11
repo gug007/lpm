@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -131,7 +130,11 @@ fun AgentAskCard(
     var expanded by remember(dialog.id) { mutableStateOf(emptySet<Int>()) }
     var noting by remember(dialog.id) { mutableStateOf(false) }
     var writing by remember(dialog.id) { mutableStateOf<Writing?>(null) }
-    Column(
+    val inset = if (inConversation) 12.dp else 10.dp
+    val spacing = if (inConversation) 10.dp else 8.dp
+    AskCardColumn(
+        spacing = spacing,
+        inset = inset,
         modifier = modifier
             .fillMaxWidth()
             .background(
@@ -143,8 +146,7 @@ fun AgentAskCard(
                 shape
             )
             .border(1.dp, colors.orange.copy(alpha = if (inConversation) 0.32f else 0.3f), shape)
-            .padding(if (inConversation) 12.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (inConversation) 10.dp else 8.dp)
+            .padding(inset)
     ) {
         header?.invoke()
         val enabled = !ask.busy && !ask.acting
@@ -181,25 +183,26 @@ fun AgentAskCard(
                 }
             }
         }
+        val details = if (clampDetails) dialog.details else dialog.details + dialog.more
         if (step != null) {
-            step()
-        } else {
-            (if (clampDetails) dialog.details else dialog.details + dialog.more).forEachIndexed {
-                    index,
-                    detail
-                ->
-                Text(
-                    text = detail,
-                    modifier = Modifier.pointerInput(dialog.id, index) {
-                        detectTapGestures {
-                            expanded = if (index in expanded) expanded - index else expanded + index
-                        }
-                    },
-                    style = typography.footnote.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.secondaryLabel,
-                    maxLines = if (!clampDetails || index in expanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+            AskCardSubject(spacing) { step() }
+        } else if (details.isNotEmpty()) {
+            AskCardSubject(spacing) {
+                details.forEachIndexed { index, detail ->
+                    Text(
+                        text = detail,
+                        modifier = Modifier.pointerInput(dialog.id, index) {
+                            detectTapGestures {
+                                expanded =
+                                    if (index in expanded) expanded - index else expanded + index
+                            }
+                        },
+                        style = typography.footnote.copy(fontFamily = FontFamily.Monospace),
+                        color = colors.secondaryLabel,
+                        maxLines = if (!clampDetails || index in expanded) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         val composing = ask.composing

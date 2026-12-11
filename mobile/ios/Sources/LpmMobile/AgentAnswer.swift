@@ -72,5 +72,35 @@ struct AgentAnswer: Equatable {
         option = intent.allow ? intent.option : nil
     }
 
+    /// An option pressed on the Agents widget.
+    init(_ answer: AgentWidgetAnswer) {
+        serverId = answer.macId
+        project = answer.project
+        projectLabel = answer.title
+        terminal = answer.title
+        terminalId = answer.terminalId
+        key = answer.key
+        ts = answer.ts
+        action = answer.action
+        text = nil
+        dialog = answer.action == .deny ? nil : answer.dialog
+        option = answer.action == .deny ? nil : answer.option
+    }
+
+    /// A reply to a finished turn, from Catch up.
+    init(to item: CatchUpItem, server: String, text: String) {
+        serverId = server
+        project = item.reply.project
+        projectLabel = item.reply.project
+        terminal = item.reply.row.title
+        terminalId = item.reply.terminal
+        key = item.reply.row.id
+        ts = item.ts
+        action = .reply
+        self.text = text
+        dialog = nil
+        option = nil
+    }
+
     var title: String { projectLabel.isEmpty ? project : projectLabel }
 }

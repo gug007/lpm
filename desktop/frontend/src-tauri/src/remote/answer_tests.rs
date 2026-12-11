@@ -183,3 +183,13 @@ fn reply_text_is_trimmed_and_bounded() {
     assert!(reply_text("   ").is_err());
     assert!(reply_text(&"x".repeat(MAX_REPLY_CHARS + 1)).is_err());
 }
+
+#[test]
+fn a_prompt_that_ends_in_a_file_would_open_opencodes_list() {
+    for body in ["Fix @src/a.ts", "@a", "First\r@b"] {
+        assert!(ends_in_mention(body), "{body}");
+    }
+    for body in ["Fix @src/a.ts now", "Fix @src/a.ts ", "Mail a@b.co", "/tmp/a@2x.png", ""] {
+        assert!(!ends_in_mention(body), "{body}");
+    }
+}

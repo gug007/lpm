@@ -23,12 +23,19 @@ mod agent_conversation_feed;
 mod agent_conversation_fork;
 mod agent_conversation_image;
 mod agent_conversation_media;
+mod agent_conversation_opencode;
+mod agent_conversation_opencode_agents;
+mod agent_conversation_opencode_detail;
+mod agent_conversation_opencode_rows;
+mod agent_conversation_opencode_search;
+mod agent_conversation_opencode_tools;
 mod agent_conversation_outcome;
 mod agent_conversation_plan;
 mod agent_conversation_proposal;
 mod agent_conversation_rewound;
 mod agent_conversation_search;
 mod agent_conversation_sidechain;
+mod agent_conversation_source;
 mod agent_conversation_subagent;
 mod agent_conversation_teammate;
 mod agent_conversation_thought;
@@ -43,10 +50,13 @@ mod agent_handoff;
 mod agent_handoff_doc;
 mod agent_last_answer;
 mod agent_last_answer_codex;
+mod agent_last_answer_opencode;
 mod agent_limits;
 mod agent_limits_login;
 mod agent_limits_share;
+mod agent_opencode_store;
 mod agent_rewind;
+mod agent_screen_held;
 mod agent_screen_tail;
 mod agent_status_screen;
 mod agent_session_titles;
@@ -81,6 +91,7 @@ mod aigen_split;
 mod approvalgrace;
 mod attention_badge;
 mod audio_latency;
+mod autorestart;
 mod autosync;
 mod bannerwithdraw;
 mod bgtasks;
@@ -311,6 +322,7 @@ mod message_history_machines;
 mod message_history_original;
 mod msysmounts;
 mod netif;
+mod nextask;
 mod notes_blobs;
 mod notes_cmds;
 mod notes_plain;
@@ -383,6 +395,7 @@ mod pull_request;
 mod pull_request_approval;
 mod pull_request_merge;
 mod pull_request_review;
+mod restartspec;
 mod review_threads;
 mod quickterm;
 mod quicktermwin;
@@ -468,6 +481,7 @@ mod sshprobe;
 mod sshsync;
 #[cfg(any(windows, test))]
 mod sshsync_tar;
+mod startcheck;
 mod status;
 mod statusask;
 mod statusbanner;
@@ -597,6 +611,7 @@ use aigen_limit::use_ai_account;
 use aigen_split::generate_commit_split;
 use attention_badge::set_attention_badge;
 use audio_latency::audio_output_latency;
+use autorestart::stop_restarting_service;
 use branch_links::{branch_links, branch_pulls};
 use browser::*;
 use browser_pick::*;
@@ -715,7 +730,7 @@ use peerclient::{
     peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair, peer_remove,
     peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_share_ask_type, peer_share_join,
     peer_share_join_cancel, peer_share_leave, peer_sync_run, peer_sync_status, peer_term_attach,
-    peer_term_detach, peer_uninstall_host, peer_update_host,
+    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake,
 };
 use peerdiscovery::{peer_discovery_start, peer_discovery_stop};
 use peermacupdate::{peer_cancel_mac_update, peer_update_mac};
@@ -760,6 +775,7 @@ use run_after::{
 };
 use send_later::*;
 use services::*;
+use startcheck::{check_start, fix_start_item};
 use servicesbuild::{restart_services, services_build};
 use session_memory_files::{
     delete_memory_session, read_memory_sessions, rename_memory_session, write_memory_session,

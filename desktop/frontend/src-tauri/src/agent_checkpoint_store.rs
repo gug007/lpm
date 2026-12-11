@@ -45,6 +45,9 @@ pub(crate) struct Record {
     /// Files the turn changed, once it ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) files: Option<u32>,
+    /// It ended where a stop left it, which the agent's own word on its end moves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) stopped: bool,
     /// A prompt that waited for the turn before it, which started when that ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) queued: bool,
@@ -185,6 +188,20 @@ pub(crate) fn held_in(top: &str) -> HashSet<String> {
             .map(String::from)
             .collect()
     })
+}
+
+/// The turn the agent reporting under `key` was on at `at`, while nothing said
+/// it ended; the agent's own word (`agents_word`) also ends one a key had stopped.
+pub(crate) fn open_turn<'a>(
+    records: &'a [Record],
+    key: &str,
+    project: &str,
+    at: i64,
+    agents_word: bool,
+) -> Option<&'a Record> {
+    let own = |r: &&Record| !r.safety && r.key == key && r.project == project && r.at <= at;
+    let open = |r: &&Record| r.end.is_none() || (agents_word && r.stopped);
+    records.iter().rev().find(own).filter(open)
 }
 
 /// Gives each prompt in `items` the checkpoint its turn started at, when one

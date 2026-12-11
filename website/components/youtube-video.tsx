@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { PlayBadge } from "@/components/play-badge";
 import { markLessonWatched } from "@/lib/watched-lessons";
 import {
   youtubeEmbedUrl,
@@ -88,17 +89,8 @@ export function YouTubeVideo({
             </span>
           )}
           <span className="absolute inset-0 bg-black/0 transition-colors duration-150 group-hover:bg-black/10" />
-          <span className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-gray-900/85 py-2 pl-3 pr-4 text-[13px] font-medium text-white shadow-lg ring-1 ring-white/20 transition-transform duration-150 group-hover:scale-105 group-active:scale-95">
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="h-4 w-4 fill-current"
-            >
-              <path d="M8 5.5v13l11-6.5z" />
-            </svg>
-            Play
-            {!poster?.title && <span className="sr-only"> video: {name}</span>}
-          </span>
+          <PlayBadge overTitleCard={!poster} />
+          {!poster?.title && <span className="sr-only"> video: {name}</span>}
         </button>
       )}
     </div>

@@ -35,6 +35,7 @@ import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
 import { quoteSelectionInPrompt, quoteTarget } from "./terminal/quoteInPrompt";
 import { ArrowDownIcon } from "./terminal/icons";
 import { coveredSize, shownElsewhere } from "./terminal/coveredSize";
+import { notifyPaneOutput } from "./terminal/paneOutput";
 import { followPtySize } from "./terminal/followPtySize";
 import { applyFilterQuery, FilterMirror } from "./terminal/FilterMirror";
 import {
@@ -1063,6 +1064,7 @@ function createInteractiveSession(
   // reads again. Strictly later, for a clock that may not have ticked since.
   term.onWriteParsed(() => {
     session.lastOutputAt = Math.max(performance.now(), session.lastOutputAt + 0.001);
+    notifyPaneOutput(terminalId);
   });
 
   if (!IS_MIRROR_WINDOW && amOwner()) {

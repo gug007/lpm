@@ -11,8 +11,10 @@
 // As with `answers`, the phone names a terminal and never a session. The session
 // is looked up again on every tick: /clear starts another one, and a Codex tab
 // has none before its first hook.
+use super::agent_screen::on_screen;
 use super::RemoteHub;
 use crate::agent_conversation_feed::{detail, image, limit_of, page, Feed};
+use crate::agent_screen_held;
 use crate::ignoredhost::str_arg;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,10 +50,14 @@ pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<
     );
     let limit = limit(v);
     let agent = agent_arg(v).map(str::to_string);
+    let of_agent = agent.is_some();
     std::thread::spawn(move || {
         let mut feed = Feed::new(id.clone(), project, limit).of_agent(agent);
         while !stopped.load(Ordering::SeqCst) {
             let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+            // A subagent is read, not watched at work.
+            let held = session.as_ref().filter(|s| s.provider == "claude" && !of_agent);
+            feed.hold(held.and_then(|_| agent_screen_held::read(&on_screen(&hub, &id))));
             feed.read(session);
             if let Some((frame, sent)) = feed.frame() {
                 match out.try_send(frame.to_string()) {

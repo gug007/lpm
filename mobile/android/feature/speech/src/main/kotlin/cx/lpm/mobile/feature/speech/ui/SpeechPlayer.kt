@@ -50,7 +50,7 @@ fun SpeechPlayer(
     ) {
         Header(state)
         NowReading(state.nowSaying)
-        Timeline(state, onSeek)
+        SpeechTimeline(state, onSeek)
         Transport(state, onTogglePause, onSkip)
         Speed(state.rate, onRateChange)
     }
@@ -110,8 +110,9 @@ private fun NowReading(saying: String) {
     }
 }
 
+/** Where the voice is: the scrubber over the time and what's left. */
 @Composable
-private fun Timeline(state: SpeechState, onSeek: (Double) -> Unit) {
+internal fun SpeechTimeline(state: SpeechState, onSeek: (Double) -> Unit) {
     val style = LpmTheme.typography.caption1.copy(fontFeatureSettings = "tnum")
     val color = LpmTheme.colors.secondaryLabel
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

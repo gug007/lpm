@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// What happened to the conversation itself. A failed request is a card that says
-/// the turn stopped; a stop is a quiet line, or a recap of where the turn had got to
-/// when it had to-dos or edits; after a compaction the agent no longer sees what's
-/// above, which a band says. Under the last entry, with the agent idle, each offers
-/// the next step.
+/// the turn stopped, or that it goes on once the plan's limit resets; a stop is a
+/// quiet line, or a recap of where the turn had got to when it had to-dos or edits;
+/// after a compaction the agent no longer sees what's above, which a band says. Under
+/// the last entry, with the agent idle, each offers the next step.
 struct ConversationNoticeView: View {
     @Environment(AppModel.self) private var model
     /// What the agent is told to pick up where it left off.
@@ -16,6 +16,8 @@ struct ConversationNoticeView: View {
     let after: Int?
     /// It's the last entry and the agent is idle.
     let next: Bool
+    /// On a failed request a plan's limit stopped: the agent went on by itself once it reset.
+    var resumed = false
     let actions: ConversationRowActions
     /// The context meter, on the newest compacted notice.
     var meter: ConversationMeter?
@@ -27,7 +29,7 @@ struct ConversationNoticeView: View {
         Group {
             switch kind {
             case .compacted?: ConversationCompacted(meter: meter)
-            case .error?: failed
+            case .error?: error
             case .interrupted?: stopped
             case .background?, nil:
                 Text(text)
@@ -45,6 +47,25 @@ struct ConversationNoticeView: View {
         }
     }
 
+    @ViewBuilder
+    private var error: some View {
+        Group {
+            if resumed {
+                limitWait(when: nil)
+            } else if limited, case .limit(let when) = model.conversations.list(actions.source.key).held {
+                limitWait(when: when)
+            } else {
+                failed
+            }
+        }
+        .task(id: next) { if limited { model.readLimitAccounts() } }
+    }
+
+    private func limitWait(when: String?) -> some View {
+        ConversationLimitWait(text: text, when: when, move: when == nil ? nil : limitMove,
+                              terminal: actions.source.terminal, onShowTerminal: actions.onShowTerminal)
+    }
+
     private var failed: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("The request failed and the turn stopped", systemImage: "exclamationmark.triangle.fill")
@@ -55,7 +76,8 @@ struct ConversationNoticeView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             if let move = limitMove {
-                ConversationLimitActions(move: move, onTryAgain: carryOn, onShowTerminal: actions.onShowTerminal)
+                ConversationLimitActions(move: move, instead: .init(label: "Try Again", run: carryOn),
+                                         onShowTerminal: actions.onShowTerminal)
                     .padding(.top, 4)
             } else if next {
                 HStack(spacing: 12) {
@@ -78,7 +100,6 @@ struct ConversationNoticeView: View {
             Rectangle().fill(Color.red).frame(width: 2).accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .task(id: next) { if limited { model.readLimitAccounts() } }
     }
 
     /// Under the last entry, a failed request that reads as a usage limit.
@@ -116,7 +137,7 @@ struct ConversationNoticeView: View {
     }
 }
 
-private struct ColoredIconLabel: LabelStyle {
+struct ColoredIconLabel: LabelStyle {
     let color: Color
 
     func makeBody(configuration: Configuration) -> some View {

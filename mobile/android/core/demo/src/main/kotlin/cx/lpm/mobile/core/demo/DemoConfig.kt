@@ -156,7 +156,8 @@ private fun DemoServer.registerServiceConfigHandlers() {
             renameServiceReferences(p, from = previousKey, to = key)
         }
         val payload = o.dict("payload") ?: emptyMap()
-        val extras = payload - "cmd" - "port"
+        val kept = serviceExtras(project, key)["restart"]?.let { mapOf("restart" to it) }.orEmpty()
+        val extras = kept + (payload - "cmd" - "port")
         val cmd = payload.string("cmd") ?: ""
         val port = payload.int("port") ?: 0
         val existing = p.services.firstOrNull { it.name == key }

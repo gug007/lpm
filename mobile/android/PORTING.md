@@ -114,7 +114,15 @@ a commit's line under its subject (hash ·
   every button with its suggestions through a `WearableExtender` where iOS draws its own
   long look; Android has no Handoff, so an open tab isn't offered to another device the
   way iOS offers it to an iPad or iPhone on the same Apple Account (Show on <computer>
-  and the computer's Open on <phone> work the same).
+  and the computer's Open on <phone> work the same); the Agents widget opens its first
+  question from 240 dp of height, where iOS has a large size of its own, and a question's
+  lines are measured to choose what fits (`AgentAskFit`) where iOS tries layouts, and with
+  the app lock on an answer pressed there asks for the screen lock where iOS asks for
+  Face ID; Catch up listens to a reply asked for with the phone locked by holding the
+  microphone type in its foreground service from the moment it starts, since Android
+  grants it only to an app on screen, and Read aloud and Catch up play a moment of silence
+  of their own as they start, because headset buttons go to the app that last played audio
+  and the voice plays as the text-to-speech app.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
 - Desktop changes that touch the phone now update both apps (AGENTS.md).
@@ -305,11 +313,12 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Claude accounts → `:feature:claudeaccount` | ClaudeAccountConsent, ClaudeAccountMenu, ClaudeAccountModel, ClaudeInUse, AppModel+ClaudeAccount | 493 |
 | Agent tabs while the Mac is away → `:core:data` (`AgentTabSnapshots`, `LastAnswers`, `AgentTabsStore`), `:core:web`, `:feature:terminal`, `:feature:projects`, `:core:push` | AgentTabSnapshots, AppModel+AgentTabs, TerminalScreenKeeper, SavedAgentTabsSection, SavedAnswerView, Shared/AgentAnswerStore | 360 |
 | Speech (read aloud) → `:feature:speech` | SpeechBar, SpeechClip, SpeechPrefs, SpeechSettingsView, SpeechStore, SpeechText | 1,171 |
+| Catch up → `:feature:speech` (`catchup/`), `:feature:projects` (`replies/CatchUpButton`) | CatchUpStore, CatchUpItem, CatchUpTake, SpeechRun, CatchUpButton, CatchUpSheet, CatchUpHeading, CatchUpText, CatchUpControls, CatchUpReply, CatchUpNext, BackgroundHold | 935 |
 | Settings → `:feature:settings` | SettingsSheet, AppearanceMode | 112 |
 | Push → `:core:push` | AppDelegate, PushRegistrar, NotificationSettingsSheet, Shared/PushKey, Shared/PushPayload, NotificationService | 661 |
 | lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
 | Built-in Tailscale → `:core:tailnet` | BuiltInTailscale, TailnetSettingsView (+ Go `tailnet/`) | 452 |
-| Widgets, app icon shortcuts → `:feature:widgets`, `:core:data` (`AgentWidgetStore`, `ProjectOpens`), `:core:model` (`AgentWidget`) | Widgets/AgentListWidget, Widgets/AgentListView, Shared/AgentWidgetStore, AppModel+Widget, AppShortcuts | 581 |
+| Widgets, app icon shortcuts → `:feature:widgets`, `:core:data` (`AgentWidgetStore`, `ProjectOpens`), `:core:model` (`AgentWidget`, `AgentWidgetAsk`), `:app` (`WidgetAnswerOpener`) | Widgets/AgentListWidget, Widgets/AgentListView, Widgets/AgentListLarge, Widgets/AgentWidgetAskCard, Shared/AgentWidgetStore, Shared/AgentWidgetAsk, Shared/AgentWidgetAnswer, Shared/AgentWidgetLock, Shared/WidgetAnswerIntent, AppModel+Widget, AppModel+WidgetAsk, AppDelegate+WidgetAnswer, AppShortcuts | 1,168 |
 | Send to lpm → `:feature:share`, `:core:data` (`share/`: directory, inbox, choices, delivery), `:core:model` (`Share.kt`) | ShareKit/ShareDirectory, ShareKit/PendingShare, ShareKit/ShareMacLink, ShareKit/ShareDelivery, ShareExtension/SharedItems, ShareExtension/ShareModel, ShareExtension/ShareView, ShareExtension/ShareViewController, AppModel+ShareInbox | 879 |
 | Shared UI → `:core:designsystem`, `:core:ui` | AgentStateStyle, DarkKeyboard, ElapsedText, FollowingScrollView, Haptics, KeyboardObserver, MarkdownText, SkeletonViews, SwipeDownDismissesKeyboard, SafariView | 820 |
 
@@ -333,6 +342,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Swift Charts (Stats) | Compose Canvas |
 | Haptics | `HapticFeedback` |
 | WidgetKit (Agents widget: app-group file the app and notification extension write, a timeline reading a minute) | Glance (`:feature:widgets`): a file in `filesDir` the live session and FCM write, redrawn by an inexact non-wakeup alarm each minute while a time is counting |
+| App Intents (an answer pressed on the Agents widget: `LiveActivityIntent`, or one that opens the app while it locks itself) | `AgentAnswerReceiver`, a broadcast held open while the answer goes to the Mac, or an intent to `MainActivity` (`WidgetAnswerOpener`) |
 | WidgetKit (Usage widget: app-group file the app writes while a Mac is live, with each row's windows so the widget keeps the countdowns moving; a timeline entry a minute for an hour) | Glance (`:feature:usage`): a file in `filesDir` the live session writes, redrawn by an inexact non-wakeup alarm each minute while it has rows |
 | WidgetKit (Token activity widget: app-group file the app writes after a 30-day `stats` read; its pills run an App Intent in the widget; a timeline entry at midnight) | Glance (`:feature:usage`): a file in `filesDir` the live session writes; the pills run an `ActionCallback`; `updatePeriodMillis` of an hour moves "Today" past midnight |
 | `UIApplicationShortcutItem` (the app icon's quick actions, written as the app leaves the screen) | `ShortcutManagerCompat` dynamic shortcuts (`AppShortcutPublisher`), written when the process stops; a pick opens through `PushNotifier.ACTION_OPEN` as a notification tap does |
@@ -346,9 +356,9 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 
 Manifest needs: `INTERNET`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_MULTICAST_STATE`,
 `CAMERA`, `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS`,
-`FOREGROUND_SERVICE_MEDIA_PLAYBACK`; cleartext is not needed (the Mac speaks `wss` with
-a pinned self-signed cert). Not used on iOS, so not needed here: background tasks, app
-intents beyond the Token activity widget's pills, speech recognition, biometrics.
+`FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `RECORD_AUDIO`, `FOREGROUND_SERVICE_MICROPHONE` (Catch
+up, above); cleartext is not needed (the Mac speaks `wss` with
+a pinned self-signed cert).
 
 ## Persisted state (same keys)
 
@@ -371,11 +381,13 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 | UserDefaults | `builtInTailscale.enabled`, `pairing.usesTailscaleApp` | Tailscale |
 | UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `codeBlock.wrap` (missing = off: code blocks scroll sideways), `gitMerge.method` (missing = `squash`), `projects.sidebarHidden` (missing = shown; only where there's room for two panes), `macUpdate.dismissed.<id>` | UI memory |
 | UserDefaults | `lpm.shownMachines`, `lpm.hiddenMachines` (string arrays of saved-machine ids ticked and cleared; one in neither shows when the live Mac lists it, or when the older `lpm.allMachines` was on), `lpm.tips.closed` (a string array; Android keeps both as JSON array strings, like the other lists) | the machines ticked and cleared in the title menu; the tips closed, which Settings › Tips brings back |
+| UserDefaults | `lpm.startAnyway` (an object of `<localId>/<project>` to the ids of what it was started without, sorted; Android: a JSON object string) | what Start anyway chose, so the same things don't hold that project back again |
 | Files | `Caches/project-lists/<localId>.json`; `ApplicationSupport/tailnet/` (no backup) | offline project list; tailnet state (`noBackupFilesDir`) |
 | Files | `Caches/agent-tabs/<localId>/` (`tabs.json`, `<sha256 of the terminal id>.json`) | each project's tab list and each agent tab's last screen, for reading them while the Mac is away; removed with the Mac |
 | App group `group.cx.lpm.mobile` | `Library/Caches/agent-answers.json` (Android: `cacheDir`) | the answer each agent tab last ended a turn on, from the live Mac or a finish's push; removed with the Mac |
 | App group `group.cx.lpm.mobile` | `token-activity.json` (Android: `filesDir`); UserDefaults `tokenActivity.range` (7, 14 or 30; missing = 7) | the Token activity widget's last 30-day read and the range its pills picked |
 | App group `group.cx.lpm.mobile` | `share-directory.json`, `share-inbox/<id>/` (`share.json`, `image-<n>.jpg`) (Android: `filesDir`); UserDefaults `share.mac`, `share.project`, `share.destination`, `share.agent` | the Macs, local projects and agents the share sheet offers, the shares it kept for later, and its last choices |
+| App group `group.cx.lpm.mobile` | `agent-widget.json` (Android: `filesDir`); UserDefaults `lpm.widget.locked` (iOS only: Android's widget reads the app lock itself) | the Agents widget's rows, each with the question it can answer, and whether an answer has to unlock the app first |
 | App group `group.cx.lpm.mobile` | `usage-widget.json` (Android: `filesDir`) | the Usage widget's rows from the Mac last live, and when the phone last had them |
 | Watch UserDefaults | `recentReplies`, `recentInstead` (Android: the watch's `recents` SharedPreferences, JSON string arrays, the last 3) | the words last sent from the watch for a finished turn's Reply and for what a prompt does instead |
 | Watch UserDefaults | `recentTalk` (Android: the watch's `recents` SharedPreferences, a JSON array of `{"text","icon"}`, the last 3) | the Talk sentences last run from the watch |
@@ -475,6 +487,9 @@ Needs an account:
   It refuses to run without the upload key or `google-services.json`; `assembleRelease`
   (CI) still builds unsigned. Bump `versionCode` for every upload; `versionName` follows
   iOS's `MARKETING_VERSION`.
+- **Foreground services** (Play Console → App content): declare media playback (Read
+  aloud, Catch up) and microphone (a voice reply in Catch up, started with the app on
+  screen and answered from headphones with the phone locked), each with a short video.
 - **Data safety** (matches lpm.cx/privacy): data is encrypted in transit; no account, so
   nothing to delete. Collected, all by Google SDKs, none shared, none for ads:
   - *Device or other IDs* — the FCM installation ID (App functionality, optional: only once

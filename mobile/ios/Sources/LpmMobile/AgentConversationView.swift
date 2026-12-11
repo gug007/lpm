@@ -63,13 +63,13 @@ struct AgentConversationView: View {
         let firstNew = model.conversations.seen.firstNew(source.terminal, in: list.items)
         let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew)
         let newRow = shown.newRow
-        let named = agent.map { providerMeta($0.provider).short }
+        let named = providerMeta(model.conversationProvider(source)).short
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
                                              onEditPrompt: onEditPrompt,
                                              onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
                                              opened: $opened,
-                                             agent: named ?? "the agent", agentName: named ?? "Agent",
+                                             agent: named, agentName: named,
                                              onSend: onSend,
                                              onShowTerminal: onShowTerminal,
                                              onRewind: onRewind != nil && !shown.live
@@ -88,13 +88,9 @@ struct AgentConversationView: View {
                                              })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
-        // The question on screen for a waiting agent: the list ends on it.
-        let dialog = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }
-        let question = dialog?.id
+        // The question on screen for a waiting agent, which takes room from the list.
+        let question = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }?.id
         let ahead = promptAhead.read(list.items, loaded: list.loaded, agent: agent)
-        let note: JumpNote? = agent?.state == .needsYou && !ahead
-            ? .needsYou(question: dialog.flatMap { $0.question.isEmpty ? nil : $0.question })
-            : shown.newest.map { .newest($0) }
         // Grey lines where the answer will land, from the moment a prompt goes in until
         // the agent writes something back.
         let awaiting = agent?.pause == nil
@@ -103,17 +99,16 @@ struct AgentConversationView: View {
                     && (list.items.last?.startsTurn ?? true)))
         // A finished reply that ends on a question waits on the reader.
         let asked = live || ahead || !list.sending.isEmpty ? nil : closingQuestion(list.items.last)
-        // An agent waiting at its own input after one: the status card puts the
-        // question, when there's no dialog on its screen.
-        let waitingOn = agent?.state == .needsYou && !ahead && list.sending.isEmpty
-            ? closingQuestion(list.items.last) : nil
-        // What the agent asks before it starts, in place of an empty chat or under
-        // one nothing has reported on yet (ConversationScreenAsk).
-        let readsStart = list.loaded && list.error == nil && list.sending.isEmpty
-            && (list.items.isEmpty ? !live : agent == nil || agent?.state == .idle)
+        // An agent waiting at its own input after one waits on that question, when
+        // there's no dialog on its screen.
+        let waiting = ahead ? nil : agent.flatMap { $0.state == .needsYou ? $0 : nil }
+        let waitingOn = waiting != nil && list.sending.isEmpty ? closingQuestion(list.items.last) : nil
+        // What the agent asks that no report says it waits on, such as before it
+        // starts (ConversationScreenAsk).
+        let readsStart = list.loaded && list.error == nil && list.sending.isEmpty && !live
         let room = ConversationPinnedPrompt.room(typeSize)
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                            returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, note: note,
+                            returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, newest: shown.newest,
                             start: newRow, reveal: reveal, above: room,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
@@ -157,17 +152,9 @@ struct AgentConversationView: View {
                                               onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
                 if awaiting { ConversationAwaiting() }
-                ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.askedStep(list.items),
-                                   activity: WorkingActivity.of(list.items),
-                                   tokens: WorkingActivity.tokens(list.items),
-                                   question: waitingOn, onSend: onSend,
-                                   onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
-                if readsStart && !list.items.isEmpty {
-                    ConversationScreenAsk(source: source, onShowTerminal: onShowTerminal)
-                }
-                if let asked, !asked.options.isEmpty {
-                    ConversationAskedReply(agent: named ?? "The agent", asked: asked, onSend: onSend,
-                                           onAnswer: onFocusComposer)
+                if !ahead, let agent, agent.state == .working {
+                    ConversationAtWork(source: source, agent: agent, activity: WorkingActivity.of(list.items),
+                                       tokens: WorkingActivity.tokens(list.items))
                 }
             }
             .padding(.horizontal, 16)
@@ -189,6 +176,10 @@ struct AgentConversationView: View {
         .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
                                           busy: agent?.state == .working, surface: surface,
                                           onOpenPath: onOpenPath, onCompose: onCompose))
+        .modifier(ConversationAskDock(source: source, waiting: waiting, items: list.items,
+                                      question: waitingOn ?? asked, answering: awaiting,
+                                      readsScreen: readsStart && !list.items.isEmpty, surface: surface,
+                                      onSend: onSend, onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer))
         .modifier(ConversationRewindPrompt(plan: $rewinding, busy: model.rewinding.contains(source.terminal),
                                            rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))
         .modifier(ConversationCommandSheets(source: source, rewinding: $rewinding))
@@ -219,6 +210,10 @@ struct AgentConversationView: View {
         .task(id: "\(source.terminal)|\(ready)") {
             guard ready else { return }
             await model.conversations.follow(source)
+        }
+        .task(id: waiting.map { "\($0.id)|\($0.since ?? 0)" }) {
+            guard let waiting else { return }
+            await model.agentDialogs.follow(project: source.project, terminal: source.terminal, key: waiting.id)
         }
         .task(id: readsStart ? "\(source.terminal)|\(ready)" : nil) {
             guard readsStart, ready else { return }
@@ -276,34 +271,16 @@ struct AgentConversationView: View {
     }
 }
 
-/// How the turn stands, at the end of the list: at work, or waiting on an answer —
-/// with the question to answer here when the Mac can read it.
-private struct ConversationStatus: View {
+/// The agent at work, at the end of the list: on what, or what holds it up.
+private struct ConversationAtWork: View {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
-    let agent: ProjectAgentRow?
-    let step: ConversationItem?
+    let agent: ProjectAgentRow
     /// What the agent is at, for the line under its newest entry.
-    var activity: WorkingActivity?
-    var tokens: Int?
-    /// What the agent's last reply asks, when it waits at its own input.
-    var question: ClosingQuestion?
-    var onSend: (String) -> Bool = { _ in false }
-    let onShowTerminal: () -> Void
-    let onFocusComposer: () -> Void
+    let activity: WorkingActivity?
+    let tokens: Int?
 
     var body: some View {
-        if let agent {
-            switch agent.state {
-            case .working: working(agent)
-            case .needsYou: needsYou(agent)
-            case .error, .done, .idle: EmptyView()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func working(_ agent: ProjectAgentRow) -> some View {
         if let pause = agent.pause {
             HStack(spacing: 6) {
                 ConversationWorkingMark(provider: agent.provider, breathing: false)
@@ -311,36 +288,10 @@ private struct ConversationStatus: View {
             }
             .font(.subheadline.weight(.medium))
             .accessibilityElement(children: .combine)
+        } else if case .retry(let reason, let next, let attempt, let of) = model.conversations.list(source.key).held {
+            ConversationRetryingLine(provider: agent.provider, reason: reason, next: next, attempt: attempt, of: of)
         } else {
             ConversationWorkingLine(agent: agent, activity: activity, tokens: tokens)
-        }
-    }
-
-    @ViewBuilder
-    private func needsYou(_ agent: ProjectAgentRow) -> some View {
-        Group {
-            if let read = model.agentDialogs.read(terminal: source.terminal, key: agent.id), let dialog = read.dialog {
-                ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
-                                    open: onShowTerminal, onFocusComposer: onFocusComposer)
-            } else if let question {
-                ConversationAskQuestion(agent: providerMeta(agent.provider).short, since: agent.since,
-                                        question: question,
-                                        screen: model.agentDialogs.screen(terminal: source.terminal, key: agent.id),
-                                        onSend: onSend, onAnswer: onFocusComposer, open: onShowTerminal)
-                    .id(question.question)
-            } else {
-                let screen = model.agentDialogs.screen(terminal: source.terminal, key: agent.id)
-                VStack(alignment: .leading, spacing: 8) {
-                    ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: false, since: agent.since,
-                                          open: onShowTerminal)
-                    if !screen.isEmpty {
-                        ConversationScreenTail(lines: screen)
-                    }
-                }
-            }
-        }
-        .task(id: "\(agent.id)|\(agent.since ?? 0)") {
-            await model.agentDialogs.follow(project: source.project, terminal: source.terminal, key: agent.id)
         }
     }
 }

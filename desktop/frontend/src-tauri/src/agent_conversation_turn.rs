@@ -90,6 +90,21 @@ impl TurnTally {
         });
     }
 
+    /// An OpenCode answer so far: the model and variant that writes it, and what
+    /// it used once it's over.
+    pub(crate) fn opencode_reply(&mut self, id: &str, answer: &Value) {
+        let model = answer.get("model").unwrap_or(&Value::Null);
+        self.ran_on(str_of(model, "id"), "");
+        let variant = str_of(model, "variant");
+        self.effort = match variant {
+            "default" => String::new(),
+            variant => variant.to_string(),
+        };
+        if let Some(tokens) = answer.get("tokens") {
+            self.used(id.to_string(), opencode_tokens(tokens));
+        }
+    }
+
     /// Codex says what a turn runs on before its prompt.
     pub(crate) fn codex_context(&mut self, payload: &Value) {
         self.ran_on(str_of(payload, "model"), str_of(payload, "effort"));
@@ -158,6 +173,26 @@ impl TurnTally {
             fast: self.fast,
         };
         *turn = (now != Turn::default()).then_some(now);
+    }
+}
+
+/// OpenCode counts what it read from its cache, and wrote to it, apart.
+fn opencode_tokens(used: &Value) -> TokenUsage {
+    let cache = used.get("cache").unwrap_or(&Value::Null);
+    let (read, write) = (value_u64(cache, "read"), value_u64(cache, "write"));
+    let cached = read.saturating_add(write);
+    let input = value_u64(used, "input").saturating_add(cached);
+    let reasoning = value_u64(used, "reasoning");
+    let output = value_u64(used, "output").saturating_add(reasoning);
+    TokenUsage {
+        input_tokens: input,
+        cached_input_tokens: cached,
+        cache_creation_input_tokens: write,
+        cache_creation_1h_input_tokens: 0,
+        cache_read_input_tokens: read,
+        output_tokens: output,
+        reasoning_tokens: reasoning,
+        total_tokens: input.saturating_add(output),
     }
 }
 

@@ -11,6 +11,7 @@ import {
   CODE_SIGNING_PATH,
   CONNECT_AGENTS_PATH,
   DOCS_PATH,
+  DOWNLOAD_PATH,
   FEATURES_PATH,
   GIT_TERMINAL_MAC_PATH,
   LESSONS_PATH,
@@ -23,6 +24,7 @@ import {
   PARALLEL_PATH,
   PORT_IN_USE_PATH,
   PRIVACY_PATH,
+  PROCFILE_PATH,
   PROJECT_SIDEBAR_PATH,
   REVIEW_CHANGES_PATH,
   SECURITY_PATH,
@@ -81,6 +83,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: SHARE_TERMINAL_PATH, label: "Share a terminal" },
       { href: REVIEW_CHANGES_PATH, label: "Review changes in terminal" },
       { href: PORT_IN_USE_PATH, label: "Port already in use" },
+      { href: PROCFILE_PATH, label: "Run a Procfile" },
     ],
   },
   {
@@ -116,6 +119,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
   {
     heading: "lpm",
     links: [
+      { href: DOWNLOAD_PATH, label: "Download" },
       { href: FEATURES_PATH, label: "All features" },
       { href: DOCS_PATH, label: "Docs" },
       { href: LESSONS_PATH, label: "Lessons" },

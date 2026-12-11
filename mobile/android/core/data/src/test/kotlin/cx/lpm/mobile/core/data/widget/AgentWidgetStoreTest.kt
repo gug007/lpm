@@ -3,6 +3,8 @@ package cx.lpm.mobile.core.data.widget
 import cx.lpm.mobile.core.data.push.PushClear
 import cx.lpm.mobile.core.data.push.StatusIdentity
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentWidgetAnswer
+import cx.lpm.mobile.core.model.AgentWidgetItem
 import cx.lpm.mobile.core.model.AgentWidgetMac
 import cx.lpm.mobile.core.model.AgentWidgetRow
 import kotlinx.serialization.json.Json
@@ -120,5 +122,57 @@ class AgentWidgetStoreTest {
         store.confirm(mac)
         assertEquals(listOf(mac.copy(seenAt = 1_500)), store.macs.value)
         assertEquals(2, refreshes)
+    }
+
+    private fun asking(actions: String, dialog: String) = Json.parseToJsonElement(
+        """{"serverId":"mac","project":"storefront","terminal":"Fix tax","terminalId":"t1",""" +
+            """"status":"Waiting","ts":7,"key":"claude_code_1","actions":[$actions],""" +
+            """"dialog":$dialog}"""
+    ).jsonObject
+
+    @Test
+    fun `a question's push keeps its choices to answer from the widget`() {
+        val store = store()
+        store.apply(
+            asking(
+                """"pick","input"""",
+                """{"id":"d1","question":"Which database?","inputKey":"3",""" +
+                    """"choices":[{"key":"1","label":"Postgres"},{"key":"2","label":"SQLite"}]}"""
+            )
+        )
+        val ask = store.macs.value[0].rows[0].ask
+        assertEquals(listOf("Postgres", "SQLite"), ask?.options?.map { it.label })
+        assertEquals(true, ask?.written)
+        assertEquals(7L, ask?.ts)
+        assertEquals(store.macs.value, store().macs.value)
+    }
+
+    @Test
+    fun `a permission prompt's push offers Allow and Deny`() {
+        val store = store()
+        val dialog = """{"id":"d2","question":"Run this?","details":["rm -rf build"],""" +
+            """"allowKey":"1"}"""
+        store.apply(asking(""""allow","deny"""", dialog))
+        val ask = store.macs.value[0].rows[0].ask
+        assertEquals(listOf("Allow", "Deny"), ask?.options?.map { it.label })
+        assertEquals("rm -rf build", ask?.details)
+
+        store.apply(asking("", dialog))
+        assertEquals(null, store.macs.value[0].rows[0].ask)
+    }
+
+    @Test
+    fun `an answered agent outlives the clear of its wait`() {
+        val store = store()
+        store.apply(asking(""""allow","deny"""", """{"id":"d2","allowKey":"1"}"""))
+        val row = store.macs.value[0].rows[0]
+        val answer = AgentWidgetAnswer.of(row.ask!!.options[0], AgentWidgetItem("mac", row))!!
+        store.answered(answer, AgentWidgetAnswer.Outcome.Sent)
+        assertEquals(AgentState.Working, store.macs.value[0].rows[0].state)
+        val clear = PushClear("mac", setOf(StatusIdentity("storefront", "claude_code_1")))
+        store.apply(clear)
+        assertEquals(1, store.macs.value[0].rows.size)
+        store.apply(clear)
+        assertEquals(0, store.macs.value[0].rows.size)
     }
 }

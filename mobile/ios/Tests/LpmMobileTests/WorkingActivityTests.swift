@@ -11,6 +11,15 @@ final class WorkingActivityTests: XCTestCase {
 
     private let prompt = ConversationItem(["id": "p", "kind": "prompt", "text": "Fix the test"])!
 
+    func testARowsAgentIsFoundByItsLabel() {
+        let label = agentProviderLabel(forStatusKey: "claude_code_a")
+        XCTAssertEqual(providerMeta(label).short, "Claude")
+        XCTAssertNotNil(AgentMark(label))
+        XCTAssertEqual(providerMeta(agentProviderLabel(forStatusKey: "gemini_a")).short, "Gemini")
+        XCTAssertEqual(providerMeta("codex").short, "Codex")
+        XCTAssertEqual(agentId("omp"), "omp")
+    }
+
     func testNamesTheNewestCallStillRunning() {
         let items = [
             prompt,

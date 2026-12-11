@@ -4,6 +4,9 @@ package cx.lpm.mobile.core.demo
 // prompts, answers and steps, added as its scripted agent puts them on screen and
 // pushed while the phone watches.
 
+/** The agents whose conversations the Mac reads. */
+internal val CONVERSATIONAL = setOf("claude", "codex", "opencode")
+
 internal fun DemoServer.registerConversationHandlers() {
     register("conversationWatch") { o ->
         val id = o.string("id") ?: return@register

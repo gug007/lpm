@@ -62,3 +62,29 @@ fn shows_nothing_when_the_agents_own_input_box_waits_at_the_bottom() {
 fn shows_nothing_for_a_blank_screen() {
     assert!(screen_tail(&rows(&["", "   ", ""])).is_empty());
 }
+
+#[test]
+fn keeps_only_opencodes_question_without_its_sidebar() {
+    let screen = rows(&[
+        "     Build · Big Pickle",
+        "                                                                  ⬖ Getting started",
+        "  ┃",
+        "  ┃  △ Permission required                                        use other models, including",
+        "  ┃                                                               Claude, GPT, Gemini etc",
+        "  ┃  $ rm -rf dist",
+        "  ┃           && npm run build",
+        "  ┃",
+        "  ┃   Allow once   Always allow   Reject          ctrl+f fullscreen  ⇆ select  enter confirm",
+        "  ┃                                                               /repo:main",
+        "",
+    ]);
+    assert_eq!(
+        screen_tail(&screen),
+        [
+            "△ Permission required",
+            "$ rm -rf dist",
+            "         && npm run build",
+            " Allow once   Always allow   Reject"
+        ]
+    );
+}

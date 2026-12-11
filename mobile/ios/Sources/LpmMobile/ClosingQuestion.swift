@@ -10,10 +10,18 @@ struct ClosingQuestion: Equatable {
     let options: [String]
 
     private static let lead = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we|do you want to|would you like to|do you want|would you like|do you prefer|would you prefer|prefer|i can|we can)\s+/#
+    private static let offer = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we)\s+(?=\S{2})/#
     private static let yesNo = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:should|shall|do|does|did|can|could|would|will|is|are|was|were|want|may|have|has|ready|ok(?:ay)?)\b/#
     private static let wh = #/(?i)\b(?:which|what|how|where|when|who|whom|whose|why)\b/#
     private static let maxWords = 7
     private static let maxChars = 400
+
+    /// The question in fewer words, where the reply already asks it whole: what the
+    /// agent offers to do, "Push it?" for "Should I push it?".
+    var short: String {
+        let rest = question.prefixMatch(of: Self.offer).map { question[$0.range.upperBound...] } ?? question[...]
+        return rest.prefix(1).uppercased() + rest.dropFirst()
+    }
 
     /// Nil for a reply that doesn't end on a question.
     static func of(_ text: String) -> ClosingQuestion? {

@@ -147,6 +147,7 @@ fun ProjectDetailRoute(
             toggleService = { viewModel.toggleService(it.name) },
             restartService = { viewModel.restartService(it.name) },
             stopService = { viewModel.stopService(it.name) },
+            stopRestarting = { viewModel.stopRestarting(it.name) },
             openLogs = { logsFor = it },
             cancelQueued = viewModel::cancelQueued,
             retryQueued = viewModel::retryQueued,

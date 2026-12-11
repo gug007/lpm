@@ -1,10 +1,15 @@
 import { sendTerminalInput } from "./terminal-io";
 
-// The key Claude Code and Codex both stop on.
+// The key every agent stops on. OpenCode asks for it again before it does, and
+// takes two sent as one for another key.
 const ESC = "\x1b";
+const AGAIN_MS = 200;
 
-export function stopAgent(terminalId: string) {
-  void sendTerminalInput(terminalId, ESC).catch(() => {});
+const press = (terminalId: string) => void sendTerminalInput(terminalId, ESC).catch(() => {});
+
+export function stopAgent(terminalId: string, agent?: string) {
+  press(terminalId);
+  if (agent === "opencode") setTimeout(() => press(terminalId), AGAIN_MS);
 }
 
 // From the composer: over the chat one Esc stops the agent; over the terminal

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import dagger.assisted.Assisted
@@ -33,6 +34,8 @@ data class ServiceEditorUiState(
      * the config writes (and the field holds).
      */
     val runsOn: Int? = null,
+    /** Whether it starts again when it crashes now; null where the Mac can't do that. */
+    val restartsNow: Boolean? = null,
     val loading: Boolean = false,
     val saving: Boolean = false,
     val mutationError: String? = null,
@@ -76,6 +79,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
             draft = d,
             otherServices = services.filter { it != editingKey },
             runsOn = all.firstOrNull { it.name == editingKey && it.configPort != null }?.port,
+            restartsNow = restartsNow(all),
             loading = !isSeeded && c.serviceBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
@@ -93,7 +97,8 @@ class ServiceEditorViewModel @AssistedInject constructor(
                 .onEach { c ->
                     val body = c.serviceBody
                     if (!seeded.value && !c.serviceBodyLoading && body != null) {
-                        draft.value = ServiceDraft.from(body, editingKey)
+                        draft.value =
+                            ServiceDraft.from(body, editingKey, restartsNow(allServices()))
                         seeded.value = true
                     }
                 }
@@ -101,6 +106,19 @@ class ServiceEditorViewModel @AssistedInject constructor(
         } else {
             store?.clearServiceBody()
         }
+    }
+
+    private fun allServices(): List<Service> =
+        session?.store<ProjectsStore>()?.state?.value?.project(project)?.allServices.orEmpty()
+
+    /**
+     * Whether the service is set to start again when it crashes; null on a Mac that can't
+     * do that, which hides the switch. Every service says so or none does.
+     */
+    private fun restartsNow(all: List<Service>): Boolean? = if (editingKey == null) {
+        false.takeIf { all.all { it.restart != null } }
+    } else {
+        all.firstOrNull { it.name == editingKey }?.restart
     }
 
     fun edit(change: (ServiceDraft) -> ServiceDraft) = draft.update(change)
@@ -113,7 +131,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
         store.saveService(
             project = project,
             key = state.draft.name.trimmingWhitespace(),
-            payload = state.draft.payload(state.otherServices),
+            payload = state.draft.payload(state.otherServices, state.restartsNow),
             previousKey = editingKey
         )
     }

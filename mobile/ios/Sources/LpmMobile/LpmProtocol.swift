@@ -462,6 +462,11 @@ enum Wire {
     static func stopService(name: String, service: String) -> String {
         json(["t": "stopService", "name": name, "service": service])
     }
+    /// Leave a crashed service down instead of starting it again. Only for one
+    /// whose info says it is `restarting`.
+    static func stopRestarting(name: String, service: String) -> String {
+        json(["t": "stopRestarting", "name": name, "service": service])
+    }
     static func ping() -> String { json(["t": "ping"]) }
     /// Register (or refresh) this device's push identity. `key` is the base64
     /// AES-256 push key shared with the notification extension.
@@ -582,6 +587,13 @@ enum Wire {
             o["paths"] = paths
         }
         return json(o)
+    }
+
+    /// Stop an agent from its chat; a Claude stopped before it answers `prompt` hands it
+    /// back, and the reply's `back` says it did. Only for a Mac whose `features` has
+    /// "stopAgent".
+    static func stopAgent(project: String, terminalId: String, prompt: String, reqId: String) -> String {
+        json(["t": "stopAgent", "project": project, "terminalId": terminalId, "prompt": prompt, "reqId": reqId])
     }
 
     /// The turns a tab's agent took that lpm can undo, newest first. Only for a Mac
@@ -1210,6 +1222,11 @@ enum Wire {
         // How a rewind to before a prompt went; `error` is a sentence to show. `undo`
         // brings back the files lpm put back, when it did.
         case rewindAgent(reqId: String, error: String?, undo: String?)
+        // What a start would miss, nil when there's no telling; and after a fix.
+        case startCheck(project: String, profile: String, items: [StartItem]?)
+        case startFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?)
+        // A stop sent from a chat: whether the agent handed the prompt back.
+        case stopAgent(reqId: String, back: Bool?, error: String?)
         // Undoing an agent's turn: the turns a tab can undo, what undoing one would
         // do, the undo, and its Undo.
         case undoTurns(reqId: String, turns: [TurnCheckpoint]?, error: String?)
@@ -1588,7 +1605,7 @@ enum Wire {
                     error: ok ? nil : (obj["error"] as? String ?? failed))
             case "fileChunk":
                 return .fileChunk(FileChunk(obj))
-            case "restartService", "stopService":
+            case "restartService", "stopService", "stopRestarting":
                 let ok = obj["ok"] as? Bool ?? false
                 return .serviceOp(error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the service."))
             case "runAction", "newTerminal", "resumeSession":
@@ -1823,6 +1840,19 @@ enum Wire {
                 return .rewindAgent(reqId: Wire.reqIdString(obj["reqId"]),
                                     error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."),
                                     undo: ok ? obj["undo"] as? String : nil)
+            case "startCheck":
+                return .startCheck(project: obj["project"] as? String ?? "", profile: obj["profile"] as? String ?? "",
+                                   items: StartItem.list(obj["items"]))
+            case "startFix":
+                let ok = obj["ok"] as? Bool ?? false
+                return .startFix(project: obj["project"] as? String ?? "", profile: obj["profile"] as? String ?? "",
+                                 items: StartItem.list(obj["items"]), open: obj["open"] as? String,
+                                 error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't do that."))
+            case "stopAgent":
+                let ok = obj["ok"] as? Bool ?? false
+                return .stopAgent(reqId: Wire.reqIdString(obj["reqId"]),
+                                  back: ok ? obj["back"] as? Bool ?? false : nil,
+                                  error: ok ? nil : (obj["error"] as? String ?? "The agent couldn't be stopped."))
             case "undoTurns":
                 let ok = obj["ok"] as? Bool ?? false
                 return .undoTurns(reqId: Wire.reqIdString(obj["reqId"]),
@@ -2734,6 +2764,11 @@ struct Service: Identifiable {
     // couldn't say how.
     let exited: Bool
     let exitCode: Int?
+    // Set to start again when it crashes; nil from a Mac that can't do that.
+    let restart: Bool?
+    let restarting: ServiceRestarting?
+    // How many times the Mac started it again before leaving it crashed.
+    let gaveUpAfter: Int?
     var id: String { name }
     init(_ o: [String: Any]) {
         name = o["name"] as? String ?? ""
@@ -2742,6 +2777,9 @@ struct Service: Identifiable {
         configCmd = o["configCmd"] as? String ?? o["cmd"] as? String ?? ""
         exited = o["exited"] as? Bool ?? false
         exitCode = o["exitCode"] as? Int
+        restart = o["restart"] as? Bool
+        restarting = (o["restarting"] as? [String: Any]).map(ServiceRestarting.init)
+        gaveUpAfter = o["gaveUpAfter"] as? Int
     }
 }
 

@@ -100,6 +100,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.COPY_PORTS_FEATURE)
                 add(LpmClient.UNDO_TURN_FEATURE)
                 add(LpmClient.MCP_SERVERS_FEATURE)
+                add(LpmClient.START_CHECK_FEATURE)
             }
         }
         injectInbound(Wire.json(ready))

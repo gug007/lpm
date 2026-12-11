@@ -37,15 +37,34 @@ internal fun SpeechPlayPauseButton(
     modifier: Modifier = Modifier,
     diameter: Dp = 38.dp,
     glyph: Dp = 20.dp
+) = SpeechPlayPauseButton(
+    playing = state.mode != SpeechState.Mode.Paused,
+    loading = state.isLoading,
+    onTogglePause = onTogglePause,
+    diameter = diameter,
+    glyph = glyph,
+    modifier = modifier
+)
+
+@Composable
+internal fun SpeechPlayPauseButton(
+    playing: Boolean,
+    loading: Boolean,
+    onTogglePause: () -> Unit,
+    diameter: Dp,
+    glyph: Dp,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    ground: Color = LpmTheme.colors.tint,
+    ink: Color = Color.White
 ) {
     val haptics = LocalHapticFeedback.current
-    val paused = state.mode == SpeechState.Mode.Paused
-    val label = stringResource(if (paused) R.string.speech_play else R.string.speech_pause)
+    val label = stringResource(if (playing) R.string.speech_pause else R.string.speech_play)
     Box(
         modifier
             .size(maxOf(MinTouchTarget, diameter))
             .clickableNoIndication(
-                enabled = !state.isLoading,
+                enabled = enabled && !loading,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     onTogglePause()
@@ -57,23 +76,23 @@ internal fun SpeechPlayPauseButton(
         Box(
             Modifier
                 .size(diameter)
-                .background(LpmTheme.colors.tint, CircleShape),
+                .background(ground, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            if (state.isLoading) {
+            if (loading) {
                 ActivityIndicator(
                     size = if (diameter > 50.dp) {
                         ActivityIndicatorSize.Regular
                     } else {
                         ActivityIndicatorSize.Small
                     },
-                    color = Color.White
+                    color = ink
                 )
             } else {
                 Icon(
-                    painter = painterResource(if (paused) PLAY else PAUSE),
+                    painter = painterResource(if (playing) PAUSE else PLAY),
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = ink,
                     modifier = Modifier.size(glyph)
                 )
             }

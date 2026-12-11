@@ -6,18 +6,41 @@ package cx.lpm.mobile.core.demo
 /** A service as [p] runs it: on its copy's own port, with the config's beside it when that moved it. */
 internal fun DemoWorld.serviceDict(s: DemoWorld.Svc, p: DemoWorld.Project): Dict {
     val port = movedPort(s.port, p)
-    val d = mutableMapOf<String, Any?>("name" to s.name, "cmd" to s.cmd, "port" to port)
+    val d = mutableMapOf<String, Any?>(
+        "name" to s.name,
+        "cmd" to s.cmd,
+        "port" to port,
+        "restart" to restartsOnCrash(p.name, s.name)
+    )
     if (port != s.port) d["configPort"] = s.port
     return d
 }
 
 /** A started service, saying how it ended once its command did. */
-internal fun DemoWorld.startedServiceDict(s: DemoWorld.Svc, p: DemoWorld.Project): Dict =
-    if (s.exited) {
-        serviceDict(s, p) + mapOf("exited" to true, "exitCode" to s.exitCode)
-    } else {
-        serviceDict(s, p)
+internal fun DemoWorld.startedServiceDict(s: DemoWorld.Svc, p: DemoWorld.Project): Dict {
+    if (!s.exited) return serviceDict(s, p)
+    val d = serviceDict(s, p) + mapOf("exited" to true, "exitCode" to s.exitCode)
+    return when {
+        s.gaveUp -> d + mapOf("gaveUpAfter" to RESTART_TRIES)
+
+        s.restartAt != null -> d + mapOf(
+            "restarting" to mapOf(
+                "at" to s.restartAt,
+                "wait" to restartWait(s.tries),
+                "try" to s.tries + 1,
+                "of" to RESTART_TRIES
+            )
+        )
+
+        else -> d
     }
+}
+
+internal fun DemoWorld.restartsOnCrash(project: String, service: String): Boolean {
+    val written = serviceExtras["$project\n$service"]
+        ?: serviceExtras["${originalName(project)}\n$service"]
+    return written?.get("restart") == "on-crash"
+}
 
 internal fun statusDict(s: DemoWorld.Status): Dict {
     val d = mutableMapOf<String, Any?>(
@@ -117,7 +140,7 @@ internal fun terminalDict(t: DemoWorld.Terminal): Dict {
         put("cli", t.cli)
         put("canFork", agent)
         put("canForkCopy", agent && !t.remote)
-        put("canContinueIn", (t.cli == "claude" || t.cli == "codex") && !t.remote)
+        put("canContinueIn", t.cli in CONVERSATIONAL && !t.remote)
         put("canTitle", agent && t.label != DemoWorld.CONVERSATION_TITLE)
         put("closesWhenDone", t.closesWhenDone)
         put("canSwitchAccount", agent && !t.remote)

@@ -11,6 +11,7 @@ import cx.lpm.mobile.feature.speech.engine.ClipPlayer
 import cx.lpm.mobile.feature.speech.engine.SpeechEngine
 import cx.lpm.mobile.feature.speech.engine.Utterance
 import cx.lpm.mobile.feature.speech.playback.NowPlaying
+import cx.lpm.mobile.feature.speech.playback.NowPlayingInfo
 import cx.lpm.mobile.feature.speech.text.SpeechMarks
 import cx.lpm.mobile.feature.speech.text.SpeechText
 import java.util.Base64
@@ -63,6 +64,9 @@ class SpeechStore @Inject constructor(
     private var generation = 0
     private val utterances = mutableMapOf<String, Int>()
 
+    /** The readings being played one after another, if any. */
+    internal var run: SpeechRun? = null
+
     /** The in-flight Settings voice sample, which belongs to no reading session. */
     private var previewId: String? = null
 
@@ -82,45 +86,64 @@ class SpeechStore @Inject constructor(
         markdown: String,
         requestSpeech: (reqId: String, text: String) -> Unit
     ): ReadAloudResult {
+        run?.onSpeechTaken()
         if (state.value.sourceId == sourceId && state.value.isActive) {
             stop()
             return ReadAloudResult.Stopped
         }
         val segments = SpeechText.segments(markdown)
         if (segments.isEmpty()) return ReadAloudResult.NothingToRead
+        read(
+            SpeechReading(sourceId, title, subtitle, segments, SpeechMarks(markdown, segments)),
+            requestSpeech = requestSpeech
+        )
+        return ReadAloudResult.Started
+    }
+
+    /**
+     * Read [reading] from segment [from], in the voice Settings names or, with [onPhone],
+     * the phone's own.
+     */
+    internal fun read(
+        reading: SpeechReading,
+        from: Int = 0,
+        onPhone: Boolean = false,
+        requestSpeech: (reqId: String, text: String) -> Unit = { _, _ -> }
+    ) {
         stop()
         val prefs = prefs.speechPrefs
+        val segments = reading.segments
         progress.reset(segments)
-        marks = SpeechMarks(markdown, segments)
+        marks = reading.marks
         // Settings can have moved the speed since the last reading.
         mutableState.update {
             it.copy(
                 rate = prefs.rate,
-                title = title,
-                subtitle = subtitle,
-                sourceId = sourceId,
+                title = reading.title,
+                subtitle = reading.subtitle,
+                sourceId = reading.sourceId,
                 segmentCount = segments.size,
                 segmentStarts = progress.segmentStarts,
                 following = true
             )
         }
 
-        if (prefs.engine == SpeechPrefs.ENGINE_MAC) {
+        if (prefs.engine == SpeechPrefs.ENGINE_MAC && !onPhone) {
             // The Mac renders the whole document in one clip, so nothing reports
             // per-word timing. The segments still map a playback position back to a
             // block by character offset — approximate, but rarely off by a paragraph.
             val reqId = UUID.randomUUID().toString()
             pendingReqId = reqId
+            pendingStart = from.takeIf { it > 0 }
             // Marked while the Mac renders, so the reply shows where it starts.
-            mutableState.update { it.copy(isLoading = true, mode = Mode.Speaking).heard(0) }
+            mutableState.update { it.copy(isLoading = true, mode = Mode.Speaking).heard(from) }
             updateNowPlaying()
             requestSpeech(reqId, segments.joinToString(" ") { it.text })
-            return ReadAloudResult.Started
+            return
         }
         audio.activate()
-        speak(from = 0)
+        speak(from = from)
         ticker.start()
-        return ReadAloudResult.Started
     }
 
     /**
@@ -128,6 +151,7 @@ class SpeechStore @Inject constructor(
      * the reading state machine, so the reader bar doesn't flash up for it.
      */
     fun preview(voiceId: String) {
+        run?.onSpeechTaken()
         stop()
         val id = "preview-${++generation}"
         previewId = id
@@ -148,7 +172,7 @@ class SpeechStore @Inject constructor(
             return
         }
         lateinit var player: ClipPlayer
-        player = clips.create(onFinish = { if (clip === player) stop() })
+        player = clips.create(onFinish = { if (clip === player) ended() })
         if (!player.load(data, prefs.speechPrefs.rate)) {
             fail(SpeechError.Playback)
             return
@@ -178,8 +202,33 @@ class SpeechStore @Inject constructor(
         progress.reset(emptyList())
         marks = null
         mutableState.update { SpeechState(rate = it.rate, error = it.error) }
+        // A run keeps the audio and the media controls between readings.
+        if (run == null) release()
+    }
+
+    /** Hands back the audio and takes the media controls down. */
+    internal fun release() {
         nowPlaying.clear()
         audio.deactivate()
+    }
+
+    /** The voice got to the end. */
+    private fun ended() {
+        stop()
+        run?.onSpeechEnded()
+    }
+
+    /** What's pressed on the lock screen, the notification or headphones. */
+    fun remote(command: SpeechRemote) {
+        run?.let { return it.remote(command) }
+        when (command) {
+            SpeechRemote.Play -> resume()
+            SpeechRemote.Pause -> pause()
+            SpeechRemote.Toggle -> togglePause()
+            SpeechRemote.Stop -> stop()
+            SpeechRemote.Next -> skip(1)
+            SpeechRemote.Previous -> skip(-1)
+        }
     }
 
     fun togglePause() {
@@ -346,18 +395,25 @@ class SpeechStore @Inject constructor(
 
     private fun fail(error: SpeechError) {
         stop()
+        if (run?.onSpeechFailed(error) == true) return
         mutableState.update { it.copy(error = error) }
     }
 
     private fun updateNowPlaying() {
         val s = state.value
-        nowPlaying.update(
-            s.title,
-            s.subtitle,
-            playing = s.mode == Mode.Speaking,
-            seekable = s.canSeek
-        )
+        showNowPlaying(s.title, s.subtitle, playing = s.mode == Mode.Speaking)
     }
+
+    internal fun showNowPlaying(title: String, subtitle: String, playing: Boolean) =
+        nowPlaying.update(
+            NowPlayingInfo(
+                title = title,
+                subtitle = subtitle,
+                playing = playing,
+                seekable = state.value.canSeek,
+                replies = run != null
+            )
+        )
 
     // Engine callbacks
 
@@ -379,7 +435,7 @@ class SpeechStore @Inject constructor(
             if (!state.value.isActive) audio.deactivate()
             return
         }
-        if (utterances[utteranceId] == progress.lastIndex) stop()
+        if (utterances[utteranceId] == progress.lastIndex) ended()
     }
 
     override fun onUnavailable() {
@@ -388,11 +444,17 @@ class SpeechStore @Inject constructor(
 
     // Audio session callbacks
 
-    override fun onInterruptionBegan() = pause()
+    override fun onInterruptionBegan() {
+        pause()
+        run?.onSpeechInterrupted()
+    }
 
     override fun onInterruptionEnded() = resume()
 
-    override fun onRouteLost() = pause()
+    override fun onRouteLost() {
+        pause()
+        run?.onSpeechInterrupted()
+    }
 }
 
 private const val PREVIEW_TEXT = "This is how your automation replies will sound."

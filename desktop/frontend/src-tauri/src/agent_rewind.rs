@@ -15,7 +15,7 @@ static SELECTED: LazyLock<Regex> =
 static OPTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
-static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯!#]").unwrap());
+static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯›!#]").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
 /// How Claude shows an image or a long paste, which the conversation's prompt
 /// leaves out or holds whole.
@@ -136,6 +136,16 @@ fn first_line(prompt: &str) -> String {
 pub(crate) fn sent(row: &str, prompt: &str) -> bool {
     let row = bare(row);
     !row.is_empty() && bare(prompt).starts_with(&row)
+}
+
+/// Whether the chat's prompt `shown` is `sent`: the chat leaves out the marks
+/// where images were, and ends one too long to keep whole with "…".
+pub(crate) fn same(shown: &str, sent: &str) -> bool {
+    let (shown, sent) = (bare(shown), bare(sent));
+    match shown.strip_suffix('…') {
+        Some(head) => sent == shown || sent.starts_with(head.trim_end()),
+        None => shown == sent,
+    }
 }
 
 fn bare(text: &str) -> String {
@@ -328,5 +338,15 @@ mod tests {
         assert!(!quotes(&quoted, &say("cherry")));
         assert!(quotes("Fix it please", "Fix it\nnow"));
         assert!(!quotes("Fix it", "[Image #1]"));
+    }
+
+    #[test]
+    fn a_prompt_in_the_chat_is_the_one_sent_whatever_it_leaves_out() {
+        assert!(same("what is this", "[Image #1] what is this"));
+        assert!(same("Fix the  typo", "Fix the\ntypo"));
+        assert!(same("A very long…", "A very long prompt"));
+        assert!(!same("Fix the typo", "Fix the typo in the cart"));
+        assert!(sent("Fix the", "Fix the typo"));
+        assert!(!sent("", "Fix the typo"));
     }
 }

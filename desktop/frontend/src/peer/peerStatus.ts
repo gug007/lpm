@@ -12,6 +12,9 @@ export interface PeerStatus {
   // Still connected but not answering, so a Reconnect is worth offering even
   // though nothing has failed yet.
   reconnect?: boolean;
+  // It may only be asleep, and lpm can wake it: not tried yet, being woken now,
+  // or a minute of it got no answer.
+  wake?: "offer" | "waking" | "failed";
 }
 
 const TONE_COLORS: Record<StatusTone, string> = {
@@ -33,7 +36,13 @@ export function toneColor(tone: StatusTone): string {
 export function humanizeError(raw: string): string {
   const s = raw.toLowerCase();
   if (!s.trim()) return "Not connected";
-  if (s.includes("timed out") || s.includes("timeout") || s.includes("os error 60"))
+  if (
+    s.includes("timed out") ||
+    s.includes("timeout") ||
+    s.includes("os error 60") ||
+    s.includes("host is down") ||
+    s.includes("did not properly respond")
+  )
     return "Not responding — it may be asleep or on another network";
   if (s.includes("connection refused") || s.includes("os error 61"))
     return "Refused the connection — lpm may not be running there";
@@ -67,6 +76,29 @@ export function humanizeError(raw: string): string {
 export function peerStatus(peer: PeerClient): PeerStatus {
   if (!peer.enabled) return { tone: "off", text: "Off", detail: "" };
   if (peer.connected) return connectedStatus(peer);
+  if (peer.waking) return { tone: "pending", text: "Waking it…", detail: "", wake: "waking" };
+  if (peer.wakeFailed) {
+    const detail = `It didn't answer within a minute. ${wakeHint(peer.platform)}`;
+    return { tone: "error", text: "Didn't wake", detail, wake: "failed" };
+  }
+  const status = awayStatus(peer);
+  return canBeAsleep(peer) ? { ...status, wake: "offer" } : status;
+}
+
+// Whether it going quiet looks like sleep: something that answers, if only to
+// refuse, is awake.
+function canBeAsleep(peer: PeerClient): boolean {
+  const asleep = /timed out|timeout|host is down|did not properly respond|no route to host|unreachable|nodename|lookup/i;
+  return !!peer.canWake && (!peer.lastError || asleep.test(peer.lastError));
+}
+
+function wakeHint(platform?: string): string {
+  return platform === "macos"
+    ? "It may be shut down or running on battery, or Wake for network access may be off in its Battery or Energy settings."
+    : "It may be shut down or running on battery, or its network card may not be set to wake it.";
+}
+
+function awayStatus(peer: PeerClient): PeerStatus {
   if (peer.sshHost) {
     if (peer.tunnel === "connecting")
       return { tone: "pending", text: `Connecting over SSH to ${peer.sshHost}…`, detail: "" };
@@ -93,6 +125,7 @@ function connectedStatus(peer: PeerClient): PeerStatus {
       text: "Not responding",
       detail: "Still connected, but it hasn't answered for a few seconds. lpm reconnects after a minute of silence.",
       reconnect: true,
+      ...(peer.canWake && { wake: "offer" as const }),
     };
   if (link?.health === "slow" && link.rttMs)
     return { tone: "pending", text: `Slow · ${rttText(link.rttMs)} round trip`, detail: "" };
@@ -138,6 +171,11 @@ export function peerDownCopy(alias: string, status: PeerStatus | null): { title:
       fix,
     };
   }
-  const detail = status?.tone === "error" ? `${status.text}. Trying again…` : "Reconnecting…";
-  return { title: `${alias} disconnected`, detail, fix };
+  return { title: `${alias} disconnected`, detail: downDetail(status), fix };
+}
+
+function downDetail(status: PeerStatus | null): string {
+  if (status?.wake === "waking") return "Waking it. This can take up to a minute…";
+  if (status?.wake === "failed") return status.detail;
+  return status?.tone === "error" ? `${status.text}. Trying again…` : "Reconnecting…";
 }

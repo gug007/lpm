@@ -15,6 +15,7 @@ private const val CODEX_BASELINE = 12_000
 internal fun DemoServer.demoTurn(id: String): Dict? = when (demoTerminal(id)?.cli) {
     "claude" -> mapOf("model" to "claude-fable-5-2", "effort" to "high")
     "codex" -> mapOf("model" to "gpt-6.1-sol", "effort" to "high")
+    "opencode" -> mapOf("model" to "claude-fable-5-2", "effort" to "high")
     else -> null
 }
 

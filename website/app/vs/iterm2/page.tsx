@@ -8,7 +8,6 @@ import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
-import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
 import {
@@ -24,7 +23,6 @@ import { checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import { ITERM2_CHECKED } from "./_components/checked";
@@ -123,7 +121,6 @@ const structuredData = [
     { name: "Compare", path: VS_BASE_PATH },
     { name: "iTerm2", path: PATH },
   ]),
-  screenRecordingJsonLd("duplicate-project"),
 ];
 
 export default function LpmVsIterm2Page() {
@@ -241,13 +238,7 @@ export default function LpmVsIterm2Page() {
 
       <Matrix />
 
-      <SectionVideo
-        eyebrow="See it"
-        title="The thing a terminal window cannot do"
-        description="Copying a project so a second agent gets its own checkout, its own services, and its own terminals."
-        clip="duplicate-project"
-        label="Duplicating a project in lpm into an independent copy with its own services, terminals, and agents."
-      />
+      <DemoSection {...ITERM2_DEMO} />
 
       <WhenToPick
         title="When to keep iTerm2 alone, and when to add lpm"
@@ -276,8 +267,6 @@ export default function LpmVsIterm2Page() {
           ],
         }}
       />
-
-      <DemoSection {...ITERM2_DEMO} />
 
       <Faq title="lpm vs iTerm2 — the honest FAQ" items={FAQ_ITEMS} />
 

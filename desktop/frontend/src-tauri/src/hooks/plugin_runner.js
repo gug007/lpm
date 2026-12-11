@@ -9,6 +9,7 @@ const HOOKS = __LPM_HOOKS__
 // once: ending one that isn't live reports nothing.
 function lpmTurns() {
   const live = new Map()
+  let shown
   let reported = Promise.resolve()
   const report = (id, state) => {
     reported = reported.then(() => run(HOOKS[state], id))
@@ -23,6 +24,12 @@ function lpmTurns() {
     },
     end(id, state) {
       if (live.delete(id)) report(id, state)
+    },
+    // The session the terminal shows, reported when it's another one.
+    show(id) {
+      if (id === shown) return
+      shown = id
+      report(id, "session")
     },
     settled: () => reported,
   }

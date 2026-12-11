@@ -57,7 +57,8 @@ data class ConversationTurnStats(
 
 /**
  * A conversation's context meter: how full its agent's window is, and which agent it
- * is, for the card that says the rest. [provider]: "claude" or "codex".
+ * is, for the card that says the rest. [provider]: "claude" or "codex": OpenCode says no
+ * window.
  */
 data class ConversationMeter(val usage: ConversationUsage, val provider: String) {
     /** The agent as the card names it. */

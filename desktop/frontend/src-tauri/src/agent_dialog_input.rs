@@ -24,6 +24,10 @@ static CHAT_ROW: LazyLock<Regex> =
 static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
 // A permission prompt's yes and no open a text box on Tab.
 static AMEND_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btab to amend\b"));
+// What the hint says while one of those boxes is open.
+static OPEN_HINT: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"(?i)^\s*(?:ctrl\+x ctrl\+k twice to stop background agents · )?esc to cancel\s*$")
+});
 // The no's box, open: Codex draws a plain answer with these words.
 static AMENDED_NO: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^no, and tell \S+ what to do differently$"));
@@ -34,7 +38,7 @@ const CHAT_LABEL: &str = "Chat about this";
 const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 const CLEAR_LINE: &str = "\x15";
-const SHIFT_TAB: &str = "\x1b[Z";
+pub(super) const SHIFT_TAB: &str = "\x1b[Z";
 const TAB: &str = "\t";
 /// Anything longer belongs in the terminal.
 const MAX_TEXT_CHARS: usize = 1000;
@@ -42,7 +46,8 @@ const MAX_TEXT_CHARS: usize = 1000;
 /// `options`, read top down (`ruled`: which had a rule drawn above them), with
 /// their text boxes and "Chat about this" marked. A box holding text is named
 /// by what it is, and holds the text. `below` is the rows under the last. Where
-/// its hint offers Tab to amend, the first answer and the no are marked `amends`.
+/// its hint offers Tab to amend, the first yes and the no are marked `amends`;
+/// where it doesn't, such a box may be open, and its words its row's label.
 /// Under the "Ask" tabs (`ask`) the last is a box.
 pub(super) fn with_inputs<S: AsRef<str>>(
     options: Vec<AgentDialogOption>,
@@ -58,6 +63,12 @@ pub(super) fn with_inputs<S: AsRef<str>>(
         .iter()
         .take(4)
         .any(|row| AMEND_HINT.is_match(row.as_ref()));
+    let open = !amend
+        && below
+            .iter()
+            .take(4)
+            .any(|row| OPEN_HINT.is_match(row.as_ref()));
+    let yes = options.iter().position(|o| !refuses(o));
     let chats: Vec<bool> = options.iter().map(|o| CHAT.is_match(&o.label)).collect();
     let last = options.len().saturating_sub(1);
     options
@@ -70,7 +81,7 @@ pub(super) fn with_inputs<S: AsRef<str>>(
                 return option;
             }
             let placeholder = PLACEHOLDER.is_match(&option.label)
-                || (amend && AMENDED_NO.is_match(&option.label));
+                || ((amend || open) && AMENDED_NO.is_match(&option.label));
             let own = match chats.get(i + 1) {
                 Some(chat) => *chat && ruled.get(i + 1) == Some(&true),
                 None => ask,
@@ -78,7 +89,8 @@ pub(super) fn with_inputs<S: AsRef<str>>(
             let approves = plan && i == last;
             option.typed = placeholder || own || approves;
             if !option.typed {
-                option.amends = amend && (i == 0 || refuses(&option));
+                option.amends = amend && (Some(i) == yes || refuses(&option));
+                option.unnumbered = open && option.selected;
                 return option;
             }
             option.input = true;
@@ -177,15 +189,16 @@ fn rows(dialog: &AgentDialog) -> Vec<&AgentDialogOption> {
 
 /// The arrow keys from the highlighted row to `option`'s, or None when the
 /// screen shows none highlighted.
-fn arrows_to(dialog: &AgentDialog, option: &AgentDialogOption) -> Option<String> {
+pub(super) fn arrows_to(dialog: &AgentDialog, option: &AgentDialogOption) -> Option<String> {
     let list = rows(dialog);
     let from = list.iter().position(|o| o.selected)?;
     let to = list.iter().position(|o| o.key == option.key)?;
     Some(if to < from { UP } else { DOWN }.repeat(to.abs_diff(from)))
 }
 
-/// Whether a number key wouldn't pick from where the highlight is: a text box
-/// takes it as text, and a preview's "Chat about this" ignores it.
+/// Whether a number key wouldn't pick from where the highlight is: a text box,
+/// or a yes or no with one open, takes it as text, and a preview's "Chat about
+/// this" ignores it.
 fn off_numbers(dialog: &AgentDialog) -> bool {
     dialog
         .options

@@ -98,12 +98,8 @@ export type DownloadSource =
   | "vs-conductor-cta"
   | "vs-compose-hero"
   | "vs-compose-cta"
-  | "vs-foreman-hero"
-  | "vs-foreman-cta"
-  | "vs-overmind-hero"
-  | "vs-overmind-cta"
-  | "vs-pm2-hero"
-  | "vs-pm2-cta";
+  | "procfile-hero"
+  | "procfile-cta";
 
 type TrackDownloadParams = {
   source: DownloadSource;

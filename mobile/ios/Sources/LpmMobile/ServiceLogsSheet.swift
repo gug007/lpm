@@ -4,7 +4,8 @@ import SwiftUI
 /// ended while its pane is still open — the mobile counterpart of the desktop's
 /// service pane. The Mac pushes it as it changes (`serviceLogsWatch`); one that
 /// predates that is polled every 3s instead. The toolbar carries the service's
-/// Start/Stop toggle, or Restart once it ended. Error lines are red, and under a
+/// Start/Stop toggle, or Restart once it ended, with Stop Trying while the Mac is
+/// bringing a crashed one back. Error lines are red, and under a
 /// crashed service's log Fix with … rows hand the crash to an agent in a new tab.
 struct ServiceLogsSheet: View {
     @Environment(AppModel.self) private var model
@@ -84,7 +85,9 @@ struct ServiceLogsSheet: View {
                     if pending {
                         ProgressView().controlSize(.small)
                     } else if ended != nil {
-                        Button("Restart") { model.restartService(project, service: service.name) }
+                        Button(ended?.restarting == nil ? "Restart" : "Start Now") {
+                            model.restartService(project, service: service.name)
+                        }
                     } else if running {
                         Button("Stop", role: .destructive) { model.toggleService(project, service: service.name) }
                     } else {
@@ -166,6 +169,10 @@ struct ServiceLogsSheet: View {
             }
             Spacer(minLength: 8)
             if pending { ProgressView().controlSize(.small) }
+            if !pending, ended?.restarting != nil {
+                Button("Stop Trying") { model.stopRestarting(project, service: service.name) }
+                    .font(.subheadline)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -174,12 +181,15 @@ struct ServiceLogsSheet: View {
 
     private var statusColor: Color {
         if pending { return .blue }
-        if let ended { return ended.crashed ? .red : Color(.systemGray3) }
+        if let ended {
+            if ended.restarting != nil { return .orange }
+            return ended.crashed ? .red : Color(.systemGray3)
+        }
         return running ? .green : Color(.systemGray3)
     }
     private var statusText: String {
         if pending { return running ? "Stopping…" : "Starting…" }
-        if let ended { return ended.exitText.prefix(1).uppercased() + ended.exitText.dropFirst() }
+        if let ended { return ended.endedText.prefix(1).uppercased() + ended.endedText.dropFirst() }
         return running ? "Running" : "Stopped"
     }
 }

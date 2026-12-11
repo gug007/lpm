@@ -239,7 +239,7 @@ pub(crate) fn stopped(call: &mut ToolCall) {
 
 /// A command as a line. Agents run long ones, and say in a few words what each
 /// is for, which is what reads on a phone; a short command speaks for itself.
-fn command(command: &str, description: &str) -> ToolCall {
+pub(crate) fn command(command: &str, description: &str) -> ToolCall {
     let short = short_command(command);
     let fits = short.chars().count() <= SHORT_COMMAND && !command.trim().contains('\n');
     if fits || description.trim().is_empty() {

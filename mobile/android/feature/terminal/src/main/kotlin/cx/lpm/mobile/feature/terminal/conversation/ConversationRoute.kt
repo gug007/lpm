@@ -109,6 +109,7 @@ internal fun ConversationRoute(
     val details by rememberUpdatedState(state.details)
     val held by rememberUpdatedState(state.held)
     val images by rememberUpdatedState(state.images)
+    val heldUp by rememberUpdatedState(state.heldUp)
     val pictures = viewModel.media.pictures.collectAsStateWithLifecycle()
     val ask by rememberUpdatedState(state.ask ?: state.start)
     val (links, showsImages) = state.links to state.showsImages
@@ -124,7 +125,7 @@ internal fun ConversationRoute(
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
     val agentsShown by viewModel.agentsShown.collectAsStateWithLifecycle()
     val askedCommand by viewModel.askedCommand.collectAsStateWithLifecycle()
-    val showsAgents = provider == "claude" && viewModel.showsAgents
+    val showsAgents = provider != "codex" && viewModel.showsAgents
     val tray = remember(state.items, live, showsAgents) {
         if (showsAgents) ConversationAgentsTray.agents(state.items, live) else emptyList()
     }
@@ -147,12 +148,11 @@ internal fun ConversationRoute(
         }
     }
     BackHandler(enabled = opened != null) { openAgent(null) }
-    val agent = state.agent?.provider?.let { providerMeta(it).short }
-    val title = agent ?: stringResource(R.string.conversation_agent)
-    val reading = remember(slots, target, title) {
+    val agent = providerMeta(provider).short
+    val reading = remember(slots, target, agent) {
         slots.messageReading?.let { read ->
             @Composable { row: String, markdown: String ->
-                read("${target.terminal}:$row", title, target.project, markdown, target.session)
+                read("${target.terminal}:$row", agent, target.project, markdown, target.session)
             }
         }
     }
@@ -180,8 +180,7 @@ internal fun ConversationRoute(
         agentOptions,
         limitModel,
         footerModel,
-        slots,
-        title
+        slots
     ) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
@@ -194,6 +193,7 @@ internal fun ConversationRoute(
             onEditPrompt = onEditPrompt,
             onFocusComposer = onFocusComposer,
             onShowTerminal = onShowTerminal,
+            onDontContinue = viewModel::dontContinue,
             onSend = onSend,
             agent = agent,
             onRewind = if (canRewind) {
@@ -229,12 +229,13 @@ internal fun ConversationRoute(
             onContextCard = meterModel::loadLimits,
             limitMove = { limitMove },
             onMoveAccount = limitModel::move,
+            heldUp = { heldUp },
             onLimitCard = limitModel::readAccounts,
             accountChoices = slots.tabAccountChoices?.let { choices ->
                 { term -> choices(this, target.session, term) }
             },
             quoteSource = { quote, prompt ->
-                ConversationQuoteSource.find(quote, prompt, items, title, quoteWords)
+                ConversationQuoteSource.find(quote, prompt, items, agent, quoteWords)
             },
             onShowItem = { id ->
                 rows.firstOrNull { it.holds(id) }?.let { reveal = ConversationReveal(it.id) }
@@ -301,6 +302,13 @@ internal fun ConversationRoute(
                 onMain = { openAgent(null) },
                 onFold = viewModel::foldAgents,
                 modifier = Modifier.background(conversationSurface(background))
+            )
+        }
+        if (opened == null) {
+            ConversationAskDock(
+                state,
+                actions,
+                Modifier.background(conversationSurface(background))
             )
         }
         slots.speechBar(conversationSurface(background))

@@ -23,7 +23,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (nav back) | `arrow_back_ios_new` | 24 dp | `GlassIconButton` back | |
 | `chevron.down` | `keyboard_arrow_down` | 18 dp folder rows, 22 dp Mac switcher and submenu header | folder rows, Mac switcher, submenu header | |
 | `chevron.up.chevron.down` | `unfold_more` | 18 dp | `PickerRow` | |
-| `ellipsis` | `more_horiz` | 28 dp | "…" toolbar button | "More" |
+| `ellipsis` | `more_horiz` | 28 dp, 56 dp | "…" toolbar button; a reply's screen, "… Is Working" | "More" |
 | `plus` | `add` | 30 dp toolbar, 24 dp in rows, 22 dp stepper | "+", "New tab", stepper | "Add" |
 | `minus` | `remove` | 22 dp | stepper | |
 | `magnifyingglass` | `search` | 22 dp | `SearchField` | |
@@ -109,7 +109,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `faceid` | `lock` | 52 dp | the app lock's cover | |
 | `exclamationmark.circle.fill` | `error` (fill) | text size | agent problem | |
 | `exclamationmark.circle` | `error` | 14 dp, 16 dp, 56 dp | queued action not sent, a pick from an agent's question that didn't land, invalid configuration | |
-| `clock` | `schedule` | 14 dp | queued action waiting | |
+| `clock` | `schedule` | 14 dp, 16 dp | queued action waiting, a chat card for a plan limit Claude waits out | |
 | `doc.on.doc` | `content_copy` | 22 dp | Copy Branch Name | |
 | `arrow.triangle.pull` | `merge` | 22 dp | Create Pull Request… | |
 | `sparkles` | `auto_awesome` | 22 dp | Auto Commit / Auto Create PR | |
@@ -121,7 +121,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |
 | `return` (⏎ cap) | `keyboard_return` | 17 dp | terminal key bar ⏎ (the platform font's ⏎ is thin) | "⏎" |
 | `terminal` / `text.bubble` (key bar) | `terminal` / `chat_bubble` | 15 dp | an agent tab's key bar, beside "Terminal" / "Chat" | |
-| `questionmark.bubble` | `contact_support` | 16 dp | a chat whose last reply asks you something, beside "… asked you a question" | |
+| `questionmark.bubble` | `contact_support` | 56 dp | a reply's screen, "… Has a Question" | |
 | `doc.on.clipboard` | `content_paste` | 22 dp | "Paste Image" | |
 | `keyboard.chevron.compact.down` | `keyboard_hide` | 22 dp | key bar, closes the keyboard | "Hide keyboard" |
 | `wand.and.stars` | `auto_fix_high` | 15–22 dp | "Rewrite", default rewrite action | |
@@ -193,6 +193,9 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `play.fill` / `pause.fill` (reader) | `play_arrow` / `pause` (fill) | 20 dp in the mini player's 38 dp circle, 34 dp in the full player's 64 dp one | reader play / pause | "Play" / "Pause" |
 | `xmark` (reader) | `close` | 20 dp | mini player stop | "Stop reading" |
 | `scope` | `my_location` | 16 dp | "Back to reading" over the mini player | |
+| `headphones` / `play.fill` (Catch up) | `headphones` / `play_arrow` (fill) | 22 dp on a 36 dp circle / 22 dp | Catch up at the top of Messages | |
+| `arrow.counterclockwise` / `forward.end.fill` (Catch up) | `replay` / `skip_next` (fill) | 30 dp / 36 dp | Catch up's controls beside play | "Replay" / "Skip" |
+| `mic.fill` (Catch up) | `mic` (fill) | 22 dp | "Reply by voice" | |
 | `play.circle` (sample) | `play_circle` | 24 dp | Settings → Read aloud "Hear a sample" | |
 | `waveform.badge.exclamationmark` | `graphic_eq` | 24 dp | "Your installed voices are all basic ones…" | |
 | `arrow.clockwise` (service) | `refresh` | 17 dp | an ended service's Restart button and long-press Restart, "Reopened after lpm restarted" banner | "Restart <service>" |

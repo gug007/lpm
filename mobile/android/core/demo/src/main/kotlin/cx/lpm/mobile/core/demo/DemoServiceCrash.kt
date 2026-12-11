@@ -27,28 +27,74 @@ internal val WORKER_CRASH_LOG = listOf(
     ""
 ).joinToString("\n")
 
-/** Ends [service] with exit code 1 a moment after it starts, if it's the one that crashes. */
+internal const val RESTART_TRIES = 5
+
+/** Seconds before a crashed service starts again, twice as long each time. */
+internal fun restartWait(tries: Int): Int = 2 shl tries
+
+/**
+ * Ends [service] with exit code 1 a moment after it starts, if it's the one that
+ * crashes. Set to start again, it does, and crashes each time.
+ */
 internal fun DemoServer.crashSoon(project: String, service: String) {
     if (project != CRASHING_PROJECT || service != CRASHING_SERVICE) return
     pushAfter(2.4) {
-        val idx = world.projectIndex(project) ?: return@pushAfter null
-        val s = world.projects[idx].services.firstOrNull { it.name == service }
-            ?: return@pushAfter null
+        val s = demoService(project, service) ?: return@pushAfter null
         if (!s.running || s.exited) return@pushAfter null
         s.exited = true
         s.exitCode = 1
+        if (world.restartsOnCrash(project, service)) comeBack(project, service, s)
         mapOf("t" to "projects-changed")
     }
 }
 
+private fun DemoServer.comeBack(project: String, service: String, crashed: DemoWorld.Svc) {
+    val tries = crashed.tries
+    if (tries >= RESTART_TRIES) {
+        crashed.gaveUp = true
+        return
+    }
+    val wait = restartWait(tries)
+    val at = world.clock.millis() + wait * 1000L
+    crashed.restartAt = at
+    pushAfter(wait.toDouble()) {
+        val s = demoService(project, service)?.takeIf { it.restartAt == at }
+            ?: return@pushAfter null
+        s.start()
+        s.tries = tries + 1
+        crashSoon(project, service)
+        mapOf("t" to "projects-changed")
+    }
+}
+
+internal fun DemoServer.registerStopRestarting() {
+    register("stopRestarting") { o ->
+        val name = o.string("name") ?: return@register
+        val service = o.string("service") ?: return@register
+        val s = demoService(name, service) ?: return@register
+        s.restartAt = null
+        pushAfter(0.1, mapOf("t" to "stopRestarting", "ok" to true))
+        pushAfter(0.2, mapOf("t" to "projects-changed"))
+    }
+}
+
+private fun DemoServer.demoService(project: String, service: String): DemoWorld.Svc? =
+    world.project(project)?.services?.firstOrNull { it.name == service }
+
 internal fun DemoWorld.Svc.start() {
     running = true
-    exited = false
-    exitCode = null
+    settle()
 }
 
 internal fun DemoWorld.Svc.stop() {
     running = false
+    settle()
+}
+
+private fun DemoWorld.Svc.settle() {
     exited = false
     exitCode = null
+    tries = 0
+    restartAt = null
+    gaveUp = false
 }

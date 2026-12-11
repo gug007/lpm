@@ -1,11 +1,11 @@
-import type { ResumableProvider } from "../agentSession";
+import type { AgentSessionProvider } from "../agentSession";
 import type { AgentSessionSummary } from "../agentSessions";
 import { cleanPrompt } from "../sessionText";
 
 // One place another of the project's conversations says the words
 // (agent_conversation_search.rs).
 export interface ChatHit {
-  provider: Extract<ResumableProvider, "claude" | "codex">;
+  provider: AgentSessionProvider;
   sessionId: string;
   title?: string | null;
   preview?: string | null;

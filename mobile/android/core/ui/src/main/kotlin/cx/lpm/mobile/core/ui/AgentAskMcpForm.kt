@@ -1,14 +1,11 @@
 package cx.lpm.mobile.core.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,7 +16,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,14 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -62,10 +55,7 @@ import cx.lpm.mobile.core.model.McpFormField
 private val CardShape = RoundedCornerShape(14.dp)
 private val RowShape = RoundedCornerShape(10.dp)
 private val FieldShape = RoundedCornerShape(8.dp)
-private val ButtonShape = RoundedCornerShape(7.dp)
 private const val MAX_LENGTH = 1000
-
-private enum class Look { Plain, Amber, Quiet }
 
 /**
  * An MCP server's form in a conversation, filled in here as in the terminal: a field is
@@ -140,7 +130,7 @@ fun AgentAskMcpForm(
             }
         }
         if (form.above > 0) {
-            More(
+            McpFormMore(
                 pluralStringResource(R.plurals.ui_mcp_form_more_above, form.above, form.above),
                 enabled
             ) {
@@ -164,50 +154,22 @@ fun AgentAskMcpForm(
                         focus = focusOn == field.label,
                         onFocus = { focusOn = null },
                         onChange = { text = it },
-                        onSet = { act(McpFormAction.Text(text)) }
+                        onSet = { typed?.let { act(McpFormAction.Text(it)) } }
                     )
 
-                    field.choices != null -> FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        field.choices.orEmpty().forEachIndexed { at, choice ->
-                            val icon = when {
-                                field.many && choice.picked -> DesignR.drawable.ic_check_box_fill
-                                field.many -> DesignR.drawable.ic_check_box_outline_blank
-                                choice.picked -> DesignR.drawable.ic_circle_circle
-                                else -> DesignR.drawable.ic_circle
-                            }
-                            FormButton(
-                                choice.label,
-                                enabled,
-                                if (choice.picked) Look.Amber else Look.Plain,
-                                icon,
-                                picked = choice.picked
-                            ) { act(McpFormAction.Choose(at)) }
-                        }
-                        if (field.many) {
-                            FormButton(
-                                stringResource(R.string.ui_mcp_form_done),
-                                enabled,
-                                Look.Quiet
-                            ) {
-                                act(McpFormAction.Close)
-                            }
-                        }
-                    }
+                    field.choices != null -> AgentAskMcpChoices(field, enabled, act)
 
                     field.kind == McpFormField.Kind.List -> Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FormButton(stringResource(R.string.ui_mcp_form_choose), enabled) {
+                        McpFormButton(stringResource(R.string.ui_mcp_form_choose), enabled) {
                             act(McpFormAction.Open)
                         }
                         if (field.value.isNotEmpty()) {
-                            FormButton(
+                            McpFormButton(
                                 stringResource(R.string.ui_mcp_form_clear),
                                 enabled,
-                                Look.Quiet
+                                McpFormLook.Quiet
                             ) {
                                 act(McpFormAction.Unset)
                             }
@@ -223,20 +185,20 @@ fun AgentAskMcpForm(
                         ).forEach { (yes, words) ->
                             val answer = stringResource(words)
                             val picked = field.value == if (yes) "Yes" else "No"
-                            FormButton(
+                            McpFormButton(
                                 answer,
                                 enabled,
-                                if (picked) Look.Amber else Look.Plain,
+                                if (picked) McpFormLook.Amber else McpFormLook.Plain,
                                 picked = picked
                             ) {
                                 act(McpFormAction.Toggle(yes))
                             }
                         }
                         if (field.value.isNotEmpty()) {
-                            FormButton(
+                            McpFormButton(
                                 stringResource(R.string.ui_mcp_form_clear),
                                 enabled,
-                                Look.Quiet
+                                McpFormLook.Quiet
                             ) {
                                 act(McpFormAction.Unset)
                             }
@@ -246,7 +208,7 @@ fun AgentAskMcpForm(
             }
         }
         if (form.below > 0) {
-            More(
+            McpFormMore(
                 pluralStringResource(R.plurals.ui_mcp_form_more_below, form.below, form.below),
                 enabled
             ) {
@@ -254,10 +216,10 @@ fun AgentAskMcpForm(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FormButton(stringResource(R.string.ui_mcp_form_accept), enabled, Look.Amber) {
+            McpFormButton(stringResource(R.string.ui_mcp_form_accept), enabled, McpFormLook.Amber) {
                 act(McpFormAction.Accept)
             }
-            FormButton(stringResource(R.string.ui_mcp_form_decline), enabled) {
+            McpFormButton(stringResource(R.string.ui_mcp_form_decline), enabled) {
                 act(McpFormAction.Decline)
             }
         }
@@ -406,72 +368,6 @@ private fun TextControls(
                 }
             }
         )
-        FormButton(stringResource(R.string.ui_mcp_form_set), enabled, onClick = onSet)
-    }
-}
-
-@Composable
-private fun More(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        modifier = Modifier.clickableTarget(
-            remember { TouchTarget() },
-            remember { MutableInteractionSource() },
-            enabled,
-            Role.Button,
-            onClick
-        ),
-        style = LpmTheme.typography.caption1,
-        color = LpmTheme.colors.secondaryLabel
-    )
-}
-
-@Composable
-private fun FormButton(
-    label: String,
-    enabled: Boolean,
-    look: Look = Look.Plain,
-    @DrawableRes icon: Int? = null,
-    picked: Boolean? = null,
-    onClick: () -> Unit
-) {
-    val colors = LpmTheme.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val (fill, ink) = when (look) {
-        Look.Amber -> colors.orange.copy(alpha = 0.2f) to colors.orange
-        Look.Quiet -> Color.Transparent to colors.secondaryLabel
-        Look.Plain -> colors.label.copy(alpha = 0.07f) to colors.label
-    }
-    Row(
-        modifier = Modifier
-            .clickableTarget(remember { TouchTarget() }, interaction, enabled, Role.Button, onClick)
-            .semantics { if (picked != null) selected = picked }
-            .alpha(
-                when {
-                    !enabled -> 0.45f
-                    pressed -> 0.7f
-                    else -> 1f
-                }
-            )
-            .background(fill, ButtonShape)
-            .heightIn(min = 32.dp)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.size(14.dp)
-            )
-        }
-        Text(
-            label,
-            color = ink,
-            style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.Medium)
-        )
+        McpFormButton(stringResource(R.string.ui_mcp_form_set), enabled, onClick = onSet)
     }
 }

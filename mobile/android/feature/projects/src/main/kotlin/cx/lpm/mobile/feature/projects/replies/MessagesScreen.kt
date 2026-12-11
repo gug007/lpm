@@ -41,7 +41,8 @@ class MessagesActions(
     val back: () -> Unit = {},
     val open: (AgentReply) -> Unit = {},
     val toggleRead: (AgentReply) -> Unit = {},
-    val markAllRead: () -> Unit = {}
+    val markAllRead: () -> Unit = {},
+    val catchUp: () -> Unit = {}
 )
 
 @Composable
@@ -49,6 +50,7 @@ fun MessagesRoute(
     key: MessagesKey,
     onBack: () -> Unit,
     onOpen: (AgentReply) -> Unit,
+    onCatchUp: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MessagesViewModel = hiltViewModel<MessagesViewModel, MessagesViewModel.Factory>(
         creationCallback = { it.create(key) }
@@ -70,6 +72,10 @@ fun MessagesRoute(
             markAllRead = {
                 tap()
                 viewModel.markAllRead()
+            },
+            catchUp = {
+                tap()
+                onCatchUp()
             }
         )
     )
@@ -142,6 +148,9 @@ private fun MessagesList(state: MessagesUiState, actions: MessagesActions) {
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(top = 8.dp)
     ) {
+        if (state.unread.isNotEmpty()) {
+            ListSection { CatchUpButton(state.unread.size, actions.catchUp) }
+        }
         sections.forEachIndexed { i, (header, replies) ->
             ListSection(
                 header = header,

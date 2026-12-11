@@ -1,5 +1,10 @@
 package cx.lpm.mobile.feature.projects.replies
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +40,11 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
+import cx.lpm.mobile.core.model.ReplyShown
 import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
+import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R
@@ -49,6 +56,8 @@ class ReplyActions(
     val markRead: () -> Unit = {},
     val markUnread: () -> Unit = {},
     val openTab: (AgentReply) -> Unit = {},
+    /** Shows the reply that came after the one on screen. */
+    val show: (AgentReply) -> Unit = {},
     val media: ConversationMediaActions = ConversationMediaActions()
 )
 
@@ -102,6 +111,7 @@ fun ReplyRoute(
                 viewModel.markUnread()
             },
             openTab = onOpenTab,
+            show = viewModel::show,
             media = media
         ),
         speechBar = { slots.speechBar(LpmTheme.colors.systemGroupedBackground) }
@@ -111,7 +121,8 @@ fun ReplyRoute(
 /**
  * A reply (iOS `ReplyScreen`): its state, title and whose it is, Listen, the answer as
  * Markdown with the pictures and videos it names, Mark as Read or Unread, and its tab to
- * open; "Reply Gone" once its agent is.
+ * open; "Reply Gone" once its agent is. It stays while its agent takes up something new,
+ * which a line over it says.
  * [reading] reads the answer aloud, called only where the answer shows.
  */
 @Composable
@@ -142,11 +153,34 @@ fun ReplyScreen(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            val reply = state.reply
-            when {
-                reply != null -> ReplyContent(reply, state, reading, actions)
+            when (val shown = state.shown) {
+                null -> Unit
 
-                state.loaded -> EmptyState(
+                is ReplyShown.Reply -> Column(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        shown.since,
+                        transitionSpec = {
+                            (fadeIn() togetherWith fadeOut()).using(SizeTransform())
+                        },
+                        contentKey = { it::class },
+                        label = "since"
+                    ) { since ->
+                        ReplySinceBar(
+                            providerMeta(shown.reply.row.provider).short,
+                            since,
+                            actions.show
+                        )
+                    }
+                    ReplyContent(shown.reply, state, reading, actions)
+                }
+
+                is ReplyShown.Waiting -> ReplyWaiting(
+                    shown.reply,
+                    onOpenTab = { actions.openTab(shown.reply) },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+
+                ReplyShown.Gone -> EmptyState(
                     title = stringResource(R.string.reply_gone),
                     icon = painterResource(DesignR.drawable.ic_inbox),
                     description = stringResource(R.string.reply_gone_hint),
@@ -192,17 +226,22 @@ private fun ReplyContent(
                 modifier = Modifier.padding(top = 16.dp)
             )
         }
-        ReplyReadControl(
-            project = reply.project,
-            state = state,
-            onMarkRead = actions.markRead,
-            onMarkUnread = actions.markUnread,
-            modifier = Modifier.padding(top = 24.dp)
-        )
+        // Once its agent has gone on, read or not is about what it's at now.
+        val newest = state.since == ReplyShown.Since.Nothing
+        if (newest) {
+            ReplyReadControl(
+                project = reply.project,
+                state = state,
+                onMarkRead = actions.markRead,
+                onMarkUnread = actions.markUnread,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+        }
         ReplyOpenTabRow(
-            reply = reply,
+            project = reply.project,
+            unread = newest && reply.unread,
             onClick = { actions.openTab(reply) },
-            modifier = Modifier.padding(top = 10.dp)
+            modifier = Modifier.padding(top = if (newest) 10.dp else 24.dp)
         )
     }
 }

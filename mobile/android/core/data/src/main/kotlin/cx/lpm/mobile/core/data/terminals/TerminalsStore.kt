@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.shutFileList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -252,7 +253,10 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             return false
         }
         if (id in state.value.endedTerminals) return false
-        screen.submit(text)
+        val opencode = state.value.terminals.values.any { tabs ->
+            tabs.any { it.id == id && it.cli == "opencode" }
+        }
+        screen.submit(if (opencode) shutFileList(text) else text)
         onSubmitted?.invoke(id, text)
         return true
     }

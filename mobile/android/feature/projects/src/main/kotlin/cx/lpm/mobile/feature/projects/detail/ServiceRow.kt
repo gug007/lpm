@@ -47,14 +47,15 @@ class ServiceRowActions(
     val toggle: () -> Unit = {},
     val restart: () -> Unit = {},
     val stop: () -> Unit = {},
+    val stopTrying: () -> Unit = {},
     val open: () -> Unit = {}
 )
 
 /**
  * One configured service: its name and port, with a switch that starts or stops it
  * (a spinner while a toggle is in flight). One whose command ended says how, in red
- * when it failed, and offers Restart in place of the switch. Tapping the name side
- * opens its logs (that target stops short of the switch); a long press offers Restart
+ * when it failed and orange while the Mac is starting it again, and offers Restart in
+ * place of the switch. Tapping the name side opens its logs (that target stops short of the switch); a long press offers Restart
  * and Stop where the Mac takes them ([canStop]).
  */
 @Composable
@@ -81,7 +82,8 @@ fun ServiceRow(
                     ActivityIndicator(size = ActivityIndicatorSize.Small)
                 }
 
-                ended != null -> RestartButton(service.name, actions.restart)
+                ended != null ->
+                    RestartButton(service.name, ended.restarting != null, actions.restart)
 
                 else -> LpmSwitch(
                     modifier = Modifier.offset(x = 2.dp),
@@ -111,10 +113,23 @@ fun ServiceRow(
         Box {
             ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 ContextMenuItem(
-                    title = stringResource(R.string.service_row_restart),
+                    title = stringResource(
+                        if (ended?.restarting == null) {
+                            R.string.service_row_restart
+                        } else {
+                            R.string.service_row_start_now
+                        }
+                    ),
                     onClick = actions.restart,
                     icon = painterResource(DesignR.drawable.ic_refresh)
                 )
+                if (ended?.restarting != null) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.service_stop_trying),
+                        onClick = actions.stopTrying,
+                        icon = painterResource(DesignR.drawable.ic_close)
+                    )
+                }
                 if (canStop) {
                     ContextMenuItem(
                         title = stringResource(R.string.service_row_stop),
@@ -152,17 +167,24 @@ private fun NameLine(service: Service) {
     }
 }
 
-/** "exited with code 1" beside a dot, red when the service failed. */
+/**
+ * "exited with code 1" beside a dot, red when the service failed; "Starting again, try
+ * 2 of 5" in orange while the Mac is bringing it back.
+ */
 @Composable
 private fun ExitLine(ended: Service) {
-    val color = if (ended.crashed) LpmTheme.colors.red else LpmTheme.colors.secondaryLabel
+    val color = when {
+        ended.restarting != null -> LpmTheme.colors.orange
+        ended.crashed -> LpmTheme.colors.red
+        else -> LpmTheme.colors.secondaryLabel
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StatusDot(color = color, size = 6.dp)
         Text(
-            text = serviceExitText(ended),
+            text = serviceEndedText(ended),
             style = LpmTheme.typography.caption1,
             color = color,
             maxLines = 1
@@ -171,10 +193,19 @@ private fun ExitLine(ended: Service) {
 }
 
 @Composable
-private fun RestartButton(name: String, onRestart: () -> Unit) {
-    val label = stringResource(R.string.service_row_restart_named, name)
+private fun RestartButton(name: String, comingBack: Boolean, onRestart: () -> Unit) {
+    val label = stringResource(
+        if (comingBack) {
+            R.string.service_row_start_now_named
+        } else {
+            R.string.service_row_restart_named
+        },
+        name
+    )
     LinkButton(
-        text = stringResource(R.string.service_row_restart),
+        text = stringResource(
+            if (comingBack) R.string.service_row_start_now else R.string.service_row_restart
+        ),
         onClick = onRestart,
         icon = painterResource(DesignR.drawable.ic_refresh),
         iconSize = 17.dp,

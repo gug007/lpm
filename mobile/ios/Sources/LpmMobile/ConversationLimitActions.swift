@@ -2,11 +2,20 @@ import SwiftUI
 
 /// A failed request's next steps when it stopped at a usage limit and the tab can move,
 /// as the desktop's error card offers them: Continue on the account with the most room
-/// (Try Again when none has any), the Mac's other accounts, and Show Terminal.
+/// (what can be done on the same one when none has any), the Mac's other accounts, and
+/// Show Terminal.
 struct ConversationLimitActions: View {
+    struct Instead {
+        let label: String
+        let run: () -> Void
+    }
+
     @Environment(AppModel.self) private var model
     let move: ConversationLimitMove
-    let onTryAgain: () -> Void
+    /// What can be done on the same account.
+    let instead: Instead
+    /// It's offered beside an account with room too, and not only without one.
+    var always = false
     let onShowTerminal: () -> Void
 
     var body: some View {
@@ -18,8 +27,9 @@ struct ConversationLimitActions: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
-            } else {
-                Button("Try Again", action: onTryAgain)
+            }
+            if move.offer == nil || always {
+                Button(instead.label, action: instead.run)
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)

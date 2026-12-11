@@ -218,6 +218,7 @@ fn an_interrupted_turn_says_so() {
             text: "Interrupted".into(),
             notice: NoticeKind::Interrupted,
             turn: None,
+            resumed: false,
         }
     );
     assert_eq!(items[1].id, "turn:aborted");

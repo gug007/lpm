@@ -281,6 +281,10 @@ class ProjectDetailViewModel @AssistedInject constructor(
         projects?.stopService(key.project, service)
     }
 
+    fun stopRestarting(service: String) {
+        projects?.stopRestarting(key.project, service)
+    }
+
     fun cancelQueued(id: String) {
         session?.link?.cancelQueued(id)
     }

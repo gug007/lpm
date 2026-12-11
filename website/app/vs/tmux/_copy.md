@@ -311,3 +311,10 @@ Goal: clicks on "tmux alternative(s) mac" (pos 5–7, 0 clicks from 24 impressio
 - **Matrix row 8**'s lpm cell caught up with v0.7.82 (terminals can outlive a quit). The row still goes to tmux, so the "three of fifteen" count in the matrix description and `lpmNote` is unchanged.
 - **Sources** went from two to fourteen, all read 2026-12-10; the default `history-limit` of 2,000 is now sourced to `options-table.c`, since the manual does not state it.
 - **Not done, needs shared files:** `lib/sitemap-dates.json` should move `/vs/tmux` to 2026-12-10.
+
+## Live demo in place of the clip — 2026-12-11
+
+The `add-project` clip and its `screenRecordingJsonLd` are gone, which closes the re-recording
+follow-up above. `DemoSection` moved up into its place, before `WhenToPick`, and its tour now ends by
+adding `bookshelf`, with the "Found 3 services" toast. Keep that step last: the demo app loses track
+of the open project right after one is added, so a step that followed would never land.

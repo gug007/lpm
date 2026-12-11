@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.PlainTextField
 import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
+import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -94,6 +95,7 @@ fun ServiceForm(
     }
     if (draft.port.trimmingWhitespace().isNotEmpty()) PortConflictSection(draft, onEdit)
     if (state.otherServices.isNotEmpty()) DependsOnSection(draft, state.otherServices, onEdit)
+    if (state.restartsNow != null) RestartSection(draft, onEdit)
     EnvSection(draft, onEdit)
     if (state.editing) {
         ListSection {
@@ -161,6 +163,17 @@ private fun DependsOnSection(
                 Text(name, style = LpmTheme.typography.body, modifier = Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun RestartSection(draft: ServiceDraft, onEdit: ((ServiceDraft) -> ServiceDraft) -> Unit) {
+    ListSection(footer = stringResource(ProjectsR.string.service_restart_footer)) {
+        ToggleRow(
+            title = stringResource(ProjectsR.string.service_restart),
+            checked = draft.restart,
+            onCheckedChange = { v -> onEdit { it.copy(restart = v) } }
+        )
     }
 }
 

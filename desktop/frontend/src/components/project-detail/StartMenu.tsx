@@ -12,7 +12,7 @@ interface StartMenuProps {
   runningServiceNames: Set<string> | null;
   // Started services whose command has ended, by name, with the code each
   // ended with. Clicking one runs it again.
-  exited: ReadonlyMap<string, number | null>;
+  exited: ReadonlyMap<string, ServiceInfo>;
   onRestart: () => void;
   onPickProfile: (name: string) => void;
   onToggleService: (name: string) => void;
@@ -87,7 +87,7 @@ export function StartMenu({
             key={s.name}
             service={s}
             running={runningServiceNames?.has(s.name)}
-            exitCode={exited.has(s.name) ? exited.get(s.name) ?? null : undefined}
+            ended={exited.get(s.name)}
             onClick={() => onToggleService(s.name)}
             onEdit={() => onEditService(s)}
             onContextMenu={onContextMenuService}
@@ -113,17 +113,17 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 interface ServiceMenuItemProps {
   service: ServiceInfo;
   running?: boolean;
-  // Set (null for no code) when the service was started and its command ended.
-  exitCode?: number | null;
+  // The service as it was started, once its command ended.
+  ended?: ServiceInfo;
   onClick: () => void;
   onEdit: () => void;
   onContextMenu?: (e: MouseEvent, service: ServiceInfo) => void;
 }
 
-function ServiceMenuItem({ service, running, exitCode, onClick, onEdit, onContextMenu }: ServiceMenuItemProps) {
+function ServiceMenuItem({ service, running, ended, onClick, onEdit, onContextMenu }: ServiceMenuItemProps) {
   const badge = service.port > 0 ? `:${service.port}` : undefined;
-  const ended = exitCode !== undefined;
-  const crashed = ended && serviceCrashed({ exited: true, exitCode });
+  const restarting = !!ended?.restarting;
+  const crashed = !!ended && !restarting && serviceCrashed(ended);
   return (
     <div
       className={`group relative flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] transition-colors hover:bg-[var(--bg-hover)] ${
@@ -138,6 +138,8 @@ function ServiceMenuItem({ service, running, exitCode, onClick, onEdit, onContex
         <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           {running ? (
             <StateGlyph state="running" size="sm" />
+          ) : restarting ? (
+            <StateGlyph state="starting" size="sm" />
           ) : crashed ? (
             <StateGlyph state="crashed" size="sm" />
           ) : null}
@@ -145,16 +147,22 @@ function ServiceMenuItem({ service, running, exitCode, onClick, onEdit, onContex
         <span className="flex-1 truncate font-mono">{service.name}</span>
         {ended && (
           <span
-            className={`shrink-0 text-[11px] ${crashed ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}
+            className={`shrink-0 text-[11px] ${
+              crashed
+                ? "text-[var(--accent-red-text)]"
+                : restarting
+                  ? "text-[var(--accent-amber-text)]"
+                  : "text-[var(--text-muted)]"
+            }`}
           >
-            {serviceExitText({ exitCode })}
+            {restarting ? "starting again" : serviceExitText(ended)}
           </span>
         )}
         {badge && (
           <span className="text-[11px] text-[var(--text-muted)] tabular-nums">{badge}</span>
         )}
       </button>
-      <RowActions onEdit={onEdit} onToggle={onClick} running={running} restart={ended} />
+      <RowActions onEdit={onEdit} onToggle={onClick} running={running} restart={!!ended} />
     </div>
   );
 }

@@ -28,24 +28,27 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Over the message box while an agent's own chat shows: who a message goes to. One at
- * work gets it through Claude; one that's back can't take one, so it goes to Claude
- * itself (iOS `ComposerAgentBanner`).
+ * work gets it through Claude; one that's back, or that another agent sent off, can't take
+ * one, so it goes to [main], the tab's own agent (iOS `ComposerAgentBanner`).
  */
 @Composable
 internal fun ComposerAgentBanner(
     agent: OpenAgent,
+    main: String,
+    forwards: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
     val line = stringResource(
-        if (agent.working) {
-            R.string.composer_agent_working
-        } else {
-            R.string.composer_agent_back
+        when {
+            forwards -> R.string.composer_agent_working
+            agent.working -> R.string.composer_agent_not_forwarded
+            else -> R.string.composer_agent_back
         },
-        agent.name
+        agent.name,
+        main
     )
     Row(
         modifier = modifier

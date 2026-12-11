@@ -327,7 +327,7 @@ internal fun TerminalRoute(
                         slots = slots,
                         onHideTerminalKeyboard = controller::hideKeyboard,
                         onStop = if (state.agent?.state == AgentState.Working) {
-                            { viewModel.input(ESC) }
+                            viewModel::stopAgent
                         } else {
                             null
                         },
@@ -383,6 +383,3 @@ private fun SystemBarIcons(light: Boolean) {
         }
     }
 }
-
-/** The key Claude Code and Codex both stop on. */
-private const val ESC = "\u001b"

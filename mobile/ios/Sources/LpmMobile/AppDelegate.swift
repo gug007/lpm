@@ -92,10 +92,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // the model is attached; hold them and hand them over on attach.
     private var pendingToken: String?
     private var pendingTarget: NotificationOpenTarget?
-    private let answers = MainActor.assumeIsolated { AgentAnswerSender() }
+    let answers = MainActor.assumeIsolated { AgentAnswerSender() }
     private let jobAnswers = MainActor.assumeIsolated { JobAnswerSender() }
     /// How an answer goes over the live session, while the app has one.
-    @MainActor private var answerLive: ((AgentAnswer) async -> AgentAnswerSender.Outcome?)? {
+    @MainActor var answerLive: ((AgentAnswer) async -> AgentAnswerSender.Outcome?)? {
         model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
     }
     @MainActor private var jobAnswerLive: ((JobAnswer) async -> AgentAnswerSender.Outcome?)? {
@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 guard let self else { return }
                 await self.answers.send(AgentAnswer(intent), live: self.answerLive)
             }
+            wireWidgetAnswers()
             OpenLpmIntent.handler = { [weak self] place in
                 guard let target = AppIntentPlaces.target(place) else { return }
                 self?.open(target)

@@ -6,6 +6,7 @@ import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
   DOCS_PATH,
+  DOWNLOAD_PATH,
   FEATURES_PATH,
   MOBILE_PATH,
 } from "@/lib/links";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 
 const LINKS = [
   { href: "/", label: "Home" },
+  { href: DOWNLOAD_PATH, label: "Download lpm" },
   { href: FEATURES_PATH, label: "Everything lpm does" },
   { href: AI_AGENTS_PATH, label: "lpm for Claude Code & Codex" },
   { href: DOCS_PATH, label: "Docs and config reference" },

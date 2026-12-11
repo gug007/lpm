@@ -87,10 +87,13 @@ data class ConversationReplyMeta(
             return ConversationReplyMeta(turn, last.at, worked, changes, workLine, undo)
         }
 
-        /** What a turn's tokens would cost at API prices, as the Stats screen prices them. */
+        /**
+         * What a turn's tokens would cost at API prices, as the Stats screen prices them.
+         * Nothing for OpenCode, which runs any maker's models.
+         */
         fun cost(provider: String, turn: ConversationTurnStats): Double? {
             val tokens = turn.tokens ?: return null
-            if (turn.model.isEmpty()) return null
+            if (turn.model.isEmpty() || provider == "opencode") return null
             return estimateModelCost(tokens, turn.model, provider, turn.fast)
         }
 

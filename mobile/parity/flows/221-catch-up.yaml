@@ -1,0 +1,63 @@
+# Catch up reads the unread replies in Messages one after another, with a reply by
+# voice to the one being read. Skipped replies stay unread. In Demo Mode a dictation
+# is a sample sentence, so no microphone is needed.
+appId: cx.lpm.mobile
+name: 221-catch-up
+tags: [demo, projects, speech]
+---
+- runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/open-more-menu.yaml
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: ".*safe to merge.*"
+    timeout: 10000
+- assertNotVisible: "Catch up.*"
+- longPressOn: "Dark mode for settings"
+- tapOn: "Mark as Unread"
+- extendedWaitUntil:
+    visible: "Unread · 1"
+    timeout: 5000
+- assertVisible: "Catch up.*"
+- assertVisible: ".*Listen to 1 unread reply"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-messages
+- longPressOn: ".*safe to merge.*"
+- tapOn: "Mark as Unread"
+- extendedWaitUntil:
+    visible: ".*Listen to 2 unread replies"
+    timeout: 5000
+- tapOn: "Catch up.*"
+- extendedWaitUntil:
+    visible: "Reply by voice"
+    timeout: 5000
+- assertVisible: ".*1 of 2"
+- assertVisible: "Up next"
+- tapOn: "Pause"
+- extendedWaitUntil:
+    visible: "Play"
+    timeout: 5000
+- takeScreenshot: 2-reading
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: ".*2 of 2"
+    timeout: 5000
+- tapOn: "Reply by voice"
+- extendedWaitUntil:
+    visible: "Run the tests and fix anything that fails."
+    timeout: 8000
+- takeScreenshot: 3-listening
+- tapOn: "Stop and insert"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 5000
+- takeScreenshot: 4-review
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "You're all caught up"
+    timeout: 8000
+- takeScreenshot: 5-finished
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Unread · 1"
+    timeout: 5000

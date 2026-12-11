@@ -1,15 +1,17 @@
 //! A picture pasted with a prompt, read when the phone draws it: the list only
 //! counts them. Claude Code keeps it in the transcript; Codex names the file it
-//! saved it to, or keeps it as a data URL.
+//! saved it to, or keeps it as a data URL; OpenCode keeps it in its database.
 //!
 //! It goes out as it was pasted, so one too big for a frame isn't sent at all.
 use crate::agent_conversation::{list, str_of, Transcript};
 use crate::agent_conversation_claude::is_image as claude_image;
 use crate::agent_conversation_codex::is_image as codex_image;
 use crate::agent_conversation_detail::{codex_item, each_line_with};
+use crate::agent_conversation_opencode::is_image as opencode_image;
+use crate::agent_conversation_opencode_detail::message as opencode_message;
 use crate::agent_session_titles::AgentProvider;
 use base64::Engine as _;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::io;
 use std::path::Path;
 
@@ -36,6 +38,7 @@ pub(crate) fn read(
     let block = match transcript.provider {
         AgentProvider::Claude => claude(transcript, id, index),
         AgentProvider::Codex => codex(transcript, id, index),
+        AgentProvider::OpenCode => opencode(transcript, id, index),
     };
     block
         .map_err(|e| e.to_string())?
@@ -69,6 +72,18 @@ fn codex(transcript: &Transcript, id: &str, index: usize) -> io::Result<Option<V
     };
     let image = list(&item, "content").filter(|b| codex_image(b)).nth(index);
     Ok(image.cloned())
+}
+
+/// OpenCode keeps a file sent with a prompt beside it, whatever kind it is.
+fn opencode(transcript: &Transcript, id: &str, index: usize) -> io::Result<Option<Value>> {
+    let Some(prompt) = opencode_message(&transcript.path, id)? else {
+        return Ok(None);
+    };
+    let image = list(&prompt, "files").filter(|f| opencode_image(f)).nth(index);
+    Ok(image.map(|file| {
+        let (mime, data) = (str_of(file, "mime"), str_of(file, "data"));
+        json!({ "source": { "type": "base64", "media_type": mime, "data": data } })
+    }))
 }
 
 /// `{"source": {"type": "base64", "media_type", "data"}}` from Claude Code;

@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * What a conversation says beyond its entries: the agent its terminal runs ([provider],
- * "claude" or "codex"), how full its context window is, how far into its plan's week the
+ * "claude", "codex" or "opencode"), how full its context window is, how far into its plan's week the
  * account is, and the Mac's agents, which name Codex's models and every agent's levels.
  */
 data class ConversationMeterState(
@@ -64,7 +64,7 @@ class ConversationMeterViewModel @AssistedInject constructor(
             ) { conversations, terminals, limits, agents ->
                 val cli = terminals.terminals[target.project]
                     ?.firstOrNull { it.id == target.terminal }?.cli
-                val provider = if (cli == "codex") "codex" else "claude"
+                val provider = cli?.takeIf { it == "codex" || it == "opencode" } ?: "claude"
                 val meter = conversations.lists[target.terminal]?.usage
                     ?.let { ConversationMeter(it, provider) }
                 ConversationMeterState(

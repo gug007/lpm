@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.agentId
 import cx.lpm.mobile.core.model.trimmingWhitespace
 
 /**
@@ -21,8 +22,8 @@ enum class AgentMark(@DrawableRes internal val drawable: Int, internal val mono:
     OpenCode(R.drawable.ic_agent_opencode, mono = true);
 
     companion object {
-        /** The mark for an agent id; null for an agent without one of its own. */
-        fun of(agent: String): AgentMark? = when (agent) {
+        /** The mark for an agent's id or its rows' label; null for an agent without one of its own. */
+        fun of(agent: String): AgentMark? = when (agentId(agent)) {
             "claude" -> Claude
             "codex" -> Codex
             "gemini" -> Gemini

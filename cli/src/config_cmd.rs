@@ -926,6 +926,7 @@ fn validate_services(
                     "dependsOn",
                     "depends_on",
                     "ready",
+                    "restart",
                 ][..],
                 &crate::os_cmd::KEYS,
             ]
@@ -937,6 +938,7 @@ fn validate_services(
             validate_string_field(map, key, &format!("{path}.{key}"), report);
         }
         service_ready::validate_ready(map, &path, report);
+        service_ready::validate_restart(map, &path, report);
         match string_at(map, "cmd") {
             Some(cmd) if !cmd.trim().is_empty() => {}
             _ => report.error(&format!("{path}.cmd"), "must not be empty"),
@@ -2321,6 +2323,21 @@ mod tests {
         let errors = bad.errors.join("\n");
         assert!(errors.contains("config.services.api.ready: checking the service's port needs"), "{errors}");
         assert!(errors.contains("config.services.web.ready: url must start with http://"), "{errors}");
+    }
+
+    #[test]
+    fn validator_takes_only_the_restarts_the_app_does() {
+        let (_dir, ctx) = context();
+        let check = |restart: &str| {
+            let yaml =
+                format!("root: /tmp\nservices:\n  web:\n    cmd: npm start\n    restart: {restart}\n");
+            project_report(&ctx, &yaml).errors.join("; ")
+        };
+        assert_eq!(check("on-crash"), "");
+        assert_eq!(check("never"), "");
+        let error = "config.services.web.restart: expected on-crash or never";
+        assert_eq!(check("always"), error);
+        assert_eq!(check("true"), error);
     }
 
     #[test]

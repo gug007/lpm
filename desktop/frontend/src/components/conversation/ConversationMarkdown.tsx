@@ -12,6 +12,7 @@ import { ConversationCode } from "./ConversationCode";
 import { ConversationFollowUp } from "./ConversationFollowUp";
 import { ConversationHeading } from "./ConversationHeading";
 import { ConversationPathLink } from "./ConversationPathLink";
+import { ConversationPicture } from "./ConversationPicture";
 import { ConversationTable } from "./ConversationTable";
 import { ConversationTableCell } from "./ConversationTableCell";
 import { CalloutRoomContext } from "./calloutRoom";
@@ -39,6 +40,7 @@ const COMPONENTS: Components = {
     </ConversationTableCell>
   ),
   td: ConversationTableCell,
+  img: ({ src, alt }) => <ConversationPicture src={typeof src === "string" ? src : undefined} alt={alt} />,
   a(props) {
     const path = markedPath(props);
     if (!path) return <MarkdownLink {...props} />;

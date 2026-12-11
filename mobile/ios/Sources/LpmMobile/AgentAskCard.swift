@@ -20,6 +20,7 @@ import SwiftUI
 /// also be answered there with words for the agent (`agentDialogAmend`).
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.askRoom) private var room
     let read: AgentDialogRead
     let dialog: AgentDialog
     /// The agent's short name, for what a plan's box asks.
@@ -64,7 +65,8 @@ struct AgentAskCard: View {
     private var corner: CGFloat { inConversation ? 14 : 12 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: inConversation ? 10 : 8) {
+        let inset: CGFloat = inConversation ? 12 : 10
+        AskCardLayout(spacing: inConversation ? 10 : 8, room: room.map { $0 - inset * 2 }) {
             if let header { header }
             if formOn, let tabs = dialog.tabs {
                 ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
@@ -83,16 +85,18 @@ struct AgentAskCard: View {
                     }
                 }
             }
+            let details = clampDetails ? dialog.details : dialog.details + dialog.more
             if let step {
-                step
-            } else {
-                ForEach(Array((clampDetails ? dialog.details : dialog.details + dialog.more).enumerated()),
-                        id: \.offset) { index, detail in
-                    Text(detail)
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(!clampDetails || expanded.contains(index) ? nil : 3)
-                        .onTapGesture { expanded.formSymmetricDifference([index]) }
+                AskCardSubject { step }
+            } else if !details.isEmpty {
+                AskCardSubject(spacing: inConversation ? 10 : 8) {
+                    ForEach(Array(details.enumerated()), id: \.offset) { index, detail in
+                        Text(detail)
+                            .font(.footnote.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(!clampDetails || expanded.contains(index) ? nil : 3)
+                            .onTapGesture { expanded.formSymmetricDifference([index]) }
+                    }
                 }
             }
             let inBox = inBox
@@ -148,7 +152,7 @@ struct AgentAskCard: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(inConversation ? 12 : 10)
+        .padding(inset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(inConversation ? Color.primary.opacity(0.04) : Color.orange.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: corner, style: .continuous))

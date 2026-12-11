@@ -179,6 +179,8 @@ pub struct ServiceFull {
     pub depends_on: Vec<String>,
     #[serde(default)]
     pub ready: Option<crate::ready::ReadySpec>,
+    #[serde(default)]
+    pub restart: Option<crate::restart::RestartSpec>,
     #[serde(flatten)]
     pub os: crate::os_cmd::OsCmds,
 }
@@ -752,6 +754,9 @@ fn merge_service(dst: &mut ServiceFull, src: &ServiceFull) {
     if dst.ready.is_none() {
         dst.ready = src.ready.clone();
     }
+    if dst.restart.is_none() {
+        dst.restart = src.restart.clone();
+    }
 }
 
 /// Merge `src` services UNDER `dst` (dst wins; new keys added; shared keys get
@@ -944,6 +949,7 @@ pub struct ResolvedService {
     pub env: BTreeMap<String, String>,
     pub depends_on: Vec<String>,
     pub ready: Option<crate::ready::ReadySpec>,
+    pub restart_on_crash: bool,
 }
 
 pub struct ResolvedAction {
@@ -1129,6 +1135,7 @@ fn resolve_project_with_source(
             env: s.env,
             depends_on: s.depends_on,
             ready: s.ready,
+            restart_on_crash: s.restart.is_some_and(|r| r.on_crash() == Ok(true)),
         })
         .collect();
 

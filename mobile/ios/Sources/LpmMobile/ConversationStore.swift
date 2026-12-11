@@ -13,6 +13,8 @@ struct ConversationList: Equatable {
     var sending: [PendingPrompt] = []
     /// How full the agent's context window is, as the last frame that said put it.
     var usage: ConversationUsage?
+    /// What holds the agent up, as the newest frame put it.
+    var held: ConversationHeld?
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
@@ -136,7 +138,10 @@ final class ConversationStore {
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         let left = (watched[id]?.screens ?? 1) - 1
         watched[id] = left > 0 ? (source, left) : nil
-        if left <= 0 { client?.unwatchConversation(id: source.terminal, agent: source.agent) }
+        guard left <= 0 else { return }
+        client?.unwatchConversation(id: source.terminal, agent: source.agent)
+        // No frame says any more when it's over.
+        if lists[id]?.held != nil { lists[id]?.held = nil }
     }
 
     func apply(_ update: ConversationUpdate) {
@@ -148,6 +153,7 @@ final class ConversationStore {
             list.loaded = true
             if update.reset { list.reset(update) } else { list.apply(update.items) }
             if let usage = update.usage { list.usage = usage }
+            list.held = update.held
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
         guard lists[key] != list else { return }
@@ -254,6 +260,7 @@ final class ConversationStore {
     /// takes it only once it gets to it. Past that it never reached the agent, and
     /// says so until it's put away.
     func noteSent(_ terminal: String, _ text: String) {
+        model?.stopping.remove(terminal)
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
         let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
@@ -271,6 +278,11 @@ final class ConversationStore {
     /// Puts away a prompt that didn't reach the agent.
     func dismissSending(_ terminal: String, _ id: UUID) {
         lists[terminal]?.sending.removeAll { $0.id == id }
+    }
+
+    /// Puts away a prompt the agent handed back.
+    func dropSending(_ terminal: String, _ text: String) {
+        lists[terminal]?.sending.removeAll { $0.text == text }
     }
 
     // MARK: Connection

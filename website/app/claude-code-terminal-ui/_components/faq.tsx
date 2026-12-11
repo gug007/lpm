@@ -36,7 +36,7 @@ const FAQS: FaqItem[] = [
   {
     question: "Which agents get the chat view?",
     answer:
-      "Claude Code and Codex. Gemini CLI, OpenCode, Cursor CLI and any other agent still run in lpm terminal tabs, without the chat view.",
+      "Claude Code, Codex and OpenCode 2. Gemini CLI, Cursor CLI and any other agent still run in lpm terminal tabs, without the chat view.",
   },
   {
     question: "Can I read the chat on my phone?",

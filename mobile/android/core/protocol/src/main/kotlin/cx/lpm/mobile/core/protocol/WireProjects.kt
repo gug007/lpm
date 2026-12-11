@@ -42,6 +42,15 @@ sealed interface WireProjects {
         put("service", service)
     }
 
+    /**
+     * Leave a crashed service down instead of starting it again. Only for one whose
+     * info says it is `restarting`.
+     */
+    fun stopRestarting(name: String, service: String): String = frame("stopRestarting") {
+        put("name", name)
+        put("service", service)
+    }
+
     fun status(project: String): String = frame("status") { put("project", project) }
 
     /**

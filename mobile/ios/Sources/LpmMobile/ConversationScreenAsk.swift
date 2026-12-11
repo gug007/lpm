@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The question an agent asks before it starts: whether to trust the folder, in
-/// place of an empty chat (ConversationStartAsk), or under a conversation whether
-/// to copy over a session another account started, when the tab moves to that
-/// account. It comes before the hooks that would report the agent waiting, so
+/// The question an agent asks with no report that it waits: before it starts,
+/// whether to trust the folder, in place of an empty chat (ConversationStartAsk), or
+/// under a conversation whether to use the project's new MCP server.
 /// AgentConversationView reads it off the screen (`AgentDialogStore.followStart`).
 struct ConversationScreenAsk: View {
     @Environment(AppModel.self) private var model

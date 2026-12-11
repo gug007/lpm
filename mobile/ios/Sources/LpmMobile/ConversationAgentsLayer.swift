@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Over a tab's chat, on a Mac that reads Claude Code's agents: the list of the
-/// agents Claude sent off pinned at the bottom, and the own chat of the one open.
+/// Over a tab's chat, on a Mac that reads its agent's own agents: the list of the
+/// ones sent off pinned at the bottom, and the own chat of the one open.
 struct ConversationAgentsLayer: ViewModifier {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
     let items: [ConversationItem]
     let live: Bool
-    /// Claude itself is at work, so main's line says on what.
+    /// The tab's agent itself is at work, so main's line says on what.
     let busy: Bool
     let surface: Color
     let onOpenPath: (String) -> Void
@@ -15,7 +15,7 @@ struct ConversationAgentsLayer: ViewModifier {
     @State private var tray = ConversationTrayCache()
 
     private var shows: Bool {
-        model.conversations.showsAgents && model.conversationProvider(source) == "claude"
+        model.conversations.showsAgents && model.conversationProvider(source) != "codex"
     }
 
     func body(content: Content) -> some View {
@@ -27,7 +27,8 @@ struct ConversationAgentsLayer: ViewModifier {
                 if let opened {
                     ConversationAgentChat(source: AnswerSource(terminal: source.terminal, project: source.project,
                                                                agent: opened.id),
-                                          agent: opened, surface: surface, onOpenPath: onOpenPath,
+                                          agent: opened, main: providerMeta(model.conversationProvider(source)).short,
+                                          surface: surface, onOpenPath: onOpenPath,
                                           onCompose: onCompose, onBack: { openAgent(nil) })
                 }
             }

@@ -32,6 +32,20 @@ pub(crate) fn page(data_dir: Option<&Path>, root: &str, needle: &str, limit: usi
     }
 }
 
+/// What OpenCode 2 named session `id`, once it has.
+pub(crate) fn title(data_dir: Option<&Path>, id: &str) -> Option<String> {
+    let connection = open_store(&data_dir?.join("opencode.db"))?;
+    let title: Option<String> = connection
+        .query_row("SELECT title FROM session_v2 WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .ok()?;
+    title
+        .filter(|t| !is_placeholder(t))
+        .as_deref()
+        .and_then(compact_title)
+}
+
 fn table_exists(connection: &Connection, table: &str) -> bool {
     connection
         .query_row(

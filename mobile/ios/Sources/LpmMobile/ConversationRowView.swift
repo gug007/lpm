@@ -29,7 +29,7 @@ struct ConversationRowActions {
     var onShowTerminal: () -> Void = {}
     /// Asks to go back to before a prompt; nil unless Claude Code is between turns.
     var onRewind: ((ConversationItem) -> Void)?
-    /// The tab's agent, "claude" or "codex", as its replies name their model.
+    /// The tab's agent, such as "claude" or "codex", as its replies name their model.
     var provider = "claude"
     /// How full the context window is now, which the newest compacted notice (`compaction`) tells.
     var meter: ConversationMeter?
@@ -131,8 +131,8 @@ struct ConversationRowView: View, Equatable {
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
-                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions,
-                                       meter: meter)
+                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, resumed: item.resumed,
+                                       actions: actions, meter: meter)
             case .teammate(let messages):
                 ConversationTeammates(messages: messages, at: item.at)
             }

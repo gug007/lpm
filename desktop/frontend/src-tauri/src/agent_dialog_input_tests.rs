@@ -295,3 +295,27 @@ fn an_amended_no_reads_as_its_text_box() {
     assert!(dialog.options[0].amends && !dialog.options[1].amends);
 }
 
+#[test]
+fn a_box_with_words_begun_in_it_is_left_by_the_arrows() {
+    for hint in [
+        " esc to cancel",
+        " ctrl+x ctrl+k twice to stop background agents · esc to cancel",
+    ] {
+        let lines = [
+            " Do you want to proceed?",
+            " ❯ 1. Yes, be quick",
+            "   2. Yes, and switch to auto mode",
+            "   3. No",
+            "",
+            hint,
+        ];
+        let dialog = parse(&lines, COLS).unwrap();
+        assert_eq!(dialog.options[0].label, "Yes, be quick");
+        let keys: Vec<String> = dialog
+            .options
+            .iter()
+            .map(|option| answer_keys(&dialog, option))
+            .collect();
+        assert_eq!(keys, ["\r", "\x1b[B\r", "\x1b[B\x1b[B\r"]);
+    }
+}

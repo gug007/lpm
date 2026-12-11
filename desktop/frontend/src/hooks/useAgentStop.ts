@@ -26,9 +26,15 @@ export function noteSentPrompt(terminalId: string, prompt: ComposerHistoryEntry)
   senders.get(terminalId)?.(prompt);
 }
 
-/** Stops the agent in `terminalId`. With `takeBack`, a prompt Claude hands back
+/** Stops `agent` in `terminalId`. With `takeBack`, a prompt Claude hands back
  *  as it stops goes to the composer: in the chat its own input isn't seen. */
-export function useAgentStop(terminalId: string, historyKey: string, working: boolean, takeBack: boolean): AgentStop {
+export function useAgentStop(
+  terminalId: string,
+  historyKey: string,
+  working: boolean,
+  takeBack: boolean,
+  agent?: string,
+): AgentStop {
   const stoppedAt = useRef<number | null>(null);
   const prompt = useRef<ComposerHistoryEntry | null>(null);
   const backToComposer = useRef(takeBack);
@@ -52,7 +58,7 @@ export function useAgentStop(terminalId: string, historyKey: string, working: bo
         const at = stoppedAt.current;
         if (at !== null && (now - at < LANDS_MS || now - interactivePaneOutputAt(terminalId) > DRAWING_MS)) return;
         stoppedAt.current = now;
-        stopAgent(terminalId);
+        stopAgent(terminalId, agent);
         const sent = prompt.current;
         if (!sent || !backToComposer.current) return;
         void takeBackPrompt(terminalId, sent).then((back) => {
@@ -62,7 +68,7 @@ export function useAgentStop(terminalId: string, historyKey: string, working: bo
         });
       },
     }),
-    [terminalId, historyKey],
+    [terminalId, historyKey, agent],
   );
 
   useEffect(() => {

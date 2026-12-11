@@ -19,6 +19,11 @@ struct DemoWorld {
         // it's restarted or stopped.
         var exited = false
         var exitCode: Int?
+        // Times it was started again since it last stayed up, and when the
+        // next one is due (unix millis) while it waits for it.
+        var tries = 0
+        var restartAt: Int?
+        var gaveUp = false
     }
 
     struct Profile {
@@ -97,6 +102,9 @@ struct DemoWorld {
     var limitReminders: [[String: Any]] = []
     // The Mac's to-dos (todos.rs), with the rev each change bumps.
     var todos = DemoTodo.seed()
+    // What the blog is missing before it can start, and the fixes at work.
+    var startMissing = ["packages:", "env:.env"]
+    var startFixing: Set<String> = []
     var todoRev = 0
     var todoSeq = 0
     // Prompts held for a tab until its agent is done (send_later.rs).
@@ -349,7 +357,7 @@ struct DemoWorld {
     var configText: [String: String] = [:]
 
     // Managed service fields the typed `Svc` can't hold (cwd, portConflict, env,
-    // dependsOn), keyed "<project>\n<service>", so structured edits round-trip.
+    // dependsOn, restart), keyed "<project>\n<service>", so structured edits round-trip.
     var serviceExtras: [String: [String: Any]] = [:]
 
     // MARK: History (message history screen)
@@ -761,7 +769,8 @@ extension DemoWorld {
     /// beside it when that moved it.
     func serviceDict(_ s: Svc, in p: Project) -> [String: Any] {
         let port = movedPort(s.port, in: p)
-        var d: [String: Any] = ["name": s.name, "cmd": s.cmd, "port": port]
+        var d: [String: Any] = ["name": s.name, "cmd": s.cmd, "port": port,
+                                "restart": restartsOnCrash(s.name, in: p.name)]
         if port != s.port { d["configPort"] = s.port }
         return d
     }
@@ -772,8 +781,19 @@ extension DemoWorld {
         if s.exited {
             d["exited"] = true
             d["exitCode"] = s.exitCode ?? NSNull()
+            if let at = s.restartAt {
+                d["restarting"] = ["at": at, "wait": DemoServer.restartWait(after: s.tries),
+                                   "try": s.tries + 1, "of": DemoServer.restartTries]
+            }
+            if s.gaveUp { d["gaveUpAfter"] = DemoServer.restartTries }
         }
         return d
+    }
+
+    func restartsOnCrash(_ service: String, in project: String) -> Bool {
+        let written = serviceExtras["\(project)\n\(service)"]
+            ?? serviceExtras["\(originalName(of: project))\n\(service)"]
+        return written?["restart"] as? String == "on-crash"
     }
 
     func statusDict(_ s: Status) -> [String: Any] {
@@ -852,7 +872,7 @@ extension DemoWorld {
             "cols": t.cols, "rows": t.rows, "remote": t.remote,
             "pinned": t.pinned, "emoji": t.emoji, "cli": t.cli,
             "canFork": agent, "canForkCopy": agent && !t.remote,
-            "canContinueIn": (t.cli == "claude" || t.cli == "codex") && !t.remote,
+            "canContinueIn": DemoServer.conversational.contains(t.cli) && !t.remote,
             "canTitle": agent && t.label != Self.conversationTitle,
             "closesWhenDone": t.closesWhenDone,
             "canSwitchAccount": agent && !t.remote,

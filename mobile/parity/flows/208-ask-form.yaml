@@ -30,11 +30,13 @@ tags: [demo, terminal, conversation]
 - assertVisible: "Placement"
 - assertVisible: "Motion"
 - assertVisible: "Submit"
-- scrollUntilVisible:
-    element: "Cancel"
-    direction: DOWN
-- assertVisible: "Preview"
 - takeScreenshot: 1-form
+# The card keeps to part of the screen: its end is a scroll inside it away.
+- swipe:
+    start: "50%,62%"
+    end: "50%,25%"
+- waitForAnimationToEnd
+- assertVisible: "Preview"
 # The highlight moves down an answer, and the preview with it.
 - tapOn: "Preview the answer below"
 - waitForAnimationToEnd
@@ -56,6 +58,10 @@ tags: [demo, terminal, conversation]
     visible: "How should the cart badge show the checkout step\\?"
     timeout: 5000
 - takeScreenshot: 5-answer-given
+- swipe:
+    start: "50%,62%"
+    end: "50%,25%"
+- waitForAnimationToEnd
 - tapOn: "Next question"
 - extendedWaitUntil:
     visible: "Where should the badge sit on small screens\\?"

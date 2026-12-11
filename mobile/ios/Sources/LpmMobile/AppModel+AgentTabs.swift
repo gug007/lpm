@@ -114,5 +114,5 @@ extension AppModel {
 
 private extension StatusEntry {
     /// An agent whose transcript the Mac reads.
-    var hasTranscript: Bool { key.hasPrefix("claude_code") || key.hasPrefix("codex") }
+    var hasTranscript: Bool { ["claude_code", "codex", "opencode"].contains { key.hasPrefix($0) } }
 }

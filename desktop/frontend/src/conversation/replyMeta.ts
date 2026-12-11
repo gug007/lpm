@@ -1,3 +1,4 @@
+import { isAgentSessionProvider, type AgentSessionProvider } from "../agentSession";
 import { claudeModelName, claudeModelValue } from "../claudeReadback";
 import { effortLabel, modelLabel } from "../agentModelSwitch";
 import { estimateModelCost } from "../components/stats/statsCost";
@@ -64,24 +65,27 @@ export function tokenCount(n: number): string {
 // "18.4k tokens".
 export const tokensLabel = (n: number) => `${tokenCount(n)} tokens`;
 
-export type MetaProvider = "claude" | "codex";
+export type MetaProvider = AgentSessionProvider;
 
 export const metaProviderOf = (provider: string | undefined): MetaProvider =>
-  provider === "codex" ? "codex" : "claude";
+  isAgentSessionProvider(provider) ? provider : "claude";
 
+// OpenCode runs anyone's model, named as its maker names it where lpm knows it.
 function modelOf(provider: MetaProvider, model: string): string {
-  if (provider === "claude") return claudeModelName(model) || model;
-  return modelLabel("codex", model);
+  const named = provider === "codex" ? "" : claudeModelName(model);
+  return named || (provider === "claude" ? model : modelLabel("codex", model));
 }
 
 function effortOf(provider: MetaProvider, model: string, effort: string): string {
+  if (provider === "opencode") return capitalized(effort);
   const value = provider === "claude" ? claudeModelValue(model) : model;
   return capitalized(effortLabel(provider, value, effort));
 }
 
-/** What a turn's tokens would cost at API prices, as the usage view prices them. */
+/** What a turn's tokens would cost at API prices, as the usage view prices them;
+ *  the prices of most models OpenCode runs aren't known. */
 export function turnCost(provider: MetaProvider, turn: TurnStats): number | undefined {
-  if (!turn.tokens || !turn.model) return undefined;
+  if (!turn.tokens || !turn.model || provider === "opencode") return undefined;
   return estimateModelCost(turn.tokens, turn.model, provider, turn.fast);
 }
 

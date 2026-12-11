@@ -185,7 +185,7 @@ class AgentTabsStore(private val session: MacSession) : SessionStore {
 
     /** An agent whose transcript the Mac reads. */
     private fun hasTranscript(key: String) =
-        key.startsWith("claude_code") || key.startsWith("codex")
+        listOf("claude_code", "codex", "opencode").any(key::startsWith)
 
     private data class Finish(val project: String, val terminal: String, val at: Long)
 

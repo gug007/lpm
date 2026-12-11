@@ -32,6 +32,7 @@ describe("agentSessionRefOf", () => {
 
   it("rejects launch commands and unsafe ids", () => {
     expect(agentSessionRefOf("claude --session-id abc")).toBeNull();
+    expect(agentSessionRefOf("opencode --session ses_1")).toBeNull();
     expect(agentSessionRefOf("codex -c model=gpt-5")).toBeNull();
     expect(agentSessionRefOf("codex resume ../../state")).toBeNull();
   });

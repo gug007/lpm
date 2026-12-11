@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.replies
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.model.ConversationMedia
+import cx.lpm.mobile.core.model.ReplyShown
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.testing.FakeSocket
@@ -89,5 +90,38 @@ class ReplyViewModelTest {
         assertEquals(3, mac.asked)
         mac.answer("""{"text":${text(reply)},"at":50,$media}""")
         assertEquals(listOf("/m/x.mp4"), vm.uiState.value.media.made.map { it.path })
+    }
+
+    @Test
+    fun `a reply stays while its agent goes on, until the reader asks for the next`() = runTest {
+        val (mac, vm) = finished()
+        fun now(status: String) {
+            mac.socket.receive(
+                """{"t":"projects","projects":[{"name":"api","label":"api","statusEntries":[""" +
+                    """{"key":"claude_code_t1",$status,"paneID":"t1"}]}]}"""
+            )
+            mac.t.settle(0)
+        }
+        assertEquals(ReplyShown.Since.Nothing, vm.uiState.value.since)
+
+        now(""""value":"Running","timestamp":60,"turnStart":60""")
+        assertEquals(reply, vm.uiState.value.reply?.text)
+        assertEquals(ReplyShown.Since.Working, vm.uiState.value.since)
+
+        now(""""value":"Waiting","timestamp":70,"turnStart":60""")
+        assertEquals(reply, vm.uiState.value.reply?.text)
+        assertEquals(ReplyShown.Since.Asked, vm.uiState.value.since)
+
+        now(""""value":"Done","timestamp":90,"turnStart":60,"endedAt":90""")
+        assertEquals(reply, vm.uiState.value.reply?.text)
+        val next = (vm.uiState.value.since as ReplyShown.Since.Newer).reply
+        vm.show(next)
+        mac.t.settle(0)
+        assertEquals(90L, vm.uiState.value.reply?.at)
+        assertEquals(ReplyShown.Since.Nothing, vm.uiState.value.since)
+
+        mac.socket.receive("""{"t":"projects","projects":[{"name":"api","label":"api"}]}""")
+        mac.t.settle(0)
+        assertEquals(ReplyShown.Gone, vm.uiState.value.shown)
     }
 }

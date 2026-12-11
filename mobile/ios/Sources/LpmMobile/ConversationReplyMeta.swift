@@ -62,8 +62,9 @@ struct ConversationReplyMeta: Equatable {
     }
 
     /// What a turn's tokens would cost at API prices, as the Stats screen prices them.
+    /// Nothing for OpenCode, which runs any maker's models.
     static func cost(_ provider: String, _ turn: ConversationTurnStats) -> Double? {
-        guard let tokens = turn.tokens, !turn.model.isEmpty else { return nil }
+        guard provider != "opencode", let tokens = turn.tokens, !turn.model.isEmpty else { return nil }
         return estimateModelCost(tokens, turn.model, provider: provider, fast: turn.fast)
     }
 

@@ -224,7 +224,13 @@
               "items": { "type": "string" },
               "description": "Alias of dependsOn."
             },
-            "ready": { "$ref": "#/definitions/serviceReady" }
+            "ready": { "$ref": "#/definitions/serviceReady" },
+            "restart": {
+              "type": "string",
+              "enum": ["on-crash", "never"],
+              "default": "never",
+              "description": "\"on-crash\" starts the service again when its command fails, while lpm is open: after 2 seconds, then 4, 8, 16 and 32, and after five tries lpm leaves it crashed. Up for a minute, it counts from the start again. One you stop stays stopped. \"never\" (default) leaves a crashed service down; write it to turn off a lower file's on-crash."
+            }
           }
         }
       ]

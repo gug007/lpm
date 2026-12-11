@@ -44,10 +44,30 @@ final class McpFormTests: XCTestCase {
         XCTAssertEqual(order.more, [])
     }
 
+    func testALongerListSaysHowManyChoicesAreOutOfSight() {
+        let field = McpFormField(["label": "Country", "current": true, "kind": "list", "choicesAbove": 25,
+                                  "choicesBelow": 8, "choices": [["label": "Norway"]]])
+        XCTAssertEqual([field.choicesAbove, field.choicesBelow], [25, 8])
+        XCTAssertEqual(order.mcpForm?.current?.choicesBelow, 0)
+    }
+
+    func testANoticeAndAListOverItsWayOnAreDialogs() {
+        let notice = AgentDialog(["id": "n", "question": "Claude is in auto mode", "notice": true,
+                                  "options": [["key": "1", "label": "Stay"], ["key": "2", "label": "Leave"]]])
+        XCTAssertEqual(notice?.notice, true)
+        XCTAssertFalse(order.notice)
+        let servers = AgentDialog(["id": "s", "question": "1 new MCP server found",
+                                   "options": [["key": "1", "label": "inventory", "checked": true]],
+                                   "submit": ["key": "s", "label": "Enable selected"]])
+        XCTAssertEqual(servers?.submit?.label, "Enable selected")
+    }
+
     func testActionsGoOverTheWireAsTheMacReadsThem() {
         XCTAssertEqual(McpFormAction.toggle(false).wire["to"] as? String, "No")
         XCTAssertEqual(McpFormAction.field(-1).wire["kind"] as? String, "field")
         XCTAssertEqual(McpFormAction.text("Ada").wire["text"] as? String, "Ada")
+        XCTAssertEqual(McpFormAction.more(-1).wire["kind"] as? String, "more")
+        XCTAssertEqual(McpFormAction.more(-1).wire["by"] as? Int, -1)
         XCTAssertTrue(McpFormAction.decline.ends)
         XCTAssertFalse(McpFormAction.open.ends)
         let form = order.mcpForm!

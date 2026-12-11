@@ -152,7 +152,7 @@ class ComposerAskAnswerTest {
         val ask = s.vm.uiState.value.ask!!
         assertEquals("3", ask.target.option.key)
         assertEquals("Ready to code?", ask.target.dialog.question)
-        assertEquals("Claude Code", ask.agent)
+        assertEquals("Claude", ask.agent)
 
         s.vm.composerShown(false)
         testScheduler.runCurrent()

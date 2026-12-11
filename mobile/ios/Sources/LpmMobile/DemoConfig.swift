@@ -1,6 +1,6 @@
 import Foundation
 
-private let serviceKeyOrder = ["cmd", "cwd", "port", "portConflict", "env", "dependsOn"]
+private let serviceKeyOrder = ["cmd", "cwd", "port", "portConflict", "env", "dependsOn", "restart"]
 private let actionKeyOrder = ["label", "emoji", "cmd", "cwd", "type", "reuse", "confirm",
                               "display", "layer", "inputs", "actions"]
 private let zoneKeyOrder = ["rows", "label", "display", "position", "collapsed", "layers"]
@@ -117,6 +117,7 @@ extension DemoServer {
             var extras = payload
             extras.removeValue(forKey: "cmd")
             extras.removeValue(forKey: "port")
+            if extras["restart"] == nil { extras["restart"] = self.serviceExtras(project, key)["restart"] }
             let cmd = payload["cmd"] as? String ?? ""
             let port = payload["port"] as? Int ?? 0
             if let si = self.world.projects[idx].services.firstIndex(where: { $0.name == key }) {

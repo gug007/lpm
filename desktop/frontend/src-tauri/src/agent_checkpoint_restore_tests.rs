@@ -45,6 +45,7 @@ fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<Snap>) -> St
         start,
         end,
         files: Some(1),
+        stopped: false,
         queued: false,
         undone: false,
         safety: false,

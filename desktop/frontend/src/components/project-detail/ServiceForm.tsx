@@ -23,6 +23,7 @@ import {
 } from "./PortConflictPicker";
 import { DependsOnPicker } from "./DependsOnPicker";
 import { ReadyPicker } from "./ReadyPicker";
+import { RestartOnCrashSwitch } from "./RestartOnCrashSwitch";
 import {
   EMPTY_READY,
   readyDraftError,
@@ -101,6 +102,8 @@ interface ServiceDraft {
   envObj: Record<string, string>;
   dependsOn: string[];
   ready: unknown;
+  // The `restart:` to write, when the switch was moved.
+  restart?: "on-crash" | "never";
 }
 
 interface EnvDraft {
@@ -120,6 +123,7 @@ interface FormValues {
   env: EnvDraft[];
   dependsOn: string[];
   ready: ReadyDraft;
+  restart: boolean;
 }
 
 const DEFAULT_VALUES: FormValues = {
@@ -134,7 +138,15 @@ const DEFAULT_VALUES: FormValues = {
   env: [],
   dependsOn: [],
   ready: EMPTY_READY,
+  restart: false,
 };
+
+// Written only when the switch was moved: turning it off says so in this file,
+// as a lower one can still have it on.
+function restartPayload(on: boolean, was: boolean): ServiceDraft["restart"] {
+  if (on === was) return undefined;
+  return on ? "on-crash" : "never";
+}
 
 function buildPayload(draft: ServiceDraft): Record<string, unknown> {
   const payload: Record<string, unknown> = { cmd: draft.trimmedCmd };
@@ -150,6 +162,7 @@ function buildPayload(draft: ServiceDraft): Record<string, unknown> {
   if (Object.keys(draft.envObj).length > 0) payload.env = draft.envObj;
   if (draft.dependsOn.length > 0) payload.dependsOn = draft.dependsOn;
   if (draft.ready !== undefined) payload.ready = draft.ready;
+  if (draft.restart) payload.restart = draft.restart;
   return payload;
 }
 
@@ -207,6 +220,7 @@ export function ServiceForm({
         value: z.string(),
         timeout: z.string(),
       }),
+      restart: z.boolean(),
     }).superRefine((values, ctx) => {
       const port = parsePort(values.port);
       const error = readyDraftError(values.ready, port.valid ? port.value : 0);
@@ -253,6 +267,7 @@ export function ServiceForm({
         env: envFromRecord(editing.env),
         dependsOn: editing.dependsOn ?? [],
         ready: readyDraftFrom(editing.ready),
+        restart: editing.restart ?? false,
       });
       // Auto-expand Advanced when any optional field is already set, so the
       // user can see existing values without hunting for the disclosure.
@@ -262,7 +277,8 @@ export function ServiceForm({
           Boolean(portConflict) ||
           Object.keys(editing.env ?? {}).length > 0 ||
           (editing.dependsOn ?? []).length > 0 ||
-          Boolean(editing.ready),
+          Boolean(editing.ready) ||
+          Boolean(editing.restart),
       );
     } else {
       reset(DEFAULT_VALUES);
@@ -284,6 +300,7 @@ export function ServiceForm({
   const watchedEnv = watch("env");
   const watchedDependsOn = watch("dependsOn");
   const watchedReady = watch("ready");
+  const watchedRestart = watch("restart");
 
   const otherServiceNames = useMemo(
     () => services.filter((s) => !editing || s.name !== editing.name).map((s) => s.name),
@@ -369,6 +386,7 @@ export function ServiceForm({
         envObj: envToRecord(values.env),
         dependsOn: values.dependsOn.filter((n) => otherServiceNames.includes(n)),
         ready: readyPayload(values.ready),
+        restart: restartPayload(values.restart, editing?.restart ?? false),
       };
       const targetKey = computeDesiredKey({
         rawName: submitDraft.trimmedName,
@@ -544,6 +562,11 @@ export function ServiceForm({
                       }
                       servicePort={portValid ? portValue : 0}
                       dependents={dependents}
+                    />
+
+                    <RestartOnCrashSwitch
+                      value={watchedRestart}
+                      onChange={(next) => setValue("restart", next, { shouldDirty: true })}
                     />
 
                     <div>

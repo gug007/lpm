@@ -224,6 +224,7 @@ impl ClaudeParser {
             return;
         }
         let Some(rest) = text.strip_prefix(UNKNOWN_COMMAND) else {
+            self.limit_reset(text);
             return;
         };
         let name = rest
@@ -244,8 +245,26 @@ impl ClaudeParser {
             text: capped(text.trim(), 300),
             notice: NoticeKind::Warning,
             turn: None,
+            resumed: false,
         };
         self.push(record, id, notice);
+    }
+
+    /// A plan's limit that stopped the turn has reset, and Claude, which waited
+    /// for it, goes on by itself.
+    fn limit_reset(&mut self, text: &str) {
+        let reset = LIMIT_RESET.iter().any(|start| text.starts_with(start));
+        if !reset || !text.to_lowercase().contains("continuing") {
+            return;
+        }
+        if let Some(Body::Notice {
+            notice: NoticeKind::Error,
+            resumed,
+            ..
+        }) = self.items.last_mut().map(|item| &mut item.body)
+        {
+            *resumed = true;
+        }
     }
 
     fn take_prompt(&mut self, record: &Value, body: Body) {
@@ -513,6 +532,7 @@ impl ClaudeParser {
             text,
             notice,
             turn: None,
+            resumed: false,
         };
         self.push(record, id, body);
     }
@@ -561,6 +581,7 @@ fn matters(line: &str) -> bool {
 
 const UNKNOWN_COMMAND: &str = "Unknown command: ";
 const UNKNOWN_ARGS: &str = "Args from unknown skill: ";
+const LIMIT_RESET: [&str; 2] = ["Usage limit reset", "Usage limit available again"];
 
 struct Said {
     text: String,

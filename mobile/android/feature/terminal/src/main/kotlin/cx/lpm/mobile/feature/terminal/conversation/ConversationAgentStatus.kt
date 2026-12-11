@@ -23,7 +23,11 @@ import cx.lpm.mobile.feature.terminal.R
 
 /** At the foot of an agent's own chat: what it's at while it works, or how it ended. */
 @Composable
-internal fun ConversationAgentStatus(agent: TrayAgent, modifier: Modifier = Modifier) {
+internal fun ConversationAgentStatus(
+    agent: TrayAgent,
+    main: String,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.subheadline
     Row(
@@ -59,7 +63,7 @@ internal fun ConversationAgentStatus(agent: TrayAgent, modifier: Modifier = Modi
                     tint = colors.green,
                     modifier = Modifier.size(16.dp)
                 )
-                Text(backLine(agent), style = style, color = colors.green)
+                Text(backLine(agent, main), style = style, color = colors.green)
             }
 
             TrayAgent.State.Failed -> {
@@ -83,9 +87,9 @@ internal fun ConversationAgentStatus(agent: TrayAgent, modifier: Modifier = Modi
 
 /** "Back after 3m 5s · 31 steps · its report went to Claude". */
 @Composable
-private fun backLine(agent: TrayAgent): String = listOfNotNull(
+private fun backLine(agent: TrayAgent, main: String): String = listOfNotNull(
     trayTook(agent)?.let { stringResource(R.string.conversation_agent_status_back_after, it) }
         ?: stringResource(R.string.conversation_agent_status_back),
     agent.tool.agent?.steps?.let { agentSteps(it) },
-    stringResource(R.string.conversation_agent_status_report)
+    stringResource(R.string.conversation_agent_status_report, main)
 ).joinToString(" · ")

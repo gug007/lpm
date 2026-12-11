@@ -35,7 +35,45 @@ fn drawn(row: &str) -> bool {
     row.chars().all(|c| c.is_whitespace() || DRAWN.contains(&c))
 }
 
+/// OpenCode asks beside a thick bar at the bottom of its screen, over a key hint
+/// its input box doesn't have, and on a wide one its sidebar shares the rows.
+fn barred_ask(rows: &[String]) -> Option<Vec<String>> {
+    let barred = |row: &String| row.trim_start().starts_with('┃');
+    let end = rows.iter().rposition(barred)? + 1;
+    let start = rows[..end].iter().rposition(|row| !barred(row)).map_or(0, |at| at + 1);
+    let block = &rows[start..end];
+    block
+        .iter()
+        .any(|row| asks(row))
+        .then(|| block.iter().map(|row| alone(row).to_string()).collect())
+}
+
+fn asks(row: &str) -> bool {
+    let picks = row.find(['↑', '↓']).is_some_and(|at| row[at..].contains("select"));
+    picks || row.contains(['△', '⇆']) || row.contains("esc dismiss")
+}
+
+/// `row` up to the first gap too wide to be its own: past the bar, more than an
+/// indent.
+fn alone(row: &str) -> &str {
+    let (mut end, mut gap, mut widest) = (0, 0, usize::MAX);
+    for (at, c) in row.char_indices() {
+        if c.is_whitespace() {
+            gap += 1;
+            continue;
+        }
+        if gap >= widest {
+            return &row[..end];
+        }
+        (end, gap) = (at + c.len_utf8(), 0);
+        widest = if c == '┃' { 24 } else { 6 };
+    }
+    row
+}
+
 pub(crate) fn screen_tail(rows: &[String]) -> Vec<String> {
+    let ask = barred_ask(rows);
+    let rows = ask.as_deref().unwrap_or(rows);
     // The agent's own input box, between two rules: nothing on screen asks.
     let rules: Vec<usize> = (0..rows.len()).filter(|&i| is_rule(&rows[i])).collect();
     if rules.len() >= 2

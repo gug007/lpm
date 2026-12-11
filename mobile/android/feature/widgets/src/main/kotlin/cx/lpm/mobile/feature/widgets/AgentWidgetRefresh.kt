@@ -8,8 +8,10 @@ import android.os.SystemClock
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import cx.lpm.mobile.core.data.di.ApplicationScope
+import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.data.widget.AgentWidgetSurface
+import cx.lpm.mobile.core.data.widget.WidgetAnswers
 import cx.lpm.mobile.core.model.agentWidgetTicks
 import dagger.Binds
 import dagger.Module
@@ -97,6 +99,10 @@ interface AgentWidgetEntryPoint {
     fun clock(): AgentWidgetClock
 
     fun surface(): AgentWidgetSurface
+
+    fun prefs(): AppPreferences
+
+    fun answers(): WidgetAnswers
 }
 
 @Module

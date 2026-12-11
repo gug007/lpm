@@ -6,7 +6,7 @@ import UserNotifications
 /// notification), and the notification category that shows each set. A
 /// question's buttons are made for each alert (`AgentAlertChoices`), and their
 /// identifiers end with the key of the choice or text box they answer.
-enum AgentAnswerAction: String, CaseIterable {
+enum AgentAnswerAction: String, CaseIterable, Codable {
     case allow, deny, reply, pick, input
 
     static let permissionCategory = "lpm.agent.permission"

@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.UnansweredPrompt
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.TerminalInfo
 
@@ -22,4 +23,14 @@ internal fun MacSession.editPrompt(term: TerminalInfo, text: String, item: Strin
     }
     if (!conversations.showsImages) return
     composer.addPictures(images) { conversations.imageData(term.id, term.project, item, it) }
+}
+
+/** A prompt Claude handed back as it stopped goes to [term]'s composer, with its pictures. */
+internal fun MacSession.takeBack(term: TerminalInfo, prompt: UnansweredPrompt) {
+    val composer = store<ComposerSessions>().store(term.id, term.project, term.label)
+    composer.appendParagraph(prompt.text)
+    val conversations = store<ConversationStore>()
+    val item = prompt.item ?: return
+    if (!conversations.showsImages) return
+    composer.addPictures(prompt.images) { conversations.imageData(term.id, term.project, item, it) }
 }

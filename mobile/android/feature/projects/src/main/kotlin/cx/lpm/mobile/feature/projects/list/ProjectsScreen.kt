@@ -264,7 +264,10 @@ private fun ProjectsList(
                                     repair.mac
                                 )
                             } else {
-                                stringResource(ProjectsR.string.projects_stale_footer)
+                                stringResource(
+                                    ProjectsR.string.projects_stale_footer,
+                                    state.macNoun
+                                )
                             }
                         }
                     ) {

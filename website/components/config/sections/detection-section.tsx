@@ -6,6 +6,7 @@ import { DocLink } from "../doc-link";
 import { Lede } from "../lede";
 import { Section } from "../section";
 import { docsPath } from "@/lib/docs-pages";
+import { PROCFILE_PATH } from "@/lib/links";
 
 export function DetectionSection() {
   return (
@@ -43,7 +44,8 @@ export function DetectionSection() {
         Python commands run through the folder&rsquo;s{" "}
         <code className="font-mono">.venv</code>{" "}(or{" "}
         <code className="font-mono">venv</code>), uv, Poetry, or Pipenv when it
-        has one.
+        has one. Coming from Foreman, Overmind or PM2? See{" "}
+        <DocLink href={PROCFILE_PATH}>your commands in lpm</DocLink>.
       </Lede>
       <DetectionTable />
 

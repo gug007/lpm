@@ -1,0 +1,130 @@
+import SwiftUI
+
+/// What the agent asks, pinned over the composer and out of the list, so its answers
+/// are at hand wherever the reader has scrolled to: the question on its terminal, or
+/// the one its reply ends on when there are answers to pick from. A long one keeps to
+/// part of the screen and scrolls, with the chat still above. The desktop's
+/// ConversationAskDock.
+struct ConversationAskDock: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let source: AnswerSource
+    /// The agent while it waits on an answer.
+    let waiting: ProjectAgentRow?
+    let items: [ConversationItem]
+    /// What the agent's last reply asks.
+    let question: ClosingQuestion?
+    /// An answer is on its way: only a question still on the terminal shows.
+    let answering: Bool
+    /// The terminal may ask what no report says the agent waits on (ConversationScreenAsk).
+    let readsScreen: Bool
+    let surface: Color
+    let onSend: (String) -> Bool
+    let onShowTerminal: () -> Void
+    let onFocusComposer: () -> Void
+    @State private var height: CGFloat = 0
+
+    private static let share: CGFloat = 0.8
+
+    private enum Ask {
+        case dialog(ProjectAgentRow, AgentDialogRead, AgentDialog)
+        case reply(ClosingQuestion, ProjectAgentRow?)
+        /// The agent needs the reader, and what for can't be read.
+        case unread(ProjectAgentRow)
+        case screen
+    }
+
+    private var ask: Ask? {
+        // An agent's own chat shows in place of this one.
+        guard model.conversations.openAgents[source.terminal] == nil else { return nil }
+        if let waiting {
+            if let read = model.agentDialogs.read(terminal: source.terminal, key: waiting.id), let dialog = read.dialog {
+                return .dialog(waiting, read, dialog)
+            }
+            if answering { return nil }
+            return question.map { .reply($0, waiting) } ?? .unread(waiting)
+        }
+        if readsScreen, model.agentDialogs.startRead(terminal: source.terminal)?.dialog != nil { return .screen }
+        guard let question, !question.options.isEmpty else { return nil }
+        return .reply(question, nil)
+    }
+
+    func body(content: Content) -> some View {
+        let most = height > 0 ? height * Self.share : .infinity
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let ask {
+                    AskDockLayout(most: most) {
+                        ScrollView {
+                            card(ask)
+                                .environment(\.askRoom, most.isFinite ? most - 12 : nil)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .frame(maxWidth: 680)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
+                    .background(surface)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+
+    @ViewBuilder
+    private func card(_ ask: Ask) -> some View {
+        switch ask {
+        case .dialog(let agent, let read, let dialog):
+            ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog,
+                                step: ConversationAsk.stepAsked(ConversationAsk.askedSteps(items), dialog),
+                                open: onShowTerminal, onFocusComposer: onFocusComposer)
+        case .reply(let question, let agent):
+            ConversationAskQuestion(agent: name, since: agent?.since, question: question,
+                                    screen: agent.map { model.agentDialogs.screen(terminal: source.terminal, key: $0.id) },
+                                    onSend: onSend, onAnswer: onFocusComposer, open: onShowTerminal)
+                .id(question.question)
+        case .unread(let agent):
+            let screen = model.agentDialogs.screen(terminal: source.terminal, key: agent.id)
+            VStack(alignment: .leading, spacing: 8) {
+                ConversationAskHeader(agent: name, asking: false, since: agent.since, open: onShowTerminal)
+                if !screen.isEmpty { ConversationScreenTail(lines: screen) }
+            }
+            .modifier(AskCardFrame())
+        case .screen:
+            ConversationScreenAsk(source: source, onShowTerminal: onShowTerminal)
+        }
+    }
+
+    private var name: String { providerMeta(model.conversationProvider(source)).short }
+}
+
+/// The card a question sits on in a conversation.
+struct AskCardFrame: ViewModifier {
+    var vertical: CGFloat = 12
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.vertical, vertical)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.orange.opacity(0.32))
+            }
+    }
+}
+
+/// As tall as what it holds, up to `most`.
+private struct AskDockLayout: Layout {
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let only = subviews.first else { return .zero }
+        let size = only.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? size.width, height: min(size.height, most))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
+    }
+}

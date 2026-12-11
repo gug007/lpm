@@ -425,6 +425,14 @@ class ConversationTurnsTest {
     }
 
     @Test
+    fun `a stopped turn says its time only at the stop`() {
+        val stop = ConversationItem("n", Kind.Notice("Interrupted"), at(2))
+        val items = listOf(prompt("p", 0), tool("r", "run", minutes = 1), stop)
+        assertTrue(rows(items).none { it is ConversationRow.TurnEnd })
+        assertEquals(mapOf("n" to 120), ConversationNotices.stoppedAfter(items))
+    }
+
+    @Test
     fun `adds a day divider where the date changes, and the first only when it isn't today`() {
         assertEquals(listOf("p", "t"), ids(listOf(prompt("p", 0), text("t", 1)), live = true))
         assertEquals(

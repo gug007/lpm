@@ -2,7 +2,8 @@ import SwiftUI
 import WidgetKit
 
 /// The Agents widget: a header, then up to four agent tabs, most urgent first.
-/// Small opens the top agent's terminal; medium opens whichever row is tapped.
+/// Small opens the top agent's terminal; medium opens whichever row is tapped; large
+/// lists more and answers the first agent's question.
 /// It's a dark card in light mode too, so the state colors read the same on any
 /// Home Screen.
 struct AgentListView: View {
@@ -22,10 +23,14 @@ struct AgentListView: View {
             } else {
                 VStack(alignment: .leading, spacing: small ? 8 : 6) {
                     header
-                    VStack(spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.offset) { index, item in
-                            if !small && index > 0 { Divider() }
-                            row(item)
+                    if family == .systemLarge {
+                        AgentListLarge(items: entry.items, locked: entry.locked) { row($0) }
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(shown.enumerated()), id: \.offset) { index, item in
+                                if !small && index > 0 { Divider() }
+                                row(item)
+                            }
                         }
                     }
                 }

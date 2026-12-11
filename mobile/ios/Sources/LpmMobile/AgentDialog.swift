@@ -71,6 +71,9 @@ struct AgentDialog: Equatable {
     /// The rest of what it is about, past `details`, for a card with room for it:
     /// an MCP tool's description under its name.
     var more: [String] = []
+    /// What the agent has to say before it goes on, rather than a question about a
+    /// call it waits on.
+    var notice = false
     /// An MCP server's form, in place of options: `question` is its message.
     var mcpForm: McpForm? = nil
     /// A pick-many question's way on: "Submit", or "Next" when another question follows.
@@ -121,14 +124,16 @@ extension AgentDialog {
         guard let o, let id = o["id"] as? String, !id.isEmpty else { return nil }
         let options = (o["options"] as? [[String: Any]] ?? []).compactMap(AgentDialogOption.init)
         let mcpForm = McpForm(o["mcpForm"] as? [String: Any])
-        guard options.count >= 2 || mcpForm != nil else { return nil }
+        let submit = (o["submit"] as? [String: Any]).flatMap(AgentDialogOption.init)
+        guard options.count >= 2 || submit != nil || mcpForm != nil else { return nil }
         self.id = id
         self.mcpForm = mcpForm
         more = o["more"] as? [String] ?? []
+        notice = o["notice"] as? Bool ?? false
         question = o["question"] as? String ?? ""
         details = o["details"] as? [String] ?? []
         self.options = options
-        submit = (o["submit"] as? [String: Any]).flatMap(AgentDialogOption.init)
+        self.submit = submit
         tabs = (o["tabs"] as? [[String: Any]]).map { $0.map(AgentDialogTab.init) }
         preview = o["preview"] as? [String]
         note = o["note"] as? String

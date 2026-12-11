@@ -25,6 +25,10 @@ class WireProjectsTest {
             Wire.toggleService("api", "web")
         )
         assertFrame(
+            """{ "t": "stopRestarting", "name": "api", "service": "web" }""",
+            Wire.stopRestarting("api", "web")
+        )
+        assertFrame(
             """{ "t": "restartService", "name": "api", "service": "web" }""",
             Wire.restartService("api", "web")
         )

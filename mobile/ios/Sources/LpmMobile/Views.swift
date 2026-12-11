@@ -56,6 +56,7 @@ struct ContentView: View {
             path = next
         }
         .modifier(ConnectionSheets())
+        .modifier(StartCheckSheets())
         .modifier(GenerateSheets())
         .modifier(SignInSheets())
         .background { AgentWidgetPublisher() }
@@ -986,7 +987,8 @@ struct ProjectRow: View {
                     Circle().fill(.red).frame(width: 8, height: 8)
                         .accessibilityLabel("Config error")
                 } else {
-                    RunningDot(running: project.isUp, stale: stale, crashed: project.crashSummary)
+                    RunningDot(running: project.isUp, stale: stale, crashed: project.crashSummary,
+                               restarting: project.restartingSummary)
                 }
             }
             .frame(width: 14)
@@ -1029,6 +1031,8 @@ struct RunningDot: View {
     var stale: Bool = false
     /// Which started services crashed ("web exited with code 1"); nil when none.
     var crashed: String? = nil
+    /// Which crashed services the Mac is starting again; nil when none.
+    var restarting: String? = nil
 
     var body: some View {
         if let crashed, !stale {
@@ -1036,6 +1040,11 @@ struct RunningDot: View {
                 .fill(.red)
                 .frame(width: size, height: size)
                 .accessibilityLabel(crashed)
+        } else if let restarting, !stale {
+            Circle()
+                .strokeBorder(.orange, lineWidth: 1.5)
+                .frame(width: size, height: size)
+                .accessibilityLabel(restarting)
         } else if stale && running {
             Circle()
                 .strokeBorder(Color.secondary, lineWidth: 1.5)

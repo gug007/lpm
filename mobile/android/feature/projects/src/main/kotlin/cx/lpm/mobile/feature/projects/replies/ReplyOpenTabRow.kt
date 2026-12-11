@@ -16,13 +16,13 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.feature.projects.R
 
 /** "Open Tab in <project>", which marks the reply read too while it isn't. */
 @Composable
 internal fun ReplyOpenTabRow(
-    reply: AgentReply,
+    project: String,
+    unread: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -40,11 +40,11 @@ internal fun ReplyOpenTabRow(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                text = stringResource(R.string.reply_open_tab, reply.project),
+                text = stringResource(R.string.reply_open_tab, project),
                 style = LpmTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.label
             )
-            if (reply.unread) {
+            if (unread) {
                 Text(
                     text = stringResource(R.string.reply_open_tab_detail),
                     style = LpmTheme.typography.caption1,

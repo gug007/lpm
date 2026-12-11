@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationFileLinks
+import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTodo
@@ -56,12 +57,14 @@ data class ConversationUiState(
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
     /**
-     * What the agent asks before it starts, in a chat with nothing in it yet or under one
-     * while nothing has reported on the terminal.
+     * What the agent asks with no report that it waits, such as before it starts
+     * ([readsStart]).
      */
     val start: AgentAsk? = null,
     /** How the screen ends while the agent waits on something the Mac can't read as a choice. */
     val screen: List<String> = emptyList(),
+    /** What holds the agent up now, when its screen says. */
+    val heldUp: ConversationHeld? = null,
     /** The newest entry is a prompt the agent's status hasn't caught up with ([ConversationPromptAhead]). */
     val ahead: Boolean = false,
     val connected: Boolean = true
@@ -91,12 +94,9 @@ data class ConversationUiState(
     val isEmpty: Boolean get() = rows.isEmpty() && sending.isEmpty()
 
     /**
-     * What the agent asks before it starts is read off its screen: in place of an empty
-     * chat while the agent is neither at work nor waiting, or under one nothing has
-     * reported on yet, as when a tab moved to another account asks whether to copy over
-     * its session.
+     * What the agent asks that no report says it waits on, such as before it starts, is
+     * read off its screen while it is neither at work nor waiting.
      */
     val readsStart: Boolean
-        get() = loaded && error == null && sending.isEmpty() &&
-            if (items.isEmpty()) !live else agent == null || agent.state == AgentState.Idle
+        get() = loaded && error == null && sending.isEmpty() && !live
 }

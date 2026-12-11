@@ -7,7 +7,6 @@ import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq, type FaqItem } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
-import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
 import {
@@ -23,7 +22,6 @@ import { CONDUCTOR_FACTS, checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import Checkouts from "./_components/checkouts";
@@ -139,7 +137,6 @@ const structuredData = [
     { name: "Compare", path: VS_BASE_PATH },
     { name: "Conductor", path: PATH },
   ]),
-  screenRecordingJsonLd("start-project"),
 ];
 
 export default function LpmVsConductorPage() {
@@ -194,13 +191,7 @@ lpm status --json`}
 
       <Checkouts />
 
-      <SectionVideo
-        eyebrow="See it"
-        title="The stack comes up with one click"
-        description="No run script to keep up: Start brings up every service the project declares, each in a live tab of its own."
-        clip="start-project"
-        label="A project starting in lpm, each service in its own tab with its port."
-      />
+      <DemoSection {...CONDUCTOR_DEMO} />
 
       <Matrix />
 
@@ -233,8 +224,6 @@ lpm status --json`}
           ],
         }}
       />
-
-      <DemoSection {...CONDUCTOR_DEMO} />
 
       <Faq title="Questions about Conductor and lpm" items={FAQ_ITEMS} />
 

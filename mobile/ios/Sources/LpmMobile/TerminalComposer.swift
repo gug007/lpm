@@ -325,6 +325,11 @@ struct TerminalComposer: View {
 
     private func key(_ seq: String) { model.typeKey(termId, seq) }
 
+    private func stop() {
+        model.stopAgent(AnswerSource(terminal: termId, project: project),
+                        inChat: viewMode?.wrappedValue == .conversation)
+    }
+
     /// A command key types its command and runs it, as History's Send Now does; held
     /// ctrl has nothing to go with, so it lets go.
     private func runCommand(_ text: String) {
@@ -469,7 +474,8 @@ struct TerminalComposer: View {
                              onClose: { store.closeTab($0) })
                 .equatable()
             if askTarget == nil, let openAgent {
-                ComposerAgentBanner(agent: openAgent) { model.conversations.openAgent(termId, nil) }
+                ComposerAgentBanner(agent: openAgent, main: providerMeta(terminalCli).short,
+                                    forwards: forwardTo != nil) { model.conversations.openAgent(termId, nil) }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
@@ -753,7 +759,7 @@ struct TerminalComposer: View {
         if takeActive {
             DictationStopButton(store: dictation, glyph: liveSendForeground)
         } else if stopInSendSeat {
-            Button { key("\u{1b}") } label: {
+            Button(action: stop) {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(.systemBackground))
@@ -859,7 +865,7 @@ struct TerminalComposer: View {
                     .allowsHitTesting(false)
             }
             TextField(askTarget?.placeholder ?? answerKind?.placeholder
-                      ?? openAgent.flatMap { $0.working ? "Message \($0.name)…" : nil } ?? placeholder,
+                      ?? forwardTo.map { "Message \($0)…" } ?? placeholder,
                       text: store.textBinding, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...(isFull ? fullLineLimit : 5))
@@ -1152,7 +1158,7 @@ struct TerminalComposer: View {
             toast = ComposerToast(text: AskReply.waitTitle, detail: AskReply.waitDetail)
             return .held
         }
-        let text = openAgent.flatMap { $0.working ? ConversationAgentsTray.forwarded(to: $0.name, text) : nil } ?? text
+        let text = forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
         return model.submit(termId, text) ? .sent : .offline
     }
 
@@ -1167,6 +1173,11 @@ struct TerminalComposer: View {
     private var openAgent: OpenAgent? {
         guard onSend == nil, viewMode?.wrappedValue == .conversation else { return nil }
         return model.conversations.openAgents[termId]
+    }
+
+    /// The name of the open agent Claude passes a message on to. No other agent does.
+    private var forwardTo: String? {
+        terminalCli == "claude" ? openAgent.flatMap { $0.working ? $0.name : nil } : nil
     }
 
     private var notSentWarning: String {

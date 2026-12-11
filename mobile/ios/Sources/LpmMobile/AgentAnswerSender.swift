@@ -10,7 +10,18 @@ import UserNotifications
 final class AgentAnswerSender {
     enum Outcome: Equatable {
         case sent
+        /// It never got there.
         case failed(String)
+        /// The Mac turned it down, as when the agent asks something else by now.
+        case refused(String)
+
+        /// Why it didn't take.
+        var failure: String? {
+            switch self {
+            case .sent: nil
+            case .failed(let reason), .refused(let reason): reason
+            }
+        }
     }
 
     private static let errandTimeout: TimeInterval = 25
@@ -62,7 +73,7 @@ final class AgentAnswerSender {
         switch outcome {
         case .sent:
             center.removeDeliveredNotifications(withIdentifiers: [notification.request.identifier])
-        case .failed(let reason):
+        case .failed(let reason), .refused(let reason):
             let original = notification.request.content
             try? await center.add(failureNotice(reason, for: answer, identifier: notification.request.identifier,
                                                 userInfo: original.userInfo, thread: original.threadIdentifier))
@@ -74,7 +85,7 @@ final class AgentAnswerSender {
     /// buttons away once the agent moves on; one that didn't take says why in a
     /// notification of its own, whose tap opens the tab.
     func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async {
-        guard case .failed(let reason) = await deliver(answer, live: live) else { return }
+        guard let reason = await deliver(answer, live: live).failure else { return }
         var info: [AnyHashable: Any] = ["project": answer.project, "target": "terminal",
                                         "terminalId": answer.terminalId]
         if let serverId = answer.serverId { info["serverId"] = serverId }
@@ -83,7 +94,7 @@ final class AgentAnswerSender {
         try? await UNUserNotificationCenter.current().add(notice)
     }
 
-    private func deliver(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async -> Outcome {
+    func deliver(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async -> Outcome {
         let background = UIApplication.shared.beginBackgroundTask(withName: "lpm.answer")
         defer {
             if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
@@ -108,7 +119,7 @@ final class AgentAnswerSender {
             client.answerAgent(answer, reqId: reqId)
         }
         guard answered else { return .failed("Couldn't reach \(mac.displayName).") }
-        return error.map(Outcome.failed) ?? .sent
+        return error.map(Outcome.refused) ?? .sent
     }
 
     private func failureNotice(_ reason: String, for answer: AgentAnswer, identifier: String,

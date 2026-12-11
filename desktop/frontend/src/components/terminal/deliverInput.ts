@@ -5,6 +5,9 @@ import type { Terminal } from "@xterm/xterm";
 import { sendTerminalInput } from "../../terminal-io";
 import { toast } from "../../notifications/toast";
 import { screenDialog } from "./screenDialog";
+import { bufferLines } from "./consoleActions";
+import { openCodeAsks } from "../../conversation/screenTail";
+import { runsOpenCode, shutFileList } from "../../openCodePrompt";
 import { unquotePastedPath } from "../../composerValue";
 import {
   PASTE_QUIET_MS,
@@ -25,6 +28,11 @@ export const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
 // Permissive match so a label change ("[Image #1]" → "[Image:" …) still counts.
 function countImageMarkers(text: string): number {
   return (text.match(/\[image/gi) ?? []).length;
+}
+
+function screenRows(term: Terminal): string[] {
+  const top = term.buffer.active.baseY;
+  return bufferLines(term, top, top + term.rows);
 }
 
 // What a delivery reads and marks: the emulator showing the receiver (its
@@ -57,7 +65,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // A question on screen takes Enter as its highlighted answer and a message's
   // letters as its keys, so anything sent now would answer it and be lost. The
   // message box answers in the question's own box (answerBox) before it gets here.
-  if (screenDialog(session.term)) {
+  const opencode = runsOpenCode(terminalId);
+  if (screenDialog(session.term) || (opencode && openCodeAsks(screenRows(session.term)))) {
     toast.error("Answer the question first", {
       description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
       // The answers are under it, at the foot of the chat.
@@ -91,6 +100,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
 
   const parts = (Array.isArray(input) ? input : [input]).filter((p) => p.length > 0);
   if (parts.length === 0) return false;
+  if (bracketed && opencode) parts.push(shutFileList(parts.pop()!));
   session.delivering = true;
 
   // Resolves true if `ready` became true, false if it hit the ceiling first.

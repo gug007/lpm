@@ -4,39 +4,40 @@
 // on the selected row, and both take the option's number as the answer — but
 // beside a preview the number only moves to the option, and in a pick-many
 // question it ticks the option's box (answerKeys). Some of Claude Code's
-// dialogs (computer use, trusting a folder) draw no numbers: the arrow keys
-// move the marker to the answer, and Enter picks it. A form of several questions
+// dialogs (computer use, trusting a folder) draw no numbers
+// (agentDialogUnnumbered.ts). A form of several questions
 // adds tabs, a preview and a note (agentDialogForm.ts), and Claude Code's
 // questions and plans a text box to answer in (agentDialogInput.ts).
 
 import {
   ASK_TABS,
   chosenLabel,
-  DOWN,
   FORM_TABS,
   readAskReview,
   readNote,
   readPreview,
   readReview,
   readTabs,
-  UP,
   type AgentDialogTab,
 } from "./agentDialogForm";
 import {
   ANY_RULE,
-  EDGE_SLACK,
+  carriesOn,
   isBlank,
+  KEY_HINT,
   MAX_BODY_LINES,
   readBody,
   SOLID_RULE,
+  splitAsked,
   splitBody,
-  splitTitled,
   TRANSCRIPT_LINE,
 } from "./agentDialogBody";
-import { arrowAnswer, cutChatRow, withChatRow, withInputs } from "./agentDialogInput";
+import { arrowAnswer, cutChatRow, SUBMIT_KEY, withChatRow, withInputs } from "./agentDialogInput";
 import { readMcpForm, sameMcpForm, type McpForm } from "./agentDialogMcpForm";
+import { readUnnumbered, unnumberedKeys } from "./agentDialogUnnumbered";
 
 export { refuses } from "./agentDialogBody";
+export { SUBMIT_KEY } from "./agentDialogInput";
 
 export interface AgentDialogOption {
   /** The key that picks it: its number. */
@@ -58,11 +59,14 @@ export interface AgentDialogOption {
   approves?: boolean;
   /** "Chat about this": ends the question, to talk it over in a message. */
   chat?: boolean;
-  /** Drawn without a number, beside a preview: the arrow keys reach it. */
+  /** Drawn without a number beside a preview, or with a box that may be open on
+   *  it and would take one as text: only the arrow keys reach it, or leave it. */
   unnumbered?: boolean;
   /** Tab opens a text box on it, to answer with words for the agent: a yes
    *  with what to do next, a no with what to do instead (amendBox). */
   amends?: boolean;
+  /** The key that answers with it, of a notice that only names its keys. */
+  press?: string;
 }
 
 export interface AgentDialog {
@@ -87,16 +91,14 @@ export interface AgentDialog {
   preview?: string[];
   /** The note a preview's question takes with its answer ("" for none yet). */
   note?: string;
+  /** What the agent has to say before it goes on, rather than a question about
+   *  a call it waits on. */
+  notice?: boolean;
   /** An MCP server's form, in place of options. */
   mcpForm?: McpForm;
 }
 
-/** The key a pick-many question's `submit` types. */
-export const SUBMIT_KEY = "\t";
-
 const OPTION = /^(\s*)([❯›>▶]\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
-const TYPED = /^(?:type something\.?|chat about this)$/i;
-const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 // A pick-many question's box before each label: "[ ] Red", "[✔] Green".
 const CHECKBOX = /^\[(.)\]\s+/;
 const SUBMIT_ROW = /^\s*([❯›>▶]\s*)?(Submit|Next)\s*$/;
@@ -107,10 +109,6 @@ const PREVIEW_EDGE = /\s+[┌│└].*$/;
 // The row an agent takes messages on, in the first column: the text box of a
 // dialog (Codex's notes) has the marker too, indented like the options.
 const PROMPT_ROW = /^[❯›](?:\s|$)/;
-// A dialog drawn without numbers: its highlighted row, and the hint under it.
-const MARKED = /^(\s*[❯›▶]\s+)\S/;
-const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
-// How far in from the screen's edge such a dialog may wrap its rows.
 // The rule a named session's name is drawn in, under the dialog's hint.
 export const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 const MAX_FOOTER_LINES = 3;
@@ -253,75 +251,23 @@ function readDialog(lines: string[], cols: number): AgentDialog | null {
   const tabs = row === undefined ? undefined : readTabs(row);
   const review = submits ? readAskReview(body) : tabs && readReview(body);
   return {
-    ...(review || splitBody(body, cols)),
+    ...(review || (ask ? splitAsked(body, cols) : splitBody(body, cols))),
     options,
     ...(submit && { submit }),
     ...(tabs && tabs.length > 1 && { tabs: review ? tabs.map((t, i) => ({ ...t, current: i === tabs.length - 1 })) : tabs }),
   };
 }
 
-/** Whether `text`, in a label's column under a row `above` wide, carries that
- *  label on: its first word wouldn't have fit up there, and it starts no new
- *  label, each of which starts with a capital. */
-function carriesOn(above: number, text: string, cols: number): boolean {
-  return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
-}
-
-/** A dialog drawn without numbers, over the hint that Enter confirms: the block
- *  of rows above the hint, one of them marked, each option's label starting in
- *  the column the marked row's does, where a label the CLI wrapped also carries
- *  on. Rows indented further describe the option above. */
-function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
-  const hint = lines.findLastIndex((line) => !isBlank(line));
-  if (hint < 0 || !CONFIRM_HINT.test(lines[hint])) return null;
-  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
-  if (end < 0) return null;
-  let start = end;
-  while (start > 0 && !isBlank(lines[start - 1])) start--;
-  const block = lines.slice(start, end + 1);
-  const marked = block.filter((line) => MARKED.test(line));
-  if (block.length < 2 || marked.length !== 1) return null;
-  const column = MARKED.exec(marked[0])![1].length;
-  const options: AgentDialogOption[] = [];
-  let above = 0;
-  for (const line of block) {
-    const mark = MARKED.exec(line);
-    const indent = line.search(/\S/);
-    const text = line.trim();
-    const option = options[options.length - 1];
-    if (mark ? mark[1].length !== column : indent < column) return null;
-    if (!mark && indent > column) {
-      if (!option) return null;
-      option.description = option.description ? `${option.description} ${text}` : text;
-    } else if (!mark && option && !option.description && carriesOn(above, text, cols)) {
-      option.label += ` ${text}`;
-    } else {
-      const label = mark ? line.slice(column).trim() : text;
-      options.push({ key: String(options.length + 1), label, description: "", selected: !!mark, typed: false });
-    }
-    above = line.trimEnd().length;
-  }
-  if (options.length < 2) return null;
-  return {
-    ...splitTitled(readBody(lines, start)),
-    options: options.map((option) => {
-      const label = option.label.replace(KEY_HINT, "");
-      return { ...option, label, typed: TYPED.test(label) };
-    }),
-    unnumbered: true,
-  };
-}
-
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
- *  when the screen ends in anything else. `cols` is the screen's width; `faint`
- *  says whether a row is drawn faint. */
-export function parseAgentDialog(lines: string[], cols: number, faint?: (line: string) => boolean): AgentDialog | null {
+ *  when the screen ends in anything else. `cols` is the screen's width; `wrong`
+ *  says whether a row is drawn red. */
+export function parseAgentDialog(lines: string[], cols: number, wrong?: (line: string) => boolean): AgentDialog | null {
   const last = lines.findLastIndex((line) => !isBlank(line));
-  return parseRows(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines, cols, faint);
+  return parseRows(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines, cols, wrong);
 }
 
-function parseRows(lines: string[], cols: number, faint?: (line: string) => boolean): AgentDialog | null {
-  const mcpForm = readMcpForm(lines, faint);
+function parseRows(lines: string[], cols: number, wrong?: (line: string) => boolean): AgentDialog | null {
+  const mcpForm = readMcpForm(lines, wrong);
   if (mcpForm) return { question: mcpForm.message, details: [], options: [], mcpForm };
   const chat = cutChatRow(lines);
   const ruled = chat && readNumbered(chat.rows, cols);
@@ -353,11 +299,8 @@ export function keyLabel(option: AgentDialogOption): string {
  *  highlight to Submit, which Enter then presses; on a form of several it goes
  *  straight on to the next question, where Enter would answer that one. */
 export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): string {
-  if (dialog.unnumbered) {
-    const at = dialog.options.findIndex((o) => o.selected);
-    const steps = dialog.options.findIndex((o) => o.key === option.key) - at;
-    return (steps < 0 ? UP : DOWN).repeat(Math.abs(steps)) + "\r";
-  }
+  if (option.press) return option.press;
+  if (dialog.unnumbered) return unnumberedKeys(dialog, option);
   const arrows = arrowAnswer(dialog, option);
   if (arrows !== null) return arrows;
   const enter = (dialog.previews && !option.typed) || (option.key === SUBMIT_KEY && !severalQuestions(dialog));

@@ -328,11 +328,12 @@ pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
 }
 
 /// A screen of `cols` × `rows` that keeps what a dialog is read by: which cells
-/// are drawn highlighted, and which faint.
+/// are drawn highlighted, which faint, and which rows start in red.
 pub fn dialog_grid(cols: u16, rows: u16) -> Grid {
     let mut grid = Grid::new(cols.into(), rows.into());
     grid.track_highlight();
     grid.track_faint();
+    grid.track_red();
     grid
 }
 
@@ -340,14 +341,7 @@ pub fn dialog_grid(cols: u16, rows: u16) -> Grid {
 /// drawn highlighted.
 pub fn read_grid(grid: &Grid) -> Option<AgentDialog> {
     let lines = grid.drawn_rows();
-    let typed = std::cell::OnceCell::new();
-    let faint = |i: usize| {
-        typed
-            .get_or_init(|| grid.screen_rows())
-            .get(i)
-            .is_some_and(|row: &String| row.trim().is_empty())
-    };
-    if let Some(form) = super::mcp::read(&lines, &faint) {
+    if let Some(form) = super::mcp::read(&lines, &|i| grid.starts_red(i)) {
         return Some(AgentDialog {
             question: form.message.clone(),
             mcp_form: Some(form),

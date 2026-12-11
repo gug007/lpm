@@ -87,6 +87,10 @@ data class ComposerUiState(
      */
     val answerKind: AnswerKind? get() = answer.kind.takeIf { ask == null }
 
+    /** The name of the open agent Claude passes a message on to. No other agent does. */
+    val forwardTo: String?
+        get() = openAgent?.takeIf { it.working && terminalCli == "claude" }?.name
+
     val hasText: Boolean get() = composer.text.isNotBlank()
 
     val takeActive: Boolean get() = dictation.isActive(dictationOwner)

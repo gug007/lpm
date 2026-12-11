@@ -4,6 +4,7 @@
 //! tens of megabytes, so answers are gathered from a tail window that widens
 //! only while it holds fewer than were asked for.
 use crate::agent_last_answer_codex::{codex_answers, codex_rollout_path};
+use crate::agent_last_answer_opencode::opencode_answers;
 use crate::agent_session_titles::{
     codex_home, parse_provider, validate_project_name, AgentProvider,
 };
@@ -25,6 +26,7 @@ pub(crate) const SYNTHETIC_MODEL: &str = "<synthetic>";
 enum Answers {
     Claude(PathBuf),
     Codex { home: PathBuf, session_id: String },
+    OpenCode(Option<PathBuf>),
 }
 
 /// One answer and when the agent gave it, in epoch milliseconds — `None` when
@@ -74,6 +76,7 @@ pub(crate) fn transcript_path(
     Ok(match locate(project_name, provider, session_id)? {
         Answers::Claude(transcript) => Some(transcript),
         Answers::Codex { home, session_id } => codex_rollout_path(&home, &session_id),
+        Answers::OpenCode(path) => path,
     })
 }
 
@@ -96,6 +99,10 @@ fn locate(project_name: &str, provider: &str, session_id: &str) -> Result<Answer
             home: codex_home(),
             session_id: session_id.to_string(),
         },
+        AgentProvider::OpenCode => Answers::OpenCode(
+            crate::agentdirs::opencode_data_dir()
+                .map(|data| crate::agent_opencode_store::path_of(data, session_id)),
+        ),
     })
 }
 
@@ -106,6 +113,9 @@ impl Answers {
             Answers::Codex { home, session_id } => {
                 codex_answers(home, session_id, INITIAL_TAIL_BYTES, want)
             }
+            Answers::OpenCode(path) => path
+                .as_deref()
+                .map_or(Ok(Vec::new()), |path| opencode_answers(path, want)),
         }
         .map_err(|e| e.to_string())
     }

@@ -19,11 +19,13 @@ import cx.lpm.mobile.core.data.client.sidebarMoveProject
 import cx.lpm.mobile.core.data.client.sidebarRenameFolder
 import cx.lpm.mobile.core.data.client.startProject
 import cx.lpm.mobile.core.data.client.stopProject
+import cx.lpm.mobile.core.data.client.stopRestarting
 import cx.lpm.mobile.core.data.client.stopService
 import cx.lpm.mobile.core.data.client.toggleService
 import cx.lpm.mobile.core.data.mac.ProjectSnapshots
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.startcheck.StartCheckStore
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -220,13 +222,22 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         s.copy(projects = s.projects.map { if (it.name == name) change(it) else it })
     }
 
+    /** Waits, in a sheet, while something its services need is missing. */
     fun startProject(project: Project, profile: String = "") {
-        val verb = if (profile.isEmpty()) "Start" else "Start $profile"
-        session.whenConnected(verb, project.name) { c ->
-            markRunPending(project.name, desired = true)
-            c.startProject(project.name, profile)
+        session.whenConnected(startVerb(profile), project.name) {
+            session.store<StartCheckStore>().begin(project, profile)
         }
     }
+
+    /** Starts it as it is. */
+    internal fun launch(project: String, profile: String) {
+        session.whenConnected(startVerb(profile), project) { c ->
+            markRunPending(project, desired = true)
+            c.startProject(project, profile)
+        }
+    }
+
+    private fun startVerb(profile: String) = if (profile.isEmpty()) "Start" else "Start $profile"
 
     fun stopProject(project: Project) {
         session.whenConnected("Stop", project.name) { c ->
@@ -285,6 +296,13 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             if (!canRestartServices) return@whenConnected
             markServicePending(project, service, desired = false)
             c.stopService(project, service)
+        }
+    }
+
+    /** Leave a crashed service down instead of having the Mac start it again. */
+    fun stopRestarting(project: String, service: String) {
+        session.whenConnected("Stop trying $service", project) { c ->
+            c.stopRestarting(project, service)
         }
     }
 

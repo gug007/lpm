@@ -674,16 +674,20 @@
 {"at": 73100, "frame": {"t": "setCopyPorts", "project": "storefront", "step": null}}
 {"at": 73200, "frame": {"t": "projects"}}
 {"at": 73300, "frame": {"t": "setCopyPorts", "project": "storefront", "step": 100}}
+{"at": 74000, "frame": {"t": "startCheck", "project": "storefront", "profile": ""}}
+{"at": 74000, "frame": {"t": "startCheck", "project": "blog", "profile": "web"}}
 {"at": 74000, "frame": {"t": "status", "project": "mobile-app"}}
 {"at": 74000, "frame": {"t": "status", "project": "design-system"}}
 {"at": 74000, "frame": {"t": "terminals", "project": "mobile-app"}}
 {"at": 74000, "frame": {"t": "terminals", "project": "design-system"}}
 {"at": 74050, "frame": {"t": "sub", "id": "demo-mobile-app-claude"}}
 {"at": 74080, "frame": {"t": "unsub", "id": "demo-mobile-app-claude"}}
+{"at": 74100, "frame": {"t": "startFix", "project": "blog", "profile": "", "id": "env:.env"}}
 {"at": 74100, "frame": {"t": "markStatusUnread", "project": "mobile-app", "keys": ["codex_demo-mobile-app-codex", "nope"]}}
 {"at": 74100, "frame": {"t": "markStatusUnread", "project": "mobile-app", "keys": ["nope"]}}
 {"at": 74100, "frame": {"t": "markStatusUnread", "project": "nope", "keys": ["codex_demo-mobile-app-codex"]}}
 {"at": 74100, "frame": {"t": "markStatusUnread", "project": "mobile-app", "keys": "claude_code_demo-mobile-app-claude"}}
+{"at": 74200, "frame": {"t": "startFix", "project": "blog", "profile": "", "id": "packages:"}}
 {"at": 74200, "frame": {"t": "status", "project": "mobile-app"}}
 {"at": 74300, "frame": {"t": "markStatusSeen", "project": "mobile-app", "keys": ["codex_demo-mobile-app-codex", "nope"]}}
 {"at": 74300, "frame": {"t": "markStatusSeen", "project": "mobile-app", "keys": ["codex_demo-mobile-app-codex"]}}
@@ -698,6 +702,7 @@
 {"at": 74800, "frame": {"t": "archiveStatus", "project": "mobile-app", "keys": ["nope"]}}
 {"at": 74800, "frame": {"t": "archiveStatus", "project": "nope", "keys": ["claude_code_demo-mobile-app-claude"]}}
 {"at": 74900, "frame": {"t": "status", "project": "mobile-app"}}
+{"at": 75000, "frame": {"t": "startCheck", "project": "blog", "profile": ""}}
 {"at": 75000, "frame": {"t": "markStatusUnread", "project": "mobile-app", "keys": ["codex_demo-mobile-app-codex", "claude_code_demo-mobile-app-claude"]}}
 {"at": 75100, "frame": {"t": "archiveStatus", "project": "mobile-app", "keys": ["codex_demo-mobile-app-codex"]}}
 {"at": 75200, "frame": {"t": "closeTerminal", "project": "mobile-app", "id": "demo-mobile-app-claude"}}
@@ -846,6 +851,7 @@
 {"at": 77400, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Notes\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w1"}}
 {"at": 77500, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Again\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w2"}}
 {"at": 77600, "frame": {"t": "fileChunk", "project": "blog", "path": "docs/notes.md"}}
+{"at": 79000, "frame": {"t": "startCheck", "project": "blog", "profile": ""}}
 {"at": 79500, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "nope"}}
 {"at": 79500, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "demo-storefront-1"}}
 {"at": 79600, "frame": {"t": "terminals", "project": "storefront"}}
@@ -903,8 +909,11 @@
 {"at": 97500, "frame": {"t": "talkRun", "reqId": "tr12", "plan": {"kind": "send", "where": "here", "tab": "nope", "prompt": "x"}}}
 {"at": 97500, "frame": {"t": "talkRun", "reqId": "tr13", "plan": {"kind": "steps", "where": "here", "steps": []}}}
 {"at": 97500, "frame": {"t": "talkRun", "reqId": "tr14", "plan": {"kind": "agent", "project": "blog", "where": "copy", "agent": "claude", "prompt": "Update deps", "label": "deps", "when": "at", "at": 1792200000000, "repeat": "weekdays"}}}
+{"at": 98000, "frame": {"t": "saveService", "project": "storefront", "key": "worker", "payload": {"cmd": "npm run worker", "restart": "on-crash"}}}
+{"at": 98400, "frame": {"t": "serviceBody", "project": "storefront", "key": "worker"}}
 {"at": 98500, "frame": {"t": "git", "project": "mobile-app"}}
 {"at": 98500, "frame": {"t": "gitMergeAbort", "project": "mobile-app"}}
+{"at": 98500, "frame": {"t": "toggleService", "name": "storefront", "service": "worker"}}
 {"at": 99500, "frame": {"t": "terminals", "project": "storefront"}}
 {"at": 100000, "frame": {"t": "runAfterList"}}
 {"at": 100000, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "release", "inputValues": {}, "runId": "run-ra"}}
@@ -923,6 +932,7 @@
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "lint"}}
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "nope"}}
 {"at": 101500, "frame": {"t": "runAfterList"}}
+{"at": 102100, "frame": {"t": "projects"}}
 {"at": 102400, "frame": {"t": "newTerminal", "project": "storefront", "agent": "claude", "model": "", "effort": "", "prompt": ""}}
 {"at": 102500, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "codex"}}
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "claude"}}
@@ -932,6 +942,7 @@
 {"at": 104100, "frame": {"t": "todoAdd", "project": "storefront", "text": "Write the release notes"}}
 {"at": 104100, "frame": {"t": "todoAdd", "project": "", "text": "   "}}
 {"at": 104200, "frame": {"t": "todoUpdate", "id": "todo-3", "status": "done"}}
+{"at": 104200, "frame": {"t": "projects"}}
 {"at": 104300, "frame": {"t": "todoUpdate", "id": "todo-3", "status": "todo"}}
 {"at": 104300, "frame": {"t": "todoUpdate", "id": "todo-2", "status": "running"}}
 {"at": 104300, "frame": {"t": "todoUpdate", "id": "nope", "status": "done"}}
@@ -968,13 +979,16 @@
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "project:postgres", "reqId": "m4"}}
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "global:figma", "reqId": "m5"}}
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "global:gone", "reqId": "m6"}}
+{"at": 107000, "frame": {"t": "projects"}}
 {"at": 107000, "frame": {"t": "answers", "id": "demo-storefront-claude", "project": "storefront", "limit": 50, "reqId": "a2"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "global:context7", "on": false, "reqId": "m7"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "global:context7", "on": false, "agent": "codex", "reqId": "m8"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "project:postgres", "on": false, "reqId": "m9"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "global:playwright", "on": false, "reqId": "m10"}}
+{"at": 107100, "frame": {"t": "stopRestarting", "name": "storefront", "service": "worker"}}
 {"at": 107200, "frame": {"t": "mcpServerSave", "project": "storefront", "server": {"name": "postgres", "previous": "project:postgres", "group": "project", "private": false, "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres"], "url": "", "env": [{"key": "PGUSER", "value": null, "fromShell": null, "was": "PGUSER"}, {"key": "PGPASSWORD", "value": "rotated", "fromShell": null, "was": null}], "headers": [], "agents": ["claude"], "base": {"claude:project:": "v1"}}, "reqId": "m11"}}
 {"at": 107200, "frame": {"t": "mcpServerSave", "project": "storefront", "server": {"name": "postgres", "previous": "project:postgres", "group": "project", "private": false, "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres"], "url": "", "env": [{"key": "PGUSER", "value": null, "fromShell": null, "was": "PGUSER"}, {"key": "PGPASSWORD", "value": "rotated", "fromShell": null, "was": null}], "headers": [], "agents": ["claude"], "base": {"claude:project:": "v1"}}, "reqId": "m12"}}
+{"at": 107200, "frame": {"t": "stopRestarting", "name": "storefront", "service": "nope"}}
 {"at": 107300, "frame": {"t": "mcpServerSave", "project": "storefront", "reqId": "m13", "server": {"name": "github", "previous": null, "group": "project", "private": false, "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"], "url": "", "env": [{"key": "GITHUB_TOKEN", "value": null, "fromShell": "GITHUB_TOKEN", "was": null}], "headers": [], "agents": ["claude", "codex"], "base": {}}}}
 {"at": 107300, "frame": {"t": "mcpServerSave", "project": "storefront", "reqId": "m14", "server": {"name": "stream", "previous": null, "group": "project", "private": false, "transport": "sse", "command": "", "args": [], "url": "https://a.dev/sse", "env": [], "headers": [], "agents": ["claude", "codex"], "base": {}}}}
 {"at": 107300, "frame": {"t": "mcpServerSave", "project": "", "reqId": "m15", "server": {"name": "here", "previous": null, "group": "project", "private": false, "transport": "stdio", "command": "x", "args": [], "url": "", "env": [], "headers": [], "agents": ["claude", "codex"], "base": {}}}}
@@ -984,6 +998,10 @@
 {"at": 107400, "frame": {"t": "mcpServerSave", "project": "storefront", "reqId": "m19", "server": {"name": "linear", "previous": null, "group": "global", "private": false, "transport": "http", "command": "", "args": [], "url": "https://mcp.linear.app/mcp", "env": [], "headers": [{"key": "Authorization", "value": "Bearer abc123", "fromShell": null, "was": null}, {"key": "X-Team", "value": "core", "fromShell": null, "was": null}], "agents": ["claude"], "base": {}}}}
 {"at": 107500, "frame": {"t": "mcpServers", "project": "blog", "reqId": "m20"}}
 {"at": 107500, "frame": {"t": "mcpServer", "project": "blog", "key": "global:linear", "reqId": "m21"}}
+{"at": 107500, "frame": {"t": "projects"}}
+{"at": 107600, "frame": {"t": "saveService", "project": "storefront", "key": "worker", "payload": {"cmd": "npm run worker -- --once"}}}
+{"at": 108000, "frame": {"t": "serviceBody", "project": "storefront", "key": "worker"}}
+{"at": 108100, "frame": {"t": "readConfig", "project": "storefront", "layer": "project"}}
 {"at": 109500, "frame": {"t": "todos"}}
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "typed": "npm run lint &&\n  npm test"}}
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "agent": "claude", "typed": "ls"}}

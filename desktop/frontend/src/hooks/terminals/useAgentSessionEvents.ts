@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { EventsOn } from "../../../bridge/runtime";
 import {
   agentSessionOf,
+  isAgentSessionProvider,
   isValidAgentSessionId,
   type AgentSessionProvider,
 } from "../../agentSession";
@@ -29,7 +30,7 @@ function isAgentSessionEvent(payload: unknown): payload is AgentSessionEvent {
     event.project.length > 0 &&
     typeof event.paneId === "string" &&
     event.paneId.length > 0 &&
-    (event.provider === "claude" || event.provider === "codex") &&
+    isAgentSessionProvider(event.provider) &&
     typeof event.sessionId === "string" &&
     isValidAgentSessionId(event.sessionId)
   );

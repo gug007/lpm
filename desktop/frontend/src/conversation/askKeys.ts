@@ -12,14 +12,16 @@ interface Pressed {
 }
 
 /** What a key pressed on the question card does, as it would in the terminal:
- *  a number or Enter answers, Tab and ←/→ move between a form's questions,
+ *  a number or Enter answers, Tab and ←/→ move between a form's questions, Tab
+ *  presses a pick-many question's Submit,
  *  ↑/↓ move the highlight, n writes a preview's note and Esc cancels. */
 export function askKey(e: Pressed, dialog: AgentDialog): AskKey {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   const form = !!dialog.tabs;
   switch (e.key) {
     case "Tab":
-      return form ? { form: { kind: "step", by: e.shiftKey ? -1 : 1 } } : null;
+      if (form) return { form: { kind: "step", by: e.shiftKey ? -1 : 1 } };
+      return dialog.submit && !e.shiftKey ? { pick: dialog.submit } : null;
     case "ArrowRight":
     case "ArrowLeft":
       return form ? { form: { kind: "step", by: e.key === "ArrowRight" ? 1 : -1 } } : null;

@@ -12,6 +12,10 @@ use std::sync::LazyLock;
 static REPORT_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)\s{2,}ctrl\+\S+(?: \S)? to report\b.*$"));
 
+// Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
+static COUNT_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}\d+ of \d+\s*$"));
+static LISTED: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[-*•]|\d{1,2}[.)])\s"));
+
 /// Whether the CLI broke `row` off `above`: its first word wouldn't have fit.
 fn wrapped(above: &str, row: &str, cols: usize) -> bool {
     let word = row
@@ -22,7 +26,8 @@ fn wrapped(above: &str, row: &str, cols: usize) -> bool {
 }
 
 /// The rows above the options that say what is being asked, top first, up to
-/// where the dialog starts: a full-width rule, or the transcript's last entry.
+/// where the dialog starts: a full-width rule, the transcript's last entry, or
+/// the "Ask" tabs, over which Claude only says where its plan goes.
 /// Blank rows and rules come back as "", so paragraphs stay apart.
 pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String> {
     let mut body = Vec::new();
@@ -32,7 +37,7 @@ pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String>
             break;
         }
         let line = line.as_ref();
-        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
+        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) || form::is_ask(line) {
             break;
         }
         if is_blank(line) || ANY_RULE.is_match(line) {
@@ -125,9 +130,28 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, 
         .filter(|(i, row)| !row.is_empty() && !in_question(*i))
         .map(|(_, row)| {
             let row = REPORT_HINT.replace(row, "");
+            let row = COUNT_HINT.replace(&row, "");
             GUTTER.replace(&row, "").trim().to_string()
         })
         .collect();
     let more = details.split_off(details.len().min(MAX_DETAILS));
     (question, details, more)
+}
+
+/// What Claude asks under its "Ask" tabs. All of it, when no row of it ends in
+/// "?": "Pick a color for the button." is a question too.
+pub(super) fn split_asked(body: &[String], cols: usize) -> (String, Vec<String>, Vec<String>) {
+    let split = split_body(body, cols);
+    if !split.0.is_empty() {
+        return split;
+    }
+    let mut rows = Vec::new();
+    for row in body {
+        let row = row.trim();
+        if LISTED.is_match(row) {
+            rows.push(String::new());
+        }
+        rows.push(row.to_string());
+    }
+    (join_rows(&rows), Vec::new(), Vec::new())
 }

@@ -91,7 +91,8 @@ internal fun ConversationRowView(
                 next,
                 actions,
                 modifier,
-                meter
+                meter,
+                resumed = row.item.resumed
             )
 
             is Kind.Tool -> ConversationStepsCard(

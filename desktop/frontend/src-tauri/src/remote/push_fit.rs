@@ -5,6 +5,7 @@
 //! to the room the rest leaves, keeping its start and its closing paragraph. A
 //! question's choices give up their descriptions, then the lines about it; a
 //! dialog that still doesn't fit goes with the answers that need it.
+use super::push_detail::{closes_fence, fence_marks};
 use serde_json::{Map, Value};
 
 pub(super) const PLAINTEXT_BYTES: usize = 2700;
@@ -13,7 +14,8 @@ pub(super) const PLAINTEXT_BYTES: usize = 2700;
 const MIN_ANSWER_BYTES: usize = 160;
 
 const GAP: &str = "\n\n…";
-const FENCE_CLOSE: &str = "\n```";
+/// Room for the line that closes a code block, the longer marks of one holding fences too.
+const FENCE_CLOSE_BYTES: usize = 8;
 
 pub(super) fn fit(payload: &mut Value) {
     fit_within(payload, PLAINTEXT_BYTES);
@@ -81,7 +83,7 @@ fn shorten(answer: &str, room: usize) -> Option<String> {
         })
         .map(|p| format!("\n\n{p}"))
         .unwrap_or_default();
-    let reserved = escaped_len(GAP) + escaped_len(&closing) + escaped_len(FENCE_CLOSE);
+    let reserved = escaped_len(GAP) + escaped_len(&closing) + FENCE_CLOSE_BYTES;
     let head = head_within(answer, room.checked_sub(reserved)?)?;
     Some(format!("{head}{GAP}{closing}"))
 }
@@ -107,15 +109,20 @@ fn head_within(text: &str, room: usize) -> Option<String> {
     if head.is_empty() {
         return None;
     }
-    let fences = head
-        .lines()
-        .filter(|line| line.trim_start().starts_with("```"))
-        .count();
-    Some(if fences % 2 == 1 {
-        format!("{head}{FENCE_CLOSE}")
-    } else {
-        head.to_string()
+    Some(match open_fence(head) {
+        Some(marks) => format!("{head}\n{marks}"),
+        None => head.to_string(),
     })
+}
+
+/// The marks of the code block `text` ends inside.
+fn open_fence(text: &str) -> Option<&str> {
+    text.lines()
+        .map(str::trim)
+        .fold(None, |open, line| match open {
+            Some(marks) => open.filter(|_| !closes_fence(line, marks)),
+            None => fence_marks(line),
+        })
 }
 
 /// How many bytes `text` takes inside a JSON string, as serde_json writes it.
@@ -185,6 +192,16 @@ mod tests {
         fit(&mut v);
         let answer = v["answer"].as_str().unwrap();
         assert!(answer.ends_with("let x = 1;\n```\n\n…"), "{answer:?}");
+        assert!(v.to_string().len() <= PLAINTEXT_BYTES);
+    }
+
+    #[test]
+    fn a_cut_inside_a_block_of_fences_closes_it_with_its_own_marks() {
+        let run = "```sh\nnpm ci\n```\n\n";
+        let mut v = payload(&format!("Here it is:\n\n````md\n{}", run.repeat(200)));
+        fit(&mut v);
+        let answer = v["answer"].as_str().unwrap();
+        assert!(answer.contains("\n````\n\n…"), "{answer:?}");
         assert!(v.to_string().len() <= PLAINTEXT_BYTES);
     }
 

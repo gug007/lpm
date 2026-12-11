@@ -24,12 +24,36 @@ enum ConversationAsk {
         return nil
     }
 
-    /// The step the question card shows whole: the waiting step, unless it's the
-    /// agent's own question, which the card already reads off the screen.
-    static func askedStep(_ items: [ConversationItem]) -> ConversationItem? {
-        guard let step = waitingStep(items), step.tool?.verb != questionVerb else { return nil }
-        return step
+    /// The calls a question may be about: the live turn's still running, oldest
+    /// first, but a sub-agent's, whose questions are about calls of its own.
+    static func askedSteps(_ items: [ConversationItem]) -> [ConversationItem] {
+        items.reversed().prefix { !$0.startsTurn }
+            .filter { $0.tool?.state == .running && $0.tool?.agent == nil }
+            .reversed()
     }
+
+    /// The step the question card shows whole: the call `dialog` names — of several
+    /// at once, the first it asks about — or the only one running. Not the agent's
+    /// own question, which the card already reads off the screen, nor for a notice,
+    /// which asks about none.
+    static func stepAsked(_ steps: [ConversationItem], _ dialog: AgentDialog) -> ConversationItem? {
+        guard !dialog.notice else { return nil }
+        let said = squeeze(([dialog.question] + dialog.details + dialog.more).joined())
+        let asking = steps.filter { $0.tool?.verb != questionVerb }
+        let named = asking.first { step in
+            guard let tool = step.tool else { return false }
+            return [tool.command, tool.subject, (tool.path as NSString).lastPathComponent].contains { name in
+                let key = String(squeeze(name).prefix(namedChars))
+                return key.count > 2 && said.contains(key)
+            }
+        }
+        return named ?? (steps.count == 1 ? asking.first : nil)
+    }
+
+    /// How much of a long command the screen is sure to show.
+    private static let namedChars = 60
+
+    private static func squeeze(_ text: String) -> String { text.filter { !$0.isWhitespace } }
 
     /// "Claude wants to edit deploy.yml", or nil when the step doesn't say what it
     /// wants approved.

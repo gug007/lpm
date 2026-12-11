@@ -117,6 +117,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::tabshare::TAB_SHARE_FEATURE,
     crate::agentfiles::FEATURE,
     crate::agentexec::FEATURE,
+    crate::wakeonlan::FEATURE,
 ];
 
 /// HOST_FEATURES plus those this build offers only on some platforms.
@@ -343,6 +344,8 @@ pub(crate) struct PeerEntry {
     pub version: String, // what the remote reports running; re-read on every connect. Empty = a build that predates this
     #[serde(default)]
     pub phone_server_id: String, // the `serverId` the remote gives phones, so a phone can tell whether it already has this machine. Empty until a build that reports it connects
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wake: Vec<Value>, // the network cards it can be woken through, as it last said (wakeonlan.rs)
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -1343,7 +1346,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                 // hostPlatform rides every auth, not just pairing, so a peer
                 // paired before this existed learns it on its next connect.
                 let _ = ws.send(Message::text(
-                    json!({ "t": "ready", "hostName": machine_name(),
+                    crate::wakeonlan::with_wake(json!({ "t": "ready", "hostName": machine_name(),
                         "hostPlatform": platform_id(), "hostHeadless": crate::sys::headless(),
                         "hostHome": crate::config::expand_home("~"),
                         "hostVersion": crate::commands_real::get_version(),
@@ -1351,7 +1354,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                         "phoneServerId": crate::remote::phone_server_id(app),
                         "hostAddrs": invite_hosts(&hub.host_config()),
                         "agentFiles": agentfiles::policy_of(hub, id),
-                        "features": host_features() })
+                        "features": host_features() }))
                     .to_string(),
                 ));
                 Some(Session::Device(id.to_string()))
@@ -1829,6 +1832,11 @@ fn handle_msg(
         // denied there, and this runs in Rust here rather than in a host webview a
         // headless machine may not have.
         "remotePair" => handle_remote_pair(out, &v, || crate::remote::start_pairing_for_peer(app)),
+        // Another paired machine went to sleep and the asking one may be away from
+        // home: send the signal on this machine's network (peerclient/wake.rs).
+        crate::wakeonlan::FEATURE => {
+            crate::wakeonlan::handle(&v);
+        }
         // The Mac disconnected this one from its side: its access goes with it,
         // rather than staying listed here and authorized.
         "forget" => {
@@ -3061,6 +3069,7 @@ mod tests {
                     user: "root".into(),
                     ..Default::default()
                 },
+                wake: vec![json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.1.5", "broadcast": "192.168.1.255" })],
             }],
             joined: Vec::new(),
             forgets: vec![crate::peerclient::PendingForget {
@@ -3086,6 +3095,7 @@ mod tests {
         // A Linux desktop must not come back as a host to be installed over.
         assert_eq!(back.peers[0].headless, Some(false));
         assert_eq!(back.peers[0].phone_server_id, "sid");
+        assert_eq!(back.peers[0].wake[0]["ip"], "192.168.1.5");
         assert_eq!(back.peers[0].addrs, ["192.168.1.5"]);
         assert_eq!(back.host.devices[0].slug_assigned, "abcd1234");
         assert_eq!(back.peers.len(), 1);

@@ -6,9 +6,10 @@ extension AppModel {
         conversations.available ? transcriptSource(terminal: id, project: name) : nil
     }
 
-    /// The agent a conversation's terminal runs, "claude" or "codex".
+    /// The agent a conversation's terminal runs: "claude", "codex" or "opencode".
     func conversationProvider(_ source: AnswerSource) -> String {
-        terminals[source.project]?.first { $0.id == source.terminal }?.cli == "codex" ? "codex" : "claude"
+        let cli = terminals[source.project]?.first { $0.id == source.terminal }?.cli ?? ""
+        return ["codex", "opencode"].contains(cli) ? cli : "claude"
     }
 
     /// How full a conversation's context window is, once a frame has said.

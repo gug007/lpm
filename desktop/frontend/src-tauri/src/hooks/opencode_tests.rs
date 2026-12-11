@@ -30,7 +30,7 @@ fn the_terminal_plugin_sits_in_a_folder_beside_the_server_plugin() {
 fn states_report_under_the_session_like_the_cli_does() {
     for plugin in &PLUGINS {
         assert_eq!(
-            frames_by_state(plugin),
+            frames_by_state(plugin)[..5],
             [
                 "set_status 'proj' opencode_ses_1 Running --icon=bolt --color=#FAB283 --pane=pane-1",
                 "set_status 'proj' opencode_ses_1 Waiting --icon=bell --color=#f59e0b --pane=pane-1 --hold",
@@ -40,6 +40,10 @@ fn states_report_under_the_session_like_the_cli_does() {
             ]
         );
     }
+    assert_eq!(
+        frames_by_state(&TUI)[5],
+        "set_resume 'proj' pane-1 ses_1 --provider=opencode"
+    );
 }
 
 #[cfg(unix)]
@@ -195,13 +199,14 @@ fn opencode_2_loads_the_server_plugin_without_it_reporting() {
 /// terminal's own store holds no sessions here, as when it has let one go.
 #[cfg(unix)]
 const TUI_HARNESS: &str = "const { default: plugin } = await import(process.argv[2])\n\
-    let route = { type: 'home' }, listener\n\
+    let route = { type: 'home' }, listener, drawn\n\
     const cleanup = plugin.setup({\n\
       data: { listen: (fn) => ((listener = fn), () => (listener = undefined)), session: { root: (id) => id } },\n\
       ui: { router: { current: () => route } },\n\
+      renderer: { setFrameCallback: (fn) => (drawn = fn), removeFrameCallback: () => (drawn = undefined) },\n\
     })\n\
     for (const step of JSON.parse(process.argv[3])) {\n\
-      if (step.route) route = step.route\n\
+      if (step.route) ((route = step.route), drawn())\n\
       else listener?.({ name: step.type, details: step })\n\
     }\n\
     await cleanup()\n";
@@ -358,7 +363,33 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
         let Some(states) = reported(&TUI, TUI_HARNESS, events) else {
             return;
         };
-        assert_eq!(states, expected, "{case}");
+        assert_eq!(states[0], "session r", "{case}");
+        assert_eq!(states[1..], *expected, "{case}");
+    }
+}
+
+/// The tab's conversation is the one on screen, a sub-agent's counting as its
+/// parent's, and leaving for the home screen keeps it.
+#[cfg(unix)]
+#[test]
+fn the_terminal_plugin_reports_the_session_on_screen() {
+    let home = || json!({ "route": { "type": "home" } });
+    let events = vec![
+        event(
+            "session.created",
+            json!({ "sessionID": "c", "parentID": "a" }),
+        ),
+        shows("a"),
+        shows("c"),
+        shows("a"),
+        home(),
+        shows("a"),
+        shows("b"),
+        event("session.viewed", json!({ "sessionID": "b" })),
+        shows("a"),
+    ];
+    if let Some(states) = reported(&TUI, TUI_HARNESS, events) {
+        assert_eq!(states, ["session a", "session b", "session a"]);
     }
 }
 

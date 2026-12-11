@@ -1,4 +1,4 @@
-// What the Mac reads out of a Claude Code or Codex transcript
+// What the Mac reads out of a Claude Code, Codex or OpenCode transcript
 // (agent_conversation.rs): the same entries lpm Link's Conversation view shows.
 
 import type { GalleryChapter } from "../gallery/galleryModel";
@@ -73,6 +73,8 @@ export interface NoticeItem extends Entry {
   notice?: NoticeKind;
   /** On a background one: what the turn it starts ran on and took. */
   turn?: TurnStats;
+  /** On an error a plan's limit made: Claude waited for the limit to reset and went on by itself. */
+  resumed?: boolean;
 }
 
 export type TodoState = "pending" | "active" | "done";

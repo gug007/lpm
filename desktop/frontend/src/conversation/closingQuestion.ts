@@ -11,6 +11,7 @@ export interface ClosingQuestion {
 const LEAD = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we|do you want to|would you like to|do you want|would you like|do you prefer|would you prefer|prefer|i can|we can)\s+/i;
 const YES_NO = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:should|shall|do|does|did|can|could|would|will|is|are|was|were|want|may|have|has|ready|ok(?:ay)?)\b/i;
 const WH = /\b(?:which|what|how|where|when|who|whom|whose|why)\b/i;
+const OFFER = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we)\s+(?=\S{2})/i;
 const MAX_WORDS = 7;
 const MAX_CHARS = 400;
 
@@ -23,6 +24,13 @@ export function closingQuestion(text: string): ClosingQuestion | null {
   const question = words.split(/(?<=[.!?])\s+(?=\S)/).at(-1) ?? words;
   const afterList = blocks.length > 1 && /^\s*(?:[-*+]|\d+[.)])\s/m.test(blocks.at(-2) ?? "");
   return { question, options: afterList ? [] : optionsOf(question) };
+}
+
+/** The question in fewer words, where the reply already asks it whole: what the
+ *  agent offers to do, "Push it?" for "Should I push it?". */
+export function shortQuestion(question: string): string {
+  const rest = question.replace(OFFER, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
 function optionsOf(question: string): string[] {

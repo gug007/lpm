@@ -4,6 +4,7 @@ import { GithubLink } from "@/components/github-link";
 import { HeroDownload } from "@/components/home/hero-download";
 import { AppStoreButton } from "@/components/app-store-button";
 import { GooglePlayButton } from "@/components/google-play-button";
+import { DOWNLOAD_PATH } from "@/lib/links";
 
 export default function Cta() {
   return (
@@ -31,7 +32,7 @@ export default function Cta() {
           </div>
         </div>
         <Link
-          href="/#download"
+          href={DOWNLOAD_PATH}
           className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-white sm:hidden"
         >
           Get lpm for your Mac

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { AgentSessionRef } from "../../agentSession";
+import { providerMeta } from "../../agentStatus";
 import type { ComposerValue } from "../../composerValue";
 import type { TrayAgent } from "../../conversation/agentsTray";
 import { conversationRows } from "../../conversation/rows";
@@ -114,7 +115,7 @@ export function AgentConversationView({
                     earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom} onLoad={loadEarlier} />}
                     footer={
                       <div className={`${COLUMN} flex flex-col pb-6 pt-2.5`} style={{ zoom }}>
-                        <ConversationAgentStatus agent={agent} />
+                        <ConversationAgentStatus agent={agent} main={providerMeta(provider).short} />
                         {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                       </div>
                     }

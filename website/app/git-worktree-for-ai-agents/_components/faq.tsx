@@ -10,7 +10,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Does a Git worktree copy files like .env or node_modules?",
     answer:
-      "No. git worktree add checks out tracked files from the commit you point it at. Anything ignored by Git — .env files, node_modules, virtualenvs, local certificates — is absent from a new worktree. Claude Code and Codex can copy selected ignored files into the worktrees they create if you add a .worktreeinclude file, and lpm Duplicate carries them because it copies the project folder instead of checking one out.",
+      "No. git worktree add checks out tracked files from the commit you point it at. Anything ignored by Git — .env files, node_modules, virtualenvs, local certificates — is absent from a new worktree. Claude Code and Codex can copy selected ignored files into the worktrees they create if you add a .worktreeinclude file, lpm Worktree copies .env files, .local overrides and keys by default, and lpm Duplicate carries everything because it copies the project folder instead of checking one out.",
   },
   {
     question: "Should every Claude Code session get its own worktree?",
@@ -50,7 +50,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Does lpm Worktree copy my .env file and dependencies?",
     answer:
-      "No. lpm Worktree creates a real Git worktree, so it has the same blind spot as raw Git: uncommitted and ignored files are not carried over. Tick Install dependencies to install them fresh in each worktree. If the copy needs your local files and current state, use lpm Duplicate instead.",
+      "Your .env file, yes. Git leaves ignored files out of a worktree, so lpm copies in the ones that look like local configuration: .env files, .local overrides, and key and credential files. Under Options, Bring ignored files lists what it found, so you can tick others, untick these, or link a file to the original instead of copying it. Dependencies do not come along; tick Install dependencies to install them fresh in each worktree. Uncommitted work stays behind too, so use lpm Duplicate when the copy needs your current state.",
   },
   {
     question: "What happens when I delete an lpm worktree or copy?",

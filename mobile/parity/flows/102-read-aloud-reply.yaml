@@ -67,5 +67,7 @@ tags: [demo, terminal, conversation, speech]
 - extendedWaitUntil:
     notVisible: "Play"
     timeout: 5000
-- assertVisible: "Read aloud"
+- scrollUntilVisible:
+    element: "Read aloud"
+    direction: DOWN
 - assertNotVisible: "Stop reading"

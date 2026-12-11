@@ -47,8 +47,10 @@ export function CopiesGuide() {
         </FeatureCard>
         <FeatureCard icon={GitBranch} title="A Git worktree">
           A linked worktree on a new branch from the current commit, sharing
-          the repository&rsquo;s history. Uncommitted files stay behind, and
-          ignored ones come along only when you tick them under Options.
+          the repository&rsquo;s history. Your .env files,
+          .local overrides and keys come along; tick other ignored files, or
+          untick these, with Bring ignored files under Options. Uncommitted
+          work stays behind.
         </FeatureCard>
       </div>
 

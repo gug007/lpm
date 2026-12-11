@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_agents_title">Agents</string>
-    <string name="widget_agents_description">Your agents\' tabs: who needs you, who\'s working, and for how long.</string>
+    <string name="widget_agents_description">Your agents\' tabs: who needs you, who\'s working, and for how long. Large also answers their questions.</string>
+    <string name="widget_ask_open">Open the chat to answer</string>
+    <string name="widget_ask_more">Open the chat for more answers</string>
+    <string name="widget_ask_type">Open the chat to type an answer</string>
+    <string name="widget_ask_sending">Sending…</string>
+    <string name="widget_ask_option">Option %1$s: %2$s</string>
     <string name="widget_agents_pair_title">Pair your computer</string>
     <string name="widget_agents_pair_body_short">Your agents show up here.</string>
     <string name="widget_agents_pair_body">Scan the code in lpm on your computer to follow your agents from here.</string>

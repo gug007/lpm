@@ -49,5 +49,6 @@ private fun statusText(subtitle: DetailSubtitle): String = when (subtitle) {
     DetailSubtitle.Stopped -> stringResource(R.string.detail_stopped)
     DetailSubtitle.InvalidConfiguration -> stringResource(R.string.detail_invalid_config)
     is DetailSubtitle.Crashed -> crashSummaryText(subtitle.services)
+    is DetailSubtitle.Restarting -> restartingSummaryText(subtitle.services)
     is DetailSubtitle.Link -> subtitle.line.text
 }

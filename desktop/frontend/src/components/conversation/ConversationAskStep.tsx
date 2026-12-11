@@ -3,6 +3,7 @@ import { askTitle, diffCounts } from "../../conversation/ask";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationAskCode } from "./ConversationAskCode";
 import { ConversationPart } from "./ConversationPart";
+import { askScroll } from "./askScroll";
 import { useStepParts } from "./useStepParts";
 
 // What the agent asks to be allowed, whole: the step it waits on, its command
@@ -17,7 +18,7 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
     <>
       {(title || dialog.question) && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-          <span className="min-w-0 break-words" title={step?.path}>{title ?? dialog.question}</span>
+          <span className="min-w-0 whitespace-pre-line break-words" title={step?.path}>{title ?? dialog.question}</span>
           {counts && (
             <span className="text-xs font-medium tabular-nums leading-none">
               <span className="text-[var(--accent-green-text)]">+{counts.added}</span>{" "}
@@ -27,7 +28,7 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
         </p>
       )}
       {shown.length > 0 ? (
-        <div className="flex max-h-[min(50vh,28rem)] flex-col gap-2 overflow-y-auto">
+        <div className={`flex flex-col gap-2 ${askScroll(shown.map((part) => part.text).join("\n"))}`}>
           {shown.map((part, i) => (
             <ConversationPart key={i} part={part} path={step?.path} />
           ))}

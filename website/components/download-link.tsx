@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
+import { DOWNLOAD_PATH } from "@/lib/links";
 
 type Props = {
   className?: string;
   children: ReactNode;
 };
 
-// Most pages end in their own download section, so a plain "/#download" sends a
-// reader who is already on the right page back to the home page to convert.
-// The href stays absolute so it still works without JS and on the few pages
-// that have no download section (docs, legal); the click handler keeps the
-// reader in place whenever the section is actually on the page.
+// Most pages end in their own download section, so a plain link would send a
+// reader who is already on the right page away from it. The href leads to the
+// download page, for no JS and for the few pages that have no section of their
+// own (docs, legal); the click handler keeps the reader in place whenever the
+// section is actually on the page.
 export function DownloadLink({ className, children }: Props) {
   const keepReaderOnPage = (event: MouseEvent<HTMLAnchorElement>) => {
     if (
@@ -41,7 +42,7 @@ export function DownloadLink({ className, children }: Props) {
 
   return (
     <Link
-      href="/#download"
+      href={DOWNLOAD_PATH}
       prefetch={false}
       className={className}
       onClick={keepReaderOnPage}

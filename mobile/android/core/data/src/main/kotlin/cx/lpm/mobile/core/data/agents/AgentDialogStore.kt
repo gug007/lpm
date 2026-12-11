@@ -184,6 +184,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** Has the Mac read [terminal]'s screen once, for the Agents widget. */
+    fun look(project: String, terminal: String) {
+        client?.requestAgentDialog(project, terminal)
+    }
+
     /** Asks what the agent asks before it starts while the tab's chat reads it ([AgentDialogStart]). */
     suspend fun followStart(project: String, terminal: String) {
         if (startAvailable) start.follow(project, terminal)

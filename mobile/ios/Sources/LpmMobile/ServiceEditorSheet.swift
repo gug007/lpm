@@ -35,6 +35,7 @@ private struct ServiceDraft {
     var portConflict = ""    // "" (ask) | "free" | "fail"
     var env: [EnvRow] = []
     var dependsOn: [String] = []
+    var restart = false
 }
 
 /// Create or edit a project service. Presented as a sheet from ProjectConfigView;
@@ -75,6 +76,15 @@ struct ServiceEditorSheet: View {
               let service = project.allServices.first(where: { $0.name == key }),
               service.configPort != nil else { return nil }
         return service.port
+    }
+
+    /// Whether the service is set to start again when it crashes; nil on a Mac
+    /// that can't do that, which hides the switch. Every service says so or none does.
+    private var restartsNow: Bool? {
+        guard let key = editingKey else {
+            return project.allServices.allSatisfy { $0.restart != nil } ? false : nil
+        }
+        return project.allServices.first { $0.name == key }?.restart
     }
 
     private var portValid: Bool {
@@ -237,6 +247,14 @@ struct ServiceEditorSheet: View {
             }
         }
 
+        if restartsNow != nil {
+            Section {
+                Toggle("Start again if it crashes", isOn: $draft.restart)
+            } footer: {
+                Text("Tries up to 5 times while lpm is open, waiting longer each time.")
+            }
+        }
+
         envSection
     }
 
@@ -344,6 +362,7 @@ struct ServiceEditorSheet: View {
         }
         let deps = (body["dependsOn"] as? [Any] ?? body["depends_on"] as? [Any] ?? [])
         d.dependsOn = deps.map { String(describing: $0) }
+        d.restart = restartsNow ?? false
         draft = d
     }
 
@@ -365,6 +384,10 @@ struct ServiceEditorSheet: View {
         if !env.isEmpty { payload["env"] = env }
         let deps = draft.dependsOn.filter { otherServiceNames.contains($0) }
         if !deps.isEmpty { payload["dependsOn"] = deps }
+        // Only a moved switch is written: left out, the Mac keeps what the file says.
+        if let restartsNow, draft.restart != restartsNow {
+            payload["restart"] = draft.restart ? "on-crash" : "never"
+        }
         return payload
     }
 

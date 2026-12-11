@@ -27,11 +27,39 @@ object ConversationAsk {
     }
 
     /**
-     * The step the question card shows whole: the waiting step, unless it's the agent's
-     * own question, which the card already reads off the screen.
+     * The calls a question may be about: the live turn's still running, oldest first, but
+     * a sub-agent's, whose questions are about calls of its own.
      */
-    fun askedStep(items: List<ConversationItem>): ConversationItem? =
-        waitingStep(items)?.takeUnless { it.tool?.verb == QUESTION_VERB }
+    fun askedSteps(items: List<ConversationItem>): List<ConversationItem> =
+        items.takeLastWhile { !it.startsTurn }.filter {
+            it.tool?.state == ConversationTool.State.Running && it.tool?.agent == null
+        }
+
+    /**
+     * The step the question card shows whole: the call [dialog] names — of several at
+     * once, the first it asks about — or the only one running. Not the agent's own
+     * question, which the card already reads off the screen, nor for a notice, which asks
+     * about none.
+     */
+    fun stepAsked(steps: List<ConversationItem>, dialog: AgentDialog): ConversationItem? {
+        if (dialog.notice) return null
+        val said =
+            squeeze((listOf(dialog.question) + dialog.details + dialog.more).joinToString(""))
+        val asking = steps.filter { it.tool?.verb != QUESTION_VERB }
+        val named = asking.firstOrNull { step ->
+            val tool = step.tool ?: return@firstOrNull false
+            listOf(tool.command, tool.subject, tool.path.substringAfterLast('/')).any { name ->
+                val key = squeeze(name).take(NAMED_CHARS)
+                key.length > 2 && key in said
+            }
+        }
+        return named ?: asking.firstOrNull().takeIf { steps.size == 1 }
+    }
+
+    /** How much of a long command the screen is sure to show. */
+    private const val NAMED_CHARS = 60
+
+    private fun squeeze(text: String): String = text.filterNot(Char::isWhitespace)
 
     /** "Claude wants to edit deploy.yml", or null when the step doesn't say what it wants approved. */
     fun title(agent: String, tool: ConversationTool?): String? {

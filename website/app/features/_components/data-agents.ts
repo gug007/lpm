@@ -102,7 +102,7 @@ export const AGENTS_AREA: FeatureArea = {
     },
     {
       title: "Chat view for agent tabs",
-      body: "Click Chat at the right of the tab bar to read a Claude Code or Codex tab as a conversation instead of a terminal. It's the same session, even mid-turn: each read, search, edit and command is one short line you can open to see its diff or output, a finished turn shows how long it worked and every file it changed, and when the agent asks a question its answers are buttons. Send the next prompt from the message box below. lpm Link has the same switch on your phone.",
+      body: "Click Chat at the right of the tab bar to read a Claude Code, Codex or OpenCode 2 tab as a conversation instead of a terminal. It's the same session, even mid-turn: each read, search, edit and command is one short line you can open to see its diff or output, a finished turn shows how long it worked and every file it changed, and when Claude Code or Codex asks a question its answers are buttons. Send the next prompt from the message box below. lpm Link has the same switch on your phone.",
       keys: ["⌘⇧Y"],
       since: "0.7.72",
       href: lessonPath("chat-mode"),

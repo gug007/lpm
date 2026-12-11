@@ -13,6 +13,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_agent_list" />
         </receiver>
+        <receiver
+            android:name=".AgentAnswerReceiver"
+            android:exported="false" />
         <!-- Quick Settings tiles, the counterpart of iOS's Control Center controls. -->
         <service
             android:name=".TalkTileService"

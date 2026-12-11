@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAgentDialog } from "./agentDialog";
+import { answerKeys, parseAgentDialog } from "./agentDialog";
 import { CLAUDE_BASH, CODEX_COMMAND } from "./agentDialog.fixtures";
 import { amendBox, answerBox, inputWrites } from "./agentDialogInput";
 
@@ -36,6 +36,17 @@ describe("a permission prompt's Tab to amend", () => {
     const dialog = parseAgentDialog(AMENDED_NO, 80)!;
     expect(dialog.options[2]).toMatchObject({ input: true, text: "" });
     expect(dialog.options.map((o) => !!o.amends)).toEqual([true, false, false]);
+  });
+
+  it("leaves a box with words begun in it by the arrows, where a number would be one more word", () => {
+    for (const hint of [" esc to cancel", " ctrl+x ctrl+k twice to stop background agents · esc to cancel"]) {
+      const rows = [" Do you want to proceed?", " ❯ 1. Yes, be quick", "   2. Yes, and switch to auto mode", "   3. No", "", hint];
+      const dialog = parseAgentDialog(rows, 80)!;
+      expect(dialog.options[0].label).toBe("Yes, be quick");
+      expect(dialog.options.map((option) => answerKeys(dialog, option))).toEqual(["\r", `${DOWN}\r`, `${DOWN}${DOWN}\r`]);
+    }
+    const plain = parseAgentDialog(CLAUDE_BASH, 100)!;
+    expect(answerKeys(plain, plain.options[3])).toBe("4");
   });
 });
 

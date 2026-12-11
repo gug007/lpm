@@ -271,7 +271,7 @@ FAQ 6's cmux clause: "new features reach paying Founder's Edition users first" b
 
 `/vs/foreman`, `/vs/overmind`, `/vs/docker-compose` and `/vs/pm2` are gone. Over three months they brought 21 search clicks, 55 landing sessions and 1 key event between them, and the queries behind them wanted something else ("pm2 alternative" is a production-manager SERP, Foreman's top query was "foreman env"). `/vs/iterm2`, `/vs/tmux` and `/vs/cmux` stay.
 
-- `next.config.ts` sends each old URL permanently to its card here (`/vs#pm2` and so on), from `VS_HUB_ONLY` in `lib/links.ts`. The card ids in `_components/router.tsx` are typed against that list and `VS_SLUGS`, so a card cannot carry an id no redirect or page knows.
+- `next.config.ts` redirects each old URL permanently, from `VS_HUB_ONLY` and `hubOnlyPath` in `lib/links.ts`: `/vs/docker-compose` to its card here, the other three to `/procfile` (since 2026-12-11). The card ids in `_components/router.tsx` are typed against that list and `VS_SLUGS`, so a card cannot carry an id no redirect or page knows.
 - The hub still compares all seven tools: the table, the quick answer and the four cards are what a visitor from an old URL lands on, so none of that copy changed. Only the links out went: four `itemListJsonLd` entries, the FAQ 2 hand-off, and the heading link on four cards.
 - `/vs/tmux`'s related cards for Overmind and PM2 became iTerm2 and cmux; the mobile menu lost its PM2 chip; the footer and `/llms.txt` follow `VS_SLUGS`.
 - Do not bring the four back as pages. A new child is worth it only for a direct rival people search by name, the way cmux is.
@@ -293,3 +293,17 @@ Conductor), and "Five of the eight" run outside a Mac (Conductor has a waitlist 
   the homepage since the Meta deal, so only "cloud workspaces on Pro, Teams and Enterprise"
   (its Cloud FAQ) is stated.
 - `HUB_SOURCES` gained Conductor's install guide and docs; `ItemList` gained the child page.
+
+## One Procfile page — 2026-12-11
+
+`/procfile` is one page for people who run Foreman, Overmind or PM2: what lpm makes of the file,
+each tool's commands matched to lpm's, and when to keep the tool. `/vs/foreman`, `/vs/overmind`
+and `/vs/pm2` redirect to its sections, and their cards here link to it. Its facts were read from
+the tools' own docs and lpm's source that day; the hub keeps its own date.
+
+## Live demo in place of the clip — 2026-12-11
+
+`SectionVideo` (the June `start-project` clip) is gone, and so is the rule against a `DemoSection`
+here: the hub now plays its own tour (`_components/demo-tour.ts`) in the same place: start saas-app,
+restart api, open auth-service, start it, open docs-site's Claude Code. `screenRecordingJsonLd` went
+with it. The clip showed old UI and real project names.

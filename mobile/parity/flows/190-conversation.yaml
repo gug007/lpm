@@ -70,6 +70,26 @@ tags: [demo, terminal, conversation]
 - assertVisible: "Control C"
 - assertNotVisible: "Yes"
 - takeScreenshot: 2-conversation
+# The question stays docked over the composer however far back the reader goes, and is
+# answered from there. The card takes the middle of the screen, so the chat is dragged
+# from above it.
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 600
+- waitForAnimationToEnd
+- assertVisible: "Scroll to Latest"
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    notVisible: "Option 2: Not now"
+    timeout: 8000
+- tapOn: "Scroll to Latest"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
 # The agent wrote past its steps in the turn it's on: they're behind one line, which
 # opens to them. It's scrolled to the middle, clear of the pinned prompt over the top
 # (which reads as the prompt itself) and the jump pill over the bottom.
@@ -93,16 +113,6 @@ tags: [demo, terminal, conversation]
     element: "(.*, )?Ran npm test.*"
     direction: UP
 - tapOn: "(.*, )?Ran npm test.*"
-# To the end: an answer still behind the message box counts as visible.
-- scrollUntilVisible:
-    element: "Option 2: Not now"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- tapOn: "Option 2: Not now"
-- extendedWaitUntil:
-    visible: "Noted.*"
-    timeout: 8000
 # The tab's composer holds a draft, which goes to the agent from here too.
 - tapOn: "Send"
 - extendedWaitUntil:
@@ -127,6 +137,8 @@ tags: [demo, terminal, conversation]
 - scrollUntilVisible:
     element: "Worked.*2 agents.*"
     direction: UP
+    centerElement: true
+    timeout: 60000
 - tapOn: "Worked.*2 agents.*"
 - scrollUntilVisible:
     element: "(.*, )?Find where checkout charges the card.*"

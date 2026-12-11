@@ -290,3 +290,9 @@ Goal: clicks on "iterm2 alternative(s) mac" (pos 6–8, 0 clicks from ~65 impres
 - **WhenToPick** bullet 5 now says "by default, with no setting to change and no tmux to run", since iTerm2 can keep jobs across a quit too.
 - **"macOS, Windows and Linux"** in the quick answer and the CTA now says Windows and Linux are in beta.
 - **Not done, needs shared files:** the hub (`app/vs/page.tsx`, `app/vs/_components/*`) still says iTerm2 keeps services across a quit "only via tmux" and shows agent status for "Claude Code, since 3.7"; both are now wrong for the same reasons. `lib/sitemap-dates.json` should move `/vs/iterm2` to 2026-12-10.
+
+## Live demo in place of the clip — 2026-12-11
+
+The `duplicate-project` clip and its `screenRecordingJsonLd` are gone. `DemoSection` moved up into its
+place, before `WhenToPick`, and its tour now ends on what the clip showed: Duplicate on saas-app, with
+Codex in the copy.

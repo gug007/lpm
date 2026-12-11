@@ -76,6 +76,12 @@ internal val sessionParsers = parsers {
             undo = if (o.ok) o.string("undo") else null
         )
     }
+    put("stopAgent") { o ->
+        Inbound.StopAgent(
+            reqId = o["reqId"].reqIdString(),
+            back = if (o.ok) o.bool("back") ?: false else null
+        )
+    }
     put("agentStatus") { o ->
         Inbound.AgentStatus(
             reqId = o["reqId"].reqIdString(),

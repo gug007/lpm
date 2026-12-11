@@ -49,6 +49,7 @@ import {
   ToggleProjectService,
   RestartProjectService,
   StopProjectService,
+  StopRestartingService,
   TrashProject,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
@@ -109,6 +110,8 @@ import { applyMove } from "../components/actionsDndLayout";
 import type { StructuralOp } from "../actionsGesture";
 import type { ActionLevel } from "../actionLevels";
 import { projectStartProfile } from "../projectStartProfile";
+import { holdStart, missingBeforeStart } from "../startCheck";
+import { useStartCheck } from "./startCheck";
 import type { RemoteTabRequest } from "../remoteAgentTabs";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { onProjectsRemoved } from "../sendLater/closeout";
@@ -288,13 +291,16 @@ interface AppState {
   refreshTemplates: () => Promise<void>;
   selectTemplate: (name: string) => void;
 
-  startProject: (name: string, profile: string) => Promise<void>;
+  // Waits, and says what's missing above the project, when the services can't
+  // run yet. `unchecked` starts it as it is: a restart, an agent, Start anyway.
+  startProject: (name: string, profile: string, unchecked?: boolean) => Promise<void>;
   stopProject: (name: string) => Promise<void>;
   restartProject: (name: string, profile: string) => Promise<void>;
   toggleProjectRunning: (name: string) => Promise<void>;
   toggleService: (name: string, service: string) => Promise<void>;
   restartService: (name: string, service: string) => Promise<void>;
   stopService: (name: string, service: string) => Promise<void>;
+  stopRestartingService: (name: string, service: string) => Promise<void>;
   cancelPortConflict: () => void;
   confirmPortConflict: () => Promise<void>;
   // `projectName` is the project being started: its Mac is the one whose port
@@ -1115,8 +1121,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ selectedTemplate: name, settingsTab: "templates", view: "template" }),
 
 
-  startProject: async (name, profile) => {
+  startProject: async (name, profile, unchecked = false) => {
     const label = displayNameForProjectName(name, get().projects);
+    const project = get().projects.find((p) => p.name === name);
+    if (!unchecked && project && !project.running && !project.isRemote) {
+      const items = await missingBeforeStart(name, profile);
+      if (items?.length) {
+        const { detached, selectProject } = get();
+        const start = () => void get().startProject(name, profile, true);
+        holdStart({ project: name, label, profile, items, detached, show: () => selectProject(name), start });
+        return;
+      }
+    }
+    useStartCheck.getState().drop(name);
     try {
       const conflicts = (await CheckPortConflicts(name, profile)) || [];
       if (conflicts.length > 0) {
@@ -1150,7 +1167,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await StopProject(name);
       if (profile || started.length === 0) {
-        await get().startProject(name, profile);
+        await get().startProject(name, profile, true);
         return;
       }
       await StartProjectWithServices(name, started);
@@ -1261,6 +1278,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().refreshProjects();
     } catch (err) {
       toast.error(`Failed to stop ${service}: ${err}`);
+    }
+  },
+
+  stopRestartingService: async (name, service) => {
+    try {
+      await StopRestartingService(name, service);
+      await get().refreshProjects();
+    } catch (err) {
+      toast.error(`Failed to stop restarting ${service}: ${err}`);
     }
   },
 

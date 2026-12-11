@@ -1,7 +1,8 @@
-import { Circle, CircleDot, Square, SquareCheck } from "lucide-react";
 import { useState } from "react";
 import type { McpForm, McpFormAction } from "../../agentDialogMcpForm";
 import { isImeComposing } from "../../imeComposing";
+import { BUTTON, MAIN, MORE, OTHER, PICKED, QUIET } from "./askFormStyle";
+import { ConversationAskMcpChoices } from "./ConversationAskMcpChoices";
 
 const ROW = "flex flex-col gap-2 rounded-[10px] px-3 py-2";
 const ON =
@@ -10,13 +11,6 @@ const OFF =
   "bg-[color-mix(in_srgb,var(--text-primary)_2.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--text-primary)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]";
 const INPUT =
   "h-8 w-full min-w-0 rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 text-[13px] text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)] placeholder:text-[var(--text-muted)]";
-const BUTTON = "h-7 rounded-md px-2.5 text-xs font-medium transition-colors";
-const MAIN = `${BUTTON} bg-[color-mix(in_srgb,var(--accent-amber)_20%,transparent)] text-[var(--accent-amber-text)] hover:bg-[color-mix(in_srgb,var(--accent-amber)_30%,transparent)]`;
-const OTHER = `${BUTTON} bg-[color-mix(in_srgb,var(--text-primary)_7%,transparent)] text-[var(--text-primary)] hover:bg-[color-mix(in_srgb,var(--text-primary)_12%,transparent)]`;
-const QUIET = `${BUTTON} text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]`;
-const PICKED = "bg-[color-mix(in_srgb,var(--accent-amber)_20%,transparent)] text-[var(--accent-amber-text)]";
-const MORE = "self-start text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]";
-
 // An MCP server's form, filled in here as in the terminal: a field is picked to
 // work on, and then takes its words, its pick from a list or its yes or no.
 // Words typed go to the terminal when ↵ sets them, or before whatever is done
@@ -30,6 +24,7 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
     setDraft(null);
     onAct(action);
   };
+  const set = () => typed !== null && typed !== current?.value && act({ kind: "text", text: typed });
   return (
     <>
       <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">{form.message}</p>
@@ -79,11 +74,11 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
                   onKeyDown={(e) => {
                     if (isImeComposing(e) || e.key !== "Enter") return;
                     e.preventDefault();
-                    act({ kind: "text", text: typed ?? field.value });
+                    set();
                   }}
                   className={INPUT}
                 />
-                <button type="button" className={OTHER} onClick={() => act({ kind: "text", text: typed ?? field.value })}>
+                <button type="button" className={OTHER} onClick={set}>
                   Set
                 </button>
               </div>
@@ -100,30 +95,7 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
                 )}
               </div>
             )}
-            {field.current && field.choices && (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={field.label}>
-                {field.choices.map((choice, j) => {
-                  const Mark = field.many ? (choice.picked ? SquareCheck : Square) : choice.picked ? CircleDot : Circle;
-                  return (
-                    <button
-                      key={choice.label}
-                      type="button"
-                      aria-pressed={choice.picked}
-                      onClick={() => act({ kind: "choose", to: j })}
-                      className={`${BUTTON} inline-flex items-center gap-1.5 ${choice.picked ? PICKED : OTHER}`}
-                    >
-                      <Mark size={13} aria-hidden="true" />
-                      {choice.label}
-                    </button>
-                  );
-                })}
-                {field.many && (
-                  <button type="button" className={QUIET} onClick={() => act({ kind: "close" })}>
-                    Done
-                  </button>
-                )}
-              </div>
-            )}
+            {field.current && field.choices && <ConversationAskMcpChoices field={field} onAct={act} />}
             {field.current && field.kind === "toggle" && (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label={field.label}>
                 {(["Yes", "No"] as const).map((answer) => (

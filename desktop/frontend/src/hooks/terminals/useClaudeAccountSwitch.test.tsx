@@ -23,7 +23,6 @@ import { collectTerminals, makePaneLeaf, makeTerminal, type PaneNode } from "../
 import { settleHostSwap } from "../../peer/hostSwaps";
 import { prefixName } from "../../peer/markers";
 import { useAccountsStore } from "../../store/accounts";
-import { useClaudeStarting } from "../../store/claudeStarting";
 import { useClaudeSwitches } from "../../store/claudeSwitches";
 import { useClaudeAccountSwitch } from "./useClaudeAccountSwitch";
 
@@ -60,7 +59,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   bridge.MoveClaudeTabToAccount.mockResolvedValue({ moved: true, carriesOn: false });
   useClaudeSwitches.setState({ switches: {} });
-  useClaudeStarting.setState({ terminals: {} });
   useAccountsStore.setState({ accounts: [{ id: "work", label: "Work" }] });
   treeRef.current = makePaneLeaf("p1", [
     makeTerminal("pty-1", "Claude", {
@@ -96,7 +94,6 @@ describe("useClaudeAccountSwitch", () => {
     const [tab] = collectTerminals(treeRef.current!);
     expect(tab).toMatchObject({ id: "pty-2", label: "Claude", historyKey: "h1" });
     expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "claude --resume abc", undefined);
-    expect(useClaudeStarting.getState().terminals).toEqual({ "pty-2": true });
   });
 
   it("carries on a turn cut short by the move or by its account's limit", async () => {
@@ -194,7 +191,6 @@ describe("useClaudeAccountSwitch", () => {
     await done;
     expect(whenClaudeBack).toHaveBeenCalledWith("web", moved, "either");
     expect(useClaudeSwitches.getState().switches).toEqual({});
-    expect(useClaudeStarting.getState().terminals).toEqual({ [moved]: true });
     expect(bridge.MoveClaudeTabToAccount).not.toHaveBeenCalled();
   });
 

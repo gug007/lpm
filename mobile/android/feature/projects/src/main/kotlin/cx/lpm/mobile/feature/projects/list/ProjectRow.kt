@@ -39,10 +39,12 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.crashedServices
 import cx.lpm.mobile.core.model.isUp
+import cx.lpm.mobile.core.model.restartingServices
 import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.about.ProjectLinkIcons
 import cx.lpm.mobile.feature.projects.detail.crashSummaryText
+import cx.lpm.mobile.feature.projects.detail.restartingSummaryText
 
 /**
  * A project in the list: its running dot (a spinner while a Start/Stop is out, red
@@ -141,10 +143,12 @@ private fun ProjectStateDot(project: Project, pending: Boolean, stale: Boolean) 
 
         else -> {
             val crashed = project.crashedServices
+            val restarting = project.restartingServices
             RunningDot(
                 running = project.isUp,
                 stale = stale,
-                crashed = if (crashed.isEmpty()) null else crashSummaryText(crashed)
+                crashed = if (crashed.isEmpty()) null else crashSummaryText(crashed),
+                restarting = if (restarting.isEmpty()) null else restartingSummaryText(restarting)
             )
         }
     }
@@ -152,7 +156,8 @@ private fun ProjectStateDot(project: Project, pending: Boolean, stale: Boolean) 
 
 /**
  * The green (running) / gray (stopped) status dot; red when a service it started
- * crashed, labelled with which ([crashed], "web exited with code 1"). Last known
+ * crashed, labelled with which ([crashed], "web exited with code 1"), and an orange ring
+ * while the Mac starts one again ([restarting], "Starting again: web"). Last known
  * rather than live, a running project shows as a ring.
  */
 @Composable
@@ -161,21 +166,26 @@ fun RunningDot(
     modifier: Modifier = Modifier,
     size: Dp = 8.dp,
     stale: Boolean = false,
-    crashed: String? = null
+    crashed: String? = null,
+    restarting: String? = null
 ) {
-    if (crashed != null && !stale) {
-        StatusDot(
-            color = LpmTheme.colors.red,
-            modifier = modifier.semantics { contentDescription = crashed },
-            size = size
-        )
-        return
-    }
+    val colors = LpmTheme.colors
+    val label = (crashed ?: restarting).takeIf { !stale }
     StatusDot(
-        color = if (running && !stale) LpmTheme.colors.green else LpmTheme.colors.secondaryLabel,
-        modifier = modifier,
+        color = when {
+            stale -> colors.secondaryLabel
+            crashed != null -> colors.red
+            restarting != null -> colors.orange
+            running -> colors.green
+            else -> colors.secondaryLabel
+        },
+        modifier = if (label == null) {
+            modifier
+        } else {
+            modifier.semantics { contentDescription = label }
+        },
         size = size,
-        hollow = stale && running
+        hollow = if (stale) running else crashed == null && restarting != null
     )
 }
 

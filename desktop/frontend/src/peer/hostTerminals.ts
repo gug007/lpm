@@ -1,4 +1,4 @@
-import { isValidAgentSessionId, type AgentSessionRef } from "../agentSession";
+import { isAgentSessionProvider, isValidAgentSessionId, type AgentSessionRef } from "../agentSession";
 import { isPeerName, peerRawName } from "./markers";
 
 // A terminal running on a peer host, as the host lists it for a project. The id
@@ -51,7 +51,7 @@ export function isPeerStartInFlight(slug: string): boolean {
 function parseAgentSession(value: unknown): AgentSessionRef | undefined {
   if (!value || typeof value !== "object") return undefined;
   const s = value as { provider?: unknown; sessionId?: unknown };
-  if (s.provider !== "claude" && s.provider !== "codex") return undefined;
+  if (!isAgentSessionProvider(s.provider)) return undefined;
   if (typeof s.sessionId !== "string" || !isValidAgentSessionId(s.sessionId)) return undefined;
   return { provider: s.provider, sessionId: s.sessionId };
 }

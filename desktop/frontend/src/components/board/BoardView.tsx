@@ -23,7 +23,7 @@ const NO_DRAG = { "--app-draggable": "no-drag" } as CSSProperties;
  *  each named in the colour of its state, with its last output and a way to
  *  answer it, and its chat a click away. */
 export function BoardView() {
-  const { cards, idle, family, scope } = useBoardCards();
+  const { cards, idle, elsewhere, family, scope } = useBoardCards();
   const projects = useAppStore((s) => s.projects);
   const selectProject = useAppStore((s) => s.selectProject);
   const chat = useBoard((s) => s.chat);
@@ -33,6 +33,7 @@ export function BoardView() {
   useBoardRowStats(chat ? NO_CARDS : cards);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
+  const nobody = `No agents at work ${family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}`;
   const scopeOptions = [
     { value: "project" as BoardScope, label: family ? labelOf(family) : "This project", disabled: !family },
     { value: "all" as BoardScope, label: "All projects" },
@@ -70,15 +71,20 @@ export function BoardView() {
       </div>
       <div className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {cards.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">
-            No agents at work {family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}
-          </div>
+          <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
-            {cards.map((card) => (
-              <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} />
-            ))}
-          </div>
+          <>
+            {elsewhere && (
+              <p className="mb-3 mt-1 px-1 text-[12.5px] text-[var(--text-muted)]">
+                {nobody}. These are in your other projects:
+              </p>
+            )}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
+              {cards.map((card) => (
+                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} />
+              ))}
+            </div>
+          </>
         )}
         <BoardIdleFold projects={idle} labelOf={labelOf} onOpen={selectProject} />
       </div>

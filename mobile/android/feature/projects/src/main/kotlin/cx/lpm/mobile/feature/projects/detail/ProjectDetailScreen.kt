@@ -67,6 +67,7 @@ class ProjectDetailActions(
     val toggleService: (Service) -> Unit = {},
     val restartService: (Service) -> Unit = {},
     val stopService: (Service) -> Unit = {},
+    val stopRestarting: (Service) -> Unit = {},
     val openLogs: (Service) -> Unit = {},
     val cancelQueued: (String) -> Unit = {},
     val retryQueued: (String) -> Unit = {},
@@ -290,6 +291,7 @@ private fun ServicesSection(state: ProjectDetailUiState, actions: ProjectDetailA
                         toggle = { actions.toggleService(entry.service) },
                         restart = { actions.restartService(entry.service) },
                         stop = { actions.stopService(entry.service) },
+                        stopTrying = { actions.stopRestarting(entry.service) },
                         open = { actions.openLogs(entry.service) }
                     )
                 )

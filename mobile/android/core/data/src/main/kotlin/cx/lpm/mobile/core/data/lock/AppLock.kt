@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,8 @@ class AppLock @Inject constructor(private val prefs: AppPreferences, private val
         val after: Int = 0,
         val confirmRisky: Boolean = false,
         val locked: Boolean = false,
+        /** The app is off the screen, so it may lock on its way back. */
+        val away: Boolean = false,
         /** Whether the phone has a screen lock to check with. */
         val available: Boolean = true
     )
@@ -67,18 +70,21 @@ class AppLock @Inject constructor(private val prefs: AppPreferences, private val
 
     fun onBackground() {
         if (leftAt == null) leftAt = clock.millis()
+        mutable.update { it.copy(away = true) }
     }
 
     fun onForeground(scope: CoroutineScope) {
         val s = state.value
         val away = leftAt?.let { clock.millis() - it } ?: 0
         leftAt = null
-        if (s.enabled && away >= s.after * 1000L &&
-            away > 0
-        ) {
-            mutable.update { it.copy(locked = true) }
-        }
+        val locks = s.enabled && away >= s.after * 1000L && away > 0
+        mutable.update { it.copy(locked = it.locked || locks, away = false) }
         if (state.value.locked) scope.launch { unlock() }
+    }
+
+    /** Waits until the app is on screen and unlocked. */
+    suspend fun opened() {
+        state.first { !it.locked && !it.away }
     }
 
     suspend fun unlock() {

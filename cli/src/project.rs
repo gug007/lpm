@@ -127,6 +127,7 @@ fn render_json(
                 "port": s.port,
                 "portConflict": s.port_conflict,
                 "env": s.env,
+                "restartOnCrash": s.restart_on_crash,
                 "running": st.running && ended.is_none(),
                 "runningSource": if ended.is_some() { "exited" } else { st.source },
                 "portListening": st.port_listening,
@@ -321,6 +322,9 @@ fn render_human(
         let cwd = config::resolve_cwd(&p.root, &svc.cwd);
         if !cwd.is_empty() {
             o.push_str(&format!("      {} {}\n", s.dim("cwd"), cwd));
+        }
+        if svc.restart_on_crash {
+            o.push_str(&format!("      {} {}\n", s.dim("restart"), "on crash"));
         }
         if st.source == "session" {
             o.push_str(&format!(
@@ -521,6 +525,7 @@ mod tests {
                 .collect(),
             depends_on: Vec::new(),
             ready: None,
+            restart_on_crash: false,
         }];
         p.actions = vec![sample_action()];
         p

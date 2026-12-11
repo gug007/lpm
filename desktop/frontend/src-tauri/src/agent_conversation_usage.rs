@@ -46,6 +46,8 @@ fn usage(provider: &AgentProvider, session_id: &str, context: Context) -> Option
                 cost: None,
             })
         }
+        // Nor does its database say how big the window is.
+        AgentProvider::OpenCode => None,
     }
 }
 

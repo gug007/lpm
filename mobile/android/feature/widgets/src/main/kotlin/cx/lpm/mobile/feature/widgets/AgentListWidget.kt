@@ -10,8 +10,11 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,10 +29,16 @@ class AgentListWidget : GlanceAppWidget() {
         val store = entry.store()
         // The first read of the saved rows touches the disk.
         withContext(Dispatchers.IO) { store.macs }
+        val prefs = entry.prefs()
+        prefs.load()
+        val locks = prefs.data.map { prefs.bool(PreferenceKeys.LOCK_ENABLED) == true }
+            .distinctUntilChanged()
         provideContent {
             val macs by store.macs.collectAsState()
             val now by entry.clock().now.collectAsState()
-            AgentListContent(macs, now)
+            val locked by locks.collectAsState(prefs.bool(PreferenceKeys.LOCK_ENABLED) == true)
+            val sending by entry.answers().sending.collectAsState()
+            AgentListContent(macs, now, WidgetAnswering(locked, sending))
         }
     }
 }

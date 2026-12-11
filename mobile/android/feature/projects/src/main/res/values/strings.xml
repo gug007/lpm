@@ -368,9 +368,18 @@
     <string name="service_exit_exited">exited</string>
     <string name="service_exit_code">exited with code %1$d</string>
     <string name="service_exit_summary">%1$s %2$s</string>
+    <string name="service_exit_restarting">Starting again, try %1$d of %2$d</string>
+    <string name="service_exit_restarting_summary">Starting again: %1$s</string>
+    <plurals name="service_exit_gave_up">
+        <item quantity="one">%1$s, started again %2$d time</item>
+        <item quantity="other">%1$s, started again %2$d times</item>
+    </plurals>
     <string name="service_row_restart">Restart</string>
     <string name="service_row_restart_named">Restart %1$s</string>
+    <string name="service_row_start_now">Start Now</string>
+    <string name="service_row_start_now_named">Start Now %1$s</string>
     <string name="service_row_stop">Stop</string>
+    <string name="service_stop_trying">Stop Trying</string>
 
     <!-- Service logs -->
     <string name="logs_close">Close</string>
@@ -381,8 +390,6 @@
     <string name="logs_starting">Starting…</string>
     <string name="logs_running">Running</string>
     <string name="logs_stopped">Stopped</string>
-    <string name="logs_exited">Exited</string>
-    <string name="logs_exited_code">Exited with code %1$d</string>
     <string name="logs_waiting">Waiting for output…</string>
     <string name="logs_not_running">This service isn\'t running.</string>
     <string name="logs_no_output">No output.</string>
@@ -417,6 +424,8 @@
     <string name="service_port_fail_hint">Won\'t start while the port is in use.</string>
     <string name="service_depends_on">Depends on</string>
     <string name="service_depends_on_footer">These services start first and turn on automatically with this one.</string>
+    <string name="service_restart">Start again if it crashes</string>
+    <string name="service_restart_footer">Tries up to 5 times while lpm is open, waiting longer each time.</string>
     <string name="service_env">Environment variables</string>
     <string name="service_env_add">Add variable</string>
     <string name="service_env_delete">Delete</string>

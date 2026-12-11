@@ -33,7 +33,7 @@ export const PARALLEL_AREA: FeatureArea = {
       icon: GitBranch,
       title: "Git worktrees",
       body: "Create one or many linked worktrees, each on its own new branch from the current commit and sharing the repo's history.",
-      note: "Uncommitted and ignored files don't carry over.",
+      note: "Your .env, .local and key files come along by default; uncommitted work and node_modules don't.",
       href: WORKTREE_AGENTS_PATH,
       linkLabel: "Worktrees for AI agents",
     },

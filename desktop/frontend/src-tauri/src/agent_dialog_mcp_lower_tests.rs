@@ -1,7 +1,8 @@
 // The phone's reading of an MCP server's form in Claude Code 2.1.341, which
 // writes its key hints in lower case, on the screens agentDialogMcpForm.test.ts
 // reads (96 columns, 2026-12-10).
-use super::mcp::{read, writes, McpButton, McpFieldKind, McpForm, McpFormAction};
+use super::mcp::{read, McpButton, McpFieldKind, McpForm, McpFormAction};
+use super::mcp_keys::writes;
 use super::*;
 
 const LOWER: &str = "  ↑/↓ to navigate · backspace to unset";

@@ -25,6 +25,8 @@ const SWEEP_EVERY: Duration = Duration::from_secs(6 * 3600);
 enum Phase {
     Start { queued: bool },
     End,
+    /// Stopped by a key: the agent says nothing of it.
+    Stop,
 }
 
 struct Job {
@@ -85,6 +87,14 @@ pub(crate) fn queued_turn(app: &AppHandle, project: &str, done: &StatusEntry) {
     spawn(app, &home, done, now_millis(), Phase::Start { queued: true });
 }
 
+/// The person stopped the turn `entry` was on (agentturn.rs).
+pub(crate) fn stopped(app: &AppHandle, project: &str, entry: &StatusEntry) {
+    if entry.pane_id.is_empty() || AgentKind::of_key(&entry.key).is_none() {
+        return;
+    }
+    spawn(app, project, entry, now_millis(), Phase::Stop);
+}
+
 fn spawn(app: &AppHandle, project: &str, entry: &StatusEntry, at: i64, phase: Phase) {
     let job = Job {
         project: project.to_string(),
@@ -143,9 +153,7 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
         snap
     };
     let session = session_of(app, &job.key, &job.pane);
-    if job.phase != (Phase::Start { queued: false }) {
-        end_open_turn(job, dir, &snap);
-    }
+    end_open_turn(job, dir, &snap);
     if let Phase::Start { queued } = job.phase {
         keep(Record {
             id: store::next_id(job.at),
@@ -160,6 +168,7 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
             start: snap,
             end: None,
             files: None,
+            stopped: false,
             queued,
             undone: false,
             safety: false,
@@ -187,16 +196,12 @@ pub(crate) fn keep(record: Record) {
     }
 }
 
-/// The newest turn of `job`'s agent still open ends at `snap`.
+/// The newest turn of `job`'s agent still open ends at `snap`: one nothing said
+/// the end of is over by the time the next starts.
 fn end_open_turn(job: &Job, dir: &str, snap: &Snap) {
     let open = store::read(|records| {
-        records
-            .iter()
-            .rev()
-            .find(|r| {
-                !r.safety && r.key == job.key && r.project == job.project && r.at <= job.at
-            })
-            .filter(|r| r.end.is_none())
+        let agents_word = job.phase == Phase::End;
+        store::open_turn(records, &job.key, &job.project, job.at, agents_word)
             .map(|r| (r.id.clone(), r.start.commit.clone()))
     });
     let Some((id, start)) = open else {
@@ -209,6 +214,7 @@ fn end_open_turn(job: &Job, dir: &str, snap: &Snap) {
         if let Some(r) = records.iter_mut().find(|r| r.id == id) {
             r.end = Some(snap.clone());
             r.files = files;
+            r.stopped = job.phase == Phase::Stop;
         }
     });
 }
@@ -304,8 +310,8 @@ fn session_of(app: &AppHandle, key: &str, pane: &str) -> String {
     let named = key
         .strip_prefix(agent.key_prefix())
         .filter(|id| !id.is_empty() && *id != pane);
-    if let (AgentKind::Claude, Some(id)) = (agent, named) {
-        return format!("claude/{id}");
+    if let (AgentKind::Claude | AgentKind::OpenCode, Some(id)) = (agent, named) {
+        return format!("{}/{id}", agent.id());
     }
     app.state::<crate::remote::RemoteHub>()
         .agent_session(pane)

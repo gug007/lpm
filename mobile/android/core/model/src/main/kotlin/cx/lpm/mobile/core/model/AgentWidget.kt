@@ -18,7 +18,14 @@ data class AgentWidgetRow(
     /** Millis the reading counts from; null when the turn was never seen starting. */
     val since: Long? = null,
     /** Millis the turn ended, freezing a done row at how long the work took. */
-    val until: Long? = null
+    val until: Long? = null,
+    /** What it waits on, when an answer can be picked from here. */
+    val ask: AgentWidgetAsk? = null,
+    /**
+     * Its question was answered from the widget, so the Mac's next clear is about that
+     * wait, not about the agent leaving the list.
+     */
+    val answered: Boolean = false
 ) {
     fun elapsed(now: Long): String? = since?.let { shortDuration((until ?: now) - it) }
 }
@@ -42,7 +49,8 @@ data class AgentWidgetItem(val macId: String, val row: AgentWidgetRow)
 fun agentWidgetRows(
     projects: List<Project>,
     terminalTitles: Map<String, Map<String, String>>,
-    now: Long
+    now: Long,
+    ask: (ProjectAgentRow) -> AgentWidgetAsk? = { null }
 ): List<AgentWidgetRow> = projects.flatMap { project ->
     projectAgentRows(project, now, terminalTitles[project.name].orEmpty())
         .filter { it.state != AgentState.Idle }
@@ -54,7 +62,8 @@ fun agentWidgetRows(
                 title = it.title,
                 state = it.state,
                 since = it.since,
-                until = it.until
+                until = it.until,
+                ask = if (it.state == AgentState.NeedsYou) ask(it) else null
             )
         }
 }

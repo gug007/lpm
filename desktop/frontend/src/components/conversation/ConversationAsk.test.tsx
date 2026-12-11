@@ -325,6 +325,22 @@ describe("ConversationAsk", () => {
     expect(showTerminal).toHaveBeenCalled();
   });
 
+  it("asks again when the same question is still up after an answer", async () => {
+    vi.useFakeTimers();
+    try {
+      show(question);
+      await act(async () => buttons()[1].click());
+      expect(container.textContent).toBe("Sent");
+      act(() => vi.advanceTimersByTime(2500));
+      expect(container.textContent).toContain("Show it everywhere");
+      await act(async () => buttons()[2].click());
+      expect(screen.answer).toHaveBeenCalledTimes(2);
+      expect(container.textContent).toBe("Sent");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("points to the terminal when what the agent asks after an answer can't be read", async () => {
     vi.useFakeTimers();
     try {

@@ -1,7 +1,8 @@
-// Waking a sleeping machine from a phone. Each machine tells its phones, when
-// they connect, the network cards it can be woken through: the card's hardware
-// address, its home-network address and that network's broadcast address. When
-// it later sleeps, the phone sends a wake ("magic") packet itself, and asks any
+// Waking a sleeping machine from a phone, or from another paired machine
+// (peerclient/wake.rs). Each machine tells them, when they connect, the network
+// cards it can be woken through: the card's hardware address, its home-network
+// address and that network's broadcast address. When it later sleeps, the phone
+// or machine sends a wake ("magic") packet itself, and asks any
 // other paired machine that is awake to send one on its network too: an iPhone
 // may only send to a single address, while a machine may broadcast. Connecting
 // to the sleeping machine's lpm port also wakes it through a Bonjour Sleep Proxy
@@ -10,7 +11,7 @@ use serde_json::{json, Value};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::time::Duration;
 
-/// The phone may send `wake`.
+/// The phone, or a paired machine, may send `wake`.
 pub const FEATURE: &str = "wake";
 
 /// Ports wake packets are customarily sent to (discard and echo).
@@ -92,11 +93,17 @@ pub fn with_wake(mut frame: Value) -> Value {
     frame
 }
 
-/// The `wake` verb: wake the machine named by `targets` (as another machine
-/// reported them), poking its lpm `port` as well. Sends on its own thread.
-pub fn handle(v: &Value) -> Value {
-    let targets: Vec<WakeTarget> = v
-        .get("targets")
+/// The wake targets `frame` carries, as they're kept for when the machine that
+/// sent it sleeps. Empty when it named none, so what was kept still holds.
+pub fn reported(frame: &Value) -> Vec<Value> {
+    parsed(frame, "wake")
+        .iter()
+        .map(WakeTarget::to_json)
+        .collect()
+}
+
+fn parsed(v: &Value, key: &str) -> Vec<WakeTarget> {
+    v.get(key)
         .and_then(Value::as_array)
         .map(|items| {
             items
@@ -105,7 +112,13 @@ pub fn handle(v: &Value) -> Value {
                 .take(8)
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// The `wake` verb: wake the machine named by `targets` (as another machine
+/// reported them), poking its lpm `port` as well. Sends on its own thread.
+pub fn handle(v: &Value) -> Value {
+    let targets = parsed(v, "targets");
     let port = v
         .get("port")
         .and_then(Value::as_u64)

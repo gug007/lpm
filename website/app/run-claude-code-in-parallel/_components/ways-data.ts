@@ -50,13 +50,13 @@ export const WAYS: Way[] = [
     name: "Git worktrees",
     icon: GitBranch,
     entry: "Right-click a project → New worktree",
-    body: "Create 1 to 50 linked worktrees, each on its own lpm/<name> branch from the current commit and sharing your repository’s history. For Node projects, lpm can install dependencies in each one.",
+    body: "Create 1 to 50 linked worktrees, each on its own lpm/<name> branch from the current commit and sharing your repository’s history. Your .env files come along, and for Node projects lpm can install dependencies in each one.",
     useWhen: [
       "Each task should end as its own branch and pull request",
       "Your work is committed",
       "You want a clean checkout without local leftovers",
     ],
-    watchOut: "Uncommitted work, .env files and node_modules stay behind.",
+    watchOut: "Uncommitted work and node_modules stay behind.",
   },
 ];
 
@@ -77,8 +77,12 @@ export const WAY_ROWS: WayRow[] = [
     cells: ["Shared as you go", "Copied, or committed only", "Left behind"],
   },
   {
-    label: ".env and node_modules",
-    cells: ["Shared", "Copied", "Left behind; Node install optional"],
+    label: ".env files",
+    cells: ["Shared", "Copied", "Copied; you choose which"],
+  },
+  {
+    label: "node_modules",
+    cells: ["Shared", "Copied", "Left behind; install optional"],
   },
   {
     label: "Git",

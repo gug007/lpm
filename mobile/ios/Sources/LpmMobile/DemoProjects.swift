@@ -31,6 +31,7 @@ extension DemoServer {
         registerAgentArchiveHandlers()
         registerLifecycleHandlers()
         registerServiceHandlers()
+        registerStopRestarting()
         registerServiceLogHandlers()
         registerProjectMutationHandlers()
         registerCreationHandlers()

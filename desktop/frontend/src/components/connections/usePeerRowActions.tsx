@@ -11,6 +11,7 @@ import { isLinuxHost, managesHostInstall, peerNoun } from "../../peer/platform";
 import { isMac } from "../../platform";
 import { isHostBehind } from "../../peer/hostVersion";
 import { useMacUpdateLine } from "../../peer/useMacUpdateLine";
+import { wakePeer } from "../../peer/wakePeer";
 import type { MacUpdateLine } from "../../peer/macUpdate";
 import {
   hostSkillDone,
@@ -21,8 +22,8 @@ import {
   type HostSkillState,
 } from "../../peer/hostSkills";
 
-const PILL_CLASS =
-  "shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60";
+const OUTLINE_PILL =
+  "shrink-0 rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] disabled:opacity-60";
 
 // Everything a connected machine's row says and offers, whatever the row looks
 // like: what it is doing, the one action worth a button, the rest for a menu, and
@@ -224,17 +225,18 @@ export function usePeerRowActions({
 
   const quickAction =
     canRetry && !installing && !removing && !retrying ? (
-      <button
-        onClick={() => void reconnect()}
-        className={`${PILL_CLASS} border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-active)]`}
-      >
-        Reconnect
-      </button>
+      <span className="flex shrink-0 gap-1.5">
+        {status.wake && (
+          <button onClick={() => wakePeer(peer.slug, name)} className={OUTLINE_PILL}>
+            Wake
+          </button>
+        )}
+        <button onClick={() => void reconnect()} className={OUTLINE_PILL}>
+          Reconnect
+        </button>
+      </span>
     ) : behind && !installing && !removing ? (
-      <button
-        onClick={() => setConfirming(true)}
-        className={`${PILL_CLASS} border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-active)]`}
-      >
+      <button onClick={() => setConfirming(true)} className={OUTLINE_PILL}>
         Update
       </button>
     ) : null;

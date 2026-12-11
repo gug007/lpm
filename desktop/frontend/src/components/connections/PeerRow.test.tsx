@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   updateHost: vi.fn(() => Promise.resolve()),
   updateMac: vi.fn(() => new Promise(() => {})),
   invoke: vi.fn((): Promise<unknown> => Promise.resolve(null)),
+  wake: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../../../bridge/commands", () => ({
@@ -22,6 +23,7 @@ vi.mock("../../../bridge/commands", () => ({
   PeerCancelMacUpdate: vi.fn(() => Promise.resolve(true)),
   GetVersion: vi.fn(() => Promise.resolve("1.43.0")),
   PeerInvoke: mocks.invoke,
+  PeerWake: mocks.wake,
 }));
 
 const { PeerRow } = await import("./PeerRow");
@@ -79,6 +81,16 @@ describe("PeerRow", () => {
     render(peer({ lastError: "Connection refused (os error 61)" }));
     act(() => button("Reconnect")?.click());
     expect(mocks.reconnect).toHaveBeenCalledWith("abcd1234");
+  });
+
+  it("offers to wake one that may only be asleep, and says it is doing that", () => {
+    render(peer({ canWake: true, lastError: "Operation timed out (os error 60)" }));
+    act(() => button("Wake")?.click());
+    expect(mocks.wake).toHaveBeenCalledWith("abcd1234");
+    render(peer({ canWake: true, waking: true }));
+    expect(container.textContent).toContain("Waking it…");
+    expect(button("Wake")).toBeUndefined();
+    expect(button("Reconnect")).toBeUndefined();
   });
 
   // Interrupting a dial that is still in flight only makes it start over.

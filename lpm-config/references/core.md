@@ -134,6 +134,7 @@ services:
 | `env` | string map | Environment variables. |
 | `dependsOn` | string list | Services that start first. `depends_on` is also accepted, but never both on one service. In a project file the app then fails to load the project; in a repo `.lpm.yml` it silently drops every service and profile from that file. |
 | `ready` | see below | When the service counts as ready. Services that depend on it start once it is. |
+| `restart` | string | `on-crash` starts the service again when it crashes; `never` (the default) leaves it down. |
 
 The computer that runs lpm picks its own command, so a paired computer or a Linux host runs the one for its system. An SSH project's commands run on its server but are still picked by the system lpm runs on: give an SSH project its server's command in `cmd`. Each file picks for itself before files are merged, so a project file's `cmd` still wins over a repo `.lpm.yml`'s `cmdLinux`.
 
@@ -159,7 +160,9 @@ A service starts once every service in its `dependsOn` is ready. A dependency wi
 
 `timeout` is in seconds (1 to 3600, default 30). While a check hasn't passed, the service's tab shows Starting and its dependents' tabs show Waiting. When it times out, its tab shows Not ready and its dependents start anyway, so a start never hangs. Checks on an SSH project run on the host. `lpm wait --service <name>` waits for the same check.
 
-A project-file service with the same key as a repo `.lpm.yml` service wins field by field: an empty `cwd`, zero `port`, empty `portConflict`, empty `env`, or no `ready` falls back to the lower file, and a non-empty `env` replaces it whole. Repeat `dependsOn` in the overriding entry when the service needs dependencies. `global.yml` and templates hold no services.
+With `restart: on-crash`, a service whose command ends with an error code starts again in its tab after 2 seconds, then after 4, 8, 16 and 32 if it keeps crashing. After five tries lpm leaves it crashed; once it has stayed up for a minute, the count starts over. A service that exits with code 0, or is stopped by hand, by Ctrl+C or by a terminate signal, stays stopped. lpm does this while the app is open, on the computer that runs the service. Crash alerts and `serviceCrashed` automations wait until lpm gives up.
+
+A project-file service with the same key as a repo `.lpm.yml` service wins field by field: an empty `cwd`, zero `port`, empty `portConflict`, empty `env`, no `ready`, or no `restart` falls back to the lower file (`restart: never` turns off its `on-crash`), and a non-empty `env` replaces it whole. Repeat `dependsOn` in the overriding entry when the service needs dependencies. `global.yml` and templates hold no services.
 
 ## Profiles
 

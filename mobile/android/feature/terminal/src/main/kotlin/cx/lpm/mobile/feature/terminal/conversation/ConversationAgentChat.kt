@@ -29,9 +29,10 @@ import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.TrayAgent
 import cx.lpm.mobile.core.model.rows
+import cx.lpm.mobile.core.ui.providerMeta
 
 /**
- * The own chat of an agent Claude sent off, over the tab's: what Claude asked it, each
+ * The own chat of an agent the tab's one sent off, over the tab's: what it was asked, each
  * step it took and what it found, under a bar back to main (iOS `ConversationAgentChat`).
  * [tab] are the tab's row actions, for what opens files and fills the composer.
  */
@@ -103,7 +104,10 @@ internal fun ConversationAgentChat(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (list.loaded) {
-                        item(key = "status") { ConversationAgentStatus(agent, Modifier.readable()) }
+                        item(key = "status") {
+                            val main = providerMeta(tab.provider).short
+                            ConversationAgentStatus(agent, main, Modifier.readable())
+                        }
                     }
                     list.error?.let { error ->
                         item(key = "error") {

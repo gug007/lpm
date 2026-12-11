@@ -20,6 +20,7 @@ const toastError = vi.fn();
 vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
 
 const { deliverInput } = await import("./deliverInput");
+const { useTerminalTargets } = await import("../../store/terminalTargets");
 
 // A receiver whose screen shows `rows`, the way an agent's dialog is drawn.
 function showing(rows: string[]): DeliveryTarget {
@@ -120,6 +121,37 @@ describe("deliverInput", () => {
     expect(deliverInput(t, "t1", "and the signup test")).toBe(true);
     await vi.waitFor(() => expect(t.delivering).toBe(false));
     expect(writes).toEqual(["\x1b[200~and the signup test\x1b[201~", "\r"]);
+  });
+
+  describe("into OpenCode", () => {
+    const list = (agent: string) =>
+      useTerminalTargets.getState().setProjectTargets("web", [{ id: "oc", label: "A", emoji: "", historyKey: "h", agent }]);
+    afterEach(() => useTerminalTargets.getState().clearProject("web"));
+
+    it("ends a prompt on a space where its last word would list files", async () => {
+      list("opencode");
+      const t = target(true);
+      deliverInput(t, "oc", "Look at @src/cart.ts");
+      await vi.waitFor(() => expect(t.delivering).toBe(false));
+      expect(writes).toEqual(["\x1b[200~Look at @src/cart.ts \x1b[201~", "\r"]);
+      writes.length = 0;
+      list("claude");
+      deliverInput(t, "oc", "Look at @src/cart.ts");
+      await vi.waitFor(() => expect(t.delivering).toBe(false));
+      expect(writes[0]).toBe("\x1b[200~Look at @src/cart.ts\x1b[201~");
+    });
+
+    it("holds a message back while it asks for a permission", () => {
+      const rows = [
+        "  ┃  △ Permission required",
+        "  ┃  $ touch notes.txt",
+        "  ┃",
+        "  ┃   Allow once   Always allow   Reject      ctrl+f fullscreen  ⇆ select  enter confirm",
+      ];
+      list("opencode");
+      expect(deliverInput(showing(rows), "oc", "wait, use another name")).toBe(false);
+      expect(writes).toEqual([]);
+    });
   });
 
   it("refuses a send while one is still going, and once the tab has ended", () => {

@@ -9,7 +9,7 @@ struct AgentMark: View {
 
     /// nil for an agent without a mark of its own.
     init?(_ agent: String) {
-        switch agent {
+        switch agentId(agent) {
         case "claude": kind = .claude
         case "codex": kind = .codex
         case "gemini": kind = .gemini

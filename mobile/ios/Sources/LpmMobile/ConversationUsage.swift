@@ -64,7 +64,7 @@ struct ConversationTurnStats: Equatable {
 /// it is, for the card that says the rest.
 struct ConversationMeter: Equatable {
     let usage: ConversationUsage
-    /// "claude" or "codex".
+    /// "claude" or "codex": OpenCode says no window.
     let provider: String
 
     /// The agent as the card names it.

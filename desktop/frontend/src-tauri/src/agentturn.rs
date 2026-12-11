@@ -74,7 +74,8 @@ enum Key {
     /// not always with a SubagentStop — unless Claude holds a selection, which
     /// it copies instead. The pane tells the two apart (`settle`).
     CtrlC,
-    /// Picks an answer in a dialog: Enter or an option number.
+    /// Picks an answer in a dialog: Enter, after any arrow keys the chat moved to
+    /// it with, an option number, or Shift+Tab where its hint offers that.
     Answer,
     /// A left click (SGR mouse report), on an option or anywhere else.
     Click,
@@ -83,11 +84,18 @@ enum Key {
     CodexAnswer,
 }
 
+fn past_arrows(mut input: &[u8]) -> &[u8] {
+    while let Some(rest) = [b"\x1b[A", b"\x1b[B"].iter().find_map(|key| input.strip_prefix(*key)) {
+        input = rest;
+    }
+    input
+}
+
 fn classify(input: &[u8]) -> Option<Key> {
-    match input {
+    match past_arrows(input) {
         b"\x1b" | b"\x1b[27u" => Some(Key::Interrupt),
         b"\x03" | b"\x1b[99;5u" => Some(Key::CtrlC),
-        b"\r" | b"\x1b[13u" => Some(Key::Answer),
+        b"\r" | b"\x1b[13u" | b"\x1b[Z" => Some(Key::Answer),
         b"y" | b"Y" | b"n" | b"N" | b"a" => Some(Key::CodexAnswer),
         [digit] if (b'1'..=b'9').contains(digit) => Some(Key::Answer),
         _ if input.starts_with(b"\x1b[<0;") && input.ends_with(b"M") => Some(Key::Click),
@@ -147,12 +155,16 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         took_focus(&sess.id, now);
         return;
     }
-    let Some(key) = classify(input) else {
-        return;
-    };
-    if key == Key::Click && focusing_click(&sess.id, now) {
+    let key = classify(input);
+    if key == Some(Key::Click) && focusing_click(&sess.id, now) {
         return;
     }
+    if key.is_some() || input.contains(&b'\r') {
+        crate::nextask::answered(&sess.id, now);
+    }
+    let Some(key) = key else {
+        return;
+    };
     if matches!(key, Key::Interrupt | Key::CtrlC) {
         crate::claude_turn::stop_key(&sess.id, now);
     }
@@ -301,6 +313,11 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
             }
             continue;
         }
+        // The answer brought up another question, which no hook says for seconds:
+        // the agent still waits, however its screen draws.
+        if seen.value == STATUS_WAITING && crate::remote::asks_on_screen(app, &seen.pane_id) {
+            continue;
+        }
         changed |= match outcome {
             // Ctrl+C at the idle prompt stopped the background agents: their
             // footer went quiet. One still drawing means the key only copied.
@@ -318,6 +335,7 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
                 // cut short. A dismissed question leaves the finish to come.
                 if cleared && seen.value == crate::status::STATUS_RUNNING {
                     crate::donehold::cancel(project, &seen.key);
+                    crate::agent_checkpoint::stopped(app, project, seen);
                 }
                 cleared
             }
@@ -503,9 +521,13 @@ mod tests {
 
     #[test]
     fn dialog_answers() {
-        for key in [&b"\r"[..], b"1", b"9", b"\x1b[13u"] {
+        for key in [&b"\r"[..], b"1", b"9", b"\x1b[13u", b"\x1b[Z"] {
             assert!(classify(key) == Some(Key::Answer), "{key:?}");
         }
+        // As the chat picks an answer no number reaches (agent_dialog_input.rs).
+        assert!(classify(b"\x1b[B\x1b[B\r") == Some(Key::Answer));
+        assert!(classify(b"\x1b[A\r") == Some(Key::Answer));
+        assert!(classify(b"\x1b[B\x1b[B").is_none());
         assert!(classify(b"\x1b[<0;12;5M") == Some(Key::Click));
         for key in [&b"y"[..], b"n", b"a"] {
             assert!(classify(key) == Some(Key::CodexAnswer), "{key:?}");

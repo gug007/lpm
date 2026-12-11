@@ -8,7 +8,19 @@ package cx.lpm.mobile.core.model
  * are, or none when the reader has to write one.
  */
 data class ClosingQuestion(val question: String, val options: List<String>) {
+    /**
+     * The question in fewer words, where the reply already asks it whole: what the agent
+     * offers to do, "Push it?" for "Should I push it?".
+     */
+    val short: String
+        get() = question.replaceFirst(offer, "").replaceFirstChar { it.uppercase() }
+
     companion object {
+        private val offer = Regex(
+            "^(?:(?:so|ok(?:ay)?|now|then),?\\s+)?(?:do you want me to|would you like me to|" +
+                "want me to|should i|shall i|should we|shall we)\\s+(?=\\S{2})",
+            RegexOption.IGNORE_CASE
+        )
         private val lead = Regex(
             "^(?:(?:so|ok(?:ay)?|now|then),?\\s+)?(?:do you want me to|would you like me to|" +
                 "want me to|should i|shall i|should we|shall we|do you want to|would you like to|" +

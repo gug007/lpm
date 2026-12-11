@@ -66,7 +66,7 @@ describe("config schemas", () => {
 
   it("list only the fields a service has", () => {
     expect(fieldsOf(projectSchema.definitions.service)).toEqual(
-      ["cmd", "cmdLinux", "cmdMacos", "cmdWindows", "cwd", "dependsOn", "depends_on", "env", "port", "portConflict", "ready"],
+      ["cmd", "cmdLinux", "cmdMacos", "cmdWindows", "cwd", "dependsOn", "depends_on", "env", "port", "portConflict", "ready", "restart"],
     );
   });
 

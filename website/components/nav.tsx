@@ -39,7 +39,7 @@ export function Nav() {
             className="h-5 w-5 rounded bg-gray-700 p-0.5"
           />
           lpm
-          <span className="-ml-1 font-normal text-gray-500 dark:text-gray-400">
+          <span className="-ml-1 hidden font-normal text-gray-500 min-[412px]:inline dark:text-gray-400">
             {APP_NAME_QUALIFIER}
           </span>
         </Link>
@@ -53,7 +53,10 @@ export function Nav() {
           >
             Features
           </NavLink>
-          <NavLink href={DOCS_PATH} className={`inline-flex ${linkClass}`}>
+          <NavLink
+            href={DOCS_PATH}
+            className={`hidden min-[360px]:inline-flex ${linkClass}`}
+          >
             Docs
           </NavLink>
           <NavLink

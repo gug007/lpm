@@ -53,10 +53,12 @@ const button = (text: string) => [...container.querySelectorAll("button")].find(
 const yesNo: ClosingQuestion = { question: "Want me to wire it into the sidebar nav next?", options: ["Yes", "No"] };
 
 describe("ConversationAsk, waiting on the question its reply ends on", () => {
-  it("asks the question in the card, not the terminal's screen", () => {
+  it("names the question in a line, as the reply already asks it whole, not the terminal's screen", () => {
     show(yesNo);
-    expect(container.textContent).toContain("Codex is asking");
-    expect(container.textContent).toContain("Want me to wire it into the sidebar nav next?");
+    expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Codex's question");
+    expect(container.textContent).toContain("Wire it into the sidebar nav next?");
+    expect(container.textContent).not.toContain("Want me to");
+    expect(container.querySelector("[title]")?.getAttribute("title")).toBe("Want me to wire it into the sidebar nav next?");
     expect(container.querySelector("pre")).toBeNull();
     expect(screen.tail).not.toHaveBeenCalled();
   });

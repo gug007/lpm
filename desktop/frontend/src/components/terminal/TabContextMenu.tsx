@@ -31,7 +31,7 @@ interface TabContextMenuProps {
   onFinishPause?: () => void;
   onFork: () => void;
   onForkCopy: () => void;
-  // "View", on a Claude Code or Codex tab whose conversation can be read.
+  // "View", on an agent's tab whose conversation can be read.
   viewMenu?: ReactNode;
   // The Claude account submenu, on a Claude tab when there's more than one.
   accountMenu?: ReactNode;

@@ -8,7 +8,7 @@ const SIDES: { view: AgentTabView; label: string; icon: typeof SquareTerminal }[
   { view: "conversation", label: "Chat", icon: MessageSquare },
 ];
 
-// Right of a Claude Code or Codex tab's strip: its terminal or its
+// Right of an agent tab's strip: its terminal or its
 // conversation, the one showing lit.
 export function ConversationViewToggle() {
   const view = useAgentTabView();

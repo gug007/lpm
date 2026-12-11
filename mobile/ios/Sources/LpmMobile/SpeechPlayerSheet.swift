@@ -83,7 +83,7 @@ struct SpeechPlayerSheet: View {
 
 /// The full player's timeline and times, a view of its own so the clock's ticks
 /// redraw only it, not the whole sheet.
-private struct SpeechTimeline: View {
+struct SpeechTimeline: View {
     let store: SpeechStore
 
     var body: some View {

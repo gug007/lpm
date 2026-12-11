@@ -51,7 +51,7 @@ struct ProjectDetail: View {
     }
     private var status: String {
         if live.configError != nil { return "Invalid configuration" }
-        return live.crashSummary ?? (live.isUp ? "Running" : "Stopped")
+        return live.crashSummary ?? live.restartingSummary ?? (live.isUp ? "Running" : "Stopped")
     }
 
     /// Nothing to list at all: the screen shows the "No Terminals" prompt instead.
@@ -116,6 +116,7 @@ struct ProjectDetail: View {
                                    onToggle: { model.toggleService(live.name, service: s.name) },
                                    onRestart: { model.restartService(live.name, service: s.name) },
                                    onStop: { model.stopService(live.name, service: s.name) },
+                                   onStopTrying: { model.stopRestarting(live.name, service: s.name) },
                                    onOpen: { logsForService = s })
                             .compactRow()
                     }

@@ -10,6 +10,7 @@ use crate::agent_conversation_rewound as rewound;
 use crate::agent_conversation_subagent::Subagents;
 use crate::agent_conversation_usage::Usage;
 use crate::agent_conversation_whole::with_whole;
+use crate::agent_screen_held::Held;
 use crate::agent_session_titles::AgentProvider;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
@@ -32,6 +33,7 @@ pub(crate) struct Sent {
     items: Arc<Vec<Item>>,
     error: Option<String>,
     usage: Option<Usage>,
+    held: Option<Held>,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -62,6 +64,8 @@ pub(crate) struct Feed {
     checkpoints: u64,
     subagents: Subagents,
     media: Found,
+    /// What holds the agent up now, as its screen says.
+    held: Option<Held>,
 }
 
 impl Feed {
@@ -84,6 +88,7 @@ impl Feed {
             noted: crate::prompt_origin::noted(),
             checkpoints: crate::agent_checkpoint_store::changes(),
             subagents: Subagents::default(),
+            held: None,
         }
     }
 
@@ -127,7 +132,9 @@ impl Feed {
         }
         // What a running command prints and a subagent does aren't in the
         // transcript: they're read again.
-        let running = |r: &Reader| running(r.items()).is_some();
+        let running = |r: &Reader| {
+            r.transcript().provider == AgentProvider::Claude && running(r.items()).is_some()
+        };
         if self.subagents.moved() || self.reader.as_ref().is_some_and(running) {
             self.dirty = true;
         }
@@ -216,6 +223,16 @@ impl Feed {
         (kept, start > 0 || reader.partial())
     }
 
+    /// The last entry read, as the transcript has it.
+    pub(crate) fn newest(&self) -> Option<&Item> {
+        self.reader.as_ref()?.items().last()
+    }
+
+    /// What holds the agent up, read off its screen for a reader without one.
+    pub(crate) fn hold(&mut self, held: Option<Held>) {
+        self.held = held;
+    }
+
     pub(crate) fn sent(&mut self, sent: Sent) {
         self.sent = Some(sent);
         self.dirty = false;
@@ -228,23 +245,35 @@ impl Feed {
         crate::agent_conversation_usage::of(self.reader.as_ref()?, self.session.as_ref()?)
     }
 
-    /// The meter alone, when only it changed.
-    fn usage_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
+    /// The meter and what holds the agent up, when only they changed.
+    fn aside_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
         let sent = self.sent.as_ref()?;
-        if sent.error.is_some() || sent.usage == usage || usage.is_none() {
+        let usage = usage.or_else(|| sent.usage.clone());
+        if sent.error.is_some() || (sent.usage == usage && sent.held == self.held) {
             return None;
         }
-        let frame = json!({
+        let mut frame = json!({
             "t": "conversation", "id": self.id, "project": self.project,
-            "ok": true, "reset": false, "items": [], "usage": usage,
+            "ok": true, "reset": false, "items": [],
         });
+        self.say_aside(&mut frame, &usage);
         let now = Sent {
             session: sent.session.clone(),
             items: sent.items.clone(),
             error: None,
             usage,
+            held: self.held.clone(),
         };
         Some((frame, now))
+    }
+
+    fn say_aside(&self, frame: &mut Value, usage: &Option<Usage>) {
+        if usage.is_some() {
+            frame["usage"] = json!(usage);
+        }
+        if self.held.is_some() {
+            frame["held"] = json!(self.held);
+        }
     }
 
     /// What to send, and what the reader has once it's through; `None` while it
@@ -252,7 +281,7 @@ impl Feed {
     pub(crate) fn frame(&mut self) -> Option<(Value, Sent)> {
         let usage = self.usage();
         if !self.dirty {
-            return self.usage_frame(usage);
+            return self.aside_frame(usage);
         }
         let (items, _) = self.entries();
         let mut now = Sent {
@@ -260,6 +289,7 @@ impl Feed {
             items: Arc::new(items),
             error: self.error.clone(),
             usage: usage.clone(),
+            held: self.held.clone(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(agent) = &self.agent {
@@ -279,15 +309,14 @@ impl Feed {
             return Some((frame, now));
         }
         frame["ok"] = json!(true);
-        if usage.is_some() {
-            frame["usage"] = json!(usage);
-        }
+        self.say_aside(&mut frame, &usage);
         match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
             // Agents end a turn on records that show nothing.
             Some(items)
                 if items.is_empty()
-                    && (usage.is_none()
-                        || self.sent.as_ref().is_some_and(|s| s.usage == usage)) =>
+                    && self.sent.as_ref().is_some_and(|s| {
+                        (usage.is_none() || s.usage == usage) && s.held == self.held
+                    }) =>
             {
                 self.dirty = false;
                 return None;
@@ -388,8 +417,13 @@ fn located(
         return Ok(found);
     };
     Ok(found.and_then(|found| {
-        let path = crate::agent_conversation_subagent::find(&found.transcript.path, call)?;
-        let provider = found.transcript.provider;
+        let Transcript { provider, path } = found.transcript;
+        let path = match provider {
+            AgentProvider::OpenCode => {
+                crate::agent_conversation_opencode_agents::find(&path, call)?
+            }
+            _ => crate::agent_conversation_subagent::find(&path, call)?,
+        };
         Some(fork::Found {
             transcript: Transcript { provider, path },
             until: None,

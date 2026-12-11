@@ -59,6 +59,12 @@ describe("unclaimedHostTerminals", () => {
     expect(claude.agentSession).toEqual({ provider: "claude", sessionId: "c-1" });
   });
 
+  it("takes an OpenCode tab's session", () => {
+    const session = { provider: "opencode", sessionId: "ses_1" };
+    const [tab] = unclaimedHostTerminals([{ id: prefixName(A, "lpm-8"), agentSession: session }], []);
+    expect(tab.agentSession).toEqual(session);
+  });
+
   it("drops an agent session it can't use", () => {
     const listed = [
       { id: prefixName(A, "lpm-9"), agentSession: { provider: "gemini", sessionId: "g-1" } },

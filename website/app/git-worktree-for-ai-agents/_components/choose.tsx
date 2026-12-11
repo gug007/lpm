@@ -18,12 +18,12 @@ const BRANCHES: Branch[] = [
     why: "claude --worktree, or a worktree chat in the ChatGPT desktop app for Codex. Nothing to install, and the agent cleans up after itself.",
   },
   {
-    question: "Several agents, and your repository needs no local setup",
+    question: "Several agents, and a clean checkout plus your .env is enough",
     answer: "Git worktree, or lpm Worktree for the batch",
-    why: "The checkout is all the agent needs, so the lightest primitive wins. Use lpm Worktree when you want several at once with a prompt queued on each.",
+    why: "The lightest primitive wins. Use lpm Worktree when you want several at once with a prompt queued on each: it copies your .env files in, where raw Git leaves them out.",
   },
   {
-    question: "The agent needs your .env, your dependencies, or your uncommitted work",
+    question: "The agent needs your installed dependencies or your uncommitted work",
     answer: "lpm Duplicate",
     why: (
       <>

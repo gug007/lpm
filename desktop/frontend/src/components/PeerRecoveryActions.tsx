@@ -1,6 +1,7 @@
 import { PeerReconnect } from "../../bridge/commands";
-import type { PeerFix } from "../peer/peerStatus";
+import type { PeerFix, PeerStatus } from "../peer/peerStatus";
 import { usePeerRecovery } from "../peer/usePeerRecovery";
+import { wakePeer } from "../peer/wakePeer";
 
 const SIZES = {
   md: "rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-cyan)] disabled:opacity-50",
@@ -8,11 +9,13 @@ const SIZES = {
 } as const;
 
 /** The buttons that bring a paired machine that isn't answering back: turn it
- *  on here, pair again, or reconnect, with where its connection is set up. */
+ *  on here, pair again, wake it or reconnect, with where its connection is set
+ *  up. */
 export function PeerRecoveryActions({
   slug,
   alias,
   fix,
+  wake,
   server,
   size = "md",
 }: {
@@ -20,6 +23,7 @@ export function PeerRecoveryActions({
   slug?: string;
   alias: string;
   fix: PeerFix;
+  wake?: PeerStatus["wake"];
   // A Linux host, set up under Server rather than Another computer.
   server: boolean;
   size?: keyof typeof SIZES;
@@ -36,10 +40,24 @@ export function PeerRecoveryActions({
   }
   if (!slug) return null;
   if (fix === "reconnect") {
+    if (wake === "waking") {
+      return (
+        <button type="button" disabled className={button}>
+          Waking {alias}…
+        </button>
+      );
+    }
     return (
-      <button type="button" onClick={() => void PeerReconnect(slug)} className={button}>
-        {size === "md" ? "Reconnect now" : "Reconnect"}
-      </button>
+      <>
+        {wake && (
+          <button type="button" onClick={() => wakePeer(slug, alias)} className={button}>
+            Wake {alias}
+          </button>
+        )}
+        <button type="button" onClick={() => void PeerReconnect(slug)} className={button}>
+          {size === "md" ? "Reconnect now" : "Reconnect"}
+        </button>
+      </>
     );
   }
   return (

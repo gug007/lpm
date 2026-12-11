@@ -100,9 +100,16 @@ type Props = {
   entry: DownloadEntry;
   platform: Platform;
   release: ReleaseSummary | null;
+  // Off where the full table already stands below.
+  listOthers?: boolean;
 };
 
-export function RecommendedDownload({ entry, platform, release }: Props) {
+export function RecommendedDownload({
+  entry,
+  platform,
+  release,
+  listOthers = true,
+}: Props) {
   const chip = useMacChip();
   const size = release?.sizes[entry.platform];
   const onMac = entry.os === "macos";
@@ -156,7 +163,7 @@ export function RecommendedDownload({ entry, platform, release }: Props) {
       <p className="border-t border-gray-100 px-5 py-3 text-[13px] leading-relaxed text-gray-500 sm:px-6 dark:border-white/[0.06] dark:text-gray-400">
         {note(platform)}
       </p>
-      <OtherDownloads except={entry.platform} />
+      {listOthers && <OtherDownloads except={entry.platform} />}
     </div>
   );
 }

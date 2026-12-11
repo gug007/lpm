@@ -1,6 +1,6 @@
 // lpm status plugin: shows the sessions this OpenCode 2 terminal works in as the
-// status of the lpm terminal tab it runs in. lpm writes this file and rewrites
-// it when it changes. # lpm-hook
+// status of the lpm terminal tab it runs in, and the one it's on as the tab's
+// conversation. lpm writes this file and rewrites it when it changes. # lpm-hook
 
 // OpenCode 2 sends every terminal the events of every session its background
 // service runs, so a turn is this terminal's when it starts in the session the
@@ -23,6 +23,12 @@ export default {
       const route = api.ui.router.current()
       return route?.type === "session" && top(route.sessionID) === id
     }
+    // Not every move between sessions comes with an event; every one is drawn. The
+    // home screen has no session, so the tab keeps the last one until the next.
+    const follow = () => {
+      const route = api.ui.router.current()
+      if (route?.type === "session") turns.show(top(route.sessionID))
+    }
     const ours = (id) => top(id) === id && Boolean(turns.state(id) || shown(id))
     const end = (id, state) => {
       asks.delete(id)
@@ -42,6 +48,7 @@ export default {
 
     const stop = api.data.listen(({ details: event }) => {
       const p = event.data ?? {}
+      follow()
       switch (event.type) {
         case "session.created":
           if (p.parentID) parents.set(p.sessionID, p.parentID)
@@ -77,8 +84,12 @@ export default {
       }
     })
 
+    follow()
+    api.renderer?.setFrameCallback?.(follow)
+
     return () => {
       stop()
+      api.renderer?.removeFrameCallback?.(follow)
       for (const id of turns.live()) end(id, "clear")
       return turns.settled()
     }

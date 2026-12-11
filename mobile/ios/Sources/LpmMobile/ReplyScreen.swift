@@ -6,12 +6,22 @@ struct ReplyScreen: View {
     @Environment(AppModel.self) private var model
     let project: String
     let terminal: String
+    /// The reply being read, which its agent may have gone on from.
+    @State private var kept: AgentReply?
 
     var body: some View {
+        let shown = model.replyShown(project: project, terminal: terminal, kept: kept)
         Group {
-            if let reply = model.agentReply(project: project, terminal: terminal) {
-                content(reply)
-            } else {
+            switch shown {
+            case .reply(let reply, let since):
+                content(reply, since: since)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        ReplySinceBar(agent: providerMeta(reply.row.provider).short, since: since) { kept = $0 }
+                    }
+                    .animation(.default, value: since)
+            case .waiting(let reply):
+                waiting(reply)
+            case .gone:
                 ContentUnavailableView {
                     Label("Reply Gone", systemImage: "tray")
                 } description: {
@@ -19,13 +29,29 @@ struct ReplyScreen: View {
                 }
             }
         }
+        .onChange(of: shown, initial: true) { _, shown in
+            if case .reply(let reply, _) = shown { kept = reply }
+        }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Reply")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(SpeechBarInset(store: model.speech, background: Color(.systemGroupedBackground)))
     }
 
-    private func content(_ reply: AgentReply) -> some View {
+    private func waiting(_ reply: AgentReply) -> some View {
+        let agent = providerMeta(reply.row.provider).short
+        let asks = reply.row.state == .needsYou
+        return ContentUnavailableView {
+            Label(asks ? "\(agent) Has a Question" : "\(agent) Is Working", systemImage: asks ? "questionmark.bubble" : "ellipsis")
+        } description: {
+            Text(asks ? "Open the tab to answer it." : "Its reply shows here when it's done.")
+        } actions: {
+            NavigationLink("Open Tab", value: NotificationRoute.terminal(project: reply.project, id: reply.terminal))
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private func content(_ reply: AgentReply, since: ReplyShown.Since) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 stateChip(reply)
@@ -47,10 +73,12 @@ struct ReplyScreen: View {
                         .foregroundStyle(.secondary)
                         .padding(.top, 16)
                 }
-                ReplyReadControl(reply: reply)
-                    .padding(.top, 24)
-                openTab(reply)
-                    .padding(.top, 10)
+                if since == .nothing {
+                    ReplyReadControl(reply: reply)
+                        .padding(.top, 24)
+                }
+                openTab(reply, unread: since == .nothing && reply.unread)
+                    .padding(.top, since == .nothing ? 10 : 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
@@ -66,17 +94,18 @@ struct ReplyScreen: View {
             .font(.footnote.weight(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 10)
-            .frame(height: 26)
+            .padding(.vertical, 4)
+            .frame(minHeight: 26)
             .background(tint.opacity(0.18), in: Capsule())
     }
 
-    private func openTab(_ reply: AgentReply) -> some View {
+    private func openTab(_ reply: AgentReply, unread: Bool) -> some View {
         NavigationLink(value: NotificationRoute.terminal(project: reply.project, id: reply.terminal)) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Open Tab in \(reply.project)")
                         .font(.body.weight(.semibold))
-                    if reply.unread {
+                    if unread {
                         Text("Opening the tab marks it read too")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -87,7 +116,9 @@ struct ReplyScreen: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
+            .multilineTextAlignment(.leading)
             .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(minHeight: 52)
             .background(Color(.secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))

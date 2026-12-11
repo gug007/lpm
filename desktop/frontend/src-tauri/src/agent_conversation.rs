@@ -5,10 +5,14 @@
 //!
 //! Transcripts are append-only and reach tens of megabytes, so a reader starts
 //! from a tail window that holds what was asked for and from then on parses only
-//! what was appended.
+//! what was appended. An agent that keeps no such file has a source of its own
+//! (agent_conversation_source.rs).
 use crate::agent_conversation_claude::ClaudeParser;
 use crate::agent_conversation_codex::CodexParser;
+pub(crate) use crate::agent_conversation_source::Reader;
+use crate::agent_conversation_source::Source;
 use crate::agent_conversation_turn::Context;
+use crate::agent_opencode_store::Session;
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -71,6 +75,10 @@ pub(crate) enum Body {
         /// On a background one, what the turn it starts ran on and took.
         #[serde(skip_serializing_if = "Option::is_none")]
         turn: Option<crate::agent_conversation_turn::Turn>,
+        /// On an error a plan's limit made: Claude waited for the limit to
+        /// reset and went on with the turn by itself.
+        #[serde(skip_serializing_if = "is_false")]
+        resumed: bool,
     },
     /// What other Claude sessions on the team sent, delivered together. It wakes
     /// the agent, so a turn starts here as at a prompt.
@@ -267,7 +275,8 @@ pub(crate) fn is_false(b: &bool) -> bool {
     !*b
 }
 
-/// One session's transcript: which CLI wrote it, and where.
+/// One session's transcript: which CLI wrote it, and where. OpenCode's is no
+/// file: the path names a session in its database (agent_opencode_store.rs).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Transcript {
     pub(crate) provider: AgentProvider,
@@ -293,8 +302,12 @@ pub(crate) fn locate(
 ) -> Result<Option<Transcript>, String> {
     let path = crate::agent_last_answer::transcript_path(project, provider, session_id)?;
     let provider = crate::agent_session_titles::parse_provider(provider)?;
+    let kept = |path: &PathBuf| match provider {
+        AgentProvider::Claude | AgentProvider::Codex => path.is_file(),
+        AgentProvider::OpenCode => Session::at(path).is_some_and(|session| session.exists()),
+    };
     Ok(path
-        .filter(|path| path.is_file())
+        .filter(kept)
         .map(|path| Transcript { provider, path }))
 }
 
@@ -304,12 +317,13 @@ enum Parser {
 }
 
 impl Parser {
-    fn new(transcript: &Transcript) -> Self {
-        match transcript.provider {
+    fn new(transcript: &Transcript) -> io::Result<Self> {
+        Ok(match transcript.provider {
             AgentProvider::Claude if transcript.subagent() => Parser::Claude(ClaudeParser::subagent()),
             AgentProvider::Claude => Parser::Claude(ClaudeParser::default()),
             AgentProvider::Codex => Parser::Codex(CodexParser::default()),
-        }
+            AgentProvider::OpenCode => return Err(io::ErrorKind::Unsupported.into()),
+        })
     }
 
     fn feed(&mut self, line: &str) {
@@ -351,8 +365,8 @@ pub(crate) enum Polled {
     Gone,
 }
 
-/// A transcript being read, kept current by `poll`.
-pub(crate) struct Reader {
+/// A transcript file being read.
+pub(crate) struct Tail {
     transcript: Transcript,
     parser: Parser,
     /// Parsed up to here, always the start of a line.
@@ -364,7 +378,7 @@ pub(crate) struct Reader {
     partial: bool,
 }
 
-impl Reader {
+impl Tail {
     /// Holding at least `want` entries, or all there are.
     pub(crate) fn open(transcript: Transcript, want: usize) -> io::Result<Self> {
         let mut window = INITIAL_TAIL_BYTES;
@@ -373,7 +387,7 @@ impl Reader {
             if reader.lost() {
                 return Self::open_whole(transcript);
             }
-            if reader.items().len() >= want || !reader.partial {
+            if reader.parser.items().len() >= want || !reader.partial {
                 return Ok(reader);
             }
             window = window.saturating_mul(TAIL_GROWTH);
@@ -388,7 +402,7 @@ impl Reader {
         let len = std::fs::metadata(&transcript.path)?.len();
         let start = len.saturating_sub(window);
         let mut reader = Self {
-            parser: Parser::new(&transcript),
+            parser: Parser::new(&transcript)?,
             transcript,
             offset: start,
             seen: len,
@@ -398,44 +412,9 @@ impl Reader {
         Ok(reader)
     }
 
-    pub(crate) fn items(&self) -> &[Item] {
-        self.parser.items()
-    }
-
-    pub(crate) fn transcript(&self) -> &Transcript {
-        &self.transcript
-    }
-
-    pub(crate) fn context(&self) -> Option<Context> {
-        self.parser.context()
-    }
-
     fn lost(&self) -> bool {
         self.partial && self.parser.lost()
     }
-
-    /// Whether the conversation goes back further than `items`.
-    pub(crate) fn partial(&self) -> bool {
-        self.partial
-    }
-
-    pub(crate) fn poll(&mut self) -> Polled {
-        let Ok(meta) = std::fs::metadata(&self.transcript.path) else {
-            return Polled::Gone;
-        };
-        match meta.len() {
-            len if len < self.offset => Polled::Gone,
-            len if len == self.seen => Polled::Same,
-            len => {
-                self.seen = len;
-                match self.read_on(false) {
-                    Ok(()) if !self.lost() => Polled::Grown,
-                    _ => Polled::Gone,
-                }
-            }
-        }
-    }
-
     /// Parses the whole lines from `offset` on. A trailing line without its
     /// newline is a record the agent is still writing. A window that opens
     /// mid-file opens mid-record (`mid_line`), and that fragment is not one.
@@ -457,6 +436,37 @@ impl Reader {
         }
         self.offset += end as u64;
         Ok(())
+    }
+}
+
+impl Source for Tail {
+    fn items(&self) -> &[Item] {
+        self.parser.items()
+    }
+
+    fn context(&self) -> Option<Context> {
+        self.parser.context()
+    }
+
+    fn partial(&self) -> bool {
+        self.partial
+    }
+
+    fn poll(&mut self) -> Polled {
+        let Ok(meta) = std::fs::metadata(&self.transcript.path) else {
+            return Polled::Gone;
+        };
+        match meta.len() {
+            len if len < self.offset => Polled::Gone,
+            len if len == self.seen => Polled::Same,
+            len => {
+                self.seen = len;
+                match self.read_on(false) {
+                    Ok(()) if !self.lost() => Polled::Grown,
+                    _ => Polled::Gone,
+                }
+            }
+        }
     }
 }
 

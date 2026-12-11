@@ -32,7 +32,7 @@ use std::time::{Duration, Instant};
 
 /// What an agent's process is called. The desktop app's `Claude` binary differs
 /// in case and never sits inside a pane's tree, so an exact match is enough.
-const AGENT_COMMS: [&str; 2] = ["claude", "codex"];
+const AGENT_COMMS: [&str; 3] = ["claude", "codex", "opencode"];
 
 /// Bounds the walk against a `ps` snapshot whose pid->ppid edges form a cycle.
 const MAX_DEPTH: usize = 64;
@@ -523,6 +523,7 @@ mod tests {
         assert!(is_agent("claude"));
         assert!(is_agent("/Users/x/.local/bin/claude"));
         assert!(is_agent("codex"));
+        assert!(is_agent("/Users/x/.opencode/bin/opencode"));
         // The desktop app, which is not a CLI agent.
         assert!(!is_agent("/Applications/Claude.app/Contents/MacOS/Claude"));
         assert!(!is_agent("claude-monitor"));

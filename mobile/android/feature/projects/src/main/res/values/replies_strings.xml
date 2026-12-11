@@ -7,6 +7,11 @@
     <string name="messages_title">Messages</string>
     <string name="messages_unread">Unread · %1$d</string>
     <string name="messages_read">Read</string>
+    <string name="messages_catch_up">Catch up</string>
+    <plurals name="messages_catch_up_detail">
+        <item quantity="one">Listen to %1$d unread reply</item>
+        <item quantity="other">Listen to %1$d unread replies</item>
+    </plurals>
     <string name="messages_mark_all_read">Mark All Read</string>
     <string name="messages_footer">Mark as Read clears it here, in the project and on your %1$s.</string>
     <string name="messages_none">No Replies</string>
@@ -22,6 +27,15 @@
     <string name="reply_read_detail">Gray in %1$s and on your %2$s</string>
     <string name="reply_open_tab">Open Tab in %1$s</string>
     <string name="reply_open_tab_detail">Opening the tab marks it read too</string>
+    <string name="reply_since_working">%1$s is working on something new.</string>
+    <string name="reply_since_asked">%1$s has a question for you now.</string>
+    <string name="reply_since_newer">%1$s has a new reply.</string>
+    <string name="reply_since_show">Show</string>
+    <string name="reply_waiting_works">%1$s Is Working</string>
+    <string name="reply_waiting_works_hint">Its reply shows here when it\'s done.</string>
+    <string name="reply_waiting_asks">%1$s Has a Question</string>
+    <string name="reply_waiting_asks_hint">Open the tab to answer it.</string>
+    <string name="reply_waiting_open">Open Tab</string>
     <string name="reply_gone">Reply Gone</string>
     <string name="reply_gone_hint">Its agent was archived, or its tab was closed.</string>
 </resources>

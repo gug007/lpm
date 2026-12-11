@@ -213,6 +213,7 @@ class ProjectsViewModel @Inject constructor(
             loaded = p.projectsLoaded,
             issue = view.visibleIssue?.takeUnless { it.isConnecting },
             listAge = link.listAsOf?.takeIf { stale && !view.quietReconnect },
+            macNoun = view.noun,
             // A Mac that revoked this device is up; it just won't take anything from it.
             repairFooter = RepairFooter(device.noun, view.macLabel)
                 .takeIf { s.needsRepair || link.identityRejected },

@@ -20,6 +20,15 @@ final class ConversationReplyMetaTests: XCTestCase {
         XCTAssertEqual(parts[4], Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .shortened))
     }
 
+    func testNamesAnyMakersModelOpenCodeRunsWithNoCost() {
+        func parts(_ model: String) -> [String] {
+            ConversationReplyMeta(turn: turn(["model": model, "effort": "high", "tokens": ["outputTokens": 18_400]]), at: nil)
+                .parts(provider: "opencode")
+        }
+        XCTAssertEqual(parts("claude-fable-5-2"), ["Fable 5.2", "High", "18k tokens"])
+        XCTAssertEqual(parts("big-pickle"), ["big-pickle", "High", "18k tokens"])
+    }
+
     func testLeavesOutWhatTheTurnDoesntSay() {
         XCTAssertEqual(ConversationReplyMeta(turn: turn([:]), at: nil).parts(provider: "codex"), [])
         XCTAssertEqual(ConversationReplyMeta(turn: turn(["model": "gpt-6-astra"]), at: nil).parts(provider: "codex"),

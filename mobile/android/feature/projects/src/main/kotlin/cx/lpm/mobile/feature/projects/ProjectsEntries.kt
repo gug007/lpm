@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.projects
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.navigation.CatchUpKey
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.MessagesKey
 import cx.lpm.mobile.core.navigation.Navigator
@@ -49,7 +50,8 @@ fun EntryProviderScope<NavKey>.projectsEntries(
         MessagesRoute(
             key = key,
             onBack = navigator::back,
-            onOpen = { navigator.navigate(ReplyKey(it.project, it.terminal, key.session)) }
+            onOpen = { navigator.navigate(ReplyKey(it.project, it.terminal, key.session)) },
+            onCatchUp = { navigator.navigate(CatchUpKey(key.session)) }
         )
     }
     entry<ReplyKey> { key ->

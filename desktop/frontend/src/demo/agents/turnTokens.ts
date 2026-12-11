@@ -11,10 +11,11 @@ const WINDOW = { claude: 200_000, codex: 258_400 } as const;
 const CODEX_BASELINE = 12_000;
 
 // The model and level a demo session's turn ran on, as its transcript names
-// them: Claude by model id, Codex by slug.
+// them: Claude by model id, Codex by slug, OpenCode by its maker's id.
 export function demoTurn(kind: AgentKind, model: string, effort?: string): TurnStats | undefined {
   if (kind === "claude") return { model: `claude-${model.toLowerCase().replace(/[ .]/g, "-")}`, effort };
   if (kind === "codex") return { model, effort };
+  if (kind === "opencode") return { model: model.replace(/^anthropic\//, "claude-").replace(/^.*\//, ""), effort };
   return undefined;
 }
 

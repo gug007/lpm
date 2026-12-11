@@ -1,3 +1,4 @@
+import { queryWords } from "@/components/search/query-words";
 import { AREAS } from "./areas";
 import { FEATURE_AREAS } from "./feature-areas";
 import { featureId } from "./feature-id";
@@ -25,10 +26,6 @@ export const SEARCH_ENTRIES: SearchEntry[] = FEATURE_AREAS.flatMap((area) => {
       .toLowerCase(),
   }));
 });
-
-export function queryWords(query: string) {
-  return query.toLowerCase().split(/\s+/).filter(Boolean);
-}
 
 function titleScore(title: string, words: string[]) {
   const lower = title.toLowerCase();

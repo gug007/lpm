@@ -88,6 +88,7 @@ import { projectStartProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
 import { RepoSetupBar } from "./project-detail/RepoSetupBar";
+import { StartCheckBar } from "./project-detail/StartCheckBar";
 import { CloseColumnButton } from "./project-detail/CloseColumnButton";
 import { useFollowState } from "../hooks/useFollowState";
 import { peerSlugOf } from "../peer/markers";
@@ -261,6 +262,7 @@ export function ProjectDetail({
         const prompt = spawnPrompt(task, task.command);
         void terminalRef.current
           ?.createTerminalWithCmd(commandName(task.command) || "Command", task.command, {
+            cwd: task.cwd,
             prompt,
             launchModel: task.launchModel,
           })
@@ -588,6 +590,7 @@ export function ProjectDetail({
 
   const handleStart = () => runAndShowTerminal(() => onStart(project.name, activeProfile));
   const handleStop = () => runAndShowTerminal(() => onStop(project.name));
+  const startProject = useAppStore((s) => s.startProject);
   const restartProject = useAppStore((s) => s.restartProject);
   const handleRestart = () => {
     setShowProfileMenu(false);
@@ -905,6 +908,15 @@ export function ProjectDetail({
           ) : null}
 
           {!project.isRemote && <RepoSetupBar projectName={project.name} services={project.allServices} />}
+
+          <StartCheckBar
+            projectName={project.name}
+            projectLabel={displayName}
+            projectRoot={project.root}
+            running={project.running}
+            visible={visible}
+            onStart={(profile) => void runAndShowTerminal(() => startProject(project.name, profile, true))}
+          />
 
           <TerminalPane
             active={detailView === "terminal"}

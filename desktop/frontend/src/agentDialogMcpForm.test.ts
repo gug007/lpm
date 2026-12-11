@@ -87,7 +87,9 @@ const UP = "\x1b[A";
 const DOWN = "\x1b[B";
 const RIGHT = "\x1b[C";
 const LEFT = "\x1b[D";
-const form = (lines: string[]) => readMcpForm(lines)!;
+// The rows drawn red.
+const wrong = (line: string) => line.trim() === "This field is required";
+const form = (lines: string[]) => readMcpForm(lines, wrong)!;
 
 describe("an MCP server's form", () => {
   it("reads its fields, the one being filled in and what it takes", () => {
@@ -115,19 +117,45 @@ describe("an MCP server's form", () => {
     expect(form(ON_DECLINE)).toMatchObject({ above: 1, button: "decline", fields: [{ value: "3" }, {}, {}] });
   });
 
+  // Claude Code 2.1.345, at 100 and 50 columns (2026-12-11).
+  it("reads every paragraph of the server's message, none of them as a field", () => {
+    const fields = FRESH.slice(FRESH.indexOf(""));
+    const asked = form([...HEAD.slice(0, 2), "  We need a few details.", "", "  Please fill in the following:", ...fields]);
+    expect(asked.message).toBe("We need a few details. Please fill in the following:");
+    expect(asked.fields.map((field) => field.label)).toEqual(["Colour", "Size", "Gift wrap"]);
+    expect(mcpFormWrites(asked, { kind: "accept" })).toEqual([DOWN.repeat(3), "\r"]);
+
+    const warned = form([
+      ...HEAD.slice(0, 2),
+      "  Delete the staging database?",
+      "",
+      "  This can't be undone:",
+      "",
+      "    Accept  ❯ Decline",
+      "",
+      "  ↑/↓ to navigate · esc to cancel",
+    ]);
+    expect(warned).toMatchObject({ message: "Delete the staging database? This can't be undone:", fields: [], button: "decline" });
+  });
+
+  it("reads a form whose hint breaks after a space", () => {
+    const hint = ["  ↑/↓ to navigate · backspace to unset · esc to ", "  cancel"];
+    expect(readMcpForm([...FRESH.slice(0, -1), ...hint])?.fields).toHaveLength(3);
+  });
+
   it("is a dialog of its own, still the same one as it's filled in, but not once it says what's wrong", () => {
     const fresh = parseAgentDialog(FRESH, 80)!;
     expect(fresh.question).toBe("Tell me about your order");
     expect(fresh.options).toEqual([]);
     expect(sameDialog(fresh, parseAgentDialog(TOGGLE, 80))).toBe(true);
-    expect(sameDialog(fresh, parseAgentDialog(REQUIRED, 80))).toBe(false);
+    expect(sameDialog(fresh, parseAgentDialog(REQUIRED, 80, wrong))).toBe(false);
   });
 
   it("goes to a field, past an open list and off Decline", () => {
-    expect(mcpFormWrites(form(FRESH), { kind: "field", to: 2 })).toEqual([DOWN, DOWN]);
+    expect(mcpFormWrites(form(FRESH), { kind: "field", to: 2 })).toEqual([DOWN + DOWN]);
     expect(mcpFormWrites(form(LIST_OPEN), { kind: "field", to: 0 })).toEqual([LEFT, UP]);
-    expect(mcpFormWrites(form(ON_DECLINE), { kind: "field", to: 0 })).toEqual([LEFT, UP, UP, UP]);
-    expect(mcpFormWrites(form(ON_DECLINE), { kind: "field", to: -1 })).toEqual([LEFT, UP, UP, UP, UP]);
+    expect(mcpFormWrites(form(ON_DECLINE), { kind: "field", to: 0 })).toEqual([LEFT, UP.repeat(3)]);
+    expect(mcpFormWrites(form(ON_DECLINE), { kind: "field", to: -1 })).toEqual([LEFT, UP.repeat(4)]);
   });
 
   it("refuses a field past the one beyond either end", () => {
@@ -137,12 +165,12 @@ describe("an MCP server's form", () => {
     }
   });
 
-  it("types over a text field's words", () => {
+  it("types over a text field's words, all it could hold", () => {
     expect(mcpFormWrites(form(FRESH), { kind: "text", text: "teal" })).toEqual(["teal"]);
-    expect(mcpFormWrites(form(REQUIRED), { kind: "text", text: "teal" })).toEqual(["\x7f", "\x7f", "\x7f", "teal"]);
+    expect(mcpFormWrites(form(REQUIRED), { kind: "text", text: "teal" })).toEqual(["\x7f".repeat(1000), "teal"]);
     expect(mcpFormWrites(form(TOGGLE), { kind: "text", text: "teal" })).toEqual([]);
     // As the Mac takes it from a phone: one line, no control keys, and no space
-    // at either end, which the row hides from the next change's clearing.
+    // at either end.
     expect(mcpFormWrites(form(FRESH), { kind: "text", text: "two\nlines\x1b[A" })).toEqual(["two lines[A"]);
     expect(mcpFormWrites(form(FRESH), { kind: "text", text: " hello \n" })).toEqual(["hello"]);
   });
@@ -165,10 +193,10 @@ describe("an MCP server's form", () => {
   });
 
   it("sends the form, or turns it down, from wherever the highlight is", () => {
-    expect(mcpFormWrites(form(FRESH), { kind: "accept" })).toEqual([DOWN, DOWN, DOWN, "\r"]);
-    expect(mcpFormWrites(form(FRESH), { kind: "decline" })).toEqual([DOWN, DOWN, DOWN, RIGHT, "\r"]);
-    expect(mcpFormWrites(form(LIST_OPEN), { kind: "accept" })).toEqual([LEFT, DOWN, DOWN, "\r"]);
-    expect(mcpFormWrites(form(MANY_OPEN), { kind: "accept" })).toEqual([LEFT, DOWN, DOWN, "\r"]);
+    expect(mcpFormWrites(form(FRESH), { kind: "accept" })).toEqual([DOWN.repeat(3), "\r"]);
+    expect(mcpFormWrites(form(FRESH), { kind: "decline" })).toEqual([DOWN.repeat(3), RIGHT, "\r"]);
+    expect(mcpFormWrites(form(LIST_OPEN), { kind: "accept" })).toEqual([LEFT, DOWN + DOWN, "\r"]);
+    expect(mcpFormWrites(form(MANY_OPEN), { kind: "accept" })).toEqual([LEFT, DOWN + DOWN, "\r"]);
     expect(mcpFormWrites(form(ON_DECLINE), { kind: "accept" })).toEqual([LEFT, "\r"]);
     expect(mcpFormWrites(form(ON_DECLINE), { kind: "decline" })).toEqual(["\r"]);
   });
@@ -231,11 +259,10 @@ const OPEN_URL = [
   "",
   "  ←/→ to switch · Esc to cancel",
 ];
-const faint = (line: string) => line.trim() === "Who the order is for";
 
 describe("an MCP server's request in Claude Code 2.1.340", () => {
-  it("tells a field's faint description from what's wrong with it", () => {
-    const order = readMcpForm(ORDER, faint)!;
+  it("tells a field's description from what's wrong with it", () => {
+    const order = form(ORDER);
     expect(order.message).toBe("Fill in your order details");
     expect(order.fields[0]).toEqual({
       label: "Name",
@@ -248,11 +275,11 @@ describe("an MCP server's request in Claude Code 2.1.340", () => {
     });
     expect(order.fields[1]).toMatchObject({ label: "Size", error: "This field is required" });
     expect(order.fields[1].description).toBeUndefined();
-    const extras = readMcpForm(EXTRAS_OPEN, faint)!.fields;
+    const extras = form(EXTRAS_OPEN).fields;
     expect(extras[0]).toMatchObject({ value: "Ada Lovelace", description: "Who the order is for" });
     expect(extras[0].error).toBeUndefined();
     expect(extras[4]).toMatchObject({ kind: "list", many: true, value: "Card, Bow" });
-    expect(mcpFormWrites(readMcpForm(EXTRAS_OPEN, faint)!, { kind: "choose", to: 1 })).toEqual([UP, " "]);
+    expect(mcpFormWrites(form(EXTRAS_OPEN), { kind: "choose", to: 1 })).toEqual([UP, " "]);
   });
 
   it("stays the same dialog when the highlight leaves a described field", () => {
@@ -260,7 +287,7 @@ describe("an MCP server's request in Claude Code 2.1.340", () => {
     const onSize = fresh.map((line) =>
       line.replace("  ❯ Name*:", "    Name*:").replace("    Size*:      not set", "  ❯ Size*:      ▸ not set"),
     );
-    expect(sameDialog(parseAgentDialog(fresh, 80, faint), parseAgentDialog(onSize, 80, faint))).toBe(true);
+    expect(sameDialog(parseAgentDialog(fresh, 80), parseAgentDialog(onSize, 80))).toBe(true);
   });
 
   it("asks a question with no fields, answered with Accept or Decline", () => {
@@ -330,7 +357,7 @@ const ON_PUBLIC = profile(
 
 describe("an MCP server's request in Claude Code 2.1.341", () => {
   it("is read with its hints in lower case", () => {
-    const name = readMcpForm(PROFILE, (line) => line.trim() === "What it is called")!;
+    const name = form(PROFILE);
     expect(name.fields.map((field) => field.label)).toEqual(["Project name", "Language", "Public repository", "Stars"]);
     expect(name.fields[0]).toMatchObject({ required: true, value: "", current: true, kind: "text", description: "What it is called" });
     expect(parseAgentDialog(PROFILE, 96)?.mcpForm?.server).toBe("qa-forms");

@@ -120,8 +120,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
             let live = model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
             outcome = await answers.send(answer, live: live, notification: note)
         }
-        if case .failed(let reason) = outcome { return reason }
-        return nil
+        return outcome.failure
     }
 
     @MainActor

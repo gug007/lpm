@@ -131,6 +131,7 @@ import { ServiceColumnActions } from "./terminal/ServiceColumnActions";
 import { ServiceStateDot } from "./terminal/ServiceStateDot";
 import { ServiceReadyBadge } from "./terminal/ServiceReadyBadge";
 import type { ServiceReadyState } from "../serviceReadyState";
+import type { ServiceRestartState } from "../serviceRestart";
 import { PaneLayoutsButton } from "./terminal/PaneLayoutsButton";
 import type { SavedLayoutNode } from "../savedLayouts";
 import { ServiceErrorBadge } from "./terminal/ServiceErrorBadge";
@@ -203,7 +204,7 @@ function TabIcon({ tab }: { tab: TerminalInstance }) {
 }
 
 /** A running service that the primary pane renders as an additional tab. */
-export interface ServiceTabInfo extends ServiceReadyState {
+export interface ServiceTabInfo extends ServiceReadyState, ServiceRestartState {
   name: string;
   output: string;
   sessionKey: string;
@@ -286,7 +287,7 @@ export interface PaneViewProps {
   onSwitchClaudeAccount?: (terminalId: string, account: string, accountLabel: string) => void;
   // Continues a Claude tab's session on another computer. Absent for SSH projects.
   onContinueSessionOn?: (terminalId: string, target: HandoffTarget) => void;
-  // Continues a Claude or Codex tab's conversation in another agent, through
+  // Continues a tab's conversation in another agent, through
   // session memory. Absent for SSH projects, whose transcripts are out of reach.
   onContinueInAgent?: (terminalId: string, agent: AICLI) => void;
   onRenameTerminal: (
@@ -699,7 +700,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       readyError={svc.readyError}
                     />
                     {svc.exited ? (
-                      <ServiceStateDot exited exitCode={svc.exitCode} />
+                      <ServiceStateDot exited exitCode={svc.exitCode} restarting={svc.restarting} />
                     ) : (
                       ports.length > 0 && (
                         <ServicePortLinks
@@ -944,7 +945,12 @@ function PaneViewImpl(props: PaneViewProps) {
                 label={svc.name}
                 labelLead={
                   <>
-                    <ServiceStateDot exited={svc.exited} exitCode={svc.exitCode} readiness={svc.readiness} />
+                    <ServiceStateDot
+                      exited={svc.exited}
+                      exitCode={svc.exitCode}
+                      readiness={svc.readiness}
+                      restarting={svc.restarting}
+                    />
                     <ServiceReadyBadge
                       readiness={svc.readiness}
                       waitingFor={svc.waitingFor}
@@ -981,6 +987,9 @@ function PaneViewImpl(props: PaneViewProps) {
                   cmd={svc.cmd}
                   sessionKey={svc.sessionKey}
                   exitCode={svc.exitCode ?? null}
+                  restarting={svc.restarting}
+                  gaveUpAfter={svc.gaveUpAfter}
+                  visible={visible && isVisible}
                   onRestart={() => onRestartService(svc.name)}
                 />
               )}

@@ -222,6 +222,7 @@ final class AppModel {
     // Read-aloud playback. Held here rather than in a view so speech keeps going
     // after leaving the screen that started it.
     @ObservationIgnored let speech = SpeechStore()
+    @ObservationIgnored let catchUp = CatchUpStore()
     // The composers' recorder, held here so a take's words still reach a draft whose
     // screen has gone.
     @ObservationIgnored let dictation = DictationStore()
@@ -427,6 +428,8 @@ final class AppModel {
     var talk = TalkStore()
     // The weekly recap card (`model.weeklyRecap`), same split.
     var weeklyRecap = WeeklyRecapStore()
+    // What a start waits on, missing on the live Mac (`model.startCheck`), same split.
+    var startCheck = StartCheckStore()
 
     // The agents a new tab can start and the conversations to resume
     // (`model.agentLaunch`), and the Files browser (`model.projectFiles`), same split.
@@ -483,6 +486,10 @@ final class AppModel {
     @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<RewindReply?, Never>] = [:]
     /// The tabs whose agent is going back to before a prompt.
     var rewinding: Set<String> = []
+    /// Whether Claude handed the prompt back, for each stop sent from a chat, and the
+    /// tabs told to stop a moment ago.
+    @ObservationIgnored let stops = MacRequests<Bool>(timeout: .seconds(5))
+    @ObservationIgnored var stopping: Set<String> = []
     let chatCommands = ChatCommands()
     let undoTurns = UndoTurnStore()
     @ObservationIgnored let liveActivities = LiveActivityController()
@@ -532,6 +539,7 @@ final class AppModel {
             computerDictation = engine
             return engine
         }
+        catchUp.model = self
         dictation.willRecord = { [weak self] in self?.speech.stop() }
         link.network.onChange = { [weak self] from, to in self?.networkChanged(from: from, to: to) }
         git.model = self
@@ -549,6 +557,7 @@ final class AppModel {
         signin.model = self
         talk.model = self
         weeklyRecap.model = self
+        startCheck.model = self
         agentLaunch.model = self
         projectFiles.model = self
         gitHistory.model = self
@@ -1533,6 +1542,8 @@ final class AppModel {
         talk.model = self
         weeklyRecap = WeeklyRecapStore()
         weeklyRecap.model = self
+        startCheck = StartCheckStore()
+        startCheck.model = self
         agentLaunch = AgentLaunchStore()
         agentLaunch.model = self
         projectFiles = ProjectFilesStore()
@@ -1547,6 +1558,7 @@ final class AppModel {
         agentDialogs = AgentDialogStore()
         agentDialogs.model = self
         headsUp.handleConnectionReset()
+        stops.failAll()
         conversations.handleConnectionReset()
         conversations = ConversationStore()
         conversations.model = self
@@ -1799,16 +1811,23 @@ final class AppModel {
     func submit(_ id: String, _ text: String) -> Bool {
         guard connection == .ready, client?.isVerifying != true, endedTerminals[id] == nil,
               let screen = terminalScreens.current(id) else { return false }
-        screen.submit(text)
+        screen.submit(runsOpenCode(id) ? OpenCodePrompt.shutFileList(text) : text)
         conversations.noteSent(id, text)
         return true
     }
 
+    /// Waits, in a sheet, while something its services need is missing.
     func startProject(_ p: Project, profile: String = "") {
         Haptics.tap()
-        whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: p.name) { [weak self] c in
-            self?.markRunPending(p.name, desired: true)
-            c.startProject(p.name, profile: profile)
+        whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: p.name) { [weak self] _ in
+            self?.startCheck.begin(p, profile: profile)
+        }
+    }
+    /// Starts it as it is.
+    func launch(_ name: String, profile: String) {
+        whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: name) { [weak self] c in
+            self?.markRunPending(name, desired: true)
+            c.startProject(name, profile: profile)
         }
     }
     func stopProject(_ p: Project) {
@@ -1929,6 +1948,11 @@ final class AppModel {
             self.markServicePending(project, service, desired: false)
             c.stopService(project, service: service)
         }
+    }
+
+    /// Leave a crashed service down instead of having the Mac start it again.
+    func stopRestarting(_ project: String, service: String) {
+        whenConnected("Stop trying \(service)", project: project) { $0.stopRestarting(project, service: service) }
     }
 
     /// The Mac answers `restartService` and `stopService` and reports services
@@ -2593,6 +2617,7 @@ final class AppModel {
         if statsActive { loadStats(days: statsDays) }
         else { statsLoading = false }
         weeklyRecap.handleConnectionReset()
+        startCheck.handleConnectionReset()
         // Session memory and notes replay whatever screen is open (or just drop
         // their spinners); their requests queue on the client until it reconnects.
         git.handleConnectionReset()
@@ -2615,6 +2640,7 @@ final class AppModel {
         fileFetches.handleConnectionReset()
         agentDialogs.handleConnectionReset()
         headsUp.handleConnectionReset()
+        stops.failAll()
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
         todos.handleConnectionReset()
@@ -2812,6 +2838,10 @@ final class AppModel {
         wireProjects(c)
         wireStats(c)
         wireWeeklyRecap(c)
+        c.onStartCheck = { [weak self] in self?.startCheck.apply(project: $0, profile: $1, items: $2) }
+        c.onStartFix = { [weak self] in
+            self?.startCheck.applyFix(project: $0, profile: $1, items: $2, open: $3, error: $4)
+        }
         wireUsage(c)
         wireTerminals(c)
         wireAutomations(c)
@@ -2974,6 +3004,9 @@ final class AppModel {
         c.onRewindAgent = { [weak self] reqId, error, undo in
             self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: RewindReply(error: error, undo: undo))
         }
+        c.onStopAgent = { [weak self] reqId, back, error in
+            self?.stops.deliver(reqId: reqId, back, error: error)
+        }
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)
         }
@@ -3001,6 +3034,7 @@ final class AppModel {
             // Waiting actions go out against the live list, not the saved one.
             if case .ready = self.connection, let client = self.client, !self.link.pairing {
                 self.link.flushQueued(to: client)
+                self.catchUp.tellMac()
             }
             for proj in p where self.pendingRun[proj.name] == proj.running {
                 self.pendingRun[proj.name] = nil

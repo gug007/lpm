@@ -58,7 +58,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Can lpm create real Git worktrees too?",
     answer:
-      "Yes. Right-click a project and choose New worktree. lpm runs git worktree add on a fresh lpm/<name> branch from the commit you're on, with the same count, label and task options as Duplicate and an optional dependency install. Uncommitted and ignored files stay behind, as with plain Git. Removing an lpm worktree deletes its folder and its branch, even if the branch isn't merged, so push or merge first.",
+      "Yes. Right-click a project and choose New worktree. lpm runs git worktree add on a fresh lpm/<name> branch from the commit you're on, with the same count, label and task options as Duplicate and an optional dependency install. Unlike plain Git, it copies in your .env files, .local overrides and keys, and you can pick other ignored files; uncommitted work stays behind. Removing an lpm worktree deletes its folder and its branch, even if the branch isn't merged, so push or merge first.",
   },
   {
     question: "Can every project be duplicated?",

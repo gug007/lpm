@@ -2,12 +2,14 @@
 // options: the question, and the lines about it (agentDialog.ts).
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
-import { FORM_TABS } from "./agentDialogForm";
+import { ASK_TABS, FORM_TABS } from "./agentDialogForm";
 
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
 export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
+export const TYPED = /^(?:type something\.?|chat about this)$/i;
+export const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 const REFUSAL = /^(?:no|deny)\b/i;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
@@ -17,6 +19,9 @@ const TIP = /^\s*Tip:/i;
 const GAP = / {2,}/;
 // The hint Claude right-aligns on a sub-agent's dialog's top row.
 const REPORT_HINT = /\s{2,}ctrl\+\S+(?: \S)? to report\b.*$/i;
+// Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
+const COUNT_HINT = /\s{3,}\d+ of \d+\s*$/;
+const LISTED = /^(?:[-*•]|\d{1,2}[.)])\s/;
 export const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
 // A row this close to the screen's width was wrapped by the CLI itself, so the
@@ -33,15 +38,23 @@ function wrapped(above: string, row: string, cols: number): boolean {
   return above.length + 1 + row.trim().split(/\s/, 1)[0].length > cols - EDGE_SLACK;
 }
 
+/** Whether `text`, in a label's column under a row `above` wide, carries that
+ *  label on: its first word wouldn't have fit up there, and it starts no new
+ *  label, each of which starts with a capital. */
+export function carriesOn(above: number, text: string, cols: number): boolean {
+  return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
+}
+
 /** The rows above the options that say what is being asked, top first, up to
- *  where the dialog starts: a full-width rule, or the transcript's last entry.
+ *  where the dialog starts: a full-width rule, the transcript's last entry, or
+ *  the "Ask" tabs, over which Claude only says where its plan goes.
  *  Blank rows and rules come back as "", so paragraphs stay apart. */
 export function readBody(lines: string[], first: number): string[] {
   const body: string[] = [];
   let filled = 0;
   for (let i = first - 1; i >= 0 && filled < MAX_BODY_LINES; i--) {
     const line = lines[i];
-    if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line)) break;
+    if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line) || ASK_TABS.test(line)) break;
     if (isBlank(line) || ANY_RULE.test(line)) body.unshift("");
     else if (!TIP.test(line) && !FORM_TABS.test(line)) {
       body.unshift(line.trimEnd());
@@ -104,15 +117,24 @@ export function splitBody(body: string[], cols: number): Pick<AgentDialog, "ques
     : "";
   const about = body
     .filter((row, i) => row && !inQuestion(i))
-    .map((row) => row.replace(REPORT_HINT, "").replace(GUTTER, "").trim());
+    .map((row) => row.replace(REPORT_HINT, "").replace(COUNT_HINT, "").replace(GUTTER, "").trim());
   const more = about.slice(MAX_DETAILS);
   return { question, details: about.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+}
+
+/** What Claude asks under its "Ask" tabs. All of it, when no row of it ends in
+ *  "?": "Pick a color for the button." is a question too. */
+export function splitAsked(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
+  const split = splitBody(body, cols);
+  if (split.question) return split;
+  const rows = body.map((row) => row.trim()).flatMap((row) => (LISTED.test(row) ? ["", row] : [row]));
+  return { question: joinRows(rows), details: [] };
 }
 
 /** A dialog without numbers says what it is in its top row ("Claude wants to
  *  use Calculator"), and about it in the paragraphs under that, where a label
  *  and its value make a line of their own. */
-export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "details"> {
+export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "details" | "more"> {
   const rows = body.flatMap((row) => {
     const parts = row.replace(GUTTER, "").trim().split(GAP);
     return parts.length > 1 ? ["", parts.join(" "), ""] : parts;
@@ -120,7 +142,8 @@ export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "det
   const top = rows.findIndex(Boolean);
   if (top < 0) return { question: "", details: [] };
   const details = joinRows(rows.slice(top + 1)).split("\n").filter(Boolean);
-  return { question: rows[top], details: details.slice(0, MAX_DETAILS) };
+  const more = details.slice(MAX_DETAILS);
+  return { question: rows[top], details: details.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
 }
 
 /** Whether picking `option` says no to what the agent asked: the agent then

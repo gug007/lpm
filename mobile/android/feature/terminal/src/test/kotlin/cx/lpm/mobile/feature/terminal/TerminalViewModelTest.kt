@@ -96,6 +96,21 @@ class TerminalViewModelTest {
     }
 
     @Test
+    fun `an OpenCode tab shows its conversation once the Mac lists one`() = runTest {
+        val features = listOf(CONVERSATION)
+        val opencode = ""","cli":"opencode""""
+        assertTrue(
+            agentTab(features, """$opencode,"canContinueIn":true""")
+                .uiState.value.offersConversation
+        )
+        assertFalse(
+            "OpenCode 1",
+            agentTab(features, """$opencode,"canContinueIn":false""")
+                .uiState.value.offersConversation
+        )
+    }
+
+    @Test
     fun `what the Mac can't read stays a terminal`() = runTest {
         val claude = ""","cli":"claude""""
         assertFalse(agentTab(emptyList(), claude).uiState.value.offersConversation)

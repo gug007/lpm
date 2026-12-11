@@ -36,6 +36,7 @@ class DemoServer(
     init {
         registerProjectsHandlers()
         registerCopyPortsHandlers()
+        registerStartCheckHandlers()
         registerTerminalsHandlers()
         registerAgentHandlers()
         registerTalkHandlers()

@@ -30,7 +30,7 @@ import cx.lpm.mobile.core.ui.providerMeta
 internal fun ConversationAskCard(
     agent: ProjectAgentRow,
     ask: AgentAsk,
-    step: ConversationItem?,
+    steps: List<ConversationItem>,
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
@@ -53,10 +53,11 @@ internal fun ConversationAskCard(
         )
         return
     }
-    val tool = step?.tool
-    if (step != null) LaunchedEffect(step.id, tool?.state) { actions.onLoadDetail(step) }
+    val asked = ask.read.dialog?.let { ConversationAsk.stepAsked(steps, it) }
+    val tool = asked?.tool
+    if (asked != null) LaunchedEffect(asked.id, tool?.state) { actions.onLoadDetail(asked) }
     val title = ConversationAsk.title(name, tool)
-    val loaded = (step?.let(actions.detail) as? ConversationDetail.Parts)?.parts.orEmpty()
+    val loaded = (asked?.let(actions.detail) as? ConversationDetail.Parts)?.parts.orEmpty()
     val parts = loaded.filterNot { title != null && it.label == "File" }
     val ext = remember(tool?.path) { extension(tool?.path.orEmpty()) }
     AgentAskCard(

@@ -3,10 +3,18 @@ import XCTest
 
 /// The desktop's src/conversation/ask.test.ts, on the phone's ask.
 final class ConversationAskTests: XCTestCase {
-    private func tool(_ id: String, state: String = "running", what: String = "edit",
-                      verb: String = "Editing") -> ConversationItem {
-        ConversationItem(["id": id, "kind": "tool", "what": what, "verb": verb, "subject": "deploy.yml",
-                          "state": state])!
+    private func tool(_ id: String, state: String = "running", what: String = "edit", verb: String = "Editing",
+                      subject: String = "deploy.yml", with more: [String: Any] = [:]) -> ConversationItem {
+        ConversationItem(["id": id, "kind": "tool", "what": what, "verb": verb, "subject": subject,
+                          "state": state].merging(more) { $1 })!
+    }
+
+    private func run(_ id: String, _ command: String, words: String? = nil) -> ConversationItem {
+        tool(id, what: "run", verb: "Running", subject: words ?? command, with: ["command": command])
+    }
+
+    private func asks(_ question: String, _ details: String..., notice: Bool = false) -> AgentDialog {
+        AgentDialog(id: "d", question: question, details: details, options: [], notice: notice)
     }
 
     private func prompt(_ id: String) -> ConversationItem {
@@ -19,10 +27,40 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertNil(ConversationAsk.waitingStep([tool("a"), prompt("p"), tool("b", state: "done")]))
     }
 
-    func testTheCardsStepIsNoneForTheAgentsOwnQuestion() {
-        let asking = tool("q", what: "other", verb: "Asking")
-        XCTAssertEqual(ConversationAsk.askedStep([prompt("p"), tool("a")])?.id, "a")
-        XCTAssertNil(ConversationAsk.askedStep([prompt("p"), tool("a", state: "done"), asking]))
+    func testTheCardsStepIsTheCallTheQuestionNamesOfSeveralAtOnce() {
+        let steps = ConversationAsk.askedSteps([prompt("p"), run("a", "rm -rf build-a", words: "Remove build a"),
+                                                run("b", "rm -rf build-b", words: "Remove build b")])
+        XCTAssertEqual(steps.map(\.id), ["a", "b"])
+        let asked = { ConversationAsk.stepAsked(steps, self.asks("Do you want to proceed?", $0))?.id }
+        XCTAssertEqual(asked("rm -rf build-a"), "a")
+        XCTAssertEqual(asked("rm -rf build-b"), "b")
+        XCTAssertNil(asked("Tool use"))
+    }
+
+    func testFindsACommandTheScreenWrappedAndAFileByItsName() {
+        let long = "npm run build -- --filter=" + String(repeating: "x", count: 80)
+        XCTAssertEqual(ConversationAsk.stepAsked([run("a", "echo one"), run("b", long)],
+                                                 asks("Do you want to proceed?", String(long.prefix(50)),
+                                                      String(long.dropFirst(50))))?.id, "b")
+        let edits = [tool("e", subject: "cart", with: ["path": "/repo/src/cart.js"]),
+                     tool("f", subject: "readme", with: ["path": "/repo/README.md"])]
+        XCTAssertEqual(ConversationAsk.stepAsked(edits, asks("Do you want to make this edit to cart.js?"))?.id, "e")
+    }
+
+    func testTheCardsStepIsTheOnlyCallRunningWhenTheQuestionNamesNone() {
+        let mcp = tool("m", what: "other", verb: "Using", subject: "ask_color")
+        let ask = asks("Do you want to proceed?", "asker — Ask Color Tool: (MCP)")
+        XCTAssertEqual(ConversationAsk.stepAsked([mcp], ask)?.id, "m")
+        XCTAssertNil(ConversationAsk.stepAsked([mcp, run("a", "echo one")], ask))
+        XCTAssertNil(ConversationAsk.stepAsked([mcp], asks("Auto mode is off", notice: true)))
+    }
+
+    func testTheCardsStepIsNoneForTheAgentsOwnQuestionOrASubagent() {
+        let asking = tool("q", what: "other", verb: "Asking", subject: "Which date format?")
+        XCTAssertNil(ConversationAsk.stepAsked(ConversationAsk.askedSteps([prompt("p"), asking]),
+                                               asks("Which date format?")))
+        let sent = tool("s", what: "other", verb: "Running agent", with: ["agent": [String: Any]()])
+        XCTAssertTrue(ConversationAsk.askedSteps([tool("z"), prompt("p"), sent]).isEmpty)
     }
 
     func testTheTitleNamesWhatTheStepWantsAndItsTarget() {

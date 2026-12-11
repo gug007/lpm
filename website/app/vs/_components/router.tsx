@@ -6,6 +6,7 @@ import {
   AI_AGENTS_PATH,
   BEST_TERMINAL_MAC_PATH,
   DOCS_PATH,
+  hubOnlyPath,
   SSH_TERMINAL_MAC_PATH,
   VS_SLUGS,
   vsPath,
@@ -104,6 +105,11 @@ const GROUPS: Group[] = [
             later edits stay on Foreman&apos;s side.
           </>
         ),
+        extra: (
+          <Link href={hubOnlyPath("foreman")} className={LINK}>
+            Every Foreman command in lpm →
+          </Link>
+        ),
       },
       {
         id: "overmind",
@@ -122,6 +128,11 @@ const GROUPS: Group[] = [
             <code className="whitespace-nowrap">-m web=2,worker=3</code> scaling, or a
             PORT handed to each process.
           </>
+        ),
+        extra: (
+          <Link href={hubOnlyPath("overmind")} className={LINK}>
+            Every Overmind command in lpm →
+          </Link>
         ),
       },
     ],
@@ -163,6 +174,11 @@ const GROUPS: Group[] = [
             you need cluster mode, <code>pm2 startup</code>, or zero-downtime
             reload. Different jobs — plenty of people run both.
           </>
+        ),
+        extra: (
+          <Link href={hubOnlyPath("pm2")} className={LINK}>
+            Every PM2 command in lpm →
+          </Link>
         ),
       },
     ],

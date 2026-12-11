@@ -1060,6 +1060,8 @@ pub struct ServiceFull {
     pub depends_on: Vec<String>,
     #[serde(default)]
     pub ready: Option<crate::readyspec::ReadySpec>,
+    #[serde(default)]
+    pub restart: Option<crate::restartspec::RestartSpec>,
     #[serde(flatten)]
     pub os: os_cmd::OsCmds,
     /// `cmd` as written, before `os` put this computer's command there.
@@ -2285,6 +2287,9 @@ fn merge_service(dst: &mut ServiceFull, src: &ServiceFull) {
     if dst.ready.is_none() {
         dst.ready = src.ready.clone();
     }
+    if dst.restart.is_none() {
+        dst.restart = src.restart.clone();
+    }
 }
 
 /// Parse <root>/.lpm.yml as a project-shaped doc for its `services`/`profiles`
@@ -2710,6 +2715,7 @@ fn to_project_info(
             "env": svc.env,
             "dependsOn": svc.depends_on,
             "ready": svc.ready.as_ref().map(|r| r.to_json(svc.port)),
+            "restart": svc.restart.as_ref().is_some_and(|r| r.on_crash() == Ok(true)),
         });
         if let Some(map) = info.as_object_mut() {
             let written = os_cmd::config_cmd(&svc.written_cmd, &svc.cmd);
@@ -2739,11 +2745,17 @@ fn to_project_info(
     } else {
         Default::default()
     };
+    let restarts = if running {
+        crate::autorestart::states(file_name)
+    } else {
+        Default::default()
+    };
     let running_services: Vec<Value> = running_names
         .iter()
         .map(|n| {
             let mut info = service_info(n);
             crate::readiness::annotate(&mut info, phases.get(n), ended.get(n));
+            crate::autorestart::annotate(&mut info, restarts.get(n));
             info
         })
         .collect();
@@ -3360,6 +3372,23 @@ mod service_deps_tests {
         let mut project = ServiceFull::default();
         merge_service(&mut project, &repo);
         assert_eq!(project.ready, repo.ready);
+    }
+
+    #[test]
+    fn restart_falls_back_from_a_lower_layer_unless_the_project_says_never() {
+        let parse = |yaml: &str| serde_norway::from_str::<ServiceFull>(yaml).unwrap();
+        let repo = parse("cmd: api\nrestart: on-crash\n");
+        let on = |svc: &ServiceFull| svc.restart.as_ref().unwrap().on_crash();
+        let mut silent = parse("cmd: api\n");
+        merge_service(&mut silent, &repo);
+        assert_eq!(on(&silent), Ok(true));
+        let mut never = parse("cmd: api\nrestart: never\n");
+        merge_service(&mut never, &repo);
+        assert_eq!(on(&never), Ok(false));
+        assert!(
+            on(&parse("cmd: api\nrestart: 3\n")).is_err(),
+            "a bad value still loads the service"
+        );
     }
 
     #[test]

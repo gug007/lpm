@@ -4,6 +4,9 @@ import Foundation
 /// prompts, answers and steps, added as its scripted agent puts them on screen and
 /// pushed while the phone watches.
 extension DemoServer {
+    /// The agents whose conversations the Mac reads.
+    static let conversational: Set<String> = ["claude", "codex", "opencode"]
+
     func registerConversationHandlers() {
         register("conversationWatch") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }

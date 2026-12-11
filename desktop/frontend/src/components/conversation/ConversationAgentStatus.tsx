@@ -5,8 +5,9 @@ import { MONO } from "./conversationScope";
 import { trayTone } from "./ConversationTrayRow";
 import { useAgentTime } from "./useAgentTime";
 
-// Under an agent's own chat: what it's at while it works, or how it ended.
-export function ConversationAgentStatus({ agent }: { agent: TrayAgent }) {
+// Under an agent's own chat: what it's at while it works, or how it ended, its
+// report with `main`, the agent that sent it off.
+export function ConversationAgentStatus({ agent, main }: { agent: TrayAgent; main: string }) {
   const { item, state } = agent;
   const time = useAgentTime(item, trayTone(state));
   const steps = item.agent?.steps;
@@ -28,7 +29,7 @@ export function ConversationAgentStatus({ agent }: { agent: TrayAgent }) {
       </p>
     );
   }
-  const said = [time ? `Back after ${time}` : "Back", steps !== undefined && count(steps, "step", "steps"), "its report went to Claude"];
+  const said = [time ? `Back after ${time}` : "Back", steps !== undefined && count(steps, "step", "steps"), `its report went to ${main}`];
   return (
     <p className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--accent-green-text)]">
       <ConversationMark tone="done" />

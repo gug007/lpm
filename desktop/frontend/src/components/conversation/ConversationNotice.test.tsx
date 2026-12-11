@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentHeld } from "../../conversation/agentHeld";
 import type { StopRecap } from "../../conversation/stopRecap";
 import type { NoticeItem, PromptItem } from "../../conversation/types";
 import { ConversationNotice } from "./ConversationNotice";
@@ -17,6 +18,13 @@ vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const limitOffer = vi.hoisted(() => ({ current: null as { account: string; label: string } | null }));
 vi.mock("../../hooks/useLimitSwitchOffer", () => ({ useLimitSwitchOffer: () => limitOffer.current }));
 vi.mock("../terminal/TabClaudeAccountList", () => ({ TabClaudeAccountList: () => null }));
+
+const held = vi.hoisted(() => ({ current: null as AgentHeld | null }));
+vi.mock("../../conversation/useAgentHeld", () => ({
+  useAgentHeld: (_terminalId: string | undefined, watching: boolean) => (watching ? held.current : null),
+}));
+const typed = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../../terminal-io", () => ({ sendTerminalInput: typed }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -67,6 +75,34 @@ describe("ConversationNotice", () => {
     act(() => button("Show terminal")!.click());
     expect(send).toHaveBeenCalledWith("continue");
     expect(showTerminal).toHaveBeenCalled();
+  });
+
+  it("says Claude goes on by itself while it waits for a plan's limit to reset", () => {
+    const waiting: ConversationScope = { ...scope, projectName: "p", terminalId: "t" };
+    const item: NoticeItem = { id: "w", kind: "notice", text: "You've hit your 5-hour limit · resets 4am", notice: "error" };
+    held.current = { kind: "limit", when: "at 4am" };
+    show(item, {}, waiting);
+    expect(container.textContent).toContain("Claude will continue by itself at 4am");
+    expect(container.textContent).not.toContain("failed");
+    act(() => button("Don't continue")!.click());
+    expect(typed).toHaveBeenCalledWith("t", "\x1b");
+
+    limitOffer.current = { account: "a", label: "Claude 2" };
+    show(item, {}, { ...waiting, accounts: { terminalId: "t", move: vi.fn() } });
+    expect(button("Continue on Claude 2")).toBeDefined();
+    expect(button("Don't continue")).toBeDefined();
+    limitOffer.current = null;
+
+    // Something came after it, or Claude no longer waits.
+    show(item, { newest: "later" }, waiting);
+    expect(container.textContent).toContain("The request failed and the turn stopped");
+    held.current = null;
+    show(item, {}, waiting);
+    expect(button("Try again")).toBeDefined();
+
+    show({ ...item, resumed: true }, { newest: "later" }, waiting);
+    expect(container.textContent).toContain("Claude went on by itself once the limit reset");
+    expect(container.querySelector("button")).toBeNull();
   });
 
   it("offers to carry a turn a plan's limit stopped on on another account", () => {

@@ -20,20 +20,24 @@ const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
 const CHAT_ROW = /^(\s*[❯›▶]\s*|\s*)chat about this\s*$/i;
 const CANCEL_HINT = /\besc to cancel\b/i;
 const AMEND_HINT = /\btab to amend\b/i;
+// What the hint says while one of those boxes is open.
+const OPEN_HINT = /^\s*(?:ctrl\+x ctrl\+k twice to stop background agents · )?esc to cancel\s*$/i;
 // The no's box, open: Codex draws a plain answer with these words.
 const AMENDED_NO = /^no, and tell \S+ what to do differently$/i;
 const OWN_ANSWER = "Type something.";
 const PLAN_CHANGE = "Tell Claude what to change";
 const CHAT_LABEL = "Chat about this";
 const CLEAR_LINE = "\x15";
-const SHIFT_TAB = "\x1b[Z";
-const SUBMIT_KEY = "\t";
+export const SHIFT_TAB = "\x1b[Z";
+/** The key a pick-many question's `submit` types. */
+export const SUBMIT_KEY = "\t";
 const TAB = "\t";
 
 /** `options`, read top down (`ruled`: which had a rule drawn above them), with
  *  their text boxes and "Chat about this" marked. A box holding text is named
  *  by what it is, and holds the text. `below` is the rows under the last. Where
- *  its hint offers Tab to amend, the first answer and the no are marked `amends`.
+ *  its hint offers Tab to amend, the first yes and the no are marked `amends`;
+ *  where it doesn't, such a box may be open, and its words its row's label.
  *  Under the "Ask" tabs (`ask`) the last is a box. */
 export function withInputs(
   options: AgentDialogOption[],
@@ -43,15 +47,17 @@ export function withInputs(
 ): AgentDialogOption[] {
   const plan = below.slice(0, 4).some((row) => APPROVE_HINT.test(row));
   const amend = below.slice(0, 4).some((row) => AMEND_HINT.test(row));
+  const open = !amend && below.slice(0, 4).some((row) => OPEN_HINT.test(row));
+  const yes = options.findIndex((option) => !refuses(option));
   return options.map((option, i) => {
     if (CHAT.test(option.label)) return { ...option, typed: true, chat: true };
     const next = options[i + 1];
-    const placeholder = PLACEHOLDER.test(option.label) || (amend && AMENDED_NO.test(option.label));
+    const placeholder = PLACEHOLDER.test(option.label) || ((amend || open) && AMENDED_NO.test(option.label));
     const own = next ? ruled[i + 1] && CHAT.test(next.label) : ask;
     const approves = plan && i === options.length - 1;
     if (!placeholder && !own && !approves) {
-      const amends = amend && (i === 0 || refuses(option));
-      return { ...option, typed: false, ...(amends && { amends: true }) };
+      const amends = amend && (i === yes || refuses(option));
+      return { ...option, typed: false, ...(amends && { amends: true }), ...(open && option.selected && { unnumbered: true }) };
     }
     const named = placeholder && !SOMETHING_ELSE.test(option.label);
     return {
@@ -115,8 +121,9 @@ export function arrowsTo(dialog: AgentDialog, option: AgentDialogOption): string
   return (to < from ? UP : DOWN).repeat(Math.abs(to - from));
 }
 
-/** Whether a number key wouldn't pick from where the highlight is: a text box
- *  takes it as text, and a preview's "Chat about this" ignores it. */
+/** Whether a number key wouldn't pick from where the highlight is: a text box,
+ *  or a yes or no with one open, takes it as text, and a preview's "Chat about
+ *  this" ignores it. */
 export function offNumbers(dialog: AgentDialog): boolean {
   return dialog.options.some((option) => option.selected && (option.input || option.unnumbered));
 }

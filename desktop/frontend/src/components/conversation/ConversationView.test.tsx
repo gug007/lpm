@@ -10,7 +10,7 @@ const seen = vi.hoisted(() => ({ answers: 0, lookups: 0, list: null as unknown a
 
 vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {}, EventsOn: () => () => {} }));
 vi.mock("../../highlight", () => ({ ensureLang: async () => false, tokenizeLines: async () => [] }));
-vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => null }));
+vi.mock("../../agentDialogScreen", () => ({ readAgentDialog: () => null, useAgentDialog: () => null }));
 vi.mock("../terminal/fileIndex", () => ({
   loadFileIndex: async () => {
     seen.lookups++;
@@ -164,8 +164,8 @@ describe("ConversationView", () => {
     expect(awaiting()).toBe(false);
   });
 
-  it("puts a row under a closing question only when it offers answers, though the composer takes the answer either way", async () => {
-    const row = () => container.querySelector('[role="group"][aria-label="Claude asked you a question"]');
+  it("docks a closing question only when it offers answers, though the composer takes the answer either way", async () => {
+    const row = () => container.querySelector('section[aria-label="Claude\'s question"]');
     const endingOn = (text: string) => {
       seen.list = { ...seen.list, items: [...seen.list.items, { id: "q", at: Date.UTC(2026, 11, 1, 12), kind: "text", text }] };
     };
@@ -190,7 +190,10 @@ describe("ConversationView", () => {
       endingOn("Tests pass. Should I push it?");
       draw();
     });
+    expect(row()!.textContent).toContain("Push it?");
     expect([...row()!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Yes", "No", "Something else…"]);
+    // Out of the list that scrolls, so it stays wherever the reader goes.
+    expect(row()!.closest(".overflow-y-auto:not(section)")).toBeNull();
     act(() => probe.unmount());
   });
 
