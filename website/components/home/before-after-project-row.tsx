@@ -31,15 +31,11 @@ export function ReplicaProjectRow({ row }: { row: Row }) {
               : "h-[0.6em] w-[0.6em] shrink-0 rounded-full border border-[#919191] bg-[#1a1a1a]"
           }
         />
-        {/* With its agents listed underneath, the app leaves waiting and working
-            to those rows; only a landed turn tints the project name. The
-            chevron sits tighter to the name than the row's gap, so the narrow
-            replica keeps the whole name. */}
-        <span
-          className={`min-w-0 truncate ${agent ? "-mr-[0.35em]" : ""} ${
-            agent?.state === "done" ? "text-[#60a5fa]" : ""
-          }`}
-        >
+        {/* With its agents listed underneath, the app leaves every state to
+            those rows and the project name stays plain. The chevron sits
+            tighter to the name than the row's gap, so the narrow replica keeps
+            the whole name. */}
+        <span className={`min-w-0 truncate ${agent ? "-mr-[0.35em]" : ""}`}>
           {row.name}
         </span>
         {agent && (
