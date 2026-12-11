@@ -24,6 +24,8 @@ interface PeerContextMenuProps {
   /// brings it back.
   onTurnOn?: () => void;
   onPairAgain?: () => void;
+  /// Set while it may only be asleep and can be woken from here.
+  onWake?: () => void;
   /// Where its connection is set up here, offered while it isn't connected.
   onConnectionSettings: () => void;
   onAddProject: () => void;
@@ -45,6 +47,7 @@ export function PeerContextMenu({
   updateLabel,
   onTurnOn,
   onPairAgain,
+  onWake,
   onConnectionSettings,
   onAddProject,
   onPairPhone,
@@ -63,6 +66,7 @@ export function PeerContextMenu({
     <ContextMenuShell x={x} y={y} minWidth={180} onClose={onClose}>
       {onTurnOn && <ContextMenuItem label={`Turn on ${alias}`} icon={<Power size={13} />} onClick={close(onTurnOn)} />}
       {onPairAgain && <ContextMenuItem label="Pair again…" icon={<Link size={13} />} onClick={close(onPairAgain)} />}
+      {onWake && <ContextMenuItem label={`Wake ${alias}`} icon={<Power size={13} />} onClick={close(onWake)} />}
       {connected && (
         <ContextMenuItem
           label={`Add project on ${alias}`}

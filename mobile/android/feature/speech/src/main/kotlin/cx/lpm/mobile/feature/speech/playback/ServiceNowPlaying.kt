@@ -9,14 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What the media controls show; null while nothing is being read. */
-data class NowPlayingInfo(
-    val title: String,
-    val subtitle: String,
-    val playing: Boolean,
-    val seekable: Boolean = false
-)
-
 /**
  * [NowPlaying] as [SpeechPlaybackService]: started with the first reading, it shows
  * [info] in its media session and notification and stops itself once it's null.
@@ -26,11 +18,16 @@ class ServiceNowPlaying @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) : NowPlaying {
     private val mutableInfo = MutableStateFlow<NowPlayingInfo?>(null)
+
+    /** What the media controls show; null while nothing is being read. */
     val info: StateFlow<NowPlayingInfo?> = mutableInfo.asStateFlow()
 
-    override fun update(title: String, subtitle: String, playing: Boolean, seekable: Boolean) {
+    override var listensAway = false
+        internal set
+
+    override fun update(info: NowPlayingInfo) {
         val starting = mutableInfo.value == null
-        mutableInfo.value = NowPlayingInfo(title, subtitle, playing, seekable)
+        mutableInfo.value = info
         if (!starting) return
         // Reading starts from a tap in the app, so the service may start in the
         // foreground; if the system refuses, reading goes on without the controls.

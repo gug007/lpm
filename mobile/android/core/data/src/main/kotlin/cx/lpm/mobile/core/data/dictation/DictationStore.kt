@@ -49,6 +49,7 @@ class DictationStore(
 
     private var engine: DictationEngine? = null
     private var insert: ((String) -> Unit)? = null
+    private var failed: ((DictationFailure) -> Unit)? = null
 
     // Bumped by every new or abandoned take, so a late answer from an older one is dropped.
     private var take = 0
@@ -60,12 +61,21 @@ class DictationStore(
     private val busy: Boolean
         get() = state.value.phase == DictationPhase.Recording || state.value.isTranscribing
 
-    /** Start a take for [owner], on [session]'s Mac; [insert] receives its words. */
-    fun start(owner: String, session: SessionKey, insert: (String) -> Unit) {
+    /**
+     * Start a take for [owner], on [session]'s Mac; [insert] receives its words, and
+     * [failed] why there are none.
+     */
+    fun start(
+        owner: String,
+        session: SessionKey,
+        failed: ((DictationFailure) -> Unit)? = null,
+        insert: (String) -> Unit
+    ) {
         if (now() < holdOffUntil || busy) return
         take += 1
         val current = take
         this.insert = insert
+        this.failed = failed
         val engine = makeEngine(session)
         this.engine = engine
         val failure = engine.start(
@@ -136,11 +146,13 @@ class DictationStore(
         engine = null
         meter.level = 0f
         mutableState.value = DictationState(DictationPhase.Failed(failure), owner)
+        failed.also { failed = null }?.invoke(failure)
     }
 
     private fun reset() {
         engine = null
         insert = null
+        failed = null
         meter.level = 0f
         mutableState.value = DictationState()
     }

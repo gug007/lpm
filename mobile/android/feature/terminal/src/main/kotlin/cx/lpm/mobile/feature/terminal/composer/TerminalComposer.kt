@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.TerminalViewChoice
+import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 
 private const val MENU_ANIMATION_MS = 120
@@ -148,6 +149,8 @@ internal fun TerminalComposer(
         state.openAgent?.takeIf { state.ask == null }?.let { agent ->
             ComposerAgentBanner(
                 agent = agent,
+                main = providerMeta(state.terminalCli).short,
+                forwards = state.forwardTo != null,
                 onBack = callbacks.onBackToMain,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
             )

@@ -43,4 +43,14 @@ final class ClosingQuestionTests: XCTestCase {
         XCTAssertEqual(ClosingQuestion.of("Should I rename `user_id`?")?.question, "Should I rename user_id?")
         XCTAssertEqual(ClosingQuestion.of("Should I follow [the guide](https://x.dev)?")?.question, "Should I follow the guide?")
     }
+
+    func testNamesAnOfferInFewerWords() {
+        let short = { (question: String) in ClosingQuestion(question: question, options: []).short }
+        XCTAssertEqual(short("Want me to wire it into the sidebar nav?"), "Wire it into the sidebar nav?")
+        XCTAssertEqual(short("So, should I push it now, or wait for review?"), "Push it now, or wait for review?")
+        XCTAssertEqual(short("Would you like me to open a PR?"), "Open a PR?")
+        for question in ["Which port should the server use?", "Do you want it?", "Should I?", "Is this for iOS?"] {
+            XCTAssertEqual(short(question), question)
+        }
+    }
 }

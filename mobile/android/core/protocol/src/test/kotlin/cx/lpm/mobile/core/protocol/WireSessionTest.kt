@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
+import cx.lpm.mobile.core.model.McpFormAction
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -206,6 +207,15 @@ class WireSessionTest {
     }
 
     @Test
+    fun stopAgent() {
+        assertFrame(
+            """{ "t": "stopAgent", "project": "api", "terminalId": "t-1", "prompt": "Fix it",
+                 "reqId": "r-9" }""",
+            Wire.stopAgent("api", "t-1", "Fix it", "r-9")
+        )
+    }
+
+    @Test
     fun aRewindSaysStopOnlyWhenItStopsTheTurnFirst() {
         val head = """"t": "rewindAgent", "project": "api", "terminalId": "t-1", "item": "t-1/4",
             "prompt": "Fix it", "skip": 1"""
@@ -344,5 +354,25 @@ class WireSessionTest {
         assertEquals("", Wire.slugify("✨ — ✨"))
         assertEquals(64, Wire.slugify("a".repeat(80)).length)
         assertEquals("hello-world", Wire.slugify("--Hello__World--"))
+    }
+
+    @Test
+    fun mcpFormActionsCarryWhatEachNeeds() {
+        val read = AgentDialogRead("storefront", "t-1", "t-1", 7, null)
+        fun frame(form: String) =
+            """{ "t": "answerAgent", "project": "storefront", "terminalId": "t-1",
+            "key": "t-1", "ts": 7, "action": "mcpForm", "dialog": "", "mcpForm": $form, "reqId": "r-1" }"""
+        assertFrame(
+            frame("""{ "kind": "more", "by": -1 }"""),
+            Wire.actOnMcpForm(read, McpFormAction.More(-1), "r-1")
+        )
+        assertFrame(
+            frame("""{ "kind": "choose", "to": 2 }"""),
+            Wire.actOnMcpForm(read, McpFormAction.Choose(2), "r-1")
+        )
+        assertFrame(
+            frame("""{ "kind": "accept" }"""),
+            Wire.actOnMcpForm(read, McpFormAction.Accept, "r-1")
+        )
     }
 }

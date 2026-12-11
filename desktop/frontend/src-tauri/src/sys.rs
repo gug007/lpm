@@ -411,6 +411,12 @@ fn nvm_node_bins(home: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Whether the user's shell has said what its PATH is, so a program missing
+/// from it is missing for them too. Windows has the one PATH.
+pub fn login_path_known() -> bool {
+    cfg!(windows) || LOGIN_PATH.get().is_some()
+}
+
 /// PATH in the user's shell-resolution order: the login-shell capture when we
 /// got one, else the process PATH. Split on ':', empties skipped.
 pub fn shell_path_dirs() -> Vec<String> {

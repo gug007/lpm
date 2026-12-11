@@ -8,7 +8,7 @@ import { ContextMenuSubmenu } from "../ui/ContextMenuSubmenu";
 
 const tick = (on: boolean) => <Check size={11} className={on ? "" : "opacity-0"} />;
 
-// "View" on a Claude Code or Codex tab: its terminal, or its conversation, and
+// "View" on a Claude Code, Codex or OpenCode tab: its terminal, or its conversation, and
 // how tight the conversation draws.
 export function TabViewSubmenu({ onClose }: { onClose: () => void }) {
   const view = useAgentTabView();

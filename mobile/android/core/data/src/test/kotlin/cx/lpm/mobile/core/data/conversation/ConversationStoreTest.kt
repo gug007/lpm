@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
+import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.int
@@ -14,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,6 +92,26 @@ class ConversationStoreTest {
         f.receive(frame(true, prompt("a")))
         assertEquals(55, f.list.usage?.left)
         assertEquals(listOf("a"), f.ids)
+    }
+
+    @Test
+    fun `what holds the agent up lasts until a frame doesn't say`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        fun frame(extra: String = "") =
+            """{"t":"conversation","id":"$TERM","project":"api","ok":true,"reset":false,""" +
+                """"items":[]$extra}"""
+        val limit = ""","held":{"kind":"limit","when":"at 4am"}"""
+        f.receive(frame(limit))
+        assertEquals(ConversationHeld.Limit("at 4am"), f.list.held)
+        f.receive("""{"t":"conversation","id":"$TERM","project":"api","ok":false,"error":"No"}""")
+        assertEquals(ConversationHeld.Limit("at 4am"), f.list.held)
+        f.receive(frame())
+        assertNull(f.list.held)
+
+        f.receive(frame(limit))
+        f.store.unwatch(TERM)
+        assertNull("no frame says when it's over", f.list.held)
     }
 
     @Test

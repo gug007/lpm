@@ -37,10 +37,10 @@ export function PeerDisconnectedBanner({
       </div>
       <div>
         <p className="text-sm font-medium text-[var(--text-primary)]">{title}</p>
-        <p className="mt-0.5 text-xs text-[var(--text-muted)]">{detail}</p>
+        <p className="mt-0.5 max-w-sm text-pretty text-xs text-[var(--text-muted)]">{detail}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <PeerRecoveryActions slug={slug} alias={alias} fix={fix} server={server} />
+        <PeerRecoveryActions slug={slug} alias={alias} fix={fix} wake={status?.wake} server={server} />
       </div>
     </div>
   );

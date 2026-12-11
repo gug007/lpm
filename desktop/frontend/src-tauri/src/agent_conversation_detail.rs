@@ -5,6 +5,7 @@ use crate::agent_conversation_answers::answered;
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id, output, script};
+use crate::agent_conversation_opencode_detail as opencode;
 use crate::agent_conversation_plan as plan;
 use crate::agent_conversation_proposal::proposed;
 use crate::agent_conversation_tools::{
@@ -43,6 +44,7 @@ pub(crate) fn read(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<P
     match transcript.provider {
         AgentProvider::Claude => claude(transcript, id),
         AgentProvider::Codex => codex(transcript, id),
+        AgentProvider::OpenCode => opencode::parts(&transcript.path, id),
     }
 }
 
@@ -204,7 +206,7 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
     parts.extend(ending_part(label, style, &text));
 }
 
-fn questions(input: &Value) -> String {
+pub(crate) fn questions(input: &Value) -> String {
     list(input, "questions")
         .map(|question| {
             let options = list(question, "options")
@@ -217,7 +219,7 @@ fn questions(input: &Value) -> String {
         .join("\n\n")
 }
 
-fn todos(input: &Value) -> String {
+pub(crate) fn todos(input: &Value) -> String {
     list(input, "todos")
         .map(|todo| match str_of(todo, "status") {
             "completed" => format!("- ✓ {}", str_of(todo, "content")),
@@ -325,7 +327,7 @@ pub(crate) fn part(label: &str, style: Style, text: &str) -> Option<Part> {
     })
 }
 
-fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
+pub(crate) fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
     let text = text.trim_end();
     let over = text.chars().count().saturating_sub(PART_CHARS);
     let mut part = part(label, style, text)?;
@@ -335,7 +337,7 @@ fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
     Some(part)
 }
 
-fn pretty(value: &Value) -> String {
+pub(crate) fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_default()
 }
 

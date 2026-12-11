@@ -1,7 +1,8 @@
 // OpenCode: lpm's status plugin (plugin.rs) in its global plugins folder, which
 // it loads every script from. OpenCode 1 reports from that script; OpenCode 2
 // runs it in a background service every terminal shares and reports from the
-// terminal plugin it finds in the folder beside it.
+// terminal plugin it finds in the folder beside it, which also reports the
+// session the terminal shows. OpenCode 1 doesn't: lpm can't read its sessions.
 use super::plugin::Plugin;
 use super::Agent;
 use crate::agentkind::AgentKind;
@@ -20,6 +21,7 @@ const SERVER: Plugin = Plugin {
     source: include_str!("opencode_plugin.js"),
     path: &["plugins", "lpm-status.js"],
     remote_dir: REMOTE_DIR,
+    follows_session: false,
 };
 
 const TUI: Plugin = Plugin {
@@ -27,6 +29,7 @@ const TUI: Plugin = Plugin {
     source: include_str!("opencode_tui_plugin.js"),
     path: &["plugins", "lpm-status", "tui.js"],
     remote_dir: REMOTE_DIR,
+    follows_session: true,
 };
 
 const PLUGINS: [Plugin; 2] = [SERVER, TUI];

@@ -12,11 +12,11 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 
 /**
- * Inline markdown — emphasis, strong, strikethrough, code spans, links and backslash
- * escapes — as iOS's inline-only `AttributedString(markdown:)` reads it. Whitespace is
- * kept as written. [code] paints code spans, which carry no font of their own; [link]
- * styles links. [named] makes a code or strong span a link, for the spans whose text
- * it has one for, and has the first say on where a link goes.
+ * Inline markdown — emphasis, strong, strikethrough, code spans, links, addresses written
+ * out and backslash escapes — as iOS's inline-only `AttributedString(markdown:)` reads it.
+ * Whitespace is kept as written. [code] paints code spans, which carry no font of their
+ * own; [link] styles links. [named] makes a code or strong span a link, for the spans
+ * whose text it has one for, and has the first say on where a link goes.
  */
 fun markdownInline(
     text: String,
@@ -36,11 +36,26 @@ private class InlineParser(
     private val link: SpanStyle,
     private val named: ((String) -> LinkAnnotation?)?
 ) {
+    private var linked = false
+
     fun parse(s: String) {
+        val bare = if (linked) emptyMap() else bareLinks(s)
         var i = 0
         while (i < s.length) {
             val c = s[i]
+            val address = bare[i]
+            val angled = if (c == '<') bare[i + 1]?.takeIf { s.getOrNull(it.end) == '>' } else null
             i = when {
+                address != null -> {
+                    linkTo(address.url) { out.append(s, i, address.end) }
+                    address.end
+                }
+
+                angled != null -> {
+                    linkTo(angled.url) { out.append(s, i + 1, angled.end) }
+                    angled.end + 1
+                }
+
                 c == '\\' && i + 1 < s.length && s[i + 1] in ESCAPABLE -> {
                     out.append(s[i + 1])
                     i + 2
@@ -98,12 +113,25 @@ private class InlineParser(
         }
         val inner = s.substring(from, close)
         val target = if (style == STRONG) named?.invoke(markdownInlineText(inner)) else null
-        val linked = target?.let(out::pushLink)
-        val index = out.pushStyle(style)
-        parse(inner)
-        out.pop(index)
-        linked?.let(out::pop)
+        val styled = {
+            val index = out.pushStyle(style)
+            parse(inner)
+            out.pop(index)
+        }
+        if (target == null) styled() else link(target, styled)
         return close + width
+    }
+
+    private fun linkTo(url: String, words: () -> Unit) =
+        link(named?.invoke(url) ?: LinkAnnotation.Url(url, TextLinkStyles(link)), words)
+
+    private fun link(target: LinkAnnotation, words: () -> Unit) {
+        val outer = linked
+        linked = true
+        val index = out.pushLink(target)
+        words()
+        out.pop(index)
+        linked = outer
     }
 
     /**
@@ -122,11 +150,7 @@ private class InlineParser(
             return start + 1
         }
         val url = s.substring(textEnd + 2, urlEnd).trim()
-        val index = out.pushLink(
-            named?.invoke(url) ?: LinkAnnotation.Url(url, TextLinkStyles(link))
-        )
-        parse(s.substring(start + 1, textEnd))
-        out.pop(index)
+        linkTo(url) { parse(s.substring(start + 1, textEnd)) }
         return urlEnd + 1
     }
 

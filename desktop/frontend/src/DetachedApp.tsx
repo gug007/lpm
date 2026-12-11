@@ -27,6 +27,7 @@ import { useProjectWatcher } from "./hooks/useProjectWatcher";
 import { useKeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { useIsFullscreen } from "./hooks/useIsFullscreen";
 import { useAppStore } from "./store/app";
+import { useStartCheck } from "./store/startCheck";
 import { useTerminalTitles } from "./store/terminalTitles";
 import { useReportTerminalInUse } from "./hooks/useReportTerminalInUse";
 import { useFileViewerStore } from "./store/fileViewer";
@@ -91,6 +92,8 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
     () => onFocusDetachedTerminal(projectName, (id) => focusProjectTerminal(projectName, id)),
     [projectName, focusProjectTerminal],
   );
+
+  useEffect(() => useStartCheck.setState({ windowProject: projectName }), [projectName]);
 
   const project = projects.find((p) => p.name === projectName);
   useProjectWatcher(project?.root);

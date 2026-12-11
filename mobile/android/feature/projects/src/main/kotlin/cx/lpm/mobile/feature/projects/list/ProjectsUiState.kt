@@ -48,6 +48,8 @@ data class ProjectsUiState(
     val issue: ConnectionIssue? = null,
     /** When the saved list on screen was last live, once a reconnect drags on. */
     val listAge: Instant? = null,
+    /** What the Mac is, bare ("Mac", "PC"). */
+    val macNoun: String = "Mac",
     /**
      * The Mac is up but refuses this phone ([RepairFooter.mac] names it): there's
      * nothing to wait for until it's paired again.

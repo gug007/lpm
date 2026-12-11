@@ -7,7 +7,6 @@ import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq, type FaqItem } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
-import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
 import { STATUS_AGENT_CHOICES } from "@/lib/app-facts";
@@ -24,7 +23,6 @@ import { CMUX_FACTS, checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import FanOut from "./_components/fan-out";
@@ -154,7 +152,6 @@ const structuredData = [
     { name: "Compare", path: VS_BASE_PATH },
     { name: "cmux", path: PATH },
   ]),
-  screenRecordingJsonLd("agent-duplicate-fanout"),
 ];
 
 export default function LpmVsCmuxPage() {
@@ -216,13 +213,7 @@ lpm status --json`}
 
       <FanOut />
 
-      <SectionVideo
-        eyebrow="See it"
-        title="One prompt, three project copies"
-        description="Duplicate fans the project out and starts an agent in each copy, all from one prompt."
-        clip="agent-duplicate-fanout"
-        label="Three project copies in lpm, each running its own Claude Code agent on the same prompt."
-      />
+      <DemoSection {...CMUX_DEMO} />
 
       <Matrix />
 
@@ -256,8 +247,6 @@ lpm status --json`}
           ],
         }}
       />
-
-      <DemoSection {...CMUX_DEMO} />
 
       <Faq title="Questions about cmux and lpm" items={FAQ_ITEMS} />
 

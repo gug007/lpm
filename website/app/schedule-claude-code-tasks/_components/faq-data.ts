@@ -17,7 +17,7 @@ export const FAQS = [
   {
     question: "Will a scheduled agent change the folder I'm working in?",
     answer:
-      "Only if you let it. Set Works on to the project itself, a fresh copy of it, or a new Git worktree. A fresh copy is a full copy of the project folder, including files like .env and installed dependencies; a worktree is a linked Git checkout without them. Each copy shows up as its own project, so you can open it, review the changes and remove it, and the next run waits until you have.",
+      "Only if you let it. Set Works on to the project itself, a fresh copy of it, or a new Git worktree. A fresh copy is a full copy of the project folder, including files like .env and installed dependencies; a worktree is a linked Git checkout that brings your .env files but not the dependencies or your uncommitted work. Each copy shows up as its own project, so you can open it, review the changes and remove it, and the next run waits until you have.",
   },
   {
     question: "What's the difference between Full access and Read only?",

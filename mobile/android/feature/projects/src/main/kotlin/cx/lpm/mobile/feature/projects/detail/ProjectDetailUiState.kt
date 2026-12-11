@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.model.endedServices
 import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.model.liveServiceNames
 import cx.lpm.mobile.core.model.projectAgentRows
+import cx.lpm.mobile.core.model.restartingServices
 import java.time.Instant
 
 /** One terminal tab and what the agent in it reports (null for a plain shell). */
@@ -46,6 +47,9 @@ sealed interface DetailSubtitle {
 
     /** Started services that crashed, named with how ("web exited with code 1"). */
     data class Crashed(val services: List<Service>) : DetailSubtitle
+
+    /** Crashed services the Mac is starting again ("Starting again: web"). */
+    data class Restarting(val services: List<Service>) : DetailSubtitle
 
     data class Link(val line: LinkStatusLine) : DetailSubtitle
 }
@@ -182,6 +186,7 @@ fun ProjectsState.detail(
     val running = project.liveServiceNames
     val ended = project.endedServices
     val crashed = project.crashedServices
+    val restarting = project.restartingServices
     val toggles = pendingServiceToggle[name].orEmpty()
     val mark = project.workStatus?.displayEmoji.orEmpty()
     return ProjectDetailUiState(
@@ -198,6 +203,7 @@ fun ProjectsState.detail(
             !inputs.live && inputs.statusLine != null -> DetailSubtitle.Link(inputs.statusLine)
             project.configError != null -> DetailSubtitle.InvalidConfiguration
             crashed.isNotEmpty() -> DetailSubtitle.Crashed(crashed)
+            restarting.isNotEmpty() -> DetailSubtitle.Restarting(restarting)
             project.isUp -> DetailSubtitle.Running
             else -> DetailSubtitle.Stopped
         },

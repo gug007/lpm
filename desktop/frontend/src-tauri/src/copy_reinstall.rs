@@ -58,6 +58,12 @@ pub(crate) fn remember(name: &str, dirs: &[PathBuf]) -> Result<(), String> {
     save(&pending)
 }
 
+/// Whether `name`'s next Start installs its dependencies by itself.
+pub(crate) fn is_pending(name: &str) -> bool {
+    let _guard = LOCK.lock().unwrap();
+    load().contains_key(name)
+}
+
 /// The folders to install in, shallowest first. Once the root has installed, a
 /// folder without a lockfile of its own is a workspace member the root's
 /// install already covered, so it's skipped rather than installed on its own.

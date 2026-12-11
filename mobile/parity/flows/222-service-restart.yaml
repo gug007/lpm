@@ -1,0 +1,96 @@
+# A service set to start again when it crashes: the switch in its editor, then Demo
+# Mode's worker dying on its first job and its row saying it is starting again, with
+# Stop Trying in its logs leaving it crashed.
+appId: cx.lpm.mobile
+name: 222-service-restart
+tags: [demo, projects, services, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+# On iOS 27.2 the menu ends above Configure…, and a tap on a row below its edge closes it.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Review Changes.*"
+          timeout: 5000
+      - runFlow: subflows/scroll-project-menu.yaml
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - swipe:
+                start: 64%, 60%
+                end: 64%, 25%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- tapOn: "worker"
+- extendedWaitUntil:
+    visible: "Edit Service"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Tries up to 5 times while lpm is open.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+# Both flip it at the switch, not its title; Android names the switch after the title.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          containsChild: "Start again if it crashes"
+          point: "92%,50%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Start again if it crashes"
+          index: 0
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-switch-on
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Edit Service"
+    timeout: 8000
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Tap a service for its logs."
+- tapOn: "worker"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 5000
+- tapOn: "Start"
+- extendedWaitUntil:
+    visible: "Starting again, try [1-5] of 5"
+    timeout: 12000
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Starting again, try [2-5] of 5"
+    timeout: 20000
+- takeScreenshot: 2-starting-again
+- tapOn: "Starting again, try [2-5] of 5"
+- extendedWaitUntil:
+    visible: "Stop Trying"
+    timeout: 20000
+- takeScreenshot: 3-logs
+# It may start again just as it's tapped; the next wait is longer.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Stop Trying"
+      - extendedWaitUntil:
+          visible: "Exited with code 1"
+          timeout: 3000
+- assertVisible: "Restart"
+- takeScreenshot: 4-left-down

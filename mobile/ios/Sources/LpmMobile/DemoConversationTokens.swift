@@ -15,6 +15,7 @@ extension DemoServer {
         switch demoTerminal(id)?.cli {
         case "claude": return ["model": "claude-fable-5-2", "effort": "high"]
         case "codex": return ["model": "gpt-6.1-sol", "effort": "high"]
+        case "opencode": return ["model": "claude-fable-5-2", "effort": "high"]
         default: return nil
         }
     }

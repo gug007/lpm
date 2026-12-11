@@ -76,6 +76,9 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var diagrams: DiagramDrawer
 
+    @Inject
+    lateinit var widgetAnswers: WidgetAnswerOpener
+
     private val viewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -185,6 +188,7 @@ class MainActivity : FragmentActivity() {
             openPairingLink(intent)
         } else {
             openNotification(intent)
+            widgetAnswers.open(intent)
         }
     }
 

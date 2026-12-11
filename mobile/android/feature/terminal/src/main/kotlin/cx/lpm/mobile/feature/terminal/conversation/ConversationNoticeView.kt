@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationLimit
 import cx.lpm.mobile.core.model.ConversationNoticeKind
@@ -50,7 +51,7 @@ internal const val CARRY_ON = "continue"
 
 /**
  * What happened to the conversation itself. A failed request is a card that says the
- * turn stopped; a stop is a quiet line; after a compaction the agent no longer sees
+ * turn stopped, or that it goes on once the plan's limit resets ([resumed]: it did); a stop is a quiet line; after a compaction the agent no longer sees
  * what's above, which a band says. Under the last entry ([next]), with the agent idle,
  * each offers the next step. [after]: how long the stopped turn ran, in seconds.
  * [meter]: the context meter, on the newest compacted notice. [recap]: where a stopped
@@ -64,7 +65,8 @@ internal fun ConversationNoticeView(
     actions: ConversationActions,
     modifier: Modifier = Modifier,
     meter: ConversationMeterState? = null,
-    recap: ConversationStopRecap? = null
+    recap: ConversationStopRecap? = null,
+    resumed: Boolean = false
 ) {
     var notSent by remember { mutableStateOf(false) }
     val carryOn = { if (!actions.onSend(CARRY_ON)) notSent = true }
@@ -74,17 +76,38 @@ internal fun ConversationNoticeView(
         ConversationNoticeKind.Error -> {
             val limited = next && ConversationLimit.reads(notice.text)
             if (limited) LaunchedEffect(Unit) { actions.onLimitCard() }
+            val waits = if (limited) actions.heldUp() as? ConversationHeld.Limit else null
             val move = if (limited) actions.limitMove() else null
-            Failed(
-                notice.text,
-                next,
-                carryOn,
-                actions.onShowTerminal,
-                modifier,
-                limitActions = move?.let {
-                    { ConversationLimitActions(it, actions, carryOn, Modifier.padding(top = 4.dp)) }
-                }
-            )
+            if (resumed || waits != null) {
+                ConversationLimitWait(
+                    notice.text,
+                    at = waits?.at.takeUnless { resumed },
+                    move,
+                    actions,
+                    modifier
+                )
+            } else {
+                Failed(
+                    notice.text,
+                    next,
+                    carryOn,
+                    actions.onShowTerminal,
+                    modifier,
+                    limitActions = move?.let {
+                        {
+                            ConversationLimitActions(
+                                it,
+                                actions,
+                                ConversationLimitInstead(
+                                    stringResource(R.string.conversation_try_again),
+                                    carryOn
+                                ),
+                                Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
+                )
+            }
         }
 
         ConversationNoticeKind.Interrupted -> {

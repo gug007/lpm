@@ -10,7 +10,7 @@ struct McpForm: Equatable {
     /// Fields scrolled out of sight above and below the ones shown.
     let above: Int
     let below: Int
-    /// The link the server asks to open, as its rows show it, in place of fields.
+    /// The link the server asks to open, in place of fields.
     let url: [String]?
 
     var current: McpFormField? { fields.first(where: \.current) }
@@ -29,6 +29,9 @@ struct McpFormField: Equatable {
     /// An open list's choices, any number of them picked when `many`.
     let choices: [McpFormChoice]?
     let many: Bool
+    /// Choices scrolled out of sight above and below the ones shown.
+    var choicesAbove = 0
+    var choicesBelow = 0
     let description: String?
     let error: String?
 }
@@ -39,14 +42,15 @@ struct McpFormChoice: Equatable {
 }
 
 /// What the form's controls do, as its keys would: go to a field, write a text
-/// field's words, open or close a list, pick in it, say yes or no, clear, send,
-/// or turn it down.
+/// field's words, open or close a list, turn it by a page, pick in it, say yes or
+/// no, clear, send, or turn it down.
 enum McpFormAction: Equatable {
     case field(Int)
     case text(String)
     case open
     case close
     case choose(Int)
+    case more(Int)
     case toggle(Bool)
     case unset
     case accept
@@ -59,6 +63,7 @@ enum McpFormAction: Equatable {
         case .open: ["kind": "open"]
         case .close: ["kind": "close"]
         case .choose(let to): ["kind": "choose", "to": to]
+        case .more(let by): ["kind": "more", "by": by]
         case .toggle(let yes): ["kind": "toggle", "to": yes ? "Yes" : "No"]
         case .unset: ["kind": "unset"]
         case .accept: ["kind": "accept"]
@@ -99,6 +104,7 @@ extension McpFormField {
                       McpFormChoice(label: $0["label"] as? String ?? "", picked: $0["picked"] as? Bool ?? false)
                   },
                   many: o["many"] as? Bool ?? false,
+                  choicesAbove: o["choicesAbove"] as? Int ?? 0, choicesBelow: o["choicesBelow"] as? Int ?? 0,
                   description: o["description"] as? String, error: o["error"] as? String)
     }
 }

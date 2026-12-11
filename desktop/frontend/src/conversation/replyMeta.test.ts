@@ -22,6 +22,13 @@ describe("metaParts", () => {
     expect(parts).toHaveLength(5);
   });
 
+  it("names any maker's model OpenCode runs, with no cost", () => {
+    const texts = (model: string) =>
+      metaParts("opencode", { turn: { model, effort: "high", tokens } }).map((p) => p.text);
+    expect(texts("claude-fable-5-2")).toEqual(["Fable 5.2", "High", "18k tokens"]);
+    expect(texts("big-pickle")).toEqual(["big-pickle", "High", "18k tokens"]);
+  });
+
   it("says only what it knows", () => {
     expect(metaParts("codex", {}).length).toBe(0);
     expect(metaParts("codex", { turn: { model: "gpt-6-astra" } }).map((p) => p.text)).toHaveLength(1);

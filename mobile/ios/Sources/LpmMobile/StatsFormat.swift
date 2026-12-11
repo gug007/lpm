@@ -42,10 +42,17 @@ struct ProviderMeta {
     let color: Color
 }
 
+private let labelledAgents = ["Claude Code": "claude", "Codex": "codex", "Gemini CLI": "gemini",
+                              "Cursor": "cursor", "OpenCode": "opencode"]
+
+/// An agent's id from the label its rows go by (`ProjectAgentRow.provider`); an id stays
+/// as it is.
+func agentId(_ named: String) -> String { labelledAgents[named] ?? named }
+
 /// Display metadata for a provider key; unknown keys fall back to the raw key
 /// and a muted color (matches `providerMeta` in statsDerive.ts).
 func providerMeta(_ key: String) -> ProviderMeta {
-    switch key {
+    switch agentId(key) {
     case "claude": return ProviderMeta(label: "Claude Code", short: "Claude", color: Color(hex: "#D97757"))
     case "codex": return ProviderMeta(label: "Codex", short: "Codex", color: Color(hex: "#10A37F"))
     case "gemini": return ProviderMeta(label: "Gemini CLI", short: "Gemini", color: Color(hex: "#4796E3"))

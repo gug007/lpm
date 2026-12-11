@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 private val BarHeight = 44.dp
@@ -71,7 +75,7 @@ fun LpmTopBar(
                     leading?.invoke(this)
                 }
             },
-            title,
+            { BarSizedText(title) },
             {
                 BarItems {
                     trailing?.invoke(this)
@@ -110,6 +114,18 @@ fun LpmTopBar(
             end.placeRelative(width - end.width, (height - end.height) / 2)
         }
     }
+}
+
+/** Two lines of a title still fit [BarHeight] at this font scale; past it the second is cut off. */
+private const val MAX_TITLE_FONT_SCALE = 1.2f
+
+@Composable
+private fun BarSizedText(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val sized = remember(density) {
+        Density(density.density, density.fontScale.coerceAtMost(MAX_TITLE_FONT_SCALE))
+    }
+    CompositionLocalProvider(LocalDensity provides sized, content = content)
 }
 
 @Composable

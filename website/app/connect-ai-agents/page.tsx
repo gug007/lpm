@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
@@ -12,12 +13,12 @@ import {
 import {
   breadcrumbJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import Commands from "./_components/commands";
 import Cta from "./_components/cta";
-import Demos from "./_components/demos";
+import { AGENT_CLI_DEMO } from "./_components/demo-tour";
+import Examples from "./_components/examples";
 import Faq from "./_components/faq";
 import Features from "./_components/features";
 import Hero from "./_components/hero";
@@ -84,9 +85,6 @@ const structuredData = [
       path: CONNECT_AGENTS_PATH,
     },
   ]),
-  screenRecordingJsonLd("agent-run-command"),
-  screenRecordingJsonLd("agent-parallel-tabs"),
-  screenRecordingJsonLd("agent-duplicate-fanout"),
 ];
 
 export default function ConnectAiAgentsPage() {
@@ -100,7 +98,8 @@ export default function ConnectAiAgentsPage() {
       <Install />
       <Features />
       <Commands />
-      <Demos />
+      <DemoSection {...AGENT_CLI_DEMO} />
+      <Examples />
       <Workflows />
       <Parallel />
       <Memory />

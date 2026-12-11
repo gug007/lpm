@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.designsystem.component
 
+import cx.lpm.mobile.core.model.MarkdownFence
+
 /**
  * One block of the markdown subset lpm documents use. Shared by [MarkdownText] and by
  * the read-aloud text, so a block has one identity whether it's drawn or spoken.
@@ -64,6 +66,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             val quote = mutableListOf<String>()
             var fenced: MutableList<String>? = null
             var fenceOpening = ""
+            var fenceMarks = ""
             var table: MarkdownTable? = null
             val tableLines = mutableListOf<String>()
 
@@ -123,22 +126,26 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                     continue
                 }
                 if (open == null) flushQuote()
-                val opened = if (open == null && trimmed.isNotEmpty()) {
+                val marks = if (open == null) MarkdownFence.marks(trimmed) else null
+                val opened = if (open == null && marks == null && trimmed.isNotEmpty()) {
                     paragraph.lastOrNull()?.let { MarkdownTable.opening(it, trimmed) }
                 } else {
                     null
                 }
                 when {
-                    trimmed.startsWith("```") || trimmed.startsWith("~~~") -> if (open != null) {
+                    open != null -> if (MarkdownFence.closes(trimmed, fenceMarks)) {
                         emit(code(fenceOpening), open.joinToString("\n"))
                         fenced = null
                     } else {
+                        open += line
+                    }
+
+                    marks != null -> {
                         flushParagraph()
                         fenced = mutableListOf()
                         fenceOpening = trimmed
+                        fenceMarks = marks
                     }
-
-                    open != null -> open += line
 
                     trimmed.isEmpty() -> flushParagraph()
 

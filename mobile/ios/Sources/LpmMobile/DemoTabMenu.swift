@@ -34,7 +34,7 @@ extension DemoServer {
                   let agent = o["agent"] as? String else { return }
             self.push(["t": "continueInAgent", "ok": true])
             guard let source = self.world.terminals[project]?.first(where: { $0.id == id }),
-                  source.cli == "claude" || source.cli == "codex", agent != source.cli,
+                  Self.conversational.contains(source.cli), agent != source.cli,
                   let tab = self.demoAgentTerminal(["agent": agent, "prompt": self.handoffPrompt(project, from: source.cli, to: agent)],
                                                    id: self.nextTerminalId(project).id, project: project)
             else { return }

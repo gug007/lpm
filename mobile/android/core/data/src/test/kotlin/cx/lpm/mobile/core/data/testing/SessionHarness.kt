@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
@@ -46,6 +47,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.startcheck.StartCheckStore
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.OpenTabStore
@@ -131,6 +133,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::UsageStore),
             SessionStore.Factory(::StatsStore),
             SessionStore.Factory(::WeeklyRecapStore),
+            SessionStore.Factory(::StartCheckStore),
             SessionStore.Factory(::ClaudeAccountsStore),
             SessionStore.Factory(::ActionsStore),
             SessionStore.Factory(::ActionPopupStore),
@@ -140,6 +143,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ConversationStore),
             SessionStore.Factory(::ChatCommandsStore),
             SessionStore.Factory(::UndoTurnStore),
+            SessionStore.Factory(::StopAgentStore),
             SessionStore.Factory(::McpServersStore),
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },

@@ -41,8 +41,11 @@ class AgentRepliesStore(private val session: MacSession) : SessionStore {
         }.stateIn(session.scope, SharingStarted.WhileSubscribed(5_000), emptyList())
     }
 
-    /** The reply of [project]'s [terminal] tab, from that project's agents alone. */
-    fun reply(project: String, terminal: String): Flow<AgentReply?> = combine(
+    /**
+     * The agent of [project]'s [terminal] tab as it is now, done or not, from that project's
+     * agents alone.
+     */
+    fun current(project: String, terminal: String): Flow<AgentReply?> = combine(
         store.state.distinctUntilChangedBy {
             it.project(project) to it.archivingAgentKeys(project)
         },
@@ -50,7 +53,7 @@ class AgentRepliesStore(private val session: MacSession) : SessionStore {
         answers.map { it[terminal] }.distinctUntilChanged()
     ) { state, titles, answer ->
         state.project(project)
-            ?.let { state.repliesOf(it, titles, answer?.let { mapOf(terminal to it) }.orEmpty()) }
+            ?.let { state.agentsOf(it, titles, answer?.let { mapOf(terminal to it) }.orEmpty()) }
             ?.firstOrNull { it.terminal == terminal }
     }.distinctUntilChanged()
 
@@ -63,9 +66,15 @@ class AgentRepliesStore(private val session: MacSession) : SessionStore {
         project: Project,
         titles: Map<String, String>,
         answers: Map<String, LastAnswer>
+    ): List<AgentReply> = agentsOf(project, titles, answers).filter { it.row.state.isFinished }
+
+    private fun ProjectsState.agentsOf(
+        project: Project,
+        titles: Map<String, String>,
+        answers: Map<String, LastAnswer>
     ): List<AgentReply> =
         listedAgentRows(project, session.env.clock.millis(), titles, store.canArchiveAgents)
-            .filter { it.terminalId != null && it.state.isFinished }
+            .filter { it.terminalId != null }
             .map { row ->
                 // An answer from before the turn began is an older turn's.
                 val answer = answers[row.terminalId]?.takeIf { it.at >= (row.since ?: 0) }

@@ -5,11 +5,16 @@ import cx.lpm.mobile.core.data.push.PushClear
 import cx.lpm.mobile.core.data.push.StatusIdentity
 import cx.lpm.mobile.core.data.push.serverIdsMatch
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentWidgetAnswer
+import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.model.AgentWidgetMac
 import cx.lpm.mobile.core.model.AgentWidgetRow
 import cx.lpm.mobile.core.model.agentProviderLabel
+import cx.lpm.mobile.core.model.keepingAsks
 import cx.lpm.mobile.core.model.numberLong
+import cx.lpm.mobile.core.model.settled
 import cx.lpm.mobile.core.model.string
+import cx.lpm.mobile.core.model.withdrawing
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -62,11 +67,12 @@ class AgentWidgetStore internal constructor(
     fun confirm(mac: AgentWidgetMac) = save(mac, confirming = true)
 
     private fun save(mac: AgentWidgetMac, confirming: Boolean) = update { macs ->
-        val seen = mac.copy(seenAt = now())
         val index = macs.indexOfFirst { it.id == mac.id }
+        val kept = if (index < 0) mac else mac.keepingAsks(macs[index])
+        val seen = kept.copy(seenAt = now())
         when {
             index < 0 -> macs + seen
-            !confirming && macs[index].rows == mac.rows && macs[index].name == mac.name -> null
+            !confirming && macs[index].rows == seen.rows && macs[index].name == mac.name -> null
             else -> macs.toMutableList().also { it[index] = seen }
         }
     }
@@ -86,13 +92,18 @@ class AgentWidgetStore internal constructor(
     fun apply(clear: PushClear) = update { macs ->
         val next = macs.map { mac ->
             val rows = if (serverIdsMatch(mac.id, clear.serverId)) {
-                mac.rows.filterNot { StatusIdentity(it.project, it.key) in clear.entries }
+                mac.rows.withdrawing { StatusIdentity(it.project, it.key) in clear.entries }
             } else {
                 mac.rows
             }
-            if (rows.size == mac.rows.size) mac else mac.copy(rows = rows, seenAt = now())
+            if (rows == mac.rows) mac else mac.copy(rows = rows, seenAt = now())
         }
         next.takeIf { it != macs }
+    }
+
+    /** How an answer pressed on the widget went, shown on its row. */
+    fun answered(answer: AgentWidgetAnswer, outcome: AgentWidgetAnswer.Outcome) = update { macs ->
+        macs.settled(answer, outcome, now()).takeIf { it != macs }
     }
 
     @Synchronized
@@ -134,7 +145,8 @@ private data class AgentPush(
     val terminalId: String?,
     val tab: String,
     val state: AgentState,
-    val stamp: Long?
+    val stamp: Long?,
+    val ask: AgentWidgetAsk?
 ) {
     companion object {
         fun parse(o: JsonObject): AgentPush? {
@@ -148,7 +160,8 @@ private data class AgentPush(
                 terminalId = o.string("terminalId")?.takeIf { it.isNotEmpty() },
                 tab = o.string("terminal").orEmpty(),
                 state = state,
-                stamp = o.numberLong("ts")
+                stamp = o.numberLong("ts"),
+                ask = widgetAsk(o)
             )
         }
     }
@@ -178,7 +191,9 @@ private fun List<AgentWidgetMac>.with(news: AgentPush, now: Long): List<AgentWid
         } else {
             news.stamp
         },
-        until = if (done) news.stamp else null
+        until = if (done) news.stamp else null,
+        ask = news.ask,
+        answered = false
     )
     val rows = if (previous ==
         null

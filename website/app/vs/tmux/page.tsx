@@ -6,7 +6,6 @@ import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq, type FaqItem } from "@/components/vs/faq";
-import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
 import {
@@ -21,7 +20,6 @@ import { checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import Alternatives from "./_components/alternatives";
@@ -186,7 +184,6 @@ const structuredData = [
     { name: "Compare", path: VS_BASE_PATH },
     { name: "tmux", path: PATH },
   ]),
-  screenRecordingJsonLd("add-project"),
 ];
 
 export default function VsTmuxPage() {
@@ -283,13 +280,7 @@ export default function VsTmuxPage() {
 
       <Commands />
 
-      <SectionVideo
-        eyebrow="See it"
-        title="A project, defined once"
-        description="Adding a project and shaping its service list in the built-in editor — the whole of what replaces your tmuxinator file."
-        clip="add-project"
-        label="Adding a project in lpm and editing its services in the built-in editor."
-      />
+      <DemoSection {...TMUX_DEMO} />
 
       <WhenToPick
         title="Which one should you actually use?"
@@ -319,8 +310,6 @@ export default function VsTmuxPage() {
           ],
         }}
       />
-
-      <DemoSection {...TMUX_DEMO} />
 
       <Faq title="lpm vs tmux, answered honestly" items={FAQ_ITEMS} />
 

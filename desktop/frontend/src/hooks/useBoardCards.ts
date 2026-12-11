@@ -10,12 +10,16 @@ import { useAgentsByProject } from "./useAgentsByProject";
 interface BoardCards {
   cards: BoardCard[];
   idle: ProjectInfo[];
+  /** Nothing is at work in the family, so the cards are the other projects'. */
+  elsewhere: boolean;
   /** The original whose duplicates the board can be scoped to: that of the
    *  project the board was opened from. Null if none was selected then. */
   family: ProjectInfo | null;
   /** The scope the board covers: all projects while there's no family. */
   scope: BoardScope;
 }
+
+const NO_PROJECTS: ProjectInfo[] = [];
 
 /** The board's cards, in its scope and order, read from the same agent rows the
  *  sidebar lists. */
@@ -37,8 +41,20 @@ export function useBoardCards(): BoardCards {
   const scope = family ? chosen : "all";
   const inScope = useMemo(() => boardProjects(listed, family?.name ?? null, scope), [listed, family, scope]);
   const agentsByProject = useAgentsByProject(inScope);
+  const { cards, idle } = useMemo(
+    () => boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort),
+    [inScope, agentsByProject, sort],
+  );
+  const others = useMemo(() => {
+    if (cards.length > 0 || scope === "all") return NO_PROJECTS;
+    const own = new Set(inScope.map((p) => p.name));
+    return listed.filter((p) => !own.has(p.name));
+  }, [cards, scope, inScope, listed]);
+  const agentsOfOthers = useAgentsByProject(others);
   return useMemo(() => {
-    const { cards, idle } = boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort);
-    return { cards, idle, family, scope };
-  }, [inScope, agentsByProject, sort, family, scope]);
+    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort).cards;
+    return elsewhere.length > 0
+      ? { cards: elsewhere, idle, elsewhere: true, family, scope }
+      : { cards, idle, elsewhere: false, family, scope };
+  }, [cards, idle, others, agentsOfOthers, sort, family, scope]);
 }

@@ -258,6 +258,19 @@ sealed interface WireSession {
     }
 
     /**
+     * Stop an agent from its chat; a Claude stopped before it answers [prompt] hands it
+     * back, and the reply's `back` says it did. Only for a Mac whose `features` has
+     * "stopAgent".
+     */
+    fun stopAgent(project: String, terminalId: String, prompt: String, reqId: String): String =
+        frame("stopAgent") {
+            put("project", project)
+            put("terminalId", terminalId)
+            put("prompt", prompt)
+            put("reqId", reqId)
+        }
+
+    /**
      * Pick one of a dialog's options, naming the report and the dialog it was picked
      * from, so the Mac types it only while both still stand.
      */
@@ -316,6 +329,7 @@ sealed interface WireSession {
                     is McpFormAction.Field -> put("to", action.to)
                     is McpFormAction.Text -> put("text", action.text)
                     is McpFormAction.Choose -> put("to", action.to)
+                    is McpFormAction.More -> put("by", action.by)
                     is McpFormAction.Toggle -> put("to", if (action.yes) "Yes" else "No")
                     else -> Unit
                 }

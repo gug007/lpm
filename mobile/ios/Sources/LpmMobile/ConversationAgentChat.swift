@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The own chat of an agent Claude sent off, over the tab's: what Claude asked it,
+/// The own chat of an agent the tab's one sent off, over the tab's: what it was asked,
 /// each step it took and what it found, under a bar back to main (desktop
 /// AgentConversationView.tsx).
 struct ConversationAgentChat: View {
@@ -8,6 +8,8 @@ struct ConversationAgentChat: View {
     /// The tab's, naming the agent.
     let source: AnswerSource
     let agent: TrayAgent
+    /// The tab's own agent, which sent it off.
+    let main: String
     let surface: Color
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
@@ -129,6 +131,6 @@ struct ConversationAgentChat: View {
     private var backLine: String {
         let time = agent.tool.agentTime(since: agent.at, running: false).map { "Back after \($0)" } ?? "Back"
         let steps = agent.tool.agent?.steps.map { conversationCount($0, "step", "steps") }
-        return [time, steps, "its report went to Claude"].compactMap { $0 }.joined(separator: " · ")
+        return [time, steps, "its report went to \(main)"].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,18 +37,23 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.feature.terminal.R
 
+/** What can be done on the same account. */
+@Immutable
+internal class ConversationLimitInstead(val label: String, val run: () -> Unit)
+
 /**
  * A failed request's next steps when it stopped at a usage limit and the tab can move,
  * as the desktop's error card offers them (iOS `ConversationLimitActions`): Continue on
- * the account with the most room ([onTryAgain] when none has any), the Mac's other
- * accounts, and Show Terminal.
+ * the account with the most room ([instead] when none has any, or [always] beside it), the
+ * Mac's other accounts, and Show Terminal.
  */
 @Composable
 internal fun ConversationLimitActions(
     move: ConversationLimitMove,
     actions: ConversationActions,
-    onTryAgain: () -> Unit,
-    modifier: Modifier = Modifier
+    instead: ConversationLimitInstead,
+    modifier: Modifier = Modifier,
+    always: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val secondary = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
@@ -67,11 +73,9 @@ internal fun ConversationLimitActions(
                     }
                 }
             )
-        } else {
-            CapsuleButton(
-                text = stringResource(R.string.conversation_try_again),
-                onClick = onTryAgain
-            )
+        }
+        if (offer == null || always) {
+            CapsuleButton(text = instead.label, onClick = instead.run)
         }
         actions.accountChoices?.let { choices ->
             OtherAccount { choices(move.term) }

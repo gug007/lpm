@@ -148,20 +148,26 @@ fn crashed(pane: &PaneInfo) -> bool {
 }
 
 /// Services whose command ended in failure since the last look. The first
-/// look only takes stock, so a crash from before lpm was watching says nothing.
+/// look only takes stock, so a crash from before lpm was watching says nothing,
+/// and one of a service lpm starts again counts only once it stays down.
 pub(super) fn scan_services(app: &AppHandle) {
     if !is_wanted(EventKind::ServiceCrashed) {
         *seen_crashes().lock().unwrap() = None;
         return;
     }
-    let crashes: Vec<PaneInfo> = crate::sessions::all_panes()
+    let mut crashes: Vec<PaneInfo> = crate::sessions::all_panes()
         .into_iter()
         .filter(crashed)
         .collect();
+    let mut seen = seen_crashes().lock().unwrap();
+    if seen.is_some() {
+        crashes.retain(crate::autorestart::settled);
+    }
     let now: HashSet<Run> = crashes.iter().map(run_of).collect();
-    let Some(before) = seen_crashes().lock().unwrap().replace(now) else {
+    let Some(before) = seen.replace(now) else {
         return;
     };
+    drop(seen);
     let fresh: Vec<&PaneInfo> = crashes
         .iter()
         .filter(|p| !before.contains(&run_of(p)))

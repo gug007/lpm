@@ -64,6 +64,39 @@ describe("peerStatus", () => {
   });
 });
 
+describe("waking", () => {
+  const asleep = { canWake: true, lastError: "Operation timed out (os error 60)" };
+
+  it("is offered while the computer may only be asleep", () => {
+    expect(peerStatus(peer(asleep)).wake).toBe("offer");
+    expect(peerStatus(peer({ canWake: true })).wake).toBe("offer");
+    expect(peerStatus(peer({ ...asleep, lastError: "Host is down (os error 64)" })).wake).toBe("offer");
+    expect(peerStatus(peer({ ...asleep, canWake: false })).wake).toBeUndefined();
+  });
+
+  it("isn't offered to one that answers, if only to refuse", () => {
+    for (const lastError of ["Connection refused (os error 61)", "401 Unauthorized", "certificate mismatch"]) {
+      expect(peerStatus(peer({ canWake: true, lastError })).wake).toBeUndefined();
+    }
+    expect(peerStatus(peer({ canWake: true, connected: true })).wake).toBeUndefined();
+  });
+
+  it("says it is being woken whatever the dials meanwhile come to", () => {
+    const status = peerStatus(peer({ ...asleep, waking: true }));
+    expect(status).toMatchObject({ tone: "pending", wake: "waking" });
+    expect(peerDownCopy("Studio", status)).toMatchObject({ fix: "reconnect", detail: expect.stringMatching(/up to a minute/) });
+  });
+
+  it("says why a minute may not have been enough, and offers it again", () => {
+    const failed = peerStatus(peer({ ...asleep, wakeFailed: true, platform: "macos" }));
+    expect(failed).toMatchObject({ tone: "error", wake: "failed" });
+    expect(peerDownCopy("Studio", failed).detail).toMatch(/Wake for network access/);
+    expect(peerDownCopy("Studio", peerStatus(peer({ ...asleep, wakeFailed: true, platform: "linux" }))).detail).toMatch(
+      /network card/,
+    );
+  });
+});
+
 describe("peerDownCopy", () => {
   it("offers turning it on for a machine turned off here", () => {
     const copy = peerDownCopy("Studio", peerStatus(peer({ enabled: false })));

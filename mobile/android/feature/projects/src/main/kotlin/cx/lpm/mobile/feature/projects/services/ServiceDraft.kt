@@ -32,7 +32,8 @@ data class ServiceDraft(
     val port: String = "",
     val portConflict: PortConflict = PortConflict.Ask,
     val env: List<EnvRow> = emptyList(),
-    val dependsOn: List<String> = emptyList()
+    val dependsOn: List<String> = emptyList(),
+    val restart: Boolean = false
 ) {
     private val portValid: Boolean
         get() {
@@ -56,8 +57,12 @@ data class ServiceDraft(
     fun toggleDependsOn(service: String): ServiceDraft =
         copy(dependsOn = if (service in dependsOn) dependsOn - service else dependsOn + service)
 
-    /** The managed fields the Mac writes into the service's layer file. */
-    fun payload(otherServices: List<String>): JsonObject = buildJsonObject {
+    /**
+     * The managed fields the Mac writes into the service's layer file. Whether it starts
+     * again after a crash goes only when the switch moved from [restartsNow]: left out,
+     * the Mac keeps what the file says.
+     */
+    fun payload(otherServices: List<String>, restartsNow: Boolean?): JsonObject = buildJsonObject {
         put("cmd", cmd.trimmingWhitespace())
         cwd.trimmingWhitespace().takeIf { it.isNotEmpty() }?.let { put("cwd", it) }
         port.trimmingWhitespace().toIntOrNull()?.takeIf { it > 0 }?.let { put("port", it) }
@@ -68,13 +73,16 @@ data class ServiceDraft(
         }
         val deps = dependsOn.filter { it in otherServices }
         if (deps.isNotEmpty()) putJsonArray("dependsOn") { deps.forEach { add(JsonPrimitive(it)) } }
+        if (restartsNow != null && restart != restartsNow) {
+            put("restart", if (restart) "on-crash" else "never")
+        }
     }
 
     companion object {
         private const val MAX_PORT = 65_535
 
         /** A draft seeded from the Mac's mapping for the service called [key]. */
-        fun from(body: JsonObject, key: String): ServiceDraft {
+        fun from(body: JsonObject, key: String, restartsNow: Boolean?): ServiceDraft {
             val conflict = body.string("portConflict") ?: body.string("port_conflict")
             val env = body["env"] as? JsonObject
             val deps = (body["dependsOn"] ?: body["depends_on"]) as? JsonArray
@@ -96,7 +104,8 @@ data class ServiceDraft(
                         }.orEmpty()
                     )
                 }.orEmpty(),
-                dependsOn = deps?.map { it.jsonPrimitive.content }.orEmpty()
+                dependsOn = deps?.map { it.jsonPrimitive.content }.orEmpty(),
+                restart = restartsNow == true
             )
         }
     }

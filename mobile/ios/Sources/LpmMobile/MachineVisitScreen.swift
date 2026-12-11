@@ -49,6 +49,7 @@ private struct MachineVisitContent: View {
         }
         .modifier(SessionAlerts())
         .modifier(ConnectionSheets())
+        .modifier(StartCheckSheets())
         .modifier(GenerateSheets())
         .modifier(SignInSheets())
     }

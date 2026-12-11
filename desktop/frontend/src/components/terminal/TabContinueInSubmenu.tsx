@@ -9,7 +9,7 @@ interface TabContinueInSubmenuProps {
   onClose: () => void;
 }
 
-/** "Continue in ▸" for a Claude or Codex tab: the other agents its
+/** "Continue in ▸" for an agent's tab: the other agents its
  *  conversation can move to, through session memory. */
 export function TabContinueInSubmenu({ targets, onPick, onClose }: TabContinueInSubmenuProps) {
   return (

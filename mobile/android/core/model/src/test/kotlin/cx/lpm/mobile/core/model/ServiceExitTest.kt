@@ -52,6 +52,26 @@ class ServiceExitTest {
     }
 
     @Test
+    fun `a crashed service the Mac is starting again keeps its project up`() {
+        val coming = """{"name":"web","exited":true,"exitCode":1,"restart":true,""" +
+            """"restarting":{"at":1,"wait":4,"try":2,"of":5}}"""
+        val p = project(running = true, services = coming)
+        assertEquals(ServiceRestarting(attempt = 2, of = 5), p.services.single().restarting)
+        assertEquals(true, p.services.single().restart)
+        assertTrue(p.isUp)
+        assertTrue(p.crashedServices.isEmpty())
+        assertEquals(listOf("web"), p.restartingServices.map { it.name })
+
+        val down = project(
+            running = true,
+            services = """{"name":"web","exited":true,"exitCode":1,"gaveUpAfter":5}"""
+        )
+        assertFalse(down.isUp)
+        assertEquals(5, down.crashedServices.single().gaveUpAfter)
+        assertTrue(down.restartingServices.isEmpty())
+    }
+
+    @Test
     fun `actions the Mac left out come with their problems`() {
         val p = project(running = false, services = "", actionErrors = """["deploy: no cmd"]""")
         assertEquals(listOf("deploy: no cmd"), p.actionErrors)

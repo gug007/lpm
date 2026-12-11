@@ -50,6 +50,9 @@ final class SpeechStore {
     /// preference itself is plain UserDefaults and observes nothing.
     private(set) var rate = SpeechPrefs.rate
 
+    /// The readings being played one after another, if any (Catch up).
+    @ObservationIgnored weak var run: SpeechRun?
+
     /// Sends a synthesis request to the Mac. Wired by AppModel so the store
     /// stays unaware of the client.
     @ObservationIgnored var requestSpeech: ((_ reqId: String, _ text: String) -> Void)?
@@ -60,7 +63,7 @@ final class SpeechStore {
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let forwarder = SpeechDelegate()
-    @ObservationIgnored private var segments: [SpeechSegment] = []
+    @ObservationIgnored private(set) var segments: [SpeechSegment] = []
     @ObservationIgnored private var marks: SpeechMarks?
     /// Characters before each segment, for the progress bar.
     @ObservationIgnored private var prefixChars: [Int] = []
@@ -88,6 +91,7 @@ final class SpeechStore {
 
     /// Start reading `markdown`, or stop if this source is already being read.
     func toggle(id: String, title: String, subtitle: String, markdown: String) {
+        run?.speechTaken()
         if sourceID == id, isActive {
             stop()
             return
@@ -97,48 +101,44 @@ final class SpeechStore {
             Haptics.warning()
             return
         }
+        read(id: id, title: title, subtitle: subtitle, segments: segs, marks: SpeechMarks(markdown, segments: segs))
+        Haptics.tap()
+    }
+
+    /// Read `segs` from segment `start`, in the voice Settings names or, with `onPhone`,
+    /// the phone's own.
+    func read(id: String, title: String, subtitle: String, segments segs: [SpeechSegment],
+              marks: SpeechMarks? = nil, from start: Int = 0, onPhone: Bool = false) {
         stop()
         rate = SpeechPrefs.rate // Settings can have moved it since the last reading
-        marks = SpeechMarks(markdown, segments: segs)
+        self.marks = marks
         segmentCount = segs.count
         follow.begin()
-
-        if SpeechPrefs.engine == "mac" {
-            // The Mac renders the whole document in one clip, so nothing reports
-            // per-word timing. Keeping the segments anyway lets playback position
-            // map back to a block by character offset — approximate, but at block
-            // granularity a second of drift rarely crosses a paragraph.
-            segments = segs
-            prefixChars = segs.reduce(into: [0]) { acc, s in acc.append(acc[acc.count - 1] + s.text.count) }
-            totalChars = max(1, prefixChars[prefixChars.count - 1])
-            let text = segs.map(\.text).joined(separator: " ")
-            let reqId = UUID().uuidString
-            pendingReqId = reqId
-            self.title = title
-            self.subtitle = subtitle
-            sourceID = id
-            elapsed = 0
-            progress = 0
-            isLoading = true
-            mode = .speaking
-            // Marked while the Mac renders, so the reply shows where it starts.
-            heard(0)
-            Haptics.tap()
-            updateNowPlaying()
-            requestSpeech?(reqId, text)
-            return
-        }
-
         segments = segs
         prefixChars = segs.reduce(into: [0]) { acc, s in acc.append(acc[acc.count - 1] + s.text.count) }
         totalChars = max(1, prefixChars[prefixChars.count - 1])
         self.title = title
         self.subtitle = subtitle
         sourceID = id
-        elapsed = 0
-        Haptics.tap()
+
+        if SpeechPrefs.engine == "mac", !onPhone {
+            // The Mac renders the whole document in one clip, so nothing reports
+            // per-word timing. The segments still let playback position map back to
+            // a block by character offset — approximate, but at block granularity a
+            // second of drift rarely crosses a paragraph.
+            let reqId = UUID().uuidString
+            pendingReqId = reqId
+            pendingStart = start > 0 ? start : nil
+            isLoading = true
+            mode = .speaking
+            // Marked while the Mac renders, so the reply shows where it starts.
+            heard(start)
+            updateNowPlaying()
+            requestSpeech?(reqId, segs.map(\.text).joined(separator: " "))
+            return
+        }
         activateSession()
-        speak(from: 0)
+        speak(from: start)
         startTicker()
     }
 
@@ -147,6 +147,7 @@ final class SpeechStore {
     /// source, so `isActive` stays false and the reader bar doesn't flash up for a
     /// two-second sample.
     func preview(voiceId: String) {
+        run?.speechTaken()
         stop()
         let utterance = AVSpeechUtterance(string: Self.previewText)
         utterance.voice = AVSpeechSynthesisVoice(identifier: voiceId) ?? SpeechPrefs.voice()
@@ -165,17 +166,13 @@ final class SpeechStore {
         pendingReqId = nil
         isLoading = false
         guard let audio, let data = Data(base64Encoded: audio) else {
-            speechError = error ?? "Couldn't synthesize speech."
-            stop()
-            return
+            return fail(error ?? "Couldn't synthesize speech.")
         }
-        let clip = SpeechClip { [weak self] in self?.stop() }
+        let clip = SpeechClip { [weak self] in self?.ended() }
         do {
             try clip.load(data, rate: SpeechPrefs.rate)
         } catch {
-            speechError = "Couldn't play the audio the Mac sent back."
-            stop()
-            return
+            return fail("Couldn't play the audio the Mac sent back.")
         }
         activateSession()
         self.clip = clip
@@ -217,8 +214,20 @@ final class SpeechStore {
         title = ""
         subtitle = ""
         mode = .idle
+        guard run == nil else { return } // it keeps the audio and the Lock Screen between readings
         clearNowPlaying()
         deactivateSession()
+    }
+
+    /// The voice got to the end.
+    private func ended() {
+        stop()
+        run?.speechEnded()
+    }
+
+    private func fail(_ error: String) {
+        stop()
+        if let run { run.speechFailed() } else { speechError = error }
     }
 
     func togglePause() {
@@ -433,7 +442,7 @@ final class SpeechStore {
         }
         guard let info = utterances[ObjectIdentifier(utterance)], info.generation == generation else { return }
         guard info.index == segments.count - 1 else { return }
-        stop()
+        ended()
     }
 
     private func updateProgress() {

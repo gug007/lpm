@@ -20,7 +20,8 @@ interface JobOfflineGroupProps {
 // greyed, under what's going on with it, so they don't read as deleted. Nothing
 // here can run or change until it's back.
 export function JobOfflineGroup({ slug, alias, peer, jobs, scopeLabelFor, zoom }: JobOfflineGroupProps) {
-  const down = peerDownCopy(alias, peer ? peerStatus(peer) : null);
+  const status = peer ? peerStatus(peer) : null;
+  const down = peerDownCopy(alias, status);
   const why = `${down.title} · ${down.detail}`;
 
   return (
@@ -39,6 +40,7 @@ export function JobOfflineGroup({ slug, alias, peer, jobs, scopeLabelFor, zoom }
           slug={slug}
           alias={alias}
           fix={down.fix}
+          wake={status?.wake}
           server={!!peer && isLinuxHost(peer)}
           size="sm"
         />

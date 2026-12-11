@@ -299,6 +299,7 @@ targets:
       - Sources/LpmMobile/MarkdownTableView.swift
       - Sources/LpmMobile/MarkdownCallout.swift
       - Sources/LpmMobile/MarkdownCodeInfo.swift
+      - Sources/LpmMobile/MarkdownFence.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift
       - Sources/LpmMobile/MarkdownDiagram.swift
       - Sources/LpmMobile/ShellCommand.swift

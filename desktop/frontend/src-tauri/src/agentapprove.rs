@@ -189,7 +189,10 @@ pub(crate) fn caller(app: &AppHandle, peer: Option<u32>, pane: &str) -> Caller {
     match crate::agentnest::pane_caller(pid as i32, shell) {
         Some(agent) => Caller {
             tab: Some((pane.to_string(), shell)),
-            agent: agent.map(|a| capitalized(&a)).unwrap_or_default(),
+            agent: agent
+                .and_then(|a| crate::agentkind::AgentKind::from_id(&a))
+                .map(|kind| kind.name().to_string())
+                .unwrap_or_default(),
         },
         None => unknown,
     }

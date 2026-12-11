@@ -7,6 +7,7 @@ use crate::agent_handoff_doc::{
     append_entry, new_session, session_title, slug_of, timeline_entry, Conversation, GitFacts,
     Handoff,
 };
+use crate::agent_session_titles::AgentProvider;
 use crate::agentkind::AgentKind;
 use crate::git::git_out;
 use crate::rowstats::{changed_files, parse_shortstat};
@@ -55,7 +56,10 @@ pub fn write_handoff_memory(
         now.format("%Y-%m-%d").to_string(),
         now.format("%H:%M").to_string(),
     );
-    let transcript_path = transcript.path.to_string_lossy().into_owned();
+    let transcript_path = match transcript.provider {
+        AgentProvider::OpenCode => opencode_session(&transcript.path),
+        _ => transcript.path.to_string_lossy().into_owned(),
+    };
     let handoff = Handoff {
         from_cli: &provider,
         from,
@@ -83,6 +87,16 @@ pub fn write_handoff_memory(
             .into_owned(),
         name,
     })
+}
+
+/// OpenCode's path names a session inside its database, not a file to open.
+fn opencode_session(path: &Path) -> String {
+    let (db, id) = (path.parent(), path.file_name());
+    format!(
+        "{}, session {}",
+        db.unwrap_or(path).to_string_lossy(),
+        id.unwrap_or_default().to_string_lossy()
+    )
 }
 
 fn agent_name(cli: &str) -> Option<&'static str> {

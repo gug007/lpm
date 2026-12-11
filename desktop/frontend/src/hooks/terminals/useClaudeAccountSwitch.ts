@@ -17,7 +17,6 @@ import { expectHostSwap, settleHostSwap } from "../../peer/hostSwaps";
 import { isPeerName } from "../../peer/markers";
 import { tabOpRefusal } from "../../peer/tabOpRefusal";
 import { type PaneNode } from "../../paneTree";
-import { useClaudeStarting } from "../../store/claudeStarting";
 import { useClaudeSwitches } from "../../store/claudeSwitches";
 import { whenClaudeBack } from "./claudeBack";
 import { replaceTabTerminal, terminalTabOf } from "./replaceTabTerminal";
@@ -64,7 +63,6 @@ export function useClaudeAccountSwitch({
         });
         const newId = await swapped;
         if (!newId) return;
-        useClaudeStarting.getState().begin(newId);
         await whenClaudeBack(projectName, newId, "either");
       };
 
@@ -99,7 +97,6 @@ export function useClaudeAccountSwitch({
         const carriesOn = moved && cutShort;
         const launch = carriesOn ? foldAgentPrompt(cmd, CONTINUE_PROMPT) : { cmd };
         const back = whenClaudeBack(projectName, newId, carriesOn ? "working" : "settled");
-        useClaudeStarting.getState().begin(newId);
         scheduleCmdInject(newId, launch.cmd, launch.prompt);
         await back;
       };

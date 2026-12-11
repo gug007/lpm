@@ -58,6 +58,7 @@ pub(crate) mod answer;
 mod ask_alert;
 pub(crate) mod check_log;
 mod pr_threads;
+mod chat_size;
 mod ci_push;
 mod conflicts;
 mod conversation;
@@ -68,6 +69,7 @@ mod generate;
 mod issues;
 mod live;
 mod mac_alert;
+mod mcp_text;
 mod mentions;
 mod notify_levels;
 mod open_tab;
@@ -86,6 +88,7 @@ mod screen;
 mod agent_status;
 mod rewind;
 mod signin;
+mod stop_agent;
 mod tab_account;
 mod tab_menu;
 pub(crate) mod tabs;
@@ -94,6 +97,7 @@ mod todos;
 mod undo_turn;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
+pub(crate) use dialog::asks_on_screen;
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
@@ -212,6 +216,7 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::MCP_FORM_FEATURE,
     dialog::START_FEATURE,
     rewind::FEATURE,
+    stop_agent::FEATURE,
     undo_turn::FEATURE,
     agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
@@ -257,6 +262,7 @@ const PHONE_FEATURES: &[&str] = &[
     todos::NEXT_ON_FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
+    crate::startcheck::PHONE_FEATURE,
 ];
 
 /// `PHONE_FEATURES`, and what depends on this machine as well as this build.
@@ -853,6 +859,7 @@ impl RemoteHub {
 
     fn drop_ring(&self, id: &str) {
         self.inner.rings.lock().unwrap().remove(id);
+        mcp_text::forget(id);
     }
 
     fn bracketed_paste(&self, id: &str) -> bool {
@@ -3175,7 +3182,8 @@ fn handle_msg(
             // control where it is, and gives it up if it held it.
             let ctrl = app.state::<crate::control::ControlState>();
             let me = mobile_owner(hub, device_id);
-            let (owner, changed) = if v.get("chat").and_then(Value::as_bool) == Some(true) {
+            let chat = v.get("chat").and_then(Value::as_bool) == Some(true);
+            let (owner, changed) = if chat {
                 ctrl.unpresent(&id, &me)
             } else {
                 let (owner, changed) = ctrl.claim(&id, me);
@@ -3203,6 +3211,9 @@ fn handle_msg(
                 seed["draft"] = json!({ "text": d.text, "rev": d.rev });
             }
             send(ws, seed)?;
+            if chat {
+                chat_size::fit(app, &id);
+            }
         }
         // `release`: the phone switched the terminal to its chat, keeping the stream.
         "unsub" | "release" => {
@@ -3215,6 +3226,9 @@ fn handle_msg(
                     .unpresent(&id, &mobile_owner(hub, device_id));
                 if changed {
                     crate::control::broadcast(app, &id, &owner);
+                }
+                if t == "release" {
+                    chat_size::fit(app, &id);
                 }
             }
         }
@@ -3295,6 +3309,13 @@ fn handle_msg(
                 };
                 let _ = out.try_send(result_reply(&verb, r).to_string());
             });
+        }
+        // Leave a crashed service down instead of starting it again.
+        "stopRestarting" => {
+            let name = str_field("name").unwrap_or_default();
+            let service = str_field("service").unwrap_or_default();
+            crate::autorestart::stop_restarting_service(app.clone(), name, service);
+            send(ws, json!({ "t": "stopRestarting", "ok": true }))?;
         }
         // Duplicate a project, mirroring the desktop modal. Rust creates the copies
         // one at a time (a pure config + disk clone, like start/stop — works with no
@@ -5086,6 +5107,8 @@ fn handle_msg(
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
+        "stopAgent" => stop_agent::handle(hub, app, out, &v),
+        "startCheck" | "startFix" => crate::startcheck::phone::handle(app, out, t, &v),
         "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" => {
             undo_turn::handle(app, out, t, &v)
         }

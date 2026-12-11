@@ -28,6 +28,7 @@ internal fun DemoServer.registerProjectsHandlers() {
     registerAgentArchiveHandlers()
     registerLifecycleHandlers()
     registerServiceHandlers()
+    registerStopRestarting()
     registerServiceLogHandlers()
     registerProjectMutationHandlers()
     registerCreationHandlers()

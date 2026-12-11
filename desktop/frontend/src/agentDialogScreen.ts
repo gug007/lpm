@@ -4,6 +4,7 @@ import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
 import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
+import { keepMcpText, withMcpText } from "./agentDialogMcpText";
 import { screenDialog } from "./components/terminal/screenDialog";
 import { sendTerminalInput } from "./terminal-io";
 
@@ -35,7 +36,8 @@ export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolea
  *  this window holds no session for it. */
 export function readAgentDialog(terminalId: string): AgentDialog | null {
   const term = interactiveSessions.get(terminalId)?.term;
-  return term ? screenDialog(term) : null;
+  const dialog = term ? screenDialog(term) : null;
+  return dialog?.mcpForm ? { ...dialog, mcpForm: withMcpText(terminalId, dialog.mcpForm) } : dialog;
 }
 
 /** Picks `option` with the keys the terminal takes for it — unless the screen no
@@ -75,7 +77,9 @@ export async function actOnMcpForm(
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
   if (!now?.mcpForm || !sameDialog(now, shown)) return "changed";
-  await sendWrites(terminalId, mcpFormWrites(now.mcpForm, action), MCP_FORM_GAP_MS);
+  const writes = mcpFormWrites(now.mcpForm, action);
+  await sendWrites(terminalId, writes, MCP_FORM_GAP_MS);
+  if (action.kind === "text" && writes.length) keepMcpText(terminalId, now.mcpForm, action.text);
   return "sent";
 }
 

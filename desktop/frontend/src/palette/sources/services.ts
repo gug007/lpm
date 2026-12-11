@@ -11,6 +11,7 @@ export interface ServiceActs {
 function serviceState(live: ServiceInfo | undefined): { status: string; tone: PaletteTone } {
   if (!live) return { status: "stopped", tone: "muted" };
   if (live.exited) {
+    if (live.restarting) return { status: "starting again", tone: "amber" };
     const code = live.exitCode == null ? "" : ` ${live.exitCode}`;
     return { status: `exited${code}`, tone: "red" };
   }

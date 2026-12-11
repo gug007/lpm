@@ -27,7 +27,7 @@ extension AppModel {
         case .some(.none):
             return .sent
         case .some(.some(let error)):
-            return .failed(error)
+            return .refused(error)
         }
     }
 

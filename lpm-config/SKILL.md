@@ -48,6 +48,7 @@ When `lpm config resolve` is unavailable, inspect the YAML project files read-on
 | Persistent interactive shell | `actions` with `type: terminal` |
 | Start prerequisites first | service `dependsOn` |
 | Hold dependents until a service is up | service `ready` (port, URL or log line) |
+| Bring a service back when it crashes | service `restart: on-crash` |
 | Run copies or worktrees side by side, each on its own ports | `copyPorts: true` on the original, plus `$PORT` in each service's `cmd` |
 | Ask for parameters | action `inputs` |
 | Default action plus alternatives | parent `cmd` plus nested `actions` |

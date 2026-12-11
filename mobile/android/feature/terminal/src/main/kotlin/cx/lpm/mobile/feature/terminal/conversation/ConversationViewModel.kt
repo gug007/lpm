@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentState
@@ -248,6 +249,7 @@ class ConversationViewModel @AssistedInject constructor(
             ask = ask,
             start = start,
             screen = screen,
+            heldUp = list.held,
             ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
@@ -341,6 +343,11 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun loadEarlier() {
         conversations?.loadEarlier(target.terminal, target.project)
+    }
+
+    /** Claude drops its wait for the plan's limit to reset on Esc, and stays at its prompt. */
+    fun dontContinue() {
+        session?.store<TerminalsStore>()?.input(target.terminal, "\u001b")
     }
 
     /** Puts away a prompt that didn't reach the agent. */

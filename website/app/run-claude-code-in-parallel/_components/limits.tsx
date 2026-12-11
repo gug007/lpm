@@ -21,7 +21,7 @@ const LIMITS = [
   {
     icon: FolderGit2,
     title: "Worktrees start clean",
-    body: "A worktree carries committed files only; .env files, node_modules and uncommitted work stay behind. It needs the project folder at the root of a Git repo that already has a commit, and deleting a worktree in lpm also deletes its branch. Use a duplicate when the agent needs your local state.",
+    body: "A worktree carries what you committed, plus the .env files, .local overrides and keys lpm copies in; node_modules and uncommitted work stay behind. It needs the project folder at the root of a Git repo that already has a commit, and deleting a worktree in lpm also deletes its branch. Use a duplicate when the agent needs your local state.",
   },
   {
     icon: HardDrive,

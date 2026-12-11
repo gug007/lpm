@@ -682,3 +682,31 @@ fn a_turn_background_work_starts_says_what_it_ran_on() {
         ("claude-opus-5-5", "high")
     );
 }
+
+#[test]
+fn a_limit_claude_waited_out_says_it_went_on() {
+    let informational = |text: &str| json!({"type": "system", "subtype": "informational", "uuid": text, "content": text});
+    let limit = json!({
+        "type": "assistant", "uuid": "e", "isApiErrorMessage": true,
+        "message": {"model": "<synthetic>", "content": [text("You've hit your 5-hour limit · resets 4am")]},
+    });
+    let resumed = |records: &[Value]| -> Vec<bool> {
+        let items = parse(records);
+        let errors = items.iter().filter_map(|item| match item.body {
+            Body::Notice { resumed, .. } => Some(resumed),
+            _ => None,
+        });
+        errors.collect()
+    };
+    let armed = informational("Usage limit reached · set to continue automatically at 4am");
+    let mut records = vec![said("p", None, "Test the cart"), limit, armed];
+    assert_eq!(resumed(&records), [false]);
+    let cancelled =
+        informational("Automatic continue cancelled · /rate-limit-options to wait again");
+    assert_eq!(resumed(&[&records[..], &[cancelled]].concat()), [false]);
+    records.push(informational(
+        "Usage limit reset · Continuing automatically",
+    ));
+    records.push(answer("a", "e", text("All tested.")));
+    assert_eq!(resumed(&records), [true]);
+}

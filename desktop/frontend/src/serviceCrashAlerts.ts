@@ -9,13 +9,14 @@ export interface ServiceCrash {
 }
 
 /** Every started service that crashed, by `<project>/<service>:<exit code>`,
- *  so the same service crashing again with another code is news again. */
+ *  so the same service crashing again with another code is news again. One lpm
+ *  is starting again isn't news unless it stays down. */
 export function crashedServices(projects: readonly ProjectInfo[]): Map<string, ServiceCrash> {
   const crashes = new Map<string, ServiceCrash>();
   for (const project of projects) {
     if (!project.running) continue;
     (project.services ?? []).forEach((service, index) => {
-      if (!serviceCrashed(service) || service.exitCode == null) return;
+      if (!serviceCrashed(service) || service.restarting || service.exitCode == null) return;
       crashes.set(`${project.name}/${service.name}:${service.exitCode}`, {
         project: project.name,
         service,

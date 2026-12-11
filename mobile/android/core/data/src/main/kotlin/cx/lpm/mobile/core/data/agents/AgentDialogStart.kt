@@ -4,11 +4,11 @@ import cx.lpm.mobile.core.data.session.GenerationTimeout
 import kotlinx.coroutines.awaitCancellation
 
 /**
- * The tabs whose chat is on screen, empty or with nothing reported on the terminal yet
- * (iOS `AgentDialogStore.followStart`): what an agent asks before it starts, such as
- * whether to trust the folder, comes before the hooks that would report it waiting, so
- * the screen is read as the chat shows and again a moment after each time the terminal
- * draws (the desktop's ConversationStart, and its chat after a tab moves to another account).
+ * The tabs whose chat is on screen while the agent is neither at work nor waiting (iOS
+ * `AgentDialogStore.followStart`): what an agent asks before it starts, such as whether
+ * to trust the folder, comes with no report that it waits, so the screen is read as the
+ * chat shows and again a moment after each time the terminal draws (the desktop's
+ * useScreenAsk).
  */
 internal class AgentDialogStart(
     private val timers: GenerationTimeout<String>,

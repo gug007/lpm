@@ -26,10 +26,7 @@ enum WatchDemoItems {
 
     /// What came of an answer only the demo link can take: nil when it went.
     static func failure(_ outcome: AgentAnswerSender.Outcome?) -> String? {
-        switch outcome {
-        case .sent: return nil
-        case .failed(let reason): return reason
-        case nil: return "Couldn't reach \(DemoServer.serverName)."
-        }
+        guard let outcome else { return "Couldn't reach \(DemoServer.serverName)." }
+        return outcome.failure
     }
 }

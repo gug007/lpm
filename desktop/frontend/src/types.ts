@@ -26,12 +26,27 @@ export interface ServiceInfo {
   // gave none.
   exited?: boolean;
   exitCode?: number | null;
+  // Set to start again when it crashes.
+  restart?: boolean;
+  // On a crashed service lpm is about to start again: when, and which try.
+  restarting?: ServiceRestarting;
+  // On a crashed service lpm stopped starting again, after this many tries.
+  gaveUpAfter?: number;
   // Set on a started service its ready checks still hold: "waiting" for the
   // services in `waitingFor`, "starting" until its own check passes, or
   // "notReady" once that check timed out (`readyError` says how).
   readiness?: ServiceReadiness;
   waitingFor?: string[];
   readyError?: string;
+}
+
+// `at` is on the clock of the computer that runs the service, `wait` is how
+// many seconds it waits in all.
+export interface ServiceRestarting {
+  at: number;
+  wait: number;
+  try: number;
+  of: number;
 }
 
 export type ServiceReadiness = "waiting" | "starting" | "notReady";
@@ -202,6 +217,7 @@ export type SpawnTask =
   | {
       kind: "command";
       command: string;
+      cwd?: string;
       prompt?: string | string[];
       agentOnly?: boolean;
       launchModel?: ModelPick;
@@ -525,6 +541,27 @@ export interface RepoSetup {
   file: string;
   tool: string;
   services: { name: string; cmd: string; cwd: string; port: number | null; env: Record<string, string> }[];
+}
+
+// One thing a project is missing before its services can run. `action` is what
+// the button that sorts it out says, null when lpm can't; `command` what that
+// button runs in a terminal. `started`: it was run and hasn't done its work yet.
+export interface StartItem {
+  id: string;
+  kind: "packages" | "env" | "tool" | "database";
+  title: string;
+  detail: string;
+  action: string | null;
+  command: string | null;
+  started: boolean;
+}
+
+// What sorting one out leaves to do here: a command to run in a terminal, or a
+// file to open. Both paths are in the project.
+export interface StartFix {
+  command: string | null;
+  cwd: string | null;
+  open: string | null;
 }
 
 // The checks on the commit a branch with no open pull request last pushed.

@@ -44,11 +44,7 @@ internal fun DemoServer.registerTabMenuHandlers() {
         val agent = o.string("agent") ?: return@register
         push(mapOf("t" to "continueInAgent", "ok" to true))
         val source = world.terminals[project]?.firstOrNull { it.id == id } ?: return@register
-        if ((source.cli != "claude" && source.cli != "codex") ||
-            agent == source.cli
-        ) {
-            return@register
-        }
+        if (source.cli !in CONVERSATIONAL || agent == source.cli) return@register
         val launch = mapOf("agent" to agent, "prompt" to handoffPrompt(project, source.cli, agent))
         val tab =
             demoAgentTerminal(launch, nextTerminalId(project).second, project) ?: return@register

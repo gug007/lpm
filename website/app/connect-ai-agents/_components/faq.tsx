@@ -41,7 +41,7 @@ const FAQS: QA[] = [
   {
     question: "Should an agent call lpm duplicate or lpm worktree?",
     answer:
-      "Reach for lpm duplicate if the agent must see your working state: node_modules, .env files and uncommitted edits come along, and flags can drop the edits or reinstall dependencies. Use lpm worktree when committed code is enough: it branches off your current commit, costs little disk and merges back easily, but ignored and uncommitted files are missing.",
+      "Reach for lpm duplicate if the agent must see your working state: node_modules, .env files and uncommitted edits come along, and flags can drop the edits or reinstall dependencies. Use lpm worktree when committed code is enough: it branches off your current commit, costs little disk and merges back easily. Your .env files come along, but uncommitted edits and node_modules do not.",
   },
   {
     question: "Can Claude Code and Codex share context?",

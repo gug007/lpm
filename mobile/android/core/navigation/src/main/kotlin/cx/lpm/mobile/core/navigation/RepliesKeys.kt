@@ -15,3 +15,7 @@ data class ReplyKey(
     val terminal: String,
     val session: SessionKey = SessionKey.Live
 ) : NavKey
+
+/** Catch up's player over Messages: the unread replies read aloud one after another. */
+@Serializable
+data class CatchUpKey(val session: SessionKey = SessionKey.Live) : NavKey

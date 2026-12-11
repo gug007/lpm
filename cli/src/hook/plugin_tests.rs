@@ -33,3 +33,14 @@ fn plugin_frames_key_by_pane_without_a_session_id() {
     assert!(one("opencode", "done", "{}").contains(" opencode_pane-1 Done "));
     assert!(one("omp", "done", "{}").contains(" omp_pane-1 Done "));
 }
+
+#[test]
+fn opencode_reports_the_session_its_terminal_shows() {
+    let p = r#"{"session_id":"ses_1"}"#;
+    assert_eq!(
+        one("opencode", "session", p),
+        "set_resume 'proj' pane-1 ses_1 --provider=opencode --reporter-pid=42"
+    );
+    none("opencode", "session", "{}");
+    none("omp", "session", p);
+}

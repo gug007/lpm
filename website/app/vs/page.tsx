@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/config/code-block";
+import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { Cta } from "@/components/vs/cta";
 import { Faq } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
 import { VS_REVIEWED, VS_REVIEWED_ISO } from "@/components/vs/reviewed";
-import { SectionVideo } from "@/components/vs/section-video";
 import {
   AI_AGENTS_PATH,
   BEST_TERMINAL_MAC_PATH,
@@ -22,9 +22,9 @@ import {
   breadcrumbJsonLd,
   itemListJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
+import { HUB_DEMO } from "./_components/demo-tour";
 import Hero from "./_components/hero";
 import { HUB_FAQ, HUB_SOURCES } from "./_components/hub-data";
 import Router from "./_components/router";
@@ -118,7 +118,6 @@ const structuredData = [
         "A workspace per agent on a Mac, against a checkout per agent with its services, on any desktop.",
     },
   ]),
-  screenRecordingJsonLd("start-project"),
 ];
 
 export default function ComparisonsHubPage() {
@@ -227,14 +226,15 @@ export default function ComparisonsHubPage() {
               them never save over each other&apos;s work; the database
               underneath stays shared, and so do the ports unless you give each
               copy its own. lpm checks the ports a project declares before it
-              starts and names whatever process is holding one. A worktree copy brings across only the files git
-              tracks — no <code>.env</code>, and Node packages only if you ask
-              lpm to install them —{" "}
+              starts and names whatever process is holding one. A worktree copy
+              brings your <code>.env</code>, <code>*.local</code> and key files
+              along with what git tracks, and you choose which. Node packages
+              come only if you ask lpm to install them —{" "}
               <Link
                 href={WORKTREE_AGENTS_PATH}
                 className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
               >
-                here is what else it leaves behind
+                here is what a worktree leaves behind
               </Link>
               .
             </span>
@@ -251,13 +251,7 @@ export default function ComparisonsHubPage() {
 
       <Router />
 
-      <SectionVideo
-        eyebrow="One command"
-        title="Every service up, one live pane each"
-        description="The row every tool in the table implements differently: what starting the whole stack looks like when the project is the thing you start."
-        clip="start-project"
-        label="Starting a project in lpm — every service comes up at once, each in its own live pane."
-      />
+      <DemoSection {...HUB_DEMO} />
 
       <Faq title="Questions before you pick one" items={HUB_FAQ} />
 

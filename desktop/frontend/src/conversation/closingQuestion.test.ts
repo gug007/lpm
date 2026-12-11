@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingQuestion } from "./closingQuestion";
+import { closingQuestion, shortQuestion } from "./closingQuestion";
 
 describe("closingQuestion", () => {
   it("offers the two ways a question names", () => {
@@ -42,5 +42,19 @@ describe("closingQuestion", () => {
   it("reads code and links as their words", () => {
     expect(closingQuestion("Should I rename `user_id`?")?.question).toBe("Should I rename user_id?");
     expect(closingQuestion("Should I follow [the guide](https://x.dev)?")?.question).toBe("Should I follow the guide?");
+  });
+});
+
+describe("shortQuestion", () => {
+  it("leaves out that the agent is asking", () => {
+    expect(shortQuestion("Want me to wire it into the sidebar nav?")).toBe("Wire it into the sidebar nav?");
+    expect(shortQuestion("So, should I push it now, or wait for review?")).toBe("Push it now, or wait for review?");
+    expect(shortQuestion("Would you like me to open a PR?")).toBe("Open a PR?");
+  });
+
+  it("keeps a question that isn't an offer as it is", () => {
+    for (const question of ["Which port should the server use?", "Do you want it?", "Should I?", "Is this for iOS?"]) {
+      expect(shortQuestion(question)).toBe(question);
+    }
   });
 });

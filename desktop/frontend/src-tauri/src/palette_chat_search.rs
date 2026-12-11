@@ -2,6 +2,7 @@
 //! several projects at once. It keeps one project's search bounds over all of
 //! them together: conversations are picked by their metadata alone, newest
 //! first, and only that many are opened.
+use crate::agent_conversation_opencode_search as opencode;
 use crate::agent_conversation_search::{
     search, ticket, ConversationHit, Transcript, MIN_QUERY_CHARS, SESSION_CAP,
 };
@@ -39,6 +40,7 @@ pub struct PaletteChatSearch {
 pub(crate) enum Found {
     Claude(claude::Candidate),
     Codex(AgentSessionSummary),
+    OpenCode(Transcript),
 }
 
 impl Found {
@@ -46,6 +48,7 @@ impl Found {
         match self {
             Found::Claude(c) => c.updated_at(),
             Found::Codex(s) => s.updated_at,
+            Found::OpenCode(t) => t.summary.updated_at,
         }
     }
 
@@ -53,6 +56,7 @@ impl Found {
         match self {
             Found::Claude(c) => c.session_id(),
             Found::Codex(s) => &s.session_id,
+            Found::OpenCode(t) => &t.summary.session_id,
         }
     }
 
@@ -66,6 +70,7 @@ impl Found {
                 path: codex_rollout_path(home, &summary.session_id)?,
                 summary,
             }),
+            Found::OpenCode(transcript) => Some(transcript),
         }
     }
 }
@@ -118,6 +123,7 @@ fn local_roots(projects: &[String]) -> Vec<(String, String)> {
 /// counts once, for the first project that names it.
 fn newest(roots: &[(String, String)], home: &Path) -> Vec<(String, Found)> {
     let accounts = crate::claude_dirs::account_dirs();
+    let data = crate::agentdirs::opencode_data_dir();
     let mut all: Vec<(String, Found)> = Vec::new();
     for (name, root) in roots {
         let dirs = accounts
@@ -128,6 +134,9 @@ fn newest(roots: &[(String, String)], home: &Path) -> Vec<(String, Found)> {
         }
         for summary in codex::summaries(home, root, "", SESSION_CAP) {
             all.push((name.clone(), Found::Codex(summary)));
+        }
+        for transcript in opencode::transcripts(data, root, SESSION_CAP) {
+            all.push((name.clone(), Found::OpenCode(transcript)));
         }
     }
     newest_first(all)

@@ -25,6 +25,44 @@
     <string name="speech_error_playback">Couldn\'t play the audio the Mac sent back.</string>
     <string name="speech_ok">OK</string>
 
+    <string name="catch_up_title">Catch up</string>
+    <string name="catch_up_place">%1$d of %2$d</string>
+    <string name="catch_up_close">Close</string>
+    <string name="catch_up_done_title">You\'re all caught up</string>
+    <string name="catch_up_done_skipped">Replies you skipped are still unread in Messages.</string>
+    <string name="catch_up_done">Done</string>
+    <string name="catch_up_detail">%1$s · %2$s · finished %3$s</string>
+    <string name="catch_up_detail_problem">%1$s · %2$s · stopped with a problem %3$s</string>
+    <string name="catch_up_no_text">This reply isn\'t on your %1$s yet. Open the tab to read it.</string>
+    <string name="catch_up_replay">Replay</string>
+    <string name="catch_up_skip">Skip</string>
+    <string name="catch_up_reply">Reply by voice</string>
+    <string name="catch_up_listening">Listening…</string>
+    <string name="catch_up_reply_placeholder">Reply…</string>
+    <string name="catch_up_cancel">Cancel</string>
+    <string name="catch_up_send">Send</string>
+    <string name="catch_up_next">Up next</string>
+    <string name="catch_up_marks">A reply heard to its end is marked read.</string>
+    <string name="catch_up_not_sent">Not sent: %1$s</string>
+    <string name="catch_up_unreachable">Couldn\'t reach %1$s.</string>
+    <string name="catch_up_unreachable_mac">Couldn\'t reach your Mac.</string>
+    <string name="catch_up_unknown_mac">This Mac isn\'t on this phone any more.</string>
+
+    <string name="catch_up_lock_place">Catch up · %1$d of %2$d</string>
+    <string name="catch_up_open_title">Open lpm to reply</string>
+    <string name="catch_up_replying_to">Replying to %1$s</string>
+
+    <string name="catch_up_say_whose">%1$s, in %2$s.</string>
+    <string name="catch_up_say_finished">%1$s, in %2$s, finished.</string>
+    <string name="catch_up_say_problem">%1$s, in %2$s, stopped with a problem.</string>
+    <string name="catch_up_say_how">Press play to reply.</string>
+    <string name="catch_up_say_open">Open lpm to reply, or press play to go on.</string>
+    <string name="catch_up_say_canceled">Reply canceled.</string>
+    <string name="catch_up_say_heard">You said: %1$s. Press play to cancel.</string>
+    <string name="catch_up_say_sent">Sent.</string>
+    <string name="catch_up_say_not_sent">Not sent. %1$s</string>
+    <string name="catch_up_say_done">You\'re all caught up.</string>
+
     <string name="speech_engine">Engine</string>
     <string name="speech_engine_device">This %1$s</string>
     <string name="speech_engine_mac">Mac</string>

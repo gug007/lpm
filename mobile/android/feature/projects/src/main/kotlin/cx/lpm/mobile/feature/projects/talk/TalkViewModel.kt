@@ -127,7 +127,8 @@ class TalkViewModel @Inject constructor(
 
     fun approve() = talk.approve()
 
-    fun startDictation() = dictation.start(DICTATION_OWNER, SessionKey.Live, talk::insertDictated)
+    fun startDictation() =
+        dictation.start(DICTATION_OWNER, SessionKey.Live, insert = talk::insertDictated)
 
     fun stopDictation() = dictation.stop()
 

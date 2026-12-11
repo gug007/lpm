@@ -22,8 +22,8 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
     assert!(source.contains(MARKER));
     assert!(!source.contains(HOOKS_SLOT));
     let hooks = hooks_of(&source);
-    assert_eq!(hooks.as_object().unwrap().len(), STATES.len());
-    for state in STATES {
+    assert_eq!(hooks.as_object().unwrap().len(), plugin.reports().count());
+    for state in plugin.reports() {
         assert_eq!(hooks[state][0], "/bin/sh", "{state}");
         assert_eq!(hooks[state][1][0], "-c", "{state}");
         assert!(
@@ -32,7 +32,7 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
         );
     }
 
-    for state in STATES {
+    for state in plugin.reports() {
         let line = hooks[state][1][1].as_str().unwrap();
         assert!(
             !line.contains(" & }"),
@@ -42,7 +42,7 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
 
     let cli = HookForm::Cli(PathBuf::from(r"C:\Program Files\lpm\lpm-cli.exe"));
     let hooks = hooks_of(&plugin.render(&cli));
-    for state in STATES {
+    for state in plugin.reports() {
         assert_eq!(
             hooks[state],
             json!([
@@ -58,8 +58,8 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
 #[cfg(unix)]
 pub(in crate::hooks) fn frames_by_state(plugin: &Plugin) -> Vec<String> {
     let hooks = hooks_of(&plugin.render(&HookForm::Shell));
-    STATES
-        .iter()
+    plugin
+        .reports()
         .map(|state| {
             let cmd = hooks[state][1][1].as_str().unwrap();
             let frame = crate::hooks::test_support::run_hook_in_project(
@@ -93,8 +93,8 @@ pub(in crate::hooks) fn reported(
     }
     let td = tempfile::tempdir().unwrap();
     let log = td.path().join("log");
-    let hooks = STATES
-        .iter()
+    let hooks = plugin
+        .reports()
         .map(|state| {
             let record = format!(
                 "printf '%s %s\\n' {state} \"$(cat)\" >> '{}'",
@@ -134,6 +134,7 @@ const PLUGIN: Plugin = Plugin {
     source: "// lpm status plugin # lpm-hook",
     path: &["plugins", "lpm-status.js"],
     remote_dir: "${XDG_CONFIG_HOME:-$HOME/.config}/opencode",
+    follows_session: false,
 };
 
 #[test]

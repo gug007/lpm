@@ -9,7 +9,25 @@ const SIDES = /^\s*[│┃║]\s?|\s?[│┃║]\s*$/g;
 const RULE = /^\s*[─━]{20,}\s*$/;
 const INPUT = /^\s*[❯›>](\s|$)/;
 
-export function screenTail(rows: string[]): string[] {
+// OpenCode asks beside a thick bar at the bottom of its screen, over a key hint
+// its input box doesn't have, and on a wide one its sidebar shares the rows.
+const BAR = /^\s*┃/;
+const ASK_HINT = /△|⇆|[↑↓].*select|esc dismiss/;
+const BESIDE = /(┃(?=\s{24})|[^\s┃](?=\s{6}))\s+\S.*$/;
+
+function barredAsk(rows: string[]): string[] | null {
+  const end = rows.findLastIndex((row) => BAR.test(row)) + 1;
+  let start = end;
+  while (start > 0 && BAR.test(rows[start - 1])) start--;
+  const block = rows.slice(start, end);
+  return block.some((row) => ASK_HINT.test(row)) ? block.map((row) => row.replace(BESIDE, "$1")) : null;
+}
+
+/** Whether OpenCode asks something on the rows of its screen. */
+export const openCodeAsks = (rows: string[]) => barredAsk(rows) !== null;
+
+export function screenTail(all: string[]): string[] {
+  const rows = barredAsk(all) ?? all;
   // The agent's own input box, between two rules: nothing on screen asks.
   const rules = rows.flatMap((row, i) => (RULE.test(row) ? [i] : []));
   if (rules.length >= 2 && INPUT.test(rows[rules[rules.length - 2] + 1] ?? "")) return [];

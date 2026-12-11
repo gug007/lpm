@@ -28,6 +28,7 @@ mod agentfiles;
 mod phone;
 mod removal;
 mod share;
+mod wake;
 pub(crate) use agentfiles::{
     computers, names_computer, peer_agent_files_set, reach_name, take_computer, Computer,
 };
@@ -38,6 +39,7 @@ pub(crate) use share::{
     peer_joined_shares, peer_share_ask_type, peer_share_join, peer_share_join_cancel,
     peer_share_leave, JoinedShare,
 };
+pub(crate) use wake::peer_wake;
 
 const POLL: Duration = Duration::from_millis(25);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -167,6 +169,7 @@ struct PeerConn {
     supports_handoff: AtomicBool, // host takes a session from here and gives one back (handoffhost.rs)
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
+    supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
     host_home: Mutex<String>, // its home folder as it writes paths; empty when it didn't say
@@ -250,6 +253,7 @@ impl PeerConn {
             supports_handoff: AtomicBool::new(false),
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
+            supports_wake: AtomicBool::new(false),
             keeps_terminals: AtomicBool::new(false),
             agent_policy: Mutex::new(Default::default()),
             host_home: Mutex::new(String::new()),
@@ -435,6 +439,7 @@ struct ClientInner {
     conns: Mutex<HashMap<String, Arc<PeerConn>>>,
     next_req: AtomicU64,
     pair_gen: AtomicU64, // bumped to cancel an in-flight tap-to-approve request
+    wakes: Mutex<HashMap<String, wake::Wake>>, // the machines being woken from here
 }
 
 #[derive(Clone)]
@@ -457,6 +462,7 @@ impl PeerClientHub {
                 conns: Mutex::new(HashMap::new()),
                 next_req: AtomicU64::new(0),
                 pair_gen: AtomicU64::new(0),
+                wakes: Mutex::new(HashMap::new()),
             }),
         }
     }
@@ -523,6 +529,7 @@ impl PeerClientHub {
                         .and_then(|c| c.last_host.lock().unwrap().clone())
                         .is_some_and(|h| crate::tailnet_dial::is_tailnet_host(&h));
                 let (updating, update_error) = crate::hostautoupdate::row_state(&p.slug);
+                let wake = self.wake_state(&p.slug);
                 let mut row = json!({
                     "slug": p.slug,
                     "alias": p.alias,
@@ -550,6 +557,9 @@ impl PeerClientHub {
                     "tunnel": tunnel,
                     "updating": updating,
                     "updateError": update_error,
+                    "canWake": wake::can_wake(p),
+                    "waking": wake == Some(wake::Wake::Trying),
+                    "wakeFailed": wake == Some(wake::Wake::Failed),
                 });
                 for (key, flag) in PEER_FEATURES {
                     row[key] = conn.is_some_and(|c| flag(c).load(Ordering::Relaxed)).into();
@@ -877,6 +887,7 @@ impl PeerClientHub {
                 version: s("hostVersion"),
                 phone_server_id: String::new(),
                 ssh: Default::default(),
+                wake: Vec::new(),
             });
         }
         if let Err(e) = self.keep_newest(&slug) {
@@ -2300,6 +2311,14 @@ fn apply_host_report(p: &mut PeerEntry, ready: &Value) -> bool {
         }
         _ => changed,
     };
+    // Absent while it's on no home network: keep the one it can be woken on.
+    let wake = crate::wakeonlan::reported(ready);
+    let changed = if wake.is_empty() || wake == p.wake {
+        changed
+    } else {
+        p.wake = wake;
+        true
+    };
     let headless = ready.get("hostHeadless").and_then(Value::as_bool);
     if p.headless == headless {
         return changed;
@@ -2497,6 +2516,8 @@ fn connect_session(
     );
     conn.supports_agent_exec
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
+    conn.supports_wake
+        .store(has_feature(crate::wakeonlan::FEATURE), Ordering::Relaxed);
     conn.keeps_terminals.store(
         has_feature(crate::termkeep::KEEPS_TERMINALS_FEATURE),
         Ordering::Relaxed,
@@ -2516,6 +2537,7 @@ fn connect_session(
     let (tx, rx) = mpsc::sync_channel::<String>(OUT_QUEUE);
     *conn.out.lock().unwrap() = Some(tx);
     conn.connected.store(true, Ordering::Relaxed);
+    hub.wake_over(&conn.slug);
     conn.last_error.lock().unwrap().clear();
     let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
     // Re-subscribe every terminal the frontend currently has open, so a reconnect
@@ -3119,6 +3141,7 @@ pub(crate) fn add_peer_blocking(
             version: String::new(),
             phone_server_id: String::new(),
             ssh: Default::default(),
+            wake: Vec::new(),
         });
     }
     hub.keep_newest(&slug)?;
@@ -3911,6 +3934,18 @@ mod tests {
             &json!({ "t": "ready", "hostAddrs": ["192.168.0.80"] })
         ));
         assert!(p.addrs.is_empty());
+    }
+
+    #[test]
+    fn how_to_wake_a_host_is_kept_while_it_names_no_network() {
+        let card = json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.0.80", "broadcast": "192.168.0.255" });
+        let mut p = PeerEntry::default();
+        let ready = json!({ "t": "ready", "wake": [card, { "mac": "nonsense" }] });
+        assert!(apply_host_report(&mut p, &ready));
+        assert_eq!(p.wake, [card.clone()]);
+        assert!(!apply_host_report(&mut p, &ready), "nothing new to save");
+        assert!(!apply_host_report(&mut p, &json!({ "t": "ready" })));
+        assert_eq!(p.wake, [card]);
     }
 
     #[test]

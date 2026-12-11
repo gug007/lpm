@@ -88,7 +88,7 @@ The command validates the entry before saving it and exits 2 if anything is wron
 | Event | When it fires | Narrow it with |
 |---|---|---|
 | `ciFailed` | CI fails on a commit pushed from this computer (needs `gh` signed in) | `--branches main,release` |
-| `serviceCrashed` | One of the project's services exits with an error code; noticed within a minute | `--services api,worker` |
+| `serviceCrashed` | One of the project's services exits with an error code and stays down (one with `restart: on-crash` counts once lpm gives up on it); noticed within a minute | `--services api,worker` |
 | `agentFinished` | An agent in a terminal finishes its turn | `--from docs-site,web` for agents in other projects; the default is the automation's own project |
 | `prReviewed` | A pull request the user opened gets a request for changes or comments on its lines (needs `gh`, or `glab` for GitLab, signed in) | `--branches main` for pull requests into those branches |
 | `prOpened` | A pull request is opened in the project's repository, or a draft becomes ready for review (same CLIs) | `--branches main` for pull requests into those branches |

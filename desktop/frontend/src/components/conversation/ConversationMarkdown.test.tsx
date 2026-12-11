@@ -84,6 +84,25 @@ describe("ConversationMarkdown", () => {
     expect(openPath).toHaveBeenCalledWith({ raw: "/Users/me/app/src/page.tsx", line: 9, col: 0, bare: false });
   });
 
+  it("links a picture on the agent's disk by its words, and shows one on the web", async () => {
+    await show("Here:\n\n![Cart page](shots/cart.png)\n\n![](/tmp/my%20cart.png)");
+    expect(container.querySelector("img")).toBeNull();
+    expect(links()).toEqual(["Cart page", "my cart.png"]);
+    click("Cart page");
+    expect(openPath).toHaveBeenCalledWith({ raw: "shots/cart.png", line: 0, col: 0, bare: false });
+
+    await show("[![Cart](shots/cart.png)](https://shop.test)");
+    expect(container.querySelector("img")).toBeNull();
+    expect(links()).toEqual(["Cart"]);
+
+    await show("![Badge](https://img.test/badge.svg)");
+    const badge = container.querySelector("img");
+    expect(badge?.getAttribute("src")).toBe("https://img.test/badge.svg");
+    await act(async () => badge!.dispatchEvent(new Event("error")));
+    expect(container.querySelector("img")).toBeNull();
+    expect(links()).toEqual(["Badge"]);
+  });
+
   it("links a bare name only when the project has the file", async () => {
     files.add("FileViewer.tsx");
     await show("Changed `FileViewer.tsx` on Node.js.");

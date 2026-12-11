@@ -117,3 +117,8 @@ All read on 2026-12-08 from the `CONDUCTOR_FACTS.sources` in `website/lib/rival-
 
 Where Conductor documents nothing (fan-out of one prompt in the app, restarting one process),
 the cell names what it does instead or says "not documented"; never a bare ✗.
+
+## Live demo in place of the clip — 2026-12-11
+
+The `start-project` clip and its `screenRecordingJsonLd` are gone. `DemoSection` moved up into its
+place, between `Checkouts` and the matrix; its tour already opened with Start.

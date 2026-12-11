@@ -21,12 +21,10 @@ impl TodoList {
     pub(crate) fn started(&mut self, name: &str, id: &str, input: &Value, call: &mut ToolCall) {
         match name {
             "TodoWrite" => {
-                self.tasks = list(input, "todos")
+                self.tasks = todos_of(input)
+                    .into_iter()
                     .enumerate()
-                    .map(|(n, todo)| {
-                        let todo = todo_of(str_of(todo, "content"), str_of(todo, "status"));
-                        ((n + 1).to_string(), todo)
-                    })
+                    .map(|(n, todo)| ((n + 1).to_string(), todo))
                     .collect();
             }
             "TaskCreate" => {
@@ -88,6 +86,13 @@ impl TodoList {
             .max();
         (top.unwrap_or(0) + 1).to_string()
     }
+}
+
+/// A whole list, as a call that sends one gives it.
+pub(crate) fn todos_of(input: &Value) -> Vec<Todo> {
+    list(input, "todos")
+        .map(|todo| todo_of(str_of(todo, "content"), str_of(todo, "status")))
+        .collect()
 }
 
 fn todo_of(text: &str, status: &str) -> Todo {

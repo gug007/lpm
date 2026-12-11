@@ -1,0 +1,128 @@
+// Claude Code's dialogs drawn without numbers. Most mark the answer Enter picks
+// and move the marker with the arrow keys: computer use, trusting a folder, or
+// an approval auto mode couldn't check ("Do you want to proceed?" over No and
+// Yes). One ticks boxes with Space over a row that goes on with them, the new
+// MCP servers of a project, and one is a notice whose hint names a key for each
+// answer. The twin of agent_dialog_unnumbered.rs.
+
+import type { AgentDialog, AgentDialogOption } from "./agentDialog";
+import { carriesOn, isBlank, KEY_HINT, readBody, SOLID_RULE, splitBody, splitTitled, TYPED } from "./agentDialogBody";
+import { ESC } from "./agentDialogForm";
+import { arrowsTo, SHIFT_TAB, SUBMIT_KEY, withInputs } from "./agentDialogInput";
+
+// The highlighted row.
+const MARKED = /^(\s*[❯›▶]\s+)\S/;
+const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
+const CANCEL_HINT = /\besc to cancel\b/i;
+const TICK_HINT = /^\s*space to select\b/i;
+const BOX = /^\s*([❯›▶]\s+)?\[(.)\]\s+(\S.*?)\s*$/;
+const GO_ROW = /^\s*([❯›▶]\s+)?(\S.*?)\s*$/;
+const KEY_ACTION = /^(enter|shift\+tab|esc) to (\S.*)$/i;
+const PRESSES: Record<string, string> = { enter: "\r", "shift+tab": SHIFT_TAB, esc: ESC };
+const MAX_HINT_LINES = 3;
+
+/** A dialog without numbers at the end of `lines`, or null. */
+export function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
+  const hint = lines.findLastIndex((line) => !isBlank(line));
+  if (hint < 0) return null;
+  return readTicks(lines, hint) ?? readNotice(lines, hint) ?? readMarked(lines, hint, cols);
+}
+
+/** The options over the hint: the block of rows above it, one of them marked,
+ *  each option's label starting in the column the marked row's does, where a
+ *  label the CLI wrapped also carries on. Rows indented further describe the
+ *  option above. Over the hint that only Esc cancels, the question sits right on
+ *  the options, further out than them. */
+function readMarked(lines: string[], hint: number, cols: number): AgentDialog | null {
+  const confirms = CONFIRM_HINT.test(lines[hint]);
+  if (!confirms && !CANCEL_HINT.test(lines[hint])) return null;
+  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
+  if (end < 0) return null;
+  let start = end;
+  while (start > 0 && !isBlank(lines[start - 1])) start--;
+  const marked = lines.slice(start, end + 1).filter((line) => MARKED.test(line));
+  if (marked.length !== 1) return null;
+  const column = MARKED.exec(marked[0])![1].length;
+  if (!confirms) {
+    // Claude's own prompt is marked in the first column.
+    if (!/^\s/.test(marked[0])) return null;
+    const top = start;
+    while (start < end && !MARKED.test(lines[start]) && lines[start].search(/\S/) < column) start++;
+    if (start === top || !lines[start - 1].trimEnd().endsWith("?")) return null;
+  }
+  const options: AgentDialogOption[] = [];
+  let above = 0;
+  for (const line of lines.slice(start, end + 1)) {
+    const mark = MARKED.exec(line);
+    const indent = line.search(/\S/);
+    const text = line.trim();
+    const option = options[options.length - 1];
+    if (mark ? mark[1].length !== column : indent < column) return null;
+    if (!mark && indent > column) {
+      if (!option) return null;
+      option.description = option.description ? `${option.description} ${text}` : text;
+    } else if (!mark && option && !option.description && carriesOn(above, text, cols)) {
+      option.label += ` ${text}`;
+    } else {
+      const label = mark ? line.slice(column).trim() : text;
+      options.push({ key: String(options.length + 1), label, description: "", selected: !!mark, typed: false });
+    }
+    above = line.trimEnd().length;
+  }
+  if (options.length < 2) return null;
+  const read = options.map((option) => {
+    const label = option.label.replace(KEY_HINT, "");
+    return { ...option, label, typed: TYPED.test(label) };
+  });
+  const body = readBody(lines, start);
+  return confirms
+    ? { ...splitTitled(body), options: read, unnumbered: true }
+    : { ...splitBody(body, cols), options: withInputs(read, [], [lines[hint]]), unnumbered: true };
+}
+
+/** A list of boxes over the row that goes on with the ones ticked. */
+function readTicks(lines: string[], hint: number): AgentDialog | null {
+  if (!TICK_HINT.test(lines[hint])) return null;
+  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
+  const go = end > 0 && !BOX.test(lines[end]) ? GO_ROW.exec(lines[end]) : null;
+  const last = lines.findLastIndex((line, i) => i < end && !isBlank(line));
+  if (!go || last < 0) return null;
+  let first = last + 1;
+  while (first > 0 && BOX.test(lines[first - 1])) first--;
+  const options = lines.slice(first, last + 1).map((line, i): AgentDialogOption => {
+    const [, mark, box, label] = BOX.exec(line)!;
+    return { key: String(i + 1), label, description: "", selected: !!mark, typed: false, checked: box !== " " };
+  });
+  const submit = { key: SUBMIT_KEY, label: go[2], description: "", selected: !!go[1], typed: false };
+  if (!options.length || [...options, submit].filter((option) => option.selected).length !== 1) return null;
+  return { ...splitTitled(readBody(lines, first)), options, submit, unnumbered: true };
+}
+
+/** A notice right under its rule, answered with the keys its hint names: "enter
+ *  to stay in auto mode · shift+tab to leave for accept edits mode". */
+function readNotice(lines: string[], hint: number): AgentDialog | null {
+  let start = hint;
+  while (start > 0 && hint - start < MAX_HINT_LINES && !isBlank(lines[start - 1])) start--;
+  const says = lines.slice(start, hint + 1).map((line) => line.trim()).join(" ");
+  const keys = says.split(" · ").map((part) => KEY_ACTION.exec(part));
+  if (!keys.some((key) => key?.[1].toLowerCase() === "shift+tab")) return null;
+  const options: AgentDialogOption[] = [];
+  for (const key of keys) {
+    if (!key) return null;
+    const press = PRESSES[key[1].toLowerCase()];
+    const label = key[2][0].toUpperCase() + key[2].slice(1);
+    options.push({ key: String(options.length + 1), label, description: "", selected: press === "\r", typed: false, press });
+  }
+  const rule = lines.findLastIndex((line, i) => i < start && SOLID_RULE.test(line));
+  const body = readBody(lines, start);
+  if (rule < 0 || isBlank(lines[rule + 1]) || lines[rule + 1].trimEnd() !== body.find(Boolean)) return null;
+  return { ...splitTitled(body), options, notice: true };
+}
+
+/** What picks `option`: the arrow keys from the highlighted one, then Space to
+ *  tick a box, nothing more for a text box, or Enter. */
+export function unnumberedKeys(dialog: AgentDialog, option: AgentDialogOption): string {
+  const arrows = arrowsTo(dialog, option) ?? "";
+  if (option.input) return arrows;
+  return arrows + (option.checked !== undefined ? " " : "\r");
+}

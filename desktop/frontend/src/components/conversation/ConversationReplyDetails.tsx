@@ -20,7 +20,7 @@ export function ConversationReplyDetails({ provider, meta }: { provider: MetaPro
   const rows: [string, ReactNode][] = [];
   if (meta.worked !== undefined) rows.push(["Worked", formatDuration(meta.worked)]);
   if (model) {
-    const named = provider === "claude" ? claudeModelName(turn.model ?? "") : "";
+    const named = provider === "codex" ? "" : claudeModelName(turn.model ?? "");
     rows.push(["Model", named && named !== turn.model ? `${model.text} · ${turn.model}` : model.text]);
   }
   const effort = part("effort");

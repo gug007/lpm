@@ -2,7 +2,8 @@ export const SITE_URL = "https://lpm.cx";
 export const REPO_SLUG = "gug007/lpm";
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 export const REPO_API_URL = `https://api.github.com/repos/${REPO_SLUG}`;
-export const RELEASES_URL = `${REPO_URL}/releases/latest`;
+export const ALL_RELEASES_URL = `${REPO_URL}/releases`;
+export const RELEASES_URL = `${ALL_RELEASES_URL}/latest`;
 export const DISCUSSIONS_URL = `${REPO_URL}/discussions`;
 export const SPONSORS_URL = "https://github.com/sponsors/gug007";
 export const SPONSORS_ENABLED = false;
@@ -10,6 +11,9 @@ export const SECURITY_REPORT_URL = `${REPO_URL}/security/advisories/new`;
 export const AI_AGENTS_PATH = "/best-terminal-for-claude-code-and-codex";
 export const CLAUDE_ACCOUNTS_PATH = "/claude-code-multiple-accounts";
 export const DOCS_PATH = "/docs";
+export const DOCS_SEARCH_INDEX_PATH = `${DOCS_PATH}/search.json`;
+export const DOWNLOAD_PATH = "/download";
+export const PROCFILE_PATH = "/procfile";
 export const SECURITY_PATH = "/security";
 export const CODE_SIGNING_PATH = "/code-signing";
 export const PRIVACY_PATH = "/privacy";
@@ -57,7 +61,7 @@ export const STORE_LINK_PATH = "/link";
 export const STORE_LINK_URL = `${SITE_URL}${STORE_LINK_PATH}`;
 export const VS_BASE_PATH = "/vs";
 export const VS_SLUGS = ["tmux", "cmux", "conductor", "iterm2"] as const;
-// Their pages are gone; each is a card on the hub that the old URL lands on.
+// Cards on the hub with no page of their own there.
 export const VS_HUB_ONLY = [
   "foreman",
   "overmind",
@@ -67,6 +71,10 @@ export const VS_HUB_ONLY = [
 export type VsSlug = (typeof VS_SLUGS)[number];
 export type VsHubOnlySlug = (typeof VS_HUB_ONLY)[number];
 export const vsPath = (slug: VsSlug): string => `${VS_BASE_PATH}/${slug}`;
+// Where they are covered instead, which is where their old URLs lead: the
+// Procfile page, except for Docker Compose, which has its card.
+export const hubOnlyPath = (slug: VsHubOnlySlug): string =>
+  `${slug === "docker-compose" ? VS_BASE_PATH : PROCFILE_PATH}#${slug}`;
 export const TELEGRAM_URL = "https://t.me/lpm_desktop";
 export const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@lpmcx";
 export const TIKTOK_URL = "https://www.tiktok.com/@lpm06557";

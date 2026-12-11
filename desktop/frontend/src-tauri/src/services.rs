@@ -69,6 +69,7 @@ impl ServiceState {
     fn clear(&self, name: &str) {
         self.running.lock().unwrap().remove(name);
         crate::readiness::clear(name);
+        crate::autorestart::clear(name);
     }
     pub fn snapshot(&self) -> HashMap<String, RunState> {
         self.running.lock().unwrap().clone()
@@ -221,6 +222,7 @@ fn start_session(
 ) -> Result<(), String> {
     crate::copy_reinstall::reinstall_before_start(name)?;
     crate::readiness::clear(name);
+    crate::autorestart::clear(name);
     let gate = crate::readiness::gate(&info.services, services, &[]);
     let deferred = gate.as_ref().map(|g| g.deferred()).unwrap_or_default();
     if let Err(e) = sessions::start_project_services_gated(
@@ -460,6 +462,7 @@ fn do_set_service_running(
         return do_stop_project(app, state, name);
     } else {
         crate::readiness::forget(name, service_name);
+        crate::autorestart::forget(name, service_name);
         stop_running_service(&info.session, running, service_name)?
     };
 
@@ -527,10 +530,46 @@ pub fn restart_project_service(
     result
 }
 
+/// Bring back the service `due` is about, unless it was started or stopped
+/// while this waited for its turn.
+pub(crate) fn restart_crashed(
+    app: &AppHandle,
+    state: &State<'_, ServiceState>,
+    due: &crate::autorestart::Due,
+) -> Result<(), String> {
+    let op = state.op_lock(&due.project);
+    let _op = op.lock().unwrap();
+    if !crate::autorestart::still_due(due) {
+        return Ok(());
+    }
+    let info = config::spawn_info(&due.project)?;
+    let running =
+        config::resolve_running_services(&info, &state.get_for_project(&due.project, &info));
+    let idx = running
+        .iter()
+        .position(|s| s == &due.service)
+        .ok_or_else(|| "that service is not running".to_string())?;
+    rerun_service_at(app, &info, &running, idx)
+}
+
+/// Run the `idx`-th running service's command again in its pane because someone
+/// asked to, which starts its count of crashes afresh.
+fn restart_service_at(
+    app: &AppHandle,
+    info: &config::SpawnInfo,
+    running: &[String],
+    idx: usize,
+) -> Result<(), String> {
+    if let Some(service) = running.get(idx) {
+        crate::autorestart::forget(&info.file_name, service);
+    }
+    rerun_service_at(app, info, running, idx)
+}
+
 /// Run the `idx`-th running service's command again in its pane, stopping
 /// whatever still runs there first. `running` is the resolved running-service
 /// list; `idx` indexes into it.
-fn restart_service_at(
+fn rerun_service_at(
     app: &AppHandle,
     info: &config::SpawnInfo,
     running: &[String],
@@ -623,6 +662,7 @@ pub fn stop_service(
         return Ok(()); // nothing recorded at that slot — already stopped
     };
     crate::readiness::forget(&project_name, &service);
+    crate::autorestart::forget(&project_name, &service);
     match service_pane_id(&info.session, &service, idx, running.len()) {
         PaneLookup::Found(pane_id) => sessions::stop_service_pane(&pane_id),
         PaneLookup::Gone => {

@@ -83,6 +83,7 @@ pub(super) fn note_tree(
                 item.get("emoji"),
                 item.get("canFork"),
                 item.get("canForkCopy"),
+                item.get("canContinueIn"),
                 item.get("canTitle"),
                 item.get("closesWhenDone"),
                 item.get("canSwitchAccount"),

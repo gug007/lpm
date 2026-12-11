@@ -21,7 +21,12 @@ internal class DemoWorld(val clock: Clock) {
         // Started, but its command ended: its pane, and so its logs, stay until it's
         // restarted or stopped.
         var exited: Boolean = false,
-        var exitCode: Int? = null
+        var exitCode: Int? = null,
+        // Times it was started again since it last stayed up, and when the next one is
+        // due (unix millis) while it waits for it.
+        var tries: Int = 0,
+        var restartAt: Long? = null,
+        var gaveUp: Boolean = false
     )
 
     data class Profile(var name: String, var services: List<String>)
@@ -281,6 +286,11 @@ internal class DemoWorld(val clock: Clock) {
     val ciMergeWatch = mutableMapOf<String, Dict>() // project -> its armed Merge When Checks Pass
     val ciFixLoops = mutableMapOf<String, DemoFixLoop>() // project -> its Keep fixing run
     var ciFixLoopNextId = 1
+
+    // What the blog is missing before it can start, and the fixes at work.
+    val startMissing = mutableListOf("packages:", "env:.env")
+    val startFixing = mutableSetOf<String>()
+
     val fileEdits = mutableMapOf<String, String>() // "project\npath" -> what the editor saved
 
     // The tab each resumed agent session runs in, by "provider:sessionId".

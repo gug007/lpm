@@ -199,6 +199,7 @@ pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undo
         start: saved,
         end: None,
         files: None,
+        stopped: false,
         queued: false,
         undone: false,
         safety: true,

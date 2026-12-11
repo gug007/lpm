@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The question a waiting agent asks, with the step it waits on shown whole — its
+/// The question a waiting agent asks, with the step it's about shown whole — its
 /// command, or the diff of its edit — so approving it is approving what it does:
 /// the desktop's ConversationAsk. Saying no, ending a form of questions, or
 /// "Chat about this" focuses the composer, for what to do instead; a text box's

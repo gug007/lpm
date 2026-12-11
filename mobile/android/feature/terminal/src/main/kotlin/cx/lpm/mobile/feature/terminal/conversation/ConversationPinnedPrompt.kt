@@ -130,7 +130,9 @@ internal fun BoxScope.ConversationPinnedPromptOver(
             info.visibleItemsInfo.lastOrNull { it.offset < line }?.key as? String
         }
     }
-    val pinned = remember(rows, top) { PinnedPrompt.prompt(rows, top) } ?: return
+    val pinned = remember(rows, top) {
+        PinnedPrompt.prompt(rows, PinnedPrompt.readRow(rows, top))
+    } ?: return
     ConversationPinnedPrompt(
         pinned.text,
         pinned.at,
@@ -156,6 +158,16 @@ internal object PinnedPrompt {
 
     /** A prompt pinned: its row, its words and when it was sent. */
     data class Pinned(val row: String, val text: String, val at: Long?)
+
+    /** What the list draws under its newest row, by key. */
+    private val UNDER_ROWS = setOf("plan", "awaiting", "status", "end")
+
+    /**
+     * The row being read when the list item [top] is at the top of the screen: the newest
+     * of [rows] once only what comes under it is left there, as over a tall question.
+     */
+    fun readRow(rows: List<ConversationRow>, top: String?): String? =
+        if (top in UNDER_ROWS) rows.lastOrNull()?.id else top
 
     /**
      * Of [rows], oldest first, the prompt of the turn the row [top] at the top of the

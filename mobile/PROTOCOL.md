@@ -169,6 +169,8 @@ the review on the open pull request; `"gitReviewThreads"` — `gitReviewThreads`
 `"gitIssues"` — `gitIssues` and `gitIssue`,
 the repository's open issues; `"gitCheckLog"` — `gitCheckLog`, the end of a
 failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project file;
+`"startCheck"` — `startCheck` and `startFix`, what's missing before a project can
+start;
 `"talk"` — `talkPlan` and `talkRun`, a spoken or typed request turned into a plan
 to approve (see [Talk](#talk));
 `"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
@@ -428,7 +430,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "deleteJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "deleteCopies": bool }` | `{ "t": "deleteJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — remove the job from `source`'s layer file and forget its saved state (run history, pause override); `deleteCopies` also tears down the duplicates its runs left behind. Writes off the read loop; refreshes desktop + pushes `jobs-changed` like `saveJob` |
 | `{ "t": "terminals", "project": "<name>" }` | `{ "t": "terminals", "project": "<name>", "terminals": [Terminal…] }` — a project the Mac hasn't shown since lpm started has its saved tabs restored first (off screen), so the reply can take a few seconds |
 | `{ "t": "slash", "id": "<termId>", "project": "<name>" }` | `{ "t": "slash", "id": "<termId>", "commands": [SlashCommand…] }` — slash-command autocomplete; empty unless the terminal runs a known AI CLI (the frontend registers each terminal's CLI, detected from its launch command). When `features` has `"lpmCommands"`, the list holds the user's [lpm commands](#lpm-commands) too (`source: "lpm"`, with `folder` and `scope`), and an agent command whose name one of them takes is left out. Any row may carry `recentRuns` and `lastRunAt`, and a skill not made in lpm its `folder`; the phone [puts the rows in order](#lpm-commands) |
-| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code or Codex transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's, for the phone's reply screen to show them as the conversation does; left out when it names none, and by a Mac that predates it. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
+| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's, for the phone's reply screen to show them as the conversation does; left out when it names none, and by a Mac that predates it. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
 | `{ "t": "upload", "id": "<termId>", "data": "<base64 blob>", "mime": "image/jpeg", "name": "<original filename>"?, "reqId": <any>? }` | `{ "t": "upload", "id": "<termId>", "ok": true, "path": "<on-Mac path>", "reqId": <any>? }` / `{ "ok": false, "error": "…", "reqId": <any>? }` — saves the blob to a temp file on the Mac (scp'd first for a remote pane); the phone drops the path into the composer, which pastes it so an agent loads it. With `name` the file is saved under its **original basename** (uniquified in a fresh temp subdir) and **any** `mime` is accepted — arbitrary files, not just images. Without `name` (image-only callers, unchanged) the file is keyed by `mime` (default `image/png`) like before. Runs on a worker thread (base64 decode + fs write + possible scp), so a large upload never stalls this connection's keystrokes/resizes — replies may therefore arrive **out of order**. Pass `reqId` (string or number) and it is echoed verbatim so the phone correlates each reply to its request by id rather than FIFO (FIFO desyncs permanently if a reply is lost on a socket drop). Omit `reqId` (older phones) → the reply omits it too, unchanged |
 | `{ "t": "uploadBegin", "id": "<termId>", "name": "<original filename>", "bytes": N, "reqId": <any> }` | `{ "t": "uploadBegin", "id": "<termId>", "ok": true, "uploadId": "<id>", "chunk": 1048576, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — starts the **chunked attach**, for a file too big for one `upload` frame (the phone uses it for every video and Files pick when `features` has `"fileUpload"`). The Mac opens an empty file under the name's basename in a fresh temp folder; over 1 GiB is refused here, before any bytes. `chunk` is the piece size to send. The same state machine takes a file from another Mac (`peeruploadhost.rs`) |
 | `{ "t": "uploadChunk", "id": "<termId>", "uploadId": "<id>", "offset": N, "b64": "<base64 piece>", "reqId": <any> }` | `{ "t": "uploadChunk", "id": "<termId>", "ok": true, "received": N, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — appends one piece. Pieces must arrive **in order** (`offset` = bytes received so far) and the Mac answers each on its own thread, so send the next only after this reply. A piece out of order or past `bytes` is refused and nothing is written. An upload untouched for 10 minutes is deleted |
@@ -490,10 +492,13 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "fileChunk", "project": "<name>", "path": "<abs \| ~/… \| relative path>", "offset": N, "length": N, "page": "<token>"?, "reqId": <any> }` | `{ "t": "fileChunk", "ok": true, "reqId": <any>, "path": "<resolved abs path>", "projectPath": "<path in the project>", "size": N, "mtime": <ms since epoch>, "offset": N, "data": "<base64>" }` / `{ "t": "fileChunk", "ok": false, "reqId": <any>, "missing": bool, "error": "…" }` — one byte range of **any** file, for the phone's file preview (a path tapped in a terminal, or the eye button in the @-mention list). `~/…` and absolute paths resolve on their own; a relative path resolves against `project`'s root. **Not** confined to the project (unlike `readFile`) — a paired phone already drives a shell on this machine. `length` is capped at 1 MiB; a range past the end returns empty `data`. Every reply carries the file's current `size` + `mtime`, so the phone can tell the file changed between ranges and start over. `missing: true` marks a path that doesn't exist: a path read off the terminal can be a guess (a long path the agent CLI line-wrapped, rejoined), so the phone then tries its next reading. `projectPath` is where the file sits in `project`, `/`-separated as git and `mentions` list it (`""` when it is outside the project); the phone names the file by it for Diff, Mention and Copy Path. A Mac that predates it leaves it out, and the phone then counts only a relative path as the project's. SSH projects are refused (their files are on another machine). With `"page": "<token>"` (an action page's [`files`](#action-popups)), `path` is instead relative to that page's folder and confined to it, as the desktop serves a page's own files: a folder answers with its `index.html`, a path that leaves the folder through `..` or a link is refused (`missing: false`), and a token the Mac no longer knows (it restarted) is refused with "Open this page again to load its files.". Each range reads on its own worker thread, so replies arrive **out of order** — the phone keeps several ranges in flight, matches them by `reqId`, and re-asks a range whose reply was lost |
 | `{ "t": "writeFile", "project": "<name>", "path": "<relative or abs path>", "content": "<utf-8 text>", "base": "<sha256 hex>", "reqId": <any>? }` | `{ "t": "writeFile", "project": "<name>", "path": "<as sent>", "reqId": <any>?, "ok": true, "size": N, "mtime": <ms since epoch>, "sha256": "<hex>" }` / `{ …, "ok": false, "changed": bool, "error": "…" }` — saves an edit made in the phone's file preview. `base` is the SHA-256 of the bytes the phone opened; the file is written only while it still hashes to it, so a change made on the Mac meanwhile (an agent's) is never overwritten: `changed: true` says so, and the phone opens the file again. Only a UTF-8 text file inside the project (symlinks resolved, `.git` excluded), at most 1 MiB; SSH projects are refused. `sha256` is the new content's, the `base` of the next save. Only when `features` has `"writeFile"`. Inline |
 | `{ "t": "start", "name": "<name>", "profile": "" }` | `{ "t": "start", "ok": true }` / `{ "ok": false, "error": "…" }`. The optional `profile` starts exactly that profile's services (empty = the project's active/default set); the phone offers a "Start with profile" variant when `ProjectInfo.profiles` is non-empty |
+| `{ "t": "startCheck", "project": "<name>", "profile": "" }` | `{ "t": "startCheck", "project": "<name>", "profile": "", "items": [StartItem] \| null }` — what's missing before that start's services can run: packages nobody installed, an env file nobody copied, a tool that isn't on the machine, a database that isn't up (`startcheck/`). Asked before a Start the person tapped, never before a restart; `[]` or `null` (an SSH project, or no telling in time) means start as before, and so does no answer within a second. **StartItem**: `{ "id", "kind": "packages"\|"env"\|"tool"\|"database", "title", "detail", "action": "<button>"\|null, "command": "…"\|null, "started": bool }`: `title` and `detail` are the words to show, `action` the button that sorts it out (null when lpm can't), `command` what that button runs, `started` when it was run and isn't done yet. `id` stays the same for the same finding, so Start anyway is remembered by the ids. Nothing in it comes out of an env file but a database's kind and port. Only when `features` has `"startCheck"`. Async |
+| `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<StartItem id>" }` | `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<id>", "ok": true, "open": ".env" \| null, "items": [StartItem] \| null }` / `{ …, "ok": false, "error": "…" }` — does what that item's button says: copies the example env file (`open` is the new file, relative to the project), or runs the item's command in a new tab on the desktop. The phone names the item, never a command. `items` is what's missing now. Only when `features` has `"startCheck"`. Async |
 | `{ "t": "stop", "name": "<name>" }` | `{ "t": "stop", "ok": … }` |
 | `{ "t": "toggleService", "name": "<name>", "service": "<svc>" }` | `{ "t": "toggleService", "ok": … }` |
 | `{ "t": "restartService", "name": "<name>", "service": "<svc>" }` | `{ "t": "restartService", "ok": true }` / `{ "ok": false, "error": "…" }` — stops the service's process (if it still runs) and starts it again in its pane; also how a service that ended (`exited` in `services`) is brought back. Async (worker): a restart waits up to ~3s for the old process. Older desktops never answer it |
 | `{ "t": "stopService", "name": "<name>", "service": "<svc>" }` | `{ "t": "stopService", "ok": true }` / `{ "ok": false, "error": "…" }` — stops one service whatever its state; unlike `toggleService`, never starts one that ended. Async (worker). Older desktops never answer it |
+| `{ "t": "stopRestarting", "name": "<name>", "service": "<svc>" }` | `{ "t": "stopRestarting", "ok": true }` — leaves a crashed service down instead of starting it again (its `restarting` goes; see **ProjectInfo**). Only for a service that has `restarting`, so an older desktop never gets it. Inline; emits `projects-changed` |
 | `{ "t": "ping" }` | `{ "t": "pong" }` — an app-level round trip the server answers; the iOS app doesn't use it (its keepalive is a **protocol-level** WebSocket Ping every ~20s, `URLSessionWebSocketTask.sendPing`, answered by tungstenite automatically). Liveness on the server keys off **any successful read** — a data frame, the phone's Ping, or a Pong: after ~30s of read silence the Mac sends a protocol-level Ping of its own (URLSession answers it with no app code involved), and after ~90s of silence it drops the connection — so a phone that vanished without a TCP reset can't leave a zombie session holding terminal control |
 
 ### Git review & ship
@@ -790,7 +795,7 @@ styles:
 | `{ "t": "saveConfig", "project": "<name>", "layer": "project"\|"repo"\|"global", "content": "<raw yaml>" }` | `{ "t": "saveConfig", "ok": true, "project": "<name>", "layer": "<layer>", "name": "<possibly-renamed>" }` / `{ "ok": false, "project": "<name>", "layer": "<layer>", "name": "<name>", "error": "…" }` — writes the exact text back (**comments preserved**). For the `project` layer, changing the top-level `name:` renames the project and `name` echoes the new project id (blocked while duplicates exist); a duplicate always writes to its parent's file and keeps its own name. `repo`/`global` echo the input project as `name`. Invalid YAML → `error` `"invalid YAML: …"`. Async (worker); emits `projects-changed` |
 | `{ "t": "serviceBody", "project": "<name>", "key": "<service>" }` | `{ "t": "serviceBody", "ok": true, "project": "<name>", "key": "<service>", "body": ServiceBody, "source": "project"\|"repo" }` / `{ "ok": false, "project": "<name>", "key": "<service>", "error": "…" }` — the service's stored mapping from the topmost layer that defines it (compact `key: cmd` normalized to `{ "cmd": … }`), to seed the phone's service editor. `source` is which layer it came from. Inline |
 | `{ "t": "actionBody", "project": "<name>", "key": "<action>" }` | `{ "t": "actionBody", "ok": true, "project": "<name>", "key": "<action>", "body": ActionBody, "section": "actions"\|"terminals", "source": "project"\|"repo"\|"global" }` / `{ "ok": false, "project": "<name>", "key": "<action>", "error": "…" }` — the action's full stored mapping from the topmost body-bearing layer, searching **both** `actions:` and `terminals:` (scalar shorthand normalized to `{ "cmd": … }`). `key` may be a `parent:child` composite (a nested child, resolved by descending `actions:` submaps). `section` says which section it lives in, `source` which layer. Inline |
-| `{ "t": "saveService", "project": "<name>", "key": "<service>", "payload": ServiceBody, "previousKey": "<old>"? }` | `{ "t": "saveService", "ok": true, "project": "<name>", "key": "<service>" }` / `{ "ok": false, "project": "<name>", "key": "<service>", "error": "…" }` — creates or edits `services.<key>`. `payload` carries the managed fields (`cmd` required; optional `cwd`, `port`, `portConflict`, `env`, `dependsOn`) — a field the payload **omits** is removed from the entry, so a cleared value doesn't linger, while user-authored fields outside that set survive. A compact `key: cmd` entry is promoted to a mapping before patching. With `previousKey` ≠ `key` the service is renamed: the map key moves in its owning layer and **every** reference (each `profiles:` list, other services' `dependsOn`/`depends_on`) is rewritten across all layers. A new key is created in the `project` layer. Async (worker); comments reflow; emits `projects-changed` |
+| `{ "t": "saveService", "project": "<name>", "key": "<service>", "payload": ServiceBody, "previousKey": "<old>"? }` | `{ "t": "saveService", "ok": true, "project": "<name>", "key": "<service>" }` / `{ "ok": false, "project": "<name>", "key": "<service>", "error": "…" }` — creates or edits `services.<key>`. `payload` carries the managed fields (`cmd` required; optional `cwd`, `port`, `portConflict`, `env`, `dependsOn`) — a field the payload **omits** is removed from the entry, so a cleared value doesn't linger, while user-authored fields outside that set survive. `restart` is the exception: it's written when sent and left as it is when omitted. A compact `key: cmd` entry is promoted to a mapping before patching. With `previousKey` ≠ `key` the service is renamed: the map key moves in its owning layer and **every** reference (each `profiles:` list, other services' `dependsOn`/`depends_on`) is rewritten across all layers. A new key is created in the `project` layer. Async (worker); comments reflow; emits `projects-changed` |
 | `{ "t": "deleteService", "project": "<name>", "key": "<service>" }` | `{ "t": "deleteService", "ok": true, "project": "<name>", "key": "<service>" }` / `{ "ok": false, "project": "<name>", "key": "<service>", "error": "…" }` — deletes `services.<key>` from its owning layer and strips every reference to it (profile lists + other services' `dependsOn`/`depends_on`) across all layers, dropping an emptied `services:` map. Async (worker); comments reflow; emits `projects-changed` |
 | `{ "t": "saveProfile", "project": "<name>", "name": "<profile>", "services": ["<service>"…], "previousName": "<old>"? }` | `{ "t": "saveProfile", "ok": true, "project": "<name>", "name": "<profile>" }` / `{ "ok": false, "project": "<name>", "name": "<profile>", "error": "…" }` — sets `profiles.<name>` to the given service list. With `previousName` ≠ `name` the profile is renamed in its owning layer first. A new profile is created in the `project` layer. Async (worker); comments reflow; emits `projects-changed` |
 | `{ "t": "deleteProfile", "project": "<name>", "name": "<profile>" }` | `{ "t": "deleteProfile", "ok": true, "project": "<name>", "name": "<profile>" }` / `{ "ok": false, "project": "<name>", "name": "<profile>", "error": "…" }` — deletes `profiles.<name>` from its owning layer, dropping an emptied `profiles:` map. Async (worker); comments reflow; emits `projects-changed` |
@@ -1158,7 +1163,7 @@ the title. Closed tabs with no transcript behind them aren't listed.
 |---|---|
 | `{ "t": "agentOptions" }` | `{ "t": "agentOptions", "agents": [AgentOption…] }` — the agents a tab can start, in the desktop's order, with the models and levels its launch picker lists (see AgentOption below). `[]` until the Mac's main window has started. Inline |
 | `{ "t": "agentSessions", "project": "<name>", "search"?: "<text>", "limit"?: N }` | `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": true, "sessions": [AgentSession…], "hasMore": bool }` / `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": false, "error": "…" }` — one page, newest first. `search` and `limit` echo the request (`""` and 40 when it left them out): replies can land out of order, so drop one whose `search` isn't the query on screen. `search` matches titles and opening prompts on the Mac; `limit` defaults to 40 (clamped 1–500). `hasMore` means older ones exist: ask again with a bigger `limit`. Reading transcripts takes a while, so the reply arrives on the out-queue |
-| `{ "t": "chatSearch", "project": "<name>", "query": "<words>" }` | `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": true, "chats": [ChatSearchHit…], "searched": N, "more": bool }` / `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": false, "error": "…" }` — the project's Claude Code and Codex conversations that say the words in what was asked or answered (case ignored; tool calls and their output aren't searched), newest first, at most 3 places in each and 40 in all. Fewer than 2 characters finds nothing. `searched` is how many conversations were read and `more` means older ones were left unread. Replies can land out of order, so drop one whose `query` isn't the words on screen; a newer `chatSearch` from the phone stops the one before it, which then answers with what it had found. It reads transcripts, so the reply arrives on the out-queue. Each conversation's `session` is its `agentSessions` row, so it resumes and opens like one |
+| `{ "t": "chatSearch", "project": "<name>", "query": "<words>" }` | `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": true, "chats": [ChatSearchHit…], "searched": N, "more": bool }` / `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": false, "error": "…" }` — the project's Claude Code, Codex and OpenCode conversations that say the words in what was asked or answered (case ignored; tool calls and their output aren't searched), newest first, at most 3 places in each and 40 in all. Fewer than 2 characters finds nothing. `searched` is how many conversations were read and `more` means older ones were left unread. Replies can land out of order, so drop one whose `query` isn't the words on screen; a newer `chatSearch` from the phone stops the one before it, which then answers with what it had found. It reads transcripts, so the reply arrives on the out-queue. Each conversation's `session` is its `agentSessions` row, so it resumes and opens like one |
 | `{ "t": "resumeSession", "project": "<name>", "provider": "claude"\|"codex"\|"gemini"\|"opencode"\|"cursor", "sessionId": "<id>", "title": "<row title>" }` | `{ "t": "resumeSession", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "Open the lpm app on your Mac to resume a session." }` — relay; continues the conversation in a new tab behind whatever the Mac shows, exactly as picking it in the desktop's Resume session does: the tab history's own resume command and name when the project closed that tab, else `claude --resume <id>` / `codex resume <id>` / `gemini --resume <id>` / `opencode --session <id>` / `cursor-agent --resume <id>` named `title`. A Mac older than the last three ignores them, so the phone sends one only from a row that Mac listed. A conversation already open in a tab (its row's `openIn`) gets no second one — open that tab instead. The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "listDir", "project": "<name>", "dir": "<relative dir>" }` | `{ "t": "listDir", "project": "<name>", "dir": "<dir>", "ok": true, "root": "<abs project root>", "entries": [DirEntry…] }` / `{ …, "ok": false, "error": "…" }` — one folder (`""` = the project root), as the desktop's Files tab lists it: folders first, then names in natural order regardless of case; `.git` and other VCS folders never listed. The path is confined to the project (`..` is refused). A file opens with `fileChunk` at `<dir>/<name>`; `root` joined with that is its absolute path (Copy Path). With `"locatePath"`, `dir` can also be absolute: a folder outside the project, as `locatePath` gave it in `at`, or one under it. Its entries carry no Git marks, and `<dir>/<name>` is already the absolute path. Out-queue |
 | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>" }` | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>", "ok": true, "kind": "file"\|"dir"\|"missing", "at": "<abs path>", "rel": "<relative path>"\|null }` / `{ …, "ok": false, "error": "…" }` — where a typed path leads on the machine. `path` is absolute, under the home folder (`~/`), or relative to the project (`./`, `../`); `rel` is its place in the project (`""` is the project's own folder), `null` outside it. `"missing"` covers what nothing can open, such as a socket. Out-queue |
@@ -1177,27 +1182,34 @@ refuses it.
 Only when `features` has `"agentConversation"`. An agent tab's conversation as a list
 — what the person asked, what the agent said, and one line for each thing it did —
 which the phone's terminal screen shows in place of the terminal (More → View →
-Conversation). The Mac reads it from the transcript Claude Code or Codex keeps, so it
-holds the whole conversation and not what the terminal still has on screen. As with
-`answers`, the phone names the terminal and never a session, and it offers the view
-only for a local `claude` or `codex` tab; a tab whose agent hasn't started a
-conversation yet, or that the Mac knows none for, has an empty one. A forked Codex
-tab's starts at the fork: its rollout holds nothing from before it.
+Conversation). The Mac reads it from the transcript Claude Code, Codex or OpenCode
+keeps, so it holds the whole conversation and not what the terminal still has on
+screen. As with `answers`, the phone names the terminal and never a session, and it
+offers the view only for a local `claude` or `codex` tab, or an `opencode` one listed
+with `canContinueIn` (OpenCode 2 reports its session; OpenCode 1 doesn't, and a Mac that
+predates it lists none); a tab whose agent hasn't started a conversation yet, or that
+the Mac knows none for, has an empty one. A forked Codex tab's starts at the fork: its
+rollout holds nothing from before it. OpenCode's has no `usage`, and what it asks
+(a permission, a question) is answered in the terminal: until then the phone holds a
+message back, as Enter would pick the highlighted answer. A prompt to `opencode` that ends
+in an `@` word goes out with a space after it, or OpenCode's file list takes its Enter.
 
 When `features` has `"conversationAgents"`, `conversationWatch`, `conversationUnwatch`,
 `conversationPage`, `conversationDetail` and `conversationImage` take an optional
 `"agent": "<entry id>"`: the id of a subagent's call in the tab's conversation (one
 whose entry carries `agent`). The request is then about that subagent's own
 conversation, read from the transcript Claude Code writes for it
-(<session>/subagents/), and the replies and `conversation` frames carry the same
-`agent`. Its first entry is the prompt Claude gave it, with `origin.via` `"claude"`;
+(<session>/subagents/) or the session OpenCode gives it, and the replies and
+`conversation` frames carry the same `agent`. Its first entry is the prompt Claude gave it, with `origin.via` `"claude"` (no
+`origin` from OpenCode);
 a message a person sent it while it worked shows as a prompt of its own. A watch with
 `agent` is separate from the tab's: the phone keeps both while an agent's chat shows
 over the tab's. Until the Mac finds that transcript the list is empty, and it keeps
-looking while the watch lasts. Only Claude Code tabs have one. The phone can't send an agent a message
-directly: Claude Code has no way in for one typed at the prompt, so the phone sends
+looking while the watch lasts. Only Claude Code and OpenCode tabs have one. The phone
+can't send an agent a message directly: Claude Code has no way in for one typed at the prompt, so the phone sends
 the tab a prompt asking Claude to pass it on with SendMessage, word for word, as the
-desktop does.
+desktop does. OpenCode has no such tool, so a message sent there goes to the tab's own
+agent as written.
 
 | Request | Reply |
 |---|---|
@@ -1207,7 +1219,7 @@ desktop does.
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1233,6 +1245,25 @@ under 20%, that opens a card: "Context", "N% left", a bar, "61k of 200k tokens u
 ("Claude plan, this week" · "N% used") when the phone has it, and "Claude compacts the
 conversation on its own when context runs low." (Codex by name for Codex). The newest
 compacted notice ends in "N% left now", which opens the same card.
+
+**ConversationHeld**: what holds Claude Code up now, which its transcript doesn't say, so
+the Mac reads it off the tab's screen (`agent_screen_held.rs`, the twin of the desktop's
+`agentHeld.ts`). Every frame carries it while it lasts, and a frame without it (other than
+an `ok: false` one) says it's over, so keep only the newest frame's. It also comes alone,
+as `"reset": false, "items": []`.
+- `{ "kind": "retry", "reason": "…", "secs": N, "attempt": N, "of": N }` — a request
+  failed and goes out again in `secs`, counted from when the frame came in; after `of`
+  tries the turn stops. A new frame comes with each try, not each second. It stands in for
+  the Working line: "Retrying in 8s · attempt 5 of 10" ("now" once the time is up), with
+  `reason` under it.
+- `{ "kind": "limit", "when": "at 4am" }` — the turn stopped at the plan's limit and Claude
+  goes on by itself `when` it resets ("shortly" once it has). The `error` notice under the
+  last entry then draws as a blue card, "Claude will continue by itself at 4am", with Don't
+  Continue (Esc, an `in` frame, which is how Claude's own screen cancels it) and Show
+  Terminal; on a tab that can move, Don't Continue goes beside Continue on <account> and
+  Other Account.
+
+Only for Claude Code, and left out by a Mac that predates it.
 
 **ConversationItem**: `{ "id": "…", "at"?: N, "kind": … }`, oldest first, where `at` is
 when the transcript says the entry was written, in epoch ms — for a `"tool"` when it was
@@ -1372,7 +1403,7 @@ predates it). And one of:
   six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
   it leaves `plan` out: the step stays a line.
 - `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"|"background"`,
-  `"turn"?: TurnStats` — what happened to the conversation itself ("Interrupted", "Conversation compacted", an API
+  `"resumed"?: true`, `"turn"?: TurnStats` — what happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error, or a `warning` the CLI gave in place of an answer, such as "Unknown command:
   /x" after a slash command it doesn't have). A `background` notice says work the agent
   sent to the background ended while it waited ("Background command "Run the tests"
@@ -1391,7 +1422,10 @@ predates it). And one of:
   bar: the account is the `limitStop`'s `offer`, else the signed-in one other than
   `claudeAccount` with the lowest worst live `limits` window under 100%, one with no
   reading after those. A pick sends `switchTerminalAccount` alone; the Mac says
-  "Continue where you left off." itself.
+  "Continue where you left off." itself. `resumed` on an `error` says Claude waited the
+  plan's limit out and went on by itself: it draws as the `held` limit's card, with "Claude
+  went on by itself once the limit reset" and no buttons. A turn that ends on an
+  `interrupted` notice says how long it took only there, not again in its footer.
 - `"kind": "teammate"`, `"messages": [TeammateMessage…]`, `"turn"?: TurnStats` — what other
   Claude Code sessions on the agent's team sent it, delivered together (one or more,
   oldest first). It wakes the agent, so a turn starts here as at a prompt, and `turn`
@@ -2356,7 +2390,7 @@ the question and its options under the agent's row and answer with one tap.
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "start"?: true, "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "notice"?: true, "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason); `more` is the rest of them, for a card with
@@ -2370,9 +2404,14 @@ rather than answering; `submit` (label "Submit", or "Next" when another
 question follows) is picked like an option to move on. Older Macs send neither.
 Beside a preview, picking an option also answers it: the Mac types its number
 and Enter. Some of Claude Code's dialogs (computer use asking for an app,
-trusting a folder) draw no numbers: there `key` is the option's place, counted
-from 1, and the Mac moves the highlight to it with the arrow keys and presses
-Enter.
+trusting a folder, an approval auto mode couldn't check) draw no numbers: there
+`key` is the option's place, counted from 1, and the Mac moves the highlight to it
+with the arrow keys and presses Enter. The list of a project's new MCP servers
+draws none either: its options carry `checked`, a pick ticks one, and `submit` is
+the row that goes on with the ones ticked, under its own words ("Enable
+selected"). `notice` is true for what the agent has to say before it goes on
+("Claude is in auto mode…"), whose options are the keys its hint names: it isn't
+about the call the agent waits on, so the card leaves that step out.
 
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
@@ -2395,13 +2434,14 @@ question changed. Check it again before answering." otherwise) and the screen
 still shows the dialog the phone was shown, as any answer; `input` and `form`
 also need their own features.
 
-The phone asks with `start` while an agent tab's chat is loaded with nothing in
-it and the agent is neither at work nor waiting (the desktop's
-ConversationStart), or with entries in it, none being sent, while nothing has
-reported on the terminal — no row for it, or an `Idle` one (the desktop's chat
-does so for a tab it moved to another account). It asks once as the chat shows
-and again a moment after each time the terminal draws or comes back in a `seed`,
-and shows the question in place of "No Conversation Yet", or under the
+The phone asks with `start` while an agent tab's chat is loaded with nothing
+being sent and the agent is neither at work nor waiting, as the desktop's chat
+does (`useScreenAsk.ts`): a resumed session can ask about a project's new MCP
+server, and a notice can come up after a turn. The Mac answers `dialog: null`
+while the agent's own input box is up: a question takes its place, so what reads
+like one then is a numbered message being written. The phone asks once as the chat
+shows and again a moment after each time the terminal draws or comes back in a
+`seed`, and shows the question in place of "No Conversation Yet", or under the
 conversation. It stops when the last chat reading the tab leaves the screen, or a
 report or a prompt sent takes over. A pick there stays sent until the dialog on
 screen changes or goes away: the read's missing `key` doesn't mean the agent
@@ -2476,8 +2516,8 @@ desktop does, without opening the tab:
   Beside a preview Claude Code draws it without a number: the Mac reads it as
   the option after the last, and a pick reaches it with the arrow keys.
 - `"amends": true` — only when `features` also has `"agentDialogAmend"`: on a
-  permission prompt whose hint offers "Tab to amend", its first answer (the yes)
-  and its no. Besides picking it plainly, the phone can answer it with words for
+  permission prompt whose hint offers "Tab to amend", its first yes and
+  its no. Besides picking it plainly, the phone can answer it with words for
   the agent, as the desktop card's "Or answer with a note:" row does: "Yes, and
   tell Claude what to do next" and "No, and tell Claude what to do differently"
   (the agent's name in place of Claude). That is an `input` naming the option;
@@ -2513,15 +2553,18 @@ with no options, `question` the server's message, and `mcpForm`:
 `McpForm`: `{ "server": "<name>", "message": "…", "fields": [Field…], "above": N, "below": N, "button"?: "accept" | "decline", "url"?: ["…"] }`
 
 - `fields`: the fields on screen, top first:
-  `{ "label": "Size", "required": bool, "value": "…", "current": bool, "kind"?: "text" | "list" | "toggle", "choices"?: [{ "label", "picked": bool, "current": bool }…], "many"?: true, "description"?: "…", "error"?: "…" }`.
+  `{ "label": "Size", "required": bool, "value": "…", "current": bool, "kind"?: "text" | "list" | "toggle", "choices"?: [{ "label", "picked": bool, "current": bool }…], "choicesAbove"?: N, "choicesBelow"?: N, "many"?: true, "description"?: "…", "error"?: "…" }`.
   `value` is `""` while it holds nothing; `kind` is said only on the current
   field: written words, a list to pick from (`choices` while it's open, any
-  number picked when `many`), or a yes/no. `description` is what the server
-  says the field is for, `error` what the form says is wrong with it.
+  number picked when `many`), or a yes/no. `choicesAbove` and `choicesBelow` are
+  the choices of a longer list scrolled out of sight, absent when there are none
+  and from an older Mac. `description` is what the server says the field is for,
+  `error` what the form says is wrong with it. The terminal shows only a part of a
+  long text; one a phone wrote comes whole (`remote/mcp_text.rs`).
 - `above` / `below`: fields scrolled out of sight.
 - `button`: the button highlighted, when no field is.
-- `url`: the link the server asks to open, as its rows show it, in place of
-  fields; Accept opens it in the Mac's browser.
+- `url`: the link the server asks to open, whole, in place of fields (an older Mac
+  sends the rows it's drawn over); Accept opens it in the Mac's browser.
 
 `id` covers the server, the message, the link and each field's label and
 error, not what is filled in, so a form stays the same dialog while the phone
@@ -2537,13 +2580,15 @@ predates it still shows what it asks.
 - `{ "kind": "field", "to": N }` — move to field `N` (from 0; -1 is the one
   hidden above, the field count the one hidden below): ↑/↓, after ← off an open
   list or off Decline.
-- `{ "kind": "text", "text": "…" }` — on a `text` field: Backspace over what it
+- `{ "kind": "text", "text": "…" }` — on a `text` field: Backspace over all it
   holds, then `text` (up to 1000 characters, newlines read as spaces, control
   keys dropped).
 - `{ "kind": "open" }` / `{ "kind": "close" }` — open a `list` field (→) or close
   it (←).
 - `{ "kind": "choose", "to": N }` — in an open list, move to choice `N` and press
   Space: picks it, or ticks or clears it when `many`.
+- `{ "kind": "more", "by": 1 | -1 }` — in an open list with `choicesBelow` or
+  `choicesAbove`: the arrow keys to its next or previous page.
 - `{ "kind": "toggle", "to": "Yes" | "No" }` — on a `toggle` field: Space until
   it says so (not set → Yes → No → Yes).
 - `{ "kind": "unset" }` — Backspace on a `list` or `toggle` field.
@@ -2586,6 +2631,22 @@ went back but the files couldn't, `ok` is false and `error` begins "Claude went
 back, but lpm couldn't put the files back." The confirm then says: "N files
 changed since then. lpm puts every file back as it was before the prompt, what
 commands changed included, and Claude forgets everything after it."
+
+#### Stopping an agent from its chat
+
+Only when `features` has `"stopAgent"`. Claude Code stopped before it answers puts the
+prompt back in its own input box, which the chat hides, so the phone's next message would
+be sent glued to it. `remote/stop_agent.rs` stops it as the desktop's chat does.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "stopAgent", "project": "<name>", "terminalId": "<id>", "prompt": "…", "reqId"?: <any> }` | `{ "t": "stopAgent", "ok": true, "back": bool, "reqId": <any> }` / `{ "t": "stopAgent", "ok": false, "error": "…", "reqId": <any> }` — sends Esc, then waits up to 1.5 s for Claude to hand `prompt` back. When it does, the Mac empties the input box, the conversation stops short of that prompt, and `back` is true: the phone puts the prompt's text and pictures in its own composer. `back` is false when Claude kept the prompt, when something was already typed in its input box, or for another agent; the agent was stopped either way. Runs off the read loop |
+
+The phone sends it from a Claude Code tab's chat while its newest prompt has no answer
+yet (nothing after it but thoughts, and not one queued for after the turn), with that
+prompt's text. Anywhere else, and for a Mac without the feature, Stop is Esc in an `in`
+frame. Claude at its prompt opens its rewind list on two Escs, so the phone takes no
+second Stop for 2.5 s unless a message went out since.
 
 #### Undoing an agent's turn
 
@@ -2752,7 +2813,13 @@ running: bool
 services: [ { name, cmd, cwd, port, configPort?, portConflict, env } ]   // running services. `port` is the one
                           // this project runs it on; `configPort` is present only in a copy whose ports moved
                           // (`copyPorts` below) and is the port as the config writes it, the one an edit saves
-allServices: [ … ]
+                          // Each also has `restart: bool`, whether it starts again when it crashes (absent from a
+                          // desktop that can't do that). One that ended has `exited: true` and `exitCode`; a crashed
+                          // one the desktop is about to start again has `restarting: { at: unix MILLIS, wait: SECONDS,
+                          // try, of }` (the try that comes next, out of how many), and one it stopped trying for has
+                          // `gaveUpAfter: N`, the tries it made. `stopRestarting` leaves it down, `restartService`
+                          // starts it now
+allServices: [ … ]        // every declared service, with `restart` too
 profiles: [ { name, services } ]
 activeProfile: string
 statusEntries: [StatusEntry]
@@ -2863,6 +2930,9 @@ port: number?
 portConflict: string?
 env: { <k>: <v> }?
 dependsOn: [string]?
+restart: string?      // "on-crash" or "never". Sent only when the person moved the switch: left out, the desktop
+                      // keeps what the file says. Whether it's on now comes from ProjectInfo's `restart`, which
+                      // also counts what a shared layer sets
 ```
 
 **ActionBody** (the `body`/`payload` of `actionBody`/`saveAction`) — an action's
@@ -3218,7 +3288,7 @@ pinned: bool     // desktop tab pin state
 emoji: string    // the tab's emoji icon (empty if unset) — mirrors the desktop tab icon; agent glyphs as on ActionInfo
 canFork: bool    // the desktop's tab menu offers Fork session (an agent tab with a conversation to fork)
 canForkCopy: bool // … and Fork into copy (not for a project that runs over SSH)
-canContinueIn: bool // … and Continue in another agent (a Claude or Codex tab with a conversation, not over SSH)
+canContinueIn: bool // … and Continue in another agent (a Claude, Codex or OpenCode tab with a conversation, not over SSH)
 canTitle: bool   // … and Use conversation title (a renamed agent tab with a conversation)
 closesWhenDone: bool // waits for its agent to finish, then closes by itself (absent = false); `keepTerminal` takes it back
 canSwitchAccount: bool // … and Claude account (a Claude tab on this Mac, not over SSH)
@@ -3354,7 +3424,10 @@ d = "<utf-8 text>"              // sent as-is
   and does **not** `resize`. A **chat** draws no terminal, so it takes no part: a
   phone showing one subscribes with `chat: true`, sends `release` on switching to
   it and `claim` on switching back, never `resize`s while in it, and keeps its
-  composer whoever owns the terminal (`in` was never owner-only). A desktop window
+  composer whoever owns the terminal (`in` was never owner-only). The chat's
+  questions are read off the terminal's screen, so once nothing shows the terminal
+  (after a `release`, or a `sub` with `chat: true`) the Mac grows one left smaller
+  than 80 × 45 to that (`remote/chat_size.rs`). A desktop window
   showing a tab's chat likewise neither presents nor claims it. The server enforces this: a `resize` from a non-owner
   phone is dropped. Ownership transfers to a remaining presenter when the owner
   `unsub`s or disconnects, and every change is pushed as a `control` frame (and the

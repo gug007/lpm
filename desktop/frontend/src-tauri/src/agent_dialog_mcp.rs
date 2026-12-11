@@ -2,9 +2,7 @@
 //! elicitation), read for the phone as the desktop reads it
 //! (agentDialogMcpForm.ts): its fields, one highlighted, under the server's
 //! message and over Accept and Decline — or no fields, only the question, or a
-//! link the server asks to open. Filled in with the keys the terminal takes: ↑/↓
-//! from field to field, letters into a text field, → opening a list and ←
-//! closing it, Space picking in a list or flipping a yes/no, Backspace clearing.
+//! link the server asks to open. agent_dialog_mcp_keys.rs fills it in.
 use super::re;
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
@@ -16,21 +14,17 @@ static HEADER: LazyLock<Regex> = LazyLock::new(|| {
 static BUTTONS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(❯\s+)?Accept\s+(❯\s+)?Decline\s*$"));
 static HINT_END: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bEsc to cancel\b"));
 static HINT_MOVE: LazyLock<Regex> = LazyLock::new(|| re(r"↑/↓ to navigate|←/→ to switch"));
-static HINT_TOGGLE: LazyLock<Regex> = LazyLock::new(|| re(r"(?i) Space to toggle\b"));
+static HINT_TOGGLE: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bSpace to toggle\b"));
+// Its value is beside it, or on a screen too narrow for that, on the row below.
 static FIELD: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^(\s*)(❯\s+)?(\S.*?)(\*)?:\s{2,}(\S.*?)\s*$"));
+    LazyLock::new(|| re(r"^(\s*)(❯\s+)?(\S.*?)(\*)?:(?:\s{2,}(\S.*?))?\s*$"));
+const VALUE_INDENT: usize = 2;
 static CHOICE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(❯\s+)?([◯◉☐☒])\s+(.+?)\s*$"));
 static MORE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([↑↓]) (\d+) more\s*$"));
+static GUTTER: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*│ ?"));
 
 const PLACEHOLDER: &str = "Type something…";
 const UNSET: &str = "not set";
-const UP: &str = "\x1b[A";
-const DOWN: &str = "\x1b[B";
-const RIGHT: &str = "\x1b[C";
-const LEFT: &str = "\x1b[D";
-const BACKSPACE: &str = "\x7f";
-/// The most a text field takes from the phone, as a written answer does.
-const MAX_TEXT_CHARS: usize = 1000;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct McpFormChoice {
@@ -62,10 +56,15 @@ pub struct McpFormField {
     pub choices: Option<Vec<McpFormChoice>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub many: bool,
+    /// Choices scrolled out of sight above and below the ones shown.
+    #[serde(rename = "choicesAbove", skip_serializing_if = "is_zero")]
+    pub choices_above: usize,
+    #[serde(rename = "choicesBelow", skip_serializing_if = "is_zero")]
+    pub choices_below: usize,
     /// What the form says is wrong with it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// What the server says it's for, shown faint under it.
+    /// What the server says it's for, shown under it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
@@ -88,7 +87,7 @@ pub struct McpForm {
     /// The button highlighted, when no field is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub button: Option<McpButton>,
-    /// The link the server asks to open, as its rows show it, in place of fields.
+    /// The link the server asks to open, in place of fields.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<Vec<String>>,
 }
@@ -109,6 +108,10 @@ pub enum McpFormAction {
     Choose {
         to: usize,
     },
+    /// Turn a list longer than the screen by a page: down, or up when negative.
+    More {
+        by: i64,
+    },
     Toggle {
         to: String,
     },
@@ -121,17 +124,26 @@ fn indent(line: &str) -> usize {
     line.chars().take_while(|c| c.is_whitespace()).count()
 }
 
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
 fn is_hint(line: &str) -> bool {
     HINT_END.is_match(line) && HINT_MOVE.is_match(line)
 }
 
-/// The MCP form at the bottom of `lines`, or None when there is none. `faint`
-/// says whether row `i` is drawn faint, as a field's description is and what's
-/// wrong with it isn't.
-pub fn read<S: AsRef<str>>(lines: &[S], faint: &dyn Fn(usize) -> bool) -> Option<McpForm> {
+/// The MCP form at the bottom of `lines`, or None when there is none. `wrong`
+/// says whether row `i` is drawn red, as what's wrong with a field is and what
+/// it's for isn't.
+pub fn read<S: AsRef<str>>(lines: &[S], wrong: &dyn Fn(usize) -> bool) -> Option<McpForm> {
     let line = |i: usize| lines[i].as_ref();
     let top = (0..lines.len()).rev().find(|&i| HEADER.is_match(line(i)))?;
-    let hint = (top + 1..lines.len()).find(|&i| is_hint(line(i)))?;
+    // The hint wraps on a narrow screen.
+    let hint_at = |i: usize| {
+        let rest = lines.get(i + 1).map_or("", |line| line.as_ref().trim());
+        format!("{} {rest}", line(i).trim_end())
+    };
+    let hint = (top + 1..lines.len()).find(|&i| is_hint(&hint_at(i)))?;
     let buttons = (top + 1..lines.len()).find(|&i| BUTTONS.is_match(line(i)))?;
     if buttons > hint {
         return None;
@@ -149,20 +161,26 @@ pub fn read<S: AsRef<str>>(lines: &[S], faint: &dyn Fn(usize) -> bool) -> Option
         message.push(line(i).trim());
         i += 1;
     }
+    // A form's message goes on at the header's column, where its fields sit further in.
+    for at in i..buttons {
+        let row = line(at);
+        if link || indent(row) > indent(line(top)) || row.trim_start().starts_with('❯') {
+            break;
+        }
+        if !row.trim().is_empty() {
+            message.push(row.trim());
+            i = at + 1;
+        }
+    }
     let mut form = McpForm {
         server: header[1].to_string(),
         message: message.join(" "),
         ..Default::default()
     };
     if link {
-        form.url = Some(
-            (i..buttons)
-                .map(|at| line(at).trim().to_string())
-                .filter(|row| !row.is_empty())
-                .collect(),
-        );
+        form.url = Some(read_link(&lines[i..buttons]));
     } else {
-        read_fields(lines, i..buttons, &mut form, faint);
+        read_fields(lines, i..buttons, &mut form, wrong);
     }
     let pressed = BUTTONS.captures(line(buttons))?;
     form.button = if pressed.get(1).is_some() {
@@ -172,7 +190,7 @@ pub fn read<S: AsRef<str>>(lines: &[S], faint: &dyn Fn(usize) -> bool) -> Option
     } else {
         None
     };
-    let toggles = HINT_TOGGLE.is_match(line(hint));
+    let toggles = HINT_TOGGLE.is_match(&hint_at(hint));
     if let Some(current) = form.fields.iter_mut().find(|field| field.current) {
         current.kind = Some(
             if current.choices.is_some() || current.kind == Some(McpFieldKind::List) {
@@ -195,25 +213,49 @@ pub fn read<S: AsRef<str>>(lines: &[S], faint: &dyn Fn(usize) -> bool) -> Option
     Some(form)
 }
 
+/// A link's rows as one link: it holds no spaces, so a row without any carries on
+/// the one above.
+fn read_link<S: AsRef<str>>(rows: &[S]) -> Vec<String> {
+    let mut link: Vec<String> = Vec::new();
+    for row in rows {
+        let row = GUTTER.replace(row.as_ref(), "");
+        let row = row.trim();
+        if row.is_empty() {
+            continue;
+        }
+        match link.last_mut() {
+            Some(above) if !above.contains(' ') && !row.contains(' ') => above.push_str(row),
+            _ => link.push(row.to_string()),
+        }
+    }
+    link
+}
+
 fn read_fields<S: AsRef<str>>(
     lines: &[S],
     rows: std::ops::Range<usize>,
     form: &mut McpForm,
-    faint: &dyn Fn(usize) -> bool,
+    wrong: &dyn Fn(usize) -> bool,
 ) {
     let mut column: Option<usize> = None;
+    let mut value_below = false;
     for at in rows {
         let line = lines[at].as_ref();
         if line.trim().is_empty() {
             continue;
         }
         if let Some(more) = MORE.captures(line) {
-            let count = more[2].parse().unwrap_or(0);
-            if &more[1] == "↑" {
-                form.above = count;
-            } else {
-                form.below = count;
-            }
+            let hidden = more[2].parse().unwrap_or(0);
+            let up = &more[1] == "↑";
+            let in_list = |field: &&mut McpFormField| {
+                field.current && column.is_some_and(|column| indent(line) > column)
+            };
+            *match (form.fields.last_mut().filter(in_list), up) {
+                (Some(list), true) => &mut list.choices_above,
+                (Some(list), false) => &mut list.choices_below,
+                (None, true) => &mut form.above,
+                (None, false) => &mut form.below,
+            } = hidden;
             continue;
         }
         if let Some(field) = FIELD.captures(line) {
@@ -222,6 +264,7 @@ fn read_fields<S: AsRef<str>>(
             if column.is_none_or(|column| starts <= column) {
                 column = Some(starts);
                 form.fields.push(read_field(&field));
+                value_below = field.get(5).is_none();
                 continue;
             }
         }
@@ -229,6 +272,12 @@ fn read_fields<S: AsRef<str>>(
             continue;
         };
         if indent(line) <= column.unwrap_or(0) {
+            continue;
+        }
+        if std::mem::take(&mut value_below)
+            && indent(line) <= column.unwrap_or(0) + VALUE_INDENT
+        {
+            set_value(last, line.trim());
             continue;
         }
         // Under a field: the choices of its open list, what it's for, or what is wrong with it.
@@ -243,10 +292,10 @@ fn read_fields<S: AsRef<str>>(
                     current: choice.get(1).is_some(),
                 });
         } else {
-            let note = if faint(at) {
-                &mut last.description
-            } else {
+            let note = if wrong(at) {
                 &mut last.error
+            } else {
+                &mut last.description
             };
             let text = line.trim();
             *note = Some(match note.take() {
@@ -261,20 +310,21 @@ fn read_field(m: &Captures) -> McpFormField {
     let mut field = McpFormField {
         label: m[3].to_string(),
         required: m.get(4).is_some(),
-        value: m[5].to_string(),
         current: m.get(2).is_some(),
         ..Default::default()
     };
-    if field.value == "▾" {
-        field.value.clear();
-    } else if let Some(rest) = field.value.strip_prefix("▸ ") {
-        field.kind = Some(McpFieldKind::List);
-        field.value = rest.to_string();
-    }
-    if field.value == UNSET || field.value == PLACEHOLDER {
-        field.value.clear();
-    }
+    set_value(&mut field, m.get(5).map_or("", |value| value.as_str()));
     field
+}
+
+fn set_value(field: &mut McpFormField, shown: &str) {
+    let rest = shown.strip_prefix("▸ ");
+    if rest.is_some() {
+        field.kind = Some(McpFieldKind::List);
+    }
+    let value = rest.unwrap_or(shown);
+    let holds = value != "▾" && value != UNSET && value != PLACEHOLDER;
+    field.value = if holds { value.to_string() } else { String::new() };
 }
 
 /// What names a form whatever is filled in on it, as `sameMcpForm` compares
@@ -292,116 +342,4 @@ pub fn fingerprint(form: &McpForm) -> String {
         text.push_str(field.error.as_deref().unwrap_or_default());
     }
     text
-}
-
-fn keys(key: &str, count: usize) -> std::iter::RepeatN<String> {
-    std::iter::repeat_n(key.to_string(), count)
-}
-
-fn moves(by: i64) -> std::iter::RepeatN<String> {
-    keys(if by > 0 { DOWN } else { UP }, by.unsigned_abs() as usize)
-}
-
-/// What the phone may type into a text field: one line, without control keys,
-/// at most `MAX_TEXT_CHARS`, and without spaces at its ends, which the field's
-/// row doesn't show: the next change clears only as many as it reads there.
-fn plain_text(text: &str) -> String {
-    let line: String = text
-        .chars()
-        .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
-        .filter(|c| !c.is_control())
-        .take(MAX_TEXT_CHARS)
-        .collect();
-    line.trim().to_string()
-}
-
-/// The writes that do `action` on `form` as it shows now, one key each, so the
-/// form draws each before the next. None for an action the form can't take now.
-pub fn writes(form: &McpForm, action: &McpFormAction) -> Option<Vec<String>> {
-    let at = form.fields.iter().position(|field| field.current);
-    let field = at.map(|i| &form.fields[i]);
-    let kind = field.and_then(|field| field.kind);
-    // ↓ moves through an open list's choices, so a move first closes it.
-    let closing: Vec<String> = if field.is_some_and(|field| field.choices.is_some()) {
-        vec![LEFT.into()]
-    } else {
-        Vec::new()
-    };
-    let at = at.map_or(-1, |i| i as i64);
-    let count = form.fields.len() as i64;
-    Some(match action {
-        // A field shown, or the one just past either end the form scrolls to.
-        McpFormAction::Field { to } if !(-1..=count).contains(to) => return None,
-        McpFormAction::Field { to } => {
-            let from = if at >= 0 { at } else { count };
-            let off = (form.button == Some(McpButton::Decline)).then(|| LEFT.to_string());
-            off.into_iter()
-                .chain(closing)
-                .chain(moves(to - from))
-                .collect()
-        }
-        McpFormAction::Text { text } => {
-            let field = field.filter(|_| kind == Some(McpFieldKind::Text))?;
-            let text = plain_text(text);
-            let clear = keys(BACKSPACE, field.value.chars().count());
-            clear.chain((!text.is_empty()).then_some(text)).collect()
-        }
-        McpFormAction::Open => {
-            if kind != Some(McpFieldKind::List) || field.is_some_and(|f| f.choices.is_some()) {
-                return None;
-            }
-            vec![RIGHT.into()]
-        }
-        McpFormAction::Close => closing,
-        McpFormAction::Choose { to } => {
-            let choices = field.and_then(|field| field.choices.as_ref())?;
-            choices.get(*to)?;
-            let from = choices
-                .iter()
-                .position(|choice| choice.current)
-                .unwrap_or(0);
-            moves(*to as i64 - from as i64)
-                .chain([" ".to_string()])
-                .collect()
-        }
-        McpFormAction::Toggle { to } => {
-            let field = field.filter(|_| kind == Some(McpFieldKind::Toggle))?;
-            if to != "Yes" && to != "No" {
-                return None;
-            }
-            if &field.value == to {
-                Vec::new()
-            } else if !field.value.is_empty() || to == "Yes" {
-                vec![" ".into()]
-            } else {
-                vec![" ".into(), " ".into()]
-            }
-        }
-        McpFormAction::Unset => {
-            field.filter(|_| kind != Some(McpFieldKind::Text))?;
-            vec![BACKSPACE.into()]
-        }
-        McpFormAction::Accept | McpFormAction::Decline => {
-            let accept = *action == McpFormAction::Accept;
-            let this = if accept {
-                McpButton::Accept
-            } else {
-                McpButton::Decline
-            };
-            match form.button {
-                Some(button) if button == this => vec!["\r".into()],
-                Some(_) => vec![(if accept { LEFT } else { RIGHT }).into(), "\r".into()],
-                None => {
-                    let down = (count - at + form.below as i64).max(0) as usize;
-                    let across = (!accept).then(|| RIGHT.to_string());
-                    closing
-                        .into_iter()
-                        .chain(keys(DOWN, down))
-                        .chain(across)
-                        .chain(["\r".to_string()])
-                        .collect()
-                }
-            }
-        }
-    })
 }

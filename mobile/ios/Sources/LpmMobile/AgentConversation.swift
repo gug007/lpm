@@ -27,6 +27,8 @@ struct ConversationItem: Identifiable, Equatable {
     /// On a prompt: lpm's copy of the files from as its turn started, which undoing
     /// the turn names. Nil when lpm has none, once the turn is undone, or from older Macs.
     let checkpoint: String?
+    /// On a failed request a plan's limit stopped: the agent went on by itself once it reset.
+    let resumed: Bool
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -70,6 +72,7 @@ struct ConversationItem: Identifiable, Equatable {
         turn = (o["turn"] as? [String: Any]).map(ConversationTurnStats.init)
         origin = PromptOrigin(o["origin"] as? [String: Any])
         checkpoint = (o["checkpoint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        resumed = o["resumed"] as? Bool ?? false
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
@@ -315,6 +318,8 @@ struct ConversationUpdate {
     let more: Bool
     /// How full the agent's context window is, when the frame says.
     let usage: ConversationUsage?
+    /// What holds the agent up now; nothing does when a frame doesn't say.
+    let held: ConversationHeld?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -324,6 +329,7 @@ struct ConversationUpdate {
         items = (o["items"] as? [[String: Any]] ?? []).compactMap(ConversationItem.init)
         more = o["more"] as? Bool ?? false
         usage = (o["usage"] as? [String: Any]).flatMap(ConversationUsage.init)
+        held = ConversationHeld(o["held"] as? [String: Any])
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }

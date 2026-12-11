@@ -9,6 +9,7 @@
 //   clear_status <project> <key> [--live]   (--live: only a Running/Waiting entry)
 //   list_status <project>
 //   start_project <project> [--profile=X]
+//   check_start <project> [--profile=X]   (startcheck/socket.rs)
 //   stop_project <project>
 //   start_service <project> <service>
 //   stop_service <project> <service>
@@ -25,7 +26,7 @@
 //   todos --request-hex=JSON       (todos_socket.rs)
 //   refresh_label <project> [action]
 //   lpm_commands <kind> --payload-hex=JSON   (lpm_commands_cmds.rs)
-//   set_resume <project> <pane_id> <session_id> [--provider=codex|claude] [--model=<id>] [--reporter-pid=N]
+//   set_resume <project> <pane_id> <session_id> [--provider=codex|claude|opencode] [--model=<id>] [--reporter-pid=N]
 //   list_jobs <project>
 //   run_job <project> <job_id>
 // Any option may also arrive as `--<name>-hex=<hex of UTF-8>`: the option layer
@@ -276,6 +277,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "agent_child" => cmd_agent_child(args, app),
         "list_status" => cmd_list_status(args, store),
         "start_project" => cmd_start_project(args, app),
+        "check_start" => crate::startcheck::socket::cmd_check_start(args),
         "stop_project" => cmd_stop_project(args, app),
         "start_service" => cmd_set_service(args, app, true),
         "stop_service" => cmd_set_service(args, app, false),
@@ -797,8 +799,8 @@ fn parse_resume_args(args: &[String]) -> Result<ResumeArgs, String> {
         .get("provider")
         .map(String::as_str)
         .unwrap_or("codex");
-    if !matches!(provider, "claude" | "codex") {
-        return Err("provider must be claude or codex".into());
+    if !matches!(provider, "claude" | "codex" | "opencode") {
+        return Err("provider must be claude, codex or opencode".into());
     }
     Ok(ResumeArgs {
         project: positional[0].clone(),
@@ -1337,8 +1339,9 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         crate::approvalgrace::settle(project, &entry.key);
     }
     let agent = crate::status::is_agent_key(&entry.key);
+    let last = store.get(project, &entry.key);
     let route = if agent {
-        crate::statusask::route(store.get(project, &entry.key).as_ref(), &entry, answered)
+        crate::statusask::route(last.as_ref(), &entry, answered)
     } else {
         crate::statusask::Route::Publish
     };
@@ -1381,7 +1384,15 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             return "OK".into();
         }
     }
-    publish(app, store, project, entry);
+    match last.filter(|last| crate::nextask::ends_wait(last, &entry)) {
+        Some(asked) => {
+            let prompt = options.contains_key("prompt");
+            crate::nextask::wait_ends(app, store, project, asked, entry, prompt);
+        }
+        None => {
+            publish(app, store, project, entry);
+        }
+    }
     "OK".into()
 }
 
@@ -1844,6 +1855,9 @@ mod tests {
             parse_resume_args(&mk(&["proj", "pane-1", "sess-claude", "--provider=claude"]))
                 .unwrap();
         assert_eq!(claude.provider, "claude");
+        let opencode =
+            parse_resume_args(&mk(&["proj", "pane-1", "ses_d9bf", "--provider=opencode"])).unwrap();
+        assert_eq!(opencode.provider, "opencode");
         assert!(parse_resume_args(&mk(&["proj", "pane-1", "sess", "--provider=gemini",])).is_err());
     }
 

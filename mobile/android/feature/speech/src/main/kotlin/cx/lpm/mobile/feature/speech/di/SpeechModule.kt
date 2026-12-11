@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.speech.di
 
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.feature.speech.catchup.AndroidCatchUpSurroundings
+import cx.lpm.mobile.feature.speech.catchup.CatchUpSurroundings
 import cx.lpm.mobile.feature.speech.data.SpeechLink
 import cx.lpm.mobile.feature.speech.data.SpeechStore
 import cx.lpm.mobile.feature.speech.engine.AndroidAudioSession
@@ -42,4 +44,7 @@ interface SpeechBindings {
 
     @Binds
     fun nowPlaying(impl: ServiceNowPlaying): NowPlaying
+
+    @Binds
+    fun catchUpSurroundings(impl: AndroidCatchUpSurroundings): CatchUpSurroundings
 }

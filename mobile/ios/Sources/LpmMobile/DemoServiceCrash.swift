@@ -26,31 +26,81 @@ extension DemoServer {
 
         """
 
-    /// Ends `service` with exit code 1 a moment after it starts, if it's the one that crashes.
+    static let restartTries = 5
+
+    /// Seconds before a crashed service starts again, twice as long each time.
+    static func restartWait(after tries: Int) -> Int { 2 << tries }
+
+    /// Ends `service` with exit code 1 a moment after it starts, if it's the one
+    /// that crashes. Set to start again, it does, and crashes each time.
     func crashSoon(project: String, service: String) {
         guard project == Self.crashingService.project, service == Self.crashingService.service else { return }
         pushAfter(2.4) { [weak self] in
-            guard let self, let idx = self.world.projectIndex(project),
-                  let si = self.world.projects[idx].services.firstIndex(where: { $0.name == service }),
+            guard let self, let (idx, si) = self.demoService(project, service),
                   self.world.projects[idx].services[si].running,
                   !self.world.projects[idx].services[si].exited else { return nil }
             self.world.projects[idx].services[si].exited = true
             self.world.projects[idx].services[si].exitCode = 1
+            if self.world.restartsOnCrash(service, in: project) {
+                self.comeBack(project: project, service: service)
+            }
             return ["t": "projects-changed"]
         }
+    }
+
+    private func comeBack(project: String, service: String) {
+        guard let (idx, si) = demoService(project, service) else { return }
+        let tries = world.projects[idx].services[si].tries
+        guard tries < Self.restartTries else {
+            world.projects[idx].services[si].gaveUp = true
+            return
+        }
+        let wait = Self.restartWait(after: tries)
+        let at = Int(Date().timeIntervalSince1970 * 1000) + wait * 1000
+        world.projects[idx].services[si].restartAt = at
+        pushAfter(Double(wait)) { [weak self] in
+            guard let self, let (idx, si) = self.demoService(project, service),
+                  self.world.projects[idx].services[si].restartAt == at else { return nil }
+            self.world.projects[idx].services[si].start()
+            self.world.projects[idx].services[si].tries = tries + 1
+            self.crashSoon(project: project, service: service)
+            return ["t": "projects-changed"]
+        }
+    }
+
+    func registerStopRestarting() {
+        register("stopRestarting") { [weak self] o in
+            guard let self, let name = o["name"] as? String, let service = o["service"] as? String,
+                  let (idx, si) = self.demoService(name, service) else { return }
+            self.world.projects[idx].services[si].restartAt = nil
+            self.pushAfter(0.1, ["t": "stopRestarting", "ok": true])
+            self.pushAfter(0.2, ["t": "projects-changed"])
+        }
+    }
+
+    private func demoService(_ project: String, _ service: String) -> (Int, Int)? {
+        guard let idx = world.projectIndex(project),
+              let si = world.projects[idx].services.firstIndex(where: { $0.name == service }) else { return nil }
+        return (idx, si)
     }
 }
 
 extension DemoWorld.Svc {
     mutating func start() {
         running = true
-        exited = false
-        exitCode = nil
+        settle()
     }
 
     mutating func stop() {
         running = false
+        settle()
+    }
+
+    private mutating func settle() {
         exited = false
         exitCode = nil
+        tries = 0
+        restartAt = nil
+        gaveUp = false
     }
 }

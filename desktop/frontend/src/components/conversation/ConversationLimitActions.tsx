@@ -10,13 +10,16 @@ const QUIET_BUTTON =
 
 interface ConversationLimitActionsProps {
   accounts: AccountMove;
-  onTryAgain: () => void;
+  /** What can be done on the same account. */
+  instead: { label: string; run: () => void };
+  /** It's offered beside an account with room too, and not only without one. */
+  always?: boolean;
 }
 
 // Under a turn the account's plan limit stopped: carry the conversation on on
 // the account with the most room, or pick another. Trying again on the same
 // account only fails again, so it's offered only when no account has room.
-export function ConversationLimitActions({ accounts, onTryAgain }: ConversationLimitActionsProps) {
+export function ConversationLimitActions({ accounts, instead, always }: ConversationLimitActionsProps) {
   const { projectName, showTerminal } = useConversationScope();
   const offer = useLimitSwitchOffer(projectName, accounts.terminalId);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -28,8 +31,13 @@ export function ConversationLimitActions({ accounts, onTryAgain }: ConversationL
           Continue on {offer.label}
         </button>
       ) : (
-        <button type="button" onClick={onTryAgain} className={PILL_BUTTON}>
-          Try again
+        <button type="button" onClick={instead.run} className={PILL_BUTTON}>
+          {instead.label}
+        </button>
+      )}
+      {offer && always && (
+        <button type="button" onClick={instead.run} className={QUIET_BUTTON}>
+          {instead.label}
         </button>
       )}
       <button

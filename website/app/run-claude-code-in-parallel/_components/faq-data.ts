@@ -14,7 +14,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Should I use a copy or a Git worktree for each agent?",
     answer:
-      "Use a copy (Duplicate) when the agent needs your current state: uncommitted work, .env files and installed dependencies come along, and each copy gets its own Git repository. Use a worktree when each task should end as its own branch: it starts clean from the current commit on a new lpm/<name> branch and shares your repository's history.",
+      "Use a copy (Duplicate) when the agent needs your current state: uncommitted work, .env files and installed dependencies come along, and each copy gets its own Git repository. Use a worktree when each task should end as its own branch: it starts clean from the current commit on a new lpm/<name> branch, shares your repository's history and brings your .env files, but not node_modules or uncommitted work.",
   },
   {
     question: "How do I send the same prompt to several agents?",

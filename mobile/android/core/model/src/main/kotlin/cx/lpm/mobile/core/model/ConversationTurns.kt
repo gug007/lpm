@@ -364,6 +364,10 @@ private fun turnEnd(turn: List<ConversationItem>, worked: Double?): Conversation
     val prompt = turn.firstOrNull()?.takeIf { it.startsTurn && turn.size > 1 } ?: return null
     val changes = ConversationChanges.of(turn)
     val undo = TurnUndo.of(prompt)
-    if (worked == null && changes == null && undo == null) return null
-    return ConversationTurnEnd(prompt.id, worked, changes, undo)
+    // The stop it ends on says how long it took.
+    val stopped = (turn.last().kind as? ConversationItem.Kind.Notice)?.notice ==
+        ConversationNoticeKind.Interrupted
+    val took = worked.takeUnless { stopped }
+    if (took == null && changes == null && undo == null) return null
+    return ConversationTurnEnd(prompt.id, took, changes, undo)
 }

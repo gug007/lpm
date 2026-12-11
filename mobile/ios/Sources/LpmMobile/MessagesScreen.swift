@@ -14,6 +14,9 @@ struct MessagesScreen: View {
         List {
             if !unread.isEmpty {
                 Section {
+                    CatchUpButton(count: unread.count) { model.catchUp.start() }
+                }
+                Section {
                     ForEach(unread, content: row)
                 } header: {
                     Text("Unread · \(unread.count)")
@@ -40,6 +43,7 @@ struct MessagesScreen: View {
                 }
             }
         }
+        .modifier(CatchUpPresenter(store: model.catchUp))
         .navigationTitle("Messages")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

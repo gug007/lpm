@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 /// The states a plugin reports a session's turn in.
 pub(super) const STATES: [&str; 5] = ["running", "waiting", "done", "error", "clear"];
 
+/// What a plugin that follows its terminal's conversation reports it in.
+pub(super) const SESSION: &str = "session";
+
 const RUNNER: &str = include_str!("plugin_runner.js");
 const HOOKS_SLOT: &str = "__LPM_HOOKS__";
 
@@ -26,6 +29,9 @@ pub(super) struct Plugin {
     pub path: &'static [&'static str],
     /// The agent's folder on an SSH host, as its login shell expands it.
     pub remote_dir: &'static str,
+    /// Whether it also reports which session its terminal shows, which the tab
+    /// resumes and reads as a chat.
+    pub follows_session: bool,
 }
 
 impl Plugin {
@@ -35,10 +41,17 @@ impl Plugin {
             .fold(dir.to_path_buf(), |path, part| path.join(part))
     }
 
-    /// The plugin with each state's hook filled in.
+    /// Everything the plugin has a hook for.
+    pub fn reports(&self) -> impl Iterator<Item = &'static str> {
+        STATES
+            .into_iter()
+            .chain(self.follows_session.then_some(SESSION))
+    }
+
+    /// The plugin with the hook of each thing it reports filled in.
     pub fn render(&self, form: &HookForm) -> String {
-        let hooks = STATES
-            .iter()
+        let hooks = self
+            .reports()
             .map(|state| {
                 let hook = match form {
                     HookForm::Shell => json!(["/bin/sh", ["-c", state_cmd(self.kind, state)]]),
@@ -105,6 +118,9 @@ impl Plugin {
 /// app takes a turn's states in the order the plugin runs them: an omp approval
 /// follows its turn's start by milliseconds.
 fn state_cmd(kind: AgentKind, state: &str) -> String {
+    if state == SESSION {
+        return session_cmd(kind);
+    }
     let frames = Frames::of(kind);
     let frame = match state {
         "running" => frames.running(),
@@ -117,6 +133,19 @@ fn state_cmd(kind: AgentKind, state: &str) -> String {
     Hook {
         prep: &prep,
         frame: &frame,
+        waits: true,
+        ..Default::default()
+    }
+    .line()
+}
+
+fn session_cmd(kind: AgentKind) -> String {
+    let prep = sid_prep();
+    let frame = format!("set_resume '$pq' $LPM_PANE_ID $sid --provider={}", kind.id());
+    Hook {
+        prep: &prep,
+        frame: &frame,
+        and_if: r#"[ -n "$sid" ]"#,
         waits: true,
         ..Default::default()
     }

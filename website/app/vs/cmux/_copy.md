@@ -629,3 +629,8 @@ a7d14c7c8), a new worktree copies the ignored files that look like local configu
 says otherwise (`worktree_files.rs:1-10`, `:75-92`, `:218-235`). The card now says lpm copies
 them; node_modules still stays behind. The §7 row "A worktree carries tracked files only —
 neither `.env` nor `node_modules`" is superseded by this note.
+
+## Live demo in place of the clip — 2026-12-11
+
+The `agent-duplicate-fanout` clip and its `screenRecordingJsonLd` are gone. `DemoSection` moved up into
+its place, between `FanOut` and the matrix; its tour already gave Codex a worktree of its own.

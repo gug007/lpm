@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small (2×2) and medium (4×2), as on iOS. -->
+<!-- Small (2×2), medium (4×2) and large (4×4), as on iOS. Not on a lock screen: it answers agents. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_agents_description"
@@ -12,5 +12,5 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|not_keyguard"
     tools:targetApi="31" />

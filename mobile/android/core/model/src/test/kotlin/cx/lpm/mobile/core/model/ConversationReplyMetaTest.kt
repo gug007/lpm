@@ -32,6 +32,16 @@ class ConversationReplyMetaTest {
     }
 
     @Test
+    fun `names any maker's model OpenCode runs, with no cost`() {
+        fun parts(model: String) = ConversationReplyMeta(
+            turn("""{"model":"$model","effort":"high","tokens":{"outputTokens":18400}}"""),
+            null
+        ).parts("opencode", clock = clock)
+        assertEquals(listOf("Fable 5.2", "High", "18k tokens"), parts("claude-fable-5-2"))
+        assertEquals(listOf("big-pickle", "High", "18k tokens"), parts("big-pickle"))
+    }
+
+    @Test
     fun `leaves out what the turn doesn't say`() {
         assertEquals(
             emptyList<String>(),

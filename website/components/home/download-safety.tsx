@@ -68,7 +68,11 @@ const OTHER_ITEMS: SafetyItem[] = [
   },
 ];
 
-export async function DownloadSafety() {
+export async function DownloadSafety({
+  className = "mt-12",
+}: {
+  className?: string;
+}) {
   const release = await getLatestReleaseVerification();
   const checksumsBelow =
     release?.assets.some(({ os }) => os !== "macos") ?? false;
@@ -77,7 +81,7 @@ export async function DownloadSafety() {
   return (
     <div
       id="download-safety"
-      className="mt-12 scroll-mt-20 overflow-hidden rounded-3xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-white/[0.025] text-left"
+      className={`scroll-mt-20 overflow-hidden rounded-3xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-white/[0.025] text-left ${className}`}
     >
       <div className="px-6 py-6 sm:px-8">
         <h3 className="text-base font-bold tracking-tight text-gray-900 dark:text-white">

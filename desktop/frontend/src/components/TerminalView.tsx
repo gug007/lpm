@@ -40,6 +40,7 @@ import { TerminalTabDnd } from "./TerminalTabDnd";
 import { BulkDuplicateDialog, type DuplicatePromptSeed } from "./BulkDuplicateDialog";
 import type { ServiceTabInfo, StatusKind } from "./PaneView";
 import { readyStateKey, readyStateOf, type ServiceReadyState } from "../serviceReadyState";
+import { restartStateKey, restartStateOf, type ServiceRestartState } from "../serviceRestart";
 import type { PaneStatus } from "../hooks/usePaneStatus";
 import { clearSeenStatus } from "../clearSeenStatus";
 import { type TerminalThemeName, getTerminalThemeColors, terminalThemeCssVars, terminalXtermTheme } from "../terminal-themes";
@@ -108,7 +109,8 @@ interface TerminalViewProps {
   // What the user calls the project, for the + popup's prompt history.
   projectLabel: string;
   projectRoot: string;
-  services: ({ name: string; cmd?: string; cwd?: string; port?: number; exited?: boolean; exitCode?: number | null } & ServiceReadyState)[];
+  services: ({ name: string; cmd?: string; cwd?: string; port?: number; exited?: boolean; exitCode?: number | null } & ServiceReadyState &
+    ServiceRestartState)[];
   terminalTheme: TerminalThemeName;
   onTerminalCountChange?: (count: number) => void;
   fontSize: number;
@@ -397,6 +399,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     () => new Map(services.map((s) => [s.name, readyStateOf(s)] as const)),
     [serviceReadyKey],
   );
+  const serviceRestartKey = restartStateKey(services);
+  const serviceRestarts = useMemo(
+    () => new Map(services.map((s) => [s.name, restartStateOf(s)] as const)),
+    [serviceRestartKey],
+  );
   // Only the owner runs the 3s system-wide lsof port scan. A detached project is
   // mounted in both windows, so gating the mirror off avoids doubling a load the
   // freeze audit already flagged; the mirror's service tabs simply omit port
@@ -453,9 +460,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         exited: serviceExits.has(svc.name),
         exitCode: serviceExits.get(svc.name) ?? null,
         ...serviceReady.get(svc.name),
+        ...serviceRestarts.get(svc.name),
         cmd: svc.cmd,
       })),
-    [stableServices, outputs, projectName, projectRoot, servicePorts, serviceExits, serviceReady, sessionsReachable],
+    [stableServices, outputs, projectName, projectRoot, servicePorts, serviceExits, serviceReady, serviceRestarts, sessionsReachable],
   );
 
   // Session keys for all service Panes owned by this TerminalView.

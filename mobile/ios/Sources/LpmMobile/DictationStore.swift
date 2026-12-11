@@ -34,15 +34,18 @@ final class DictationStore {
 
     @ObservationIgnored private var engine: DictationEngine?
     @ObservationIgnored private var insert: ((String) -> Void)?
+    @ObservationIgnored private var failed: ((DictationFailure) -> Void)?
     /// Bumped by every new or abandoned take, so a late answer from an older one is dropped.
     @ObservationIgnored private var take = 0
     @ObservationIgnored private var holdOffUntil = Date.distantPast
+    /// The take goes on once the app is out of sight (Catch up's hands-free reply).
+    @ObservationIgnored private var outOfSight = false
 
     init() {
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
                            queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop() }
+            MainActor.assumeIsolated { if self?.outOfSight == false { self?.stop() } }
         }
         center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
@@ -70,8 +73,9 @@ final class DictationStore {
         self.owner == owner ? heard : ""
     }
 
-    /// Start a take for `owner`; `insert` receives its words.
-    func start(owner: String, insert: @escaping (String) -> Void) {
+    /// Start a take for `owner`; `insert` receives its words, and `failed` why there are none.
+    func start(owner: String, outOfSight: Bool = false, insert: @escaping (String) -> Void,
+               failed: ((DictationFailure) -> Void)? = nil) {
         guard Date() >= holdOffUntil else { return }
         switch phase {
         case .starting, .recording, .transcribing: return
@@ -81,6 +85,8 @@ final class DictationStore {
         let take = self.take
         self.owner = owner
         self.insert = insert
+        self.failed = failed
+        self.outOfSight = outOfSight
         startedAt = nil
         length = 0
         heard = ""
@@ -117,7 +123,9 @@ final class DictationStore {
             Haptics.tap()
             engine?.stop()
         case .starting:
+            let failed = failed
             cancel()
+            failed?(.noSpeech)
         case .idle, .transcribing, .failed:
             break
         }
@@ -163,11 +171,13 @@ final class DictationStore {
         meter.level = 0
         phase = .failed(failure)
         Haptics.warning()
+        failed?(failure)
     }
 
     private func reset() {
         engine = nil
         insert = nil
+        failed = nil
         owner = nil
         startedAt = nil
         length = 0

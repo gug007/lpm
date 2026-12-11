@@ -106,8 +106,10 @@ class FakeAudioSession : AudioSession {
 class FakeNowPlaying : NowPlaying {
     var info: NowPlayingInfo? = null
 
-    override fun update(title: String, subtitle: String, playing: Boolean, seekable: Boolean) {
-        info = NowPlayingInfo(title, subtitle, playing, seekable)
+    override var listensAway = false
+
+    override fun update(info: NowPlayingInfo) {
+        this.info = info
     }
 
     override fun clear() {

@@ -239,23 +239,11 @@ class ConversationCardsTest {
     }
 
     @Test
-    fun `the way back to the end says what came in, or that the agent needs you`() {
+    fun `the way back to the end says what came in`() {
         show { JumpToEndButton(count = 3, newest = "Edited a.ts", onClick = {}) }
         compose.onNodeWithText("3 new · Edited a.ts", useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Scroll to Latest")
             .assert(SemanticsMatcher.expectValue(StateDescription, "3 new: Edited a.ts"))
-    }
-
-    @Test
-    fun `a waiting agent turns the way back amber with its question`() {
-        show {
-            JumpToEndButton(count = 2, needsYou = true, question = "Run the migration?", onClick = {
-            })
-        }
-        compose.onNodeWithText("Needs you · Run the migration?", useUnmergedTree = true)
-            .assertExists()
-        compose.onNodeWithContentDescription("Scroll to Latest")
-            .assert(SemanticsMatcher.expectValue(StateDescription, "Needs you: Run the migration?"))
     }
 
     @Test

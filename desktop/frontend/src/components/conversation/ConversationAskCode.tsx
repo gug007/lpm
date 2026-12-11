@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { readDialogCode } from "../../agentDialogCode";
+import { askScroll } from "./askScroll";
 import { ConversationDiff } from "./ConversationDiff";
 import { ConversationDiffHeader } from "./ConversationDiffHeader";
 import { CODE_FILL } from "./conversationScope";
 
-const SCROLL = "max-h-[min(50vh,28rem)] overflow-y-auto";
 const WORDS = "select-text whitespace-pre-wrap break-words font-mono text-xs text-[var(--text-secondary)]";
 
 // What a dialog says about what it asks, read off the screen. The code of an
@@ -13,11 +13,11 @@ const WORDS = "select-text whitespace-pre-wrap break-words font-mono text-xs tex
 export function ConversationAskCode({ lines, question }: { lines: string[]; question: string }) {
   const said = lines.join("\n");
   const code = useMemo(() => readDialogCode(said.split("\n"), question), [said, question]);
-  if (!code) return <pre className={`${SCROLL} ${WORDS}`}>{said}</pre>;
+  if (!code) return <pre className={`${askScroll(said)} ${WORDS}`}>{said}</pre>;
   const changed = (type: "add" | "del") => code.rows.filter((row) => row.kind === "code" && row.type === type).length;
   const file = code.whole ? { path: code.path } : { path: code.path, added: changed("add"), removed: changed("del") };
   return (
-    <div className={`flex flex-col gap-2 ${SCROLL}`}>
+    <div className={`flex flex-col gap-2 ${askScroll(said)}`}>
       <div className={`overflow-hidden rounded-md ${CODE_FILL}`}>
         <ConversationDiffHeader file={file} />
         <ConversationDiff rows={code.rows} path={code.path} whole={code.whole} />

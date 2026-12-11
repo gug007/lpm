@@ -168,6 +168,9 @@ extension ConversationRow {
         guard let prompt = turn.first, prompt.startsTurn, turn.count > 1 else { return nil }
         let changes = ConversationChanges(turn)
         let undo = TurnUndo(prompt)
+        // The stop it ends on says how long it took.
+        var worked = worked
+        if case .notice(_, .interrupted?)? = turn.last?.kind { worked = nil }
         guard worked != nil || changes != nil || undo != nil else { return nil }
         return ConversationTurnEnd(turn: prompt.id, worked: worked, changes: changes, undo: undo)
     }

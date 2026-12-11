@@ -2,15 +2,26 @@ import { ArrowLeft, AtSign } from "lucide-react";
 import type { OpenAgent } from "../store/agentTray";
 
 // Over the message box while an agent's own chat shows: who a message goes to.
-// One at work gets it through Claude; one that's back can't take one, so it
-// goes to Claude itself.
-export function ComposerAgentBanner({ agent, onBack }: { agent: OpenAgent; onBack: () => void }) {
+// One at work gets it through Claude; one that's back, or that another agent
+// sent off, can't take one, so it goes to `main`, the tab's own agent.
+export function ComposerAgentBanner({
+  agent,
+  main,
+  forwards,
+  onBack,
+}: {
+  agent: OpenAgent;
+  main: string;
+  forwards: boolean;
+  onBack: () => void;
+}) {
+  const goes = agent.working ? ` · your message goes to ${main}` : ` is back · your message goes to ${main}`;
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)] py-1 pl-2.5 pr-1 text-xs">
       <AtSign size={13} aria-hidden="true" className="shrink-0 text-[var(--text-secondary)]" />
       <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
         <span className="font-medium text-[var(--text-primary)]">{agent.name}</span>
-        {agent.working ? " · Claude passes your message on" : " is back · your message goes to Claude"}
+        {forwards ? ` · ${main} passes your message on` : goes}
       </span>
       <button
         type="button"

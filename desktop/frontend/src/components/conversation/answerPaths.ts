@@ -1,4 +1,5 @@
 import type { Root } from "mdast";
+import { folderName } from "../../path";
 import { isWindows } from "../../platform";
 import {
   NAME_RE,
@@ -116,6 +117,7 @@ interface MdNode {
   type: string;
   value?: string;
   url?: string;
+  alt?: string | null;
   children?: MdNode[];
   data?: Record<string, unknown>;
 }
@@ -131,13 +133,29 @@ function splitText(node: MdNode): MdNode[] {
   );
 }
 
+const pictureName = (node: MdNode, path: AnswerPath) => node.alt || folderName(path.raw);
+
+// A picture on the agent's disk has no address the page could show it from, and
+// is drawn under the answer: its place in the words is a link to the file.
+function pictureLink(node: MdNode): MdNode[] {
+  const path = hrefPath(node.url ?? "");
+  if (!path) return [node];
+  const children = [{ type: "text", value: pictureName(node, path) }];
+  return [{ type: "link", url: node.url, children, data: { hProperties: mark(path) } }];
+}
+
 function markTree(node: MdNode): void {
   if (!node.children) return;
   node.children = node.children.flatMap((child) => {
     if (child.type === "text") return splitText(child);
+    if (child.type === "image") return pictureLink(child);
     if (child.type === "link") {
       const path = hrefPath(child.url ?? "");
       if (path) child.data = { ...child.data, hProperties: mark(path) };
+      child.children = child.children?.map((inner) => {
+        const shown = inner.type === "image" ? hrefPath(inner.url ?? "") : null;
+        return shown ? { type: "text", value: pictureName(inner, shown) } : inner;
+      });
     } else if (child.type !== "linkReference") {
       markTree(child);
     }
@@ -145,8 +163,8 @@ function markTree(node: MdNode): void {
   });
 }
 
-// Marks the paths in an answer's prose, and its links to files, for the
-// components that open them. Code spans are read by their own component.
+// Marks the paths in an answer's prose, and its links to files and pictures,
+// for the components that open them. Code spans are read by their own component.
 export function remarkPaths() {
   return (tree: Root) => markTree(tree as unknown as MdNode);
 }

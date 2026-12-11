@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: vi.fn() }));
 
+import type { AgentSessionProvider } from "../../agentSession";
 import { makePaneLeaf, makeTerminal } from "../../paneTree";
 import { applyAgentSessionEnded, applyAgentSessionEvent } from "./useAgentSessionEvents";
 
 const event = (
-  provider: "claude" | "codex",
+  provider: AgentSessionProvider,
   sessionId: string,
   paneId = "term-1",
 ) => ({
@@ -18,6 +19,18 @@ const event = (
 });
 
 describe("applyAgentSessionEvent", () => {
+  it("follows the session an OpenCode tab shows as it changes", () => {
+    const tab = makeTerminal("term-1", "OpenCode", { startCmd: "FOO=bar opencode" });
+    const read = (tree: ReturnType<typeof applyAgentSessionEvent>) => (tree?.kind === "leaf" ? tree.tabs[0] : null);
+
+    const first = applyAgentSessionEvent(makePaneLeaf("pane", [tab]), "project", event("opencode", "ses_1"));
+    expect(read(first)?.agentSession).toEqual({ provider: "opencode", sessionId: "ses_1" });
+    expect(read(first)?.resumeCmd).toBe("FOO=bar opencode --session ses_1");
+    const next = applyAgentSessionEvent(first, "project", event("opencode", "ses_2"));
+    expect(read(next)?.agentSession?.sessionId).toBe("ses_2");
+    expect(read(next)?.resumeCmd).toBe("FOO=bar opencode --session ses_2");
+  });
+
   it("records an ad-hoc Claude session and makes it resumable", () => {
     const tree = makePaneLeaf("pane", [makeTerminal("term-1", "Claude")]);
 

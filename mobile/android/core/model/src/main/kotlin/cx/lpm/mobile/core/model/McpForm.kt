@@ -15,7 +15,7 @@ data class McpForm(
     /** Fields scrolled out of sight above and below the ones shown. */
     val above: Int = 0,
     val below: Int = 0,
-    /** The link the server asks to open, as its rows show it, in place of fields. */
+    /** The link the server asks to open, in place of fields. */
     val url: List<String>? = null
 ) {
     val current: McpFormField? get() = fields.firstOrNull { it.current }
@@ -47,7 +47,10 @@ data class McpFormField(
     val choices: List<McpFormChoice>? = null,
     val many: Boolean = false,
     val description: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** Choices scrolled out of sight above and below the ones shown. */
+    val choicesAbove: Int = 0,
+    val choicesBelow: Int = 0
 ) {
     enum class Kind { Text, List, Toggle }
 
@@ -68,7 +71,9 @@ data class McpFormField(
             },
             many = o.bool("many") ?: false,
             description = o.string("description"),
-            error = o.string("error")
+            error = o.string("error"),
+            choicesAbove = o.int("choicesAbove") ?: 0,
+            choicesBelow = o.int("choicesBelow") ?: 0
         )
     }
 }
@@ -77,7 +82,8 @@ data class McpFormChoice(val label: String, val picked: Boolean)
 
 /**
  * What the form's controls do, as its keys would: go to a field, write a text field's
- * words, open or close a list, pick in it, say yes or no, clear, send, or turn it down.
+ * words, open or close a list, turn it by a page, pick in it, say yes or no, clear, send,
+ * or turn it down.
  * Sent as `answerAgent`'s `mcpForm`.
  */
 sealed interface McpFormAction {
@@ -101,6 +107,10 @@ sealed interface McpFormAction {
 
     data class Choose(val to: Int) : McpFormAction {
         override val kind: String get() = "choose"
+    }
+
+    data class More(val by: Int) : McpFormAction {
+        override val kind: String get() = "more"
     }
 
     data class Toggle(val yes: Boolean) : McpFormAction {

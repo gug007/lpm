@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
@@ -13,11 +14,11 @@ import {
   breadcrumbJsonLd,
   faqJsonLd,
   jsonLdString,
-  screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
 import Choose from "./_components/choose";
 import Cta from "./_components/cta";
+import { WORKTREE_AGENTS_DEMO } from "./_components/demo-tour";
 import Faq, { FAQ_ITEMS } from "./_components/faq";
 import FanOut from "./_components/fan-out";
 import Hero from "./_components/hero";
@@ -88,7 +89,6 @@ const structuredData = [
     { name: "Git Worktrees for AI Agents", path: WORKTREE_AGENTS_PATH },
   ]),
   faqJsonLd(FAQ_ITEMS),
-  screenRecordingJsonLd("agent-duplicate-fanout"),
 ];
 
 export default function GitWorktreeForAiAgentsPage() {
@@ -104,6 +104,7 @@ export default function GitWorktreeForAiAgentsPage() {
       <NativeSupport />
       <IsolationMatrix />
       <FanOut />
+      <DemoSection {...WORKTREE_AGENTS_DEMO} />
       <Choose />
       <Faq />
       <RelatedPages

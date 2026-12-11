@@ -22,11 +22,12 @@ extension AppModel {
         return transcriptSource(terminal: id, project: name)
     }
 
-    /// Only Claude Code and Codex transcripts are read: an SSH project's live on the
-    /// server, and another computer's tab keeps its own.
+    /// Only Claude Code, Codex and OpenCode transcripts are read: an SSH project's live
+    /// on the server, and another computer's tab keeps its own. An OpenCode tab has one
+    /// once its Mac lists it with a conversation: OpenCode 1 never says which it runs.
     func transcriptSource(terminal id: String, project name: String) -> AnswerSource? {
         guard let term = terminals[name]?.first(where: { $0.id == id }),
-              ["claude", "codex"].contains(term.cli), !term.remote,
+              ["claude", "codex"].contains(term.cli) || (term.cli == "opencode" && term.canContinueIn), !term.remote,
               !(projects.first { $0.name == name }?.isRemote ?? false)
         else { return nil }
         return AnswerSource(terminal: id, project: name)

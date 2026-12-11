@@ -30,9 +30,8 @@ export function toggleAgentTabView(): void {
   setAgentTabView(view === "conversation" ? "terminal" : "conversation");
 }
 
-// The Claude Code or Codex conversation a tab can show in place of its
-// terminal: one whose transcript is readable, here or on the connected computer
-// the project is on.
+// The conversation a tab can show in place of its terminal: one whose
+// transcript is readable, here or on the connected computer the project is on.
 export function conversationSessionOf(
   tab: TerminalInstance | null | undefined,
   projectName: string,

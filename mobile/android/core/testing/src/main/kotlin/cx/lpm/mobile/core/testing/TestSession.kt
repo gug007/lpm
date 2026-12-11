@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.startcheck.StartCheckStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.tips.TipsStore
@@ -82,7 +83,8 @@ class TestSession(test: TestScope, stores: Set<SessionStore.Factory> = emptySet(
             SessionStore.Factory(::TerminalsStore),
             SessionStore.Factory(::AgentTabsStore),
             SessionStore.Factory(::AgentRepliesStore),
-            SessionStore.Factory(::ConversationStore)
+            SessionStore.Factory(::ConversationStore),
+            SessionStore.Factory(::StartCheckStore)
         ) + stores
     )
     val session: MacSession = DataModule.macSession(env)

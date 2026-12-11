@@ -20,6 +20,12 @@ extension SpeechStore {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// Headphones, whose button plays and pauses.
+    var hasHeadphones: Bool {
+        let worn: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .usbAudio]
+        return AVAudioSession.sharedInstance().currentRoute.outputs.contains { worn.contains($0.portType) }
+    }
+
     func observeInterruptions() {
         let center = NotificationCenter.default
         center.addObserver(forName: AVAudioSession.interruptionNotification,
@@ -38,6 +44,7 @@ extension SpeechStore {
         switch type {
         case .began:
             pause()
+            run?.speechInterrupted()
         case .ended:
             let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map {
                 AVAudioSession.InterruptionOptions(rawValue: $0)
@@ -54,6 +61,7 @@ extension SpeechStore {
         guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
         pause()
+        run?.speechInterrupted()
     }
 
     // MARK: lock screen
@@ -61,31 +69,37 @@ extension SpeechStore {
     func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.play) ? .success : .commandFailed }
             guard let self, self.mode == .paused else { return .commandFailed }
             self.resume()
             return .success
         }
         center.pauseCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.pause) ? .success : .commandFailed }
             guard let self, self.mode == .speaking else { return .commandFailed }
             self.pause()
             return .success
         }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.toggle) ? .success : .commandFailed }
             guard let self, self.isActive else { return .commandFailed }
             self.togglePause()
             return .success
         }
         center.stopCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.stop) ? .success : .commandFailed }
             guard let self, self.isActive else { return .commandFailed }
             self.stop()
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.next) ? .success : .commandFailed }
             guard let self, self.isActive else { return .commandFailed }
             self.skip(1)
             return .success
         }
         center.previousTrackCommand.addTarget { [weak self] _ in
+            if let run = self?.run { return run.remote(.previous) ? .success : .commandFailed }
             guard let self, self.isActive else { return .commandFailed }
             self.skip(-1)
             return .success
@@ -95,11 +109,15 @@ extension SpeechStore {
     /// No duration is knowable up front, so the lock screen is told this is a live
     /// stream — otherwise it renders a scrubber that can't be honored.
     func updateNowPlaying() {
+        showNowPlaying(title: title, subtitle: subtitle, playing: mode == .speaking)
+    }
+
+    func showNowPlaying(title: String, subtitle: String, playing: Bool) {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: subtitle,
             MPNowPlayingInfoPropertyIsLiveStream: true,
-            MPNowPlayingInfoPropertyPlaybackRate: mode == .speaking ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
         ]
     }
 

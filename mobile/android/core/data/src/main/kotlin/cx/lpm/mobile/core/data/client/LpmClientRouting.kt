@@ -23,6 +23,8 @@ import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.SecretScanReply
+import cx.lpm.mobile.core.protocol.StartCheckReply
+import cx.lpm.mobile.core.protocol.StartFixReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TodoList
@@ -331,6 +333,12 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
             }
 
         is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error, frame.undo)
+
+        is StartCheckReply -> onStartCheck?.invoke(frame)
+
+        is StartFixReply -> onStartFix?.invoke(frame)
+
+        is Inbound.StopAgent -> onStopAgent?.invoke(frame.reqId, frame.back)
 
         is UndoTurnsReply -> onUndoTurns?.invoke(frame)
 

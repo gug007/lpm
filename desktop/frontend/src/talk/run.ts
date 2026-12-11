@@ -87,7 +87,7 @@ async function runStep(step: TalkStep): Promise<void> {
   }
   if (services.length === 0) {
     const info = app.projects.find((p) => p.name === project);
-    if (step.do === "start") await app.startProject(project, info ? projectStartProfile(info) : "");
+    if (step.do === "start") await app.startProject(project, info ? projectStartProfile(info) : "", true);
     else if (step.do === "stop") await app.stopProject(project);
     else await app.restartProject(project, "");
     return;

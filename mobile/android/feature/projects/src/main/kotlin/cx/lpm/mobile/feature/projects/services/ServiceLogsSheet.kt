@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
+import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
@@ -44,12 +45,14 @@ import cx.lpm.mobile.core.model.crashed
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.feature.projects.ActionRunStepHost
 import cx.lpm.mobile.feature.projects.R
+import cx.lpm.mobile.feature.projects.detail.serviceEndedText
 import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
 
 /**
  * A service's recent pane output while it runs, or after its command ended while its
  * pane is still open — the phone's take on the desktop's service pane, with its
- * Start/Stop in the bar, or Restart once it ended. Always dark, like a terminal. Error
+ * Start/Stop in the bar, or Restart once it ended, with Stop Trying under it while the
+ * Mac is bringing a crashed one back. Always dark, like a terminal. Error
  * lines are red, and under a crashed service's log Fix with … rows hand the crash to an
  * agent in a new tab ([onSpawnedTerminal]); a service that [crashed] opens tall, its log
  * and the ways to fix it both in view. [actionInputs] asks for an agent action's inputs.
@@ -121,7 +124,7 @@ private fun ServiceLogsContent(
                     onToggle = viewModel::toggle,
                     onRestart = viewModel::restart
                 )
-                StatusLine(service, state)
+                StatusLine(service, state, onStopTrying = viewModel::stopTrying)
                 LogsText(
                     state,
                     onFix = { if (viewModel.fix(it, onSpawnedTerminal)) fixing() },
@@ -178,7 +181,13 @@ private fun LogsBar(
                 ActivityIndicator(size = ActivityIndicatorSize.Small)
             } else if (state.ended != null) {
                 GlassCapsuleButton(
-                    text = stringResource(R.string.logs_restart),
+                    text = stringResource(
+                        if (state.ended.restarting == null) {
+                            R.string.logs_restart
+                        } else {
+                            R.string.service_row_start_now
+                        }
+                    ),
                     onClick = onRestart,
                     textStyle = LpmTheme.typography.headline
                 )
@@ -200,12 +209,18 @@ private fun LogsBar(
  * while toggling.
  */
 @Composable
-private fun StatusLine(service: Service, state: ServiceLogsUiState, modifier: Modifier = Modifier) {
+private fun StatusLine(
+    service: Service,
+    state: ServiceLogsUiState,
+    onStopTrying: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
     val ended = state.ended
     val (dot, text) = when {
         state.pending && state.running -> colors.blue to stringResource(R.string.logs_stopping)
         state.pending -> colors.blue to stringResource(R.string.logs_starting)
+        ended?.restarting != null -> colors.orange to endedStatus(ended)
         ended != null -> (if (ended.crashed) colors.red else colors.gray3) to endedStatus(ended)
         state.running -> colors.green to stringResource(R.string.logs_running)
         else -> colors.gray3 to stringResource(R.string.logs_stopped)
@@ -232,20 +247,22 @@ private fun StatusLine(service: Service, state: ServiceLogsUiState, modifier: Mo
             )
         }
         Box(Modifier.weight(1f))
-        if (state.pending) ActivityIndicator(size = ActivityIndicatorSize.Small)
+        if (state.pending) {
+            ActivityIndicator(size = ActivityIndicatorSize.Small)
+        } else if (ended?.restarting != null) {
+            LinkButton(
+                text = stringResource(R.string.service_stop_trying),
+                onClick = onStopTrying,
+                textStyle = LpmTheme.typography.subheadline
+            )
+        }
     }
 }
 
-/** "Exited with code 1", "Exited", or "Stopped" when the shell couldn't say. */
+/** "Exited with code 1", "Exited", "Stopped" or "Starting again, try 2 of 5". */
 @Composable
-private fun endedStatus(ended: Service): String {
-    val code = ended.exitCode ?: return stringResource(R.string.logs_stopped)
-    return if (code == 0) {
-        stringResource(R.string.logs_exited)
-    } else {
-        stringResource(R.string.logs_exited_code, code)
-    }
-}
+private fun endedStatus(ended: Service): String =
+    serviceEndedText(ended).replaceFirstChar { it.uppercase() }
 
 /**
  * The output, kept scrolled to its end as it grows, or why there's none; under a

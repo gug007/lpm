@@ -357,6 +357,15 @@ describe("a stopped turn", () => {
     { text: "Test it", state: "pending" as const },
   ];
 
+  it("says how long it ran once, at the stop, and still offers to undo it", () => {
+    const ran = [prompt("p", 0), tool("r", "run", { state: "failed", at: at(1) }), { ...stop, at: at(2) }];
+    const kinds = (items: ConversationItem[]) => conversationRows(items, false, { now }).map((row) => row.kind);
+    expect(kinds(ran)).not.toContain("turnEnd");
+    const saved = [{ ...prompt("p", 0), checkpoint: "c" }, ...ran.slice(1)];
+    const end = conversationRows(saved, false, { now }).at(-1);
+    expect(end).toMatchObject({ kind: "turnEnd", end: { worked: undefined, undo: { checkpoint: "c" } } });
+  });
+
   it("recaps its to-dos, its edits and what was next at the stop, and nowhere else", () => {
     const items = [
       prompt("p", 0),

@@ -1,4 +1,5 @@
 import { folderName } from "../path";
+import { noticeKind } from "./notices";
 import { startsTurn } from "./teammates";
 import { turnUndoOf, type TurnUndo } from "../undoTurn/undoTurn";
 import type { ConversationItem, ToolItem } from "./types";
@@ -17,7 +18,7 @@ export interface ChangedFile {
 
 // What a finished turn came to, under its last entry.
 export interface TurnEnd {
-  /** Seconds; left out when the turn's work line says it. */
+  /** Seconds; left out when the turn's work line, or the stop it ends on, says it. */
   worked?: number;
   files?: ChangedFile[];
   /** lpm saved the files before the turn, so it can be undone. */
@@ -34,6 +35,8 @@ export function workedOf(turn: ConversationItem[]): number | undefined {
 export function turnEnd(turn: ConversationItem[], worked: number | undefined): TurnEnd | null {
   const prompt = turn[0];
   if (!startsTurn(prompt) || turn.length < 2) return null;
+  const last = turn[turn.length - 1];
+  if (last.kind === "notice" && noticeKind(last) === "interrupted") worked = undefined;
   const files = changedFiles(turn);
   const undo = turnUndoOf(prompt);
   if (worked === undefined && !files && !undo) return null;

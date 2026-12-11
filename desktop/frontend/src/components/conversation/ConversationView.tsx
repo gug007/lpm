@@ -3,7 +3,6 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
-import { askedSteps } from "../../conversation/ask";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
@@ -14,16 +13,15 @@ import { startsTurn } from "../../conversation/teammates";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
+import { useScreenAsk } from "../../conversation/useScreenAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
-import { useClaudeStartingAsk } from "../../store/claudeStarting";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
 import { AgentConversationView } from "./AgentConversationView";
-import { ConversationAsk } from "./ConversationAsk";
-import { ConversationAskedReply } from "./ConversationAskedReply";
+import { ConversationAskDock } from "./ConversationAskDock";
 import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
@@ -77,7 +75,7 @@ interface ConversationViewProps {
 const PLACEHOLDER = "flex h-full items-center justify-center";
 const ZOOM_KEY = "lpm.conversation-zoom";
 
-// A Claude Code or Codex tab read as a conversation, over its terminal, which
+// An agent's tab read as a conversation, over its terminal, which
 // keeps running underneath: what was asked, what the agent said, and a line for
 // each thing it did.
 export function ConversationView({
@@ -145,11 +143,14 @@ export function ConversationView({
   );
   const needsYou = status?.state === "needs-you" && !ahead;
   // An agent waiting at its own input after a reply that ends on a question:
-  // the ask card puts the question, when there's no dialog on its screen.
+  // it waits on that question, when there's no dialog on its screen.
   const waitingOn = useMemo(
     () => (needsYou && pending.length === 0 && last?.kind === "text" ? closingQuestion(last.text) : null),
     [needsYou, pending.length, last],
   );
+  // A slash command's panel is its prompt's to point to.
+  const panel = pending.some((prompt) => prompt.panel || prompt.text.startsWith("/"));
+  const screenAsk = useScreenAsk(active && !busy && !needsYou && !panel ? terminalId : null);
   const answers = asked !== null || waitingOn !== null;
   useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
   useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
@@ -183,7 +184,7 @@ export function ConversationView({
     seenKey,
     list.items,
     list.loaded,
-    `${status?.state}:${pending.length}:${awaiting}`,
+    `${status?.state}:${pending.length}:${awaiting}:${screenAsk}`,
     active,
     zoom.zoom,
     rowsPlace,
@@ -211,7 +212,7 @@ export function ConversationView({
       session: { provider, sessionId },
       scroller,
       drafts,
-      openAgent: provider === "claude" ? openAgent : undefined,
+      openAgent: provider === "codex" ? undefined : openAgent,
     }),
     [actions, quotes, projectName, terminalId, provider, sessionId, drafts, openAgent],
   );
@@ -240,10 +241,9 @@ export function ConversationView({
     [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed],
   );
   const lateAsk = useLateAsk(needsYou, busy);
-  const startAsk = useClaudeStartingAsk(terminalId, status !== null) && active && pending.length === 0;
   const workingShown = busy && !lateAsk.asking;
-  const tailShown =
-    pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
+  const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || Boolean(list.error);
+  const unstarted = list.items.length === 0 && !live && pending.length === 0;
 
   return (
     <ConversationScopeContext.Provider value={scope}>
@@ -270,7 +270,7 @@ export function ConversationView({
           >
             {!list.loaded ? (
               <ConversationLoading error={list.error} title="Couldn't load the conversation" zoom={zoom.zoom} />
-            ) : list.items.length === 0 && !live && pending.length === 0 ? (
+            ) : unstarted ? (
               <div className={PLACEHOLDER} style={{ zoom: zoom.zoom }}>
                 <ConversationStart terminalId={terminalId} agent={provider} active={active} onShowTerminal={onShowTerminal} />
               </div>
@@ -302,35 +302,7 @@ export function ConversationView({
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
                     {status && workingShown && (
-                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />
-                    )}
-                    {status && (needsYou || lateAsk.late) && (
-                      <ConversationAsk
-                        terminalId={terminalId}
-                        agent={providerMeta(provider).short}
-                        since={needsYou ? status.since : null}
-                        steps={askedSteps(list.items)}
-                        late={!needsYou}
-                        question={waitingOn}
-                        onAsking={lateAsk.onAsking}
-                        onShowTerminal={onShowTerminal}
-                      />
-                    )}
-                    {startAsk && (
-                      <ConversationAsk
-                        terminalId={terminalId}
-                        agent={providerMeta(provider).short}
-                        since={null}
-                        late
-                        onShowTerminal={onShowTerminal}
-                      />
-                    )}
-                    {asked && asked.options.length > 0 && (
-                      <ConversationAskedReply
-                        agent={providerMeta(provider).short}
-                        asked={asked}
-                        onAnswer={() => focusComposer(terminalId)}
-                      />
+                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} />
                     )}
                     {list.error &&<p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                   </div>
@@ -369,8 +341,6 @@ export function ConversationView({
                 <ConversationJumpButton
                   count={scroll.newCount}
                   latest={last && entryLabel(last)}
-                  terminalId={terminalId}
-                  needsYou={needsYou}
                   onClick={scroll.jumpToEnd}
                 />
               )}
@@ -388,6 +358,21 @@ export function ConversationView({
               onMain={tray.close}
               onFold={tray.onFold}
               onLeave={() => focusComposer(terminalId)}
+            />
+          )}
+          {list.loaded && !unstarted && (
+            <ConversationAskDock
+              terminalId={terminalId}
+              agent={providerMeta(provider).short}
+              items={list.items}
+              reads={needsYou || lateAsk.late || screenAsk}
+              late={!needsYou || awaiting}
+              since={needsYou ? status.since : null}
+              question={waitingOn ?? asked}
+              zoom={zoom.zoom}
+              hidden={agentOpen}
+              onAsking={lateAsk.onAsking}
+              onShowTerminal={onShowTerminal}
             />
           )}
         </section>

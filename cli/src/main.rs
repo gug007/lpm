@@ -43,6 +43,7 @@ mod project;
 mod ready;
 mod refreshlabel;
 mod rename;
+mod restart;
 mod remove;
 mod archive;
 mod run;

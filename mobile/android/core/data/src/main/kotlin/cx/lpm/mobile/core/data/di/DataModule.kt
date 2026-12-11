@@ -60,6 +60,7 @@ import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.share.ShareDirectoryStore
 import cx.lpm.mobile.core.data.share.ShareInbox
+import cx.lpm.mobile.core.data.startcheck.StartCheckStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.usage.StatsStore
 import cx.lpm.mobile.core.data.usage.UsageStore
@@ -347,6 +348,10 @@ object DataModule {
     @Provides
     @IntoSet
     fun weeklyRecapStoreFactory(): SessionStore.Factory = SessionStore.Factory(::WeeklyRecapStore)
+
+    @Provides
+    @IntoSet
+    fun startCheckStoreFactory(): SessionStore.Factory = SessionStore.Factory(::StartCheckStore)
 
     @Provides
     @IntoSet

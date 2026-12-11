@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
+import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.core.model.McpFormAction
@@ -41,6 +42,8 @@ internal class ConversationActions(
     /** Focuses the tab's composer: told no, the agent waits to hear what to do instead. */
     val onFocusComposer: () -> Unit = {},
     val onShowTerminal: () -> Unit = {},
+    /** Tells Claude, which waits out a plan's limit, not to go on by itself. */
+    val onDontContinue: () -> Unit = {},
     /** Sends a prompt to the tab's agent; false when it couldn't go. */
     val onSend: (String) -> Boolean = { false },
     /** The agent, as a notice names it; null before it's known. */
@@ -90,7 +93,7 @@ internal class ConversationActions(
     val onLoadPicture: (path: String) -> Unit = {},
     /** Reads a reply aloud, by its row's id; null where the app doesn't. */
     val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null,
-    /** The tab's agent, "claude" or "codex", as its replies name their model. */
+    /** The tab's agent, such as "claude" or "codex", as its replies name their model. */
     val provider: String = "claude",
     /** The Mac's agents, for Codex's models and every agent's levels by name. */
     val agentOptions: List<AgentOption>? = null,
@@ -103,6 +106,8 @@ internal class ConversationActions(
     val limitMove: () -> ConversationLimitMove? = { null },
     /** Continues the conversation on another account; false when nothing was sent. */
     val onMoveAccount: (ConversationLimitMove.Offer) -> Boolean = { false },
+    /** What holds the agent up now, when its screen says. */
+    val heldUp: () -> ConversationHeld? = { null },
     /** An error card read as a usage limit: it reads the accounts it offers when nothing has yet. */
     val onLimitCard: () -> Unit = {},
     /** The Mac's accounts to continue the tab's conversation on, for the error card's Other Account. */

@@ -159,10 +159,10 @@ final class AgentDialogStore {
         read(terminal: terminal, key: "")
     }
 
-    /// Asks for what the screen asks while the tab's chat is on screen, empty or
-    /// with nothing reported on the terminal yet, and again a moment after each
-    /// time the terminal draws: the agent asks it before the hooks that would
-    /// report it waiting (the desktop's ConversationStart, and its chat after a tab moves to another account).
+    /// Asks for what the screen asks while the tab's chat is on screen with the agent
+    /// neither at work nor waiting, and again a moment after each time the terminal
+    /// draws: what an agent asks before it starts comes with no report that it waits
+    /// (the desktop's useScreenAsk).
     func followStart(project: String, terminal: String) async {
         guard startAvailable else { return }
         starting[terminal] = project

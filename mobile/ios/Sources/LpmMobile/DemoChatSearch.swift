@@ -1,7 +1,7 @@
 import Foundation
 
 /// Demo handler for `chatSearch`: the words found in what was asked and answered
-/// in a project's Claude Code and Codex conversations, as the Mac reads them.
+/// in a project's conversations, as the Mac reads them.
 extension DemoServer {
     func registerChatSearchHandler() {
         register("chatSearch") { [weak self] o in
@@ -13,7 +13,7 @@ extension DemoServer {
                 return
             }
             let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            let read = Self.demoSessions(project).filter { $0.provider == "claude" || $0.provider == "codex" }
+            let read = Self.demoSessions(project).filter { Self.conversational.contains($0.provider) }
             let chats: [[String: Any]] = words.count < 2 ? [] : read.compactMap { session in
                 let found = Self.demoSaid(session).compactMap { Self.demoPlace($0.0, $0.1, words) }.prefix(3)
                 guard !found.isEmpty else { return nil }

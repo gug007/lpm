@@ -19,6 +19,7 @@ const GLOBAL_PROJECT_NAME: &str = "__global__";
 pub(crate) enum AgentProvider {
     Claude,
     Codex,
+    OpenCode,
 }
 
 #[derive(Default)]
@@ -51,6 +52,10 @@ pub fn agent_session_title(
             cached_claude_transcript_title(&transcript).map_err(|e| e.to_string())
         }
         AgentProvider::Codex => Ok(codex_session_title(&codex_home(), &session_id)),
+        AgentProvider::OpenCode => Ok(crate::agent_sessions_opencode::title(
+            crate::agentdirs::opencode_data_dir(),
+            &session_id,
+        )),
     }
 }
 
@@ -66,6 +71,7 @@ pub(crate) fn parse_provider(provider: &str) -> Result<AgentProvider, String> {
     match provider {
         "claude" => Ok(AgentProvider::Claude),
         "codex" => Ok(AgentProvider::Codex),
+        "opencode" => Ok(AgentProvider::OpenCode),
         _ => Err("unsupported agent session provider".into()),
     }
 }

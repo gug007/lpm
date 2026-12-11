@@ -1,8 +1,9 @@
-//! Words found across a project's past Claude Code and Codex conversations: what
-//! was asked and what the agent answered, read from the transcripts on disk,
-//! newest first. A busy project holds a gigabyte of them, so a search opens a
+//! Words found across a project's past Claude Code, Codex and OpenCode
+//! conversations: what was asked and what the agent answered, read from the
+//! transcripts on disk, newest first. A busy project holds a gigabyte of them, so a search opens a
 //! bounded number, reads a bounded number of bytes, only parses a line whose raw
 //! text holds the words, and gives up as soon as a newer search starts.
+use crate::agent_conversation_opencode_search as opencode;
 use crate::agent_last_answer_codex::codex_rollout_path;
 use crate::agent_session_titles::codex_home;
 use crate::agent_sessions::{content_text, AgentSessionSummary};
@@ -104,8 +105,8 @@ pub(crate) fn ticket(asker: &str) -> impl Fn() -> bool {
     move || latest().as_ref().and_then(|m| m.get(&asker)) != Some(&ticket)
 }
 
-/// Every Claude Code and Codex conversation in the project, newest first, each
-/// with its title and opening prompt.
+/// Every conversation in the project that can be read, newest first, each with
+/// its title and opening prompt.
 fn transcripts(root: &str) -> Vec<Transcript> {
     let candidates = claude::candidates_in(
         crate::claude_dirs::account_dirs()
@@ -129,6 +130,8 @@ fn transcripts(root: &str) -> Vec<Transcript> {
             all.push(Transcript { summary, path });
         }
     }
+    let data = crate::agentdirs::opencode_data_dir();
+    all.extend(opencode::transcripts(data, root, SESSION_CAP));
     all.sort_by_key(|t| std::cmp::Reverse(t.summary.updated_at));
     all
 }
@@ -167,14 +170,14 @@ pub(crate) fn search(
     out
 }
 
-struct Matcher {
+pub(crate) struct Matcher {
     /// The words as they'd sit inside a JSON string, for the raw line.
-    raw: BytesRegex,
+    pub(crate) raw: BytesRegex,
     words: Regex,
 }
 
 impl Matcher {
-    fn new(needle: &str) -> Option<Self> {
+    pub(crate) fn new(needle: &str) -> Option<Self> {
         let quoted = serde_json::to_string(needle).ok()?;
         let escaped = &quoted[1..quoted.len() - 1];
         Some(Self {
@@ -197,6 +200,15 @@ fn scan(
     stale: &dyn Fn() -> bool,
 ) -> Vec<ConversationHit> {
     let mut hits = Vec::new();
+    if transcript.summary.provider == "opencode" {
+        opencode::said(&transcript.path, matcher, read, |said_by, text| {
+            if let Some(at) = matcher.words.find(text) {
+                hits.push(hit(transcript, said_by, text, at.start(), at.end()));
+            }
+            hits.len() < HITS_PER_SESSION && !stale()
+        });
+        return hits;
+    }
     let Ok(file) = File::open(&transcript.path) else {
         return hits;
     };

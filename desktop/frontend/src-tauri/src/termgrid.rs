@@ -39,6 +39,8 @@ pub struct Row {
     /// Which cells are drawn faint, by column, only on a grid that tracks them
     /// (`track_faint`), whose text leaves them blank.
     faint: Vec<bool>,
+    /// Cells drawn red, only on a grid that tracks them (`track_red`).
+    red: Vec<usize>,
 }
 
 impl Row {
@@ -50,6 +52,7 @@ impl Row {
             marks: Vec::new(),
             lit: Vec::new(),
             faint: Vec::new(),
+            red: Vec::new(),
         }
     }
 
@@ -89,6 +92,7 @@ impl Row {
     fn clear_marks(&mut self, from: usize, to: usize) {
         self.marks.retain(|(col, _)| *col < from || *col >= to);
         self.lit.retain(|col| *col < from || *col >= to);
+        self.red.retain(|col| *col < from || *col >= to);
         let end = to.min(self.faint.len());
         if from < end {
             self.faint[from..end].fill(false);
@@ -102,6 +106,7 @@ impl Row {
         self.marks.clear();
         self.lit.clear();
         self.faint.clear();
+        self.red.clear();
     }
 }
 
@@ -153,6 +158,9 @@ pub struct Grid {
     /// Whether rows keep which cells are faint, and whether what is drawn now is.
     track_faint: bool,
     pen_faint: bool,
+    /// The same, of cells drawn red.
+    track_red: bool,
+    pen_red: bool,
 }
 
 impl Grid {
@@ -184,6 +192,8 @@ impl Grid {
             pen_inverse: false,
             track_faint: false,
             pen_faint: false,
+            track_red: false,
+            pen_red: false,
         }
     }
 
@@ -230,6 +240,9 @@ impl Grid {
         row.clear_marks(col, col + width);
         if self.pen_bg || self.pen_inverse {
             row.lit.extend(col..col + width);
+        }
+        if self.pen_red {
+            row.red.extend(col..col + width);
         }
         if self.pen_faint {
             if row.faint.len() < col + width {

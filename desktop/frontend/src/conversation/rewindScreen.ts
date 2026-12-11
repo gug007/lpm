@@ -11,7 +11,7 @@ const TITLE = /^\s{1,3}Rewind\s*$/;
 const SELECTED = /^\s{1,4}❯\s+(\S.*?)\s*$/;
 const OPTION = /^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
 const INPUT = /^❯\s(\S.*?)\s*$/;
-const INPUT_BOX = /^[❯!#]/;
+const INPUT_BOX = /^[❯›!#]/;
 const RULE = /^\s*[─━]{20,}\s*$/;
 const CURRENT = "(current)";
 // The end of a list too long for the screen, "(current)" among what's out of sight.

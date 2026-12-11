@@ -41,7 +41,29 @@ fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry
 
 /// The dialog `terminal` shows now, at the bottom of its screen.
 fn on_screen(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
-    hub.on_screen(terminal, agent_dialog::read_grid).flatten()
+    let mut dialog = hub.on_screen(terminal, agent_dialog::read_grid).flatten()?;
+    if let Some(form) = &mut dialog.mcp_form {
+        super::mcp_text::complete(terminal, form);
+    }
+    Some(dialog)
+}
+
+/// The dialog `terminal` shows while nothing says its agent waits. A question
+/// takes the place of the agent's input box: what reads like one while the box is
+/// up is a numbered message being written in it, or the answer above it.
+fn unreported(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
+    let rows = super::agent_screen::on_screen(hub, terminal);
+    if crate::agent_rewind::shows_input(&rows) {
+        return None;
+    }
+    on_screen(hub, terminal)
+}
+
+/// Whether the agent on `terminal` asks something on its screen now. False while
+/// no screens are kept, as with the phone server off.
+pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
+    app.try_state::<RemoteHub>()
+        .is_some_and(|hub| super::keeps_output(app, &hub) && unreported(&hub, terminal).is_some())
 }
 
 /// How `terminal`'s screen ends, for a wait it shows no choice for.
@@ -81,7 +103,7 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
             }
         }
     } else if v.get("start").and_then(Value::as_bool) == Some(true) {
-        if let Some(dialog) = on_screen(hub, terminal).filter(|d| d.mcp_form.is_none()) {
+        if let Some(dialog) = unreported(hub, terminal).filter(|d| d.mcp_form.is_none()) {
             out["dialog"] = dialog_json(&dialog);
         }
     }
@@ -151,7 +173,11 @@ pub(super) fn mcp_form_still_shown(
 ) -> Result<Vec<String>, String> {
     let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
-    check_mcp_form(&dialog, shown, action)
+    let writes = check_mcp_form(&dialog, shown, action)?;
+    if let (McpFormAction::Text { text }, Some(form)) = (action, &dialog.mcp_form) {
+        super::mcp_text::keep(terminal, form, text);
+    }
+    Ok(writes)
 }
 
 fn check_mcp_form(

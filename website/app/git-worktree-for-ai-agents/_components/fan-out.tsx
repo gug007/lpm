@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AutoVideo } from "@/components/auto-video";
 import { SectionHeader } from "@/components/section-header";
 import { PARALLEL_PATH } from "@/lib/links";
 
@@ -7,7 +6,7 @@ const MODES = [
   {
     name: "lpm Worktree",
     title: "Linked worktrees, created in a batch",
-    body: "Each one is a real Git worktree on a new branch from your current commit, sharing the repository. Uncommitted and ignored files stay behind, the same as raw Git. Tick Install dependencies when the worktree needs them.",
+    body: "Each one is a real Git worktree on a new branch from your current commit, sharing the repository. Your .env files, .local overrides and keys are copied in by default, and you can pick others or link them instead. Uncommitted work stays behind, and so does node_modules unless you tick Install dependencies.",
     points: [
       "Deleting one also deletes its branch, so merge or push anything you want to keep first",
       "Needs a Git repository with at least one commit, with the project at its root",
@@ -107,16 +106,6 @@ export default function FanOut() {
           .
         </p>
 
-        <div className="mt-10 overflow-hidden rounded-xl border border-gray-200 bg-gray-950 shadow-2xl shadow-gray-200/60 dark:border-gray-800 dark:shadow-black/40">
-          <AutoVideo
-            src="/screenrecording/agent-duplicate-fanout.mp4"
-            poster="/screenrecording/agent-duplicate-fanout-poster.jpg"
-            width={1224}
-            height={804}
-            label="Fanning one prompt out to three project copies in lpm, each running its own coding agent"
-            className="h-auto w-full"
-          />
-        </div>
       </div>
     </section>
   );

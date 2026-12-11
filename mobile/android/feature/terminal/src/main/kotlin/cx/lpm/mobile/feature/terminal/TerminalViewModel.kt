@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.offersConversation
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
@@ -52,6 +53,7 @@ import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.composer.editPrompt
+import cx.lpm.mobile.feature.terminal.composer.takeBack
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 import cx.lpm.mobile.feature.terminal.settings.conversationDensity
 import cx.lpm.mobile.feature.terminal.settings.setConversationDensity
@@ -257,6 +259,21 @@ class TerminalViewModel @AssistedInject constructor(
     fun editPrompt(text: String, item: String, images: Int) {
         val term = uiState.value.terminal ?: return
         session?.editPrompt(term, text, item, images)
+    }
+
+    /**
+     * Stops the tab's agent. A prompt Claude hands back as it stops, hidden in its input box
+     * while the chat shows, comes back to the composer.
+     */
+    fun stopAgent() {
+        val session = session ?: return
+        val term = uiState.value.terminal ?: return
+        val stops = session.stores.filterIsInstance<StopAgentStore>().singleOrNull() ?: return
+        stops.stop(
+            term.id,
+            term.project,
+            claudeChat = uiState.value.showsConversation && term.cli == "claude"
+        ) { session.takeBack(term, it) }
     }
 
     /** Focuses the composer, for what the agent should do instead of what it was told no to. */

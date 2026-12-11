@@ -26,7 +26,9 @@ data class ConversationItem(
      * On a prompt: lpm's copy of the files from as its turn started, which undoing the
      * turn names. Null when lpm has none, once the turn is undone, or from older Macs.
      */
-    val checkpoint: String? = null
+    val checkpoint: String? = null,
+    /** On a failed request a plan's limit stopped: the agent went on by itself once it reset. */
+    val resumed: Boolean = false
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -78,7 +80,16 @@ data class ConversationItem(
             val turn = o.obj("turn")?.let(ConversationTurnStats::parse)
             val origin = PromptOrigin.parse(o.obj("origin"))
             val checkpoint = o.string("checkpoint")?.takeIf { it.isNotEmpty() }
-            return ConversationItem(id, kind, o.numberLong("at"), media, turn, origin, checkpoint)
+            return ConversationItem(
+                id,
+                kind,
+                o.numberLong("at"),
+                media,
+                turn,
+                origin,
+                checkpoint,
+                resumed = o.bool("resumed") ?: false
+            )
         }
     }
 }
@@ -256,7 +267,9 @@ data class ConversationUpdate(
     /** How full the agent's context is; null in a frame that leaves it as it was. */
     val usage: ConversationUsage? = null,
     /** The subagent whose own conversation it is, when it's one's. */
-    val agent: String? = null
+    val agent: String? = null,
+    /** What holds the agent up now; nothing does when a frame doesn't say. */
+    val held: ConversationHeld? = null
 ) {
     /** Its conversation's key in the store, as [conversationKey]. */
     val key: String get() = conversationKey(id, agent)
@@ -273,7 +286,8 @@ data class ConversationUpdate(
             } else {
                 o.string("error") ?: "Couldn't read the conversation."
             },
-            usage = o.obj("usage")?.let(ConversationUsage::parse)
+            usage = o.obj("usage")?.let(ConversationUsage::parse),
+            held = o.obj("held")?.let { ConversationHeld.parse(it) }
         )
     }
 }

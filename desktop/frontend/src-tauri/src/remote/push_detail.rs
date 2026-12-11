@@ -7,9 +7,14 @@
 //! the event listener.
 use crate::gitlines::FileLines;
 use crate::status::{STATUS_DONE, STATUS_ERROR};
+use regex::Regex;
 use serde_json::{json, Value};
+use std::sync::LazyLock;
 
 const CLOSING_CHARS: usize = 200;
+
+/// `[the docs](https://…)` and `![Cart](shots/cart.png)`, which read as their words.
+static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"!?\[([^\]]*)\]\([^)]*\)").unwrap());
 
 /// How many changed files a finish names, the most changed first.
 const LISTED_FILES: usize = 6;
@@ -68,22 +73,16 @@ fn most_changed(mut files: Vec<FileLines>, max: usize) -> Vec<FileLines> {
     files
 }
 
-/// The last paragraph of prose in `text` as one line, its markdown emphasis
-/// dropped, cut at a word to fit `max` characters.
+/// The last paragraph of prose in `text` as one line, its markdown emphasis and
+/// links dropped, cut at a word to fit `max` characters.
 fn closing_paragraph(text: &str, max: usize) -> Option<String> {
-    let paragraph = text
-        .replace("\r\n", "\n")
-        .split("\n\n")
-        .map(str::trim)
-        .filter(|p| !p.is_empty() && !p.starts_with("```") && !p.starts_with('|'))
-        .last()?
-        .to_string();
-    let line = paragraph
+    let line = last_prose(text)?
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .replace("**", "")
         .replace('`', "");
+    let line = LINK.replace_all(&line, "$1");
     let line = line.trim_start_matches(['#', '>', ' ']).trim();
     if line.is_empty() {
         return None;
@@ -97,6 +96,42 @@ fn closing_paragraph(text: &str, max: usize) -> Option<String> {
         _ => cut.as_str(),
     };
     Some(format!("{}…", cut.trim_end_matches([' ', ',', ';', ':'])))
+}
+
+/// The marks of a line that opens or closes a code block, "```" or longer: more than
+/// three let a block hold fences of its own.
+pub(super) fn fence_marks(line: &str) -> Option<&str> {
+    let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let (marks, info) = line.split_at(line.len() - line.trim_start_matches(mark).len());
+    (marks.len() >= 3 && (mark == '~' || !info.contains('`'))).then_some(marks)
+}
+
+/// Whether `line` ends the block that `marks` opened.
+pub(super) fn closes_fence(line: &str, marks: &str) -> bool {
+    line.starts_with(marks) && line.trim_start_matches(&marks[..1]).is_empty()
+}
+
+/// Read from the end: a code block is passed over whole, blank lines in it too.
+fn last_prose(text: &str) -> Option<String> {
+    let mut paragraph: Vec<&str> = Vec::new();
+    let mut code = None;
+    for line in text.lines().rev().map(str::trim) {
+        let fence = fence_marks(line);
+        if fence.is_none() && !line.is_empty() && code.is_none() && !line.starts_with('|') {
+            paragraph.push(line);
+            continue;
+        }
+        if !paragraph.is_empty() {
+            break;
+        }
+        code = if code.is_none() {
+            fence
+        } else {
+            code.filter(|open| fence != Some(*open))
+        };
+    }
+    paragraph.reverse();
+    (!paragraph.is_empty()).then(|| paragraph.join(" "))
 }
 
 #[cfg(test)]
@@ -118,6 +153,34 @@ mod tests {
         assert_eq!(
             closing_paragraph(answer, 200).as_deref(),
             Some("Here is the fix.")
+        );
+    }
+
+    #[test]
+    fn closing_paragraph_skips_a_code_block_whole() {
+        let closing = |answer: &str| closing_paragraph(answer, 200);
+        let run = "Run these two commands:\n\n```sh\nnpm ci\n\nnpm start\n```\n";
+        assert_eq!(closing(run).as_deref(), Some("Run these two commands:"));
+        let tight = "Run this:\n```sh\nnpm ci\n```";
+        assert_eq!(closing(tight).as_deref(), Some("Run this:"));
+        assert_eq!(closing("```sh\nnpm ci\n\nnpm start\n```"), None);
+    }
+
+    #[test]
+    fn closing_paragraph_skips_a_code_block_holding_fences() {
+        let readme = "Here it is:\n\n````md\n# Shop\n\n```sh\nnpm ci\n```\n\nOpen port 5199.\n````";
+        assert_eq!(
+            closing_paragraph(readme, 200).as_deref(),
+            Some("Here it is:")
+        );
+    }
+
+    #[test]
+    fn closing_paragraph_reads_links_as_their_words() {
+        let answer = "See [the docs](https://lpm.cx/docs) and ![Cart page](shots/cart.png).";
+        assert_eq!(
+            closing_paragraph(answer, 200).as_deref(),
+            Some("See the docs and Cart page.")
         );
     }
 

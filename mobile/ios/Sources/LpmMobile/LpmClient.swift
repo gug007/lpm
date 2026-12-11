@@ -196,6 +196,9 @@ final class LpmClient: NSObject {
     var onApnsToken: ((_ ok: Bool) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
     var onRewindAgent: ((_ reqId: String, _ error: String?, _ undo: String?) -> Void)?
+    var onStartCheck: ((_ project: String, _ profile: String, _ items: [StartItem]?) -> Void)?
+    var onStartFix: ((_ project: String, _ profile: String, _ items: [StartItem]?, _ open: String?, _ error: String?) -> Void)?
+    var onStopAgent: ((_ reqId: String, _ back: Bool?, _ error: String?) -> Void)?
     var onUndoTurns: ((_ reqId: String, _ turns: [TurnCheckpoint]?, _ error: String?) -> Void)?
     var onUndoTurnPlan: ((_ reqId: String, _ plan: UndoPlan?, _ error: String?) -> Void)?
     var onUndoTurn: ((_ reqId: String, _ undo: String?, _ error: String?) -> Void)?
@@ -357,6 +360,8 @@ final class LpmClient: NSObject {
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
     static let rewindAgentFeature = "rewindAgent"
+    /// The Mac stops an agent and takes the prompt it hands back out of its input box.
+    static let stopAgentFeature = "stopAgent"
     /// The Mac undoes an agent's turn from the files lpm saved as it started.
     static let undoTurnFeature = "undoTurn"
     /// The Mac reads and writes the MCP servers Claude Code and Codex start.
@@ -364,6 +369,8 @@ final class LpmClient: NSObject {
     static let agentStatusFeature = "agentStatus"
     static let liveActivityFeature = "liveActivity"
     static let weeklyRecapFeature = "weeklyRecap"
+    /// The Mac says what a start would miss, and sorts it out when asked.
+    static let startCheckFeature = "startCheck"
     static let recapMonthFeature = "recapMonth"
     static let limitRemindersFeature = "limitReminders"
     static let readUsageFeature = "readUsage"
@@ -696,7 +703,7 @@ final class LpmClient: NSObject {
                              Self.runAfterFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.undoTurnFeature,
-                             Self.mcpServersFeature],
+                             Self.mcpServersFeature, Self.startCheckFeature],
             ]))
         }
     }
@@ -1328,10 +1335,15 @@ final class LpmClient: NSObject {
         send(Wire.liveActivity(on: on, token: token, env: env))
     }
     func startProject(_ name: String, profile: String = "") { send(Wire.start(name: name, profile: profile)) }
+    func checkStart(_ name: String, profile: String) { send(Wire.startCheck(project: name, profile: profile)) }
+    func fixStart(_ name: String, profile: String, id: String) {
+        send(Wire.startFix(project: name, profile: profile, id: id))
+    }
     func stopProject(_ name: String) { send(Wire.stop(name: name)) }
     func toggleService(_ name: String, service: String) { send(Wire.toggleService(name: name, service: service)) }
     func restartService(_ name: String, service: String) { send(Wire.restartService(name: name, service: service)) }
     func stopService(_ name: String, service: String) { send(Wire.stopService(name: name, service: service)) }
+    func stopRestarting(_ name: String, service: String) { send(Wire.stopRestarting(name: name, service: service)) }
 
     // Project creation / discovery + config editing requests. The reads
     // (listDirs/listSshHosts/readConfig/serviceBody/actionBody) reply quickly; the
@@ -1555,6 +1567,9 @@ final class LpmClient: NSObject {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
                               skip: plan.skip, code: code, stop: stop, checkpoint: plan.checkpoint, paths: plan.paths,
                               reqId: reqId))
+    }
+    func stopAgent(project: String, terminalId: String, prompt: String, reqId: String) {
+        send(Wire.stopAgent(project: project, terminalId: terminalId, prompt: prompt, reqId: reqId))
     }
     func undoTurns(terminalId: String, reqId: String) {
         send(Wire.undoTurns(terminalId: terminalId, reqId: reqId))
@@ -2041,6 +2056,10 @@ final class LpmClient: NSObject {
             case .apnsToken(let ok): self.onApnsToken?(ok)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
             case .rewindAgent(let reqId, let error, let undo): self.onRewindAgent?(reqId, error, undo)
+            case .startCheck(let project, let profile, let items): self.onStartCheck?(project, profile, items)
+            case .startFix(let project, let profile, let items, let open, let error):
+                self.onStartFix?(project, profile, items, open, error)
+            case .stopAgent(let reqId, let back, let error): self.onStopAgent?(reqId, back, error)
             case .undoTurns(let reqId, let turns, let error): self.onUndoTurns?(reqId, turns, error)
             case .undoTurnPlan(let reqId, let plan, let error): self.onUndoTurnPlan?(reqId, plan, error)
             case .undoTurn(let reqId, let undo, let error): self.onUndoTurn?(reqId, undo, error)

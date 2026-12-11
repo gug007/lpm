@@ -6,7 +6,7 @@ import { DownloadLink } from "./download-link";
 import { useSendLink } from "./home/send-link-button";
 
 const PILL =
-  "relative inline-flex cursor-pointer items-center gap-1.5 rounded-full after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] bg-gray-900 dark:bg-white px-3.5 py-1.5 text-[12px] font-medium text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-200 transition-colors duration-200";
+  "relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] bg-gray-900 dark:bg-white px-3.5 py-1.5 text-[12px] font-medium text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-200 transition-colors duration-200";
 
 // A phone can't install lpm, so its nav button sends the link on to a
 // computer, the same share sheet the hero uses. If neither sharing nor the

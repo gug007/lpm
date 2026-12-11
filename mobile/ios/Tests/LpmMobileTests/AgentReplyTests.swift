@@ -19,6 +19,35 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: text).preview, "Here is the fix.")
     }
 
+    func testPreviewSkipsACodeBlockWhole() {
+        let run = "Run these two commands:\n\n```sh\nnpm ci\n\nnpm start\n```\n"
+        XCTAssertEqual(AgentReply.closingParagraph(run), "Run these two commands:")
+        XCTAssertEqual(AgentReply.closingParagraph("Run this:\r\n```sh\r\nnpm ci\r\n```"), "Run this:")
+        XCTAssertNil(AgentReply.closingParagraph("```sh\nnpm ci\n\nnpm start\n```"))
+    }
+
+    func testPreviewReadsLinksAsTheirWords() {
+        XCTAssertEqual(AgentReply.closingParagraph("See [the docs](https://lpm.cx/docs) and ![Cart page](shots/cart.png)."),
+                       "See the docs and Cart page.")
+    }
+
+    func testAReplyStaysWhileItsAgentGoesOn() {
+        let read = AgentReply(project: "web", row: row(.done), text: "Done.")
+        func now(_ state: AgentState, until: Int? = nil) -> AgentReply {
+            AgentReply(project: "web", row: ProjectAgentRow(
+                id: "claude_code_a", state: state, title: "Fix CI", provider: "Claude Code", terminalId: "t1",
+                since: 6_000, until: until, keys: ["claude_code_a"], seenAt: nil), text: nil)
+        }
+        let next = now(.done, until: 9_000)
+        XCTAssertEqual(ReplyShown(read, kept: nil), .reply(read, since: .nothing))
+        XCTAssertEqual(ReplyShown(read, kept: read), .reply(read, since: .nothing))
+        XCTAssertEqual(ReplyShown(now(.working), kept: read), .reply(read, since: .working))
+        XCTAssertEqual(ReplyShown(now(.needsYou), kept: read), .reply(read, since: .asked))
+        XCTAssertEqual(ReplyShown(next, kept: read), .reply(read, since: .newer(next)))
+        XCTAssertEqual(ReplyShown(now(.working), kept: nil), .waiting(now(.working)))
+        XCTAssertEqual(ReplyShown(nil, kept: read), .gone)
+    }
+
     func testPreviewFallsBackToTheState() {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).preview, "Finished")
         XCTAssertEqual(AgentReply(project: "web", row: row(.error), text: nil).preview, "Stopped with a problem")

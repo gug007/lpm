@@ -1,11 +1,19 @@
 import SwiftUI
 
 /// Over the message box while an agent's own chat shows: who a message goes to. One
-/// at work gets it through Claude; one that's back can't take one, so it goes to
-/// Claude itself. The desktop's ComposerAgentBanner.
+/// at work gets it through Claude; one that's back, or that another agent sent off,
+/// can't take one, so it goes to `main`, the tab's own agent. The desktop's
+/// ComposerAgentBanner.
 struct ComposerAgentBanner: View {
     let agent: OpenAgent
+    let main: String
+    let forwards: Bool
     let onBack: () -> Void
+
+    private var goes: String {
+        if forwards { return " · \(main) passes your message on" }
+        return agent.working ? " · your message goes to \(main)" : " is back · your message goes to \(main)"
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -14,7 +22,7 @@ struct ComposerAgentBanner: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             (Text(agent.name).fontWeight(.medium).foregroundColor(.primary)
-                + Text(agent.working ? " · Claude passes your message on" : " is back · your message goes to Claude")
+                + Text(goes)
                 .foregroundColor(.secondary))
                 .font(.footnote)
                 .lineLimit(1)

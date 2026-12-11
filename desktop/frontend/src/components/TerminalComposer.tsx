@@ -51,6 +51,7 @@ import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
+import { providerMeta } from "../agentStatus";
 import { stopKeys } from "../agentStop";
 import { forwardedTo } from "../conversation/agentsTray";
 import { setOpenAgent, useOpenAgent } from "../store/agentTray";
@@ -413,7 +414,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // agent); plain shells get no menu. Commands load lazily on focus.
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
-  const agentStop = useAgentStop(terminalId, historyKey, agentWorking, inChat && session?.provider === "claude");
+  const agentStop = useAgentStop(terminalId, historyKey, agentWorking, inChat && session?.provider === "claude", agentName);
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
   const projectChipLookup = useCallback(() => projectMentionChipsFor(useAppStore.getState().projects), []);
   const chipFieldMentions = useCallback(
@@ -455,9 +456,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   });
   const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));
   // The agent whose own chat shows over this tab's: a message for one at work
-  // goes through Claude.
+  // goes through Claude, the only one that can pass it on.
   const openAgent = useOpenAgent(inChat ? terminalId : "");
-  const forwardTo = openAgent?.working ? openAgent.name : undefined;
+  const forwardTo = openAgent?.working && session?.provider === "claude" ? openAgent.name : undefined;
   // Every way a prompt goes out from the input: to the agent open through
   // Claude, or in the mode picked.
   const wrapPrompt = useCallback(
@@ -2656,7 +2657,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       )}
       <ComposerQueue historyKey={historyKey} label={targetLabel} />
       {openAgent && !askAnswer.target && (
-        <ComposerAgentBanner agent={openAgent} onBack={() => setOpenAgent(terminalId, null)} />
+        <ComposerAgentBanner
+          agent={openAgent}
+          main={providerMeta(agentName).short}
+          forwards={forwardTo !== undefined}
+          onBack={() => setOpenAgent(terminalId, null)}
+        />
       )}
       {askAnswer.target && (
         <ComposerAskBanner
@@ -2759,8 +2765,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           >
             {askAnswer.target
               ? askAnswerPlaceholder(agent, askAnswer.target.option)
-              : openAgent?.working
-                ? `Message ${openAgent.name}…`
+              : forwardTo !== undefined
+                ? `Message ${forwardTo}…`
                 : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}

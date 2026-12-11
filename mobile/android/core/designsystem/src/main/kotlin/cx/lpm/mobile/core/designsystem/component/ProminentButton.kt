@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +42,7 @@ enum class ProminentButtonSize(
 
 /**
  * iOS's `.borderedProminent` button across the width, large unless [size] says
- * otherwise: a capsule in [containerColor] with [icon] before its label. While [busy] a
+ * otherwise: a capsule, or [shape], in [containerColor] with [icon] before its label. While [busy] a
  * spinner in [spinnerColor] takes the icon's place, or the label's when there's no icon.
  */
 @Composable
@@ -55,6 +56,7 @@ fun ProminentButton(
     containerColor: Color = LpmTheme.colors.tint,
     contentColor: Color = Color.White,
     size: ProminentButtonSize = ProminentButtonSize.Large,
+    shape: Shape = CircleShape,
     spinnerColor: Color =
         if (size == ProminentButtonSize.Large) Color.White else LpmTheme.colors.gray
 ) {
@@ -70,7 +72,7 @@ fun ProminentButton(
             .fillMaxWidth()
             .heightIn(min = size.minHeight)
             .alpha(if (pressed) 0.75f else 1f)
-            .clip(CircleShape)
+            .clip(shape)
             .background(if (enabled) containerColor else colors.tertiarySystemFill)
             .clickable(
                 interactionSource = interaction,

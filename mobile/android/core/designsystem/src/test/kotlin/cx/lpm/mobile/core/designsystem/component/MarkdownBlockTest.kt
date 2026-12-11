@@ -52,6 +52,31 @@ class MarkdownBlockTest {
     }
 
     @Test
+    fun aLongerFenceHoldsFencesOfItsOwn() {
+        val readme = "# Shop\n\n```sh\nnpm ci\n```\n\nOpen port 5199."
+        assertEquals(
+            listOf(
+                Kind.Paragraph to "Here it is:",
+                Kind.Code(wraps = true, language = "md") to readme,
+                Kind.Paragraph to "Save it."
+            ),
+            kinds("Here it is:\n````md\n$readme\n````\nSave it.")
+        )
+        assertEquals(
+            listOf(Kind.Code(wraps = false, language = "py") to "\"\"\"\n```\n\"\"\""),
+            kinds("~~~py\n\"\"\"\n```\n\"\"\"\n~~~")
+        )
+    }
+
+    @Test
+    fun codeInBackticksThatOpensALineIsNoFence() {
+        assertEquals(
+            listOf(Kind.Paragraph to "```npm ci``` installs it.", Kind.Paragraph to "Then run."),
+            kinds("```npm ci``` installs it.\n\nThen run.")
+        )
+    }
+
+    @Test
     fun aFenceOfWordsWrapsAndCodeKeepsItsLines() {
         assertEquals(
             Kind.Code(wraps = true),

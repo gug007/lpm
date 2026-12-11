@@ -353,7 +353,11 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
         .replace('\x1b', "␛")
         .replace("\r\n", "\r")
         .replace('\n', "\r");
-    write(&format!("\x1b[200~{body}\x1b[201~"))?;
+    // OpenCode lists files for an "@" word its prompt ends in, and the list takes
+    // the Enter meant to send. A space after the word shuts it.
+    let opencode = hub.agent_session(terminal).is_some_and(|s| s.provider == "opencode");
+    let shut = if opencode && ends_in_mention(&body) { " " } else { "" };
+    write(&format!("\x1b[200~{body}{shut}\x1b[201~"))?;
     let session = crate::pty::session(&app.state::<crate::pty::PtyState>(), terminal);
     if let Some(s) = &session {
         wait_quiet(|| s.last_output());
@@ -367,6 +371,10 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
         }
     }
     Ok(())
+}
+
+fn ends_in_mention(body: &str) -> bool {
+    body.rsplit(char::is_whitespace).next().is_some_and(|word| word.starts_with('@'))
 }
 
 fn wait_quiet(last_output: impl Fn() -> i64) {

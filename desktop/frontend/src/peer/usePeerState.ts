@@ -130,6 +130,11 @@ export interface PeerClient {
   // failed with. Set for automatic updates too, which no row started.
   updating?: boolean;
   updateError?: string;
+  // It went quiet but said how to wake it from sleep, whether lpm is doing that
+  // now, and whether a minute of it got no answer (peerclient/wake.rs).
+  canWake?: boolean;
+  waking?: boolean;
+  wakeFailed?: boolean;
   // What the other end runs ("macos" / "linux" / "windows"), re-reported on every
   // connect. Empty until its next connect for an entry paired before hosts sent
   // it — treat unknown as a Mac, never as Linux.

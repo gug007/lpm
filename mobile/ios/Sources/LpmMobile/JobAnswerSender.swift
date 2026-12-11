@@ -28,7 +28,7 @@ final class JobAnswerSender {
         switch outcome {
         case .sent:
             center.removeDeliveredNotifications(withIdentifiers: [request.identifier])
-        case .failed(let reason):
+        case .failed(let reason), .refused(let reason):
             let content = UNMutableNotificationContent()
             content.title = answer.title
             content.body = "Not sent: \(reason)"

@@ -329,6 +329,15 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(rows(items).last, .turnEnd(ConversationTurnEnd(turn: "p2", worked: 60, changes: nil)))
     }
 
+    func testAStoppedTurnSaysItsTimeOnlyAtTheStop() {
+        let items = ["prompt", "tool", "notice"].enumerated().map { n, kind in
+            ConversationItem(["id": kind, "kind": kind, "text": "Interrupted", "notice": "interrupted",
+                              "what": "run", "verb": "Ran", "state": "failed", "at": Double(n) * 6_000])!
+        }
+        XCTAssertEqual(rows(items).last?.id, "notice")
+        XCTAssertFalse(rows(items).contains { if case .turnEnd = $0 { true } else { false } })
+    }
+
     func testAddsADayDividerWhereTheDateChangesAndTheFirstOnlyWhenItIsntToday() {
         XCTAssertEqual(ids([prompt("p", 0), text("t", 1)], live: true), ["p", "t"])
         XCTAssertEqual(ids([prompt("p", -24 * 60), text("t", 1)], live: true), ["day:p", "p", "day:t", "t"])

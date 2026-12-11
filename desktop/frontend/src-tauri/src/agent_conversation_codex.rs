@@ -263,6 +263,7 @@ fn notice(notice: NoticeKind, text: &str) -> Body {
         text: text.into(),
         notice,
         turn: None,
+        resumed: false,
     }
 }
 
@@ -368,7 +369,7 @@ pub(crate) fn script(item: &Value) -> String {
 }
 
 /// Codex names a file as its command did, from the folder it ran in.
-fn absolute(path: &str, cwd: &str) -> String {
+pub(crate) fn absolute(path: &str, cwd: &str) -> String {
     let rooted = path.starts_with(['/', '\\', '~']) || path.as_bytes().get(1) == Some(&b':');
     if rooted || cwd.is_empty() {
         return path.to_string();

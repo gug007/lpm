@@ -24,6 +24,7 @@ pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
         start: snap(&format!("{id}s")),
         end: None,
         files: Some(2),
+        stopped: false,
         queued: false,
         undone: false,
         safety: false,
@@ -189,4 +190,22 @@ fn a_copy_another_record_still_holds_is_kept() {
     let mut records = vec![old, new];
     let gone = prune(&mut records, now);
     assert_eq!(gone["/repo"], vec!["olds".to_string()]);
+}
+
+#[test]
+fn a_turn_nothing_said_the_end_of_is_closed_once() {
+    let mut records = vec![turn("1", "s", 100), turn("2", "s", 200)];
+    records[0].end = Some(snap("1e"));
+    let open = |records: &[Record], at: i64, agents_word: bool| {
+        open_turn(records, "claude_code_s", "proj", at, agents_word).map(|r| r.id.clone())
+    };
+    assert_eq!(open(&records, 300, false).as_deref(), Some("2"));
+    assert_eq!(open(&records, 150, false), None);
+    // A stop closed it, and then the agent said it had gone on.
+    records[1].end = Some(snap("2e"));
+    records[1].stopped = true;
+    assert_eq!(open(&records, 300, false), None);
+    assert_eq!(open(&records, 300, true).as_deref(), Some("2"));
+    records[1].stopped = false;
+    assert_eq!(open(&records, 300, true), None);
 }

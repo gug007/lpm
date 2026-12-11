@@ -43,6 +43,34 @@ class McpFormTest {
     }
 
     @Test
+    fun `a longer list says how many choices are out of sight`() {
+        val field = McpFormField.parse(
+            Json.parseToJsonElement(
+                """{"label": "Country", "current": true, "kind": "list", "choicesAbove": 25,
+                "choicesBelow": 8, "choices": [{"label": "Norway"}]}"""
+            ).jsonObject
+        )
+        assertEquals(listOf(25, 8), listOf(field.choicesAbove, field.choicesBelow))
+        assertEquals(0, order.mcpForm!!.current!!.choicesBelow)
+    }
+
+    @Test
+    fun `a notice, and a list over its way on, are dialogs`() {
+        val notice = parse(
+            """{"id": "n", "question": "Claude is in auto mode", "notice": true,
+            "options": [{"key": "1", "label": "Stay"}, {"key": "2", "label": "Leave"}]}"""
+        )!!
+        assertEquals(true, notice.notice)
+        assertEquals(false, order.notice)
+        val servers = parse(
+            """{"id": "s", "question": "1 new MCP server found",
+            "options": [{"key": "1", "label": "inventory", "checked": true}],
+            "submit": {"key": "s", "label": "Enable selected"}}"""
+        )!!
+        assertEquals("Enable selected", servers.submit?.label)
+    }
+
+    @Test
     fun `a dialog with neither options nor a form is none`() {
         assertNull(parse("""{"id": "x", "question": "?", "details": [], "options": []}"""))
     }

@@ -33,6 +33,15 @@ class ConversationPinnedPromptTest {
     }
 
     @Test
+    fun `reads the newest row once only what comes under it is left at the top`() {
+        assertEquals("r3", PinnedPrompt.readRow(rows, "plan"))
+        assertEquals("r3", PinnedPrompt.readRow(rows, "end"))
+        assertEquals("r2", PinnedPrompt.readRow(rows, "r2"))
+        assertEquals("earlier", PinnedPrompt.readRow(rows, "earlier"))
+        assertNull(PinnedPrompt.readRow(rows, null))
+    }
+
+    @Test
     fun `says a prompt's own words on one line`() {
         assertEquals(
             "Fix it and add a test",

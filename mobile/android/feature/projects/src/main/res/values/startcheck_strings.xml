@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="start_check_missing">
+        <item quantity="one">%1$d thing to sort out before %2$s can start</item>
+        <item quantity="other">%1$d things to sort out before %2$s can start</item>
+    </plurals>
+    <string name="start_check_ready">%1$s is ready to start</string>
+    <string name="start_check_start">Start</string>
+    <string name="start_check_start_anyway">Start anyway</string>
+    <string name="start_check_again">Check again</string>
+    <string name="start_check_run_again">Run again</string>
+    <string name="start_check_started">Started in a tab. This goes away once it\'s done.</string>
+</resources>

@@ -37,7 +37,8 @@ private val READABLE = setOf("claude", "codex")
 /**
  * Whether the screen of [terminal] can show its conversation: an agent's whose
  * transcript the Mac reads. An SSH project's is on its server, and another computer's
- * tab keeps its own.
+ * tab keeps its own. An OpenCode tab has one once its Mac lists it with a conversation:
+ * OpenCode 1 never says which it runs.
  */
 fun MacSession.offersConversation(
     terminals: TerminalsState,
@@ -47,7 +48,8 @@ fun MacSession.offersConversation(
     val reads = client?.hostFeatures?.contains(LpmClient.AGENT_CONVERSATION_FEATURE) == true
     if (!reads || project == null || project.isRemote) return false
     val tab = terminals.terminals[project.name]?.firstOrNull { it.id == terminal } ?: return false
-    return tab.cli in READABLE && !tab.remote
+    val reported = tab.cli == "opencode" && tab.canContinueIn
+    return (tab.cli in READABLE || reported) && !tab.remote
 }
 
 /**
@@ -199,6 +201,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             watched.remove(terminal)
             val (id, agent) = splitConversationKey(terminal)
             client?.unwatchConversation(id, agent)
+            // No frame says any more when it's over.
+            if (state.value.lists[terminal]?.held != null) edit(terminal) { it.copy(held = null) }
         }
     }
 
@@ -305,6 +309,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
      * says so until it's put away.
      */
     fun noteSent(terminal: String, text: String) {
+        session.stores.filterIsInstance<StopAgentStore>().singleOrNull()?.sent(terminal)
         val project = watched[terminal]?.project ?: return
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
         val busy = isWorking(project, terminal) &&
@@ -331,6 +336,12 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     fun dismissSending(terminal: String, id: String) {
         if (state.value.lists[terminal] == null) return
         edit(terminal) { list -> list.copy(sending = list.sending.filterNot { it.id == id }) }
+    }
+
+    /** Puts away a prompt the agent handed back. */
+    fun dropSending(terminal: String, text: String) {
+        if (state.value.lists[terminal] == null) return
+        edit(terminal) { list -> list.copy(sending = list.sending.filterNot { it.text == text }) }
     }
 
     private fun isWorking(project: String, terminal: String): Boolean {

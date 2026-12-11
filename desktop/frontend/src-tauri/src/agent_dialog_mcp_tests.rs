@@ -1,7 +1,8 @@
 // The phone's reading of an MCP server's form and of the prompt to use its tool,
 // on the screens agentDialogMcpForm.test.ts reads (Claude Code 2.1.337 and
 // 2.1.340, 80 columns), and one captured at 96 columns (2026-12-09).
-use super::mcp::{read, writes, McpButton, McpFieldKind, McpForm, McpFormAction, McpFormChoice};
+use super::mcp::{read, McpButton, McpFieldKind, McpForm, McpFormAction, McpFormChoice};
+use super::mcp_keys::writes;
 use super::*;
 
 const UP: &str = "\x1b[A";
@@ -130,7 +131,7 @@ fn on_decline() -> Vec<String> {
 }
 
 fn form(lines: &[String]) -> McpForm {
-    read(lines, &|_| false).expect("an MCP form")
+    read(lines, &|i| lines[i].trim() == "This field is required").expect("an MCP form")
 }
 
 fn keys(form: &McpForm, action: McpFormAction) -> Vec<String> {
@@ -139,6 +140,45 @@ fn keys(form: &McpForm, action: McpFormAction) -> Vec<String> {
 
 fn action(json: &str) -> McpFormAction {
     serde_json::from_str(json).expect("an MCP form action")
+}
+
+// Claude Code 2.1.345, at 100 and 50 columns (2026-12-11).
+#[test]
+fn reads_every_paragraph_of_the_message_none_of_them_as_a_field() {
+    let paragraph = ["", "  Please fill in the following:", ""];
+    let mut lines = fresh();
+    lines.splice(3..4, paragraph.map(String::from));
+    let asked = form(&lines);
+    assert_eq!(
+        asked.message,
+        "Tell me about your order Please fill in the following:"
+    );
+    let labels: Vec<&str> = asked.fields.iter().map(|f| f.label.as_str()).collect();
+    assert_eq!(labels, ["Colour", "Size", "Gift wrap"]);
+    assert_eq!(keys(&asked, McpFormAction::Accept), [DOWN.repeat(3), "\r".into()]);
+
+    let warned = form(&with_head(
+        "Delete the staging database?",
+        &[
+            "  This can't be undone:",
+            "",
+            "    Accept  ❯ Decline",
+            "",
+            "  ↑/↓ to navigate · esc to cancel",
+        ],
+    ));
+    assert_eq!(warned.message, "Delete the staging database? This can't be undone:");
+    assert!(warned.fields.is_empty());
+    assert_eq!(warned.button, Some(McpButton::Decline));
+}
+
+#[test]
+fn reads_a_form_whose_hint_breaks_after_a_space() {
+    let mut lines = fresh();
+    lines.pop();
+    lines.push("  ↑/↓ to navigate · backspace to unset · esc to ".into());
+    lines.push("  cancel".into());
+    assert_eq!(form(&lines).fields.len(), 3);
 }
 
 #[test]
@@ -239,7 +279,7 @@ fn is_a_dialog_of_its_own_the_same_as_it_is_filled_in_but_not_once_it_says_whats
 fn goes_to_a_field_past_an_open_list_and_off_decline() {
     assert_eq!(
         keys(&form(&fresh()), action(r#"{"kind":"field","to":2}"#)),
-        [DOWN, DOWN]
+        [DOWN.repeat(2)]
     );
     assert_eq!(
         keys(&form(&list_open()), McpFormAction::Field { to: 0 }),
@@ -247,11 +287,11 @@ fn goes_to_a_field_past_an_open_list_and_off_decline() {
     );
     assert_eq!(
         keys(&form(&on_decline()), McpFormAction::Field { to: 0 }),
-        [LEFT, UP, UP, UP]
+        [LEFT, &UP.repeat(3)]
     );
     assert_eq!(
         keys(&form(&on_decline()), McpFormAction::Field { to: -1 }),
-        [LEFT, UP, UP, UP, UP]
+        [LEFT, &UP.repeat(4)]
     );
 }
 
@@ -270,13 +310,12 @@ fn types_over_a_text_fields_words_on_one_line() {
     assert_eq!(keys(&form(&fresh()), text("teal")), ["teal"]);
     assert_eq!(
         keys(&form(&required()), text("teal")),
-        ["\x7f", "\x7f", "\x7f", "teal"]
+        ["\x7f".repeat(1000).as_str(), "teal"]
     );
     assert_eq!(
         keys(&form(&fresh()), text("two\nlines\x1b[A")),
         ["two lines[A"]
     );
-    // The row hides a space at either end, so a later change wouldn't clear it.
     assert_eq!(keys(&form(&fresh()), text(" hello \n")), ["hello"]);
     assert_eq!(writes(&form(&toggle()), &text("teal")), None);
 }
@@ -328,19 +367,19 @@ fn says_yes_or_no_with_space_which_goes_unset_yes_no_yes() {
 fn sends_the_form_or_turns_it_down_from_wherever_the_highlight_is() {
     assert_eq!(
         keys(&form(&fresh()), McpFormAction::Accept),
-        [DOWN, DOWN, DOWN, "\r"]
+        [&DOWN.repeat(3), "\r"]
     );
     assert_eq!(
         keys(&form(&fresh()), action(r#"{"kind":"decline"}"#)),
-        [DOWN, DOWN, DOWN, RIGHT, "\r"]
+        [&DOWN.repeat(3), RIGHT, "\r"]
     );
     assert_eq!(
         keys(&form(&list_open()), McpFormAction::Accept),
-        [LEFT, DOWN, DOWN, "\r"]
+        [LEFT, &DOWN.repeat(2), "\r"]
     );
     assert_eq!(
         keys(&form(&many_open()), McpFormAction::Accept),
-        [LEFT, DOWN, DOWN, "\r"]
+        [LEFT, &DOWN.repeat(2), "\r"]
     );
     assert_eq!(
         keys(&form(&on_decline()), McpFormAction::Accept),
@@ -348,8 +387,6 @@ fn sends_the_form_or_turns_it_down_from_wherever_the_highlight_is() {
     );
     assert_eq!(keys(&form(&on_decline()), McpFormAction::Decline), ["\r"]);
 }
-
-const FAINT: &str = "Who the order is for";
 
 fn order(rows: &[&str], hint: &str) -> Vec<String> {
     let mut lines = with_head("Fill in your order details", rows);
@@ -363,7 +400,7 @@ fn order(rows: &[&str], hint: &str) -> Vec<String> {
 }
 
 #[test]
-fn tells_a_fields_faint_description_from_whats_wrong_with_it() {
+fn tells_a_fields_description_from_whats_wrong_with_it() {
     let hint = "  ↑/↓ to navigate · Backspace to unset · Esc to cancel";
     let lines = order(
         &[
@@ -378,11 +415,14 @@ fn tells_a_fields_faint_description_from_whats_wrong_with_it() {
         ],
         hint,
     );
-    let read = read(&lines, &|i| lines[i].trim() == FAINT).unwrap();
+    let read = form(&lines);
     let name = &read.fields[0];
     assert_eq!(
         (name.description.as_deref(), name.error.as_deref()),
-        (Some(FAINT), Some("This field is required"))
+        (
+            Some("Who the order is for"),
+            Some("This field is required")
+        )
     );
     assert_eq!(
         (
@@ -407,7 +447,7 @@ fn tells_a_fields_faint_description_from_whats_wrong_with_it() {
         ],
         hint,
     );
-    let read = super::mcp::read(&lines, &|i| lines[i].trim() == FAINT).unwrap();
+    let read = form(&lines);
     assert_eq!(
         (
             read.fields[0].value.as_str(),

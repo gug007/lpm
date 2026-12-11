@@ -8,6 +8,7 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushChangedFile
+import cx.lpm.mobile.core.model.MarkdownFence
 
 /**
  * What a finished turn's notification shows pulled open (iOS `AgentAnswerCard`): the
@@ -58,19 +59,23 @@ private fun SpannableStringBuilder.appendFile(file: PushChangedFile) {
  */
 internal fun answerText(markdown: String): CharSequence {
     val text = SpannableStringBuilder()
-    var fenced = false
+    var fenced: String? = null
     fun newLine() {
         if (text.isNotEmpty() && text.last() != '\n') text.append('\n')
     }
     for (line in markdown.lines()) {
         val trimmed = line.trim()
+        val open = fenced
+        val marks = if (open == null) MarkdownFence.marks(trimmed) else null
         when {
-            trimmed.startsWith("```") || trimmed.startsWith("~~~") -> fenced = !fenced
-
-            fenced -> {
+            open != null -> if (MarkdownFence.closes(trimmed, open)) {
+                fenced = null
+            } else {
                 newLine()
                 text.styled(TypefaceSpan("monospace")) { append(line) }
             }
+
+            marks != null -> fenced = marks
 
             trimmed.isEmpty() || isRule(trimmed) -> newLine()
 

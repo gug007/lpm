@@ -45,14 +45,26 @@ class ServiceDraftTest {
             env = listOf(EnvRow("NODE_ENV", "development"), EnvRow(" ", "dropped")),
             dependsOn = listOf("api", "gone")
         )
-        val payload = draft.payload(others)
+        val payload = draft.payload(others, restartsNow = false)
         assertEquals("npm run dev", payload.string("cmd"))
         assertEquals("apps/web", payload.string("cwd"))
         assertEquals(3000, payload.int("port"))
         assertEquals("free", payload.string("portConflict"))
         assertEquals(setOf("NODE_ENV"), (payload["env"] as JsonObject).keys)
         assertEquals(1, (payload["dependsOn"] as JsonArray).size)
-        assertEquals(setOf("cmd"), ServiceDraft(name = "w", cmd = "go").payload(others).keys)
+        val bare = ServiceDraft(name = "w", cmd = "go")
+        assertEquals(setOf("cmd"), bare.payload(others, restartsNow = false).keys)
+    }
+
+    @Test
+    fun `starting again after a crash is written only when its switch moved`() {
+        val off = ServiceDraft(name = "web", cmd = "x")
+        val on = off.copy(restart = true)
+        assertEquals("on-crash", on.payload(others, restartsNow = false).string("restart"))
+        assertEquals("never", off.payload(others, restartsNow = true).string("restart"))
+        assertNull(on.payload(others, restartsNow = true)["restart"])
+        assertNull(off.payload(others, restartsNow = false)["restart"])
+        assertNull(off.payload(others, restartsNow = null)["restart"])
     }
 
     @Test
@@ -61,7 +73,8 @@ class ServiceDraftTest {
             """{"cmd":"npm run dev","port":3000,"port_conflict":"fail",
                "env":{"B":"2","A":1},"depends_on":["api"]}"""
         ).jsonObject
-        val draft = ServiceDraft.from(body, "web")
+        val draft = ServiceDraft.from(body, "web", restartsNow = true)
+        assertEquals(true, draft.restart)
         assertEquals("web", draft.name)
         assertEquals("3000", draft.port)
         assertEquals(PortConflict.Fail, draft.portConflict)

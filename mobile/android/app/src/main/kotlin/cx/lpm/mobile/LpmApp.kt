@@ -56,8 +56,10 @@ import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.projectsEntries
+import cx.lpm.mobile.feature.projects.startcheck.StartCheckSheetRoute
 import cx.lpm.mobile.feature.projects.ui.SessionAlertsHost
 import cx.lpm.mobile.feature.settings.settingsEntries
+import cx.lpm.mobile.feature.speech.speechEntries
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsSheet
 import cx.lpm.mobile.feature.terminal.terminalEntries
@@ -115,6 +117,7 @@ fun LpmApp(
             modifier = modifier,
             overlay = { navigator ->
                 VisitHost(session, navigator)
+                StartCheckSheetRoute(onOpenFile = navigator::navigate)
                 NotificationOpenHost(session, opens, projectOpens, navigator)
             }
         ) { navigator ->
@@ -128,6 +131,7 @@ fun LpmApp(
             gitEntries(navigator, gitSlots)
             filesEntries(navigator)
             settingsEntries(navigator, settingsSlots)
+            speechEntries(navigator)
             notesEntries(navigator)
             memoryEntries(navigator)
             commandsEntries(navigator)

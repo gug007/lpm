@@ -4,7 +4,15 @@ import { commandName } from "./path";
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-export type AgentSessionProvider = "claude" | "codex";
+// The agents that report the conversation a live tab runs, whose transcripts
+// lpm reads.
+const SESSION_PROVIDERS = ["claude", "codex", "opencode"] as const;
+
+export type AgentSessionProvider = (typeof SESSION_PROVIDERS)[number];
+
+export function isAgentSessionProvider(value: unknown): value is AgentSessionProvider {
+  return SESSION_PROVIDERS.some((provider) => provider === value);
+}
 
 export interface AgentSessionRef {
   provider: AgentSessionProvider;
@@ -15,10 +23,9 @@ export interface AgentSessionRef {
   agent?: string;
 }
 
-// Every agent whose past conversations Resume session lists. Claude and Codex
-// also report the conversation a live tab runs; the others are only known by
-// the command a tab resumed one with.
-export type ResumableProvider = AgentSessionProvider | "gemini" | "opencode" | "cursor";
+// Every agent whose past conversations Resume session lists. Gemini's and
+// Cursor's are only known by the command a tab resumed one with.
+export type ResumableProvider = AgentSessionProvider | "gemini" | "cursor";
 
 export const RESUMABLE_PROVIDERS: readonly ResumableProvider[] = [
   "claude",
@@ -64,7 +71,7 @@ export function parseAgentCommand(
 
 export function agentProviderOfCommand(
   command: string | undefined,
-): AgentSessionProvider | null {
+): "claude" | "codex" | null {
   const program = parseAgentCommand(command)?.program;
   return program === "claude" || program === "codex" ? program : null;
 }
@@ -75,6 +82,9 @@ function validRef<P extends ResumableProvider>(provider: P, sessionId: string | 
     : null;
 }
 
+// The conversation a command continues, for Claude and Codex, whose transcripts
+// are read whatever wrote them. OpenCode takes the same command in version 1,
+// whose sessions lpm can't read, so a tab of its is known by its live report.
 export function agentSessionRefOf(
   resumeCmd: string | undefined,
 ): AgentSessionRef | null {

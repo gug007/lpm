@@ -53,6 +53,8 @@ extension AgentDialogRead {
 extension AppModel {
     /// What a message sent now from `terminal`'s message box does.
     func askReply(terminal: String, project: String) -> AskReply {
+        // What OpenCode asks isn't read, but Enter picks its highlighted answer too.
+        if runsOpenCode(terminal), agentRow(terminal: terminal, project: project)?.state == .needsYou { return .wait }
         let entries = projects.first { $0.name == project }?.statusEntries ?? []
         let shown = asked(terminal: terminal, project: project).flatMap { $0.read.stands(in: entries) ? $0 : nil }
         return AskReply(shown?.read, agent: shown?.agent ?? "", writes: agentDialogs.inputAvailable)

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import {
   APP_STORE_URL,
+  DOWNLOAD_PATH,
+  hubOnlyPath,
   PLAY_STORE_URL,
   STORE_LINK_PATH,
   VS_BASE_PATH,
@@ -13,9 +15,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/config", destination: "/docs", permanent: true },
+      { source: "/install", destination: DOWNLOAD_PATH, permanent: true },
       ...VS_HUB_ONLY.map((tool) => ({
         source: `${VS_BASE_PATH}/${tool}`,
-        destination: `${VS_BASE_PATH}#${tool}`,
+        destination: hubOnlyPath(tool),
         permanent: true,
       })),
       {

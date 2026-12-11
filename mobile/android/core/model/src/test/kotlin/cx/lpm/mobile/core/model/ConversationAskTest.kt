@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.model
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,13 +16,34 @@ class ConversationAskTest {
         state: ConversationTool.State = ConversationTool.State.Running,
         what: String = "edit",
         verb: String = "Editing",
-        subject: String = "deploy.yml"
+        subject: String = "deploy.yml",
+        path: String = "",
+        command: String = "",
+        agent: ConversationAgentRun? = null
     ) = ConversationItem(
         id,
         ConversationItem.Kind.Tool(
-            ConversationTool(what, verb, subject, false, "", null, null, "", state)
+            ConversationTool(
+                what,
+                verb,
+                subject,
+                false,
+                path,
+                null,
+                null,
+                "",
+                state,
+                agent = agent,
+                command = command
+            )
         )
     )
+
+    private fun run(id: String, command: String, words: String = command) =
+        tool(id, what = "run", verb = "Running", subject = words, command = command)
+
+    private fun asks(question: String, vararg details: String, notice: Boolean = false) =
+        AgentDialog("d", question, details.toList(), emptyList(), notice = notice)
 
     private fun prompt(id: String) = ConversationItem(id, ConversationItem.Kind.Prompt(id, 0))
 
@@ -34,11 +56,62 @@ class ConversationAskTest {
     }
 
     @Test
-    fun `the card's step is none for the agent's own question, which the card already shows`() {
-        val done = ConversationTool.State.Done
-        val asking = tool("q", what = "other", verb = "Asking")
-        assertEquals("a", ConversationAsk.askedStep(listOf(prompt("p"), tool("a")))?.id)
-        assertNull(ConversationAsk.askedStep(listOf(prompt("p"), tool("a", done), asking)))
+    fun `the card's step is the call the question names, of several at once`() {
+        val steps = ConversationAsk.askedSteps(
+            listOf(
+                prompt("p"),
+                run("a", "rm -rf build-a", "Remove build a"),
+                run("b", "rm -rf build-b", "Remove build b")
+            )
+        )
+        assertEquals(listOf("a", "b"), steps.map { it.id })
+        val asked = { named: String ->
+            ConversationAsk.stepAsked(steps, asks("Do you want to proceed?", named))?.id
+        }
+        assertEquals("a", asked("rm -rf build-a"))
+        assertEquals("b", asked("rm -rf build-b"))
+        assertNull(asked("Tool use"))
+    }
+
+    @Test
+    fun `finds a command the screen wrapped, and a file by its name`() {
+        val long = "npm run build -- --filter=" + "x".repeat(80)
+        val wrapped = asks("Do you want to proceed?", long.take(50), long.drop(50))
+        assertEquals(
+            "b",
+            ConversationAsk.stepAsked(listOf(run("a", "echo one"), run("b", long)), wrapped)?.id
+        )
+        val edits = listOf(
+            tool("e", subject = "cart", path = "/repo/src/cart.js"),
+            tool("f", subject = "readme", path = "/repo/README.md")
+        )
+        assertEquals(
+            "e",
+            ConversationAsk.stepAsked(edits, asks("Do you want to make this edit to cart.js?"))?.id
+        )
+    }
+
+    @Test
+    fun `the card's step is the only call running when the question names none`() {
+        val mcp = tool("m", what = "other", verb = "Using", subject = "ask_color")
+        val ask = asks("Do you want to proceed?", "asker — Ask Color Tool: (MCP)")
+        assertEquals("m", ConversationAsk.stepAsked(listOf(mcp), ask)?.id)
+        assertNull(ConversationAsk.stepAsked(listOf(mcp, run("a", "echo one")), ask))
+        assertNull(ConversationAsk.stepAsked(listOf(mcp), asks("Auto mode is off", notice = true)))
+    }
+
+    @Test
+    fun `the card's step is none for the agent's own question, or a sub-agent`() {
+        val asking = tool("q", what = "other", verb = "Asking", subject = "Which date format?")
+        assertNull(
+            ConversationAsk.stepAsked(
+                ConversationAsk.askedSteps(listOf(prompt("p"), asking)),
+                asks("Which date format?")
+            )
+        )
+        val sent =
+            tool("s", what = "other", agent = ConversationAgentRun.parse(JsonObject(emptyMap())))
+        assertTrue(ConversationAsk.askedSteps(listOf(tool("z"), prompt("p"), sent)).isEmpty())
     }
 
     @Test

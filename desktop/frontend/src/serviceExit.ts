@@ -21,15 +21,21 @@ export function liveServices(project: ProjectServices): ServiceInfo[] {
 }
 
 /** Whether anything of the project still runs: once every service it started
- *  has ended, it is up only in that their tabs are still open. */
+ *  has ended, it is up only in that their tabs are still open. One lpm is
+ *  starting again isn't over yet. */
 export function projectUp(project: ProjectServices): boolean {
   const services = project.services ?? [];
-  return project.running && (services.length === 0 || services.some((s) => !s.exited));
+  return project.running && (services.length === 0 || services.some((s) => !s.exited || s.restarting));
 }
 
-/** The started services of a running project that crashed. */
+/** The started services of a running project that crashed and stay that way. */
 export function crashedServicesOf(project: ProjectServices): ServiceInfo[] {
-  return project.running ? (project.services ?? []).filter(serviceCrashed) : [];
+  return project.running ? (project.services ?? []).filter((s) => serviceCrashed(s) && !s.restarting) : [];
+}
+
+/** The crashed services of a running project that lpm is starting again. */
+export function restartingServicesOf(project: ProjectServices): ServiceInfo[] {
+  return project.running ? (project.services ?? []).filter((s) => s.exited && s.restarting) : [];
 }
 
 /** "web exited with code 1, worker exited with code 2", or null when no
@@ -49,9 +55,20 @@ export function crashLine(project: ProjectServices): string | null {
   return `${listPhrase(crashed.map((s) => s.name))} crashed`;
 }
 
+/** The line under a project's sidebar row while lpm starts a crashed service
+ *  again: "web crashed · starting again". */
+export function restartingLine(project: ProjectServices): string | null {
+  const restarting = restartingServicesOf(project);
+  if (restarting.length === 0) return null;
+  return `${listPhrase(restarting.map((s) => s.name))} crashed · starting again`;
+}
+
 /** "Starting: api", "Not ready: web" while a running service's ready check
- *  hasn't passed, or null once every one has. */
+ *  hasn't passed, "Starting again: web" while lpm brings back a crashed one,
+ *  or null once every one is ready. */
 export function pendingSummary(project: ProjectServices): string | null {
+  const restarting = restartingServicesOf(project);
+  if (restarting.length > 0) return `Starting again: ${restarting.map((s) => s.name).join(", ")}`;
   const live = liveServices(project);
   const notReady = live.filter((s) => s.readiness === "notReady").map((s) => s.name);
   if (notReady.length > 0) return `Not ready: ${notReady.join(", ")}`;

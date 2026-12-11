@@ -35,6 +35,42 @@ class MarkdownInlineTest {
         assertEquals("the docs", s.text.substring(url.start, url.end))
     }
 
+    private fun links(text: String) = parse(text).let { s ->
+        s.getLinkAnnotations(0, s.length).map {
+            s.text.substring(it.start, it.end) to (it.item as LinkAnnotation.Url).url
+        }
+    }
+
+    @Test
+    fun addressesWrittenOutAreLinks() {
+        val said = "Open http://localhost:5199/x?y=1. It's on https://a.co/b_c_d (see " +
+            "https://a.co/p), **https://a.co/w_(x)**, www.lpm.cx and me@lpm.cx."
+        assertEquals(
+            listOf(
+                "http://localhost:5199/x?y=1" to "http://localhost:5199/x?y=1",
+                "https://a.co/b_c_d" to "https://a.co/b_c_d",
+                "https://a.co/p" to "https://a.co/p",
+                "https://a.co/w_(x)" to "https://a.co/w_(x)",
+                "www.lpm.cx" to "http://www.lpm.cx",
+                "me@lpm.cx" to "mailto:me@lpm.cx"
+            ),
+            links(said)
+        )
+        assertEquals(said.replace("**", ""), parse(said).text)
+        assertEquals("See https://a.co now", parse("See <https://a.co> now").text)
+        assertEquals(listOf("https://a.co" to "https://a.co"), links("See <https://a.co> now"))
+    }
+
+    @Test
+    fun addressesInCodeAndInLinksStayAsTheyAre() {
+        assertEquals(emptyList<Any>(), links("Run `curl https://a.co` or https:// alone"))
+        assertEquals(
+            listOf("https://a.co" to "https://b.co"),
+            links("[https://a.co](https://b.co)")
+        )
+        assertEquals(emptyList<Any>(), links("x < y and a <b>bold</b> @name"))
+    }
+
     @Test
     fun unclosedMarkersAndEscapesStayLiteral() {
         assertEquals("2 * 3 = 6", parse("2 * 3 = 6").text)

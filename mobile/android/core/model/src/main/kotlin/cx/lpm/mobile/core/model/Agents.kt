@@ -61,6 +61,20 @@ private val statusKeyAgents = listOf(
 fun agentProviderLabel(statusKey: String): String =
     statusKeyAgents.firstOrNull { statusKey.startsWith(it.first) }?.second ?: "Agent"
 
+private val labelledAgents = mapOf(
+    "Claude Code" to "claude",
+    "Codex" to "codex",
+    "Gemini CLI" to "gemini",
+    "Cursor" to "cursor",
+    "OpenCode" to "opencode"
+)
+
+/**
+ * An agent's id from the label its rows go by ([ProjectAgentRow.provider]); an id stays
+ * as it is.
+ */
+fun agentId(named: String): String = labelledAgents[named] ?: named
+
 /**
  * One agent of a project, as the projects list shows it under the project's row.
  * Mirrors the desktop sidebar's sidebarAgents.ts.

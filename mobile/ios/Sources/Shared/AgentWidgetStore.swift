@@ -15,6 +15,11 @@ struct AgentWidgetRow: Codable, Equatable {
     var since: Int?
     /// Millis the turn ended, freezing a done row at how long the work took.
     var until: Int?
+    /// What it waits on, when an answer can be picked from here.
+    var ask: AgentWidgetAsk? = nil
+    /// Its question was answered from the widget, so the Mac's next clear is about that
+    /// wait, not about the agent leaving the list.
+    var answered: Bool? = nil
 
     func elapsed(now: Int) -> String? {
         since.map { shortDuration(millis: (until ?? now) - $0) }
@@ -89,7 +94,8 @@ enum AgentWidgetStore {
                 macs.append(seen)
                 return true
             }
-            guard confirming || macs[index].rows != mac.rows || macs[index].name != mac.name else {
+            seen = seen.keepingAsks(of: macs[index])
+            guard confirming || macs[index].rows != seen.rows || macs[index].name != mac.name else {
                 return false
             }
             macs[index] = seen
@@ -138,6 +144,8 @@ enum AgentWidgetStore {
                 row.since = stamp
                 row.until = nil
             }
+            row.ask = AgentWidgetAsk(push: payload)
+            row.answered = nil
             if let existing { mac.rows[existing] = row } else { mac.rows.append(row) }
             mac.seenAt = nowMillis()
             macs.removeAll { $0.id == macId }
@@ -158,16 +166,19 @@ enum AgentWidgetStore {
         update { macs in
             var changed = false
             for m in macs.indices where PushPayload.serverIdsMatch(macs[m].id, serverId) {
-                let before = macs[m].rows.count
-                macs[m].rows.removeAll {
-                    gone.contains(PushPayload.statusIdentity(project: $0.project, statusKey: $0.key))
-                }
-                guard macs[m].rows.count != before else { continue }
+                let left = macs[m].rows.withdrawing(gone)
+                guard left != macs[m].rows else { continue }
+                macs[m].rows = left
                 macs[m].seenAt = nowMillis()
                 changed = true
             }
             return changed
         }
+    }
+
+    /// How an answer pressed on the widget went, shown on its row.
+    static func answered(_ answer: AgentWidgetAnswer, _ outcome: AgentWidgetAnswer.Outcome) {
+        update { $0.settle(answer, outcome, now: nowMillis()) }
     }
 
     /// Read, change and write back under a file lock, so the app and the

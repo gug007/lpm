@@ -18,6 +18,7 @@ final class AppLock {
     var enabled: Bool {
         didSet {
             UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
+            AgentWidgetLock.set(enabled)
             if !enabled { locked = false }
             updateCover()
         }
@@ -29,7 +30,10 @@ final class AppLock {
         didSet { UserDefaults.standard.set(confirmRisky, forKey: Self.riskyKey) }
     }
     private(set) var locked: Bool {
-        didSet { updateCover() }
+        didSet {
+            updateCover()
+            settleOpened()
+        }
     }
     /// The app isn't the active one: the app switcher's snapshot shows the cover.
     private var away = false {
@@ -39,6 +43,7 @@ final class AppLock {
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var unlocking = false
     @ObservationIgnored private var cover: UIWindow?
+    @ObservationIgnored private var openedWaiters: [CheckedContinuation<Bool, Never>] = []
 
     private init() {
         let d = UserDefaults.standard
@@ -46,6 +51,7 @@ final class AppLock {
         after = d.object(forKey: Self.afterKey) as? Int ?? 0
         confirmRisky = d.bool(forKey: Self.riskyKey)
         locked = d.bool(forKey: Self.enabledKey)
+        AgentWidgetLock.set(enabled)
     }
 
     /// What the phone checks with: "Face ID", "Touch ID", "Optic ID", or nil when
@@ -67,13 +73,28 @@ final class AppLock {
             away = false
             if enabled, let leftAt, Date().timeIntervalSince(leftAt) >= Double(after) { locked = true }
             leftAt = nil
+            settleOpened()
             if locked { Task { await unlock() } }
         case .background:
             if leftAt == nil { leftAt = Date() }
             away = true
+            settleOpened(gaveUp: true)
         default:
             away = true
         }
+    }
+
+    /// Waits until the app is on screen and unlocked. False once it's left still locked.
+    func opened() async -> Bool {
+        if !locked, !away { return true }
+        return await withCheckedContinuation { openedWaiters.append($0) }
+    }
+
+    private func settleOpened(gaveUp: Bool = false) {
+        guard !openedWaiters.isEmpty, gaveUp || (!locked && !away) else { return }
+        let waiters = openedWaiters
+        openedWaiters = []
+        waiters.forEach { $0.resume(returning: !gaveUp) }
     }
 
     func unlock() async {

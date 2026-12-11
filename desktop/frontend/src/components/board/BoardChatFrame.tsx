@@ -38,7 +38,8 @@ export function BoardChatFrame({ position, count, title, onStep, onClose, onOpen
     <>
       <div className="fixed inset-0 z-40 bg-black/50" onClick={onClose} aria-hidden="true" />
       <div className="pointer-events-none fixed inset-x-[72px] top-0 z-[42] flex h-[52px] items-center gap-3 px-1">
-        <span className="min-w-0 flex-1 truncate text-[12px] text-white/80">
+        {/* Beside its buttons: the window's own sit on the left. */}
+        <span className="ml-auto max-w-[50%] truncate text-[12px] text-white/80">
           {position >= 0 && (
             <span className="tabular-nums text-white/60">
               {position + 1} of {count} ·{" "}

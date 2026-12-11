@@ -20,16 +20,29 @@ tags: [demo, terminal, conversation]
     visible: "Update the cart badge to match.*"
     timeout: 60000
 # Once the question's card is in, the list stays where it's scrolled to.
-- scrollUntilVisible:
-    element: "Option 2: Not now"
-    direction: DOWN
-# The reply under the prompt is brought to the middle: with the prompt in view nothing
-# is pinned over the top, whose words iOS reports as text too.
-- scrollUntilVisible:
-    element: "I'll look at the current checkout implementation first."
-    direction: UP
-    centerElement: true
-    timeout: 60000
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 10000
+# The chat is dragged to its start from above the card, which takes the middle of the
+# screen: with the prompt in view nothing is pinned over the top, whose words iOS
+# reports as text too.
+- repeat:
+    times: 20
+    while:
+      notVisible: "I'll look at the current checkout implementation first."
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- waitForAnimationToEnd
 - longPressOn: "Implement the checkout redesign.*"
 - waitForAnimationToEnd:
     timeout: 3000

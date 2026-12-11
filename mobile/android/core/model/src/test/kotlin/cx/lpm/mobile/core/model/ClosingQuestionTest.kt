@@ -85,4 +85,24 @@ class ClosingQuestionTest {
             ClosingQuestion.of("Should I follow [the guide](https://x.dev)?")?.question
         )
     }
+
+    @Test
+    fun namesAnOfferInFewerWords() {
+        val short = { question: String -> ClosingQuestion(question, emptyList()).short }
+        assertEquals(
+            "Wire it into the sidebar nav?",
+            short("Want me to wire it into the sidebar nav?")
+        )
+        assertEquals(
+            "Push it now, or wait for review?",
+            short("So, should I push it now, or wait for review?")
+        )
+        assertEquals("Open a PR?", short("Would you like me to open a PR?"))
+        listOf(
+            "Which port should the server use?",
+            "Do you want it?",
+            "Should I?",
+            "Is this for iOS?"
+        ).forEach { assertEquals(it, short(it)) }
+    }
 }

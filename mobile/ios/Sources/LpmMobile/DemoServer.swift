@@ -25,6 +25,7 @@ final class DemoServer {
 
     init() {
         registerProjectsHandlers()
+        registerStartCheckHandlers()
         registerCopyPortsHandlers()
         registerTerminalsHandlers()
         registerTabMenuHandlers()

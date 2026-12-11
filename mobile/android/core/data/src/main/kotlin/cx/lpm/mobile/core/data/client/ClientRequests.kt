@@ -329,6 +329,9 @@ fun LpmClient.rewindAgent(
     )
 )
 
+fun LpmClient.stopAgent(project: String, terminalId: String, prompt: String, reqId: String) =
+    send(Wire.stopAgent(project, terminalId, prompt, reqId))
+
 fun LpmClient.undoTurns(terminalId: String, reqId: String) = send(Wire.undoTurns(terminalId, reqId))
 
 fun LpmClient.undoTurnPlan(checkpoint: String, paths: List<String>?, reqId: String) =
@@ -367,6 +370,11 @@ fun LpmClient.agentStatus(project: String, terminalId: String, reqId: String) =
     send(Wire.agentStatus(project, terminalId, reqId))
 
 fun LpmClient.startProject(name: String, profile: String = "") = send(Wire.start(name, profile))
+
+fun LpmClient.checkStart(name: String, profile: String) = send(Wire.startCheck(name, profile))
+
+fun LpmClient.fixStart(name: String, profile: String, id: String) =
+    send(Wire.startFix(name, profile, id))
 
 fun LpmClient.stopProject(name: String) = send(Wire.stop(name))
 

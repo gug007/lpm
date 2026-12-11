@@ -7,9 +7,9 @@ import {
   type SendLinkResult,
   type SendTarget,
 } from "@/lib/analytics";
-import { SITE_URL } from "@/lib/links";
+import { DOWNLOAD_PATH, SITE_URL } from "@/lib/links";
 
-const DOWNLOAD_URL = `${SITE_URL}/#download`;
+const DOWNLOAD_URL = `${SITE_URL}${DOWNLOAD_PATH}`;
 
 type SendState = "idle" | "copied" | "failed";
 

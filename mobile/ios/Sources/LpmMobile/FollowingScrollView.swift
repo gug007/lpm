@@ -22,8 +22,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// What's listed, oldest first. Given, a button back to the end shows while the
     /// reader is away from it, with how many of these came in since they left.
     var entries: [String]?
-    /// What the button back to the end says beyond how many came in.
-    var note: JumpNote?
+    /// The newest of them, in a few words, for that button.
+    var newest: String?
     /// A view to open on rather than the end, put at the top. One less than a
     /// screen from the end leaves the end in view.
     var start: String?
@@ -43,6 +43,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// Where the content is in the scroll view. Read only off the body, so scrolling
     /// doesn't draw the view again.
     @State private var placed: CGRect?
+    /// How tall the scroll view was then. Read only off the body.
+    @State private var placedRoom: CGFloat = 0
     /// The end is on screen, and the reader got there.
     @State private var seesEnd = false
     /// The newest entry when the reader left the end.
@@ -57,6 +59,11 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
 
     private enum Heading { case end, start }
 
+    private struct Placement: Equatable {
+        let frame: CGRect
+        let room: CGFloat
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -68,9 +75,15 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 // Only scrolling moves the content's top, so only scrolling
                 // decides where the reader is; new output just grows the content
                 // and can't count as them leaving the end.
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
+                .onGeometryChange(for: Placement.self) {
+                    Placement(frame: $0.frame(in: .scrollView), room: $0.bounds(of: .scrollView)?.height ?? 0)
+                } action: { now in
+                    let frame = now.frame
                     let old = placed
                     placed = frame
+                    // A screen getting taller or shorter moves the content by itself.
+                    if placedRoom != now.room, follows { pinnedAt = .now }
+                    placedRoom = now.room
                     defer { settle() }
                     let first = entries?.first
                     if onNearStart != nil, first != placedFirst, placedFirst != nil, let old, !follows {
@@ -108,7 +121,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .overlay(alignment: .bottom) {
                 if entries != nil, !atEnd, heading == nil {
-                    JumpToEndButton(count: unseen, note: note) { toEnd(proxy) }
+                    JumpToEndButton(count: unseen, newest: newest) { toEnd(proxy) }
                         .padding(.horizontal, 24)
                         .padding(.bottom, 10)
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))

@@ -130,7 +130,7 @@ export interface Settings {
   savedLayouts?: SavedLayoutsConfig;
   // Which side of the Files tab holds the folder tree. Unset means the right.
   filesTreeSide?: FilesTreeSide;
-  // How Claude Code and Codex tabs show: their terminal, or the conversation
+  // How Claude Code, Codex and OpenCode tabs show: their terminal, or the conversation
   // read from the agent's transcript. One choice for every agent tab, as in
   // lpm Link. Unset means the terminal.
   agentTabView?: AgentTabView;

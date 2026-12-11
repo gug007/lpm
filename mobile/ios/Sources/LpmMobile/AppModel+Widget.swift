@@ -14,7 +14,8 @@ extension AppModel {
                 .filter { $0.state != .idle }
                 .map {
                     AgentWidgetRow(project: project.name, key: $0.id, terminalId: $0.terminalId,
-                                   title: $0.title, state: $0.state, since: $0.since, until: $0.until)
+                                   title: $0.title, state: $0.state, since: $0.since, until: $0.until,
+                                   ask: agentWidgetAsk(terminal: $0.terminalId, key: $0.id, since: $0.since))
                 }
         }
         return AgentWidgetMac(id: agentWidgetId(record), name: record.displayName, rows: rows)
@@ -61,6 +62,9 @@ struct AgentWidgetPublisher: View {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard !Task.isCancelled else { return }
                 await Task.detached(priority: .utility) { AgentWidgetStore.publish(mac) }.value
+            }
+            .task(id: scenePhase == .active ? mac?.waiting ?? [] : []) {
+                if let mac, scenePhase == .active { await model.readAgentWidgetAsk(mac) }
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .inactive, let mac else { return }

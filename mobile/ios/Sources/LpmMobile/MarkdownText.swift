@@ -202,6 +202,7 @@ extension MarkdownBlock {
         var quote: [String] = []
         var fenced: [String]?
         var fenceOpening = ""
+        var fenceMarks = ""
         var table: (rows: MarkdownTable, lines: [String])?
         var nextId = 0
 
@@ -253,19 +254,20 @@ extension MarkdownBlock {
                 continue
             }
             if fenced == nil { flushQuote() }
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                if let open = fenced {
+            if let open = fenced {
+                if MarkdownFence.closes(trimmed, fenceMarks) {
                     emit(codeKind(fenceOpening), open.joined(separator: "\n"))
                     fenced = nil
                 } else {
-                    flushParagraph()
-                    fenced = []
-                    fenceOpening = trimmed
+                    fenced?.append(line)
                 }
                 continue
             }
-            if fenced != nil {
-                fenced?.append(line)
+            if let marks = MarkdownFence.marks(trimmed) {
+                flushParagraph()
+                fenced = []
+                fenceOpening = trimmed
+                fenceMarks = marks
                 continue
             }
             if trimmed.isEmpty {

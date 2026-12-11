@@ -23,5 +23,7 @@ describe("a demo turn's tokens", () => {
   it("names no model for an agent without a transcript to read", () => {
     expect(demoTurn("gemini", "gemini-3.1-pro")).toBeUndefined();
     expect(demoTurn("codex", "gpt-6-astra", "max")).toEqual({ model: "gpt-6-astra", effort: "max" });
+    expect(demoTurn("opencode", "anthropic/fable-5")).toEqual({ model: "claude-fable-5" });
+    expect(demoTurn("opencode", "openai/gpt-6-astra")).toEqual({ model: "gpt-6-astra" });
   });
 });

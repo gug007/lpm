@@ -452,6 +452,10 @@ sealed interface Inbound {
     data class RewindAgent(val reqId: String, val error: String?, val undo: String? = null) :
         Inbound
 
+    // A stop sent from a chat: whether the agent handed the prompt back; null when it
+    // couldn't be stopped.
+    data class StopAgent(val reqId: String, val back: Boolean?) : Inbound
+
     // What Claude Code's /status says, or why it couldn't be read.
     data class AgentStatus(val reqId: String, val reply: AgentStatusReply) : Inbound
 

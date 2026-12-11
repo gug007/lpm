@@ -47,7 +47,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
       { id: "new-tab", label: "New terminal tab", description: "Opens in the focused pane", keys: cmd("t") },
       { id: "close-tab", label: "Close tab", description: "Asks first while its agent works. A pinned tab stays open", keys: cmd("w") },
       { id: "archive-agent", label: "Archive the agent on screen", description: "Takes its sidebar row away, the tab stays open", keys: cmd("a", { shift: true }) },
-      { id: "agent-view", label: "Terminal or chat", description: "Shows a Claude Code or Codex tab as a chat, or back as its terminal", keys: cmd("y", { shift: true }) },
+      { id: "agent-view", label: "Terminal or chat", description: "Shows a Claude Code, Codex or OpenCode tab as a chat, or back as its terminal", keys: cmd("y", { shift: true }) },
       { id: "collapse-chat", label: "Collapse the chat", description: "Shuts every step, agent and file you opened in the chat", keys: cmd("x", { alt: true }) },
       { id: "mini-view", label: "Keep the tab in a mini view", description: "It shows in the corner while you work elsewhere. Press again to take it out", keys: cmd("k", { alt: true }) },
       { id: "split-right", label: "Split sideways", description: "A new pane to the right", keys: cmd("d") },

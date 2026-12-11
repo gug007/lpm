@@ -31,7 +31,7 @@ const ROWS: Row[] = [
   },
   {
     label: "Carries .env and other ignored files",
-    cells: [false, ".worktreeinclude", ".worktreeinclude", false, true],
+    cells: [false, ".worktreeinclude", ".worktreeinclude", ".env and keys; pick others", true],
   },
   {
     label: "Carries installed dependencies",

@@ -1,0 +1,94 @@
+//! What holds Claude Code up, which only its screen says: a request it keeps
+//! trying again, or a plan's limit it waits out to go on by itself. The twin of
+//! src/conversation/agentHeld.ts, which the desktop reads it with: keep the two
+//! in step.
+use regex::Regex;
+use serde::Serialize;
+use std::sync::LazyLock;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(crate) enum Held {
+    /// A request failed, and goes out again in `secs`.
+    Retry {
+        reason: String,
+        secs: u32,
+        attempt: u32,
+        of: u32,
+    },
+    /// The turn goes on by itself `when` the limit resets: "at 4am", "shortly".
+    Limit { when: String },
+}
+
+impl PartialEq for Held {
+    /// Two reads of one try are the same, though its seconds run down.
+    fn eq(&self, other: &Self) -> bool {
+        let key = |held: &Self| match held {
+            Held::Retry {
+                reason,
+                attempt,
+                of,
+                ..
+            } => (reason.clone(), *attempt, *of),
+            Held::Limit { when } => (when.clone(), 0, 0),
+        };
+        key(self) == key(other)
+    }
+}
+
+/// How many rows over the input box, and under it, can say it.
+const NEAR: usize = 4;
+
+static RETRY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^\s*[^\s\w]\s+(.+?) · [Rr]etrying in (?:(\d+)m ?)?(\d+) ?s(?:econds?)?…? (?:· |\()attempt (\d+)/(\d+)",
+    )
+    .unwrap()
+});
+static LIMIT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*Continuing (?:automatically )?(.+?) · esc to cancel").unwrap());
+
+pub(crate) fn read(rows: &[String]) -> Option<Held> {
+    let rows: Vec<&str> = rows.iter().map(|row| row.trim_end()).collect();
+    let rules: Vec<usize> = (0..rows.len()).filter(|&i| is_rule(rows[i])).collect();
+    let [.., top, bottom] = rules[..] else {
+        return None;
+    };
+    let above: Vec<&str> = rows[..top].iter().copied().filter(|row| !row.is_empty()).collect();
+    retry(&above[above.len().saturating_sub(NEAR)..]).or_else(|| limit(&rows[bottom + 1..]))
+}
+
+/// The line is its own, or runs over two rows of a narrow terminal.
+fn retry(rows: &[&str]) -> Option<Held> {
+    (0..rows.len()).rev().find_map(|i| {
+        let wrapped = || Some(format!("{} {}", rows[i], rows.get(i + 1)?.trim_start()));
+        let said = RETRY.captures(rows[i]).map(|said| held(&said));
+        said.or_else(|| RETRY.captures(&wrapped()?).map(|said| held(&said)))
+    })
+}
+
+fn held(said: &regex::Captures) -> Held {
+    let number = |at: usize| said.get(at).and_then(|n| n.as_str().parse().ok()).unwrap_or(0);
+    Held::Retry {
+        reason: said[1].to_string(),
+        secs: number(2) * 60 + number(3),
+        attempt: number(4),
+        of: number(5),
+    }
+}
+
+fn limit(rows: &[&str]) -> Option<Held> {
+    let said = rows.iter().take(NEAR).find_map(|row| LIMIT.captures(row))?;
+    Some(Held::Limit {
+        when: said[1].to_string(),
+    })
+}
+
+fn is_rule(row: &str) -> bool {
+    let row = row.trim();
+    row.chars().count() >= 20 && row.chars().all(|c| c == '─' || c == '━')
+}
+
+#[cfg(test)]
+#[path = "agent_screen_held_tests.rs"]
+mod tests;

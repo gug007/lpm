@@ -25,6 +25,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         items: std::sync::Arc::new(items.to_vec()),
         error: None,
         usage: None,
+        held: None,
     }
 }
 
@@ -273,4 +274,30 @@ fn the_context_meter_goes_out_with_the_list_and_on_its_own() {
     assert_eq!(ids(&now.items), ["a", "b"]);
     feed.sent(now);
     assert!(feed.frame().is_none());
+}
+
+#[test]
+fn what_holds_the_agent_up_goes_out_as_it_changes() {
+    let retry = |secs: u32, attempt: u32| {
+        Some(Held::Retry {
+            reason: "500 Server error".into(),
+            secs,
+            attempt,
+            of: 10,
+        })
+    };
+    let mut feed = Feed::new("t".into(), "shop".into(), 10);
+    let mut next = |held: Option<Held>| {
+        feed.hold(held);
+        let (frame, sent) = feed.frame()?;
+        feed.sent(sent);
+        Some(frame["held"].clone())
+    };
+    assert_eq!(next(None), Some(Value::Null));
+    assert_eq!(next(None), None);
+    assert_eq!(next(retry(9, 5)).unwrap()["secs"], 9);
+    // The reader counts the seconds down itself.
+    assert_eq!(next(retry(4, 5)), None);
+    assert_eq!(next(retry(17, 6)).unwrap()["attempt"], 6);
+    assert_eq!(next(None), Some(Value::Null));
 }

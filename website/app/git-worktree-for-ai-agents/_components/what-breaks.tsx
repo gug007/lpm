@@ -24,7 +24,7 @@ const GAPS: Gap[] = [
       "The agent starts, the app boots, and every environment variable is undefined.",
     why: "git worktree add checks out tracked files only. Anything in .gitignore — .env, .env.local, local certificates, editor settings — was never in the commit, so it is never in the worktree.",
     worktreeFix: "List them in .worktreeinclude, or copy them by hand",
-    fix: "Claude Code and Codex both read a .worktreeinclude file and copy the gitignored files that match it into the worktrees they create. For everything else you copy them yourself, or start from a copy of the project instead of a checkout.",
+    fix: "Claude Code and Codex both read a .worktreeinclude file and copy the gitignored files that match it into the worktrees they create. lpm Worktree copies .env files, .local overrides and keys without one. For everything else you copy them yourself, or start from a copy of the project instead of a checkout.",
     fixed: true,
   },
   {

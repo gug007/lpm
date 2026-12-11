@@ -2,7 +2,8 @@ package cx.lpm.mobile.core.demo
 
 // Config storage helpers and the YAML a project's layer reads back as.
 
-private val serviceKeyOrder = listOf("cmd", "cwd", "port", "portConflict", "env", "dependsOn")
+private val serviceKeyOrder =
+    listOf("cmd", "cwd", "port", "portConflict", "env", "dependsOn", "restart")
 private val actionKeyOrder = listOf(
     "label", "emoji", "cmd", "cwd", "type", "reuse",
     "confirm", "display", "layer", "inputs", "actions"

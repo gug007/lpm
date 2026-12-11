@@ -1,5 +1,6 @@
 import { buildClaudeResumeCmd } from "../../agentSession";
 import { buildCodexResumeCmd } from "../../codexResume";
+import { buildOpenCodeResumeCmd } from "../../openCodeResume";
 import type { AgentStatus } from "../agents/api";
 import { parseLaunch } from "../agents/parse";
 import { startAgent } from "../agents/session";
@@ -56,6 +57,7 @@ function launchCmds(kind: AgentKind | undefined, cmd: string, sessionId?: string
     return { startCmd: `claude --session-id ${id}`, resumeCmd: buildClaudeResumeCmd(cmd, id) };
   }
   if (kind === "codex" && sessionId) return { startCmd: cmd, resumeCmd: buildCodexResumeCmd(cmd, sessionId) };
+  if (kind === "opencode" && sessionId) return { startCmd: cmd, resumeCmd: buildOpenCodeResumeCmd(cmd, sessionId) };
   return { startCmd: cmd };
 }
 
@@ -138,6 +140,9 @@ function spawn({ projectName }: Record<string, unknown>): string {
         if (resumed) movePaneStatus(name, seedPane(name), id);
         const key = statusKey(cmd.kind, sessionId, id);
         noteTerminalSession(id, sessionId);
+        if (cmd.kind === "opencode") {
+          emitEvent("agent-session", { project: name, paneId: id, provider: cmd.kind, sessionId });
+        }
         t.agent = cmd.kind;
         let last: AgentStatus["value"] | undefined;
         return startAgent(

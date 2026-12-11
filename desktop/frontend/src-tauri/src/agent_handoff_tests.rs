@@ -138,6 +138,7 @@ fn a_request_without_an_answer_is_unfinished_and_keeps_its_notices() {
                 text: "Claude usage limit reached".into(),
                 notice: NoticeKind::Error,
                 turn: None,
+                resumed: false,
             },
         ),
     ];

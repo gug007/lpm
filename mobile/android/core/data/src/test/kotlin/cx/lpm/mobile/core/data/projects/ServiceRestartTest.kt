@@ -54,6 +54,20 @@ class ServiceRestartTest {
     }
 
     @Test
+    fun `a crashed service coming back can be left down`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf(LpmClient.SERVICE_RESTART_FEATURE))
+        socket.projects(
+            """{"name":"api","exited":true,"exitCode":1,""" +
+                """"restarting":{"at":1,"wait":2,"try":1,"of":5}}"""
+        )
+        settle()
+        h.projects.stopRestarting("storefront", "api")
+        assertEquals("api", socket.sentOf("stopRestarting").single().string("service"))
+        assertTrue(h.projects.state.value.pendingServiceToggle["storefront"].isNullOrEmpty())
+    }
+
+    @Test
     fun `an older Mac starts an ended service through the toggle and can't stop one`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()

@@ -128,7 +128,7 @@ function StartStopGroup({
     () =>
       new Map(
         project.running
-          ? project.services.filter((s) => s.exited).map((s) => [s.name, s.exitCode ?? null] as const)
+          ? project.services.filter((s) => s.exited).map((s) => [s.name, s] as const)
           : [],
       ),
     [project.running, project.services],

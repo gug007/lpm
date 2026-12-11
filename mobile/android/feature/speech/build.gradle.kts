@@ -3,5 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(projects.core.ui)
+    implementation(libs.androidx.lifecycle.process)
     testImplementation(projects.core.testing)
 }

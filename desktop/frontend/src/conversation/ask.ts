@@ -57,8 +57,10 @@ const squeeze = (text: string) => text.replace(/\s+/g, "");
 
 /** The step the question card shows whole: the call `dialog` names — of
  *  several at once, the first it asks about — or the only one running. Not the
- *  agent's own question, which the card already reads off the screen. */
+ *  agent's own question, which the card already reads off the screen, nor for a
+ *  notice, which asks about none. */
 export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | undefined {
+  if (dialog.notice) return undefined;
   const said = squeeze([dialog.question, ...dialog.details, ...(dialog.more ?? [])].join(""));
   const named = steps.find(
     (step) =>

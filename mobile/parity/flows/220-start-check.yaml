@@ -1,0 +1,53 @@
+# What a project is missing before it can start: Demo Mode's blog was cloned a moment
+# ago, so Start holds and lists its packages and its .env, each with the button that
+# sorts it out. Create .env opens the new file to fill in; Install runs in a tab, says
+# so, and leaves the list once it's done. With nothing left, Start is all there is.
+appId: cx.lpm.mobile
+name: 220-start-check
+tags: [demo, projects, services]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "blog"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 5000
+- tapOn: "Start"
+- extendedWaitUntil:
+    visible: "2 things to sort out before blog can start"
+    timeout: 5000
+- assertVisible: "Packages aren't installed"
+- assertVisible: "There's no .env file"
+- assertVisible: "Start anyway"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-missing
+- tapOn: "Create .env"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-env-file
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "1 thing to sort out before blog can start"
+    timeout: 5000
+- tapOn: "Install"
+- extendedWaitUntil:
+    visible: "Started in a tab.*"
+    timeout: 5000
+- takeScreenshot: 3-installing
+- extendedWaitUntil:
+    visible: "blog is ready to start"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-ready
+- tapOn: "Start"
+- extendedWaitUntil:
+    notVisible: "blog is ready to start"
+    timeout: 5000

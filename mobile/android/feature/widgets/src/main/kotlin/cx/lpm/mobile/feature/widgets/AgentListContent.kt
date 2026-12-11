@@ -51,14 +51,21 @@ private const val RULE_DP = 0.5f
 private const val MEDIUM_MIN_WIDTH_DP = 200f
 private const val SHOWN = 4
 
+/** From here up the widget opens the first agent's question. */
+internal const val LARGE_MIN_HEIGHT_DP = 240f
+
 /**
  * The Agents widget: a header, then up to four agent tabs, most urgent first. Small
- * opens the top agent's terminal; medium opens whichever row is tapped. With no
- * agent to list, either size opens the app. It's a dark card in light mode too, so
- * the state colors read the same on any home screen.
+ * opens the top agent's terminal; medium opens whichever row is tapped; large lists more
+ * and answers the first agent's question. With no agent to list, any size opens the app.
+ * It's a dark card in light mode too, so the state colors read the same on any home screen.
  */
 @Composable
-internal fun AgentListContent(macs: List<AgentWidgetMac>, now: Long) {
+internal fun AgentListContent(
+    macs: List<AgentWidgetMac>,
+    now: Long,
+    answering: WidgetAnswering = WidgetAnswering()
+) {
     val context = LocalContext.current
     val size = LocalSize.current
     val small = size.width.value < MEDIUM_MIN_WIDTH_DP
@@ -66,7 +73,8 @@ internal fun AgentListContent(macs: List<AgentWidgetMac>, now: Long) {
     val shown = items.take(SHOWN)
     val rowWidth = size.width.value - 2 * PADDING_DP
     val gap = if (small) 8f else 6f
-    val rowHeight = rowHeight(size.height.value - 2 * PADDING_DP - HEADER_DP - gap, small)
+    val listHeight = size.height.value - 2 * PADDING_DP - HEADER_DP - gap
+    val rowHeight = rowHeight(listHeight, small)
     val open = if (small || items.isEmpty()) open(context, shown.firstOrNull()) else null
     Column(
         modifier = GlanceModifier
@@ -88,6 +96,19 @@ internal fun AgentListContent(macs: List<AgentWidgetMac>, now: Long) {
         } else {
             Header(items, small)
             Spacer(GlanceModifier.height(gap.dp))
+            if (!small && size.height.value >= LARGE_MIN_HEIGHT_DP) {
+                AgentListLarge(items, answering, rowWidth, listHeight) { item ->
+                    AgentLine(
+                        item,
+                        now,
+                        small = false,
+                        rowWidth,
+                        AgentAskFit.ROW_DP,
+                        open(context, item)
+                    )
+                }
+                return@Column
+            }
             shown.forEachIndexed { index, item ->
                 if (!small && index > 0) {
                     Box(
@@ -272,7 +293,10 @@ private fun Mark(state: AgentState, small: Boolean) {
 }
 
 /** The agent's terminal on its Mac, opened the way a notification tap opens it. */
-private fun open(context: Context, item: AgentWidgetItem?): Action {
+internal fun open(context: Context, item: AgentWidgetItem?): Action =
+    actionStartActivity(openIntent(context, item))
+
+internal fun openIntent(context: Context, item: AgentWidgetItem?): Intent {
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
     intent.action = PushNotifier.ACTION_OPEN
     intent.addFlags(
@@ -296,7 +320,7 @@ private fun open(context: Context, item: AgentWidgetItem?): Action {
             intent.putExtra(NotificationOpenTarget.TERMINAL_ID, terminal)
         }
     }
-    return actionStartActivity(intent)
+    return intent
 }
 
 private val AgentState.tone: ColorProvider

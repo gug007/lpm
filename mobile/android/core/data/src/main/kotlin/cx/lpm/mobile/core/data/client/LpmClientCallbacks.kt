@@ -81,6 +81,8 @@ import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
+import cx.lpm.mobile.core.protocol.StartCheckReply
+import cx.lpm.mobile.core.protocol.StartFixReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TodoList
@@ -373,6 +375,9 @@ abstract class LpmClientCallbacks {
     var onPushToken: ((ok: Boolean) -> Unit)? = null
     var onAnswerAgent: ((reqId: String, error: String?) -> Unit)? = null
     var onRewindAgent: ((reqId: String, error: String?, undo: String?) -> Unit)? = null
+    var onStartCheck: ((reply: StartCheckReply) -> Unit)? = null
+    var onStartFix: ((reply: StartFixReply) -> Unit)? = null
+    var onStopAgent: ((reqId: String, back: Boolean?) -> Unit)? = null
     var onUndoTurns: ((reply: UndoTurnsReply) -> Unit)? = null
     var onUndoTurnPlan: ((reply: UndoTurnPlanReply) -> Unit)? = null
     var onUndoTurn: ((reply: UndoTurnReply) -> Unit)? = null

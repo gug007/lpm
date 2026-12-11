@@ -16,6 +16,7 @@ import { ROLLUP_SEPARATOR_CLASS, rollupSegments } from "./sidebarRollup";
 import { SortableItem } from "./ui/SortableList";
 import type { MirrorRow } from "./peerSections";
 import { canReconnect, peerFix, type PeerStatus } from "../peer/peerStatus";
+import { wakePeer } from "../peer/wakePeer";
 import { usePeerRecovery } from "../peer/usePeerRecovery";
 import type { PeerNoun } from "../peer/platform";
 import { isMac } from "../platform";
@@ -291,6 +292,7 @@ export function SidebarPeerSection({
           canReconnect={canReconnect(status)}
           onTurnOn={fix === "turnOn" ? turnOn : undefined}
           onPairAgain={fix === "pairAgain" ? openConnections : undefined}
+          onWake={status.wake && status.wake !== "waking" ? () => wakePeer(slug, alias) : undefined}
           onConnectionSettings={openConnections}
           onAddProject={() => addProjectForPeer(slug, alias)}
           onPairPhone={() => void pairPhone()}

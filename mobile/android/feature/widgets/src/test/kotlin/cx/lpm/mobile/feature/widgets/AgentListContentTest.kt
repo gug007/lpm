@@ -3,13 +3,21 @@ package cx.lpm.mobile.feature.widgets
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.glance.testing.unit.assertHasClickAction
+import androidx.glance.testing.unit.assertHasNoClickAction
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentWidgetAnswer
+import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.model.AgentWidgetMac
 import cx.lpm.mobile.core.model.AgentWidgetRow
+import cx.lpm.mobile.core.model.agentWidgetItems
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -109,5 +117,112 @@ class AgentListContentTest {
 
         onNode(hasText("Nothing running on your Macs")).assertExists()
         onAllNodes(hasText("Updated 2m ago")).assertCountEquals(0)
+    }
+
+    private fun asking(ask: AgentWidgetAsk) = listOf(
+        AgentWidgetMac(
+            "mac",
+            agents[0].rows.map { if (it.state == AgentState.NeedsYou) it.copy(ask = ask) else it }
+        )
+    )
+
+    private val question = AgentWidgetAsk(
+        id = "d",
+        ts = 0,
+        question = "Update the cart badge?",
+        options = listOf(
+            AgentWidgetAsk.Option(AgentWidgetAsk.Action.Pick, "1", "Yes, update it"),
+            AgentWidgetAsk.Option(AgentWidgetAsk.Action.Pick, "2", "Not now")
+        ),
+        written = true
+    )
+
+    @Test
+    fun `large opens the first agent's question with its answers`() = runWidgetTest {
+        setAppWidgetSize(DpSize(340.dp, 380.dp))
+        setContext(context)
+        provideComposable { AgentListContent(asking(question), now) }
+
+        onNode(hasText("Update the cart badge?")).assertExists()
+        onNode(hasContentDescription("Option 1: Yes, update it")).assertExists()
+            .assertHasClickAction()
+        onNode(hasContentDescription("Option 2: Not now")).assertExists()
+        onNode(hasText("Open the chat to type an answer")).assertExists()
+        onNode(hasText("Cart badge")).assertExists()
+    }
+
+    @Test
+    fun `medium keeps to the rows`() = runWidgetTest {
+        setAppWidgetSize(DpSize(340.dp, 160.dp))
+        setContext(context)
+        provideComposable { AgentListContent(asking(question), now) }
+
+        onAllNodes(hasText("Update the cart badge?")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an answer on its way can't be pressed twice`() = runWidgetTest {
+        setAppWidgetSize(DpSize(340.dp, 380.dp))
+        setContext(context)
+        val macs = asking(question)
+        val item = agentWidgetItems(macs).first()
+        val sending = AgentWidgetAnswer.of(question.options[0], item)
+        provideComposable {
+            AgentListContent(macs, now, WidgetAnswering(sending = sending))
+        }
+
+        onNode(hasText("Sending…")).assertExists()
+        onNode(hasContentDescription("Option 1: Yes, update it")).assertHasNoClickAction()
+    }
+
+    @Test
+    fun `each option's press is its own, as is the chat's`() {
+        val item = agentWidgetItems(asking(question)).first()
+        listOf(false, true).forEach { locked ->
+            val presses = question.options.map { context.answerIntent(it, item, locked)!! }
+            val taps = presses + openIntent(context, item)
+            taps.forEachIndexed { i, tap ->
+                taps.drop(i + 1).forEach { assertFalse(tap.filterEquals(it)) }
+            }
+            assertEquals(
+                question.options.map { it.key },
+                presses.map { WidgetAnswerExtra.from(it)?.option }
+            )
+        }
+    }
+
+    @Test
+    fun `a permission prompt shows its command over Deny and Allow`() = runWidgetTest {
+        setAppWidgetSize(DpSize(340.dp, 380.dp))
+        setContext(context)
+        val ask = question.copy(
+            question = "Run this command?",
+            details = "npm test",
+            options = listOf(
+                AgentWidgetAsk.Option(AgentWidgetAsk.Action.Allow, "1", "Allow"),
+                AgentWidgetAsk.Option(AgentWidgetAsk.Action.Deny, "", "Deny")
+            ),
+            written = false
+        )
+        provideComposable { AgentListContent(asking(ask), now) }
+
+        onNode(hasText("npm test")).assertExists()
+        onNode(hasTextEqualTo("Allow")).assertExists()
+        onNode(hasTextEqualTo("Deny")).assertExists()
+    }
+
+    @Test
+    fun `a short large widget gives up rows, then answers the chat also has`() {
+        val many = question.copy(
+            options = (1..5).map {
+                AgentWidgetAsk.Option(AgentWidgetAsk.Action.Pick, "$it", "Answer $it")
+            }
+        )
+        val tall = AgentAskFit.of(context, question, others = 8, heightDp = 340f, widthDp = 308f)
+        assertEquals(false, tall.compact)
+        assertTrue(tall.rows in 2..6)
+        val short = AgentAskFit.of(context, many, others = 8, heightDp = 190f, widthDp = 308f)
+        assertEquals(0, short.rows)
+        assertTrue(short.options in 1..3)
     }
 }

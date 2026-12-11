@@ -23,9 +23,7 @@ internal fun DemoServer.registerChatSearchHandler() {
             return@register
         }
         val words = query.trim()
-        val read = demoSessions(project).filter {
-            it.provider == "claude" || it.provider == "codex"
-        }
+        val read = demoSessions(project).filter { it.provider in CONVERSATIONAL }
         val chats = if (words.length < 2) {
             emptyList()
         } else {

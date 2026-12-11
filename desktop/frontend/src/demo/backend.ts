@@ -28,6 +28,7 @@ import { projectCommands } from "./commands/projects";
 import { issueCommands } from "./commands/issues";
 import { pullRequestCommands } from "./commands/pullRequest";
 import { repoSetupCommands } from "./commands/repoSetup";
+import { startCheckCommands } from "./commands/startCheck";
 import { reminderCommands } from "./commands/reminders";
 import { runAfterCommands } from "./commands/runAfter";
 import { serviceCommands } from "./commands/services";
@@ -57,6 +58,7 @@ export const HANDLERS: CommandMap = {
   ...issueCommands,
   ...pullRequestCommands,
   ...repoSetupCommands,
+  ...startCheckCommands,
   ...historyCommands,
   ...portCommands,
   ...fileCommands,

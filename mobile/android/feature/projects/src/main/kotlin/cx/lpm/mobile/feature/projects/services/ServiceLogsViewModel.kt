@@ -154,6 +154,10 @@ class ServiceLogsViewModel @AssistedInject constructor(
         session?.store<ProjectsStore>()?.restartService(project, service)
     }
 
+    fun stopTrying() {
+        session?.store<ProjectsStore>()?.stopRestarting(project, service)
+    }
+
     /** The crash panel came up: ask which agents the Mac can start now. */
     fun loadAgents() {
         session?.store<AgentLaunchStore>()?.takeIf { it.canLaunchAgents }?.loadOptions()

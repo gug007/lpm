@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { crashLine, crashSummary, liveServices, pendingSummary, projectUp, serviceCrashed, serviceExitText } from "./serviceExit";
+import {
+  crashLine,
+  crashSummary,
+  liveServices,
+  pendingSummary,
+  projectUp,
+  restartingLine,
+  serviceCrashed,
+  serviceExitText,
+} from "./serviceExit";
 import type { ServiceInfo } from "./types";
 
 const svc = (name: string, extra: Partial<ServiceInfo> = {}): ServiceInfo => ({
@@ -91,5 +100,28 @@ describe("pendingSummary", () => {
   it("is null once everything is ready, or for an ended service or a stopped project", () => {
     expect(pendingSummary({ running: true, services: [svc("api"), svc("web", "starting", true)] })).toBeNull();
     expect(pendingSummary({ running: false, services: [svc("api", "starting")] })).toBeNull();
+  });
+});
+
+describe("a crashed service lpm starts again", () => {
+  const restarting = { at: 0, wait: 2, try: 1, of: 5 };
+  const project = {
+    running: true,
+    services: [svc("web", { exited: true, exitCode: 1, restarting })],
+  };
+
+  it("is pending rather than crashed", () => {
+    expect(projectUp(project)).toBe(true);
+    expect(crashSummary(project)).toBeNull();
+    expect(crashLine(project)).toBeNull();
+    expect(pendingSummary(project)).toBe("Starting again: web");
+    expect(restartingLine(project)).toBe("web crashed · starting again");
+  });
+
+  it("is a crash once lpm gives up", () => {
+    const gaveUp = { running: true, services: [svc("web", { exited: true, exitCode: 1, gaveUpAfter: 5 })] };
+    expect(crashLine(gaveUp)).toBe("web crashed · exit 1");
+    expect(restartingLine(gaveUp)).toBeNull();
+    expect(projectUp(gaveUp)).toBe(false);
   });
 });

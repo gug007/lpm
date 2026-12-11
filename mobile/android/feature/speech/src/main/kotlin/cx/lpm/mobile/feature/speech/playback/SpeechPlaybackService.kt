@@ -1,11 +1,13 @@
 package cx.lpm.mobile.feature.speech.playback
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
@@ -17,6 +19,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.feature.speech.R
+import cx.lpm.mobile.feature.speech.data.SpeechRemote
 import cx.lpm.mobile.feature.speech.data.SpeechStore
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -39,6 +42,7 @@ class SpeechPlaybackService : Service() {
     private val scope = MainScope()
     private lateinit var session: MediaSession
     private var lastStartId = 0
+    private var foreground = false
 
     override fun onCreate() {
         super.onCreate()
@@ -59,23 +63,24 @@ class SpeechPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         when (intent?.action) {
-            ACTION_TOGGLE -> speech.togglePause()
-            ACTION_PREVIOUS -> speech.skip(-1)
-            ACTION_NEXT -> speech.skip(1)
-            ACTION_STOP -> speech.stop()
+            ACTION_TOGGLE -> speech.remote(SpeechRemote.Toggle)
+            ACTION_PREVIOUS -> speech.remote(SpeechRemote.Previous)
+            ACTION_NEXT -> speech.remote(SpeechRemote.Next)
+            ACTION_STOP -> speech.remote(SpeechRemote.Stop)
         }
         val info = nowPlaying.info.value
-        startForegroundCompat(notification(info ?: NowPlayingInfo("", "", playing = false)))
+        startForegroundCompat(info ?: NowPlayingInfo("", "", playing = false))
         if (info == null) finish()
         return START_NOT_STICKY
     }
 
     /** Swiping the app away ends the reading, as quitting it does on iOS. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        speech.stop()
+        speech.remote(SpeechRemote.Stop)
     }
 
     override fun onDestroy() {
+        nowPlaying.listensAway = false
         scope.cancel()
         session.release()
         super.onDestroy()
@@ -104,26 +109,50 @@ class SpeechPlaybackService : Service() {
                 )
                 .build()
         )
-        getSystemService(NotificationManager::class.java)
-            .notify(NOTIFICATION_ID, notification(info))
+        // The microphone was allowed since: the service takes it up while it may.
+        if (foreground && info.replies && hasMicrophone() && !nowPlaying.listensAway) {
+            startForegroundCompat(info)
+        } else {
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIFICATION_ID, notification(info))
+        }
     }
 
     private fun finish() {
+        foreground = false
+        nowPlaying.listensAway = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(lastStartId)
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
-        } else {
+    /**
+     * Catch up also holds the microphone type, for a reply asked for from the lock screen
+     * or headphones. The system grants it only while the app is on screen, and refuses
+     * the service outright otherwise.
+     */
+    private fun startForegroundCompat(info: NowPlayingInfo) {
+        val notification = notification(info)
+        foreground = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification)
+            nowPlaying.listensAway = hasMicrophone()
+            return
         }
+        val playback = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        val listens = info.replies && hasMicrophone()
+        if (listens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val both = playback or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            nowPlaying.listensAway =
+                runCatching { startForeground(NOTIFICATION_ID, notification, both) }.isSuccess
+            if (nowPlaying.listensAway) return
+        } else {
+            nowPlaying.listensAway = listens
+        }
+        startForeground(NOTIFICATION_ID, notification, playback)
     }
+
+    private fun hasMicrophone(): Boolean =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun notification(info: NowPlayingInfo): Notification {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
@@ -139,7 +168,7 @@ class SpeechPlaybackService : Service() {
             .addAction(
                 action(
                     DesignR.drawable.ic_skip_previous_fill,
-                    if (info.seekable) R.string.speech_back_15 else PREVIOUS_SENTENCE,
+                    info.previousLabel,
                     ACTION_PREVIOUS
                 )
             )
@@ -153,7 +182,7 @@ class SpeechPlaybackService : Service() {
             .addAction(
                 action(
                     DesignR.drawable.ic_skip_next_fill,
-                    if (info.seekable) R.string.speech_forward_15 else NEXT_SENTENCE,
+                    info.nextLabel,
                     ACTION_NEXT
                 )
             )
@@ -180,20 +209,32 @@ class SpeechPlaybackService : Service() {
 
     /** The lock screen's and headphones' controls (iOS `MPRemoteCommandCenter`). */
     private val commands = object : MediaSession.Callback() {
-        override fun onPlay() = speech.resume()
+        override fun onPlay() = speech.remote(SpeechRemote.Play)
 
-        override fun onPause() = speech.pause()
+        override fun onPause() = speech.remote(SpeechRemote.Pause)
 
-        override fun onStop() = speech.stop()
+        override fun onStop() = speech.remote(SpeechRemote.Stop)
 
-        override fun onSkipToNext() = speech.skip(1)
+        override fun onSkipToNext() = speech.remote(SpeechRemote.Next)
 
-        override fun onSkipToPrevious() = speech.skip(-1)
+        override fun onSkipToPrevious() = speech.remote(SpeechRemote.Previous)
     }
 
+    private val NowPlayingInfo.previousLabel: Int
+        get() = when {
+            replies -> R.string.catch_up_replay
+            seekable -> R.string.speech_back_15
+            else -> R.string.speech_previous_sentence
+        }
+
+    private val NowPlayingInfo.nextLabel: Int
+        get() = when {
+            replies -> R.string.catch_up_skip
+            seekable -> R.string.speech_forward_15
+            else -> R.string.speech_next_sentence
+        }
+
     private companion object {
-        val PREVIOUS_SENTENCE = R.string.speech_previous_sentence
-        val NEXT_SENTENCE = R.string.speech_next_sentence
         const val TAG = "lpm-speech"
         const val CHANNEL = "read-aloud"
         const val NOTIFICATION_ID = 0x5EEC

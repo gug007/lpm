@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.ConversationMedia
+import cx.lpm.mobile.core.model.ReplyShown
 import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import dagger.assisted.Assisted
@@ -35,15 +36,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private val NO_MEDIA = ConversationMedia.Placed(emptyList(), emptyList())
 
 data class ReplyUiState(
-    /** Null once its agent was archived or its tab closed, or before the Mac is known. */
-    val reply: AgentReply? = null,
-    val loaded: Boolean = false,
+    /** Null before the Mac is known. */
+    val shown: ReplyShown? = null,
     /** The Mac lists seen agents, so a read reply can go back to unread. */
     val archives: Boolean = false,
     /** It keeps them listed once seen, so a reply can be marked read. */
@@ -57,9 +58,15 @@ data class ReplyUiState(
     /** The pictures and videos the answer names, once the Mac has said, as the chat places them. */
     val media: ConversationMedia.Placed = NO_MEDIA
 ) {
-    val canMarkRead: Boolean get() = reply != null && canMarkAgentSeen(reply.row, marksSeen)
+    val reply: AgentReply? get() = (shown as? ReplyShown.Reply)?.reply
 
-    val canMarkUnread: Boolean get() = reply != null && canMarkAgentUnread(reply.row, archives)
+    /** What came after [reply], whose agent may have gone on from it. */
+    val since: ReplyShown.Since
+        get() = (shown as? ReplyShown.Reply)?.since ?: ReplyShown.Since.Nothing
+
+    val canMarkRead: Boolean get() = reply?.let { canMarkAgentSeen(it.row, marksSeen) } == true
+
+    val canMarkUnread: Boolean get() = reply?.let { canMarkAgentUnread(it.row, archives) } == true
 }
 
 /**
@@ -82,35 +89,54 @@ class ReplyViewModel @AssistedInject constructor(
         key.project
     )
 
+    /** The reply being read, which its agent may have gone on from. */
+    private val kept = MutableStateFlow<AgentReply?>(null)
+
     private val media = MutableStateFlow<Matched?>(null)
     private var asking: Job? = null
 
     val uiState: StateFlow<ReplyUiState> = sessions.session(key.session)
         .flatMapLatest { s ->
-            s?.let(::screenState) ?: flowOf(ReplyUiState(loaded = true, deviceNoun = device.noun))
+            s?.let(::screenState) ?: flowOf(ReplyUiState(ReplyShown.Gone, deviceNoun = device.noun))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReplyUiState())
 
     private fun screenState(s: MacSession): Flow<ReplyUiState> {
         val store: ProjectsStore = s.store()
         return combine(
-            s.store<AgentRepliesStore>().reply(key.project, key.terminal),
+            shown(s),
             store.state.map { it.keepFinishedAgents }.distinctUntilChanged(),
             s.link.views.map { it.noun }.distinctUntilChanged(),
             media,
             s.state.map { it.isReady }.distinctUntilChanged()
-        ) { reply, _, noun, media, ready ->
+        ) { shown, _, noun, media, ready ->
             ReplyUiState(
-                reply = reply,
-                loaded = true,
+                shown = shown,
                 ready = ready,
                 archives = store.canArchiveAgents,
                 marksSeen = store.marksAgentsSeen,
                 macNoun = noun,
                 deviceNoun = device.noun,
-                media = media?.takeIf { it.text == reply?.text }?.placed ?: NO_MEDIA
+                media =
+                    media?.takeIf { it.text == (shown as? ReplyShown.Reply)?.reply?.text }?.placed
+                        ?: NO_MEDIA
             )
         }
+    }
+
+    private fun shown(s: MacSession): Flow<ReplyShown> =
+        combine(s.store<AgentRepliesStore>().current(key.project, key.terminal), kept) {
+                now,
+                kept
+            ->
+            ReplyShown.of(now, kept)
+        }
+            .onEach { if (it is ReplyShown.Reply) kept.value = it.reply }
+            .distinctUntilChanged()
+
+    /** The reader asks for the reply that came after the one they read. */
+    fun show(reply: AgentReply) {
+        kept.value = reply
     }
 
     /**

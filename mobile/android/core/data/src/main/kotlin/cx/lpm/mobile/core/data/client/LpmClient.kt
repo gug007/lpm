@@ -408,11 +408,17 @@ class LpmClient internal constructor(
         const val ANSWER_AGENT_FEATURE = "answerAgent"
         const val REWIND_AGENT_FEATURE = "rewindAgent"
 
+        // The Mac stops an agent and takes the prompt it hands back out of its input box.
+        const val STOP_AGENT_FEATURE = "stopAgent"
+
         // The Mac undoes an agent's turn from the files lpm saved as it started.
         const val UNDO_TURN_FEATURE = "undoTurn"
 
         // The Mac lists and edits the MCP servers Claude Code and Codex start.
         const val MCP_SERVERS_FEATURE = "mcpServers"
+
+        // The Mac says what a start would miss, and sorts it out when asked.
+        const val START_CHECK_FEATURE = "startCheck"
         const val AGENT_STATUS_FEATURE = "agentStatus"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 

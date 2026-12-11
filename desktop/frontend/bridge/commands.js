@@ -392,6 +392,12 @@ export function RepoSetupOffer(name) {
 export function AddRepoSetup(name) {
   return invoke("add_repo_setup", { name });
 }
+export function CheckStart(name, profile) {
+  return invoke("check_start", { name, profile });
+}
+export function FixStartItem(name, profile, id) {
+  return invoke("fix_start_item", { name, profile, id });
+}
 export function CheckFailedLog(cwd, url) {
   return invoke("check_failed_log", { cwd, url });
 }
@@ -1383,6 +1389,9 @@ export function ResolveMergeConflictsWithAI(projectName, cwd, cli, model, effort
 export function ResolvePortConflict(c, projectName) {
   return invoke("resolve_port_conflict", { c, projectName });
 }
+export function StopRestartingService(name, serviceName) {
+  return invoke("stop_restarting_service", { name, serviceName });
+}
 export function RestartProjectService(name, serviceName) {
   return invoke("restart_project_service", { name, serviceName });
 }
@@ -1916,6 +1925,9 @@ export function PeerSetAlias(slug, alias) {
 }
 export function PeerReconnect(slug) {
   return invoke("peer_reconnect", { slug });
+}
+export function PeerWake(slug) {
+  return invoke("peer_wake", { slug });
 }
 export function PeerSetAutoSync(slug, enabled) {
   return invoke("peer_set_auto_sync", { slug, enabled });

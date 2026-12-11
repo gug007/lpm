@@ -2,6 +2,10 @@ import { PeerReconnect } from "../../bridge/commands";
 import { isPeerName, peerSlugOf } from "../peer/markers";
 import { rttText } from "../peer/peerStatus";
 import type { PeerClient } from "../peer/usePeerState";
+import { wakePeer } from "../peer/wakePeer";
+
+const BUTTON =
+  "shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-cyan)]";
 
 interface PeerLinkStripProps {
   project: string | null;
@@ -28,12 +32,13 @@ export function PeerLinkStrip({ project, peers }: PeerLinkStripProps) {
           ? `${alias} isn't responding. Its terminals catch up once it answers, and lpm reconnects after a minute of silence.`
           : `The link to ${alias} is slow (${rttText(link.rttMs ?? 0)} round trip), so its terminals may lag.`}
       </span>
+      {silent && peer.canWake && (
+        <button type="button" onClick={() => wakePeer(peer.slug, alias)} className={BUTTON}>
+          Wake {alias}
+        </button>
+      )}
       {silent && (
-        <button
-          type="button"
-          onClick={() => void PeerReconnect(peer.slug)}
-          className="shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-cyan)]"
-        >
+        <button type="button" onClick={() => void PeerReconnect(peer.slug)} className={BUTTON}>
           Reconnect now
         </button>
       )}

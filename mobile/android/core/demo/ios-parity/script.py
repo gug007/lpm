@@ -493,6 +493,10 @@ at(73100, 'setCopyPorts', project='storefront', step=None)
 at(73100, 'setCopyPorts', project='storefront', step=None)
 at(73200, 'projects')
 at(73300, 'setCopyPorts', project='storefront', step=100)
+# What the blog is missing before it can start, and its fixes
+at(74000, 'startCheck', project='storefront', profile=''); at(74000, 'startCheck', project='blog', profile='web')
+at(74100, 'startFix', project='blog', profile='', id='env:.env'); at(74200, 'startFix', project='blog', profile='', id='packages:')
+at(75000, 'startCheck', project='blog', profile=''); at(79000, 'startCheck', project='blog', profile='')
 
 # coverage: every fixture text, more runs and git-auto paths
 for chat in ['chat-56', 'chat-65']:
@@ -981,6 +985,20 @@ at(107400, 'mcpServerSave', project='storefront', reqId='m19', server=mcp_server
     headers=[mcp_entry('Authorization', 'Bearer abc123'), mcp_entry('X-Team', 'core')], agents=['claude']))
 at(107500, 'mcpServers', project='blog', reqId='m20')
 at(107500, 'mcpServer', project='blog', key='global:linear', reqId='m21')
+# a worker set to start again after a crash: it comes back, crashes again, and Stop
+# Trying leaves it down; saved without the switch, it keeps what it had
+at(98000, 'saveService', project='storefront', key='worker', payload={'cmd': 'npm run worker', 'restart': 'on-crash'})
+at(98400, 'serviceBody', project='storefront', key='worker')
+at(98500, 'toggleService', name='storefront', service='worker')
+at(102100, 'projects')
+at(104200, 'projects')
+at(107000, 'projects')
+at(107100, 'stopRestarting', name='storefront', service='worker')
+at(107200, 'stopRestarting', name='storefront', service='nope')
+at(107500, 'projects')
+at(107600, 'saveService', project='storefront', key='worker', payload={'cmd': 'npm run worker -- --once'})
+at(108000, 'serviceBody', project='storefront', key='worker')
+at(108100, 'readConfig', project='storefront', layer='project')
 # kept answers: the seeded ones, and what the scripted session printed
 at(700, 'answers', id='demo-mobile-app-claude', project='mobile-app', limit=1, reqId='a1')
 at(700, 'answers', id='demo-mobile-app-codex', project='mobile-app', limit=0)

@@ -38,8 +38,7 @@
     <string name="conversation_show_terminal">Show Terminal</string>
     <string name="conversation_ask_asking">%1$s is asking</string>
     <string name="conversation_ask_needs_you">%1$s needs you</string>
-    <string name="conversation_asked_you">%1$s asked you a question</string>
-    <string name="conversation_asked_agent">The agent</string>
+    <string name="conversation_ask_question_of">%1$s\'s question</string>
     <string name="conversation_proposal">Proposed plan</string>
     <string name="conversation_proposal_title">Proposed Plan</string>
     <string name="conversation_proposal_waiting">Waiting for your approval</string>
@@ -50,7 +49,6 @@
     <string name="conversation_asked_other">Something else…</string>
     <string name="conversation_ask_waiting">"· waiting "</string>
     <string name="conversation_ask_terminal">Terminal</string>
-    <string name="conversation_ask_screen">Screen</string>
     <string name="conversation_ask_terminal_screen">Terminal Screen</string>
     <string name="conversation_ask_screen_shown">Shown</string>
     <string name="conversation_ask_screen_hidden">Hidden</string>
@@ -99,6 +97,11 @@
     <string name="conversation_new_file">New</string>
     <string name="conversation_request_failed">The request failed and the turn stopped</string>
     <string name="conversation_try_again">Try Again</string>
+    <string name="conversation_limit_waits">Claude will continue by itself %1$s</string>
+    <string name="conversation_limit_resumed">Claude went on by itself once the limit reset</string>
+    <string name="conversation_dont_continue">Don\'t Continue</string>
+    <string name="conversation_retrying">Retrying</string>
+    <string name="conversation_retrying_attempt">%1$s · attempt %2$d of %3$d</string>
     <string name="conversation_continue_on">Continue on %1$s</string>
     <string name="conversation_other_account">Other Account</string>
     <string name="conversation_continue">Continue</string>
@@ -210,10 +213,11 @@
     <string name="conversation_agent_status_failed_note">Failed · %1$s</string>
     <string name="conversation_agent_status_back">Back</string>
     <string name="conversation_agent_status_back_after">Back after %1$s</string>
-    <string name="conversation_agent_status_report">its report went to Claude</string>
+    <string name="conversation_agent_status_report">its report went to %1$s</string>
     <string name="conversation_agent_back_main">Back to main</string>
-    <string name="composer_agent_working">%1$s · Claude passes your message on</string>
-    <string name="composer_agent_back">%1$s is back · your message goes to Claude</string>
+    <string name="composer_agent_working">%1$s · %2$s passes your message on</string>
+    <string name="composer_agent_not_forwarded">%1$s · your message goes to %2$s</string>
+    <string name="composer_agent_back">%1$s is back · your message goes to %2$s</string>
     <string name="composer_message_agent">Message %1$s…</string>
     <string name="composer_editing_at">Editing your %1$s prompt</string>
     <string name="composer_editing">Editing your prompt</string>

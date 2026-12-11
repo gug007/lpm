@@ -32,7 +32,7 @@ export const conversationCommands: CommandMap = {
     if (!reset && last.sent === items.length && edits.ids.size === 0) return null;
     watched.set(str(args.watch), { items, sent: items.length, edit: edits.last });
     const changed = reset ? items : [...items.slice(0, last.sent).filter((item) => edits.ids.has(item.id)), ...items.slice(last.sent)];
-    const usage = demoUsage(items, args.provider === "codex" ? "codex" : "claude");
+    const usage = args.provider === "opencode" ? undefined : demoUsage(items, args.provider === "codex" ? "codex" : "claude");
     return { ok: true, reset, items: structuredClone(changed), more: false, usage };
   },
   agent_conversation_close: (args) => {

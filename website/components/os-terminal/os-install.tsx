@@ -24,7 +24,7 @@ export function OsInstall({ os, title, description }: Props) {
           {entries.map((entry) => (
             <div
               key={entry.platform}
-              className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-[#111]"
+              className="min-w-0 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-[#111]"
             >
               <div className="mb-5 flex items-start justify-between gap-3">
                 <div className="min-w-0">

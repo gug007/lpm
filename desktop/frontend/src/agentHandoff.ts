@@ -3,7 +3,7 @@ import type { TerminalInstance } from "./paneTree";
 import { memoryInvocation } from "./terminalMemory";
 import { AI_CLI_OPTIONS, type AICLI } from "./types";
 
-// A conversation another agent can continue: a Claude or Codex one, whose
+// A conversation another agent can continue: one lpm follows, whose
 // transcript lpm reads to write the session memory the next agent starts from.
 export interface HandoffSource {
   provider: AgentSessionProvider;

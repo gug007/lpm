@@ -47,9 +47,13 @@ pub struct AgentDialogOption {
     /// with what to do next, a no with what to do instead (`input_writes`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub amends: bool,
-    /// Drawn without a number, beside a preview: the arrow keys reach it.
+    /// Drawn without a number beside a preview, or with a box that may be open on
+    /// it and would take one as text: only the arrow keys reach it, or leave it.
     #[serde(skip)]
     pub unnumbered: bool,
+    /// The key that answers with it, of a notice that only names its keys.
+    #[serde(skip)]
+    pub press: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -82,6 +86,10 @@ pub struct AgentDialog {
     /// The note a preview's question takes with its answer ("" for none yet).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// What the agent has to say before it goes on, rather than a question about
+    /// a call it waits on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub notice: bool,
     /// An MCP server's form, in place of options: `question` is its message.
     #[serde(rename = "mcpForm", skip_serializing_if = "Option::is_none")]
     pub mcp_form: Option<McpForm>,
@@ -90,7 +98,8 @@ pub struct AgentDialog {
 pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
 #[cfg(test)]
 pub use form::read_screen;
-pub use mcp::{writes as mcp_form_writes, McpForm, McpFormAction};
+pub use mcp::{McpForm, McpFormAction, McpFormField};
+pub use mcp_keys::{plain_text, writes as mcp_form_writes};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 
 /// The key a pick-many question's `submit` types.
@@ -319,6 +328,7 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     };
     let (question, details, more) = match review {
         Some((question, details)) => (question, details, Vec::new()),
+        None if ask => split_asked(&body, cols),
         None => split_body(&body, cols),
     };
     Some(AgentDialog {
@@ -378,7 +388,9 @@ pub fn refuses(option: &AgentDialogOption) -> bool {
 /// the highlight to Submit, which Enter then presses; on a form of several it
 /// goes straight on to the next question, where Enter would answer that one.
 pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
-    if dialog.unnumbered {
+    if let Some(press) = option.press {
+        press.into()
+    } else if dialog.unnumbered {
         unnumbered::answer_keys(dialog, option)
     } else if let Some(keys) = input::arrow_answer(dialog, option) {
         keys
@@ -458,13 +470,16 @@ mod body;
 
 #[path = "agent_dialog_input.rs"]
 mod input;
-use body::{join_rows, read_body, split_body};
+use body::{join_rows, read_body, split_asked, split_body};
 
 #[path = "agent_dialog_form.rs"]
 mod form;
 
 #[path = "agent_dialog_mcp.rs"]
 mod mcp;
+
+#[path = "agent_dialog_mcp_keys.rs"]
+mod mcp_keys;
 
 #[cfg(test)]
 #[path = "agent_dialog_fixtures.rs"]
@@ -501,3 +516,15 @@ mod mcp_tests;
 #[cfg(test)]
 #[path = "agent_dialog_mcp_lower_tests.rs"]
 mod mcp_lower_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_mcp_long_tests.rs"]
+mod mcp_long_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_unnumbered_fixtures.rs"]
+mod unnumbered_fixtures;
+
+#[cfg(test)]
+#[path = "agent_dialog_auto_tests.rs"]
+mod auto_tests;

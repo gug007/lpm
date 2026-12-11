@@ -9,7 +9,7 @@ export const FEATURE_FAQS = [
   {
     question: "Which features need Claude Code or Codex?",
     answer:
-      `Fork, copy last answer, slash-command autocomplete, and model switching work only with Claude Code and Codex, and pinning an account per project is Claude Code only. Session resume also covers ${OTHER_RESUME_AGENT_NAMES}. Live status and alerts extend to ${OTHER_STATUS_AGENT_NAMES}, though Cursor CLI never shows Needs you. The launchers also cover Gemini CLI and OpenCode, and any other CLI runs in a terminal or behind a button. You install and sign in to each agent yourself.`,
+      `Fork, slash-command autocomplete, and model switching work only with Claude Code and Codex, and pinning an account per project is Claude Code only. The chat view and copy last answer also work with OpenCode 2. Session resume also covers ${OTHER_RESUME_AGENT_NAMES}. Live status and alerts extend to ${OTHER_STATUS_AGENT_NAMES}, though Cursor CLI never shows Needs you. The launchers also cover Gemini CLI and OpenCode, and any other CLI runs in a terminal or behind a button. You install and sign in to each agent yourself.`,
   },
   {
     question: "Do duplicates or worktrees get their own ports?",

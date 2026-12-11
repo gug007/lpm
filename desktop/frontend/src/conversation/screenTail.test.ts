@@ -27,6 +27,28 @@ describe("screenTail", () => {
     expect(screenTail(rows)).toEqual(["Continue?", "Press Enter"]);
   });
 
+  it("keeps only OpenCode's question, without its sidebar", () => {
+    const rows = [
+      "     Build · Big Pickle",
+      "                                                                  ⬖ Getting started",
+      "  ┃",
+      "  ┃  △ Permission required                                        use other models, including",
+      "  ┃                                                               Claude, GPT, Gemini etc",
+      "  ┃  $ rm -rf dist",
+      "  ┃           && npm run build",
+      "  ┃",
+      "  ┃   Allow once   Always allow   Reject          ctrl+f fullscreen  ⇆ select  enter confirm",
+      "  ┃                                                               /repo:main",
+      "",
+    ];
+    expect(screenTail(rows)).toEqual([
+      "△ Permission required",
+      "$ rm -rf dist",
+      "         && npm run build",
+      " Allow once   Always allow   Reject",
+    ]);
+  });
+
   it("keeps only the last eight", () => {
     const rows = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`);
     expect(screenTail(rows)).toEqual(rows.slice(4));

@@ -3,7 +3,7 @@ package cx.lpm.mobile.feature.projects.replies
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -31,9 +31,9 @@ internal fun ReplyStateChip(reply: AgentReply, modifier: Modifier = Modifier) {
     val took = if (state == AgentState.Done) reply.row.elapsed(System.currentTimeMillis()) else null
     Row(
         modifier
-            .height(26.dp)
+            .heightIn(min = 26.dp)
             .background(tint.copy(alpha = 0.18f), CircleShape)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

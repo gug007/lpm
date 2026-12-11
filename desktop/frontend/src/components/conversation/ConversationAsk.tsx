@@ -26,10 +26,14 @@ import { ConversationScreenTail } from "./ConversationScreenTail";
 import { ASK_CARD } from "./conversationScope";
 
 const NO_STEPS: ToolItem[] = [];
+// Where it's given less room than it takes, what it's about gives way first,
+// then the card scrolls.
+const CARD = `group/ask flex min-h-0 flex-col gap-2.5 overflow-y-auto rounded-[14px] p-3.5 ${ASK_CARD}`;
 // After a form action's keys, before the next is worked out from the screen.
 const SETTLE_MS = 150;
-// A form still up this long after it was sent didn't take it: it's to answer again.
-const FORM_STUCK_MS = 2500;
+// A question still up this long after its answer didn't take it, or is the same one
+// asked again: it's to answer again.
+const STUCK_MS = 2500;
 // Nothing to read this long after an answer, with the agent still waiting (an
 // answered wait moves on within 4 s, agentturn.rs): it asks what the card can't read.
 const UNREAD_MS = 5000;
@@ -105,8 +109,8 @@ export function ConversationAsk({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromBox]);
   useEffect(() => {
-    if (!sent || (dialog && !dialog.mcpForm)) return;
-    const timer = setTimeout(() => setSent(false), dialog ? FORM_STUCK_MS : UNREAD_MS);
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(false), dialog ? STUCK_MS : UNREAD_MS);
     return () => clearTimeout(timer);
   }, [sent, dialog]);
   const shown = !!dialog && !sent;
@@ -135,7 +139,7 @@ export function ConversationAsk({
   }
   if (!dialog) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className={CARD}>
         {header}
         <ConversationScreenTail terminalId={terminalId} />
       </div>
@@ -209,7 +213,7 @@ export function ConversationAsk({
         ref={card}
         tabIndex={-1}
         aria-label={`${agent}'s question`}
-        className={`group/ask flex flex-col gap-2.5 rounded-[14px] p-3.5 ${ASK_CARD}`}
+        className={CARD}
       >
         {header}
         <ConversationAskMcpForm form={dialog.mcpForm} onAct={actOnForm} />
@@ -262,7 +266,7 @@ export function ConversationAsk({
       onPointerDown={(e) => {
         if (!(e.target instanceof HTMLInputElement)) card.current?.focus({ preventScroll: true });
       }}
-      className={`group/ask flex flex-col gap-2.5 rounded-[14px] p-3.5 ${ASK_CARD}`}
+      className={CARD}
     >
       {header}
       {dialog.tabs && (

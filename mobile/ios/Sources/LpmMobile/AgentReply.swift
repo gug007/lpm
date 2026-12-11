@@ -32,20 +32,71 @@ struct AgentReply: Identifiable, Equatable {
         state == .error ? "Stopped with a problem" : "Finished"
     }
 
-    /// The last paragraph of prose as one line, its Markdown emphasis dropped: what
+    /// The last paragraph of prose as one line, its Markdown emphasis and links dropped: what
     /// the desktop's push_detail.rs sends as a finish's summary.
     static func closingParagraph(_ text: String) -> String? {
-        let paragraph = String(text.suffix(4000))
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .last { !$0.isEmpty && !$0.hasPrefix("```") && !$0.hasPrefix("|") }
-        guard let paragraph else { return nil }
-        let line = paragraph.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let prose = lastProse(String(text.suffix(4000))) else { return nil }
+        let line = prose.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             .replacingOccurrences(of: "**", with: "")
             .replacingOccurrences(of: "`", with: "")
+            .replacingOccurrences(of: #"!?\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet(charactersIn: "#> "))
         return line.isEmpty ? nil : String(line.prefix(300))
+    }
+
+    /// Read from the end: a code block is passed over whole, blank lines in it too.
+    private static func lastProse(_ text: String) -> String? {
+        var paragraph: [String] = []
+        var code: String?
+        for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).reversed() {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            let fence = MarkdownFence.marks(line)
+            if fence == nil, !line.isEmpty, code == nil, !line.hasPrefix("|") {
+                paragraph.append(line)
+                continue
+            }
+            if !paragraph.isEmpty { break }
+            if code == nil { code = fence } else if code == fence { code = nil }
+        }
+        return paragraph.isEmpty ? nil : paragraph.reversed().joined(separator: " ")
+    }
+}
+
+/// What a reply's screen shows. The reply being read stays there while its agent takes
+/// up something new, and until the reader asks for the next one.
+enum ReplyShown: Equatable {
+    case reply(AgentReply, since: Since)
+    /// Nothing to read yet: its agent is at work.
+    case waiting(AgentReply)
+    case gone
+
+    /// What came after the reply.
+    enum Since: Equatable {
+        case nothing
+        /// Its agent works on something new.
+        case working
+        /// Its agent asks something.
+        case asked
+        case newer(AgentReply)
+    }
+
+    /// `current` is the tab's agent as it is now, which may not be done.
+    init(_ current: AgentReply?, kept: AgentReply?) {
+        guard let current else {
+            self = .gone
+            return
+        }
+        if current.row.state.isFinished {
+            guard let kept, kept.at != current.at else {
+                self = .reply(current, since: .nothing)
+                return
+            }
+            self = .reply(kept, since: .newer(current))
+        } else if let kept {
+            self = .reply(kept, since: current.row.state == .needsYou ? .asked : .working)
+        } else {
+            self = .waiting(current)
+        }
     }
 }
 
@@ -61,11 +112,13 @@ extension AppModel {
         return replies.sorted { a, b in a.at == b.at ? a.id < b.id : a.at > b.at }
     }
 
-    func agentReply(project: String, terminal: String) -> AgentReply? {
-        guard let project = projects.first(where: { $0.name == project }) else { return nil }
+    /// What a reply's screen shows, with `kept` the reply it has been showing.
+    func replyShown(project: String, terminal: String, kept: AgentReply?) -> ReplyShown {
+        guard let listed = projects.first(where: { $0.name == project }) else { return .gone }
         let now = Int(Date().timeIntervalSince1970 * 1000)
-        return replies(project, now: now, titles: agentTabTitles[project.name] ?? [:])
-            .first { $0.terminal == terminal }
+        let row = listedAgentRows(listed, now: now, tabTitles: agentTabTitles[project] ?? [:])
+            .first { $0.terminalId == terminal }
+        return ReplyShown(row.map { AgentReply(project: project, row: $0, text: replyText($0)) }, kept: kept)
     }
 
     /// Mark every reply read at once, one request a project.

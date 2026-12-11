@@ -102,6 +102,10 @@ struct ConversationAskMcpForm: View {
         }
     }
 
+    private func set() {
+        if let typed { act(.text(typed)) }
+    }
+
     private func row(_ field: McpFormField, at index: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
@@ -166,7 +170,7 @@ struct ConversationAskMcpForm: View {
                     .focused($focused)
                     .plainPunctuation(focused: focused)
                     .accessibilityLabel(field.label)
-                    .onSubmit { act(.text(text)) }
+                    .onSubmit { set() }
                     .padding(.horizontal, 10)
                     .frame(minHeight: 36)
                     .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -179,9 +183,12 @@ struct ConversationAskMcpForm: View {
                         focusOn = nil
                         focused = true
                     }
-                button("Set") { act(.text(text)) }
+                button("Set") { set() }
             }
         } else if let choices = field.choices {
+            if field.choicesAbove > 0 {
+                more("\(field.choicesAbove) more above") { act(.more(-1)) }
+            }
             FlowLayout(spacing: 6, centered: true) {
                 ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
                     let mark = field.many ? (choice.picked ? "checkmark.square.fill" : "square")
@@ -192,6 +199,9 @@ struct ConversationAskMcpForm: View {
                 if field.many {
                     button("Done", quiet: true) { act(.close) }
                 }
+            }
+            if field.choicesBelow > 0 {
+                more("\(field.choicesBelow) more below") { act(.more(1)) }
             }
         } else if field.kind == .list {
             HStack(spacing: 6) {

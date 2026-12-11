@@ -24,8 +24,8 @@ struct AgentListWidget: Widget {
             AgentListView(entry: $0)
         }
         .configurationDisplayName("Agents")
-        .description("Your agents' tabs: who needs you, who's working, and for how long.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Your agents' tabs: who needs you, who's working, and for how long. Large also answers their questions.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -33,6 +33,8 @@ struct AgentListEntry: TimelineEntry {
     let date: Date
     let macs: [AgentWidgetMac]
     let items: [AgentWidgetItem]
+    /// lpm Link locks itself, so an answer opens it to unlock first.
+    var locked = AgentWidgetLock.on
 }
 
 struct AgentListProvider: TimelineProvider {
@@ -70,12 +72,17 @@ struct AgentListProvider: TimelineProvider {
     private static func sample() -> [AgentWidgetItem] {
         let now = Int(Date().timeIntervalSince1970 * 1000)
         let minute = 60_000
-        func item(_ title: String, _ state: AgentState, since: Int, until: Int? = nil) -> AgentWidgetItem {
+        func item(_ title: String, _ state: AgentState, since: Int, until: Int? = nil,
+                  ask: AgentWidgetAsk? = nil) -> AgentWidgetItem {
             AgentWidgetItem(macId: "", row: AgentWidgetRow(project: "", key: title, title: title, state: state,
-                                                           since: since, until: until))
+                                                           since: since, until: until, ask: ask))
         }
+        let ask = AgentWidgetAsk(id: "", ts: 0, question: "Update the cart badge to match the new checkout flow?",
+                                 options: [.init(action: .pick, key: "1", label: "Yes, update it"),
+                                           .init(action: .pick, key: "2", label: "Not now")],
+                                 written: true)
         return [
-            item("Migrate cart store to Zustand", .needsYou, since: now - 26 * minute),
+            item("Migrate cart store to Zustand", .needsYou, since: now - 26 * minute, ask: ask),
             item("Write e2e tests for coupons", .working, since: now - 42 * minute),
             item("Add Apple Pay to checkout", .working, since: now - 18 * minute),
             item("Cart badge not updating", .done, since: now - 30 * minute, until: now - 24 * minute),

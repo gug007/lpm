@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { crashLine } from "../serviceExit";
+import { crashLine, restartingLine } from "../serviceExit";
 import type { ProjectInfo } from "../types";
 import { workStatusNote } from "../workStatus";
 import { SidebarWorkStatusLine } from "./SidebarWorkStatusLine";
@@ -9,6 +9,8 @@ import { SidebarWorkStatusLine } from "./SidebarWorkStatusLine";
 export function projectNoteLine(project: ProjectInfo): ReactNode | null {
   const crash = crashLine(project);
   if (crash !== null) return <span className="text-[var(--accent-red-text)]">{crash}</span>;
+  const restarting = restartingLine(project);
+  if (restarting !== null) return <span className="text-[var(--accent-amber-text)]">{restarting}</span>;
   const work = project.workStatus;
   const note = workStatusNote(work);
   return work && note !== null ? <SidebarWorkStatusLine status={work}>{note}</SidebarWorkStatusLine> : null;
