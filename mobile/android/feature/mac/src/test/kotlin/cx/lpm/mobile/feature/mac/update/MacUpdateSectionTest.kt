@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.RestartImpact
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.feature.mac.data.MacUpdateLookup
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
 import cx.lpm.mobile.feature.mac.data.MacUpdateState
@@ -33,7 +35,9 @@ class MacUpdateSectionTest {
                     state = MacUpdateUiState(update, ready = ready, macLabel = "Studio Mac"),
                     actions = MacUpdateBarActions(
                         install = { events += "install" },
-                        cancel = { events += "cancel" }
+                        cancel = { events += "cancel" },
+                        schedule = { events += "schedule" },
+                        unschedule = { events += "unschedule" }
                     )
                 )
             }
@@ -107,6 +111,61 @@ class MacUpdateSectionTest {
         show(upToDate.copy(newer = "0.6.12", error = "Another install is running."))
         compose.onNodeWithText("Another install is running.").assertExists()
         compose.onNodeWithText("Update to 0.6.12").assertExists()
+    }
+
+    @Test
+    fun anOfferSaysWhetherNowIsAGoodTime() {
+        val stops = listOf(RestartImpact.Stop("api", "API", agents = 2, terminals = 0))
+        show(upToDate.copy(newer = "0.6.12", impact = RestartImpact(stops = stops)))
+        compose.onNodeWithText("2 agents would stop · API").assertExists()
+        compose.onNodeWithText(
+            "Updating restarts lpm there, which stops agents mid-task. Running services keep going."
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun nothingRunningSaysAgentsKeepGoing() {
+        show(upToDate.copy(newer = "0.6.12", impact = RestartImpact()))
+        compose.onNodeWithText(
+            "Updating restarts lpm there. Agents and running services keep going."
+        ).assertExists()
+    }
+
+    @Test
+    fun actionsRunningAreReviewedBeforeUpdatingNow() {
+        val waits = listOf(RestartImpact.Wait("web", "web", "Run Tests"))
+        show(upToDate.copy(newer = "0.6.12", impact = RestartImpact(keeps = 3, waits = waits)))
+        compose.onNodeWithText("Waits for Run Tests · then installs").assertExists()
+        compose.onNodeWithText("Update to 0.6.12").performClick()
+        compose.onNodeWithText("Run Tests is still running").assertExists()
+        compose.onNodeWithText(
+            "Run Tests runs inside lpm, so the restart stops it.\n\n" +
+                "3 agents keep running through the restart, and so do services."
+        ).assertExists()
+        compose.onNodeWithText("Update Anyway").assertDoesNotExist()
+        compose.onNodeWithText("Update Now").performClick()
+        compose.onNodeWithText("Update to 0.6.12").performClick()
+        compose.onNodeWithText("Update When Done").performClick()
+        assertEquals(listOf("install", "schedule"), events)
+    }
+
+    @Test
+    fun aWaitingInstallSaysWhatItWaitsForAndCanBeCalledOff() {
+        show(
+            upToDate.copy(
+                newer = "0.6.12",
+                scheduled = ScheduledUpdate("0.6.12", waiting = "1 action in web"),
+                impact = RestartImpact(keeps = 1)
+            )
+        )
+        compose.onNodeWithText("Installs when done").assertExists()
+        compose.onNodeWithText("Waiting for 1 action in web").assertExists()
+        compose.onNodeWithText("Update to 0.6.12").assertDoesNotExist()
+        compose.onNodeWithText(
+            "Updating restarts lpm there, which stops agents mid-task. Running services keep going."
+        ).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("unschedule"), events)
     }
 
     @Test

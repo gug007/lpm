@@ -61,6 +61,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectDirContents
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
@@ -366,6 +367,9 @@ abstract class LpmClientCallbacks {
     var onUpdateProgress: ((step: MacUpdateStep) -> Unit)? = null
     var onUpdateInstall: ((cancelled: Boolean, error: String?) -> Unit)? = null
     var onUpdateCancel: ((stopping: Boolean) -> Unit)? = null
+    var onUpdateScheduled: ((scheduled: ScheduledUpdate?) -> Unit)? = null
+    var onUpdateSchedule: ((scheduled: ScheduledUpdate?, error: String?) -> Unit)? = null
+    var onUpdateUnschedule: ((cancelled: Boolean) -> Unit)? = null
 
     var onKeepAwake: ((state: MacKeepAwake) -> Unit)? = null
     var onKeepAwakeSet: ((state: MacKeepAwake?, error: String?) -> Unit)? = null

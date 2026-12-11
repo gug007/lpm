@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.MacUpdateCheck
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.MachinePairOffer
 import cx.lpm.mobile.core.model.RemoteMachine
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.USAGE_GENERIC_ERROR
 import cx.lpm.mobile.core.model.WakeTarget
@@ -171,6 +172,18 @@ internal val sessionParsers = parsers {
         )
     }
     put("updateCancel") { o -> Inbound.UpdateCancel(stopping = o.bool("stopping") ?: false) }
+    put("updateScheduled") { o ->
+        Inbound.UpdateScheduled(o.obj("scheduled")?.let(ScheduledUpdate::parse))
+    }
+    put("updateSchedule") { o ->
+        Inbound.UpdateSchedule(
+            scheduled = if (o.ok) o.obj("scheduled")?.let(ScheduledUpdate::parse) else null,
+            error = o.failure("The update couldn't be scheduled.")
+        )
+    }
+    put("updateUnschedule") { o ->
+        Inbound.UpdateUnschedule(cancelled = o.bool("cancelled") ?: false)
+    }
     put("keepAwake") { o -> Inbound.KeepAwake(o.obj("state")?.let(MacKeepAwake::parse)) }
     put("keepAwakeSet") { o ->
         Inbound.KeepAwakeSet(

@@ -815,6 +815,9 @@ export function ScheduleUpdate() {
 export function TakeUpdateNote() {
   return invoke("take_update_note");
 }
+export function UpdateImpact() {
+  return invoke("update_impact");
+}
 export function ReleaseNotes(since, until) {
   return invoke("release_notes", { since, until });
 }

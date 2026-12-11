@@ -313,6 +313,12 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.UpdateCancel -> onUpdateCancel?.invoke(frame.stopping)
 
+        is Inbound.UpdateScheduled -> onUpdateScheduled?.invoke(frame.scheduled)
+
+        is Inbound.UpdateSchedule -> onUpdateSchedule?.invoke(frame.scheduled, frame.error)
+
+        is Inbound.UpdateUnschedule -> onUpdateUnschedule?.invoke(frame.cancelled)
+
         is Inbound.KeepAwake -> frame.state?.let { onKeepAwake?.invoke(it) }
 
         is Inbound.KeepAwakeSet -> onKeepAwakeSet?.invoke(frame.state, frame.error)

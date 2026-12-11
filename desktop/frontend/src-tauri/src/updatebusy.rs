@@ -14,23 +14,32 @@ use tauri::{AppHandle, Manager};
 pub struct Busy {
     pub project: String,
     pub agents: usize,
-    pub actions: usize,
+    /// The background actions running, by name.
+    pub actions: Vec<String>,
     pub terminals: usize,
 }
 
 #[derive(Default)]
 struct Counts {
     agent_panes: BTreeSet<String>,
-    actions: usize,
+    actions: Vec<String>,
     terminals: usize,
 }
 
 pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
+    look(app, with_terminals).0
+}
+
+/// [`busy`], and the terminals of agents mid-turn that the host runs, which the
+/// restart leaves running.
+pub fn look(app: &AppHandle, with_terminals: bool) -> (Vec<Busy>, BTreeSet<String>) {
     let mut places: BTreeMap<String, Counts> = BTreeMap::new();
+    let mut kept = BTreeSet::new();
     let store = app.state::<Arc<StatusStore>>();
     let ptys = app.state::<PtyState>();
     for (project, entry) in store.live_agent_entries() {
         if crate::pty::is_hosted(&ptys, &entry.pane_id) {
+            kept.insert(entry.pane_id);
             continue;
         }
         places
@@ -39,8 +48,8 @@ pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
             .agent_panes
             .insert(entry.pane_id);
     }
-    for project in crate::actions::running_background_projects() {
-        places.entry(project).or_default().actions += 1;
+    for (project, action) in crate::actions::running_background() {
+        places.entry(project).or_default().actions.push(action);
     }
     if with_terminals {
         let jobs = jobs_of(&ptys, |sess| !sess.hosted);
@@ -51,7 +60,7 @@ pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
             }
         }
     }
-    places
+    let places = places
         .into_iter()
         .map(|(project, counts)| Busy {
             project,
@@ -59,7 +68,8 @@ pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
             actions: counts.actions,
             terminals: counts.terminals,
         })
-        .collect()
+        .collect();
+    (places, kept)
 }
 
 pub(crate) struct FrontJob {
@@ -84,6 +94,9 @@ fn jobs_of(ptys: &PtyState, keep: impl Fn(&crate::pty::PtySession) -> bool) -> V
         .filter(|sess| keep(sess))
         .cloned()
         .collect();
+    if sessions.is_empty() {
+        return Vec::new();
+    }
     #[cfg(windows)]
     let table = crate::procwin::snapshot();
     sessions
@@ -118,7 +131,7 @@ pub fn describe(places: &[Busy]) -> String {
         .map(|place| {
             let parts: Vec<String> = [
                 count(place.agents, "agent"),
-                count(place.actions, "action"),
+                count(place.actions.len(), "action"),
                 count(place.terminals, "terminal"),
             ]
             .into_iter()
@@ -139,7 +152,7 @@ mod tests {
         Busy {
             project: project.into(),
             agents,
-            actions,
+            actions: vec!["run".into(); actions],
             terminals,
         }
     }

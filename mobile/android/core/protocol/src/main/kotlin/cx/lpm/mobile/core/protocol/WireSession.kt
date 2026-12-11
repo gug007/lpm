@@ -465,6 +465,10 @@ sealed interface WireSession {
 
     fun updateCancel(): String = frame("updateCancel")
 
+    fun updateSchedule(): String = frame("updateSchedule")
+
+    fun updateUnschedule(): String = frame("updateUnschedule")
+
     fun keepAwake(): String = frame("keepAwake")
 
     fun keepAwakeSet(mode: String, minutes: Int?): String = frame("keepAwakeSet") {

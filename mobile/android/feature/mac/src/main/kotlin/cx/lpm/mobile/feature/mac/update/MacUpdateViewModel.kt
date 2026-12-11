@@ -4,10 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.BusyAgentPlace
+import cx.lpm.mobile.core.model.RestartImpact
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.labeled
+import cx.lpm.mobile.core.model.line
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
 import cx.lpm.mobile.feature.mac.data.MacUpdateState
 import cx.lpm.mobile.feature.mac.data.MacUpdateStore
@@ -19,8 +23,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class MacUpdateUiState(
@@ -28,7 +34,9 @@ data class MacUpdateUiState(
     /** The link is up: the Mac can take a check or an install. */
     val ready: Boolean = false,
     /** How a sentence names the Mac ("Studio Mac", "your Mac"). */
-    val macLabel: String = ""
+    val macLabel: String = "",
+    /** The restart's impact with each action by the label its button shows. */
+    val verdictImpact: RestartImpact? = update.impact
 ) {
     /** The bar is off while the Mac is away, except for the restart that takes it away. */
     val showsBar: Boolean
@@ -38,10 +46,24 @@ data class MacUpdateUiState(
             return update.showsBar && (leaving || ready)
         }
 
-    /** "Update" starts an install only while the Mac is there to take it. */
-    val canStartInstall: Boolean get() = update.canInstall && ready
+    /**
+     * "Update" starts an install only while the Mac is there to take it, and not while it
+     * answers Update When Done.
+     */
+    val canStartInstall: Boolean get() = update.canInstall && ready && !update.scheduling
 
     val canCheckNow: Boolean get() = update.canCheck && ready
+
+    /**
+     * Whether now is a good time to update, under the offer; null when nothing runs there
+     * or the Mac doesn't say.
+     */
+    val verdictLine: String?
+        get() {
+            val u = update
+            if (u.lookup != null || u.phase != null || u.scheduled != null) return null
+            return verdictImpact?.line?.ifEmpty { null }
+        }
 }
 
 /** The update bar, button, menu row and section of one session's Mac. */
@@ -60,9 +82,15 @@ class MacUpdateViewModel @AssistedInject constructor(
     private fun stateOf(s: MacSession) = combine(
         s.store<MacUpdateStore>().state,
         s.state,
-        s.link.views
-    ) { update, session, view ->
-        MacUpdateUiState(update = update, ready = session.isReady, macLabel = view.macLabel)
+        s.link.views,
+        s.store<ProjectsStore>().state.map { it.projects }.distinctUntilChanged { a, b -> a === b }
+    ) { update, session, view, projects ->
+        MacUpdateUiState(
+            update = update,
+            ready = session.isReady,
+            macLabel = view.macLabel,
+            verdictImpact = update.impact?.labeled(projects)
+        )
     }
 
     /** Where agents are mid-task right now, read when Update is tapped. */
@@ -78,6 +106,14 @@ class MacUpdateViewModel @AssistedInject constructor(
 
     fun cancel() {
         store?.cancel()
+    }
+
+    fun schedule() {
+        store?.schedule()
+    }
+
+    fun unschedule() {
+        store?.unschedule()
     }
 
     fun dismiss() {

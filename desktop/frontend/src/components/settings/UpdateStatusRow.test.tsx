@@ -19,6 +19,7 @@ vi.mock("../../../bridge/commands", () => ({
   CancelScheduledUpdate: bridge.cancelScheduled,
   CheckForUpdate: vi.fn(),
   TerminalsSurviveQuit: vi.fn(() => Promise.resolve(false)),
+  UpdateImpact: vi.fn(() => Promise.resolve({ keeps: 0, stops: [], waits: [], hosting: true })),
 }));
 vi.mock("../../../bridge/runtime", () => ({
   EventsOn: (name: string, cb: (payload: unknown) => void) => {
@@ -31,6 +32,7 @@ vi.mock("../../store/app", () => {
   const state = { projects: [] };
   const useAppStore = Object.assign((select: (s: typeof state) => unknown) => select(state), {
     getState: () => state,
+    subscribe: () => () => {},
   });
   return { useAppStore };
 });
@@ -38,6 +40,7 @@ vi.mock("../../store/globalAgentStatus", () => {
   const state = { entries: [] };
   const useGlobalAgentStatus = Object.assign((select: (s: typeof state) => unknown) => select(state), {
     getState: () => state,
+    subscribe: () => () => {},
   });
   return { useGlobalAgentStatus };
 });
@@ -115,12 +118,12 @@ describe("UpdateStatusRow", () => {
     useUpdateCheck.setState({ info: info(true), checkedAt: 0 });
     await render();
     await click(button("When to update"));
-    expect(text()).toContain("No agent is working, so it starts now");
+    expect(text()).toContain("Nothing to wait for, so it starts now");
 
-    await click([...document.querySelectorAll('[role="menuitem"]')].find((b) => /When agents finish/.test(b.textContent ?? "")));
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((b) => /When done/.test(b.textContent ?? "")));
     expect(bridge.schedule).toHaveBeenCalledTimes(1);
     expect(bridge.install).not.toHaveBeenCalled();
-    expect(text()).toContain("0.7.32 installs when agents finish · 1 agent in web");
+    expect(text()).toContain("0.7.32 installs when done · waiting for 1 agent in web");
 
     await click(button("Cancel"));
     expect(bridge.cancelScheduled).toHaveBeenCalledTimes(1);

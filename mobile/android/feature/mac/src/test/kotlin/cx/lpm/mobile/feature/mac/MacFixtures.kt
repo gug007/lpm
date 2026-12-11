@@ -53,15 +53,17 @@ private fun TestSession.answerReady(version: String, selfUpdate: Boolean): FakeS
     return socket
 }
 
-/** The Mac's `updateCheck` reply. */
+/** The Mac's `updateCheck` reply; [extra] adds fields (`"restart":{…}`). */
 fun FakeSocket.checkAnswer(
     latest: String? = "0.6.12",
     available: Boolean = true,
     phase: String = "idle",
-    progress: Int = -1
+    progress: Int = -1,
+    extra: String = ""
 ) = receive(
     """{"t":"updateCheck","ok":true,"currentVersion":"0.6.10","latestVersion":"$latest",""" +
-        """"updateAvail":$available,"phase":"$phase","progress":$progress}"""
+        """"updateAvail":$available,"phase":"$phase","progress":$progress""" +
+        (if (extra.isEmpty()) "" else ",$extra") + "}"
 )
 
 fun FakeSocket.progress(phase: String, progress: Int = -1) =

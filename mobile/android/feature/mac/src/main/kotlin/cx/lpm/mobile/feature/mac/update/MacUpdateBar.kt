@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
@@ -47,6 +50,9 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.BusyAgentPlace
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.UpdateVerdict
+import cx.lpm.mobile.core.model.verdict
+import cx.lpm.mobile.core.model.waitingLine
 import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.mac.R
 import cx.lpm.mobile.feature.mac.data.MacUpdateLookup
@@ -58,7 +64,10 @@ class MacUpdateBarActions(
     val install: () -> Unit = {},
     val cancel: () -> Unit = {},
     val dismiss: () -> Unit = {},
-    val busyPlaces: () -> List<BusyAgentPlace> = { emptyList() }
+    val busyPlaces: () -> List<BusyAgentPlace> = { emptyList() },
+    /** Update When Done (Update After): the Mac installs once its work is done. */
+    val schedule: () -> Unit = {},
+    val unschedule: () -> Unit = {}
 )
 
 /** The update bar under the live Mac's projects list, wired to its ViewModel. */
@@ -77,16 +86,18 @@ fun MacUpdateBarRoute(modifier: Modifier = Modifier) {
             install = viewModel::install,
             cancel = viewModel::cancel,
             dismiss = viewModel::dismiss,
-            busyPlaces = viewModel::busyPlaces
+            busyPlaces = viewModel::busyPlaces,
+            schedule = viewModel::schedule,
+            unschedule = viewModel::unschedule
         ),
         modifier = modifier
     )
 }
 
 /**
- * Under the projects list: a newer lpm for the live Mac, and the install of it once
- * one runs there, whoever started it — or the answer to a check asked for from the
- * menu (iOS `MacUpdateBar`).
+ * Under the projects list: a newer lpm for the live Mac and whether now is a good time
+ * for it, the install of it once one runs or waits there, whoever started it — or the
+ * answer to a check asked for from the menu (iOS `MacUpdateBar`).
  */
 @Composable
 fun MacUpdateBar(
@@ -121,11 +132,18 @@ private fun BarContent(state: MacUpdateUiState, actions: MacUpdateBarActions) {
     ) {
         Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) { BarIcon(state) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
+            val title = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.Medium)
+            // `.minimumScaleFactor(0.8)`: the title shrinks a little before it cuts off.
+            BasicText(
                 text = barTitle(state),
-                style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.Medium),
+                style = title.copy(color = colors.label),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = title.fontSize * TITLE_MIN_SCALE,
+                    maxFontSize = title.fontSize,
+                    stepSize = 0.5.sp
+                )
             )
             BarDetail(state)
         }
@@ -158,7 +176,9 @@ private fun barTitle(state: MacUpdateUiState): String {
             phase.release
         )
 
-        null -> stringResource(R.string.mac_update_available, target)
+        null -> update.scheduled?.let {
+            stringResource(R.string.mac_update_scheduled_title, it.version)
+        } ?: stringResource(R.string.mac_update_available, target)
     }
 }
 
@@ -167,8 +187,12 @@ private fun BarDetail(state: MacUpdateUiState) {
     val update = state.update
     val error = (update.lookup as? MacUpdateLookup.Failed)?.message ?: update.failure
     val phase = update.phase
+    val impact = state.verdictImpact
+    val verdict = state.verdictLine
     when {
         error != null -> DetailText(error, maxLines = 2)
+
+        impact != null && verdict != null -> VerdictLine(impact.verdict, verdict)
 
         phase is MacUpdatePhase.Downloading && phase.percent >= 0 -> LinearProgressIndicator(
             progress = { phase.percent / 100f },
@@ -182,7 +206,7 @@ private fun BarDetail(state: MacUpdateUiState) {
             drawStopIndicator = {}
         )
 
-        else -> barSubtitle(state).takeIf { it.isNotEmpty() }?.let { DetailText(it, maxLines = 1) }
+        else -> barSubtitle(state).takeIf { it.isNotEmpty() }?.let { DetailText(it, maxLines = 2) }
     }
 }
 
@@ -205,13 +229,20 @@ private fun barSubtitle(state: MacUpdateUiState): String {
     }.orEmpty()
     if (update.lookup != null) return runs
     if (update.cancelling) return stringResource(R.string.mac_update_cancelling)
-    return when (update.phase) {
+    return when (val phase = update.phase) {
         MacUpdatePhase.Checking -> stringResource(R.string.mac_update_checking)
+
         is MacUpdatePhase.Downloading -> stringResource(R.string.mac_update_downloading)
+
         MacUpdatePhase.Installing -> stringResource(R.string.mac_update_restarts_when_done)
+
         MacUpdatePhase.Restarting -> stringResource(R.string.mac_update_reconnects)
-        is MacUpdatePhase.Updated -> stringResource(R.string.mac_update_reconnected)
-        null -> runs
+
+        is MacUpdatePhase.Updated -> update.restartSummary(phase.release).ifEmpty {
+            stringResource(R.string.mac_update_reconnected)
+        }
+
+        null -> update.scheduled?.waitingLine ?: runs
     }
 }
 
@@ -229,6 +260,10 @@ private fun BarIcon(state: MacUpdateUiState) {
         update.lookup is MacUpdateLookup.Failed -> DesignR.drawable.ic_warning_fill to colors.orange
 
         update.failure != null -> DesignR.drawable.ic_warning_fill to colors.orange
+
+        update.phase == null && update.scheduled != null ->
+            DesignR.drawable.ic_schedule_fill to
+                colors.tint
 
         update.phase == null -> DesignR.drawable.ic_arrow_circle_down_fill to colors.tint
 
@@ -275,26 +310,49 @@ private fun BarTrailing(
 
             update.lookup != null -> CloseButton(actions.dismiss)
 
+            update.scheduled != null && update.error == null -> CapsuleButton(
+                text = stringResource(R.string.mac_update_cancel),
+                onClick = actions.unschedule
+            )
+
             else -> {
-                if (update.canInstall) {
-                    MacUpdateButton(state.macLabel, actions.busyPlaces, actions.install) { start ->
-                        CapsuleButton(
-                            text = stringResource(
-                                if (update.error == null) {
-                                    R.string.mac_update_update
-                                } else {
-                                    R.string.mac_update_try_again
-                                }
-                            ),
-                            onClick = start,
-                            prominent = true,
-                            enabled = state.canStartInstall
-                        )
-                    }
-                }
+                if (update.canInstall) OfferButton(state, actions)
                 CloseButton(actions.dismiss)
             }
         }
+    }
+}
+
+/**
+ * Update After waits for the actions running there without asking; the rest go through
+ * the button that reviews what would stop.
+ */
+@Composable
+private fun OfferButton(state: MacUpdateUiState, actions: MacUpdateBarActions) {
+    val update = state.update
+    val verdict = update.impact?.verdict
+    if (update.error == null && verdict == UpdateVerdict.Waits) {
+        CapsuleButton(
+            text = stringResource(verdict.action),
+            onClick = actions.schedule,
+            prominent = true,
+            enabled = state.ready && !update.scheduling
+        )
+        return
+    }
+    MacUpdateButton(state, actions) { start ->
+        CapsuleButton(
+            text = stringResource(
+                when {
+                    update.error != null -> R.string.mac_update_try_again
+                    verdict != null -> verdict.action
+                    else -> R.string.mac_update_update
+                }
+            ),
+            onClick = start,
+            prominent = true,
+            enabled = state.canStartInstall
+        )
     }
 }
 
@@ -316,3 +374,5 @@ private fun CloseButton(onClick: () -> Unit) {
         )
     }
 }
+
+private const val TITLE_MIN_SCALE = 0.8f

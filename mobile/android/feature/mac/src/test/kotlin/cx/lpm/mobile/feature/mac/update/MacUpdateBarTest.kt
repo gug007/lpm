@@ -8,6 +8,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.BusyAgentPlace
+import cx.lpm.mobile.core.model.LandedUpdate
+import cx.lpm.mobile.core.model.RestartImpact
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.feature.mac.data.MacUpdateLookup
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
 import cx.lpm.mobile.feature.mac.data.MacUpdateState
@@ -37,7 +40,9 @@ class MacUpdateBarTest {
                     install = { events += "install" },
                     cancel = { events += "cancel" },
                     dismiss = { events += "dismiss" },
-                    busyPlaces = { busy }
+                    busyPlaces = { busy },
+                    schedule = { events += "schedule" },
+                    unschedule = { events += "unschedule" }
                 )
             )
         }
@@ -154,5 +159,137 @@ class MacUpdateBarTest {
         compose.onNodeWithText(
             "Updating restarts lpm on Studio Mac, which stops an agent mid-task in Web."
         ).assertExists()
+    }
+
+    @Test
+    fun anOfferSaysItIsSafeNowAndInstallsWithoutAsking() {
+        show(offered.copy(impact = RestartImpact(keeps = 2)))
+        compose.onNodeWithText("Safe now · 2 agents keep running").assertExists()
+        compose.onNodeWithText("This Mac runs 0.6.10").assertDoesNotExist()
+        compose.onNodeWithText("Update").performClick()
+        assertEquals(listOf("install"), events)
+    }
+
+    @Test
+    fun nothingRunningKeepsTheVersionLine() {
+        show(offered.copy(impact = RestartImpact()))
+        compose.onNodeWithText("This Mac runs 0.6.10").assertExists()
+        compose.onNodeWithText("Update").performClick()
+        assertEquals(listOf("install"), events)
+    }
+
+    @Test
+    fun actionsRunningWaitWithoutAsking() {
+        val waits = listOf(RestartImpact.Wait("web", "web", "Run Tests"))
+        show(offered.copy(impact = RestartImpact(waits = waits)))
+        compose.onNodeWithText("Waits for Run Tests · then installs").assertExists()
+        compose.onNodeWithText("Update After").performClick()
+        assertEquals(listOf("schedule"), events)
+    }
+
+    @Test
+    fun anAnswerOnItsWayHoldsTheOffer() {
+        val waits = listOf(RestartImpact.Wait("web", "web", "Run Tests"))
+        show(offered.copy(impact = RestartImpact(waits = waits), scheduling = true))
+        compose.onNodeWithText("Update After").assertIsNotEnabled()
+    }
+
+    @Test
+    fun whatWouldStopIsReviewedFirst() {
+        val stops = listOf(RestartImpact.Stop("api", "api", agents = 1, terminals = 1))
+        show(offered.copy(impact = RestartImpact(keeps = 1, stops = stops)))
+        compose.onNodeWithText("1 agent and 1 terminal would stop · api").assertExists()
+        compose.onNodeWithText("Review").performClick()
+        compose.onNodeWithText("Updating now stops 1 agent and 1 terminal").assertExists()
+        compose.onNodeWithText(
+            "lpm restarts on Studio Mac, and these terminals don't keep running through it: " +
+                "api (1 agent, 1 terminal). Agents there stop mid-task, and other programs end. " +
+                "They were opened before Keep terminals running was on; new terminals keep " +
+                "running.\n\n1 agent keeps running through the restart, and so do services."
+        ).assertExists()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText("Update When Done").performClick()
+        compose.onNodeWithText("Review").performClick()
+        compose.onNodeWithText("Update Anyway").performClick()
+        assertEquals(listOf("schedule", "install"), events)
+    }
+
+    @Test
+    fun programsThatNeverFinishCantBeWaitedFor() {
+        val stops = listOf(RestartImpact.Stop("api", "api", agents = 0, terminals = 2))
+        show(offered.copy(impact = RestartImpact(stops = stops)))
+        compose.onNodeWithText("2 terminals would stop · api").assertExists()
+        compose.onNodeWithText("Review").performClick()
+        compose.onNodeWithText("Updating now stops 2 terminals").assertExists()
+        compose.onNodeWithText("Update When Done").assertDoesNotExist()
+        compose.onNodeWithText("Update Anyway").assertExists()
+    }
+
+    @Test
+    fun aWaitingInstallShowsEvenAfterTheBarWasClosedAndCanBeCalledOff() {
+        show(
+            offered.copy(
+                scheduled = ScheduledUpdate("0.6.12", waiting = "1 agent in api"),
+                dismissed = "0.6.12",
+                impact = RestartImpact(keeps = 1)
+            )
+        )
+        compose.onNodeWithText("lpm 0.6.12 installs when done").assertExists()
+        compose.onNodeWithText("Waiting for 1 agent in api").assertExists()
+        compose.onNodeWithText("Safe now · 1 agent keeps running").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("unschedule"), events)
+    }
+
+    @Test
+    fun aWaitingInstallWithNothingLeftStartsSoon() {
+        show(offered.copy(scheduled = ScheduledUpdate("0.6.12")))
+        compose.onNodeWithText("Starting soon").assertExists()
+    }
+
+    @Test
+    fun anInstallRunningWinsOverTheWait() {
+        show(
+            offered.copy(
+                scheduled = ScheduledUpdate("0.6.12"),
+                phase = MacUpdatePhase.Downloading(-1)
+            )
+        )
+        compose.onNodeWithText("Updating to lpm 0.6.12").assertExists()
+        compose.onNodeWithText("Starting soon").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLandingSaysWhatTheRestartDid() {
+        val landed = LandedUpdate(
+            from = "0.6.10",
+            to = "0.6.12",
+            restart = LandedUpdate.Outcome(kept = 3, stopped = 1)
+        )
+        show(
+            MacUpdateState(
+                version = "0.6.12",
+                canUpdate = true,
+                phase = MacUpdatePhase.Updated("0.6.12"),
+                landed = landed
+            )
+        )
+        compose.onNodeWithText("3 agents kept running · 1 agent stopped mid-task").assertExists()
+        compose.onNodeWithText("Restarted and reconnected").assertDoesNotExist()
+    }
+
+    @Test
+    fun aLandingOnAnotherReleaseSaysNothingOfIt() {
+        val landed = LandedUpdate("0.6.9", "0.6.10", LandedUpdate.Outcome(kept = 3))
+        show(
+            MacUpdateState(
+                version = "0.6.12",
+                canUpdate = true,
+                phase = MacUpdatePhase.Updated("0.6.12"),
+                landed = landed
+            )
+        )
+        compose.onNodeWithText("Restarted and reconnected").assertExists()
     }
 }

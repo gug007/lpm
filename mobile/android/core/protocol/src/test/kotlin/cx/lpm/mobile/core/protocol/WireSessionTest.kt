@@ -326,6 +326,8 @@ class WireSessionTest {
         assertFrame("""{ "t": "updateCheck", "force": true }""", Wire.updateCheck(force = true))
         assertFrame("""{ "t": "updateInstall" }""", Wire.updateInstall())
         assertFrame("""{ "t": "updateCancel" }""", Wire.updateCancel())
+        assertFrame("""{ "t": "updateSchedule" }""", Wire.updateSchedule())
+        assertFrame("""{ "t": "updateUnschedule" }""", Wire.updateUnschedule())
     }
 
     @Test

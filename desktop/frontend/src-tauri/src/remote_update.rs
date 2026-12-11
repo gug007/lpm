@@ -1,5 +1,6 @@
 // Updating lpm on this computer from a paired phone: the `updateCheck`,
-// `updateInstall` and `updateCancel` verbs behind lpm Link's update bar.
+// `updateInstall`, `updateCancel`, `updateSchedule` and `updateUnschedule` verbs
+// behind lpm Link's update bar.
 //
 // The phone runs the same install as the app's own Update button. Every step of
 // every install, whoever started it, goes to all phones as `updateProgress`: a
@@ -61,9 +62,23 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
             "updateCheck" => {
                 let mut reply = check(force);
                 reply["keepsAgents"] = json!(crate::termkeep::terminals_survive_quit(app.clone()));
+                if reply["updateAvail"] == true {
+                    reply["restart"] = json!(crate::updateimpact::impact(&app));
+                }
+                reply["scheduled"] = json!(crate::updateidle::scheduled_update());
+                if let Some(note) = crate::updatenote::landed(&app) {
+                    reply["landed"] = json!(note);
+                }
                 reply
             }
             "updateInstall" => install(&app),
+            "updateSchedule" => match crate::updateidle::schedule_update(app.clone()) {
+                Ok(scheduled) => json!({ "ok": true, "scheduled": scheduled }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            },
+            "updateUnschedule" => {
+                json!({ "ok": true, "cancelled": crate::updateidle::cancel(&app) })
+            }
             _ => json!({ "ok": true, "stopping": crate::updates::cancel_update(app.state()) }),
         };
         reply["t"] = json!(verb);

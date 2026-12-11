@@ -26,7 +26,8 @@ class WireCoverageTest {
         "gitCheckout", "gitCreateBranch", "gitDiscardAll", "gitRestoreDiscarded", "gitAuto",
         "gitAutoState",
         "gitAutoCancel", "gitAutoSwitchBase", "gitWatch", "updateCheck", "updateInstall",
-        "updateCancel", "gitUnwatch", "composerActions", "composerDraft", "transform", "services",
+        "updateCancel", "updateSchedule", "updateUnschedule", "gitUnwatch", "composerActions",
+        "composerDraft", "transform", "services",
         "serviceLogs", "serviceLogsWatch", "historyQuery", "historySaveDraft",
         "historyToggleFavorite", "historySetFolder", "historyDelete", "historyFolders",
         "historyCreateFolder", "historyDeleteFolder", "listDirs", "listSshHosts", "machines",
@@ -65,7 +66,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(242, iosBuilders.toSet().size)
+        assertEquals(244, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

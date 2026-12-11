@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -69,5 +70,41 @@ class MacUpdateViewModelTest {
         assertFalse(vm.uiState.value.showsBar)
         vm.install()
         assertEquals(emptyList<Any>(), vm.busyPlaces())
+    }
+
+    @Test
+    fun anActionWaitedForReadsAsItsButtonAndCanBeWaitedOut() = runTest {
+        val t = macSession()
+        val socket = t.readyOn()
+        val vm = MacUpdateViewModel(SessionKey.Live, t.sessions)
+        backgroundScope.launch { vm.uiState.collect() }
+        socket.checkAnswer(
+            extra = """"restart":{"keeps":0,"stops":[],"waits":[{"project":"web","name":"Web",""" +
+                """"action":"test"}],"hosting":true}"""
+        )
+        t.settle()
+        assertEquals("Waits for test · then installs", vm.uiState.value.verdictLine)
+
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"web","actions":[""" +
+                """{"name":"test","label":"Run Tests"}]}]}"""
+        )
+        t.settle()
+        assertEquals("Waits for Run Tests · then installs", vm.uiState.value.verdictLine)
+
+        vm.schedule()
+        t.settle()
+        assertEquals(1, socket.sentOf("updateSchedule").size)
+        assertFalse(vm.uiState.value.canStartInstall)
+        socket.receive(
+            """{"t":"updateSchedule","ok":true,"scheduled":{"version":"0.6.12","waiting":""}}"""
+        )
+        t.settle()
+        assertNull(vm.uiState.value.verdictLine)
+        assertTrue(vm.uiState.value.showsBar)
+
+        vm.unschedule()
+        t.settle()
+        assertEquals(1, socket.sentOf("updateUnschedule").size)
     }
 }

@@ -57,6 +57,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectDirContents
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
@@ -620,6 +621,12 @@ sealed interface Inbound {
     // Only answers an install that stopped short; one that finished restarts lpm instead.
     data class UpdateInstall(val cancelled: Boolean, val error: String?) : Inbound
     data class UpdateCancel(val stopping: Boolean) : Inbound
+
+    // The install waiting for work to finish: the push every phone hears when it
+    // changes, and the answers to asking for one and calling it off.
+    data class UpdateScheduled(val scheduled: ScheduledUpdate?) : Inbound
+    data class UpdateSchedule(val scheduled: ScheduledUpdate?, val error: String?) : Inbound
+    data class UpdateUnschedule(val cancelled: Boolean) : Inbound
 
     // Keep awake on the Mac: its whole state, as a reply or after any change, and the
     // answer to a change asked for here (`state` rides a refusal too).

@@ -541,6 +541,7 @@ mod untrusted;
 mod updatebusy;
 mod updatechannel;
 mod updateidle;
+mod updateimpact;
 mod updatejob;
 mod updatenote;
 #[cfg(any(not(target_os = "macos"), test))]
@@ -818,6 +819,7 @@ use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices
 use tts::*;
 use uninstall::*;
 use updateidle::{cancel_scheduled_update, schedule_update, scheduled_update};
+use updateimpact::update_impact;
 use updatenote::take_update_note;
 use updates::*;
 use upload::*;

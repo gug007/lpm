@@ -390,6 +390,10 @@ fun LpmClient.updateInstall() = send(Wire.updateInstall())
 
 fun LpmClient.updateCancel() = send(Wire.updateCancel())
 
+fun LpmClient.updateSchedule() = send(Wire.updateSchedule())
+
+fun LpmClient.updateUnschedule() = send(Wire.updateUnschedule())
+
 fun LpmClient.keepAwake() = send(Wire.keepAwake())
 
 fun LpmClient.keepAwakeSet(mode: MacKeepAwake.Mode, minutes: Int? = null) =

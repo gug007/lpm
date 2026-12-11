@@ -237,7 +237,7 @@ export const ROWS = {
     id: "general.updates",
     label: "Updates",
     description: "Check for and install new versions",
-    keywords: ["upgrade", "update", "new version", "what's new", "release notes", "when agents finish"],
+    keywords: ["upgrade", "update", "new version", "what's new", "release notes", "when agents finish", "when done", "safe to update"],
   },
   "general.updateChannel": {
     kind: "row",

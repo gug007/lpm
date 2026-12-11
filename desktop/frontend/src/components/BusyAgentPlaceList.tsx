@@ -1,11 +1,14 @@
-import type { BusyAgentPlace } from "../updateBusyAgents";
-
-interface BusyAgentPlaceListProps {
-  places: BusyAgentPlace[] | null;
-  detail: (place: BusyAgentPlace) => string;
+interface Place {
+  key: string;
+  name: string;
 }
 
-export function BusyAgentPlaceList({ places, detail }: BusyAgentPlaceListProps) {
+interface BusyAgentPlaceListProps<T extends Place> {
+  places: T[] | null;
+  detail: (place: T) => string;
+}
+
+export function BusyAgentPlaceList<T extends Place>({ places, detail }: BusyAgentPlaceListProps<T>) {
   return (
     <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto">
       {places?.map((place) => {

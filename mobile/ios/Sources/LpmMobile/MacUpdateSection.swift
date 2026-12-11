@@ -21,19 +21,41 @@ struct MacUpdateSection: View {
                 Text("lpm")
             } footer: {
                 if store.canUpdate {
-                    Text(store.keepsAgents
-                        ? "Updating restarts lpm there. Agents and running services keep going."
-                        : "Updating restarts lpm there, which stops agents mid-task. Running services keep going.")
+                    Text(footer)
                 }
             }
         }
+    }
+
+    /// Whether now is a good time to update, while there is one to offer.
+    private var footer: String {
+        let keepGoing = "Updating restarts lpm there. Agents and running services keep going."
+        if store.offering, let impact = store.verdictImpact {
+            let line = impact.line
+            return line.isEmpty ? keepGoing : line
+        }
+        return store.keepsAgents
+            ? keepGoing
+            : "Updating restarts lpm there, which stops agents mid-task. Running services keep going."
     }
 
     @ViewBuilder
     private var status: some View {
         switch store.state {
         case nil:
-            if let newer = store.newer, store.canInstall {
+            if let scheduled = store.scheduled {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Installs when done")
+                        Text(scheduled.waitingLine)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Cancel") { store.unschedule() }
+                        .buttonStyle(.borderless)
+                }
+            } else if let newer = store.newer, store.canInstall {
                 MacUpdateButton {
                     Label("Update to \(newer)", systemImage: "arrow.down.circle")
                 }

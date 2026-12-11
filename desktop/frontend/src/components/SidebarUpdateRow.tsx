@@ -1,4 +1,7 @@
 import { Clock, LoaderCircle, X } from "lucide-react";
+import { useUpdateImpact } from "../hooks/useUpdateImpact";
+import { UPDATES_INSTALL_IN_APP } from "../releasePage";
+import { updateVerdict } from "../updateImpact";
 import { SidebarUpdateOffer } from "./SidebarUpdateOffer";
 import type { UpdateInstall } from "./useUpdateInstall";
 
@@ -21,10 +24,12 @@ function progressLabel(update: UpdateInstall, target: string): { label: string; 
   return { label: `Downloading ${target}`, detail: known ? `${update.progress}%` : "" };
 }
 
-// The row offers the update (SidebarUpdateOffer), then fills up while it
-// downloads.
+// The row offers the update (SidebarUpdateOffer), saying whether now is a safe
+// time, then fills up while it downloads.
 export function SidebarUpdateRow({ currentVersion, latestVersion, update, onUpdate }: SidebarUpdateRowProps) {
   const target = latestVersion || "update";
+  const offering = UPDATES_INSTALL_IN_APP && !update.active && !update.error && !update.scheduled;
+  const impact = useUpdateImpact(offering && Boolean(latestVersion));
 
   if (update.active) {
     const installing = update.phase === "installing";
@@ -96,20 +101,23 @@ export function SidebarUpdateRow({ currentVersion, latestVersion, update, onUpda
     return (
       <div
         title={waiting ? `Installs once these finish: ${waiting}` : undefined}
-        className={`flex items-center gap-2 ${ROW} ${TINT}`}
+        className={`flex flex-col gap-1 ${ROW} ${TINT}`}
       >
-        <Clock size={12} className="shrink-0 text-[var(--accent-green-text)]" />
-        <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">
-          {version} installs when agents finish
+        <span className="flex items-center gap-2">
+          <Clock size={12} className="shrink-0 text-[var(--accent-green-text)]" />
+          <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">{version} installs when done</span>
+          <button
+            onClick={update.cancelScheduled}
+            aria-label="Cancel scheduled update"
+            title="Cancel scheduled update"
+            className={`ml-auto ${ICON_BUTTON}`}
+          >
+            <X size={12} />
+          </button>
         </span>
-        <button
-          onClick={update.cancelScheduled}
-          aria-label="Cancel scheduled update"
-          title="Cancel scheduled update"
-          className={`ml-auto ${ICON_BUTTON}`}
-        >
-          <X size={12} />
-        </button>
+        {waiting && (
+          <span className="min-w-0 truncate pl-5 text-[11px] text-[var(--text-muted)]">Waiting for {waiting}</span>
+        )}
       </div>
     );
   }
@@ -118,8 +126,9 @@ export function SidebarUpdateRow({ currentVersion, latestVersion, update, onUpda
     <SidebarUpdateOffer
       currentVersion={currentVersion}
       latestVersion={latestVersion}
-      onUpdate={onUpdate}
-      className={`flex items-center gap-2 ${ROW} ${TINT} text-left transition-colors hover:bg-[var(--accent-green)]/15`}
+      impact={impact}
+      onUpdate={impact && updateVerdict(impact) === "waits" ? update.schedule : onUpdate}
+      className={`${ROW} ${TINT} text-left transition-colors hover:bg-[var(--accent-green)]/15`}
     />
   );
 }

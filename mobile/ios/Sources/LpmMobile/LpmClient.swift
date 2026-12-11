@@ -192,6 +192,9 @@ final class LpmClient: NSObject {
     var onUpdateProgress: ((_ step: MacUpdateStep) -> Void)?
     var onUpdateInstall: ((_ cancelled: Bool, _ error: String?) -> Void)?
     var onUpdateCancel: ((_ stopping: Bool) -> Void)?
+    var onUpdateScheduled: ((_ scheduled: ScheduledUpdate?) -> Void)?
+    var onUpdateSchedule: ((_ scheduled: ScheduledUpdate?, _ error: String?) -> Void)?
+    var onUpdateUnschedule: ((_ cancelled: Bool) -> Void)?
     // The desktop acknowledged (or rejected) an apnsToken registration.
     var onApnsToken: ((_ ok: Bool) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
@@ -1606,6 +1609,8 @@ final class LpmClient: NSObject {
     func updateCheck(force: Bool = false) { send(Wire.updateCheck(force: force)) }
     func updateInstall() { send(Wire.updateInstall()) }
     func updateCancel() { send(Wire.updateCancel()) }
+    func updateSchedule() { send(Wire.updateSchedule()) }
+    func updateUnschedule() { send(Wire.updateUnschedule()) }
     func keepAwake() { send(Wire.keepAwake()) }
     func keepAwakeSet(mode: String, minutes: Int?) { send(Wire.keepAwakeSet(mode: mode, minutes: minutes)) }
     func power() { send(Wire.power()) }
@@ -2046,6 +2051,9 @@ final class LpmClient: NSObject {
             case .updateProgress(let step): self.onUpdateProgress?(step)
             case .updateInstall(let cancelled, let error): self.onUpdateInstall?(cancelled, error)
             case .updateCancel(let stopping): self.onUpdateCancel?(stopping)
+            case .updateScheduled(let scheduled): self.onUpdateScheduled?(scheduled)
+            case .updateSchedule(let scheduled, let error): self.onUpdateSchedule?(scheduled, error)
+            case .updateUnschedule(let cancelled): self.onUpdateUnschedule?(cancelled)
             case .keepAwake(let state): self.onKeepAwake?(state)
             case .keepAwakeSet(let state, let error): self.onKeepAwakeSet?(state, error)
             case .power(let state): self.onPower?(state)

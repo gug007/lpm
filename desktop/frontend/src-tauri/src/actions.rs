@@ -68,15 +68,20 @@ fn reap_stale_runs(runs: &mut HashMap<String, BackgroundRun>) {
     runs.retain(|_, r| r.running || now - r.done_at < BG_DONE_TTL_SECS);
 }
 
-/// The project of each background action still running.
-pub fn running_background_projects() -> Vec<String> {
-    background_runs()
+/// A background action started or ended in the project it names.
+pub const BACKGROUND_RUNS_EVENT: &str = "background-runs-changed";
+
+/// The project and label of each background action still running.
+pub fn running_background() -> Vec<(String, String)> {
+    let mut runs: Vec<(String, String)> = background_runs()
         .lock()
         .unwrap()
         .values()
         .filter(|r| r.running)
-        .map(|r| r.project.clone())
-        .collect()
+        .map(|r| (r.project.clone(), r.label.clone()))
+        .collect();
+    runs.sort();
+    runs
 }
 
 /// Append a streamed line to a run's retained buffer, head-trimming on a char
@@ -471,6 +476,7 @@ fn run_background(
             },
         );
     }
+    let _ = app.emit(BACKGROUND_RUNS_EVENT, &project_name);
 
     let result = run_action_background_inner(
         &app,
@@ -497,6 +503,8 @@ fn run_background(
             }
         }
     }
+    drop(runs);
+    let _ = app.emit(BACKGROUND_RUNS_EVENT, &project_name);
     result
 }
 

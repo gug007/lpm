@@ -49,6 +49,15 @@ final class MacUpdateStore {
     private(set) var lookup: Lookup?
     /// The Mac's agents keep running through the restart an update ends in.
     private(set) var keepsAgents = false
+    /// What that restart would do now; nil from a Mac that predates it, which
+    /// leaves the warning to `keepsAgents`.
+    private(set) var impact: RestartImpact?
+    /// The install waiting on the Mac for its work to finish.
+    private(set) var scheduled: ScheduledUpdate?
+    /// The update lpm on the Mac came back from, for a while after.
+    private(set) var landed: LandedUpdate?
+    /// Waiting on the Mac's answer to Update When Done.
+    private(set) var scheduling = false
     var error: String?
 
     /// What the Mac ran when the install began. Coming back on anything else is
@@ -57,12 +66,17 @@ final class MacUpdateStore {
     @ObservationIgnored private var giveUp: DispatchWorkItem?
     @ObservationIgnored private var fade: DispatchWorkItem?
     @ObservationIgnored private var lookupFade: DispatchWorkItem?
+    @ObservationIgnored private var recheck: DispatchWorkItem?
+    /// The agents mid-task when the verdict was last asked for.
+    @ObservationIgnored private var busySeen: [BusyAgentPlace]?
 
     /// How long a Mac restarting lpm has to come back before the bar stops
     /// saying so; the connection status explains the rest.
     private static let restartGrace: TimeInterval = 180
     private static let updatedFor: TimeInterval = 8
     private static let upToDateFor: TimeInterval = 5
+    /// Agents change state in bursts; one look once they settle.
+    private static let recheckAfter: TimeInterval = 1
 
     var canInstall: Bool {
         guard canUpdate, newer != nil else { return false }
@@ -75,8 +89,25 @@ final class MacUpdateStore {
 
     var showsBar: Bool {
         if state != nil || error != nil || lookup != nil { return true }
-        guard canUpdate, let newer else { return false }
+        guard canUpdate else { return false }
+        if scheduled != nil { return true }
+        guard let newer else { return false }
         return newer != dismissed
+    }
+
+    /// An update to offer now: nothing installing, and none waiting to.
+    var offering: Bool { canInstall && scheduled == nil }
+
+    /// The verdict's impact, with each action by the label its button shows.
+    var verdictImpact: RestartImpact? {
+        guard let impact, !impact.waits.isEmpty else { return impact }
+        return impact.labeled(model?.projects ?? [])
+    }
+
+    /// What the restart did, for the release it landed on; empty when nothing ran.
+    func restartSummary(for release: String) -> String {
+        guard let landed, landed.to == release else { return "" }
+        return landed.restart?.summary ?? ""
     }
 
     /// Where agents are mid-task now, which the restart an update ends in would
@@ -93,6 +124,7 @@ final class MacUpdateStore {
         canUpdate = build?.selfUpdate ?? false
         dismissed = UserDefaults.standard.string(forKey: dismissKey)
         if canUpdate {
+            recheck?.cancel()
             model?.client?.updateCheck()
         } else {
             newer = nil
@@ -103,8 +135,42 @@ final class MacUpdateStore {
         if let current = check.currentVersion { version = current }
         newer = check.updateAvailable ? check.latestVersion : nil
         keepsAgents = check.keepsAgents
+        impact = check.restart
+        scheduled = check.scheduled
+        landed = check.landed
+        busySeen = impact == nil ? nil : busyAgentPlaces(model?.projects ?? [])
         if lookup == .checking { answer(check) }
         apply(check.step, caughtUp: true)
+    }
+
+    func noteScheduled(_ scheduled: ScheduledUpdate?) {
+        self.scheduled = scheduled
+    }
+
+    func scheduleAnswered(_ scheduled: ScheduledUpdate?, error: String?) {
+        scheduling = false
+        if let error {
+            self.error = error
+        } else if let scheduled {
+            self.scheduled = scheduled
+        }
+    }
+
+    func unscheduleAnswered() {
+        scheduled = nil
+    }
+
+    /// The live Mac's projects changed. Agents starting or finishing there move
+    /// what updating now would stop, so an offer asks the Mac again.
+    func noteProjects() {
+        guard offering, impact != nil, let busySeen else { return }
+        if busyAgentPlaces(model?.projects ?? []) != busySeen { recheckSoon() }
+    }
+
+    /// Back on screen: what ran while the app was away may have changed.
+    func noteForeground() {
+        guard offering, impact != nil else { return }
+        recheckSoon()
     }
 
     /// `caughtUp` is the Mac answering a reconnect: idle then means an install
@@ -136,6 +202,8 @@ final class MacUpdateStore {
 
     func handleConnectionReset() {
         cancelling = false
+        scheduling = false
+        recheck?.cancel()
         clearLookup()
         guard state == .installing else { return }
         state = .restarting
@@ -167,6 +235,21 @@ final class MacUpdateStore {
         cancelling = false
         state = .checking
         client.updateInstall()
+    }
+
+    /// Update When Done: the Mac installs once the work the restart would stop
+    /// has finished.
+    func schedule() {
+        guard offering, !scheduling, let client = model?.client else { return }
+        clearLookup()
+        error = nil
+        scheduling = true
+        client.updateSchedule()
+    }
+
+    func unschedule() {
+        guard scheduled != nil else { return }
+        model?.client?.updateUnschedule()
     }
 
     func cancel() {
@@ -214,6 +297,19 @@ final class MacUpdateStore {
         }
     }
 
+    private func recheckSoon() {
+        recheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.offering, self.model?.link.isReady == true, let client = self.model?.client else {
+                return
+            }
+            self.busySeen = busyAgentPlaces(self.model?.projects ?? [])
+            client.updateCheck()
+        }
+        recheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.recheckAfter, execute: work)
+    }
+
     private func clearLookup() {
         lookupFade?.cancel()
         lookup = nil
@@ -237,6 +333,7 @@ final class MacUpdateStore {
     private func land(on release: String) {
         settle()
         newer = nil
+        scheduled = nil
         error = nil
         state = .updated(release)
         Haptics.success()

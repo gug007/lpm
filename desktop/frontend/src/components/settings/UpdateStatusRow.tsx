@@ -84,7 +84,7 @@ export function UpdateStatusRow({ version, update }: { version: string; update: 
     }
   } else if (update.scheduled) {
     const { version: next, waiting } = update.scheduled;
-    description = `${next} installs when agents finish${waiting ? ` · ${waiting}` : ""}`;
+    description = `${next} installs when done${waiting ? ` · waiting for ${waiting}` : ""}`;
     control = (
       <>
         <button onClick={update.request} className={BTN_SECONDARY}>

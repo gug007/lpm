@@ -1,22 +1,88 @@
 // Which update lpm just came back from. The version that last ran is kept, and
 // a different one at launch is an update — whoever started it: this window,
 // `lpm update`, the idle setting, a phone or a paired Mac, or a downloaded
-// installer.
-use serde::Serialize;
+// installer. When this lpm installed it, the note also says what the restart did
+// to the work running then: the agents the terminal host kept, counted again
+// once it has handed them back, and whatever stopped with lpm.
+use crate::pty::PtyState;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateNote {
     pub from: String,
     pub to: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restart: Option<Outcome>,
 }
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Outcome {
+    /// Agents mid-turn that the host kept, found running again.
+    pub kept: usize,
+    /// Agents stopped mid-turn: in terminals lpm ran itself, or kept ones that
+    /// didn't come back.
+    pub stopped: usize,
+    /// Other programs in terminals lpm ran itself.
+    pub ended: usize,
+    /// Background actions, which run inside lpm.
+    pub actions: usize,
+}
+
+/// Written on the way out of an install, for the lpm it installs.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct Restart {
+    to: String,
+    kept_panes: Vec<String>,
+    stopped: usize,
+    ended: usize,
+    actions: usize,
+}
+
+/// How long after launch a phone that reconnects is told what the update did.
+const LANDED_FOR: Duration = Duration::from_secs(10 * 60);
+
+static NOTE: OnceLock<(Instant, Option<UpdateNote>)> = OnceLock::new();
+static SHOWN: AtomicBool = AtomicBool::new(false);
 
 fn path() -> PathBuf {
     crate::config::lpm_dir().join("last-version")
 }
 
+fn restart_path() -> PathBuf {
+    crate::config::lpm_dir().join("update-restart.json")
+}
+
+/// The note, once per launch, to the first window that asks.
 #[tauri::command(async)]
-pub fn take_update_note() -> Option<UpdateNote> {
+pub fn take_update_note(app: AppHandle) -> Option<UpdateNote> {
+    let note = note(&app)?;
+    (!SHOWN.swap(true, Ordering::SeqCst)).then_some(note)
+}
+
+/// The note, for a phone reconnecting soon after the restart.
+pub(crate) fn landed(app: &AppHandle) -> Option<UpdateNote> {
+    let (at, note) = cached(app);
+    (at.elapsed() < LANDED_FOR).then(|| note.clone()).flatten()
+}
+
+fn note(app: &AppHandle) -> Option<UpdateNote> {
+    cached(app).1.clone()
+}
+
+fn cached(app: &AppHandle) -> &'static (Instant, Option<UpdateNote>) {
+    NOTE.get_or_init(|| (Instant::now(), read(app)))
+}
+
+fn read(app: &AppHandle) -> Option<UpdateNote> {
+    let restart = take_restart();
     let to = crate::updates::current_version();
     if to == "dev" {
         return None;
@@ -27,8 +93,84 @@ pub fn take_update_note() -> Option<UpdateNote> {
         return None;
     }
     let _ = std::fs::write(path(), &to);
-    (!from.is_empty()).then(|| UpdateNote {
+    if from.is_empty() {
+        return None;
+    }
+    let restart = restart.filter(|r| r.to == to).map(|r| outcome(app, r));
+    Some(UpdateNote {
         from: from.to_string(),
         to,
+        restart,
     })
+}
+
+fn take_restart() -> Option<Restart> {
+    let bytes = std::fs::read(restart_path()).ok()?;
+    let _ = std::fs::remove_file(restart_path());
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn outcome(app: &AppHandle, restart: Restart) -> Outcome {
+    crate::termkeep::wait_adopted();
+    let ptys = app.state::<PtyState>();
+    let kept = restart
+        .kept_panes
+        .iter()
+        .filter(|pane| crate::pty::is_hosted(&ptys, pane))
+        .count();
+    Outcome {
+        kept,
+        stopped: restart.stopped + restart.kept_panes.len() - kept,
+        ended: restart.ended,
+        actions: restart.actions,
+    }
+}
+
+/// Writes down, just before an install restarts lpm into `to`, what the
+/// restart keeps and what it stops.
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+pub(crate) fn note_restart(app: &AppHandle, to: &str) {
+    let (places, kept) = crate::updatebusy::look(app, true);
+    let restart = Restart {
+        to: to.to_string(),
+        kept_panes: kept.into_iter().collect(),
+        stopped: places.iter().map(|p| p.agents).sum(),
+        ended: places.iter().map(|p| p.terminals).sum(),
+        actions: places.iter().map(|p| p.actions.len()).sum(),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&restart) {
+        let _ =
+            crate::fsatomic::write(&restart_path(), &bytes, crate::fsatomic::Mode::Exact(0o600));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_without_a_restart_leaves_it_out() {
+        let note = UpdateNote {
+            from: "0.7.80".into(),
+            to: "0.7.81".into(),
+            restart: None,
+        };
+        let json = serde_json::to_value(&note).unwrap();
+        assert!(json.get("restart").is_none());
+    }
+
+    #[test]
+    fn a_restart_reads_back_what_was_written() {
+        let restart = Restart {
+            to: "0.7.81".into(),
+            kept_panes: vec!["p1".into()],
+            stopped: 1,
+            ended: 2,
+            actions: 1,
+        };
+        let back: Restart = serde_json::from_slice(&serde_json::to_vec(&restart).unwrap()).unwrap();
+        assert_eq!(back.to, "0.7.81");
+        assert_eq!(back.kept_panes, vec!["p1".to_string()]);
+        assert_eq!((back.stopped, back.ended, back.actions), (1, 2, 1));
+    }
 }

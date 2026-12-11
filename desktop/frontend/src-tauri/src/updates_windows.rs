@@ -86,7 +86,7 @@ mod win {
         report("update-status", Value::from("checking"));
         let check = job.run(crate::updates::do_check)?;
         let info = check.info.clone();
-        let (_, url) = check.target(target)?;
+        let (version, url) = check.target(target)?;
         if target == Target::Newest {
             let _ = app.emit("update-available", info);
         }
@@ -102,6 +102,7 @@ mod win {
             .keep()
             .map_err(|e| format!("failed to keep the installer: {e}"))?;
         let installer = Suspended::create(&setup, INSTALLER_ARGS)?;
+        crate::updatenote::note_restart(app, &version);
         teardown_within(app, TEARDOWN_LIMIT);
         installer.resume();
         std::process::exit(0);

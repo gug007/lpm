@@ -766,6 +766,8 @@ enum Wire {
     }
     static func updateInstall() -> String { json(["t": "updateInstall"]) }
     static func updateCancel() -> String { json(["t": "updateCancel"]) }
+    static func updateSchedule() -> String { json(["t": "updateSchedule"]) }
+    static func updateUnschedule() -> String { json(["t": "updateUnschedule"]) }
 
     // MARK: keep awake (a Mac whose `features` has "keepAwake")
 
@@ -1323,6 +1325,11 @@ enum Wire {
         case updateProgress(MacUpdateStep)
         case updateInstall(cancelled: Bool, error: String?)
         case updateCancel(stopping: Bool)
+        // The install waiting for work to finish: the push every phone hears
+        // when it changes, and the answers to asking for one and calling it off.
+        case updateScheduled(ScheduledUpdate?)
+        case updateSchedule(ScheduledUpdate?, error: String?)
+        case updateUnschedule(cancelled: Bool)
         // Keep awake on the Mac: its whole state, as a reply or after any change,
         // and the answer to a change asked for here (`state` rides a refusal too).
         case keepAwake(MacKeepAwake)
@@ -2114,6 +2121,12 @@ enum Wire {
                 return .updateInstall(cancelled: obj["cancelled"] as? Bool ?? false,
                                       error: ok ? nil : (obj["error"] as? String ?? "The update didn't start."))
             case "updateCancel": return .updateCancel(stopping: obj["stopping"] as? Bool ?? false)
+            case "updateScheduled": return .updateScheduled(ScheduledUpdate(obj["scheduled"]))
+            case "updateSchedule":
+                let ok = obj["ok"] as? Bool ?? false
+                return .updateSchedule(ok ? ScheduledUpdate(obj["scheduled"]) : nil,
+                                       error: ok ? nil : (obj["error"] as? String ?? "The update couldn't be scheduled."))
+            case "updateUnschedule": return .updateUnschedule(cancelled: obj["cancelled"] as? Bool ?? false)
             case "keepAwake":
                 guard let state = MacKeepAwake(obj["state"] as? [String: Any] ?? [:]) else { return .unknown }
                 return .keepAwake(state)

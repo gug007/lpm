@@ -4,6 +4,8 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.updateCancel
 import cx.lpm.mobile.core.data.client.updateCheck
 import cx.lpm.mobile.core.data.client.updateInstall
+import cx.lpm.mobile.core.data.client.updateSchedule
+import cx.lpm.mobile.core.data.client.updateUnschedule
 import cx.lpm.mobile.core.data.link.macLabel
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -13,19 +15,27 @@ import cx.lpm.mobile.core.model.BusyAgentPlace
 import cx.lpm.mobile.core.model.MacBuild
 import cx.lpm.mobile.core.model.MacUpdateCheck
 import cx.lpm.mobile.core.model.MacUpdateStep
+import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.busyAgentPlaces
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * lpm on the session's Mac: the release it runs, a newer one when there is one, and
- * an install of it there — started from this phone, another phone, or the Mac
- * itself. The Mac owns the install; this mirrors what it reports (iOS `MacUpdateStore`).
+ * lpm on the session's Mac: the release it runs, a newer one when there is one and
+ * whether now is a good time for it, and an install of it there, running or waiting —
+ * started from this phone, another phone, or the Mac itself. The Mac owns the install;
+ * this mirrors what it reports (iOS `MacUpdateStore`).
  */
 class MacUpdateStore(private val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(MacUpdateState())
@@ -37,6 +47,13 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
     private var giveUp: Job? = null
     private var fade: Job? = null
     private var lookupFade: Job? = null
+    private var recheck: Job? = null
+    private var watching: Job? = null
+
+    // The agents mid-task when the verdict was last asked for.
+    private var busySeen: List<BusyAgentPlace>? = null
+
+    private val projects: List<Project> get() = session.store<ProjectsStore>().state.value.projects
 
     /**
      * Where agents are mid-task now, which the restart an update ends in would cut
@@ -46,7 +63,7 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         get() = if (state.value.keepsAgents) {
             emptyList()
         } else {
-            busyAgentPlaces(session.store<ProjectsStore>().state.value.projects)
+            busyAgentPlaces(projects)
         }
 
     override fun wire(client: LpmClient) {
@@ -63,16 +80,26 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
                 mutable.update { it.copy(cancelling = false) }
             }
         }
+        client.onUpdateScheduled = { if (client === session.client) noteScheduled(it) }
+        client.onUpdateSchedule = { scheduled, error ->
+            if (client === session.client) scheduleAnswered(scheduled, error)
+        }
+        client.onUpdateUnschedule = { if (client === session.client) unscheduleAnswered() }
+        if (watching == null) watching = session.scope.launch { watchWork() }
     }
 
     override fun reset() {
         cancelTimers()
+        watching?.cancel()
+        watching = null
         from = null
+        busySeen = null
         mutable.value = MacUpdateState()
     }
 
     override fun onConnectionReset() {
-        mutable.update { it.copy(cancelling = false) }
+        mutable.update { it.copy(cancelling = false, scheduling = false) }
+        recheck?.cancel()
         clearLookup()
         if (state.value.phase != MacUpdatePhase.Installing) return
         mutable.update { it.copy(phase = MacUpdatePhase.Restarting) }
@@ -102,7 +129,10 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
                 newer = if (canUpdate) it.newer else null
             )
         }
-        if (canUpdate) session.client?.updateCheck()
+        if (canUpdate) {
+            recheck?.cancel()
+            session.client?.updateCheck()
+        }
     }
 
     fun apply(check: MacUpdateCheck) {
@@ -110,11 +140,50 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
             it.copy(
                 version = check.currentVersion ?: it.version,
                 newer = if (check.updateAvailable) check.latestVersion else null,
-                keepsAgents = check.keepsAgents
+                keepsAgents = check.keepsAgents,
+                impact = check.restart,
+                scheduled = check.scheduled,
+                landed = check.landed
             )
         }
+        busySeen = if (check.restart == null) null else busyAgentPlaces(projects)
         if (state.value.lookup == MacUpdateLookup.Checking) answer(check)
         apply(check.step, caughtUp = true)
+    }
+
+    fun noteScheduled(scheduled: ScheduledUpdate?) {
+        mutable.update { it.copy(scheduled = scheduled) }
+    }
+
+    fun scheduleAnswered(scheduled: ScheduledUpdate?, error: String?) {
+        mutable.update {
+            when {
+                error != null -> it.copy(scheduling = false, error = error)
+                scheduled != null -> it.copy(scheduling = false, scheduled = scheduled)
+                else -> it.copy(scheduling = false)
+            }
+        }
+    }
+
+    fun unscheduleAnswered() {
+        mutable.update { it.copy(scheduled = null) }
+    }
+
+    /**
+     * The Mac's projects changed. Agents starting or finishing there move what updating
+     * now would stop, so an offer asks the Mac again.
+     */
+    fun noteProjects() {
+        val seen = busySeen ?: return
+        val s = state.value
+        if (!s.offering || s.impact == null) return
+        if (busyAgentPlaces(projects) != seen) recheckSoon()
+    }
+
+    /** Back on screen: what ran while the app was away may have changed. */
+    fun noteForeground() {
+        val s = state.value
+        if (s.offering && s.impact != null) recheckSoon()
     }
 
     /**
@@ -175,6 +244,24 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         client.updateInstall()
     }
 
+    /**
+     * Update When Done: the Mac installs once the work the restart would stop has
+     * finished.
+     */
+    fun schedule() {
+        val s = state.value
+        if (!s.offering || s.scheduling) return
+        val client = session.client ?: return
+        clearLookup()
+        mutable.update { it.copy(error = null, scheduling = true) }
+        client.updateSchedule()
+    }
+
+    fun unschedule() {
+        if (state.value.scheduled == null) return
+        session.client?.updateUnschedule()
+    }
+
     fun cancel() {
         val s = state.value
         if (s.phase?.cancellable != true || s.cancelling) return
@@ -227,6 +314,29 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** What moves the verdict: agents starting or finishing, and the app coming back. */
+    private suspend fun watchWork() = coroutineScope {
+        launch {
+            session.store<ProjectsStore>().state.map { it.projects }
+                .distinctUntilChanged { old, new -> old === new }
+                .collect { noteProjects() }
+        }
+        session.foreground.drop(1).filter { it }.collect { noteForeground() }
+    }
+
+    private fun recheckSoon() {
+        recheck?.cancel()
+        recheck = session.scope.launch {
+            delay(RECHECK_AFTER_MS)
+            val client = session.client
+            if (!state.value.offering || !session.state.value.isReady || client == null) {
+                return@launch
+            }
+            busySeen = busyAgentPlaces(projects)
+            client.updateCheck()
+        }
+    }
+
     private fun clearLookup() {
         lookupFade?.cancel()
         mutable.update { it.copy(lookup = null) }
@@ -249,7 +359,12 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
     private fun land(release: String) {
         settle()
         mutable.update {
-            it.copy(newer = null, error = null, phase = MacUpdatePhase.Updated(release))
+            it.copy(
+                newer = null,
+                scheduled = null,
+                error = null,
+                phase = MacUpdatePhase.Updated(release)
+            )
         }
         fade = session.scope.launch {
             delay(UPDATED_FOR_MS)
@@ -263,6 +378,7 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         giveUp?.cancel()
         fade?.cancel()
         lookupFade?.cancel()
+        recheck?.cancel()
     }
 
     internal companion object {
@@ -273,5 +389,8 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         const val RESTART_GRACE_MS = 180_000L
         const val UPDATED_FOR_MS = 8_000L
         const val UP_TO_DATE_FOR_MS = 5_000L
+
+        /** Agents change state in bursts; one look once they settle. */
+        const val RECHECK_AFTER_MS = 1_000L
     }
 }

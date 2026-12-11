@@ -2,8 +2,10 @@ import { ArrowRight, ExternalLink } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 import { UPDATES_INSTALL_IN_APP } from "../releasePage";
 import { loadReleaseNotes } from "../store/releaseNotes";
+import { updateVerdict, verdictAction, type UpdateImpact } from "../updateImpact";
 import { SidebarRowPopover } from "./SidebarRowPopover";
 import { UpdateTimelineCard } from "./UpdateTimelineCard";
+import { UpdateVerdictLine } from "./UpdateVerdictLine";
 
 export const UPDATE_NOTES_HOVER_MS = 250;
 const TIMELINE_WIDTH = 320;
@@ -12,12 +14,21 @@ interface SidebarUpdateOfferProps {
   currentVersion: string;
   latestVersion: string;
   className: string;
+  /** What updating now would do, once known. */
+  impact?: UpdateImpact | null;
   onUpdate: () => void;
 }
 
 // The running version sits beside the new one so the row can't be read as the
 // version you have; resting on it lists what every release in between brought.
-export function SidebarUpdateOffer({ currentVersion, latestVersion, className, onUpdate }: SidebarUpdateOfferProps) {
+// Under it, whether updating now is safe, and the button says what pressing does.
+export function SidebarUpdateOffer({
+  currentVersion,
+  latestVersion,
+  className,
+  impact,
+  onUpdate,
+}: SidebarUpdateOfferProps) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const timer = useRef<number | null>(null);
   const popoverId = useId();
@@ -64,21 +75,24 @@ export function SidebarUpdateOffer({ currentVersion, latestVersion, className, o
         onBlur={hide}
         aria-label={`${UPDATES_INSTALL_IN_APP ? "Update to" : "Download"} ${target}`}
         aria-describedby={anchor ? popoverId : undefined}
-        className={className}
+        className={`flex flex-col gap-1 ${className}`}
       >
-        {currentVersion && (
-          <>
-            <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">{currentVersion}</span>
-            <ArrowRight size={11} className="shrink-0 text-[var(--text-muted)]" />
-          </>
-        )}
-        <span className="min-w-0 truncate text-xs font-medium tabular-nums text-[var(--text-primary)]">
-          {latestVersion}
+        <span className="flex w-full items-center gap-2">
+          {currentVersion && (
+            <>
+              <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">{currentVersion}</span>
+              <ArrowRight size={11} className="shrink-0 text-[var(--text-muted)]" />
+            </>
+          )}
+          <span className="min-w-0 truncate text-xs font-medium tabular-nums text-[var(--text-primary)]">
+            {latestVersion}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--accent-green-text)]">
+            {UPDATES_INSTALL_IN_APP ? (impact ? verdictAction(updateVerdict(impact)) : "Update") : "Download"}
+            {!UPDATES_INSTALL_IN_APP && <ExternalLink size={10} />}
+          </span>
         </span>
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--accent-green-text)]">
-          {UPDATES_INSTALL_IN_APP ? "Update" : "Download"}
-          {!UPDATES_INSTALL_IN_APP && <ExternalLink size={10} />}
-        </span>
+        {impact && <UpdateVerdictLine impact={impact} />}
       </button>
       {anchor && (
         <SidebarRowPopover anchor={anchor} width={TIMELINE_WIDTH} id={popoverId}>

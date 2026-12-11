@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.mac.update
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,10 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ValueRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.line
+import cx.lpm.mobile.core.model.waitingLine
 import cx.lpm.mobile.feature.mac.R
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
 
@@ -40,7 +44,9 @@ fun MacUpdateSectionRoute(session: SessionKey = SessionKey.Live) {
         actions = MacUpdateBarActions(
             install = viewModel::install,
             cancel = viewModel::cancel,
-            busyPlaces = viewModel::busyPlaces
+            busyPlaces = viewModel::busyPlaces,
+            schedule = viewModel::schedule,
+            unschedule = viewModel::unschedule
         )
     )
 }
@@ -62,11 +68,7 @@ fun MacUpdateSection(
         modifier = modifier,
         header = stringResource(R.string.mac_update_section),
         headerStyle = ListHeaderStyle.Title,
-        footer = when {
-            !update.canUpdate -> null
-            update.keepsAgents -> stringResource(R.string.mac_update_footer_kept)
-            else -> stringResource(R.string.mac_update_footer)
-        }
+        footer = if (update.canUpdate) footer(state) else null
     ) {
         ValueRow(stringResource(R.string.mac_update_version), version)
         Status(state, actions)
@@ -82,14 +84,27 @@ fun MacUpdateSection(
     }
 }
 
+/** Whether now is a good time to update, while there is one to offer. */
+@Composable
+private fun footer(state: MacUpdateUiState): String {
+    val update = state.update
+    val keepGoing = stringResource(R.string.mac_update_footer_kept)
+    val impact = state.verdictImpact
+    if (update.offering && impact != null) return impact.line.ifEmpty { keepGoing }
+    return if (update.keepsAgents) keepGoing else stringResource(R.string.mac_update_footer)
+}
+
 @Composable
 private fun Status(state: MacUpdateUiState, actions: MacUpdateBarActions) {
     val update = state.update
     when (val phase = update.phase) {
         null -> {
             val newer = update.newer
-            if (newer != null && update.canInstall) {
-                MacUpdateButton(state.macLabel, actions.busyPlaces, actions.install) { start ->
+            val scheduled = update.scheduled
+            if (scheduled != null) {
+                ScheduledRow(scheduled, onCancel = actions.unschedule)
+            } else if (newer != null && update.canInstall) {
+                MacUpdateButton(state, actions) { start ->
                     UpdateRow(newer, enabled = state.canStartInstall, onClick = start)
                 }
             } else if (update.canUpdate) {
@@ -140,6 +155,35 @@ private fun Status(state: MacUpdateUiState, actions: MacUpdateBarActions) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** "Installs when done" over what it waits for, and Cancel to call it off. */
+@Composable
+private fun ScheduledRow(scheduled: ScheduledUpdate, onCancel: () -> Unit) {
+    ListRow {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.mac_update_scheduled),
+                    style = LpmTheme.typography.body
+                )
+                Text(
+                    text = scheduled.waitingLine,
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.secondaryLabel
+                )
+            }
+            LinkButton(
+                text = stringResource(R.string.mac_update_cancel),
+                onClick = onCancel,
+                textStyle = LpmTheme.typography.body
+            )
         }
     }
 }

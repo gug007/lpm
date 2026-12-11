@@ -8,8 +8,7 @@ import {
   ScheduleUpdate,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
-import { useAppStore } from "../store/app";
-import { useGlobalAgentStatus } from "../store/globalAgentStatus";
+import { fetchUpdateImpact } from "../store/updateImpact";
 import {
   useUpdateInstallState,
   type ScheduledUpdate as Scheduled,
@@ -18,13 +17,7 @@ import {
 } from "../store/updateInstall";
 import { toast } from "../notifications/toast";
 import { agentsKeepRunning } from "../busyPlaceState";
-import {
-  busyAgentPlaces,
-  busyTotal,
-  terminalsSurviveQuit,
-  type BusyAgentPlace,
-} from "../updateBusyAgents";
-import { UpdateBusyAgentsDialog } from "./UpdateBusyAgentsDialog";
+import { UpdateImpactDialog, type UpdateReview } from "./UpdateImpactDialog";
 
 function isUpdatePhase(value: string): value is UpdatePhase {
   return value === "checking" || value === "downloading" || value === "installing";
@@ -58,7 +51,7 @@ export interface UpdateInstall extends UpdateInstallState {
   /** Install the newest stable release over a newer Beta build. */
   rollback: () => void;
   cancel: () => void;
-  /** Install once no agent is mid-turn, as `lpm update` does. */
+  /** Install once nothing the restart would stop is running, as `lpm update` does. */
   schedule: () => void;
   cancelScheduled: () => void;
   dismissError: () => void;
@@ -67,12 +60,13 @@ export interface UpdateInstall extends UpdateInstallState {
 
 /** Installing an update in place, then progress the caller shows, which can
  *  cancel until the app starts being replaced. Agents mid-task carry on through
- *  the restart in the terminal host, which a notice says; where they can't, a
- *  warning asks first. `dialogs` renders the warning; mount it once beside the
- *  caller's other modals. */
+ *  the restart in the terminal host, which a notice says; where something would
+ *  stop — an agent in a terminal the host doesn't run, a background action — a
+ *  review asks first and offers to wait for it. `dialogs` renders the review;
+ *  mount it once beside the caller's other modals. */
 export function useUpdateInstall(): UpdateInstall {
   const state = useUpdateInstallState();
-  const [busy, setBusy] = useState<{ places: BusyAgentPlace[]; run: Run } | null>(null);
+  const [review, setReview] = useState<(UpdateReview & { run: Run }) | null>(null);
 
   useEffect(() => EventsOn("update-progress", (pct: number) => setInstall({ progress: pct })), []);
   // A paired Mac can start the install too, so its steps alone say one is
@@ -93,42 +87,50 @@ export function useUpdateInstall(): UpdateInstall {
   // `lpm update` and the idle setting install with no caller here to tell.
   useEffect(() => EventsOn("update-error", (error: string) => setInstall({ error })), []);
 
-  const request = (run: Run) => {
-    const places = busyAgentPlaces(
-      useAppStore.getState().projects,
-      useGlobalAgentStatus.getState().entries,
+  const schedule = () =>
+    void ScheduleUpdate().then(
+      (scheduled: Scheduled) => setInstall({ scheduled, error: "" }),
+      (err: unknown) => setInstall({ error: String(err) }),
     );
-    if (places.length === 0) return void install(run);
-    void terminalsSurviveQuit().then((kept) => {
-      if (!kept) return setBusy({ places, run });
-      toast.info(`Updating · ${agentsKeepRunning(busyTotal(places))}`, {
-        description: "lpm restarts once it's ready, and they carry on through it.",
-      });
-      void install(run);
-    });
+
+  const request = (run: Run, canSchedule: boolean) => {
+    fetchUpdateImpact().then(
+      (impact) => {
+        if (impact.stops.length > 0 || impact.waits.length > 0) {
+          return setReview({ impact, canSchedule, run });
+        }
+        if (impact.keeps > 0) {
+          toast.info(`Updating · ${agentsKeepRunning(impact.keeps)}`, {
+            description: "lpm restarts once it's ready, and they carry on through it.",
+          });
+        }
+        void install(run);
+      },
+      (err: unknown) => setInstall({ error: String(err) }),
+    );
   };
 
   const dialogs: ReactNode = (
-    <UpdateBusyAgentsDialog
-      places={busy?.places ?? null}
-      onCancel={() => setBusy(null)}
-      onConfirm={() => {
-        setBusy(null);
-        if (busy) void install(busy.run);
+    <UpdateImpactDialog
+      review={review}
+      onCancel={() => setReview(null)}
+      onNow={() => {
+        setReview(null);
+        if (review) void install(review.run);
+      }}
+      onWait={() => {
+        setReview(null);
+        schedule();
       }}
     />
   );
 
   return {
     ...state,
-    request: () => request(InstallUpdate),
-    rollback: () => request(RollbackUpdate),
+    request: () => request(InstallUpdate, true),
+    rollback: () => request(RollbackUpdate, false),
     cancel: () => void cancel(),
-    schedule: () =>
-      void ScheduleUpdate().then(
-        (scheduled: Scheduled) => setInstall({ scheduled, error: "" }),
-        (err: unknown) => setInstall({ error: String(err) }),
-      ),
+    schedule,
     cancelScheduled: () => void CancelScheduledUpdate().catch(() => {}),
     dismissError: () => setInstall({ error: "" }),
     dialogs,

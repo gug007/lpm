@@ -1,5 +1,10 @@
 package cx.lpm.mobile.feature.mac.data
 
+import cx.lpm.mobile.core.model.LandedUpdate
+import cx.lpm.mobile.core.model.RestartImpact
+import cx.lpm.mobile.core.model.ScheduledUpdate
+import cx.lpm.mobile.core.model.summary
+
 /** Where an install of lpm on the Mac stands, as this phone follows it. */
 sealed interface MacUpdatePhase {
     data object Checking : MacUpdatePhase
@@ -32,7 +37,8 @@ sealed interface MacUpdateLookup {
 
 /**
  * lpm on the Mac (iOS `MacUpdateStore`'s state): the release it runs, a newer one
- * when there is one, and an install of it there, whoever started it.
+ * when there is one and whether now is a good time for it, and an install of it there,
+ * running or waiting, whoever started it.
  */
 data class MacUpdateState(
     val version: String? = null,
@@ -46,6 +52,17 @@ data class MacUpdateState(
     val lookup: MacUpdateLookup? = null,
     /** The Mac's agents keep running through the restart an update ends in. */
     val keepsAgents: Boolean = false,
+    /**
+     * What that restart would do now; null from a Mac that predates it, which leaves the
+     * warning to [keepsAgents].
+     */
+    val impact: RestartImpact? = null,
+    /** The install waiting on the Mac for its work to finish. */
+    val scheduled: ScheduledUpdate? = null,
+    /** The update lpm on the Mac came back from, for a while after. */
+    val landed: LandedUpdate? = null,
+    /** Waiting on the Mac's answer to Update When Done. */
+    val scheduling: Boolean = false,
     val error: String? = null
 ) {
     val canInstall: Boolean get() = canUpdate && newer != null && phase?.inProgress != true
@@ -56,8 +73,17 @@ data class MacUpdateState(
     val showsBar: Boolean
         get() {
             if (phase != null || error != null || lookup != null) return true
-            return canUpdate && newer != null && newer != dismissed
+            if (!canUpdate) return false
+            if (scheduled != null) return true
+            return newer != null && newer != dismissed
         }
+
+    /** An update to offer now: nothing installing, and none waiting to. */
+    val offering: Boolean get() = canInstall && scheduled == null
+
+    /** What the restart did, for the release it landed on; empty when nothing ran. */
+    fun restartSummary(release: String): String =
+        landed?.takeIf { it.to == release }?.restart?.summary.orEmpty()
 
     /** A failed install's message, once nothing runs any more. */
     val failure: String? get() = error?.takeIf { phase == null }

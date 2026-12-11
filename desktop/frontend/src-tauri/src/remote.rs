@@ -5035,7 +5035,8 @@ fn handle_msg(
         "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesDeleteChat"
         | "notesMessages" | "notesAddMessage" | "notesEditMessage" | "notesDeleteMessage"
         | "notesSearch" | "notesAttachment" => crate::remote_notes::handle(app, out, t, &v),
-        "updateCheck" | "updateInstall" | "updateCancel" => {
+        "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"
+        | "updateUnschedule" => {
             crate::remote_update::handle(app, out, t, &v)
         }
         "power" | "lockScreen" | "sleepNow" | "sleepWhenIdle" => power::handle(app, out, t, &v),
@@ -6651,6 +6652,11 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     let a = app.clone();
     app.listen("peer-state-changed", move |_| {
         crate::remote_machines::notify_changed(&a);
+    });
+    let h = hub.clone();
+    app.listen(crate::updateidle::SCHEDULED_EVENT, move |e| {
+        let scheduled = serde_json::from_str::<Value>(e.payload()).unwrap_or(Value::Null);
+        broadcast(&h, json!({ "t": "updateScheduled", "scheduled": scheduled }));
     });
     let h = hub.clone();
     app.listen("job-seen", move |_| {

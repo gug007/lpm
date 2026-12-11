@@ -1,58 +1,26 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
-import { useAppStore } from "../../store/app";
-import { useGlobalAgentStatus } from "../../store/globalAgentStatus";
-import { agentsKeepRunning } from "../../busyPlaceState";
-import {
-  busyAgentPlaces,
-  busyTotal,
-  terminalsSurviveQuit,
-  type BusyAgentPlace,
-} from "../../updateBusyAgents";
-
-/** `kept`: agents carry on through the restart, so none is waited for. */
-function waitHint(places: BusyAgentPlace[], kept: boolean): string {
-  const agents = busyTotal(places);
-  if (agents === 0) return "No agent is working, so it starts now";
-  if (kept) return "Agents keep running through it, so it starts now";
-  const noun = agents === 1 ? "agent" : "agents";
-  const where = places.length === 1 ? places[0].name : `${places.length} projects`;
-  return `Waits for ${agents} ${noun} in ${where}`;
-}
+import { useUpdateImpact } from "../../hooks/useUpdateImpact";
+import { nowHint, waitHint } from "../../updateImpact";
 
 const HALF = "bg-[var(--accent-green)] text-xs font-medium text-white transition-opacity hover:opacity-90";
 
-function nowHint(places: BusyAgentPlace[], kept: boolean): string {
-  const agents = busyTotal(places);
-  if (!kept || agents === 0) return "Restarts lpm right away";
-  return `Restarts lpm; ${agentsKeepRunning(agents)}`;
-}
-
-// Update now, or once no agent is mid-turn — the choice `lpm update` makes.
+// Update now, or once nothing the restart would stop is running — the choice
+// `lpm update` makes.
 export function UpdateSplitButton({ onNow, onWait }: { onNow: () => void; onWait: () => void }) {
   const [open, setOpen] = useState(false);
-  const [kept, setKept] = useState(false);
-  useEffect(() => {
-    if (open) void terminalsSurviveQuit().then(setKept);
-  }, [open]);
+  const impact = useUpdateImpact(open);
   const close = () => setOpen(false);
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLButtonElement, HTMLDivElement>({
     open,
     onClose: close,
     width: 248,
   });
-  // Read only while the menu is open, so agents changing state don't redraw a
-  // closed button.
-  const projects = useAppStore((s) => (open ? s.projects : null));
-  const entries = useGlobalAgentStatus((s) => (open ? s.entries : null));
-  const places = projects && entries ? busyAgentPlaces(projects, entries) : null;
-  const waitText = places ? waitHint(places, kept) : "";
-
   const items = [
-    { label: "Update now", hint: nowHint(places ?? [], kept), run: onNow },
-    { label: "When agents finish", hint: waitText, run: onWait },
+    { label: "Update now", hint: impact ? nowHint(impact) : "", run: onNow },
+    { label: "When done", hint: impact ? waitHint(impact) : "", run: onWait },
   ];
 
   return (

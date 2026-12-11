@@ -446,7 +446,7 @@ fn install(
     // check saw — a newer version may have shipped since.
     let check = job.run(do_check)?;
     let info = check.info.clone();
-    let (_, url) = check.target(target)?;
+    let (version, url) = check.target(target)?;
     if target == Target::Newest {
         let _ = app.emit("update-available", info);
     }
@@ -543,6 +543,7 @@ fn install(
     // are intentionally left running, so projects and agents survive the
     // restart. Agents dying with their terminals are not the user quitting
     // them, so stop watching first or they restore as shells.
+    crate::updatenote::note_restart(app, &version);
     crate::agentexit::stop();
     crate::termkeep::end_terminals(app, true);
     crate::portforward::stop_on_exit(app);

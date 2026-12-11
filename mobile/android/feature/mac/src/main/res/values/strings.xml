@@ -23,8 +23,11 @@
     <string name="mac_update_try_again">Try Again</string>
     <string name="mac_update_cancel">Cancel</string>
     <string name="mac_update_close">Close</string>
+    <string name="mac_update_review">Review</string>
+    <string name="mac_update_after">Update After</string>
+    <string name="mac_update_scheduled_title">lpm %1$s installs when done</string>
 
-    <!-- lpm updates: the warning before an update cuts agents off -->
+    <!-- lpm updates: the warning before an update stops work, and the review of it -->
     <string name="mac_update_busy_one">An agent is still running</string>
     <string name="mac_update_busy_many">Agents are still running</string>
     <plurals name="mac_update_agents">
@@ -33,12 +36,15 @@
     </plurals>
     <string name="mac_update_busy_message">Updating restarts lpm on %1$s, which stops %2$s mid-task in %3$s.</string>
     <string name="mac_update_anyway">Update Anyway</string>
+    <string name="mac_update_when_done">Update When Done</string>
+    <string name="mac_update_now">Update Now</string>
 
     <!-- lpm updates: the connection sheet's section and the "…" menu -->
     <string name="mac_update_section">lpm</string>
     <string name="mac_update_version">Version</string>
     <string name="mac_update_status">Status</string>
     <string name="mac_update_status_up_to_date">Up to date</string>
+    <string name="mac_update_scheduled">Installs when done</string>
     <string name="mac_update_to">Update to %1$s</string>
     <string name="mac_update_updated_to">Updated to %1$s</string>
     <string name="mac_update_downloading_percent">Downloading · %1$d%%</string>

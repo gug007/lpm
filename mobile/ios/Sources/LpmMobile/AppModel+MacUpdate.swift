@@ -22,5 +22,17 @@ extension AppModel {
             guard let self, let c, c === self.client else { return }
             self.macUpdate.cancelAnswered(stopping: stopping)
         }
+        c.onUpdateScheduled = { [weak self, weak c] scheduled in
+            guard let self, let c, c === self.client else { return }
+            self.macUpdate.noteScheduled(scheduled)
+        }
+        c.onUpdateSchedule = { [weak self, weak c] scheduled, error in
+            guard let self, let c, c === self.client else { return }
+            self.macUpdate.scheduleAnswered(scheduled, error: error)
+        }
+        c.onUpdateUnschedule = { [weak self, weak c] _ in
+            guard let self, let c, c === self.client else { return }
+            self.macUpdate.unscheduleAnswered()
+        }
     }
 }

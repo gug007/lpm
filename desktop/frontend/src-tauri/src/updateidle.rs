@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-const SCHEDULED_EVENT: &str = "update-scheduled";
+pub const SCHEDULED_EVENT: &str = "update-scheduled";
 const SETTING: &str = "installUpdatesWhenIdle";
 /// How soon an asked-for install follows the end of the turn it waits on.
 const ASKED_TICK: Duration = Duration::from_secs(5);
@@ -103,7 +103,7 @@ pub fn schedule(app: &AppHandle, target: Target, version: String, places: Vec<Bu
     scheduled
 }
 
-/// The Update button's "When agents finish": what `lpm update` does while an
+/// The Update button's "When done": what `lpm update` does while an
 /// agent is mid-turn. With none busy it installs on the next look.
 #[cfg(any(target_os = "macos", windows))]
 #[tauri::command(async)]

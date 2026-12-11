@@ -94,6 +94,9 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `gearshape` | `settings` | 22 dp | Settings | |
 | `arrow.down.circle` | `arrow_circle_down` | 22 dp, 24 dp in rows | Auto Pull, "Check for lpm Updates…", "Update to …" | |
 | `arrow.down.circle.fill` | `arrow_circle_down` (fill) | 24 dp | lpm update bar ("lpm … is available") | |
+| `clock.fill` | `schedule` (fill) | 24 dp bar, 12 sp in a line | lpm update bar ("lpm … installs when done"), the offer's "Waits for … · then installs" | |
+| `checkmark.shield.fill` | `verified_user` (fill) | 12 sp | the lpm update offer's "Safe now · …" | |
+| `exclamationmark.octagon.fill` (update) | `report` (fill) | 12 sp | the lpm update offer's "… would stop · …" | |
 | `arrow.left.arrow.right` | `swap_horiz` | 22 dp | machine header "Switch to …" | |
 | `link` | `link` | 22 dp | "Pair Directly with …" | |
 | `plus.rectangle.on.folder` | `add_box` | 22 dp | Add Project… | |

@@ -978,7 +978,10 @@ final class AppModel {
         syncMachineFeeds()
         if active {
             machineFeeds.retryNow()
-            if returning { loadReplyAnswers() }
+            if returning {
+                loadReplyAnswers()
+                macUpdate.noteForeground()
+            }
         }
     }
 
@@ -3048,6 +3051,7 @@ final class AppModel {
             }
             self.reconcileNotifications(p)
             self.keepAgentTabs(of: p)
+            self.macUpdate.noteProjects()
         }
         c.onSidebar = { [weak self] order, groups, pins in
             self?.sidebarOrder = order
@@ -3306,6 +3310,7 @@ final class AppModel {
                 self.headsUp.statusChanged(self.projects[idx], before: before)
                 self.reconcileNotifications([self.projects[idx]])
                 self.keepFinishedAnswers([self.projects[idx]])
+                self.macUpdate.noteProjects()
             }
         }
     }
