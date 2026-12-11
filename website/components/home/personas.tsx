@@ -27,7 +27,7 @@ const PERSONAS = [
   },
 ];
 
-// Right under the demo, so visitors who see themselves in one of these land
+// Near the top, under the demo, so visitors who see themselves in one of these land
 // on the page written for their setup instead of finding it in the footer.
 export function Personas() {
   return (

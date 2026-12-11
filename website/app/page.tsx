@@ -11,6 +11,7 @@ import { Hero } from "@/components/home/hero";
 import { HomeFaq } from "@/components/home/home-faq";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { PairedDevices } from "@/components/home/paired-devices";
+import { ParallelHighway } from "@/components/home/parallel-highway";
 import { Personas } from "@/components/home/personas";
 import { NEEDS_YOU_CLIP } from "@/components/home/phone-clip";
 import { PhonePath } from "@/components/home/phone-path";
@@ -43,6 +44,7 @@ export default async function HomePage() {
       />
       <Hero />
       <DemoSection firstScreen clip={NEEDS_YOU_CLIP} />
+      <ParallelHighway />
       <Personas />
       <PhonePath summary={<PhoneWrapUp />}>
         <BeforeAfter />

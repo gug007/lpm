@@ -474,3 +474,136 @@ html {
     opacity: 0;
   }
 }
+
+/* Home: the highway under the demo. The crash point is --hw-crash on the
+   road. Each class rests on its last frame, which reduced motion shows. */
+@keyframes hw-lead {
+  0% {
+    left: 22%;
+    transform: none;
+  }
+  40%,
+  50% {
+    left: var(--hw-crash);
+    transform: none;
+  }
+  54%,
+  100% {
+    left: var(--hw-crash);
+    transform: translateX(8px) rotate(5deg);
+  }
+}
+@keyframes hw-second {
+  0% {
+    left: 10%;
+    transform: none;
+  }
+  50% {
+    left: calc(var(--hw-crash) - 54px);
+    transform: none;
+  }
+  54%,
+  100% {
+    left: calc(var(--hw-crash) - 54px);
+    transform: rotate(-7deg);
+  }
+}
+@keyframes hw-third {
+  0% {
+    left: -2%;
+    transform: none;
+  }
+  50% {
+    left: calc(var(--hw-crash) - 108px);
+    transform: none;
+  }
+  54%,
+  100% {
+    left: calc(var(--hw-crash) - 108px);
+    transform: rotate(6deg);
+  }
+}
+@keyframes hw-crash-badge {
+  0%,
+  50% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  58%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes hw-drive {
+  0% {
+    left: 2%;
+  }
+  66%,
+  100% {
+    left: calc(100% - 84px);
+  }
+}
+@keyframes hw-dash {
+  to {
+    background-position: -52px 0;
+  }
+}
+@keyframes hw-arrive {
+  0%,
+  64% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  72%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hw-lead {
+  left: var(--hw-crash);
+  transform: translateX(8px) rotate(5deg);
+  animation: hw-lead 4.6s ease-out infinite;
+}
+.hw-second {
+  left: calc(var(--hw-crash) - 54px);
+  transform: rotate(-7deg);
+  animation: hw-second 4.6s ease-in infinite;
+}
+.hw-third {
+  left: calc(var(--hw-crash) - 108px);
+  transform: rotate(6deg);
+  animation: hw-third 4.6s ease-in infinite;
+}
+.hw-crash-badge {
+  animation: hw-crash-badge 4.6s infinite;
+}
+.hw-drive {
+  left: calc(100% - 84px);
+  animation: hw-drive 4.6s cubic-bezier(0.45, 0, 0.3, 1) infinite backwards;
+}
+.hw-dash {
+  animation: hw-dash 0.7s linear infinite;
+}
+.hw-arrive {
+  animation: hw-arrive 4.6s infinite backwards;
+}
+[data-hw-still] :is(.hw-lead, .hw-second, .hw-third, .hw-crash-badge, .hw-drive, .hw-dash, .hw-arrive) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hw-lead,
+  .hw-second,
+  .hw-third,
+  .hw-crash-badge,
+  .hw-drive,
+  .hw-dash,
+  .hw-arrive {
+    animation: none !important;
+  }
+}
