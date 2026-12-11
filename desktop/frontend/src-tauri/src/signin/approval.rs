@@ -210,7 +210,7 @@ pub(crate) fn who(req: &Request) -> &str {
 pub(crate) fn notice_words(req: &Request) -> (String, String) {
     let place = match (req.project.is_empty(), req.machine.is_empty()) {
         (true, _) => String::new(),
-        (false, true) => format!(" in {}", req.project),
+        (false, true) => format!(" in {}", crate::config::project_display_name(&req.project)),
         (false, false) => format!(" in {} on {}", req.project, req.machine),
     };
     if req.stage == CODE {

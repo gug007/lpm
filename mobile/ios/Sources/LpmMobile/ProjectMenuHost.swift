@@ -96,7 +96,7 @@ struct ProjectMenuHost: ViewModifier {
             ) {
                 Button("Discard changes", role: .destructive) {
                     Haptics.warning()
-                    AppLock.shared.confirm("Discard every change in \(project.name)") { model.git.discardAll(project.name) }
+                    AppLock.shared.confirm("Discard every change in \(project.label)") { model.git.discardAll(project.name) }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

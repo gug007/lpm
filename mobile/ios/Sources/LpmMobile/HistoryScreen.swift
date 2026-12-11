@@ -293,6 +293,7 @@ struct HistoryScreen: View {
 }
 
 private struct HistoryRowView: View {
+    @Environment(AppModel.self) private var model
     let item: HistoryItem
     let relativeTime: String
     var showProject = true
@@ -312,7 +313,8 @@ private struct HistoryRowView: View {
                         .foregroundStyle(.orange)
                         .clipShape(Capsule())
                 }
-                let source = [item.machineName ?? "", showProject ? item.project : ""].filter { !$0.isEmpty }
+                let project = item.isFromOtherComputer ? item.project : model.projectLabel(item.project)
+                let source = [item.machineName ?? "", showProject ? project : ""].filter { !$0.isEmpty }
                 if !source.isEmpty {
                     Text(source.joined(separator: " · "))
                         .font(.system(size: 11))

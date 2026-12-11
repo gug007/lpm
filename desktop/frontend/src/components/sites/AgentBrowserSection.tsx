@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { AgentBrowserAct } from "../../../bridge/commands";
-import { peerRawName } from "../../peer/markers";
 import { copiesWord, plural } from "../../projectArchive";
 import type {
   AgentBrowserAction,
@@ -58,19 +57,21 @@ function runningLine(info: AgentBrowserInfo): {
 // Which browser the project's agents use, and what it's doing now.
 export function AgentBrowserSection({
   project,
+  name,
   family,
   info,
   onServer = false,
   onChanged,
 }: {
   project: string;
+  /** The project, as the sidebar names it. */
+  name: string;
   family: string[];
   info: AgentBrowserInfo;
   /** A paired server's project, whose browser can't be the person's own Chrome. */
   onServer?: boolean;
   onChanged: () => void;
 }) {
-  const name = peerRawName(project);
   const [busy, setBusy] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [extension, setExtension] = useState("");

@@ -3,6 +3,8 @@ import { ChevronDown } from "lucide-react";
 import type { AgentSessionUsage } from "../../types";
 import { formatDuration, formatTokenCount } from "../../agentUsageFormat";
 import { relativeTime } from "../../relativeTime";
+import { useAppStore } from "../../store/app";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { providerMeta, shortModelName } from "./statsDerive";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -14,13 +16,18 @@ const fullTimestamp = (ms: number) =>
 interface SessionRowProps {
   session: AgentSessionUsage;
   machineName?: string;
+  /** It ran on this computer, so its project is named as the sidebar names it. */
+  local: boolean;
 }
 
-export function SessionRow({ session, machineName }: SessionRowProps) {
+export function SessionRow({ session, machineName, local }: SessionRowProps) {
   const reducedMotion = usePrefersReducedMotion();
   const [open, setOpen] = useState(false);
   const meta = providerMeta(session.provider);
   const total = session.tokens.totalTokens;
+  const project = useAppStore((s) =>
+    local ? displayNameForProjectName(session.project, s.projects) : session.project,
+  );
 
   const meters: { label: string; value: number }[] = [
     { label: "Input", value: session.tokens.inputTokens },
@@ -39,7 +46,7 @@ export function SessionRow({ session, machineName }: SessionRowProps) {
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
         <span className="shrink-0 text-[var(--text-secondary)]">{meta.short}</span>
         <span className="min-w-0 flex-1 truncate font-medium">
-          {session.project}
+          {project}
           {machineName && (
             <span className="font-normal text-[var(--text-muted)]"> · {machineName}</span>
           )}

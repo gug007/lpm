@@ -66,7 +66,7 @@ fun AutomationConversationRoute(
                 ReadAloudRequest(
                     sourceId = sourceId(message),
                     title = title,
-                    subtitle = key.project,
+                    subtitle = viewModel.projectLabel,
                     markdown = message.output,
                     session = key.session
                 )

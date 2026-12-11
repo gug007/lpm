@@ -23,6 +23,8 @@ interface ProjectsPanelProps {
   emptyLabel: string;
   focused: string | null;
   onFocus: (project: string | null) => void;
+  /** The rows are this computer's projects (alone or added to others'). */
+  localNames: boolean;
 }
 
 export function ProjectsPanel({
@@ -34,6 +36,7 @@ export function ProjectsPanel({
   emptyLabel,
   focused,
   onFocus,
+  localNames,
 }: ProjectsPanelProps) {
   const reducedMotion = usePrefersReducedMotion();
   const allProjects = useAppStore((s) => s.projects);
@@ -46,8 +49,8 @@ export function ProjectsPanel({
   // to the label-aware display name, falling back to the raw key when no project
   // matches (a history folder whose project was since removed).
   const nameOf = useCallback(
-    (key: string) => displayNameForProjectName(key, allProjects),
-    [allProjects],
+    (key: string) => (localNames ? displayNameForProjectName(key, allProjects) : key),
+    [allProjects, localNames],
   );
 
   const buckets = useMemo(

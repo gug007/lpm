@@ -63,6 +63,7 @@ fun GenerateSheetRoute(session: SessionKey = SessionKey.Live) {
     key(request.id) {
         GenerateRequestSheet(
             request = request,
+            projectLabel = state.projectLabel.ifEmpty { request.project },
             macName = state.macLabel,
             waiting = state.generate.waiting,
             busy = state.generate.answering == request.id,
@@ -83,6 +84,7 @@ fun GenerateSheetRoute(session: SessionKey = SessionKey.Live) {
 @Composable
 internal fun GenerateRequestSheet(
     request: GenerateRequest,
+    projectLabel: String,
     macName: String,
     waiting: Int,
     busy: Boolean,
@@ -112,7 +114,7 @@ internal fun GenerateRequestSheet(
         val place = if (request.project.isEmpty()) {
             macName
         } else {
-            stringResource(R.string.generate_place, request.project, macName)
+            stringResource(R.string.generate_place, projectLabel, macName)
         }
         if (waiting > 0) {
             pluralStringResource(R.plurals.generate_more_waiting, waiting, place, waiting)
@@ -242,7 +244,7 @@ internal fun GenerateRequestSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProminentButton(
-                    text = request.primaryLabel,
+                    text = request.primaryLabel(projectLabel),
                     onClick = { send(request.primaryDecision) },
                     busy = busy,
                     enabled = !busy && !(needsKey && key.trimmingWhitespace().isEmpty())

@@ -59,7 +59,8 @@ internal fun HistoryRow(
     item: HistoryItem,
     actions: HistoryRowActions,
     modifier: Modifier = Modifier,
-    showProject: Boolean = true
+    showProject: Boolean = true,
+    project: String = item.project
 ) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -73,7 +74,7 @@ internal fun HistoryRow(
                 .listSeparator(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryRowText(item, showProject, Modifier.weight(1f))
+            HistoryRowText(item, project.takeIf { showProject }, Modifier.weight(1f))
             SendNowButton(
                 onClick = { actions.onSendNow(item) },
                 modifier = Modifier.padding(start = 10.dp, end = 8.dp)
@@ -84,7 +85,7 @@ internal fun HistoryRow(
 }
 
 @Composable
-private fun HistoryRowText(item: HistoryItem, showProject: Boolean, modifier: Modifier = Modifier) {
+private fun HistoryRowText(item: HistoryItem, project: String?, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
     Column(
         modifier = modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
@@ -111,7 +112,7 @@ private fun HistoryRowText(item: HistoryItem, showProject: Boolean, modifier: Mo
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
-            val source = listOfNotNull(item.machineName, item.project.takeIf { showProject })
+            val source = listOfNotNull(item.machineName, project)
                 .filter { it.isNotEmpty() }
             if (source.isNotEmpty()) {
                 Text(

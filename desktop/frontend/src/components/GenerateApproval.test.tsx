@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GenerateRequest } from "../generate";
+import { useAppStore } from "../store/app";
+import type { ProjectInfo } from "../types";
 
 const mocks = vi.hoisted(() => ({
   requests: [] as GenerateRequest[],
@@ -49,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  useAppStore.setState({ projects: [] });
 });
 
 function button(label: string): HTMLButtonElement | undefined {
@@ -80,6 +83,19 @@ describe("GenerateApproval", () => {
     expect(text).toContain("Today: 2 images, 7¢ of your $2 limit");
     await act(async () => button("Allow in lpm-web")?.click());
     expect(mocks.answer).toHaveBeenCalledWith("g1", "project", "A giraffe flying a one-seat plane", undefined);
+  });
+
+  it("names a copy of a project by its own label", async () => {
+    useAppStore.setState({
+      projects: [
+        { name: "lpm-web", label: "Web" },
+        { name: "lpm-web-ZsAPOC", label: "web-issue", parentName: "lpm-web" },
+      ] as ProjectInfo[],
+    });
+    await show(request({ project: "lpm-web-ZsAPOC" }));
+    expect(document.body.textContent).toContain("web-issue");
+    expect(document.body.textContent).not.toContain("ZsAPOC");
+    expect(button("Allow in web-issue")).toBeDefined();
   });
 
   it("sends the prompt as edited", async () => {

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Loader2, LogIn, TriangleAlert } from "lucide-react";
 import type { SignInDecision, SignInRequest } from "../signin";
 import { isMac } from "../platform";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { hasPrimaryMod } from "../keyEvents";
 import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
@@ -41,6 +43,10 @@ export function SignInRequestCard({
   // A paired computer's agent: the site opens there, so nobody signs in
   // themselves from here, only on that Mac (a server has no screen at all).
   const remote = !!request.machine;
+  // Another computer's project isn't in this list, so it keeps its id.
+  const project = useAppStore((s) =>
+    request.project && !remote ? displayNameForProjectName(request.project, s.projects) : request.project,
+  );
   const canSelf = !remote;
   const where = `${mine ? "your Chrome" : "the agent browser"}${remote ? ` on ${request.machine}` : ""}`;
   const track = signInSteps(request);
@@ -99,7 +105,7 @@ export function SignInRequestCard({
           </h2>
           <p className="truncate text-[11px] text-[var(--text-muted)]">
             {[
-              request.project,
+              project,
               remote ? request.machine : mine ? "your Chrome" : "agent browser",
               waiting > 0 ? `${waiting} more waiting` : "",
             ]
@@ -130,7 +136,7 @@ export function SignInRequestCard({
       {fillable && login && (
         <SignInSavedLogin
           login={login}
-          project={request.project}
+          project={project}
           always={always}
           onAlways={setAlways}
           disabled={busy}

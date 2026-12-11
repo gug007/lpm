@@ -74,7 +74,7 @@ import { CopyClaudeSessionForFork } from "../../bridge/commands";
 import { loadLevelMap, levelOf as levelOfMap, type LevelMap } from "../actionLevels";
 import { type StructuralOp, structuralSubject } from "../actionsGesture";
 import { resolveRunnableAction } from "../actionTree";
-import { findParentProject, projectDisplayName } from "./ProjectNameDisplay";
+import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import {
   type ActionInfo,
   type ActionsLayout,
@@ -114,6 +114,11 @@ interface ProjectDetailProps {
   onToggleService: (name: string, serviceName: string) => Promise<void>;
   onStop: (name: string) => Promise<void>;
   onRefresh: (newName?: string) => void;
+}
+
+// A project as a notice names it, read when the notice goes up.
+function shownName(name: string): string {
+  return displayNameForProjectName(name, useAppStore.getState().projects);
 }
 
 export function ProjectDetail({
@@ -302,7 +307,9 @@ export function ProjectDetail({
             }),
           )
           .catch((err) =>
-            toast.error(`Couldn't continue the session in ${project.name}: ${String(err)}`),
+            toast.error(
+              `Couldn't continue the session in ${shownName(project.name)}: ${String(err)}`,
+            ),
           );
       } else {
         const action = resolveRunnableAction(actions, task.actionName);
@@ -315,7 +322,7 @@ export function ProjectDetail({
           });
         else {
           toast.error(
-            `Couldn't run "${task.actionName}" in ${project.name} — no matching action.`,
+            `Couldn't run "${task.actionName}" in ${shownName(project.name)} — no matching action.`,
           );
           report?.({ error: `no action "${task.actionName}" in ${project.name}` });
         }
@@ -353,7 +360,7 @@ export function ProjectDetail({
           });
         else
           toast.error(
-            `Couldn't run "${action}" in ${project.name} — no matching action.`,
+            `Couldn't run "${action}" in ${shownName(project.name)} — no matching action.`,
           );
       } else if (tab?.agent) {
         const { todoId } = tab.agent;
@@ -851,6 +858,7 @@ export function ProjectDetail({
     return (
       <ConfigErrorView
         projectName={project.name}
+        displayName={displayName}
         error={project.configError}
         showProjectName={showProjectName}
         sidebarCollapsed={sidebarCollapsed}

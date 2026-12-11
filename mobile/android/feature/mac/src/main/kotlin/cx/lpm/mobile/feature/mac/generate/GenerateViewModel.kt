@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.SessionKey
@@ -24,7 +25,9 @@ import kotlinx.coroutines.flow.stateIn
 data class GenerateUiState(
     val generate: GenerateState = GenerateState(),
     /** How a sentence names the Mac ("Studio Mac", "your Mac"). */
-    val macLabel: String = ""
+    val macLabel: String = "",
+    /** The shown request's project as the projects list names it. */
+    val projectLabel: String = ""
 )
 
 /** One session's waiting `lpm generate` requests, for the sheet over the app. */
@@ -39,8 +42,18 @@ class GenerateViewModel @AssistedInject constructor(
     val uiState: StateFlow<GenerateUiState> = sessions.session(session)
         .flatMapLatest { s ->
             s?.let {
-                combine(it.store<GenerateStore>().state, it.link.views) { generate, view ->
-                    GenerateUiState(generate = generate, macLabel = view.macLabel)
+                combine(
+                    it.store<GenerateStore>().state,
+                    it.link.views,
+                    it.store<ProjectsStore>().state
+                ) { generate, view, projects ->
+                    GenerateUiState(
+                        generate = generate,
+                        macLabel = view.macLabel,
+                        projectLabel = generate.shown?.project?.let(
+                            projects::projectLabel
+                        ).orEmpty()
+                    )
                 }
             } ?: flowOf(GenerateUiState())
         }

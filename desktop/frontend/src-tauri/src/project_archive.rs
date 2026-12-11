@@ -180,7 +180,7 @@ fn archived_entry(name: &str, at: u64) -> Value {
     let family = family(name);
     json!({
         "name": name,
-        "label": info.get("label"),
+        "label": config::project_display_name(name),
         "root": info.get("root"),
         "isRemote": info.get("isRemote"),
         "parentName": info.get("parentName"),

@@ -3,6 +3,7 @@ import type { AgentSessionUsage } from "../../types";
 import { CAPS_LABEL } from "../settings/sectionStyles";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { SessionRow } from "./SessionRow";
+import { LOCAL_MACHINE } from "./statsMachines";
 
 const COLLAPSED_COUNT = 5;
 
@@ -13,6 +14,8 @@ interface RecentSessionsPanelProps {
   emptyLabel: string;
   // Display names by machine id, for sessions listed from several computers.
   machineNames?: Record<string, string>;
+  /** Sessions with no computer named ran on this one. */
+  localNames: boolean;
 }
 
 export function RecentSessionsPanel({
@@ -20,6 +23,7 @@ export function RecentSessionsPanel({
   total,
   emptyLabel,
   machineNames,
+  localNames,
 }: RecentSessionsPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? sessions : sessions.slice(0, COLLAPSED_COUNT);
@@ -69,6 +73,7 @@ export function RecentSessionsPanel({
                 key={`${session.provider}-${session.project}-${session.startedAt}-${session.lastAt}-${index}`}
                 session={session}
                 machineName={session.machine ? machineNames?.[session.machine] : undefined}
+                local={session.machine ? session.machine === LOCAL_MACHINE : localNames}
               />
             ))}
           </div>

@@ -2,15 +2,18 @@ import { formatBytes } from "../syncApi";
 import { askerLabel, type AgentCopyRequest } from "../peer/agentFilesWords";
 import { countOf } from "./ignored/syncWords";
 import { AgentRequestRows } from "./AgentRequestRows";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 
 // What a copy an agent asked for would move, for the approval dialog
 // (AgentFilesApproval).
 export function AgentCopyDetails({ request }: { request: AgentCopyRequest }) {
   const way = request.pulling ? "from" : "to";
+  const project = useAppStore((s) => displayNameForProjectName(request.project, s.projects));
   return (
     <>
       <h2 className="text-base font-semibold text-[var(--text-primary)]">
-        Let {askerLabel(request)} copy {countOf(request.files, "file")} {way} {request.machine}?
+        Let {askerLabel({ ...request, project })} copy {countOf(request.files, "file")} {way} {request.machine}?
       </h2>
       <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
         {formatBytes(request.bytes)}

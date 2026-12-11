@@ -4,6 +4,7 @@ import { MACHINE } from "../../machineWords";
 import { toast } from "../../notifications/toast";
 import { useAppStore } from "../../store/app";
 import { Modal } from "../ui/Modal";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { IgnoredSyncDone } from "./IgnoredSyncDone";
 import { IgnoredSyncEnds } from "./IgnoredSyncEnds";
 import { IgnoredSyncFooter } from "./IgnoredSyncFooter";
@@ -38,6 +39,7 @@ export function IgnoredSyncDialog({ request, onClose }: IgnoredSyncDialogProps) 
   const [error, setError] = useState("");
   const [undoing, setUndoing] = useState(false);
   const localRoot = useAppStore((s) => s.projects.find((p) => p.name === project)?.root ?? "");
+  const shown = useAppStore((s) => displayNameForProjectName(project, s.projects));
 
   const machines = useSyncMachines(pairs);
   const listings = useIgnoredListings(project, pairs);
@@ -88,7 +90,7 @@ export function IgnoredSyncDialog({ request, onClose }: IgnoredSyncDialogProps) 
   const problem =
     error ||
     (otherNames.length
-      ? `${project} on ${listNames(otherNames)} is a different repository, so nothing syncs with ${otherNames.length > 1 ? "them" : "it"}.`
+      ? `${shown} on ${listNames(otherNames)} is a different repository, so nothing syncs with ${otherNames.length > 1 ? "them" : "it"}.`
       : "") ||
     listingError;
 
@@ -152,7 +154,7 @@ export function IgnoredSyncDialog({ request, onClose }: IgnoredSyncDialogProps) 
         <div className="min-w-0 flex-1">
           <h3 className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">Sync ignored files</h3>
           <p className="mt-1 text-[12px] leading-snug text-[var(--text-muted)]">
-            <span className="font-mono text-[var(--text-secondary)]">{project}</span> · ticked folders and files stay
+            <span className="font-medium text-[var(--text-secondary)]">{shown}</span> · ticked folders and files stay
             the same on {pairs.length > 1 ? "every computer ticked" : "both computers"}
           </p>
         </div>

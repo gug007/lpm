@@ -120,7 +120,7 @@ struct GitCommitSheet: View {
                 } else if findings.isEmpty {
                     CommitButtons(busy: busy, enabled: canCommit) {
                         let (message, files) = (trimmedMessage, selectedPaths)
-                        AppLock.shared.confirm("Commit and push \(project)") {
+                        AppLock.shared.confirm("Commit and push \(model.projectLabel(project))") {
                             model.gitExtras.commit(project, message: message, files: files, push: true)
                         }
                     } commitOnly: {

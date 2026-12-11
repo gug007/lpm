@@ -1,4 +1,5 @@
 import { TakeOpenLink } from "../bridge/commands";
+import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { copyText } from "./components/files/fileActions";
 import { EventsOn } from "../bridge/runtime";
 import { toast } from "./notifications/toast";
@@ -83,7 +84,7 @@ export function openLink(link: OpenLink): void {
     toast.error(`No project named “${link.project}” in lpm.`);
     return;
   }
-  const label = project.label || project.name;
+  const label = displayNameForProjectName(project.name, app.projects);
   if (link.kind === "new") {
     app.selectProject(project.name);
     seedLaunchpad(project.name, link.agent ?? "", link.prompt ?? "");

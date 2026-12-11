@@ -58,6 +58,12 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertFalse(AgentReply(project: "web", row: row(.done, seenAt: 9_000), text: nil).unread)
     }
 
+    func testNamesItsProjectByItsLabel() {
+        let copy = AgentReply(project: "web-ZsAPOC", row: row(.done), text: nil, projectLabel: "web-issue")
+        XCTAssertEqual(copy.projectTitle, "web-issue")
+        XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).projectTitle, "web")
+    }
+
     func testOpensItsReplyByTerminal() {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).route,
                        .reply(project: "web", terminal: "t1"))

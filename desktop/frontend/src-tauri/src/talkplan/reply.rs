@@ -225,9 +225,9 @@ fn read_step(s: &Value, projects: &[TalkProject]) -> Result<TalkStep, String> {
         .find(|p| p.name == name)
         .expect("matched above");
     let shown = if project.label.is_empty() {
-        &project.name
+        crate::config::project_display_name(&project.name)
     } else {
-        &project.label
+        project.label.clone()
     };
     if verb == TalkVerb::Action {
         let said = text_of(s, "action");

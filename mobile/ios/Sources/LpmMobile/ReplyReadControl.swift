@@ -16,7 +16,7 @@ struct ReplyReadControl: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Mark as Read")
                             .font(.headline)
-                        Text("Also clears it in \(reply.project) and on your \(model.link.noun)")
+                        Text("Also clears it in \(reply.projectTitle) and on your \(model.link.noun)")
                             .font(.footnote)
                     }
                     Spacer(minLength: 0)
@@ -34,7 +34,7 @@ struct ReplyReadControl: View {
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Read")
-                    Text("Gray in \(reply.project) and on your \(model.link.noun)")
+                    Text("Gray in \(reply.projectTitle) and on your \(model.link.noun)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

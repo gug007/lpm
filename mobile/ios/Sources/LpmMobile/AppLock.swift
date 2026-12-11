@@ -156,7 +156,7 @@ extension AppModel {
     /// Stops every service in `project`, once the owner confirms when risky
     /// actions ask first (Android `ConfirmRisky.stopProject`).
     func confirmStop(_ project: Project) {
-        AppLock.shared.confirm("Stop every service in \(project.name)") { self.stopProject(project) }
+        AppLock.shared.confirm("Stop every service in \(project.label)") { self.stopProject(project) }
     }
 }
 

@@ -9,6 +9,10 @@ struct AgentReply: Identifiable, Equatable {
     let row: ProjectAgentRow
     /// The answer the turn ended on, as Markdown; nil while the phone has none.
     let text: String?
+    /// The project as the projects list names it: a copy by its own label.
+    var projectLabel = ""
+
+    var projectTitle: String { projectLabel.isEmpty ? project : projectLabel }
 
     /// One line of it for the strip and the list: its closing paragraph, which most
     /// often is what the agent asks next, as the Mac's notification says it.
@@ -133,7 +137,7 @@ extension AppModel {
     private func replies(_ project: Project, now: Int, titles: [String: String]) -> [AgentReply] {
         listedAgentRows(project, now: now, tabTitles: titles)
             .filter { $0.terminalId != nil && $0.state.isFinished }
-            .map { AgentReply(project: project.name, row: $0, text: replyText($0)) }
+            .map { AgentReply(project: project.name, row: $0, text: replyText($0), projectLabel: project.label) }
     }
 
     /// The kept answer a row's turn ended on: one from before the turn began is an

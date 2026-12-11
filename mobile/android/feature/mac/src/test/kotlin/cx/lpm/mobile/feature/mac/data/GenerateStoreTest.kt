@@ -40,7 +40,7 @@ class GenerateStoreTest {
         t.settle()
         val shown = t.generate.state.value.shown!!
         assertEquals("Claude wants to make an image", shown.title)
-        assertEquals("Allow in web", shown.primaryLabel)
+        assertEquals("Allow in Web shop", shown.primaryLabel("Web shop"))
         assertEquals("Nano Banana 2.1 · Google · 16:9 · about 3¢", shown.facts)
 
         t.generate.answer(shown, "project", "A red fox", "")
@@ -76,7 +76,7 @@ class GenerateStoreTest {
         t.settle()
         val first = t.generate.state.value.shown!!
         assertEquals("Add a Google Gemini key to make this image", first.title)
-        assertEquals("Save and continue", first.primaryLabel)
+        assertEquals("Save and continue", first.primaryLabel("web"))
         assertEquals("once", first.primaryDecision)
         assertEquals(1, t.generate.state.value.waiting)
 

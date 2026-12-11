@@ -16,7 +16,6 @@ import { Modal } from "../ui/Modal";
 import { SignInSegmented } from "../SignInSegmented";
 import { SignInProjectPicker } from "../SignInProjectPicker";
 import { PasswordField } from "./PasswordField";
-import { peerRawName } from "../../peer/markers";
 
 const FIELD = `${FIELD_CLASS} px-2.5 py-1.5`;
 const LABEL =
@@ -27,6 +26,7 @@ const LABEL =
 // segments, so the whole dialog fits without scrolling.
 export function LoginDialog({
   project,
+  nameOf,
   editing,
   site: startSite,
   projects,
@@ -36,6 +36,8 @@ export function LoginDialog({
   onClose,
 }: {
   project: string;
+  /** A project as the sidebar names it. */
+  nameOf: (project: string) => string;
   editing: SiteRow | null;
   site: string;
   projects: string[];
@@ -85,7 +87,7 @@ export function LoginDialog({
     else setBusy(false);
   };
 
-  const shares = shareChoices(peerRawName(project));
+  const shares = shareChoices(nameOf(project));
   const rules: SignInChoice<SignInRule>[] = [
     ...ruleChoices(touchId),
     ...(shareable ? [SELF_CHOICE] : []),
@@ -200,6 +202,7 @@ export function LoginDialog({
                 share === "pick" && (
                   <SignInProjectPicker
                     projects={projects}
+                    nameOf={nameOf}
                     picked={picked}
                     onChange={setPicked}
                     disabled={busy}

@@ -1,11 +1,14 @@
 // The other projects whose agents may use a saved login too.
 export function SignInProjectPicker({
   projects,
+  nameOf,
   picked,
   onChange,
   disabled,
 }: {
   projects: string[];
+  /** A project as the sidebar names it. */
+  nameOf: (project: string) => string;
   picked: string[];
   onChange: (picked: string[]) => void;
   disabled: boolean;
@@ -32,7 +35,7 @@ export function SignInProjectPicker({
                 : "border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
-            {project}
+            {nameOf(project)}
           </button>
         );
       })}

@@ -19,7 +19,6 @@ import { Modal } from "../ui/Modal";
 import { SignInSegmented } from "../SignInSegmented";
 import { ChromeImportPick } from "./ChromeImportPick";
 import { ChromeImportStart } from "./ChromeImportStart";
-import { peerRawName } from "../../peer/markers";
 
 // Import from Chrome: the file Chrome's Password Manager exports, the logins
 // the project needs ticked in it (the ones it likely needs already are), then
@@ -27,14 +26,16 @@ import { peerRawName } from "../../peer/markers";
 // Chrome's passwords on its own, and this page never sees one.
 export function ChromeImportDialog({
   project,
+  name,
   touchId,
   onClose,
 }: {
   project: string;
+  /** The project, as the sidebar names it. */
+  name: string;
   touchId: boolean;
   onClose: () => void;
 }) {
-  const name = peerRawName(project);
   const [file, setFile] = useState<ChromeImportFile | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [rule, setRule] = useState<ImportRule>("ask");

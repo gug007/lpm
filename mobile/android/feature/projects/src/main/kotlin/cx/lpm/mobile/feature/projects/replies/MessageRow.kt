@@ -102,7 +102,7 @@ internal fun MessageRow(
                     Text(
                         text = stringResource(
                             R.string.replies_meta,
-                            reply.project,
+                            reply.projectTitle,
                             reply.row.provider
                         ),
                         style = type.footnote,

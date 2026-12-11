@@ -125,7 +125,12 @@ fn progress(w: &mut impl Write, what: &str) {
 /// the phone, so a sign-in with no card is never unseen.
 fn tell_signed_in(app: &AppHandle, req: &Request) {
     let title = format!("Signed {} in to {}", approval::who(req), req.site);
-    let body = format!("No prompt · {}'s login is set to Always", req.project);
+    let project = if req.machine.is_empty() {
+        crate::config::project_display_name(&req.project)
+    } else {
+        req.project.clone()
+    };
+    let body = format!("No prompt · {project}'s login is set to Always");
     if !crate::statusnotify::window_attended(app) {
         crate::statusnotify::notify(app, &title, &body);
     }

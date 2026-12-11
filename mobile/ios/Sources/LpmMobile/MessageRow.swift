@@ -23,7 +23,7 @@ struct MessageRow: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Text("\(reply.project) · \(reply.row.provider)")
+                Text("\(reply.projectTitle) · \(reply.row.provider)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

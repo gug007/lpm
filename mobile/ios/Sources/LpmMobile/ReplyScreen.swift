@@ -59,13 +59,13 @@ struct ReplyScreen: View {
                     .font(.title2.bold())
                     .padding(.top, 10)
                 TimelineView(.everyMinute) { context in
-                    Text("\(reply.project) · \(reply.row.provider) · \(reply.ago(now: context.date))")
+                    Text("\(reply.projectTitle) · \(reply.row.provider) · \(reply.ago(now: context.date))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.top, 4)
                 if let text = reply.text {
-                    ReplyAnswer(id: "reply:" + reply.id, title: reply.row.title, subtitle: reply.project, text: text)
+                    ReplyAnswer(id: "reply:" + reply.id, title: reply.row.title, subtitle: reply.projectTitle, text: text)
                         .padding(.top, 14)
                     ReplyMedia(project: reply.project, terminal: reply.terminal, text: text)
                 } else {
@@ -103,7 +103,7 @@ struct ReplyScreen: View {
         NavigationLink(value: NotificationRoute.terminal(project: reply.project, id: reply.terminal)) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Open Tab in \(reply.project)")
+                    Text("Open Tab in \(reply.projectTitle)")
                         .font(.body.weight(.semibold))
                     if unread {
                         Text("Opening the tab marks it read too")

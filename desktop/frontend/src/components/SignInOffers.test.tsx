@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SignInOffer } from "../signin";
+import { useAppStore } from "../store/app";
+import type { ProjectInfo } from "../types";
 
 const mocks = vi.hoisted(() => ({
   offers: [] as SignInOffer[],
@@ -53,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  useAppStore.setState({ projects: [] });
 });
 
 function button(label: string): HTMLButtonElement | undefined {
@@ -187,6 +190,26 @@ describe("SignInOffers", () => {
     await type(document.querySelector<HTMLInputElement>('input[aria-label="Username"]')!, "ops@acme.dev");
     await click(button("Save login"));
     expect(mocks.save).toHaveBeenCalledWith("o1", expect.objectContaining({ username: "ops@acme.dev" }));
+  });
+
+  it("names a labelled duplicate and the projects it can share with as the sidebar does", async () => {
+    useAppStore.setState({
+      projects: [
+        { name: "lpm", label: "LPM" },
+        { name: "lpm-ZsAPOC", label: "lpm-issue", parentName: "lpm" },
+        { name: "docs", label: "Docs" },
+      ] as ProjectInfo[],
+    });
+    await show(offer({ project: "lpm-ZsAPOC", projects: ["docs", "lpm"] }));
+    expect(document.body.textContent).toContain("lpm-issue · you signed in to auth.acme.dev");
+    expect(document.body.textContent).toContain("Which projectsOnly lpm-issue");
+    await change("Which projects");
+    await click(segment("lpm-issue + picked"));
+    await click(segment("Docs"));
+    expect(document.body.textContent).toContain("Which projectslpm-issue, Docs");
+    expect(document.body.textContent).not.toContain("ZsAPOC");
+    await click(button("Save login"));
+    expect(mocks.save).toHaveBeenCalledWith("o1", expect.objectContaining({ share: "pick", projects: ["docs"] }));
   });
 
   it("says not now", async () => {

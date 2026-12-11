@@ -31,7 +31,9 @@ import {
   type HistoryMessage,
   type HistoryScope,
 } from "../store/messageHistory";
-import { peerRawName, peerSlugOf } from "../peer/markers";
+import { peerSlugOf } from "../peer/markers";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { relativeTime } from "../relativeTime";
 import { isImagePath, splitByImageTokens } from "./composerEditor";
 import { FolderIcon, HistoryIcon, PlusIcon, SearchIcon, SendIcon, SquarePenIcon, StarIcon, TrashIcon, XIcon } from "./icons";
@@ -600,6 +602,9 @@ const HistoryRow = memo(function HistoryRow({
   onOpenFolderMenu: (message: HistoryMessage, anchor: DOMRect) => void;
   onSaveAsCommand: (text: string) => void;
 }) {
+  const project = useAppStore((s) =>
+    source === "full" ? displayNameForProjectName(message.projectName, s.projects) : "",
+  );
   return (
     <div className="group relative flex items-start gap-2 rounded-lg pl-2.5 pr-2 transition-colors hover:bg-[var(--bg-hover)]">
       <button
@@ -622,7 +627,7 @@ const HistoryRow = memo(function HistoryRow({
           />
         </span>
         <span className="truncate text-[10px] text-[var(--text-muted)]">
-          {[message.machineName, source === "full" && peerRawName(message.projectName), message.terminalLabel]
+          {[message.machineName, project, message.terminalLabel]
             .filter(Boolean)
             .join(" · ")}
         </span>

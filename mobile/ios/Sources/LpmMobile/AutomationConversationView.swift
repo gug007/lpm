@@ -43,7 +43,7 @@ struct AutomationConversationView: View {
                     AutomationMessage(entry: entry, isRoot: entry.at == rootAt,
                                       sourceID: "\(key):\(entry.at)",
                                       title: job?.displayName ?? "Automation",
-                                      subtitle: project,
+                                      subtitle: model.projectLabel(project),
                                       project: project,
                                       jobId: jobId)
                 }

@@ -139,7 +139,12 @@ private fun HistoryList(state: HistoryUiState, actions: HistoryRowActions, onRea
     val reachEnd by rememberUpdatedState(onReachEnd)
     LazyColumn(Modifier.fillMaxSize()) {
         items(state.items, key = { it.id }) { item ->
-            HistoryRow(item, actions, showProject = state.allProjects)
+            HistoryRow(
+                item,
+                actions,
+                showProject = state.allProjects,
+                project = state.projectOf(item)
+            )
         }
         // Paged by the raw page count, not the filtered rows, so a page with no
         // matching rows still asks for the next.

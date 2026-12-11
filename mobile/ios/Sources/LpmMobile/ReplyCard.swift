@@ -23,7 +23,7 @@ struct ReplyCard: View {
                 }
             }
             Group {
-                Text("\(reply.project) · \(reply.row.provider)")
+                Text("\(reply.projectTitle) · \(reply.row.provider)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

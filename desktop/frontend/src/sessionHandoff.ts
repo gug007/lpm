@@ -3,6 +3,7 @@ import { isClaudeTab } from "./claudeTab";
 import { MACHINE } from "./machineWords";
 import type { TerminalInstance } from "./paneTree";
 import { parsePeerMarker, stripMarker } from "./peer/markers";
+import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import type { PeerClient } from "./peer/usePeerState";
 import type { ProjectInfo } from "./types";
 
@@ -21,7 +22,7 @@ export function handoffSessionId(tab: TerminalInstance): string | null {
   return isClaudeTab(tab) && tab.resumeCmd ? (agentSessionOf(tab)?.sessionId ?? null) : null;
 }
 
-type Listed = Pick<ProjectInfo, "name" | "root" | "isRemote">;
+type Listed = Pick<ProjectInfo, "name" | "root" | "isRemote" | "label" | "parentName">;
 
 // The same project on a paired computer goes by the same name there.
 function twinOn(slug: string, name: string, projects: Listed[]): Listed | undefined {
@@ -46,7 +47,7 @@ export function handoffTargets(
       if (!peer.connected) return { ...row, reason: "Offline" };
       if (!peer.supportsHandoff) return { ...row, reason: "Needs a newer lpm" };
       const twin = twinOn(peer.slug, project.name, projects);
-      if (!twin) return { ...row, reason: `${project.name} isn't there` };
+      if (!twin) return { ...row, reason: `${displayNameForProjectName(project.name, projects)} isn't there` };
       return { ...row, project: twin.name, root: stripMarker(twin.root) };
     });
 }

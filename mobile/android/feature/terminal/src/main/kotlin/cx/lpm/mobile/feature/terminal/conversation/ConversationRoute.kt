@@ -149,10 +149,11 @@ internal fun ConversationRoute(
     }
     BackHandler(enabled = opened != null) { openAgent(null) }
     val agent = providerMeta(provider).short
-    val reading = remember(slots, target, agent) {
+    val place = state.projectLabel.ifEmpty { target.project }
+    val reading = remember(slots, target, agent, place) {
         slots.messageReading?.let { read ->
             @Composable { row: String, markdown: String ->
-                read("${target.terminal}:$row", agent, target.project, markdown, target.session)
+                read("${target.terminal}:$row", agent, place, markdown, target.session)
             }
         }
     }

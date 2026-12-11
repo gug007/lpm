@@ -44,10 +44,19 @@ data class HistoryUiState(
     /** The composer's project, as the "<project>" | "All projects" switch names it; "" for none. */
     val projectTitle: String = "",
     /** Prompts from every project rather than the composer's. */
-    val allProjects: Boolean = true
+    val allProjects: Boolean = true,
+    /** This Mac's projects as the projects list names them, by id: a copy by its own label. */
+    val projectLabels: Map<String, String> = emptyMap()
 ) {
     /** "Empty" only once the server has no more pages — a page can hold no matching rows. */
     val showsEmpty: Boolean get() = items.isEmpty() && !stillPaging
+
+    /** [item]'s project as the projects list names it; another computer's keeps its id. */
+    fun projectOf(item: HistoryItem): String = if (item.isFromOtherComputer) {
+        item.project
+    } else {
+        projectLabels[item.project]?.ifEmpty { null } ?: item.project
+    }
 }
 
 /**
@@ -72,18 +81,18 @@ class HistoryViewModel @AssistedInject constructor(
     private val allProjects = MutableStateFlow(project.isEmpty())
     private var searchReload: Job? = null
 
-    private val projectTitle = sessions[session]?.store<ProjectsStore>()?.state
-        ?.map { it.project(project)?.label.orEmpty().ifEmpty { project } }
+    private val projectLabels = sessions[session]?.store<ProjectsStore>()?.state
+        ?.map { s -> s.projects.associate { it.name to it.label } }
         ?.distinctUntilChanged()
-        ?: flowOf(project)
+        ?: flowOf(emptyMap())
 
     val uiState: StateFlow<HistoryUiState> = combine(
         store?.state ?: flowOf(HistoryState()),
         filter,
         search,
         allProjects,
-        projectTitle
-    ) { s, f, q, all, title ->
+        projectLabels
+    ) { s, f, q, all, labels ->
         HistoryUiState(
             // Drafts have no server-side flag: they're filtered from the unscoped query.
             items = if (f == HistoryFilter.Drafts) s.items.filter { it.isDraft } else s.items,
@@ -92,8 +101,9 @@ class HistoryViewModel @AssistedInject constructor(
             search = q,
             loading = s.loading,
             stillPaging = s.loading || s.loadingMore || s.hasMore,
-            projectTitle = title,
-            allProjects = all
+            projectTitle = labels[project]?.ifEmpty { null } ?: project,
+            allProjects = all,
+            projectLabels = labels
         )
     }.stateIn(
         viewModelScope,

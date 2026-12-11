@@ -27,7 +27,7 @@ struct GenerateRequestSheet: View {
             let agent = request.agent.isEmpty ? "the agent" : request.agent
             return "\(request.who) is waiting. The key stays on \(macName), and \(agent) only gets the file back."
         }
-        let place = request.project.isEmpty ? macName : "\(request.project) on \(macName)"
+        let place = request.project.isEmpty ? macName : "\(model.projectLabel(request.project)) on \(macName)"
         return store.waiting > 0 ? "\(place) · \(store.waiting) more waiting" : place
     }
 
@@ -110,7 +110,7 @@ struct GenerateRequestSheet: View {
             Button {
                 send(request.primaryDecision)
             } label: {
-                Text(request.primaryLabel).frame(maxWidth: .infinity, minHeight: 34)
+                Text(request.primaryLabel(place: model.projectLabel(request.project))).frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.borderedProminent)
             .disabled(busy || (request.needsKey != nil && key.trimmingCharacters(in: .whitespaces).isEmpty))

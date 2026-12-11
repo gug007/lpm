@@ -1364,7 +1364,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         {listedAgents.length > 0 && (
           <SidebarAgentRows
             projectName={project.name}
-            label={peerRow ? displayName : undefined}
+            label={displayName}
             agents={listedAgents}
             indented={indented}
             // Only the project being looked at has a tab on screen; the rest
@@ -1942,7 +1942,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             peerViaSsh={contextSlug !== null && peerState.peers.some((p) => p.slug === contextSlug && !!p.sshHost)}
             sshRemote={contextProject?.isRemote ?? false}
             projectName={contextMenu.name}
-            projectLabel={contextProject?.label || contextMenu.name}
+            projectLabel={displayNameForProjectName(contextMenu.name, projects)}
             agents={agentsByProject.get(contextMenu.name) ?? []}
             running={contextProject?.running ?? false}
             services={contextProject?.services ?? []}
@@ -1958,7 +1958,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onArchive={
               removingNames.has(contextMenu.name) || duplicatingNames.includes(contextMenu.name)
                 ? undefined
-                : () => askArchiveProject({ name: contextMenu.name, label: contextProject?.label || contextMenu.name })
+                : () =>
+                    askArchiveProject({
+                      name: contextMenu.name,
+                      label: displayNameForProjectName(contextMenu.name, projects),
+                    })
             }
             onRename={() => setRenamingName(contextMenu.name)}
             onEditAbout={() => openAboutEditor(contextMenu.name)}

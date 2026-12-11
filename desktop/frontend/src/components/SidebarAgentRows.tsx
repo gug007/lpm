@@ -20,8 +20,8 @@ const SidebarAgentSettings = lazy(() =>
 
 export interface SidebarAgentRowsProps {
   projectName: string;
-  /** The project as the user reads it, where that is not the name the rest of
-   *  the app routes by — a paired host's projects carry a peer marker. */
+  /** The project as the sidebar names it, where that is not the name the rest
+   *  of the app routes by: a copy's label, or a paired host's project. */
   label?: string;
   agents: SidebarAgentRow[];
   /** Set when the project row above sits inside an expanded folder, so its

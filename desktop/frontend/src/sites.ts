@@ -1,5 +1,6 @@
 // A project's Browser & sign-ins page: the sites its agents can sign in to,
 // what lpm last saw of each, and what happened lately.
+import { isPeerName, peerSlugOf, prefixName } from "./peer/markers";
 import { relativeAgo, shortStamp } from "./relativeTime";
 import { clockLabel } from "./sendLater/time";
 import type { SignInCode, SignInRule, SignInShare } from "./signin";
@@ -145,14 +146,25 @@ export function lastUsed(row: SiteRow): string {
   return row.lastAgent ? `${row.lastAgent} · ${when}` : `You · ${when}`;
 }
 
+/** A project the page names, as this computer's project list knows it: a
+ * paired Mac answers with its own names, which the page's project marks. */
+export function siteProjectKey(name: string, pageProject: string): string {
+  const slug = peerSlugOf(pageProject);
+  return slug && name && !isPeerName(name) ? prefixName(slug, name) : name;
+}
+
 /** Who a row's login belongs to, as its column says it. */
-export function belongsLabel(row: SiteRow, project: string): string {
+export function belongsLabel(
+  row: SiteRow,
+  project: string,
+  nameOf: (project: string) => string,
+): string {
   if (row.belongs === "none") return "No login saved";
-  if (row.belongs === "own") return project;
+  if (row.belongs === "own") return nameOf(project);
   if (row.sharedWith.includes("*")) return `Shared · all projects`;
   return row.owner === project
     ? `Shared · ${row.sharedWith.length} more`
-    : `Shared by ${row.owner}`;
+    : `Shared by ${nameOf(row.owner)}`;
 }
 
 const HOW: Record<string, string> = {
@@ -165,13 +177,14 @@ const HOW: Record<string, string> = {
   you: "from the Sites list",
 };
 
-/** One activity line, with no password or code in it: there are none to show. */
-export function activityLine(act: SiteActivity, project: string): string {
+/** One activity line, with no password or code in it: there are none to show.
+ * `name` is the page's project as the sidebar names it. */
+export function activityLine(act: SiteActivity, name: string): string {
   const who = act.agent || "An agent";
   if (act.result === "signed_out") {
     return act.how === "check"
       ? `lpm found ${act.site} signed out`
-      : `You signed ${project}'s agents out of ${act.site}`;
+      : `You signed ${name}'s agents out of ${act.site}`;
   }
   if (act.result === "denied") {
     const where =
@@ -189,7 +202,7 @@ export function activityLine(act: SiteActivity, project: string): string {
   const subject = act.agent || (act.how === "you" ? "You" : who);
   const login =
     act.login === "own"
-      ? ` with ${project}'s login`
+      ? ` with ${name}'s login`
       : act.login === "shared"
         ? " with the shared login"
         : "";

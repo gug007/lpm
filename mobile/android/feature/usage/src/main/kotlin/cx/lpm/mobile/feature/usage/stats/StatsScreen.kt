@@ -14,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cx.lpm.mobile.core.data.usage.ALL_MACHINES
+import cx.lpm.mobile.core.data.usage.LOCAL_MACHINE
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.navigation.StatsKey
@@ -135,11 +137,20 @@ private fun ColumnScope.LoadedCards(stats: AgentStats, state: StatsUiState) {
     val chart = chartDays(stats, days)
     if (chart.isNotEmpty()) DailyActivityCard(chart)
     ProviderBreakdownCard(stats.providers, stats.totals.totalTokens)
-    TopProjectsCard(stats.projects, days)
+    // One paired computer's stats name its projects by its own ids.
+    val labels = if (state.machine == ALL_MACHINES ||
+        state.machine == LOCAL_MACHINE
+    ) {
+        state.projectLabels
+    } else {
+        emptyMap()
+    }
+    TopProjectsCard(stats.projects, days, labels)
     RecentSessionsCard(
         stats.recentSessions,
         days,
         state.now,
+        labels,
         machineNames = stats.machines.associate { it.id to it.name }
     )
 }

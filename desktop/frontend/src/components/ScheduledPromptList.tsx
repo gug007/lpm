@@ -4,7 +4,7 @@ import { useNow } from "../hooks/useNow";
 import { useAppStore } from "../store/app";
 import { useSendLater, type ScheduledPrompt } from "../store/sendLater";
 import type { HistoryScope } from "../store/messageHistory";
-import { GLOBAL_TERMINALS_KEY } from "../terminals";
+import { tabHomeName } from "./ProjectNameDisplay";
 import { ScheduledPromptRow } from "./ScheduledPromptRow";
 import { Kbd } from "./ui/Kbd";
 import { enterHint } from "../shortcutHints";
@@ -40,9 +40,6 @@ export function ScheduledPromptList({ scope, projectName, search, fromHistoryKey
     return [...byTerminal.values()];
   }, [items, scope, projectName, search]);
 
-  const projectLabel = (name: string) =>
-    name === GLOBAL_TERMINALS_KEY ? "Terminals" : (projects.find((p) => p.name === name)?.label ?? name);
-
   if (groups.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
@@ -67,7 +64,7 @@ export function ScheduledPromptList({ scope, projectName, search, fromHistoryKey
       {groups.map((group) => (
         <div key={`${group[0].projectName}:${group[0].historyKey}`} className="flex flex-col">
           <div className="px-2.5 pb-0.5 pt-1 text-[10.5px] font-medium text-[var(--text-muted)]">
-            {projectLabel(group[0].projectName)} · {group[0].terminalLabel || "Terminal"}
+            {tabHomeName(group[0].projectName, projects)} · {group[0].terminalLabel || "Terminal"}
           </div>
           {group.map((item) => (
             <ScheduledPromptRow

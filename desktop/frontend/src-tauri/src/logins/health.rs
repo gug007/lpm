@@ -73,7 +73,10 @@ fn signed_out(app: &AppHandle, owner: &str, site: &str, how: &str) {
         crate::statusnotify::notify(
             app,
             &format!("Signed out of {site}"),
-            &format!("{owner}'s agents can't use it until you sign in again in lpm."),
+            &format!(
+                "{}'s agents can't use it until you sign in again in lpm.",
+                crate::config::project_display_name(owner)
+            ),
         );
     }
 }

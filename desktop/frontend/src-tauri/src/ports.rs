@@ -44,7 +44,10 @@ pub struct ServicePorts {
 
 fn holder_phrase(h: &Holder, lpm_project: &str) -> String {
     if !lpm_project.is_empty() {
-        format!("lpm project {lpm_project:?}")
+        format!(
+            "lpm project \"{}\"",
+            config::project_display_name(lpm_project)
+        )
     } else if h.pid > 0 && !h.command.is_empty() {
         format!("{} (PID {})", h.command, h.pid)
     } else if h.pid > 0 {
@@ -297,7 +300,10 @@ pub fn format_action_port(action: &str, ports: &[i64]) -> Result<(), String> {
             c.port, c.service, c.description
         ));
         if !c.lpm_project.is_empty() {
-            msg.push_str(&format!(" (stop the '{}' project in lpm)", c.lpm_project));
+            msg.push_str(&format!(
+                " (stop the '{}' project in lpm)",
+                config::project_display_name(&c.lpm_project)
+            ));
         } else if c.pid > 0 {
             msg.push_str(&format!(" (run: {} {})", KILL_HINT, c.pid));
         }

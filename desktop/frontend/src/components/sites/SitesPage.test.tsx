@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteRow, SitesPageData } from "../../sites";
+import { useAppStore } from "../../store/app";
+import type { ProjectInfo } from "../../types";
 
 const mocks = vi.hoisted(() => ({
   page: null as unknown as SitesPageData,
@@ -146,6 +148,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  useAppStore.setState({ projects: [] });
 });
 
 function button(label: string): HTMLButtonElement | undefined {
@@ -308,6 +311,45 @@ describe("SitesPage", () => {
     )!;
     await act(async () => myChrome.querySelector("input")!.click());
     expect(mocks.act).toHaveBeenCalledWith("storefront", "use", "my-chrome");
+  });
+
+  it("names a labelled duplicate and the projects it shares with as the sidebar does", async () => {
+    useAppStore.setState({
+      projects: [
+        { name: "lpm", label: "LPM" },
+        { name: "lpm-ZsAPOC", label: "lpm-issue", parentName: "lpm" },
+        { name: "docs", label: "Docs" },
+        { name: "lpm-Qm3x", parentName: "lpm" },
+      ] as ProjectInfo[],
+    });
+    mocks.page = {
+      ...mocks.page,
+      sites: [
+        row({ owner: "lpm-ZsAPOC" }),
+        row({
+          site: "github.com",
+          loginId: "l2",
+          belongs: "shared",
+          owner: "docs",
+          sharedWith: ["lpm-ZsAPOC"],
+          mine: false,
+        }),
+      ],
+      browser: { ...mocks.page.browser, project: "lpm-ZsAPOC" },
+      projects: ["docs", "lpm-Qm3x"],
+    };
+    await show();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Profile: lpm-issue");
+    expect(text).toContain("Sites lpm-issue's agents can sign in to");
+    expect(rowOf("console.acme.dev").textContent).toContain("lpm-issue");
+    expect(rowOf("github.com").textContent).toContain("Shared by Docs");
+    expect(text).not.toContain("ZsAPOC");
+    await act(async () => button("Add login")?.click());
+    await act(async () => button("lpm-issue + picked")?.click());
+    expect(button("Docs")).toBeDefined();
+    expect(button("LPM-Qm3x")).toBeDefined();
+    expect(button("docs")).toBeUndefined();
   });
 
   it("keeps a paired server's logins here, with nobody to sign in on the server by hand", async () => {

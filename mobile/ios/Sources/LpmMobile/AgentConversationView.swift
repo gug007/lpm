@@ -70,6 +70,7 @@ struct AgentConversationView: View {
                                              onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
                                              opened: $opened,
                                              agent: named, agentName: named,
+                                             projectLabel: model.projectLabel(source.project),
                                              onSend: onSend,
                                              onShowTerminal: onShowTerminal,
                                              onRewind: onRewind != nil && !shown.live

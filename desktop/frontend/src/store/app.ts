@@ -669,7 +669,7 @@ async function runProjectRemoval(
     if (sel && removedNames.includes(sel)) set({ selected: null });
     await get().refreshProjects();
   } catch (err) {
-    toast.error(`Failed to remove ${name}: ${err}`);
+    toast.error(`Failed to remove ${displayNameForProjectName(name, get().projects)}: ${err}`);
   } finally {
     set((s) => ({ removingNames: withRemoved(s.removingNames, removedNames) }));
   }
@@ -1349,7 +1349,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { noteArchivedAdoption } = await import("./archivedAdoption");
       if (noteArchivedAdoption(adopted.name)) return true;
     }
-    const label = get().projects.find((p) => p.name === adopted.name)?.label;
+    const listed = get().projects.some((p) => p.name === adopted.name);
+    const label = listed ? displayNameForProjectName(adopted.name, get().projects) : undefined;
     const notice = adoptionNotice(adopted, requested, label, where);
     if (notice) toast.info(notice);
     const found = detectionNotice(adopted.services);
@@ -1909,10 +1910,26 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   renameProject: (name, label) =>
-    setProjectText(set, get, name, "label", label, SetProjectLabel, `Failed to rename ${name}`),
+    setProjectText(
+      set,
+      get,
+      name,
+      "label",
+      label,
+      SetProjectLabel,
+      `Failed to rename ${displayNameForProjectName(name, get().projects)}`,
+    ),
 
   setProjectAbout: (name, about) =>
-    setProjectText(set, get, name, "about", about, SetProjectAbout, `Failed to save the About for ${name}`),
+    setProjectText(
+      set,
+      get,
+      name,
+      "about",
+      about,
+      SetProjectAbout,
+      `Failed to save the About for ${displayNameForProjectName(name, get().projects)}`,
+    ),
 
   setWorkStatus: async (name, input) => {
     set((s) => ({
@@ -1923,7 +1940,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await SetWorkStatus(name, input);
     } catch (err) {
-      toast.error(`Failed to set status for ${name}: ${err}`);
+      toast.error(`Failed to set status for ${displayNameForProjectName(name, get().projects)}: ${err}`);
       await get().refreshProjects();
     }
   },
@@ -2108,7 +2125,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { detached: new Set<string>([...s.detached, name]) };
       });
     } catch (err) {
-      toast.error(`Failed to detach ${name}: ${err}`);
+      toast.error(`Failed to detach ${displayNameForProjectName(name, get().projects)}: ${err}`);
     }
   },
 
@@ -2122,7 +2139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { detached: next };
       });
     } catch (err) {
-      toast.error(`Failed to attach ${name}: ${err}`);
+      toast.error(`Failed to attach ${displayNameForProjectName(name, get().projects)}: ${err}`);
     }
   },
 

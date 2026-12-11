@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import type { GenerateApprovalMode } from "../../generate";
+import { isPeerName, prefixName } from "../../peer/markers";
 import { rowProps } from "../../settings-registry";
 import { toast } from "../../notifications/toast";
+import { useAppStore } from "../../store/app";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { SettingsRow } from "../SettingsRow";
 import { SegmentButton } from "./SegmentButton";
 import { useSettingsTarget } from "./settingsTarget";
@@ -31,6 +34,13 @@ export function GenerateApprovalRow() {
   const current = MODES.find((m) => m.mode === mode) ?? MODES[1];
   const [allowed, setAllowed] = useState<string[]>([]);
   const unattended = machine.kind === "peer" && !machine.attended;
+  const projects = useAppStore((s) => s.projects);
+  // A connected computer lists its projects by its own names.
+  const nameOf = (project: string) =>
+    displayNameForProjectName(
+      machine.kind === "peer" && !isPeerName(project) ? prefixName(machine.slug, project) : project,
+      projects,
+    );
 
   useEffect(() => {
     commands.generate
@@ -57,7 +67,7 @@ export function GenerateApprovalRow() {
       below={
         mode === "project" && allowed.length > 0 ? (
           <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-            Allowed: {allowed.join(", ")}.{" "}
+            Allowed: {allowed.map(nameOf).join(", ")}.{" "}
             <button
               type="button"
               onClick={() => void forget()}

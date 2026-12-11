@@ -9,8 +9,12 @@ data class AgentReply(
     val project: String,
     val row: ProjectAgentRow,
     /** The answer the turn ended on, as Markdown; null while the phone has none. */
-    val text: String?
+    val text: String?,
+    /** The project as the projects list names it: a copy by its own label. */
+    val projectLabel: String = ""
 ) {
+    val projectTitle: String get() = projectLabel.ifEmpty { project }
+
     /**
      * One line of it for the strip and the list: its closing paragraph, which most
      * often is what the agent asks next, as the Mac's notification says it.

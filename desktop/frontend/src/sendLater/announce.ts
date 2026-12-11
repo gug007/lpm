@@ -9,11 +9,10 @@ import { promptNoun } from "./status";
 import { whenLabel } from "./time";
 import { MACHINE } from "../machineWords";
 import { toastProject } from "../toastProject";
+import { tabHomeName } from "../components/ProjectNameDisplay";
 
 function projectTitle(projectName: string): string {
-  if (projectName === GLOBAL_TERMINALS_KEY) return "Terminals";
-  const project = useAppStore.getState().projects.find((p) => p.name === projectName);
-  return project?.label || projectName;
+  return tabHomeName(projectName, useAppStore.getState().projects);
 }
 
 export function announceSent(item: ScheduledPrompt, target: TerminalTargetInfo): void {

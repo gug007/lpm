@@ -5,6 +5,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.lock.AppLock
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SignInRequest
@@ -27,7 +28,9 @@ data class SignInUiState(
     /** How a sentence names the Mac ("Studio Mac", "your Mac"). */
     val macLabel: String = "",
     /** What Stop Agent Sign-ins' question calls the Mac ("Studio Mac", "the Mac"). */
-    val macName: String = ""
+    val macName: String = "",
+    /** The shown request's project as the projects list names it; another computer's keeps its id. */
+    val projectLabel: String = ""
 )
 
 /**
@@ -46,11 +49,22 @@ class SignInViewModel @AssistedInject constructor(
     val uiState: StateFlow<SignInUiState> = sessions.session(session)
         .flatMapLatest { s ->
             s?.let {
-                combine(it.store<SignInStore>().state, it.link.views, it.state) { signin, view, s ->
+                combine(
+                    it.store<SignInStore>().state,
+                    it.link.views,
+                    it.state,
+                    it.store<ProjectsStore>().state
+                ) { signin, view, s, projects ->
+                    val shown = signin.shown
                     SignInUiState(
                         signin = signin,
                         macLabel = view.macLabel,
-                        macName = s.activeRecord?.displayName ?: "the ${view.noun}"
+                        macName = s.activeRecord?.displayName ?: "the ${view.noun}",
+                        projectLabel = when {
+                            shown == null -> ""
+                            shown.elsewhere -> shown.project
+                            else -> projects.projectLabel(shown.project)
+                        }
                     )
                 }
             } ?: flowOf(SignInUiState())

@@ -4,6 +4,8 @@ import { BrowserOpenURL } from "../../bridge/runtime";
 import type { GenerateDecision, GenerateRequest } from "../generate";
 import { SPEECH_KEY_URL } from "../speech";
 import { isMac } from "../platform";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
 
@@ -35,6 +37,9 @@ export function GenerateRequestCard({
   const who = request.agent || "An agent";
   const needsKey = request.needsKey !== null;
   const allowAsProject = request.projectGrant && !needsKey;
+  const project = useAppStore((s) =>
+    request.project ? displayNameForProjectName(request.project, s.projects) : "",
+  );
 
   useEffect(() => {
     if (needsKey) keyRef.current?.focus();
@@ -76,7 +81,7 @@ export function GenerateRequestCard({
           <p className="truncate text-[11px] text-[var(--text-muted)]">
             {needsKey
               ? `${who} is waiting. The key stays on this computer, and ${who === "An agent" ? "the agent" : who} only gets the file back.`
-              : [request.project, waiting > 0 ? `${waiting} more waiting` : ""].filter(Boolean).join(" · ")}
+              : [project, waiting > 0 ? `${waiting} more waiting` : ""].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>
@@ -162,7 +167,7 @@ export function GenerateRequestCard({
           className={`${BTN_PRIMARY} flex items-center gap-2`}
           title={ALLOW_KEYS}
         >
-          {needsKey ? "Save and continue" : allowAsProject ? `Allow in ${request.project}` : "Allow"}
+          {needsKey ? "Save and continue" : allowAsProject ? `Allow in ${project}` : "Allow"}
           <kbd className="font-sans text-[11px] opacity-60">{ALLOW_KEYS}</kbd>
         </button>
       </div>

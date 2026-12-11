@@ -967,20 +967,19 @@ pub fn claude_accounts_status() -> Value {
 pub fn claude_account_usage() -> Value {
     let mut usage: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for file in project_names() {
-        let Ok(y) = parse_project_yaml(&file) else {
-            continue;
-        };
-        let display = if y.name.is_empty() {
-            file.clone()
-        } else {
-            y.name.clone()
-        };
-        let ids = match crate::claude_choice::claude_choice(&file) {
+        let ids: Vec<String> = match crate::claude_choice::claude_choice(&file) {
             crate::claude_choice::AccountChoice::Pin(id) => vec![id],
             crate::claude_choice::AccountChoice::List { ids, .. } => ids,
             _ => Vec::new(),
-        };
-        for id in ids.into_iter().filter(|id| !id.is_empty()) {
+        }
+        .into_iter()
+        .filter(|id| !id.is_empty())
+        .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let display = project_display_name(&file);
+        for id in ids {
             usage.entry(id).or_default().push(display.clone());
         }
     }

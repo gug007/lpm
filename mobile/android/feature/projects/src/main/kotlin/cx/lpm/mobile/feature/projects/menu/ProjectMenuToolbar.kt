@@ -119,7 +119,7 @@ fun ProjectMenuToolbar(
             }
         },
         start = viewModel::start,
-        stop = { confirmRisky.stopProject(project) { viewModel.stop() } },
+        stop = { confirmRisky.stopProject(live.label) { viewModel.stop() } },
         reviewChanges = { onNavigate(GitReviewKey(project, session)) },
         files = if (state.canBrowseFiles) {
             { onNavigate(ProjectFilesKey(project, session = session)) }
@@ -156,7 +156,7 @@ fun ProjectMenuToolbar(
         terminalSettings = { dialog = MenuDialog.TerminalSettings },
         git = GitMenuActions(
             pull = viewModel::pull,
-            push = { confirmRisky.confirm("Push $project") { viewModel.push() } },
+            push = { confirmRisky.confirm("Push ${live.label}") { viewModel.push() } },
             fetch = viewModel::fetch,
             setAutoPull = viewModel::setAutoPull,
             undoAutoPull = viewModel::undoAutoPull,
@@ -200,7 +200,9 @@ fun ProjectMenuToolbar(
             onSaveAbout = viewModel::setAbout,
             onRenameTab = { term, name -> viewModel.renameTab(term.id, name) },
             onDiscard = {
-                confirmRisky.confirm("Discard every change in $project") { viewModel.discardAll() }
+                confirmRisky.confirm("Discard every change in ${live.label}") {
+                    viewModel.discardAll()
+                }
             },
             onStatus = viewModel::setWorkStatus,
             onDismissOpError = viewModel::dismissOpError,

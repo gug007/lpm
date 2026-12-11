@@ -4,10 +4,11 @@ import { SitesSectionTitle } from "./SitesSectionTitle";
 
 // What the project's agents and lpm did with its sites, newest first.
 export function SitesActivity({
-  project,
+  name,
   activity,
 }: {
-  project: string;
+  /** The project, as the sidebar names it. */
+  name: string;
   activity: SiteActivity[];
 }) {
   return (
@@ -26,7 +27,7 @@ export function SitesActivity({
               {activityTime(act.ts)}
             </span>
             <span className="min-w-0 text-[var(--text-secondary)]">
-              {activityLine(act, project)}
+              {activityLine(act, name)}
             </span>
           </li>
         ))}

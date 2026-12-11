@@ -93,7 +93,7 @@ struct MergeConflictsSection: View {
                     .confirmationDialog("Abort the merge?", isPresented: $confirmingAbort, titleVisibility: .visible) {
                         Button("Abort Merge", role: .destructive) {
                             Haptics.warning()
-                            AppLock.shared.confirm("Abort the merge in \(project)") {
+                            AppLock.shared.confirm("Abort the merge in \(model.projectLabel(project))") {
                                 model.git.runConflictOp(project, .abort)
                             }
                         }

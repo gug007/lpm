@@ -8,7 +8,6 @@ import {
 } from "../../sites";
 import { BTN_PRIMARY_TONE, BTN_SECONDARY_SM, ICON_ACTION } from "../ui/buttons";
 import { StatusChip } from "../ui/StatusChip";
-import { peerRawName } from "../../peer/markers";
 
 // One set of columns for the header and every row, sized to the widest
 // actions cell, so the columns line up whatever buttons a row shows. Inside a
@@ -30,6 +29,7 @@ export type SiteRowState = "idle" | "busy" | "waiting";
 export function SiteRowView({
   row,
   project,
+  nameOf,
   state,
   myChrome,
   onServer = false,
@@ -40,6 +40,8 @@ export function SiteRowView({
 }: {
   row: SiteRow;
   project: string;
+  /** A project as the sidebar names it. */
+  nameOf: (project: string) => string;
   state: SiteRowState;
   myChrome: boolean;
   /** A paired server's project: nobody can sign in on it by hand. */
@@ -51,7 +53,7 @@ export function SiteRowView({
 }) {
   const out = row.status === "out";
   const busy = state === "busy";
-  const belongs = belongsLabel(row, peerRawName(project));
+  const belongs = belongsLabel(row, project, nameOf);
   const rule = row.rule ? RULE_LABELS[row.rule] : "You sign in";
   const used = lastUsed(row);
   return (

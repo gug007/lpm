@@ -28,11 +28,16 @@ import { announceJobResult } from "../jobResultToast";
 import { isPeerName, peerSlugOf, stripMarker } from "../peer/markers";
 import { peerAlias, usePeerState, type PeerClient } from "../peer/usePeerState";
 
-// A project as a toast names it: a paired machine's by its own name and where.
+// A project as a toast names it: as the sidebar does, and a paired machine's
+// with where.
 function projectPhrase(name: string, peers: PeerClient[]): string {
-  if (!isPeerName(name)) return name;
-  const label = displayNameForProjectName(name, useAppStore.getState().projects);
+  const label = shownName(name);
+  if (!isPeerName(name)) return label;
   return `${label} on ${peerAlias(peers, peerSlugOf(name) ?? "")}`;
+}
+
+function shownName(name: string): string {
+  return displayNameForProjectName(name, useAppStore.getState().projects);
 }
 
 // The app-wide Automations page, on the job a toast is about.
@@ -112,7 +117,7 @@ export function useAmbientAppEvents(
       "follow-paused",
       (payload: { project: string; reason: string }) => {
         if (!payload?.project) return;
-        toast.error(`Sync paused — ${payload.project}`, {
+        toast.error(`Sync paused — ${shownName(payload.project)}`, {
           description: payload.reason,
           duration: 15000,
         });
@@ -126,7 +131,7 @@ export function useAmbientAppEvents(
       "follow-replaced",
       (payload: { project: string; ref: string }) => {
         if (!payload?.project) return;
-        toast.info(`Replaced local changes in ${payload.project}`, {
+        toast.info(`Replaced local changes in ${shownName(payload.project)}`, {
           description: `Recoverable with git restore --source ${payload.ref}`,
         });
       },

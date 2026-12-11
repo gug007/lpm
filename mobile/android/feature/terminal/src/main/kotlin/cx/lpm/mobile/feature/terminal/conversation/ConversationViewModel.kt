@@ -246,6 +246,7 @@ class ConversationViewModel @AssistedInject constructor(
             preview = if (working) shown.preview else null,
             paced = pace.live,
             agent = agent,
+            projectLabel = status.projects.projectLabel(target.project),
             ask = ask,
             start = start,
             screen = screen,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.automations.automationKey
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.navigation.AutomationRunKey
@@ -42,6 +43,11 @@ class AutomationConversationViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val session: MacSession? get() = sessions[key.session]
     private val store: AutomationsStore? get() = session?.store()
+
+    /** The project as the projects list names it, for a reply read aloud. */
+    val projectLabel: String
+        get() = session?.store<ProjectsStore>()?.state?.value?.projectLabel(key.project)
+            ?: key.project
 
     /** The reply sent, and how many messages the run had when it went. */
     private val pending = MutableStateFlow<Pair<String, Int>?>(null)

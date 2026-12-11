@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, FolderPlus } from "lucide-react";
 import { FOLDER_AGENTS, folderChoices, loadAgentFolders, saveAgentFolders } from "../../agentFolders";
 import { useAppStore } from "../../store/app";
+import { findParentProject, projectDisplayName } from "../ProjectNameDisplay";
 import { LaunchpadFooterMenu } from "./LaunchpadFooterMenu";
 
 const PANEL_WIDTH = 320;
@@ -59,7 +60,7 @@ export function LaunchpadFoldersMenu({ projectName }: { projectName: string }) {
                 {on && <Check size={10} strokeWidth={3} />}
               </span>
               <span className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--text-primary)]">
-                {p.label || p.name}
+                {projectDisplayName(p, findParentProject(p, projects))}
                 <span className="ml-1.5 text-[11px] text-[var(--text-muted)]">{p.root}</span>
               </span>
             </button>

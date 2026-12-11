@@ -17,9 +17,11 @@ struct SignInRequestSheet: View {
 
     /// Where the agent asking works.
     private var host: String { request.elsewhere ? request.machine : macName }
+    /// Its project as the projects list names it; another computer's keeps its id.
+    private var project: String { request.elsewhere ? request.project : model.projectLabel(request.project) }
 
     private var subtitle: String {
-        let place = request.project.isEmpty ? host : "\(request.project) on \(host)"
+        let place = request.project.isEmpty ? host : "\(project) on \(host)"
         let line = "\(place) · \(request.inMyChrome ? "your Chrome" : "agent browser")"
         return store.waiting > 0 ? "\(line) · \(store.waiting) more waiting" : line
     }
@@ -139,12 +141,12 @@ struct SignInRequestSheet: View {
                 }
             }
             if !login.faceID {
-                Toggle("Always allow for \(request.project)", isOn: $always)
+                Toggle("Always allow for \(project)", isOn: $always)
                     .font(.subheadline)
                     .disabled(busy)
                 if always && login.sensitive {
                     Label(
-                        "This account can reach your email, money or other accounts. Any agent in \(request.project) could then sign in to it with no one watching.",
+                        "This account can reach your email, money or other accounts. Any agent in \(project) could then sign in to it with no one watching.",
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.footnote)

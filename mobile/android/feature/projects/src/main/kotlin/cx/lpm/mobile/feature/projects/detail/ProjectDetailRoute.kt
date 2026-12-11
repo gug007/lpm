@@ -152,7 +152,9 @@ fun ProjectDetailRoute(
             cancelQueued = viewModel::cancelQueued,
             retryQueued = viewModel::retryQueued,
             stopAll = {
-                confirmRisky.stopProject(key.project) { viewModel.stopAll() }
+                confirmRisky.stopProject(state.project?.label ?: key.project) {
+                    viewModel.stopAll()
+                }
             },
             editConfig = { onNavigate(YamlConfigKey(key.project, key.session)) },
             retryConfig = { scope.launch { viewModel.refreshProjects() } },

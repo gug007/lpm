@@ -49,6 +49,8 @@ data class ConversationUiState(
     val preview: String? = null,
     /** The tab's agent, when it's up to something. */
     val agent: ProjectAgentRow? = null,
+    /** The tab's project as the projects list names it: a copy by its own label. */
+    val projectLabel: String = "",
     /**
      * The agent's status as of the entries (`ConversationPace`), for the rows: a call
      * without its result is going on now.

@@ -57,9 +57,10 @@ struct GenerateRequest: Identifiable, Equatable {
         (["\(model) · \(provider)"] + details + [cost]).filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    var primaryLabel: String {
+    /// `place` is the project as the projects list names it.
+    func primaryLabel(place: String) -> String {
         if needsKey != nil { return "Save and continue" }
-        return allowsProject ? "Allow in \(project)" : "Allow"
+        return allowsProject ? "Allow in \(place)" : "Allow"
     }
 
     /// The decision the primary button sends.

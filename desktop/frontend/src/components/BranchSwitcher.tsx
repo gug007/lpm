@@ -16,6 +16,8 @@ import {
   RenameBranch,
 } from "../../bridge/commands";
 import { getSettings } from "../store/settings";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { aiEffectiveEffort, aiEffectiveFast, type PullRequestInfo } from "../types";
 import { runAutoCommit } from "../autoCommit";
 import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
@@ -276,7 +278,8 @@ export function BranchSwitcher({
       const files = await GitChangedFiles(projectPath);
       paths = (files || []).map((f: main.ChangedFile) => f.path);
     } catch (err) {
-      toast.error(`${projectName}: auto commit failed: ${err}`);
+      const shown = displayNameForProjectName(projectName, useAppStore.getState().projects);
+      toast.error(`${shown}: auto commit failed: ${err}`);
       return;
     }
     if (paths.length === 0) return;

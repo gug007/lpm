@@ -73,6 +73,8 @@ export function StatsView() {
   const totalFiles = stats?.sources.reduce((sum, source) => sum + source.files, 0) ?? 0;
   const names = useMemo(() => machineNames(machines), [machines]);
   const several = machines.length > 1 && machine !== LOCAL_MACHINE;
+  // One paired computer's stats name its projects by its own ids.
+  const localNames = machine === ALL_MACHINES || machine === LOCAL_MACHINE;
   const noun = machinesNoun(machines);
   const filesWhere =
     machine === ALL_MACHINES
@@ -204,12 +206,14 @@ export function StatsView() {
                     emptyLabel={view.emptyLabel}
                     focused={scope.project}
                     onFocus={view.focusProject}
+                    localNames={localNames}
                   />
                   <RecentSessionsPanel
                     sessions={scoped.recentSessions}
                     total={scoped.sessions}
                     emptyLabel={view.emptyLabel}
                     machineNames={names}
+                    localNames={localNames}
                   />
                 </div>
               </>

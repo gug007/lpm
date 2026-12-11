@@ -122,7 +122,7 @@ fun GitReviewRoute(
             openPullRequest = { uriHandler.openUri(it) },
             runConflictOp = viewModel::runConflictOp,
             abortMerge = {
-                confirmRisky.confirm("Abort the merge in ${key.project}") {
+                confirmRisky.confirm("Abort the merge in ${viewModel.projectLabel}") {
                     viewModel.runConflictOp(GitConflictOp.Abort)
                 }
             },
@@ -147,7 +147,7 @@ fun GitReviewRoute(
                 selectAll = viewModel::selectAll,
                 commit = viewModel::commit,
                 commitAndPush = {
-                    confirmRisky.confirm("Commit and push ${key.project}") {
+                    confirmRisky.confirm("Commit and push ${viewModel.projectLabel}") {
                         viewModel.commitAndPush()
                     }
                 }

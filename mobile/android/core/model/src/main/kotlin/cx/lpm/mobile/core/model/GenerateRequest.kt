@@ -47,12 +47,12 @@ data class GenerateRequest(
             .filter { it.isNotEmpty() }
             .joinToString(" · ")
 
-    val primaryLabel: String
-        get() = when {
-            needsKey != null -> "Save and continue"
-            allowsProject -> "Allow in $project"
-            else -> "Allow"
-        }
+    /** [place] is the project as the projects list names it. */
+    fun primaryLabel(place: String): String = when {
+        needsKey != null -> "Save and continue"
+        allowsProject -> "Allow in $place"
+        else -> "Allow"
+    }
 
     /** The decision the primary button sends. */
     val primaryDecision: String get() = if (allowsProject) "project" else "once"

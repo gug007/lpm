@@ -54,6 +54,12 @@ data class ProjectsState(
 
     fun project(name: String): Project? = projects.firstOrNull { it.name == name }
 
+    /**
+     * A project the Mac names by its id, as the projects list shows it: a copy by its own
+     * label. One that isn't listed keeps its id (iOS `AppModel.projectLabel`).
+     */
+    fun projectLabel(name: String): String = project(name)?.label?.ifEmpty { null } ?: name
+
     fun serviceRunning(project: String, service: String): Boolean =
         project(project)?.liveServiceNames?.contains(service) ?: false
 }

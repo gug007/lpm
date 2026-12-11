@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
@@ -104,6 +105,10 @@ class GitReviewViewModel @AssistedInject constructor(
     }
 
     private val aiLimits = AILimitSource(session, project)
+
+    /** The project as the projects list names it, for the confirmations. */
+    val projectLabel: String
+        get() = session?.store<ProjectsStore>()?.state?.value?.projectLabel(project) ?: project
 
     /** What the commit sheet's strip shows beyond a Claude limit: the accounts, and a pin. */
     val aiLimitContext: StateFlow<AILimitContext> = aiLimits.context(viewModelScope)

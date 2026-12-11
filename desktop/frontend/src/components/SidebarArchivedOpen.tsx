@@ -1,6 +1,6 @@
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { useAppStore } from "../store/app";
-import { ProjectNameDisplay, projectDisplayName } from "./ProjectNameDisplay";
+import { findParentProject, ProjectNameDisplay, projectDisplayName } from "./ProjectNameDisplay";
 import { ProjectStatusLight } from "./ProjectStatusLight";
 import { DONE_STYLE, ROW_BASE_CLASS } from "./sidebarRowClass";
 
@@ -10,10 +10,11 @@ export function SidebarArchivedOpen({ width }: { width: number }) {
   const project = useAppStore((s) => s.projects.find((p) => p.archived));
   const selected = useAppStore((s) => s.view === "projects" && s.selected === project?.name);
   const selectProject = useAppStore((s) => s.selectProject);
+  const parent = useAppStore((s) => findParentProject(project, s.projects));
   if (!project) return null;
   const status = computeProjectStatus(project.statusEntries);
   const nameClass = rowNameClass(status, false);
-  const name = <ProjectNameDisplay project={project} />;
+  const name = <ProjectNameDisplay project={project} parent={parent} />;
 
   return (
     <section aria-label="From the Archive" style={{ minWidth: width }}>
@@ -35,7 +36,7 @@ export function SidebarArchivedOpen({ width }: { width: number }) {
         </span>
         <span
           className="min-w-0 flex-1 truncate"
-          title={projectDisplayName(project)}
+          title={projectDisplayName(project, parent)}
           style={status.isDone ? DONE_STYLE : undefined}
         >
           {nameClass ? <span className={nameClass}>{name}</span> : name}

@@ -16,6 +16,7 @@ import {
   type SignInShare,
 } from "../signin";
 import { hasPrimaryMod } from "../keyEvents";
+import { useAppStore } from "../store/app";
 import {
   chosenFields,
   CODE_CHOICES,
@@ -28,6 +29,7 @@ import {
 import { BTN_PRIMARY, BTN_QUIET } from "./ui/buttons";
 import { FIELD_CLASS } from "./ui/fields";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SignInProjectPicker } from "./SignInProjectPicker";
 import { SignInSegmented } from "./SignInSegmented";
 import { SignInSettingRow } from "./SignInSettingRow";
@@ -59,6 +61,9 @@ export function SignInSaveCard({
     offer.username.trim() ? null : "login",
   );
   const [busy, setBusy] = useState(false);
+  const projects = useAppStore((s) => s.projects);
+  const nameOf = (project: string) => displayNameForProjectName(project, projects);
+  const name = nameOf(offer.project);
 
   const fills = rule !== "self";
   const needsKey = fills && code === "key" && !offer.hasKey && !key.trim();
@@ -78,7 +83,7 @@ export function SignInSaveCard({
     if (!saved) setBusy(false);
   };
 
-  const shares = shareChoices(offer.project);
+  const shares = shareChoices(name);
   const rules: SignInChoice<SignInRule>[] = [
     ...ruleChoices(offer.touchId),
     SELF_CHOICE,
@@ -116,7 +121,7 @@ export function SignInSaveCard({
               : "Save this login for agents"}
           </h2>
           <p className="truncate text-[11px] text-[var(--text-muted)]">
-            {`${offer.project} · you signed in to ${offer.site}`}
+            {`${name} · you signed in to ${offer.site}`}
           </p>
           <p className="mt-1 text-[12px] leading-snug text-[var(--text-secondary)]">
             {offer.asked
@@ -133,7 +138,7 @@ export function SignInSaveCard({
             label="Which projects"
             value={
               <>
-                {shareSummary(share, offer.project, picked)}
+                {shareSummary(share, name, picked.map(nameOf))}
                 {share === "pick" && picked.length === 0 && (
                   <span className={AMBER}>{" · pick at least one"}</span>
                 )}
@@ -152,6 +157,7 @@ export function SignInSaveCard({
                 share === "pick" && (
                   <SignInProjectPicker
                     projects={offer.projects}
+                    nameOf={nameOf}
                     picked={picked}
                     onChange={setPicked}
                     disabled={busy}

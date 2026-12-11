@@ -81,6 +81,15 @@ class AgentReplyTest {
     }
 
     @Test
+    fun namesItsProjectByItsLabel() {
+        assertEquals(
+            "web-issue",
+            AgentReply("web-ZsAPOC", row(AgentState.Done), null, "web-issue").projectTitle
+        )
+        assertEquals("web", AgentReply("web", row(AgentState.Done), null).projectTitle)
+    }
+
+    @Test
     fun isKnownByItsTabAndWhenItFinished() {
         val read = AgentReply("p", row(AgentState.Done, seenAt = 6_000), "Done.")
         assertFalse(read.unread)

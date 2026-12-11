@@ -4,6 +4,7 @@ import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { followStop } from "../followApi";
 import { trashName } from "../platform";
 import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 
 // Removing a synced copy: stop the syncing, then let the folder go.
 //
@@ -23,6 +24,7 @@ export function RemoveSyncedCopyDialog({
   onClose: () => void;
 }) {
   const removeFromDisk = useAppStore((s) => s.removeProjectFromDisk);
+  const shown = useAppStore((s) => displayNameForProjectName(project, s.projects));
   const [busy, setBusy] = useState(false);
 
   const remove = async () => {
@@ -49,7 +51,7 @@ export function RemoveSyncedCopyDialog({
       disabled={busy}
       body={
         <>
-          Remove <span className="font-medium text-[var(--text-primary)]">{project}</span> and move
+          Remove <span className="font-medium text-[var(--text-primary)]">{shown}</span> and move
           its folder to the {trashName()}? Syncing stops.
           <span className="mt-2 block">
             Nothing on <span className="font-medium text-[var(--text-primary)]">{macName}</span>{" "}

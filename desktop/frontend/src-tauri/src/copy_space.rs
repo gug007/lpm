@@ -122,10 +122,16 @@ pub fn copy_space(name: String) -> Result<Option<CopySpace>, String> {
 #[tauri::command(async)]
 pub fn free_copy_space(name: String) -> Result<u64, String> {
     if config::peek_parent(&name).is_none() {
-        return Err(format!("{name} isn't a copy"));
+        return Err(format!(
+            "{} isn't a copy",
+            config::project_display_name(&name)
+        ));
     }
     if is_running(&name) {
-        return Err(format!("{name} is running. Stop it first."));
+        return Err(format!(
+            "{} is running. Stop it first.",
+            config::project_display_name(&name)
+        ));
     }
     let Some(root) = crate::project_size::local_root(&name)? else {
         return Ok(0);

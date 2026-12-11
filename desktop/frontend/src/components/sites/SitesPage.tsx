@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Globe } from "lucide-react";
 import { SitesCheck } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
-import { SITES_EVENT } from "../../sites";
+import { SITES_EVENT, siteProjectKey } from "../../sites";
 import { useSitesPage } from "../../hooks/useSitesPage";
+import { useAppStore } from "../../store/app";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { ProjectSubpage } from "../project-detail/ProjectSubpage";
 import { BetaBadge } from "../ui/BetaBadge";
 import type { PageBack } from "../ui/PageHeader";
@@ -27,6 +29,9 @@ export function SitesPage({
 }) {
   const { data, error, refresh } = useSitesPage(projectName, visible);
   const owner = data?.browser.project ?? projectName;
+  const projects = useAppStore((s) => s.projects);
+  const nameOf = (name: string) =>
+    displayNameForProjectName(siteProjectKey(name, projectName), projects);
   const machine = data?.machine ?? "";
   const canCheck =
     !machine &&
@@ -75,6 +80,7 @@ export function SitesPage({
         <div className="flex flex-col gap-8">
           <AgentBrowserSection
             project={owner}
+            name={nameOf(owner)}
             family={data.family}
             info={data.browser}
             onServer={!!machine}
@@ -82,13 +88,14 @@ export function SitesPage({
           />
           <SitesList
             project={owner}
+            nameOf={nameOf}
             rows={data.sites}
             projects={data.projects}
             touchId={data.touchId}
             myChrome={data.browser.mode === "my-chrome"}
             onServer={!!machine}
           />
-          <SitesActivity project={owner} activity={data.activity} />
+          <SitesActivity name={nameOf(owner)} activity={data.activity} />
           <StopEverythingBox />
         </div>
       )}

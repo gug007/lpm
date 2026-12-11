@@ -24,6 +24,8 @@ struct ConversationRowActions {
     var agent = "the agent"
     /// The agent, as the lock screen names a reply read aloud.
     var agentName = "Agent"
+    /// Its project, under that name: a copy by its own label.
+    var projectLabel = ""
     /// Sends a prompt to the tab's agent; false when it couldn't go.
     var onSend: (String) -> Bool = { _ in false }
     var onShowTerminal: () -> Void = {}
@@ -67,7 +69,7 @@ struct ConversationRowView: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next
             && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
-            && a.actions.agentName == b.actions.agentName
+            && a.actions.agentName == b.actions.agentName && a.actions.projectLabel == b.actions.projectLabel
             && a.actions.provider == b.actions.provider && a.meter == b.meter
             && a.actions.source == b.actions.source
             && a.actions.links == b.actions.links
@@ -149,7 +151,8 @@ struct ConversationRowView: View, Equatable {
                            source: actions.source, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
                                                                 title: actions.agentName,
-                                                                subtitle: actions.source.project) : nil,
+                                                                subtitle: actions.projectLabel.isEmpty
+                                                                    ? actions.source.project : actions.projectLabel) : nil,
                            meta: meta, undoHeld: live, provider: actions.provider,
                            filesOpen: reply && open, onFiles: { toggleOpen() }, onReview: actions.onReview,
                            onOpenPath: actions.onOpenPath,

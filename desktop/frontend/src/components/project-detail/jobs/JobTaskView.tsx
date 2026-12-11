@@ -34,6 +34,7 @@ import { useNow } from "../../../hooks/useNow";
 import { RowSelect } from "./RowSelect";
 import { InputComposer } from "../../InputComposer";
 import { useAppStore } from "../../../store/app";
+import { displayNameForProjectName } from "../../ProjectNameDisplay";
 import { effortsFor, MODEL_OPTIONS } from "../../../agentModelOptions";
 import {
   composerValueToText,
@@ -208,6 +209,9 @@ export function JobTaskView({
   const threadCopy = thread
     ? [thread.root, ...thread.replies].find((e) => e.copy)?.copy
     : undefined;
+  const threadCopyName = useAppStore((s) =>
+    threadCopy ? displayNameForProjectName(threadCopy, s.projects) : "",
+  );
 
   const removeConfirmed = async () => {
     if (!removing) return;
@@ -418,7 +422,7 @@ export function JobTaskView({
                     onChange={(e) => setRemoveCopy(e.target.checked)}
                     className="accent-[var(--accent-blue)] h-3 w-3"
                   />
-                  Also remove {threadCopy}, the copy it worked in
+                  Also remove {threadCopyName}, the copy it worked in
                 </label>
               )}
             </>
@@ -452,6 +456,9 @@ function EntryHeader({
   // trailing meta under its message.
   quiet?: boolean;
 }) {
+  const copyName = useAppStore((s) =>
+    entry.copy ? displayNameForProjectName(entry.copy, s.projects) : "",
+  );
   const stats = [
     entry.ranOn ? `on ${entry.ranOn}` : "",
     entry.durationSecs !== undefined && entry.durationSecs > 0
@@ -515,7 +522,7 @@ function EntryHeader({
               onClick={() => onOpenCopy(entry.copy as string)}
               className="font-medium text-[var(--accent-cyan)] hover:underline"
             >
-              {entry.copy}
+              {copyName}
             </button>
           </>
         )}

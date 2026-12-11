@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.usage.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.usage.ALL_MACHINES
 import cx.lpm.mobile.core.data.usage.StatsState
@@ -43,7 +44,9 @@ data class StatsUiState(
     /** When the body was built, for "2 hours ago" in Recent sessions. */
     val now: Long = 0,
     /** The Mac draws the weekly recap card (always in Demo Mode). */
-    val recapAvailable: Boolean = false
+    val recapAvailable: Boolean = false,
+    /** This Mac's projects as the projects list names them, by id: a copy by its own label. */
+    val projectLabels: Map<String, String> = emptyMap()
 )
 
 /** The Stats screen (iOS `StatsScreen`): agent token usage by period and computer. */
@@ -59,9 +62,14 @@ class StatsViewModel @AssistedInject constructor(
     val uiState: StateFlow<StatsUiState> = sessions.session(key.session)
         .flatMapLatest { s ->
             s?.let {
-                combine(it.store<StatsStore>().state, it.state) { stats, session ->
+                combine(
+                    it.store<StatsStore>().state,
+                    it.state,
+                    it.store<ProjectsStore>().state
+                ) { stats, session, projects ->
                     uiState(stats).copy(
-                        recapAvailable = session.demoMode || it.store<WeeklyRecapStore>().available
+                        recapAvailable = session.demoMode || it.store<WeeklyRecapStore>().available,
+                        projectLabels = projects.projects.associate { p -> p.name to p.label }
                     )
                 }
             } ?: flowOf(StatsUiState())

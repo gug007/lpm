@@ -111,7 +111,7 @@ pub(crate) fn notice_words(req: &Request) -> (String, String) {
     let place = if req.project.is_empty() {
         String::new()
     } else {
-        format!("{}: ", req.project)
+        format!("{}: ", crate::config::project_display_name(&req.project))
     };
     (format!("{who} wants to {what}"), format!("{place}{prompt}"))
 }

@@ -9,6 +9,8 @@ import {
 import { EventsOn } from "../../bridge/runtime";
 import { accountLabel, skipSentence } from "../claudePoolText";
 import { useSettingsStore } from "./settings";
+import { useAppStore } from "./app";
+import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import type { ClaudeAccount } from "../types";
 
 export const MAIN_POOL = "__main__";
@@ -221,7 +223,8 @@ export function announceSwitch(
 
 const offSwitched = EventsOn("claude-account-switched", (raw) => {
   const s = raw as Switched;
-  announceSwitch(s, useClaudePoolStore.getState().pool, s.project ? ` in ${s.project}` : "");
+  const project = s.project ? displayNameForProjectName(s.project, useAppStore.getState().projects) : "";
+  announceSwitch(s, useClaudePoolStore.getState().pool, project ? ` in ${project}` : "");
 });
 
 import.meta.hot?.dispose(() => {

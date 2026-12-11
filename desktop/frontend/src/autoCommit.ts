@@ -4,6 +4,8 @@ import { GitPushRebasing } from "../bridge/commands";
 import { commitChecked } from "./commitHook";
 import { showCommitHookToast } from "./commitHookToast";
 import { getSettings } from "./store/settings";
+import { useAppStore } from "./store/app";
+import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "./gitOptions";
 import { aiLimitStop, type AIRetry } from "./aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "./aiLimitToast";
@@ -28,7 +30,8 @@ interface AutoCommitOptions {
 
 export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
   const { projectName, projectPath, paths, andPush, generate } = opts;
-  const title = `${andPush ? "Committing and pushing" : "Committing"} ${projectName}`;
+  const shown = displayNameForProjectName(projectName, useAppStore.getState().projects);
+  const title = `${andPush ? "Committing and pushing" : "Committing"} ${shown}`;
   const steps = andPush ? 3 : 2;
   const by = opts.retry && `${opts.retry.account ? "on" : "with"} ${opts.retry.by}`;
   const writing = by ? `Writing the commit message ${by}` : "Writing the commit message";
@@ -45,7 +48,7 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
       return;
     }
     if (!andPush) {
-      toast.success(`${projectName}: committed`, { id, description: firstLine(msg) });
+      toast.success(`${shown}: committed`, { id, description: firstLine(msg) });
       return;
     }
     toast.loading(title, { id, description: "Pushing", progress: { step: 2, steps } });
@@ -53,8 +56,8 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
     const rebased = (await GitPushRebasing(projectPath, pushFlags(cfg))) as boolean;
     toast.success(
       rebased
-        ? `${projectName}: committed, rebased onto new remote commits, and pushed`
-        : `${projectName}: committed and pushed`,
+        ? `${shown}: committed, rebased onto new remote commits, and pushed`
+        : `${shown}: committed and pushed`,
       { id, description: firstLine(msg) },
     );
   } catch (err) {
@@ -65,7 +68,7 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
       again(auto);
       return;
     }
-    toastAIError(err, `Couldn't ${andPush ? "commit and push" : "commit"} ${projectName}: ${err}`, {
+    toastAIError(err, `Couldn't ${andPush ? "commit and push" : "commit"} ${shown}: ${err}`, {
       id,
       installed: opts.installed,
       retry: again,

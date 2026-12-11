@@ -1,7 +1,6 @@
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
 import { useCollapsedPinnedAgents } from "../sidebarCollapsed";
 import { foldAgentRows } from "../sidebarPinnedAgents";
-import { isPeerName } from "../peer/markers";
 import type { ProjectInfo } from "../types";
 import type { ProjectWindow } from "../windowFocus";
 import { chordLabel } from "../keys";
@@ -84,7 +83,7 @@ export function SidebarPinned({
                 {listed.length > 0 && (
                   <SidebarAgentRows
                     projectName={project.name}
-                    label={isPeerName(project.name) ? projectDisplayName(project, parent) : undefined}
+                    label={projectDisplayName(project, parent)}
                     agents={listed}
                     activeTerminalId={isSelected ? focusedTerminals[project.name] ?? null : null}
                     onOpenAgent={onOpenAgent}

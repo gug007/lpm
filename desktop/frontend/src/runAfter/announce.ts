@@ -3,11 +3,11 @@ import type { NotificationEvent } from "../notifications/types";
 import { notifyUnattended } from "../projectNotifyGate";
 import { useAppStore } from "../store/app";
 import { toastProject } from "../toastProject";
+import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import type { RunAfterWait } from "./types";
 
 function projectTitle(projectName: string): string {
-  const project = useAppStore.getState().projects.find((p) => p.name === projectName);
-  return project?.label || projectName;
+  return displayNameForProjectName(projectName, useAppStore.getState().projects);
 }
 
 function eventOf(wait: RunAfterWait): NotificationEvent {

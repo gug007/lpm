@@ -8,6 +8,7 @@ import { useAIPicker } from "../../hooks/useAIPicker";
 
 interface ConfigErrorViewProps {
   projectName: string;
+  displayName: string;
   error: string;
   showProjectName: boolean;
   sidebarCollapsed: boolean;
@@ -20,6 +21,7 @@ interface ConfigErrorViewProps {
 
 export function ConfigErrorView({
   projectName,
+  displayName,
   error,
   showProjectName,
   sidebarCollapsed,
@@ -42,7 +44,7 @@ export function ConfigErrorView({
     <div className="flex h-full flex-col">
       <div className={`app-drag flex items-center gap-4 -mx-3 py-1 transition-[padding] duration-200 ${sidebarCollapsed ? COLLAPSED_HEADER_INSET : ""}`}>
         {showProjectName && (
-          <h1 className="shrink-0 text-xl font-semibold tracking-tight">{projectName}</h1>
+          <h1 className="shrink-0 text-xl font-semibold tracking-tight">{displayName}</h1>
         )}
       </div>
       {showConfigEditor ? (
@@ -50,7 +52,7 @@ export function ConfigErrorView({
           <ConfigEditor
             projectName={projectName}
             onSaved={onRefresh}
-            back={{ label: projectName, onClick: onCloseConfigEditor }}
+            back={{ label: displayName, onClick: onCloseConfigEditor }}
             isRemote={isRemote}
             loadError={error}
             startWith={startWith}

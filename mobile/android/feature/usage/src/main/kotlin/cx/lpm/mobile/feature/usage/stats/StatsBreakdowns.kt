@@ -78,6 +78,7 @@ internal fun ProviderBreakdownCard(
 internal fun TopProjectsCard(
     projects: List<UsageBreakdown>,
     days: Int,
+    projectLabels: Map<String, String>,
     modifier: Modifier = Modifier
 ) {
     SectionCard(stringResource(R.string.stats_top_projects), modifier) {
@@ -93,7 +94,7 @@ internal fun TopProjectsCard(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            project.label,
+                            projectLabels[project.key]?.ifEmpty { null } ?: project.label,
                             style = medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -122,6 +123,7 @@ internal fun RecentSessionsCard(
     sessions: List<UsageSession>,
     days: Int,
     now: Long,
+    projectLabels: Map<String, String>,
     modifier: Modifier = Modifier,
     machineNames: Map<String, String> = emptyMap()
 ) {
@@ -140,8 +142,11 @@ internal fun RecentSessionsCard(
                         color = LpmTheme.colors.separator
                     )
                 }
+                // Another computer's project keeps its id.
+                val local = session.machine == null || session.machine == "local"
                 SessionRow(
                     session,
+                    if (local) projectLabels[session.project]?.ifEmpty { null } else null,
                     now,
                     session.machine?.let(machineNames::get),
                     Modifier.padding(vertical = 8.dp)
@@ -154,6 +159,7 @@ internal fun RecentSessionsCard(
 @Composable
 private fun SessionRow(
     session: UsageSession,
+    projectLabel: String?,
     now: Long,
     machineName: String?,
     modifier: Modifier = Modifier
@@ -163,7 +169,12 @@ private fun SessionRow(
         StatusDot(meta.tint, size = 9.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(session.project, style = medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                projectLabel ?: session.project,
+                style = medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             val ago = relativeUsageTime(session.lastAt, now)
             Caption(
                 if (machineName != null) {

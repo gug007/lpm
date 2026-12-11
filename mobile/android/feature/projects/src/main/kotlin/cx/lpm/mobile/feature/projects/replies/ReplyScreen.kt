@@ -96,7 +96,7 @@ fun ReplyRoute(
         state = state,
         reading = messageReading?.let { read ->
             { reply, text ->
-                read("reply:" + reply.id, reply.row.title, reply.project, text, key.session)
+                read("reply:" + reply.id, reply.row.title, reply.projectTitle, text, key.session)
             }
         },
         modifier = modifier,
@@ -230,7 +230,7 @@ private fun ReplyContent(
         val newest = state.since == ReplyShown.Since.Nothing
         if (newest) {
             ReplyReadControl(
-                project = reply.project,
+                project = reply.projectTitle,
                 state = state,
                 onMarkRead = actions.markRead,
                 onMarkUnread = actions.markUnread,
@@ -238,7 +238,7 @@ private fun ReplyContent(
             )
         }
         ReplyOpenTabRow(
-            project = reply.project,
+            project = reply.projectTitle,
             unread = newest && reply.unread,
             onClick = { actions.openTab(reply) },
             modifier = Modifier.padding(top = if (newest) 10.dp else 24.dp)
@@ -253,7 +253,7 @@ private fun ReplyMeta(reply: AgentReply, modifier: Modifier = Modifier) {
     Text(
         text = stringResource(
             R.string.reply_meta,
-            reply.project,
+            reply.projectTitle,
             reply.row.provider,
             relativeAgo(reply.at / 1000, now / 1000)
         ),

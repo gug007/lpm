@@ -1,6 +1,8 @@
 import { FileKey } from "lucide-react";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { useWorktreeFiles, type BringMode } from "./useWorktreeFiles";
+import { useAppStore } from "../store/app";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 
 interface WorktreeFilesRowProps {
   projectName: string;
@@ -21,6 +23,7 @@ function sizeText(bytes: number): string {
 // won't have, ticked to come along into every worktree of this project.
 export function WorktreeFilesRow({ projectName }: WorktreeFilesRowProps) {
   const { files, chosen, mode, toggle, setMode } = useWorktreeFiles(projectName);
+  const shown = useAppStore((s) => displayNameForProjectName(projectName, s.projects));
   if (!files || files.length === 0) return null;
   const any = chosen.size > 0;
 
@@ -38,7 +41,7 @@ export function WorktreeFilesRow({ projectName }: WorktreeFilesRowProps) {
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-medium text-[var(--text-primary)]">Bring ignored files</span>
             <span className="block text-[12px] leading-snug text-[var(--text-muted)]">
-              Git leaves these out of a worktree. The ones you tick come along, and {projectName}'s worktrees keep
+              Git leaves these out of a worktree. The ones you tick come along, and {shown}'s worktrees keep
               bringing them.
             </span>
           </span>

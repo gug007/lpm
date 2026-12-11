@@ -78,7 +78,7 @@ class AgentRepliesStore(private val session: MacSession) : SessionStore {
             .map { row ->
                 // An answer from before the turn began is an older turn's.
                 val answer = answers[row.terminalId]?.takeIf { it.at >= (row.since ?: 0) }
-                AgentReply(project.name, row, answer?.text)
+                AgentReply(project.name, row, answer?.text, project.label)
             }
 }
 

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activityLine, belongsLabel, lastUsed, siteStatus, type SiteActivity, type SiteRow } from "./sites";
+import {
+  activityLine,
+  belongsLabel,
+  lastUsed,
+  siteProjectKey,
+  siteStatus,
+  type SiteActivity,
+  type SiteRow,
+} from "./sites";
 
 const act = (over: Partial<SiteActivity>): SiteActivity => ({
   ts: 0,
@@ -61,11 +69,32 @@ describe("activity lines", () => {
 });
 
 describe("site rows", () => {
+  const same = (name: string) => name;
+
   it("name whose login it is", () => {
-    expect(belongsLabel(row({}), "storefront")).toBe("storefront");
-    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["*"] }), "storefront")).toBe("Shared · all projects");
-    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["storefront"] }), "storefront")).toBe("Shared by docs");
-    expect(belongsLabel(row({ belongs: "none", loginId: "" }), "storefront")).toBe("No login saved");
+    expect(belongsLabel(row({}), "storefront", same)).toBe("storefront");
+    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["*"] }), "storefront", same)).toBe("Shared · all projects");
+    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["storefront"] }), "storefront", same)).toBe("Shared by docs");
+    expect(belongsLabel(row({ belongs: "none", loginId: "" }), "storefront", same)).toBe("No login saved");
+  });
+
+  it("name projects as the sidebar does, matching them by id", () => {
+    const labels: Record<string, string> = { "lpm-ZsAPOC": "lpm-issue", "docs-Qm3x": "Docs copy" };
+    const nameOf = (name: string) => labels[name] ?? name;
+    expect(belongsLabel(row({ owner: "lpm-ZsAPOC" }), "lpm-ZsAPOC", nameOf)).toBe("lpm-issue");
+    expect(
+      belongsLabel(row({ belongs: "shared", owner: "lpm-ZsAPOC", sharedWith: ["docs"] }), "lpm-ZsAPOC", nameOf),
+    ).toBe("Shared · 1 more");
+    expect(
+      belongsLabel(row({ belongs: "shared", owner: "docs-Qm3x", sharedWith: ["lpm-ZsAPOC"] }), "lpm-ZsAPOC", nameOf),
+    ).toBe("Shared by Docs copy");
+  });
+
+  it("know a paired Mac's own project names by the page's project", () => {
+    expect(siteProjectKey("web", "peer-ab12cd34-web")).toBe("peer-ab12cd34-web");
+    expect(siteProjectKey("peer-ab12cd34-api", "peer-ab12cd34-api")).toBe("peer-ab12cd34-api");
+    expect(siteProjectKey("docs", "storefront")).toBe("docs");
+    expect(siteProjectKey("", "peer-ab12cd34-web")).toBe("");
   });
 
   it("say whether agents are signed in and who used it last", () => {

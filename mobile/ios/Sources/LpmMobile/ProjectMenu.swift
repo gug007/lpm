@@ -192,7 +192,7 @@ struct ProjectRunControl: View {
             Button { model.git.pull(name) } label: { Label("Pull", systemImage: "arrow.down") }
                 .disabled(pulling)
             Button {
-                AppLock.shared.confirm("Push \(name)") { model.git.push(name) }
+                AppLock.shared.confirm("Push \(project.label)") { model.git.push(name) }
             } label: { Label("Push", systemImage: "arrow.up") }
                 .disabled(pushing)
             Button { model.git.fetch(name) } label: { Label("Fetch", systemImage: "arrow.triangle.2.circlepath") }

@@ -57,6 +57,7 @@ fun SignInSheetRoute(session: SessionKey = SessionKey.Live) {
     key(request.id) {
         SignInRequestSheet(
             request = request,
+            projectLabel = state.projectLabel.ifEmpty { request.project },
             macName = state.macLabel,
             waiting = state.signin.waiting,
             busy = state.signin.answering == request.id,
@@ -78,6 +79,7 @@ fun SignInSheetRoute(session: SessionKey = SessionKey.Live) {
 @Composable
 internal fun SignInRequestSheet(
     request: SignInRequest,
+    projectLabel: String,
     macName: String,
     waiting: Int,
     busy: Boolean,
@@ -95,7 +97,7 @@ internal fun SignInRequestSheet(
     val place = if (request.project.isEmpty()) {
         host
     } else {
-        stringResource(R.string.signin_place, request.project, host)
+        stringResource(R.string.signin_place, projectLabel, host)
     }
     val line = stringResource(
         R.string.signin_line,
@@ -201,7 +203,7 @@ internal fun SignInRequestSheet(
             if (request.fillable && login != null) {
                 LoginBox(
                     login = login,
-                    project = request.project,
+                    project = projectLabel,
                     macName = macName,
                     always = always,
                     onAlways = { always = it },

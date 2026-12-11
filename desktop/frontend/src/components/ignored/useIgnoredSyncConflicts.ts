@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { EventsOn } from "../../../bridge/runtime";
 import { toast } from "../../notifications/toast";
 import { useAppStore } from "../../store/app";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import type { SyncPair } from "./ignoredSyncApi";
 import { useIgnoredSyncStore } from "./ignoredSyncStore";
 import { syncPairsFor } from "./syncPairs";
@@ -24,7 +25,7 @@ export function useIgnoredSyncConflicts() {
         const pair: SyncPair = { project: c.project, slug: c.slug, remoteRoot: c.remoteRoot, machine: c.machine };
         const what = c.paths.length === 1 ? c.paths[0] : `${c.paths.length} files`;
         toast.warning(`${what} changed on this computer and on ${c.machine}`, {
-          tag: c.project,
+          tag: displayNameForProjectName(c.project, useAppStore.getState().projects),
           description: "Nothing was replaced. Pick which one to keep.",
           duration: Infinity,
           action: {

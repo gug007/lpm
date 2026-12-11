@@ -81,6 +81,8 @@ private struct StatsBody: View {
     private var totalFiles: Int {
         stats.sources.reduce(0) { $0 + $1.files }
     }
+    /// One paired computer's stats name its projects by its own ids.
+    private var localNames: Bool { machine == "all" || machine == "local" }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -92,11 +94,12 @@ private struct StatsBody: View {
                     DailyActivityCard(daily: chartDays)
                 }
                 ProviderBreakdownCard(providers: stats.providers, total: stats.totals.totalTokens)
-                TopProjectsCard(projects: stats.projects, days: days)
+                TopProjectsCard(projects: stats.projects, days: days, localNames: localNames)
                 RecentSessionsCard(
                     sessions: stats.recentSessions,
                     days: days,
-                    machineNames: Dictionary(stats.machines.map { ($0.id, $0.name) }) { first, _ in first }
+                    machineNames: Dictionary(stats.machines.map { ($0.id, $0.name) }) { first, _ in first },
+                    localNames: localNames
                 )
             }
             StatsFooter(totalFiles: totalFiles, machine: machine, machines: stats.machines)
@@ -342,8 +345,10 @@ private struct ProviderBreakdownCard: View {
 // MARK: - Top projects
 
 private struct TopProjectsCard: View {
+    @Environment(AppModel.self) private var model
     let projects: [UsageBreakdown]
     let days: Int
+    let localNames: Bool
 
     private static let cap = 8
 
@@ -364,7 +369,7 @@ private struct TopProjectsCard: View {
                         let share = Double(project.tokens.totalTokens) / Double(maxTokens)
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 8) {
-                                Text(project.label)
+                                Text(localNames ? model.projectLabel(project.key) : project.label)
                                     .font(.subheadline.weight(.medium))
                                     .lineLimit(1)
                                 Spacer(minLength: 8)
@@ -397,6 +402,7 @@ private struct RecentSessionsCard: View {
     let sessions: [UsageSession]
     let days: Int
     let machineNames: [String: String]
+    let localNames: Bool
 
     private static let cap = 10
 
@@ -408,7 +414,8 @@ private struct RecentSessionsCard: View {
                 VStack(spacing: 0) {
                     ForEach(Array(sessions.prefix(Self.cap).enumerated()), id: \.offset) { index, session in
                         if index > 0 { Divider() }
-                        SessionRow(session: session, machineName: session.machine.flatMap { machineNames[$0] })
+                        SessionRow(session: session, machineName: session.machine.flatMap { machineNames[$0] },
+                                   local: session.machine.map { $0 == "local" } ?? localNames)
                             .padding(.vertical, 8)
                     }
                 }
@@ -418,15 +425,22 @@ private struct RecentSessionsCard: View {
 }
 
 private struct SessionRow: View {
+    @Environment(AppModel.self) private var model
     let session: UsageSession
     let machineName: String?
+    /// It ran on this computer, so its project is named as the projects list names it.
+    let local: Bool
+
+    private var project: String {
+        local ? model.projectLabel(session.project) : session.project
+    }
 
     var body: some View {
         let meta = providerMeta(session.provider)
         HStack(spacing: 10) {
             Circle().fill(meta.color).frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.project)
+                Text(project)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 HStack(spacing: 6) {

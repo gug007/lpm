@@ -9,7 +9,6 @@ import {
   SiteSignOut,
 } from "../../../bridge/commands";
 import type { LoginInput, SiteRow } from "../../sites";
-import { peerRawName } from "../../peer/markers";
 import { toast } from "../../notifications/toast";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
@@ -33,6 +32,7 @@ const HEAD = "text-[11px] font-medium text-[var(--text-muted)]";
 // changing and removing logins by hand.
 export function SitesList({
   project,
+  nameOf,
   rows,
   projects,
   touchId,
@@ -40,6 +40,8 @@ export function SitesList({
   onServer = false,
 }: {
   project: string;
+  /** A project as the sidebar names it. */
+  nameOf: (project: string) => string;
   rows: SiteRow[];
   projects: string[];
   touchId: boolean;
@@ -47,7 +49,7 @@ export function SitesList({
   /** A paired server's project: nobody can sign in on it by hand, and its logins aren't shared. */
   onServer?: boolean;
 }) {
-  const name = peerRawName(project);
+  const name = nameOf(project);
   const [states, setStates] = useState<Record<string, SiteRowState>>({});
   const [menu, setMenu] = useState<{
     row: SiteRow;
@@ -126,6 +128,7 @@ export function SitesList({
   };
 
   const everyone = (row: SiteRow) => row.sharedWith.includes("*");
+  const removingOwner = removing ? nameOf(removing.owner) : "";
 
   return (
     <section className="flex flex-col gap-3">
@@ -187,6 +190,7 @@ export function SitesList({
               key={`${row.loginId}:${row.site}`}
               row={row}
               project={project}
+              nameOf={nameOf}
               state={states[row.site] ?? "idle"}
               myChrome={myChrome}
               onServer={onServer}
@@ -239,7 +243,7 @@ export function SitesList({
           )}
           {menu.row.loginId && !menu.row.mine && everyone(menu.row) && (
             <ContextMenuItem
-              label={`Shared by ${menu.row.owner} with all projects`}
+              label={`Shared by ${nameOf(menu.row.owner)} with all projects`}
               disabled
               onClick={() => undefined}
             />
@@ -249,6 +253,7 @@ export function SitesList({
       {form && (
         <LoginDialog
           project={project}
+          nameOf={nameOf}
           editing={form.editing}
           site={form.site}
           projects={projects}
@@ -261,6 +266,7 @@ export function SitesList({
       {importing && (
         <ChromeImportDialog
           project={project}
+          name={name}
           touchId={touchId}
           onClose={() => setImporting(false)}
         />
@@ -270,12 +276,12 @@ export function SitesList({
         title={
           removing?.mine
             ? `Remove the login for ${removing.site}?`
-            : `Stop using ${removing?.owner}'s login?`
+            : `Stop using ${removingOwner}'s login?`
         }
         body={
           removing?.mine
             ? `lpm forgets its password${removing.belongs === "shared" ? ", for every project it's shared with" : ""}. Agents already signed in stay signed in until the site signs them out.`
-            : `${name}'s agents stop using it. ${removing?.owner} keeps it.`
+            : `${name}'s agents stop using it. ${removingOwner} keeps it.`
         }
         confirmLabel={removing?.mine ? "Remove" : "Stop using"}
         variant="destructive"

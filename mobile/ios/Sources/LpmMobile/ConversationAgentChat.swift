@@ -26,7 +26,8 @@ struct ConversationAgentChat: View {
         let shown = cache.shown(list.items, live: working, settled: working, firstNew: nil)
         let actions = ConversationRowActions(source: source, links: shown.links, onOpenPath: onOpenPath,
                                              onCompose: onCompose, onFork: nil, onForkCopy: nil, opened: $opened,
-                                             agent: "the agent", agentName: "Agent", entries: list.items)
+                                             agent: "the agent", agentName: "Agent",
+                                             projectLabel: model.projectLabel(source.project), entries: list.items)
         VStack(spacing: 0) {
             bar
             Divider()

@@ -73,7 +73,11 @@ internal fun ReplyCard(reply: AgentReply, onClick: () -> Unit, modifier: Modifie
         }
         Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = stringResource(R.string.replies_meta, reply.project, reply.row.provider),
+                text = stringResource(
+                    R.string.replies_meta,
+                    reply.projectTitle,
+                    reply.row.provider
+                ),
                 style = type.caption1,
                 color = colors.secondaryLabel,
                 maxLines = 1,
