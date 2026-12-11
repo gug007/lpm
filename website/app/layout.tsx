@@ -39,9 +39,9 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
-const HOME_TITLE = `${APP_SEARCH_NAME}: run your dev servers and coding agents in one window`;
+const HOME_TITLE = `${APP_SEARCH_NAME}: free app to run Claude Code & Codex in parallel`;
 const HOME_DESCRIPTION =
-  "A free, open-source desktop app for Mac, Windows and x86-64 Linux. Start every service in one click, give each agent its own copy, and see which one needs you.";
+  "Free, open-source app for Mac, Windows and x86-64 Linux. Start dev servers in one click, run Claude Code and Codex in parallel, and see which agent needs you.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

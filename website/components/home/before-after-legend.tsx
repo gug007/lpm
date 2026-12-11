@@ -1,14 +1,40 @@
-import { AGENT_COUNT, SERVICE_COUNT, WINDOWS } from "./before-after-data";
+import { WINDOWS } from "./before-after-data";
 
 // Both sides are counted in the same units: the same services and agents, in
 // one window per process or in one window.
-export const WINDOW_COUNT = { before: `${WINDOWS.length} windows`, after: "1 window" };
+const COUNT = { before: WINDOWS.length, after: 1 };
 
-export function CountLine({ side }: { side: keyof typeof WINDOW_COUNT }) {
+const NUMBER = "text-5xl font-bold tracking-tighter tabular-nums sm:text-6xl";
+const UNIT = "ml-2 text-xl font-semibold tracking-tight sm:text-2xl";
+
+export function WindowCount({ side }: { side: keyof typeof COUNT }) {
+  const n = COUNT[side];
+  const count = (
+    <>
+      <span className={NUMBER}>{n}</span>
+      <span className={UNIT}>{n === 1 ? "window" : "windows"}</span>
+    </>
+  );
+  if (side === "after") {
+    return (
+      <p className="leading-none text-gray-900 dark:text-white">
+        <span className="sr-only">After: </span>
+        {count}
+      </p>
+    );
+  }
   return (
-    <span className="font-mono text-[12.5px] leading-[1.4] tracking-tight tabular-nums text-gray-500 dark:text-gray-400">
-      <b className="font-semibold text-gray-900 dark:text-white">{WINDOW_COUNT[side]}</b>
-      {` · ${SERVICE_COUNT} services · ${AGENT_COUNT} agents`}
-    </span>
+    <p className="leading-none text-gray-400 dark:text-gray-500">
+      <span className="sr-only">Before: </span>
+      {/* One drawn line across both sizes: text-decoration would strike the
+          number and the unit at two different heights. */}
+      <s className="relative inline-block no-underline">
+        {count}
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-[-0.15em] top-[58%] h-[3px] -rotate-2 rounded-full bg-gray-400 dark:bg-gray-500"
+        />
+      </s>
+    </p>
   );
 }

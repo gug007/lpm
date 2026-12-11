@@ -170,7 +170,8 @@ export type GithubLinkSource =
   | "downloads-releases"
   | "downloads-star"
   | "download-star"
-  | "hero-license";
+  | "hero-license"
+  | "cta-receipt";
 
 type TrackGithubVisitParams = {
   source: GithubLinkSource;

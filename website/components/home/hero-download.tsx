@@ -2,12 +2,11 @@
 
 import { useRelease } from "@/components/release-context";
 import type { DownloadSource } from "@/lib/analytics";
-import { DOWNLOADS_BY_OS, type DesktopOs } from "@/lib/downloads";
+import type { DesktopOs } from "@/lib/downloads";
 import {
-  detectedOs,
   isDownloadPlatform,
   isMobilePlatform,
-  primaryDownload,
+  offeredDownload,
   usePlatform,
 } from "@/lib/use-platform";
 import { DownloadSplitButton } from "./download-split-button";
@@ -34,42 +33,39 @@ type Props = {
   // For a row that names the release itself: the button alone, with no trust
   // line and no reserved height.
   compact?: boolean;
-  // Beside a heading: the license and signing only, so the heading keeps its
-  // width.
-  brief?: boolean;
+  // Beside something that already names the license and signing: the button
+  // alone at full size.
+  bare?: boolean;
 };
 
 export function HeroDownload({
   source = "hero",
   focus,
   compact = false,
-  brief = false,
+  bare = false,
 }: Props) {
   const platform = usePlatform();
   const { release } = useRelease();
-  const shell = compact ? COMPACT_SHELL : SHELL;
+  const shell = compact || bare ? COMPACT_SHELL : SHELL;
+  const trust = !compact && !bare;
 
   if (isMobilePlatform(platform)) {
     return (
       <div className={shell}>
         <SendLinkCta />
-        {!compact && <HeroTrustLine os={null} />}
+        {trust && <HeroTrustLine os={null} />}
       </div>
     );
   }
 
-  if (platform === "linux-arm") {
+  const primary = offeredDownload(platform, focus);
+  if (!primary) {
     return (
       <div className={shell}>
         <NoDownloadCard />
       </div>
     );
   }
-
-  const primary =
-    focus && detectedOs(platform) !== focus
-      ? DOWNLOADS_BY_OS[focus][0]
-      : primaryDownload(platform);
 
   return (
     <div className={shell}>
@@ -80,7 +76,7 @@ export function HeroDownload({
         source={source}
         className={compact ? COMPACT_BUTTON : BUTTON}
       />
-      {!compact && <HeroTrustLine os={primary.os} brief={brief} />}
+      {trust && <HeroTrustLine os={primary.os} />}
     </div>
   );
 }

@@ -60,8 +60,8 @@ const CHIPS: { state: AgentState; label: ReactNode }[] = [
 
 // The three states an agent row shows in the sidebar, named in the app's own
 // colours. Pointing at one rings its rows in the lpm window above; a click or
-// tap keeps the rings up, and `onPick` lets the phone's switch show that window.
-export function StateLegend({ onPick }: { onPick?: () => void }) {
+// tap keeps the rings up.
+export function StateLegend() {
   const ref = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<AgentState | null>(null);
   const [pinned, setPinned] = useState<AgentState | null>(null);
@@ -74,15 +74,14 @@ export function StateLegend({ onPick }: { onPick?: () => void }) {
     else delete scope.dataset.highlight;
   }, [active]);
 
-  const pick = (state: AgentState) => {
-    const next = pinned === state ? null : state;
-    setPinned(next);
-    if (next) onPick?.();
-  };
+  const pick = (state: AgentState) => setPinned(pinned === state ? null : state);
 
   return (
     <div ref={ref}>
-      <p className="flex flex-wrap justify-center gap-1.5">
+      <p className="flex flex-wrap items-center justify-center gap-1.5">
+        <span className="mr-1 text-[12.5px] text-gray-500 dark:text-gray-400">
+          Pick a state to find it in the sidebar:
+        </span>
         {CHIPS.map(({ state, label }) => (
           <span key={state} className="relative">
             <button

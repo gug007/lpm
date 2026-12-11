@@ -1,5 +1,3 @@
-import { LESSONS_ANCHOR } from "@/lib/links";
-
 export type PhoneClip = {
   src: string;
   poster: string;
@@ -8,8 +6,6 @@ export type PhoneClip = {
   height: number;
   heading: string;
   blurb: string;
-  // Where the lesson the clip stands in front of plays in full.
-  lessonHref: string;
 };
 
 // The tour on /best-terminal-for-claude-code-and-codex, recorded from the live
@@ -25,5 +21,4 @@ export const NEEDS_YOU_CLIP: PhoneClip = {
   heading: "See which agent needs you, and answer it",
   blurb:
     "Codex stops to ask before it commits. Open it, answer, and it finishes while Claude Code keeps working.",
-  lessonHref: LESSONS_ANCHOR,
 };

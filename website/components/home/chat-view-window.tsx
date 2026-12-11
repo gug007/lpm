@@ -3,20 +3,19 @@ import { MessageSquare, SquareTerminal } from "lucide-react";
 
 type Props = {
   view: "terminal" | "chat";
-  label: string;
   children: ReactNode;
 };
 
 const cell = (on: boolean) =>
   `flex h-5 w-6 items-center justify-center rounded-[5px] ${on ? "bg-[#404040] text-white" : ""}`;
 
-export function ChatViewWindow({ view, label, children }: Props) {
+// The pointer aims at the switch by its distance from the window's top right
+// corner, so the header's height and right padding are part of that aim.
+export function ChatViewWindow({ view, children }: Props) {
   const terminal = view === "terminal";
   return (
     <div
-      role="img"
-      aria-label={label}
-      className={`flex flex-col overflow-hidden rounded-[14px] shadow-[0_24px_48px_-28px_rgba(17,24,39,0.55)] ring-1 ring-gray-900/10 lg:h-[27.5rem] dark:ring-white/10 ${
+      className={`flex h-full flex-col overflow-hidden rounded-[14px] shadow-[0_24px_48px_-28px_rgba(17,24,39,0.55)] ring-1 ring-gray-900/10 dark:ring-white/10 ${
         terminal ? "bg-[#121212] text-[#d4d4d4]" : "bg-[#1a1a1a] text-[#ececec]"
       }`}
     >

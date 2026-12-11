@@ -1,100 +1,22 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowDown, ShieldCheck } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import {
-  DOWNLOAD_ENTRIES,
+  downloadDetails,
   fileType,
-  formatSize,
-  GIT_FOR_WINDOWS_URL,
+  isBetaOs,
   OS_NAMES,
-  OS_REQUIREMENTS,
+  osRequirements,
   type DownloadEntry,
-  type DownloadPlatform,
   type ReleaseSummary,
 } from "@/lib/downloads";
 import { useMacChip, type Platform } from "@/lib/use-platform";
 import { BetaTag } from "./beta-tag";
 import { DownloadLink } from "./download-link";
+import { eyebrow, note } from "./download-note";
 import { OsIcon } from "./os-icon";
 import { OtherDownloads } from "./other-downloads";
-
-const LINK =
-  "font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 hover:decoration-current dark:text-gray-300 dark:decoration-gray-600 dark:hover:text-white";
-
-function BuildLink({
-  platform,
-  children,
-}: {
-  platform: DownloadPlatform;
-  children: ReactNode;
-}) {
-  return (
-    <DownloadLink entry={DOWNLOAD_ENTRIES[platform]} className={LINK}>
-      {children}
-    </DownloadLink>
-  );
-}
-
-// A Mac build is only ever picked from the chip the browser named, so the
-// label says what was found; Safari names none, and that case falls through
-// to the generic label.
-function eyebrow(platform: Platform, chip: string | null, onMac: boolean) {
-  if (platform === "mac-arm") return `Detected: ${chip ?? "Apple Silicon"}`;
-  if (platform === "mac-intel") return "Detected: Intel Mac";
-  return `Recommended for this ${onMac ? "Mac" : "PC"}`;
-}
-
-// Why this build, and the way out when the guess is wrong. Safari doesn't
-// say which chip a Mac has, so that case (and the server render) says so
-// instead of claiming a detection.
-function note(platform: Platform): ReactNode {
-  switch (platform) {
-    case "mac-arm":
-      return (
-        <>
-          Downloading for a Mac with an Intel chip?{" "}
-          <BuildLink platform="mac-intel">Get the Intel build</BuildLink>.
-        </>
-      );
-    case "mac-intel":
-      return (
-        <>
-          Downloading for a Mac with an Apple M-series chip?{" "}
-          <BuildLink platform="mac-arm">Get the Apple Silicon build</BuildLink>.
-        </>
-      );
-    case "windows-x64":
-      return (
-        <>
-          Not code-signed yet: if SmartScreen warns, choose More info, then Run
-          anyway. Needs{" "}
-          <a
-            href={GIT_FOR_WINDOWS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={LINK}
-          >
-            Git for Windows
-          </a>
-          .
-        </>
-      );
-    case "linux-deb":
-      return "Picked from your browser, for Debian and Ubuntu. Not code-signed yet.";
-    case "linux-rpm":
-      return "Picked from your browser, for Fedora. Needs glibc 2.35 or newer; not code-signed yet.";
-    default:
-      return (
-        <>
-          Your browser doesn&apos;t say which chip this Mac has, and most have
-          Apple Silicon. Intel chip?{" "}
-          <BuildLink platform="mac-intel">Get the Intel build</BuildLink>. Apple
-          menu → About This Mac shows which one yours has.
-        </>
-      );
-  }
-}
+import { SignedNote } from "./signed-note";
 
 type Props = {
   entry: DownloadEntry;
@@ -111,13 +33,6 @@ export function RecommendedDownload({
   listOthers = true,
 }: Props) {
   const chip = useMacChip();
-  const size = release?.sizes[entry.platform];
-  const onMac = entry.os === "macos";
-  const details = [
-    `${OS_NAMES[entry.os]} ${OS_REQUIREMENTS[entry.os]}`,
-    size !== undefined && formatSize(size),
-    release && `v${release.version}`,
-  ].filter(Boolean);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-sm dark:border-gray-800 dark:bg-[#111] dark:shadow-none">
@@ -131,23 +46,21 @@ export function RecommendedDownload({
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full bg-emerald-500"
             />
-            {eyebrow(platform, chip, onMac)}
+            {eyebrow(platform, chip, entry.os === "macos")}
           </p>
           <h3 className="mt-1 flex flex-wrap items-center gap-x-2 text-lg font-bold tracking-tight text-gray-900 dark:text-white">
             {OS_NAMES[entry.os]} · {entry.choiceLabel}
-            {!onMac && (
+            {isBetaOs(entry.os) && (
               <BetaTag className="border-gray-300 text-gray-500 dark:border-gray-700 dark:text-gray-400" />
             )}
           </h3>
           <p className="mt-0.5 text-[13px] tabular-nums text-gray-500 dark:text-gray-400">
-            {details.join(" · ")}
+            {downloadDetails(entry, release, osRequirements(entry.os))}
           </p>
-          {onMac && (
-            <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-gray-500 dark:text-gray-400">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Signed and notarized by Apple
-            </p>
-          )}
+          <SignedNote
+            os={entry.os}
+            className="mt-0.5 text-gray-500 dark:text-gray-400"
+          />
         </div>
         <DownloadLink
           entry={entry}

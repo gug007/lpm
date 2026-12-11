@@ -1,10 +1,9 @@
 import { gap, line, s, type Line } from "@/components/terminal-line";
-import { CLAUDE_SESSION, PHONE_FROM } from "./before-after-session";
-import { SHOT } from "./before-after-shot";
+import { CLAUDE_SESSION } from "./before-after-session";
 
 // The pile is deliberately colourless: greys, the two agent CLIs' own brand
 // marks, and nothing else. State colour — green for running, amber for an agent
-// that needs you — only exists on the other side of the divider, which is the
+// that needs you — only exists in the lpm picture beside it, which is the
 // whole argument the section makes. Do not add emerald here.
 const TEXT = "text-[#d4d4d4]";
 const LIGHT = "text-[#9a9a9a]";
@@ -16,11 +15,6 @@ const PROMPT_CHAR = "text-[#707070]";
 // Reuses the pd-blink keyframe, which the reduced-motion block already kills.
 const CARET = "text-[#9a9a9a] [animation:pd-blink_1.05s_steps(1)_infinite]";
 
-export type Layout = "desk" | "phone";
-
-/** A spot on a stage, in stage em. `w`/`h` override the window's drawn size. */
-export type Place = { x: number; y: number; r: number; w?: number; h?: number; lines?: Line[] };
-
 export type PileWindow = {
   key: string;
   kind: "service" | "agent";
@@ -29,22 +23,17 @@ export type PileWindow = {
   badge?: string;
   mark?: { t: string; c: string };
   lines: Line[];
-  /** Drawn size, in em. */
+  /** Its spot on the pile's stage and its drawn size, in stage em; `r` in degrees. */
+  x: number;
+  y: number;
+  r: number;
   w: number;
   h: number;
-} & Record<Layout, Place>;
-
-// Both pictures share one stage per layout, so the divider trades a window for
-// the place it takes in lpm: the auth-service services lie over their tabs, the
-// Claude window over the pane, and ml-pipeline's waiting Codex sits buried under
-// its own notebook. The offsets were fitted to the capture's layout; a new
-// capture, or a new spot for it, means refitting them.
-const tall = (w: number) => (w * SHOT.h) / SHOT.w;
-
-export const STAGES: Record<Layout, { w: number; h: number; lpm: { x: number; y: number; w: number; h: number } }> = {
-  desk: { w: 100, h: 47.5, lpm: { x: 49, y: 4.5, w: 45, h: tall(45) } },
-  phone: { w: 39, h: 36, lpm: { x: 1, y: 2.35, w: 37, h: tall(37) } },
 };
+
+// The pile's stage, in em: the panel sets 1em to 1/39 of its width. ml-pipeline's
+// waiting Codex sits buried under its own notebook, which is the point of it.
+export const PILE_STAGE = { w: 39, h: 36 };
 
 // Ordered back to front: DOM order is paint order.
 export const WINDOWS: PileWindow[] = [
@@ -58,10 +47,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("- Local:  ", LIGHT), s("http://localhost:3000", TEXT)),
       line(s("✓ Ready in 842ms", LIGHT)),
     ],
-    w: 19.6,
+    x: -1.2,
+    y: 1,
+    r: -3,
+    w: 16.6,
     h: 8.6,
-    desk: { x: 6.5, y: 6.5, r: -3 },
-    phone: { x: -1.2, y: 1, r: -3, w: 16.6 },
   },
   {
     key: "claude-auth",
@@ -69,10 +59,11 @@ export const WINDOWS: PileWindow[] = [
     label: "claude · auth-service",
     mark: { t: "✻", c: CLAUDE_ORANGE },
     lines: CLAUDE_SESSION,
-    w: 31.5,
-    h: 24.4,
-    desk: { x: 61.5, y: 15.4, r: 0 },
-    phone: { x: 17.8, y: 22.4, r: 0, w: 20.8, h: 13, lines: CLAUDE_SESSION.slice(PHONE_FROM) },
+    x: 17.8,
+    y: 22.4,
+    r: 0,
+    w: 20.8,
+    h: 13,
   },
   {
     // The point of the whole left half: an agent finished, asked a question,
@@ -90,10 +81,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("  committed?", TEXT)),
       gap(s("› ", "font-semibold text-[#6b6b6b]"), s("▌", CARET)),
     ],
-    w: 23.4,
-    h: 15.5,
-    desk: { x: 30, y: 22.4, r: -1.5 },
-    phone: { x: 0, y: 19.4, r: -1.5, w: 17.4, h: 12.4 },
+    x: 0,
+    y: 19.4,
+    r: -1.5,
+    w: 17.4,
+    h: 12.4,
   },
   {
     key: "server",
@@ -105,10 +97,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("server listening on :8080", LIGHT)),
       line(s('GET /healthz 200 0.4ms "kube-probe/1.29"', DIM)),
     ],
-    w: 18.8,
+    x: 14.6,
+    y: 0.4,
+    r: 1.5,
+    w: 14.6,
     h: 8.4,
-    desk: { x: 57.6, y: 3.6, r: 1.5 },
-    phone: { x: 14.6, y: 0.4, r: 1.5, w: 14.6 },
   },
   {
     key: "postgres",
@@ -119,10 +112,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("PostgreSQL 16.1 starting up...", DIM)),
       line(s("database system is ready to accept connections", LIGHT)),
     ],
-    w: 17.6,
+    x: 19.2,
+    y: 2.2,
+    r: -1,
+    w: 13.6,
     h: 7.2,
-    desk: { x: 63.6, y: 5.4, r: -1 },
-    phone: { x: 19.2, y: 2.2, r: -1, w: 13.6 },
   },
   {
     key: "api",
@@ -134,10 +128,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("* Listening on ", LIGHT), s("http://0.0.0.0:3001", TEXT)),
       line(s("Completed 200 OK in 3ms", DIM)),
     ],
-    w: 21,
+    x: 19.2,
+    y: 31.6,
+    r: 3,
+    w: 18,
     h: 8.6,
-    desk: { x: 56.2, y: 37.42, r: 3 },
-    phone: { x: 19.2, y: 31.6, r: 3, w: 18 },
   },
   {
     key: "redis",
@@ -149,10 +144,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("* oO0OoO0OoO0Oo Redis is starting", DIM)),
       line(s("* Ready to accept connections tcp", LIGHT)),
     ],
-    w: 16,
+    x: 24.4,
+    y: 3.8,
+    r: -2.5,
+    w: 14.4,
     h: 8.2,
-    desk: { x: 69.8, y: 7.2, r: -2.5 },
-    phone: { x: 24.4, y: 3.8, r: -2.5, w: 14.4 },
   },
   {
     key: "notebook",
@@ -164,10 +160,11 @@ export const WINDOWS: PileWindow[] = [
       line(s("Jupyter Server 2.12.1 is running at:", LIGHT)),
       line(s("http://localhost:8888/lab?token=9e2e…", TEXT)),
     ],
-    w: 20.4,
-    h: 8.6,
-    desk: { x: 31.5, y: 32.4, r: 2.5 },
-    phone: { x: 1.2, y: 29, r: 2.5, w: 15.6, h: 8 },
+    x: 1.2,
+    y: 29,
+    r: 2.5,
+    w: 15.6,
+    h: 8,
   },
   {
     key: "claude-docs",
@@ -181,10 +178,11 @@ export const WINDOWS: PileWindow[] = [
       gap(s("✻ Churned for 52s", DIM)),
       gap(s("❯ ", PROMPT_CHAR), s("▌", CARET)),
     ],
-    w: 23.4,
-    h: 13.4,
-    desk: { x: 6.5, y: 21.8, r: -2 },
-    phone: { x: 18.4, y: 11, r: -2, w: 19.6, h: 10.6 },
+    x: 18.4,
+    y: 11,
+    r: -2,
+    w: 19.6,
+    h: 10.6,
   },
   {
     key: "codex",
@@ -207,10 +205,11 @@ export const WINDOWS: PileWindow[] = [
         s("(26s • esc to interrupt)", FAINT),
       ),
     ],
-    w: 23.2,
-    h: 12.8,
-    desk: { x: 21.5, y: 8.4, r: 2 },
-    phone: { x: -0.6, y: 8.8, r: 2, w: 17.6, h: 10.4 },
+    x: -0.6,
+    y: 8.8,
+    r: 2,
+    w: 17.6,
+    h: 10.4,
   },
 ];
 

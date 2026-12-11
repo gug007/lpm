@@ -106,6 +106,18 @@ export const PERMISSION_PUSH: Push = {
   actions: ["Allow", "Deny"],
 };
 
+// A Claude question as lpm Link's push shows it (AgentAlertChoices.swift): the
+// project, "<tab> — <question>", each choice with what it means, then a button
+// per choice and one to write an answer, named after the form's own last row.
+// The words are the ones on ASK_SCREEN.
+export const QUESTION_PUSH: Push = {
+  title: "auth-service",
+  subtitle: "Claude — Tests pass. How should I ship the rate limiter?",
+  body: "Commit and open a PR: Push a branch and open a pull request for review.\nCommit only: Commit on this branch and leave it unpushed.",
+  time: "now",
+  actions: ["Commit and open a PR", "Commit only", "Type something else…"],
+};
+
 // How each side names the other in its "Active in …" placeholder: the Mac
 // sees the phone's device name, the phone sees the Mac's window.
 export const PHONE_SURFACE = "iPhone";

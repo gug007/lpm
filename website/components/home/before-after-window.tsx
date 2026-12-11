@@ -1,5 +1,5 @@
 import { TerminalLine } from "@/components/terminal-line";
-import type { Layout, PileWindow } from "./before-after-data";
+import type { PileWindow } from "./before-after-data";
 
 // Every length is in `em`, and the stage sets 1em from its own width, so the
 // whole picture scales with one font-size instead of a breakpoint per width.
@@ -14,18 +14,16 @@ const LIGHTS = "h-[0.7em] w-[0.7em] shrink-0 rounded-full bg-[#4a4a4a]";
 const FRAME =
   "absolute overflow-hidden rounded-[0.6em] bg-[#1a1a1a] ring-1 ring-white/10 shadow-[0_1px_0_0_rgba(0,0,0,0.3),0_10px_24px_-10px_rgba(0,0,0,0.35)] dark:ring-white/[0.16] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.8),0_10px_24px_-10px_rgba(0,0,0,0.85)]";
 
-export function PileWindowCard({ win, layout }: { win: PileWindow; layout: Layout }) {
-  const place = win[layout];
-  const lines = place.lines ?? win.lines;
+export function PileWindowCard({ win }: { win: PileWindow }) {
   return (
     <div
       className={FRAME}
       style={{
-        left: `${place.x}em`,
-        top: `${place.y}em`,
-        width: `${place.w ?? win.w}em`,
-        height: `${place.h ?? win.h}em`,
-        rotate: `${place.r}deg`,
+        left: `${win.x}em`,
+        top: `${win.y}em`,
+        width: `${win.w}em`,
+        height: `${win.h}em`,
+        rotate: `${win.r}deg`,
       }}
     >
       <div className="flex h-[2.6em] shrink-0 items-center gap-[0.55em] border-b border-[#2e2e2e] bg-[#252526] px-[0.8em]">
@@ -51,7 +49,7 @@ export function PileWindowCard({ win, layout }: { win: PileWindow; layout: Layou
       <div className="overflow-hidden px-[0.75em] py-[0.5em] font-mono [mask-image:linear-gradient(to_right,#000_93%,transparent)] [-webkit-mask-image:linear-gradient(to_right,#000_93%,transparent)]">
         {/* A window shows the tail of its scrollback, so its top row never
             opens on a blank line. */}
-        {lines.map((l, i) => (
+        {win.lines.map((l, i) => (
           <TerminalLine
             key={i}
             line={i === 0 ? { ...l, gap: false } : l}

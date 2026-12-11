@@ -33,26 +33,42 @@ export function Personas() {
   return (
     <section aria-labelledby="personas-heading" className="pb-4">
       <div className="mx-auto max-w-5xl px-6">
-        <h2 id="personas-heading" className="sr-only">
-          Who lpm is for
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-          {PERSONAS.map((persona) => (
-            <li key={persona.href}>
+        <div className="mb-2 flex items-baseline justify-between gap-4">
+          <h2
+            id="personas-heading"
+            className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-white"
+          >
+            Who lpm is for
+          </h2>
+          <span className="hidden text-[13px] text-gray-400 sm:block dark:text-gray-500">
+            Pick the row that sounds like you
+          </span>
+        </div>
+        <ul className="border-b border-gray-200 dark:border-gray-800">
+          {PERSONAS.map((persona, i) => (
+            <li
+              key={persona.href}
+              className="border-t border-gray-200 py-1.5 dark:border-gray-800"
+            >
               <Link
                 href={persona.href}
-                className="group flex h-full flex-col rounded-2xl border border-gray-200 bg-white px-5 py-4 transition-colors hover:border-gray-300 sm:py-5 dark:border-gray-800 dark:bg-white/[0.02] dark:hover:border-gray-700"
+                className="group -mx-3 grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-xl px-3 py-3.5 transition-colors hover:bg-gray-50 sm:py-4 lg:grid-cols-[2.5rem_17rem_minmax(0,1fr)_auto] lg:items-center lg:gap-x-6 dark:hover:bg-white/[0.03]"
               >
-                <span className="text-[13px] text-gray-500 dark:text-gray-400">
-                  {persona.lead}
+                <span className="pt-0.5 font-mono text-[13px] text-gray-400 tabular-nums lg:pt-0 dark:text-gray-500">
+                  {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-white">
-                  {persona.title}
+                <span className="flex flex-col">
+                  <span className="text-[13px] text-gray-500 dark:text-gray-400">
+                    {persona.lead}
+                  </span>
+                  <span className="text-lg font-semibold tracking-tight text-gray-900 sm:text-xl dark:text-white">
+                    {persona.title}
+                  </span>
                 </span>
-                <span className="mt-1.5 text-pretty text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
+                <span className="col-start-2 text-pretty text-sm leading-relaxed text-gray-600 lg:col-start-auto dark:text-gray-400">
                   {persona.body}
                 </span>
-                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-medium text-gray-700 dark:text-gray-300">
+                <span className="col-start-2 inline-flex items-center gap-1 pt-1 text-sm font-medium text-gray-900 lg:col-start-auto lg:justify-self-end lg:pt-0 dark:text-gray-100">
                   <span className="underline decoration-gray-300 underline-offset-4 group-hover:decoration-current dark:decoration-gray-600">
                     {persona.link}
                   </span>

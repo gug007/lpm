@@ -3,6 +3,7 @@ import {
   ANSWER_PUSH,
   EARLIER_PUSH,
   OPEN_TAB,
+  type Push,
 } from "@/components/home/paired-devices-data";
 import { PushCard } from "@/components/home/paired-devices-push";
 
@@ -10,12 +11,13 @@ type Props = {
   notified: boolean;
   expanded: boolean;
   pressed: boolean;
+  push?: Push;
 };
 
 // The lock screen the phone sits on until the agent's turn ends: the push
 // opens to show the answers it takes, and Open Tab brings up that exact
 // terminal.
-export function PhoneLock({ notified, expanded, pressed }: Props) {
+export function PhoneLock({ notified, expanded, pressed, push = ANSWER_PUSH }: Props) {
   return (
     <div className="flex flex-1 flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#1f2937_0%,#111113_60%)] px-2.5 pb-5">
       <div className="mt-10 flex flex-col items-center text-gray-100">
@@ -29,7 +31,7 @@ export function PhoneLock({ notified, expanded, pressed }: Props) {
       </div>
       <div className="mt-auto flex flex-col gap-1.5">
         <PushCard
-          push={ANSWER_PUSH}
+          push={push}
           expanded={expanded}
           pressedAction={pressed ? OPEN_TAB : null}
           className={`${

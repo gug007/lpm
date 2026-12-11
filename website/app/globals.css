@@ -429,7 +429,19 @@ html {
   }
 }
 
-/* Before/After: a state chip under the slider rings the rows in that state. */
+/* Home: the ring a click leaves under the chat view's pointer. */
+@keyframes cv-ripple {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0.75;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Before/After: a state chip in the legend rings the rows in that state. */
 .ba-state {
   transition: box-shadow 0.2s ease;
 }

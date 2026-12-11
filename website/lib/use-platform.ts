@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import {
   DOWNLOAD_ENTRIES,
+  DOWNLOADS_BY_OS,
   type DesktopOs,
   type DownloadEntry,
   type DownloadPlatform,
@@ -181,4 +182,11 @@ export function detectedOs(platform: Platform): DesktopOs | null {
 // detection usually only confirms it.
 export function primaryDownload(platform: Platform): DownloadEntry {
   return DOWNLOAD_ENTRIES[isDownloadPlatform(platform) ? platform : "mac-arm"];
+}
+
+// The build a download button hands over: the focused system's on a page about
+// one, otherwise the detected one. A phone or an ARM Linux computer gets none.
+export function offeredDownload(platform: Platform, focus?: DesktopOs): DownloadEntry | null {
+  if (isMobilePlatform(platform) || platform === "linux-arm") return null;
+  return focus && detectedOs(platform) !== focus ? DOWNLOADS_BY_OS[focus][0] : primaryDownload(platform);
 }

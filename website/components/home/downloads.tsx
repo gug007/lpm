@@ -15,6 +15,7 @@ import { trackGithubVisit } from "@/lib/analytics";
 import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   DOWNLOAD_ENTRIES,
+  DOWNLOAD_OS_ORDER,
   type DesktopOs,
   type DownloadEntry,
   type ReleaseSummary,
@@ -37,9 +38,10 @@ import {
   downloadOsAnchor,
   useRequestedDownloadOs,
 } from "./download-os-hash";
+import { DownloadLeadCard } from "./download-lead-card";
 import { DownloadOsTabs } from "./download-os-tabs";
+import { DownloadSideCard } from "./download-side-card";
 import { DownloadTable } from "./download-table";
-import { RecommendedDownload } from "./recommended-download";
 import { SendLinkButton } from "./send-link-button";
 
 const BUILD_COUNT = Object.keys(DOWNLOAD_ENTRIES).length;
@@ -82,7 +84,7 @@ export function Downloads({
       id="download"
       className="scroll-mt-20 py-20 sm:py-24 border-t border-gray-200 dark:border-gray-800 text-center"
     >
-      <div className="max-w-3xl mx-auto px-6">
+      <div className="max-w-5xl mx-auto px-6">
         <div className="flex flex-col items-center gap-3 mb-12">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 tracking-wide uppercase">
             <Package className="w-3 h-3" />
@@ -121,19 +123,35 @@ export function Downloads({
             </div>
           </div>
         ) : (
-          <div className="mx-auto max-w-3xl">
-            {recommended ? (
-              <RecommendedDownload
-                entry={recommended}
-                platform={platform}
-                release={release}
-              />
-            ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+          <div>
+            {/* Your system leads; the other two sit beside it with a button
+                per build. Without a build to recommend, all three sit even. */}
+            {!recommended && (
+              <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
                 There&apos;s no ARM build for Linux yet. The packages below are
                 for 64-bit x86 (amd64) computers.
               </p>
             )}
+            <div
+              className={`grid gap-3.5 ${
+                recommended
+                  ? "md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                  : "md:grid-cols-3"
+              }`}
+            >
+              {recommended && (
+                <DownloadLeadCard
+                  entry={recommended}
+                  platform={platform}
+                  release={release}
+                />
+              )}
+              {DOWNLOAD_OS_ORDER.filter((os) => os !== recommended?.os).map(
+                (os) => (
+                  <DownloadSideCard key={os} os={os} />
+                ),
+              )}
+            </div>
             {recommended && (
               <button
                 type="button"
@@ -154,7 +172,11 @@ export function Downloads({
                 />
               </button>
             )}
-            <div id={tableId} hidden={!expanded} className="mt-4">
+            <div
+              id={tableId}
+              hidden={!expanded}
+              className="mx-auto mt-4 max-w-3xl"
+            >
               <DownloadOsTabs
                 value={phoneOs}
                 onChange={(os) => {

@@ -15,19 +15,16 @@ const ICON = "h-3.5 w-3.5 shrink-0";
 
 // What people check before installing, on one readable line. The build being
 // offered decides the signing claim: only the Mac builds are signed. The other
-// systems only join where the whole line still fits on one row. A brief line,
-// for a button that sits beside a heading, keeps the license and the signing.
+// systems only join where the whole line still fits on one row.
 // compactOnPhone keeps a phone, which can't install anyway, to the one row that
 // fits it instead of a stack.
 export function HeroTrustLine({
   os,
   withPlatforms = false,
-  brief = false,
   compactOnPhone = false,
 }: {
   os: DesktopOs | null;
   withPlatforms?: boolean;
-  brief?: boolean;
   compactOnPhone?: boolean;
 }) {
   const { release, downloads } = useRelease();
@@ -52,7 +49,7 @@ export function HeroTrustLine({
     <DotRow
       stackOnMobile
       items={[
-        !brief && updatedAt && (
+        updatedAt && (
           <ReleaseFreshness
             key="updated"
             publishedAt={updatedAt}
@@ -80,7 +77,7 @@ export function HeroTrustLine({
             )}
           </Link>
         ),
-        !brief && downloadCount,
+        downloadCount,
       ]}
       wideTail={
         withPlatforms && os && <HeroPlatforms os={os} className={ITEM} />

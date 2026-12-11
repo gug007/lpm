@@ -1,42 +1,56 @@
+import type { CSSProperties } from "react";
+import { ArrowRight } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
-import { BeforeAfterClaim } from "./before-after-claim";
-import { BeforeAfterCompare } from "./before-after-compare";
+import { AGENT_COUNT, PILE_STAGE, SERVICE_COUNT } from "./before-after-data";
 import { CompareDescription } from "./before-after-descriptions";
-import { CountLine, WINDOW_COUNT } from "./before-after-legend";
-import { LpmLayer, PileLayer } from "./before-after-stage";
+import { WindowCount } from "./before-after-legend";
+import { LPM_STAGE, LpmPanel, PilePanel } from "./before-after-stage";
 import { StateLegend } from "./before-after-state-legend";
-import { BeforeAfterSwitch } from "./before-after-switch";
 
-const DESCRIPTION_ID = "before-after-description";
+// Each picture wears its own count, so the numbers say it before the pictures
+// do. Captions and panels share grid rows, so both panels start on one line,
+// and the columns split by stage width so both panels come out the same height.
+const FIGURE = "min-w-0 md:row-span-2 md:grid md:grid-rows-subgrid";
+const COLUMNS = { "--pile": `${PILE_STAGE.w}fr`, "--lpm": `${LPM_STAGE.w}fr` } as CSSProperties;
 
 export function BeforeAfter() {
   return (
     <section className="relative overflow-x-clip py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
-          className="mb-6"
+          className="mb-10 sm:mb-12"
           eyebrow="Before / after"
           title="Stop hunting for the window that’s waiting on you"
+          description={`Same ${SERVICE_COUNT} services and ${AGENT_COUNT} agents, and a sidebar that shows which one needs you.`}
         />
-        <BeforeAfterClaim />
-        <CompareDescription id={DESCRIPTION_ID} />
-        <div data-state-scope className="hidden md:block">
-          <BeforeAfterCompare
-            before={<PileLayer layout="desk" />}
-            after={<LpmLayer layout="desk" />}
-            describedBy={DESCRIPTION_ID}
-          />
-          <div className="mt-4">
+        <CompareDescription />
+        <div
+          data-state-scope
+          style={COLUMNS}
+          className="grid gap-y-8 md:grid-cols-[minmax(0,var(--pile))_auto_minmax(0,var(--lpm))] md:gap-x-5 md:gap-y-4"
+        >
+          <figure className={`${FIGURE} md:col-start-1`}>
+            <figcaption className="mb-4 md:mb-0">
+              <WindowCount side="before" />
+            </figcaption>
+            <PilePanel />
+          </figure>
+          <div
+            aria-hidden="true"
+            className="hidden flex-col items-center gap-1 self-center text-gray-400 md:col-start-2 md:row-start-2 md:flex dark:text-gray-500"
+          >
+            <ArrowRight className="h-6 w-6" strokeWidth={1.75} />
+            <span className="font-mono text-[11px]">lpm</span>
+          </div>
+          <figure className={`${FIGURE} md:col-start-3 md:row-start-1`}>
+            <figcaption className="mb-4 md:mb-0">
+              <WindowCount side="after" />
+            </figcaption>
+            <LpmPanel />
+          </figure>
+          <div className="md:col-start-3">
             <StateLegend />
           </div>
-        </div>
-        <div data-state-scope className="md:hidden">
-          <BeforeAfterSwitch
-            before={<PileLayer layout="phone" />}
-            after={<LpmLayer layout="phone" />}
-            windows={WINDOW_COUNT}
-            counts={{ before: <CountLine side="before" />, after: <CountLine side="after" /> }}
-          />
         </div>
       </div>
     </section>

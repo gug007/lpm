@@ -17,7 +17,7 @@ export function Hero() {
       <div className="relative mx-auto max-w-5xl px-6">
         <HeroAgents />
         <h1 className="text-balance bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 bg-clip-text text-[clamp(1.6rem,8.2vw,2.25rem)] font-extrabold leading-[1.06] tracking-tight text-transparent sm:text-[2.625rem] md:text-[clamp(2.75rem,min(6.2vh,6.6vw),3.75rem)] dark:from-white dark:via-gray-100 dark:to-gray-400">
-          Run your dev servers and coding agents in one window
+          Run AI coding agents in parallel, next to your dev servers
         </h1>
         <p className="mx-auto mt-5 max-w-3xl text-balance text-base leading-relaxed text-gray-600 sm:text-[17px] dark:text-gray-400">
           <strong className="font-semibold text-gray-900 sm:block dark:text-gray-100">

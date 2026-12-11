@@ -24,7 +24,6 @@ export const LESSONS_PATH = "/lessons";
 export const lessonPath = (lesson: string): string => `${LESSONS_PATH}/${lesson}`;
 export const DEMO_PATH = "/demo";
 export const DEMO_ANCHOR = "#demo";
-export const LESSONS_ANCHOR = "#lessons";
 export const BEST_TERMINAL_MAC_PATH = "/best-terminal-for-mac";
 export const MAC_TERMINAL_DEVELOPERS_PATH = "/mac-terminal-for-developers";
 export const WINDOWS_TERMINAL_DEVELOPERS_PATH = "/terminal-for-windows-developers";

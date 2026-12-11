@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { SquarePen } from "lucide-react";
 import type { Push } from "@/components/home/paired-devices-data";
 
 export function PushCard({
@@ -34,12 +35,16 @@ export function PushCard({
             </span>
           </span>
           {push.subtitle && (
-            <span className="mt-0.5 block truncate text-[10px] font-medium text-gray-100">
+            <span
+              className={`mt-0.5 block text-[10px] font-medium leading-snug text-gray-100 ${
+                expanded ? "" : "truncate"
+              }`}
+            >
               {push.subtitle}
             </span>
           )}
           <span
-            className={`mt-0.5 block text-[10px] leading-snug text-gray-200 ${
+            className={`mt-0.5 block whitespace-pre-line text-[10px] leading-snug text-gray-200 ${
               expanded ? "" : "line-clamp-2"
             }`}
           >
@@ -57,11 +62,15 @@ export function PushCard({
             {push.actions.map((action) => (
               <span
                 key={action}
-                className={`block border-t border-white/10 px-3 py-1.5 text-[10px] font-medium transition-colors duration-200 ${
+                className={`flex items-center justify-between gap-2 border-t border-white/10 px-3 py-1.5 text-[10px] font-medium transition-colors duration-200 ${
                   action === "Deny" ? "text-[#ff6961]" : "text-gray-100"
                 } ${pressedAction === action ? "bg-white/20" : ""}`}
               >
                 {action}
+                {/* A written answer's button carries iOS's compose icon. */}
+                {action.endsWith("…") && (
+                  <SquarePen className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
+                )}
               </span>
             ))}
           </span>

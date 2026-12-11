@@ -9,7 +9,6 @@ import { Downloads } from "@/components/home/downloads";
 import { Features } from "@/components/home/features";
 import { Hero } from "@/components/home/hero";
 import { HomeFaq } from "@/components/home/home-faq";
-import { HowItWorks } from "@/components/home/how-it-works";
 import { PairedDevices } from "@/components/home/paired-devices";
 import { ParallelHighway } from "@/components/home/parallel-highway";
 import { Personas } from "@/components/home/personas";
@@ -25,14 +24,7 @@ export const metadata: Metadata = {
   },
 };
 
-const structuredData = [
-  youtubeLessonJsonLd("lpm-in-3-minutes"),
-  youtubeLessonJsonLd("add-project"),
-  youtubeLessonJsonLd("start-project"),
-  youtubeLessonJsonLd("add-action"),
-  youtubeLessonJsonLd("switch-profiles"),
-  youtubeLessonJsonLd("parallel-agents"),
-];
+const structuredData = [youtubeLessonJsonLd("lpm-in-3-minutes")];
 
 export default async function HomePage() {
   const release = await getReleaseSummary();
@@ -50,7 +42,6 @@ export default async function HomePage() {
         <BeforeAfter />
         <ChatView />
         <CtaBand />
-        <HowItWorks />
         <PairedDevices />
         <Features />
         <HomeFaq />

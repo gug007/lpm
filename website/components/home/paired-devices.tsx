@@ -1,10 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { DevicesCapabilities } from "@/components/home/devices-capabilities";
-import { PhoneScene } from "@/components/home/devices-phone-scene";
+import { AskTrail } from "@/components/home/paired-devices-ask-trail";
+import { DevicesStores } from "@/components/home/paired-devices-stores";
 import { SectionHeader } from "@/components/section-header";
 import { detectedOs, usePlatform } from "@/lib/use-platform";
+
+// Only the phone app page plays the handoff, so the home page doesn't download it.
+const PhoneScene = dynamic(() =>
+  import("@/components/home/devices-phone-scene").then((m) => m.PhoneScene),
+);
 
 type Props = {
   // false on the phone app page itself, which keeps only the mirror, drops
@@ -21,7 +28,7 @@ const COPY = {
     description:
       "When Claude Code, Codex or Gemini CLI needs you, your phone gets a notification. Allow, deny or reply right from it, or open the terminal there — one session, running on your Mac the whole time.",
     summary:
-      "An illustration of one Claude Code session on a Mac and an iPhone. The agent tightens a login rate limiter in lpm on the Mac, then stops to ask before committing, and the locked iPhone gets a notification with the question, which also shows on an Apple Watch beside it. It opens to show Reply, Review Changes and Open Tab. Open Tab brings up the same terminal on the phone, which takes control, so the Mac shows “Active in iPhone” with a Take control button. From the phone you answer “yes — commit & open the PR” and the agent carries on. Then the Mac takes control back and the phone shows the terminal is active there.",
+      "One Claude Code question followed across three screens. On the Mac, lpm shows auth-service, where Claude has tightened the login rate limiter and asks how to ship it: commit and open a PR, commit only, or type something else. On the locked iPhone the question arrives as a notification with a button for each answer. On an Apple Watch the same notification shows the same buttons.",
   },
   // The home copy for Windows and Linux visitors.
   homePc: {
@@ -72,17 +79,21 @@ export function PairedDevices({ companionLink = true, flush = false }: Props) {
           description={heading.description}
         />
 
-        <PhoneScene
-          paused={paused}
-          onTogglePause={() => setPaused((p) => !p)}
-          summary={copy.summary}
-          appStore={companionLink}
-        />
-
-        {companionLink && (
-          <div className="mt-10 border-t border-gray-200 pt-10 sm:mt-14 sm:pt-12 dark:border-gray-800/60">
-            <DevicesCapabilities />
-          </div>
+        {companionLink ? (
+          <>
+            <p className="sr-only">{copy.summary}</p>
+            <AskTrail computer={onPc ? "computer" : "Mac"} />
+            <DevicesStores />
+            <div className="mt-10 border-t border-gray-200 pt-8 sm:mt-12 dark:border-gray-800/60">
+              <DevicesCapabilities />
+            </div>
+          </>
+        ) : (
+          <PhoneScene
+            paused={paused}
+            onTogglePause={() => setPaused((p) => !p)}
+            summary={copy.summary}
+          />
         )}
       </div>
     </section>

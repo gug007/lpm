@@ -1,16 +1,22 @@
 import Image from "next/image";
-import { ANSWER_PUSH } from "@/components/home/paired-devices-data";
+import { ANSWER_PUSH, type Push } from "@/components/home/paired-devices-data";
 
 type Props = {
   className?: string;
   notified: boolean;
   expanded: boolean;
+  push?: Push;
 };
 
 // Apple Watch beside the locked iPhone: the face, then the same lpm alert the
 // phone passes on to it, scrolled down to its buttons once the alert opens up.
 // Handling it on the phone clears it here too.
-export function WatchReplica({ className = "", notified, expanded }: Props) {
+export function WatchReplica({
+  className = "",
+  notified,
+  expanded,
+  push = ANSWER_PUSH,
+}: Props) {
   return (
     <div className={className}>
       <div className="relative h-[8.5rem] w-[7.25rem]">
@@ -52,19 +58,19 @@ export function WatchReplica({ className = "", notified, expanded }: Props) {
                       className="h-3.5 w-3.5 rounded-full bg-gray-700 p-px"
                     />
                     <span className="text-[7px] text-gray-400">
-                      {ANSWER_PUSH.time}
+                      {push.time}
                     </span>
                   </span>
                   <span className="mt-1 truncate text-[9px] font-semibold text-white">
-                    {ANSWER_PUSH.title}
+                    {push.title}
                   </span>
                   <span className="truncate text-[8px] text-gray-300">
-                    {ANSWER_PUSH.subtitle}
+                    {push.subtitle}
                   </span>
                   <span className="mt-0.5 line-clamp-3 text-[8px] leading-[1.3] text-gray-400">
-                    {ANSWER_PUSH.body}
+                    {push.body}
                   </span>
-                  {ANSWER_PUSH.actions?.slice(0, 2).map((action) => (
+                  {push.actions?.slice(0, 2).map((action) => (
                     <span
                       key={action}
                       className="mt-1.5 rounded-full bg-[#2c2c2e] py-1 text-center text-[8px] font-medium text-white"

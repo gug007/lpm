@@ -140,6 +140,10 @@ export function isBetaOs(os: DesktopOs): boolean {
   return os !== "macos";
 }
 
+export function osRequirements(os: DesktopOs): string {
+  return `${OS_NAMES[os]} ${OS_REQUIREMENTS[os]}`;
+}
+
 export type ReleaseSummary = {
   version: string;
   publishedAt: string | null;
@@ -150,15 +154,16 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
-// A download button's second line: the build, then its size and version once
-// the release has loaded.
+// A download button's second line: the build (or whatever leads), then its
+// size and version once the release has loaded.
 export function downloadDetails(
   entry: DownloadEntry,
   release: ReleaseSummary | null,
+  lead: string = entry.choiceLabel,
 ): string {
   const size = release?.sizes[entry.platform];
   return [
-    entry.choiceLabel,
+    lead,
     size !== undefined && formatSize(size),
     release && `v${release.version}`,
   ]

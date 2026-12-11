@@ -5,7 +5,7 @@ import { Play } from "lucide-react";
 import { PhoneStoreButton } from "@/components/phone-store-button";
 import { useRelease } from "@/components/release-context";
 import type { AppStoreSource, DownloadSource } from "@/lib/analytics";
-import { DEMO_ANCHOR, LESSONS_ANCHOR } from "@/lib/links";
+import { DEMO_ANCHOR, lessonPath } from "@/lib/links";
 import {
   isDownloadPlatform,
   isMobilePlatform,
@@ -33,8 +33,8 @@ const SECONDARY =
 
 // From md up the interactive demo already sits under the hero, so the second
 // button offers what isn't on screen yet: the three-minute video, played over
-// the hero. The lessons section it links to is the fallback before hydration
-// and for a new tab. Narrower windows play that video in the demo's place.
+// the hero. The lesson's own page is the fallback before hydration and for a
+// new tab. Narrower windows play that video in the demo's place.
 function TourLink() {
   const [playing, setPlaying] = useState(false);
   return (
@@ -44,7 +44,7 @@ function TourLink() {
         Watch the demo
       </a>
       <a
-        href={LESSONS_ANCHOR}
+        href={lessonPath(OVERVIEW_LESSON.lesson)}
         aria-haspopup="dialog"
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
