@@ -1,23 +1,27 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { useSettingsStore } from "../store/settings";
+import { FOOTER_LESSONS } from "../footerLessons";
 import { APP_TIPS, shuffledTips } from "./appTips";
+import { AppTipLesson } from "./AppTipLesson";
 import { renderSegments } from "./KeyCombo";
 import { AppTipsModal } from "./AppTipsModal";
+import { footerItemAt } from "./tipRotation";
 
 const ROTATE_MS = 9000;
 
 const DEV = import.meta.env.DEV;
 
+const randomSeed = () => Math.floor(Math.random() * 0x7fffffff) || 1;
+
 // rowHeight: set while the footer is top-aligned, so the tip stays centred on
 // the first footer row.
-export function AppTip({ hasCli = true, rowHeight }: { hasCli?: boolean; rowHeight?: number }) {
+export function AppTip({ rowHeight }: { rowHeight?: number }) {
   const dismissed = useSettingsStore((s) => s.appTipsDismissed ?? false);
 
-  const tips = useMemo(() => {
-    const seed = Math.floor(Math.random() * 0x7fffffff) || 1;
-    return shuffledTips(APP_TIPS, seed).filter((t) => hasCli || !t.requiresCli);
-  }, [hasCli]);
+  const tips = useMemo(() => shuffledTips(APP_TIPS, randomSeed()), []);
+  const lessons = useMemo(() => shuffledTips(FOOTER_LESSONS, randomSeed()), []);
+  const count = tips.length + lessons.length;
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -27,13 +31,10 @@ export function AppTip({ hasCli = true, rowHeight }: { hasCli?: boolean; rowHeig
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (paused || tips.length <= 1) return;
-    const id = setTimeout(
-      () => setIndex((i) => (i + 1) % tips.length),
-      ROTATE_MS,
-    );
+    if (paused || count <= 1) return;
+    const id = setTimeout(() => setIndex((i) => i + 1), ROTATE_MS);
     return () => clearTimeout(id);
-  }, [paused, tips.length, index]);
+  }, [paused, count, index]);
 
   // The footer hands the tip whatever width is left after the action buttons.
   // Show it only when the current tip's natural width fits that slot, so a tip
@@ -48,11 +49,10 @@ export function AppTip({ hasCli = true, rowHeight }: { hasCli?: boolean; rowHeig
     const ro = new ResizeObserver(measure);
     ro.observe(slot);
     return () => ro.disconnect();
-  }, [index, tips.length, dismissed]);
+  }, [index, count, dismissed]);
 
-  if (dismissed || tips.length === 0) return null;
-
-  const tip = tips[index % tips.length];
+  const item = footerItemAt(index, tips, lessons);
+  if (dismissed || !item) return null;
 
   return (
     <>
@@ -69,25 +69,33 @@ export function AppTip({ hasCli = true, rowHeight }: { hasCli?: boolean; rowHeig
             fits ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          {DEV ? (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              aria-label="Show all tips"
-              title="Show all tips"
-              className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--accent-amber)] transition-colors hover:bg-[var(--composer-hover-bg)]"
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-            </button>
+          {item.kind === "lesson" ? (
+            <span key={`lesson:${item.lesson.id}`} className="app-tip-in flex items-center">
+              <AppTipLesson lesson={item.lesson} />
+            </span>
           ) : (
-            <Lightbulb className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
+            <>
+              {DEV ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  aria-label="Show all tips"
+                  title="Show all tips"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--accent-amber)] transition-colors hover:bg-[var(--composer-hover-bg)]"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <Lightbulb className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
+              )}
+              <span
+                key={item.tip.id}
+                className="app-tip-in flex items-center gap-1 whitespace-nowrap text-[12px] text-[var(--composer-fg-muted)]"
+              >
+                {renderSegments(item.tip.segments)}
+              </span>
+            </>
           )}
-          <span
-            key={tip.id}
-            className="app-tip-in flex items-center gap-1 whitespace-nowrap text-[12px] text-[var(--composer-fg-muted)]"
-          >
-            {renderSegments(tip.segments)}
-          </span>
         </div>
       </div>
       {DEV && <AppTipsModal open={showAll} onClose={() => setShowAll(false)} />}

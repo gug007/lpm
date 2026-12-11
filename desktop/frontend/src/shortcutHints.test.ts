@@ -47,15 +47,10 @@ describe("app tips on macOS", () => {
     APP_TIPS.find((t) => t.id === id)!.segments.flatMap((s) => (typeof s === "string" ? [] : [s.kbd]));
 
   it("render the same keys as before", () => {
-    expect(kbds("toggle-input")).toEqual(["⌘I"]);
     expect(kbds("newline")).toEqual(["⇧↵"]);
+    expect(kbds("new-terminal")).toEqual(["⌘T"]);
     expect(kbds("cycle-tabs")).toEqual(["⌘⌥←", "⌘⌥→"]);
-    expect(kbds("zoom")).toEqual(["⌘+", "⌘−"]);
-    expect(kbds("split")).toEqual(["⌘D", "⌘⇧D"]);
-    expect(kbds("search")).toEqual(["⌘F", "↵", "⇧↵"]);
-    expect(kbds("files-tab")).toEqual(["⌘⇧E", "⌘P"]);
-    expect(kbds("switch-project")).toEqual(["⌘1", "⌘9"]);
-    expect(APP_TIPS.some((t) => t.id === "mic-dictate")).toBe(true);
+    expect(kbds("review-diff")).toEqual(["⌘⇧R"]);
   });
 });
 

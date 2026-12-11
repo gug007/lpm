@@ -461,8 +461,8 @@ export const ROWS = {
     id: "terminal.appTips",
     reach: "attended",
     label: "App tips",
-    description: "A rotating shortcut tip under each terminal",
-    keywords: ["hints", "tips"],
+    description: "A rotating tip or video lesson under each terminal",
+    keywords: ["hints", "tips", "lessons", "videos", "youtube"],
   },
   "generate.geminiKey": {
     kind: "row",

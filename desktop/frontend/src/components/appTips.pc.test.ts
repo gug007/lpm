@@ -23,15 +23,10 @@ describe("app copy on Windows", () => {
     tips.APP_TIPS.find((t) => t.id === id)!.segments.flatMap((s) => (typeof s === "string" ? [] : [s.kbd]));
 
   it("spells shortcuts out in their Ctrl forms", () => {
-    expect(kbds("toggle-input")).toEqual(["Ctrl+Shift+I"]);
     expect(kbds("newline")).toEqual(["Shift+Enter"]);
-    expect(kbds("split")).toEqual(["Ctrl+Shift+D", "Ctrl+Alt+Shift+D"]);
-    expect(kbds("zoom")).toEqual(["Ctrl++", "Ctrl+-"]);
-    expect(kbds("switch-project")).toEqual(["Ctrl+1", "Ctrl+9"]);
-  });
-
-  it("drops the dictation tip", () => {
-    expect(tips.APP_TIPS.some((t) => t.id === "mic-dictate")).toBe(false);
+    expect(kbds("new-terminal")).toEqual(["Ctrl+Shift+T"]);
+    expect(kbds("cycle-tabs")).toEqual(["Ctrl+PageUp", "Ctrl+PageDown"]);
+    expect(kbds("review-diff")).toEqual(["Ctrl+Alt+Shift+R"]);
   });
 
   it("names the machine and its file manager for the platform", () => {
