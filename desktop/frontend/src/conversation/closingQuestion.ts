@@ -2,6 +2,8 @@
 // offers when they can be told from its words: yes or no, or the two ways it
 // names ("Should I push it now, or wait for review?"). Shared with lpm Link's
 // ClosingQuestion so the phone offers the same answers.
+import { capitalized } from "../speech";
+
 export interface ClosingQuestion {
   question: string;
   /** Two answers to send as they are, or none when the reader has to write one. */
@@ -29,8 +31,7 @@ export function closingQuestion(text: string): ClosingQuestion | null {
 /** The question in fewer words, where the reply already asks it whole: what the
  *  agent offers to do, "Push it?" for "Should I push it?". */
 export function shortQuestion(question: string): string {
-  const rest = question.replace(OFFER, "");
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+  return capitalized(question.replace(OFFER, ""));
 }
 
 function optionsOf(question: string): string[] {

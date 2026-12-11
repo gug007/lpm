@@ -5,6 +5,7 @@ use super::databases::{self, Brings, Kind};
 use super::packages::Project;
 use super::{compose, envfiles, packages, tools, Found, Remedy, StartItem};
 use crate::config::{self, ServiceFull};
+use crate::project_paths::fold;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -26,7 +27,7 @@ pub(super) struct Service {
 
 impl Service {
     pub fn new(name: &str, full: &ServiceFull, root: &str) -> Service {
-        let dir = super::tidy(Path::new(&config::resolve_cwd(root, &full.cwd)));
+        let dir = fold(Path::new(&config::resolve_cwd(root, &full.cwd)));
         Service {
             name: name.to_string(),
             port: full.port,
@@ -61,6 +62,18 @@ impl Service {
 struct Draft<T> {
     what: T,
     services: Vec<String>,
+}
+
+impl<T> Draft<T> {
+    /// "web needs", "web and api need".
+    fn who_needs(&self) -> String {
+        let needs = if self.services.len() == 1 {
+            "needs"
+        } else {
+            "need"
+        };
+        format!("{} {needs}", list(&self.services))
+    }
 }
 
 fn note<T: PartialEq>(drafts: &mut Vec<Draft<T>>, what: T, service: &str) {
@@ -120,14 +133,9 @@ fn missing_tools(services: &[Service], machine: &Machine) -> Vec<Found> {
         .iter()
         .map(|draft| {
             let tool = tools[draft.what];
-            let needs = if draft.services.len() == 1 {
-                "needs"
-            } else {
-                "need"
-            };
             let mut detail = format!(
-                "{} {needs} {}, which isn't in your PATH.",
-                list(&draft.services),
+                "{} {}, which isn't in your PATH.",
+                draft.who_needs(),
                 tool.name
             );
             if !tool.brew.is_empty() && (machine.brew)() {
@@ -177,17 +185,12 @@ fn missing_packages(
         .into_iter()
         .map(|draft| {
             let folder = super::relative(&draft.what.dir, root);
-            let needs = if draft.services.len() == 1 {
-                "needs"
-            } else {
-                "need"
-            };
             found(
                 "packages",
                 &folder,
                 format!("Packages aren't installed{}", in_folder(&folder)),
-                format!("{} {needs} them to run.", list(&draft.services)),
-                Some(("Install", Some(draft.what.command.clone()))),
+                format!("{} them to run.", draft.who_needs()),
+                Some("Install"),
                 Remedy::Run {
                     dir: draft.what.dir,
                     command: draft.what.command,
@@ -229,7 +232,7 @@ fn missing_env(root: &Path, services: &[Service]) -> Vec<Found> {
                     "{} is there to copy. Fill in your own values after.",
                     name(&example.example)
                 ),
-                Some((&format!("Create {}", name(&example.target)), None)),
+                Some(&format!("Create {}", name(&example.target))),
                 Remedy::Copy(example),
             ));
         }
@@ -282,21 +285,14 @@ fn missing_databases(root: &Path, services: &[Service], machine: &Machine) -> Ve
         .filter(|(_, down)| *down)
         .map(|(((kind, port), dirs), _)| {
             let start = starter(kind, port, &dirs, root, machine);
-            let (action, remedy) = match start {
-                Some((dir, command)) => (
-                    Some((format!("Start {}", kind.label()), Some(command.clone()))),
-                    Remedy::Run { dir, command },
-                ),
-                None => (None, Remedy::None),
-            };
+            let action = start.is_some().then(|| format!("Start {}", kind.label()));
+            let remedy = start.map_or(Remedy::None, |(dir, command)| Remedy::Run { dir, command });
             found(
                 "database",
                 &format!("{}:{port}", kind.label().to_lowercase()),
                 format!("{} isn't running", kind.label()),
                 format!("Your settings point at port {port}, and nothing answers there."),
-                action
-                    .as_ref()
-                    .map(|(label, command)| (label.as_str(), command.clone())),
+                action.as_deref(),
                 remedy,
             )
         })
@@ -334,12 +330,12 @@ fn found(
     about: &str,
     title: String,
     detail: String,
-    action: Option<(&str, Option<String>)>,
+    action: Option<&str>,
     remedy: Remedy,
 ) -> Found {
-    let (action, command) = match action {
-        Some((label, command)) => (Some(label.to_string()), command),
-        None => (None, None),
+    let command = match &remedy {
+        Remedy::Run { command, .. } => Some(command.clone()),
+        _ => None,
     };
     Found {
         item: StartItem {
@@ -347,7 +343,7 @@ fn found(
             kind,
             title,
             detail,
-            action,
+            action: action.map(str::to_string),
             command,
             started: false,
         },

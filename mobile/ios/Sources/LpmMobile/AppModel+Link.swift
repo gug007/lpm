@@ -5,6 +5,12 @@ import UIKit
 /// while the Mac is away, what the Mac said on its way out, and following the
 /// phone from one network to another.
 extension AppModel {
+    /// What's on screen is the Mac's live list, not a saved copy or a link that's down.
+    var listIsLive: Bool {
+        guard case .ready = connection else { return false }
+        return projectsLoaded && link.listAsOf == nil
+    }
+
     /// Show the active Mac's last saved project list until a live one arrives.
     /// Without its agents' states: the saved list is from the last time the Mac
     /// sent one, and they have moved on since — often while this phone watched.

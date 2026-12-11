@@ -60,7 +60,7 @@ fun rememberDictationStart(
     }
 }
 
-private fun Context.hasMicrophone(): Boolean =
+fun Context.hasMicrophone(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
 

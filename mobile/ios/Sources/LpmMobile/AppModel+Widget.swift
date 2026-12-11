@@ -5,8 +5,7 @@ extension AppModel {
     /// the projects list shows them. Nil while what's on screen isn't the Mac's
     /// live list — a saved copy, a pairing, a link that's down.
     var agentWidgetMac: AgentWidgetMac? {
-        guard case .ready = connection, projectsLoaded, link.listAsOf == nil, !link.pairing,
-              let record = activeRecord else { return nil }
+        guard listIsLive, !link.pairing, let record = activeRecord else { return nil }
         let now = Int(Date().timeIntervalSince1970 * 1000)
         let titles = agentTabTitles
         let rows = projects.flatMap { project in
@@ -15,7 +14,8 @@ extension AppModel {
                 .map {
                     AgentWidgetRow(project: project.name, key: $0.id, terminalId: $0.terminalId,
                                    title: $0.title, state: $0.state, since: $0.since, until: $0.until,
-                                   ask: agentWidgetAsk(terminal: $0.terminalId, key: $0.id, since: $0.since))
+                                   ask: $0.state == .needsYou
+                                       ? agentWidgetAsk(terminal: $0.terminalId, key: $0.id, since: $0.since) : nil)
                 }
         }
         return AgentWidgetMac(id: agentWidgetId(record), name: record.displayName, rows: rows)

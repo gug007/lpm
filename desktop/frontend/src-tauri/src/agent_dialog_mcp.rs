@@ -3,7 +3,7 @@
 //! (agentDialogMcpForm.ts): its fields, one highlighted, under the server's
 //! message and over Accept and Decline — or no fields, only the question, or a
 //! link the server asks to open. agent_dialog_mcp_keys.rs fills it in.
-use super::re;
+use super::{re, GUTTER};
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -21,7 +21,6 @@ static FIELD: LazyLock<Regex> =
 const VALUE_INDENT: usize = 2;
 static CHOICE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(❯\s+)?([◯◉☐☒])\s+(.+?)\s*$"));
 static MORE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([↑↓]) (\d+) more\s*$"));
-static GUTTER: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*│ ?"));
 
 const PLACEHOLDER: &str = "Type something…";
 const UNSET: &str = "not set";

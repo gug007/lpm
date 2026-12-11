@@ -48,7 +48,7 @@ extension AppModel {
     /// Marks the replies heard in Catch up read, while they're still what their agents
     /// left. False while the Mac can't be told.
     func markCaughtUp(_ items: [CatchUpItem]) -> Bool {
-        guard case .ready = connection, projectsLoaded, link.listAsOf == nil else { return false }
+        guard listIsLive else { return false }
         let heard = Set(items.map(\.id))
         for item in catchUpItems() where heard.contains(item.id) && canMarkAgentSeen(item.reply.row) {
             markAgentsSeen(item.reply.row.keys, project: item.reply.project)

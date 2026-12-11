@@ -100,7 +100,7 @@ pub(super) fn steps(cmd: &str, dir: &Path) -> Option<Vec<Step>> {
             "if" | "for" | "while" | "until" | "case" | "function" | "select" | "then" | "do"
             | "[[" => return None,
             "cd" | "pushd" => {
-                dir = super::tidy(
+                dir = crate::project_paths::fold(
                     &dir.join(args.first().filter(|to| !to.starts_with(['~', '$', '-']))?),
                 )
             }

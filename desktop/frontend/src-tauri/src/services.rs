@@ -68,8 +68,7 @@ impl ServiceState {
     }
     fn clear(&self, name: &str) {
         self.running.lock().unwrap().remove(name);
-        crate::readiness::clear(name);
-        crate::autorestart::clear(name);
+        clear_runs(name);
     }
     pub fn snapshot(&self) -> HashMap<String, RunState> {
         self.running.lock().unwrap().clone()
@@ -213,6 +212,17 @@ fn do_start_with_services(
 
 /// Open the project's session with a pane per service. Services that wait on a
 /// dependency's ready check open idle, and readiness.rs starts them later.
+/// Drops what's kept about each run of the project's services.
+fn clear_runs(project: &str) {
+    crate::readiness::clear(project);
+    crate::autorestart::clear(project);
+}
+
+fn forget_run(project: &str, service: &str) {
+    crate::readiness::forget(project, service);
+    crate::autorestart::forget(project, service);
+}
+
 fn start_session(
     app: &AppHandle,
     state: &State<'_, ServiceState>,
@@ -221,8 +231,7 @@ fn start_session(
     services: &[String],
 ) -> Result<(), String> {
     crate::copy_reinstall::reinstall_before_start(name)?;
-    crate::readiness::clear(name);
-    crate::autorestart::clear(name);
+    clear_runs(name);
     let gate = crate::readiness::gate(&info.services, services, &[]);
     let deferred = gate.as_ref().map(|g| g.deferred()).unwrap_or_default();
     if let Err(e) = sessions::start_project_services_gated(
@@ -461,8 +470,7 @@ fn do_set_service_running(
         // turning off the only running service stops the whole project
         return do_stop_project(app, state, name);
     } else {
-        crate::readiness::forget(name, service_name);
-        crate::autorestart::forget(name, service_name);
+        forget_run(name, service_name);
         stop_running_service(&info.session, running, service_name)?
     };
 
@@ -661,8 +669,7 @@ pub fn stop_service(
     let Some(service) = running.get(idx).cloned() else {
         return Ok(()); // nothing recorded at that slot — already stopped
     };
-    crate::readiness::forget(&project_name, &service);
-    crate::autorestart::forget(&project_name, &service);
+    forget_run(&project_name, &service);
     match service_pane_id(&info.session, &service, idx, running.len()) {
         PaneLookup::Found(pane_id) => sessions::stop_service_pane(&pane_id),
         PaneLookup::Gone => {

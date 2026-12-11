@@ -126,6 +126,10 @@ pub(crate) struct Store<'a> {
 const COLUMNS: &str = "id, type, seq, time_updated, data";
 
 impl Store<'_> {
+    pub(crate) fn id(&self) -> &str {
+        self.id
+    }
+
     /// The folder the session runs in, which its tools name files from.
     pub(crate) fn directory(&self) -> rusqlite::Result<String> {
         self.connection.query_row(
@@ -250,17 +254,26 @@ impl Store<'_> {
             .optional()
     }
 
-    /// The newest `limit` answers of session `id`, newest first.
-    pub(crate) fn answers(&self, id: &str, limit: usize) -> rusqlite::Result<Vec<Value>> {
-        let mut statement = self.connection.prepare(&format!(
-            "SELECT {COLUMNS} FROM session_message \
-             WHERE session_id = ?1 AND type = 'assistant' ORDER BY seq DESC LIMIT ?2"
-        ))?;
-        let rows = statement
-            .query_map((id, limit as i64), row)?
-            .map(|row| row.map(|row| row.data))
-            .collect();
-        rows
+    /// Hands `each` the answers of session `id` before `end`, newest first, until
+    /// it answers false.
+    pub(crate) fn answers(
+        &self,
+        id: &str,
+        end: i64,
+        mut each: impl FnMut(&Value) -> bool,
+    ) -> rusqlite::Result<()> {
+        let mut statement = self.connection.prepare(
+            "SELECT data FROM session_message \
+             WHERE session_id = ?1 AND type = 'assistant' AND seq < ?2 ORDER BY seq DESC",
+        )?;
+        let mut rows = statement.query((id, end))?;
+        while let Some(row) = rows.next()? {
+            let data = serde_json::from_slice(row.get_ref(0)?.as_bytes()?).unwrap_or(Value::Null);
+            if !each(&data) {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Hands `each` every prompt and answer as written, oldest first, until it

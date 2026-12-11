@@ -10,7 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import cx.lpm.mobile.core.data.startcheck.StartCheckState
+import cx.lpm.mobile.core.model.HeldStart
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import kotlinx.coroutines.delay
@@ -39,7 +39,7 @@ fun StartCheckSheetRoute(
         }
     }
     val held = state.held ?: return
-    StillMissing(state, viewModel::recheck)
+    StillMissing(held, viewModel::recheck)
     key(held.project) {
         StartCheckSheet(
             held = held,
@@ -54,8 +54,7 @@ fun StartCheckSheetRoute(
 
 /** Keeps asking while the sheet is in sight, so what gets sorted out leaves it by itself. */
 @Composable
-private fun StillMissing(state: StartCheckState, recheck: () -> Unit) {
-    val held = state.held ?: return
+private fun StillMissing(held: HeldStart, recheck: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val working = held.items.any { it.started }
     if (held.ready) return

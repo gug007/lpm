@@ -4,6 +4,12 @@ import { SaveTextFile, SetClipboardText } from "../../../bridge/commands";
 
 // Rows `from` to `to` of the buffer, with lines the terminal only wrapped to
 // fit joined back into one. `read` gives a row's text.
+/** The rows the terminal's screen shows now. */
+export function screenLines(term: Terminal): string[] {
+  const top = term.buffer.active.baseY;
+  return bufferLines(term, top, top + term.rows);
+}
+
 export function bufferLines(
   term: Terminal,
   from = 0,

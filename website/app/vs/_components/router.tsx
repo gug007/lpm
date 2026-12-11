@@ -33,6 +33,12 @@ const LINK = "underline underline-offset-2 hover:text-gray-900 dark:hover:text-w
 const hasPage = (id: Card["id"]): id is VsSlug =>
   (VS_SLUGS as readonly string[]).includes(id);
 
+const commandsLink = (id: VsHubOnlySlug, name: string) => (
+  <Link href={hubOnlyPath(id)} className={LINK}>
+    Every {name} command in lpm →
+  </Link>
+);
+
 const GROUPS: Group[] = [
   {
     prompt: "You run each process in its own terminal tab",
@@ -105,11 +111,7 @@ const GROUPS: Group[] = [
             later edits stay on Foreman&apos;s side.
           </>
         ),
-        extra: (
-          <Link href={hubOnlyPath("foreman")} className={LINK}>
-            Every Foreman command in lpm →
-          </Link>
-        ),
+        extra: commandsLink("foreman", "Foreman"),
       },
       {
         id: "overmind",
@@ -129,11 +131,7 @@ const GROUPS: Group[] = [
             PORT handed to each process.
           </>
         ),
-        extra: (
-          <Link href={hubOnlyPath("overmind")} className={LINK}>
-            Every Overmind command in lpm →
-          </Link>
-        ),
+        extra: commandsLink("overmind", "Overmind"),
       },
     ],
   },
@@ -175,11 +173,7 @@ const GROUPS: Group[] = [
             reload. Different jobs — plenty of people run both.
           </>
         ),
-        extra: (
-          <Link href={hubOnlyPath("pm2")} className={LINK}>
-            Every PM2 command in lpm →
-          </Link>
-        ),
+        extra: commandsLink("pm2", "PM2"),
       },
     ],
   },

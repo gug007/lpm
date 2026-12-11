@@ -1,25 +1,23 @@
 "use client";
 
 import { useId, useState } from "react";
-import { OsIcon } from "@/components/home/os-icon";
+import { DownloadOsTabs } from "@/components/home/download-os-tabs";
 import { InstallStepsList } from "@/components/install-steps-list";
 import { CODE, P } from "@/components/prose";
 import {
   DOWNLOAD_ENTRIES,
   DOWNLOAD_OS_ORDER,
   DOWNLOADS_BY_OS,
-  OS_NAMES,
   type DesktopOs,
+  type DownloadPlatform,
 } from "@/lib/downloads";
 import { installSteps } from "@/lib/install-steps";
 import { detectedOs, usePlatform } from "@/lib/use-platform";
 
-const TITLES: Partial<Record<DesktopOs, Record<string, string>>> = {
-  linux: {
-    "linux-deb": "Debian and Ubuntu (.deb)",
-    "linux-rpm": "Fedora and other rpm systems (.rpm)",
-    "linux-appimage": "Any distribution (AppImage)",
-  },
+const TITLES: Partial<Record<DownloadPlatform, string>> = {
+  "linux-deb": "Debian and Ubuntu (.deb)",
+  "linux-rpm": "Fedora and other rpm systems (.rpm)",
+  "linux-appimage": "Any distribution (AppImage)",
 };
 
 // Both Mac builds install the same way, so the steps show once.
@@ -34,29 +32,12 @@ export function InstallTabs() {
 
   return (
     <div>
-      <div
-        role="group"
-        aria-label="Choose a system"
-        className="mx-auto mb-6 grid max-w-sm grid-cols-3 gap-1 rounded-full bg-gray-100 p-1 dark:bg-white/[0.06]"
-      >
-        {DOWNLOAD_OS_ORDER.map((os) => (
-          <button
-            key={os}
-            type="button"
-            aria-pressed={os === shown}
-            aria-controls={`${id}-${os}`}
-            onClick={() => setPicked(os)}
-            className={`flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[13.5px] transition-colors ${
-              os === shown
-                ? "bg-white font-semibold text-gray-900 shadow-sm dark:bg-white/[0.12] dark:text-white"
-                : "font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-            }`}
-          >
-            <OsIcon os={os} className="-mt-0.5 h-3.5 w-3.5" />
-            {OS_NAMES[os]}
-          </button>
-        ))}
-      </div>
+      <DownloadOsTabs
+        value={shown}
+        onChange={setPicked}
+        className="mx-auto mb-6 max-w-sm"
+        panelId={(os) => `${id}-${os}`}
+      />
 
       {DOWNLOAD_OS_ORDER.map((os) => (
         <div
@@ -67,9 +48,9 @@ export function InstallTabs() {
         >
           {entriesFor(os).map((entry) => (
             <div key={entry.platform} className="min-w-0">
-              {TITLES[os] && (
+              {TITLES[entry.platform] && (
                 <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">
-                  {TITLES[os][entry.platform]}
+                  {TITLES[entry.platform]}
                 </h3>
               )}
               <InstallStepsList steps={installSteps(entry)} />

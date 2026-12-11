@@ -17,7 +17,7 @@ const LOG_HISTORY: i64 = 3000;
 pub fn passes(probe: &Probe, ssh: Option<&SshSettings>, pane: Option<&str>, cmd: &str) -> bool {
     match (probe, ssh) {
         (Probe::Log(text), _) => pane.is_some_and(|pane| log_has(pane, text, cmd)),
-        (Probe::Port(port), None) => port_accepts(*port),
+        (Probe::Port(port), None) => port_accepts(*port, CONNECT_TIMEOUT),
         (Probe::Url(url), None) => url_answers(url),
         (Probe::Port(port), Some(ssh)) => {
             remote_passes(|s| remote_bash(ssh, s), &remote_port_script(*port))
@@ -29,13 +29,13 @@ pub fn passes(probe: &Probe, ssh: Option<&SshSettings>, pane: Option<&str>, cmd:
     }
 }
 
-fn port_accepts(port: u16) -> bool {
+pub(crate) fn port_accepts(port: u16, within: Duration) -> bool {
     [
         IpAddr::V4(Ipv4Addr::LOCALHOST),
         IpAddr::V6(Ipv6Addr::LOCALHOST),
     ]
     .into_iter()
-    .any(|ip| TcpStream::connect_timeout(&SocketAddr::new(ip, port), CONNECT_TIMEOUT).is_ok())
+    .any(|ip| TcpStream::connect_timeout(&SocketAddr::new(ip, port), within).is_ok())
 }
 
 fn http_client() -> Option<&'static reqwest::blocking::Client> {

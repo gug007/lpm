@@ -62,8 +62,9 @@ struct AgentListProvider: TimelineProvider {
             completion(Timeline(entries: [AgentListEntry(date: start, macs: macs, items: items)], policy: .never))
             return
         }
+        let locked = AgentWidgetLock.on
         let entries = (0...60).map {
-            AgentListEntry(date: start.addingTimeInterval(Double($0) * 60), macs: macs, items: items)
+            AgentListEntry(date: start.addingTimeInterval(Double($0) * 60), macs: macs, items: items, locked: locked)
         }
         completion(Timeline(entries: entries, policy: .atEnd))
     }

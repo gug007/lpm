@@ -162,8 +162,7 @@ final class CatchUpStore: SpeechRun {
 
     /// Takes in the replies that came meanwhile, and drops those read somewhere else.
     private func refill() {
-        guard let model, model.activeMacId == mac, case .ready = model.connection,
-              model.projectsLoaded, model.link.listAsOf == nil else { return }
+        guard let model, model.activeMacId == mac, model.listIsLive else { return }
         items = Self.queue(items, at: index, unread: model.catchUpItems())
     }
 

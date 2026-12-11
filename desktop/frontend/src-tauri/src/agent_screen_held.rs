@@ -2,6 +2,7 @@
 //! trying again, or a plan's limit it waits out to go on by itself. The twin of
 //! src/conversation/agentHeld.ts, which the desktop reads it with: keep the two
 //! in step.
+use crate::agent_screen_tail::is_rule;
 use regex::Regex;
 use serde::Serialize;
 use std::sync::LazyLock;
@@ -20,19 +21,24 @@ pub(crate) enum Held {
     Limit { when: String },
 }
 
-impl PartialEq for Held {
-    /// Two reads of one try are the same, though its seconds run down.
-    fn eq(&self, other: &Self) -> bool {
-        let key = |held: &Self| match held {
+impl Held {
+    fn key(&self) -> (&str, u32, u32) {
+        match self {
             Held::Retry {
                 reason,
                 attempt,
                 of,
                 ..
-            } => (reason.clone(), *attempt, *of),
-            Held::Limit { when } => (when.clone(), 0, 0),
-        };
-        key(self) == key(other)
+            } => (reason, *attempt, *of),
+            Held::Limit { when } => (when, 0, 0),
+        }
+    }
+}
+
+impl PartialEq for Held {
+    /// Two reads of one try are the same, though its seconds run down.
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key()
     }
 }
 
@@ -82,11 +88,6 @@ fn limit(rows: &[&str]) -> Option<Held> {
     Some(Held::Limit {
         when: said[1].to_string(),
     })
-}
-
-fn is_rule(row: &str) -> bool {
-    let row = row.trim();
-    row.chars().count() >= 20 && row.chars().all(|c| c == '─' || c == '━')
 }
 
 #[cfg(test)]

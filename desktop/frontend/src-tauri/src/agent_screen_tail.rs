@@ -10,7 +10,7 @@ const DRAWN: &[char] = &[
     '┘', '├', '┤', '┬', '┴', '┼', '▔', '▁',
 ];
 
-fn is_rule(row: &str) -> bool {
+pub(crate) fn is_rule(row: &str) -> bool {
     let row = row.trim();
     row.chars().count() >= 20 && row.chars().all(|c| c == '─' || c == '━')
 }

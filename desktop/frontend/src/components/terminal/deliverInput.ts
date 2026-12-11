@@ -5,7 +5,7 @@ import type { Terminal } from "@xterm/xterm";
 import { sendTerminalInput } from "../../terminal-io";
 import { toast } from "../../notifications/toast";
 import { screenDialog } from "./screenDialog";
-import { bufferLines } from "./consoleActions";
+import { screenLines } from "./consoleActions";
 import { openCodeAsks } from "../../conversation/screenTail";
 import { runsOpenCode, shutFileList } from "../../openCodePrompt";
 import { unquotePastedPath } from "../../composerValue";
@@ -28,11 +28,6 @@ export const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
 // Permissive match so a label change ("[Image #1]" → "[Image:" …) still counts.
 function countImageMarkers(text: string): number {
   return (text.match(/\[image/gi) ?? []).length;
-}
-
-function screenRows(term: Terminal): string[] {
-  const top = term.buffer.active.baseY;
-  return bufferLines(term, top, top + term.rows);
 }
 
 // What a delivery reads and marks: the emulator showing the receiver (its
@@ -66,7 +61,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // letters as its keys, so anything sent now would answer it and be lost. The
   // message box answers in the question's own box (answerBox) before it gets here.
   const opencode = runsOpenCode(terminalId);
-  if (screenDialog(session.term) || (opencode && openCodeAsks(screenRows(session.term)))) {
+  if (screenDialog(session.term) || (opencode && openCodeAsks(screenLines(session.term)))) {
     toast.error("Answer the question first", {
       description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
       // The answers are under it, at the foot of the chat.

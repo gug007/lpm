@@ -1,10 +1,8 @@
 import { Clock } from "lucide-react";
-import { sendTerminalInput } from "../../terminal-io";
+import { stopAgent } from "../../agentStop";
 import { ConversationLimitActions } from "./ConversationLimitActions";
-import { LINK_BUTTON, PILL_BUTTON, useConversationScope } from "./conversationScope";
-
-// Claude drops its wait on Esc, and stays at its prompt.
-const ESC = "\x1b";
+import { ConversationNoticeActions } from "./ConversationNoticeActions";
+import { useConversationScope } from "./conversationScope";
 
 interface ConversationLimitWaitProps {
   /** Claude's line for the limit it hit. */
@@ -16,9 +14,10 @@ interface ConversationLimitWaitProps {
 // A turn the plan's limit stopped only until it resets: Claude waits, and then
 // goes on by itself. It can be told not to, or go on now on another account.
 export function ConversationLimitWait({ text, when }: ConversationLimitWaitProps) {
-  const { terminalId, accounts, showTerminal } = useConversationScope();
+  const { terminalId, accounts } = useConversationScope();
+  // Claude drops its wait on Esc, and stays at its prompt.
   const stay = () => {
-    if (terminalId) void sendTerminalInput(terminalId, ESC);
+    if (terminalId) stopAgent(terminalId);
   };
   return (
     <div className="flex flex-col gap-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--accent-blue)_9%,transparent)] px-3 py-2.5">
@@ -31,14 +30,7 @@ export function ConversationLimitWait({ text, when }: ConversationLimitWaitProps
         (accounts ? (
           <ConversationLimitActions accounts={accounts} instead={{ label: "Don't continue", run: stay }} always />
         ) : (
-          <div className="mt-1 flex items-center gap-3">
-            <button type="button" onClick={stay} className={PILL_BUTTON}>
-              Don't continue
-            </button>
-            <button type="button" onClick={showTerminal} className={LINK_BUTTON}>
-              Show terminal
-            </button>
-          </div>
+          <ConversationNoticeActions label="Don't continue" run={stay} />
         ))}
     </div>
   );

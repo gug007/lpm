@@ -1,6 +1,8 @@
 //! How OpenCode's tool calls read as lines, in the words Claude's and Codex's
 //! do. Sessions from OpenCode 1 keep the names and inputs its tools had.
-use crate::agent_conversation::{capped, flag, list, str_of, AgentRun, ToolCall, ToolState, What};
+use crate::agent_conversation::{
+    capped, first_of, flag, list, str_of, AgentRun, ToolCall, ToolState, What,
+};
 use crate::agent_conversation_answers::{answers_line, Answer};
 use crate::agent_conversation_background::AWAY;
 use crate::agent_conversation_claude::tagged;
@@ -33,10 +35,7 @@ pub(crate) fn calls(part: &Value, directory: &str) -> Vec<ToolCall> {
 
 fn started(name: &str, input: &Value, state: &Value, directory: &str) -> Vec<ToolCall> {
     let field = |key: &str| str_of(input, key);
-    let path = [field("path"), field("filePath")]
-        .into_iter()
-        .find(|path| !path.is_empty())
-        .unwrap_or_default();
+    let path = first_of(input, &["path", "filePath"]).unwrap_or_default();
     let file = |what, verb| ToolCall::file(what, verb, &absolute(path, directory));
     let call = match name {
         "shell" | "bash" => command(field("command"), field("description")),
@@ -157,11 +156,7 @@ pub(crate) fn command_run(data: &Value) -> ToolCall {
 /// The work a call sent to the background and didn't wait for, by its id.
 pub(crate) fn background(part: &Value) -> Option<&str> {
     let state = part.get("state").filter(|state| sent_away(state))?;
-    let detail = state.get("metadata")?;
-    ["sessionID", "shellID"]
-        .iter()
-        .map(|key| str_of(detail, key))
-        .find(|id| !id.is_empty())
+    first_of(state.get("metadata")?, &["sessionID", "shellID"])
 }
 
 fn sent_away(state: &Value) -> bool {
@@ -257,11 +252,8 @@ fn changed(mut call: ToolCall, file: Option<&Value>) -> ToolCall {
     call
 }
 
-fn wrote(mut call: ToolCall, input: &Value, state: &Value) -> ToolCall {
-    let file = files(state).next();
-    if file.is_some() {
-        call = changed(call, file);
-    }
+fn wrote(call: ToolCall, input: &Value, state: &Value) -> ToolCall {
+    let mut call = changed(call, files(state).next());
     if output(state).starts_with("Created") {
         call = call.then("Created");
         call.added = Some(str_of(input, "content").lines().count());
@@ -305,10 +297,7 @@ fn patch_line(kind: &str, path: &str, directory: &str) -> ToolCall {
 fn subagent(input: &Value) -> ToolCall {
     let task = one_line(str_of(input, "description"));
     let mut call = ToolCall::new(What::Other, "Running agent", task).then("Ran agent");
-    let kind = ["agent", "subagent_type"]
-        .iter()
-        .map(|key| str_of(input, key))
-        .find(|kind| !kind.is_empty());
+    let kind = first_of(input, &["agent", "subagent_type"]);
     call.agent = Some(AgentRun {
         kind: kind.unwrap_or_default().to_string(),
         ..AgentRun::default()

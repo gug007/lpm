@@ -2,7 +2,10 @@
 //! has them installed.
 use super::command::Step;
 use super::packages::{Missing, Project};
-use crate::detect::node::{lockfile_manager, package_manager, workspace, PackageManager};
+use crate::detect::node::{
+    lockfile_manager, package_manager, read_json, workspace, PackageManager,
+};
+use crate::project_paths::fold;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -63,11 +66,11 @@ fn folder(step: &Step) -> Option<PathBuf> {
             break;
         }
         if FOLDER_FLAGS.contains(&arg.as_str()) {
-            return Some(super::tidy(&step.dir.join(args.next()?)));
+            return Some(fold(&step.dir.join(args.next()?)));
         }
         if let Some((flag, value)) = arg.split_once('=') {
             if FOLDER_FLAGS.contains(&flag) {
-                return Some(super::tidy(&step.dir.join(value)));
+                return Some(fold(&step.dir.join(value)));
             }
         }
     }
@@ -159,7 +162,7 @@ pub(super) fn script_body<'a>(pkg: &'a Value, script: &str) -> Option<&'a str> {
 }
 
 pub(super) fn read(dir: &Path) -> Option<Value> {
-    serde_json::from_str(&std::fs::read_to_string(dir.join("package.json")).ok()?).ok()
+    read_json(&dir.join("package.json"))
 }
 
 /// Where an install for `dir` runs: the workspace that lists it as a member,

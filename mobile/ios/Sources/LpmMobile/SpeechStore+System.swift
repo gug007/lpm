@@ -68,42 +68,33 @@ extension SpeechStore {
 
     func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.play) ? .success : .commandFailed }
-            guard let self, self.mode == .paused else { return .commandFailed }
-            self.resume()
-            return .success
+        center.playCommand.addTarget { [weak self] _ in self?.remote(.play) == true ? .success : .commandFailed }
+        center.pauseCommand.addTarget { [weak self] _ in self?.remote(.pause) == true ? .success : .commandFailed }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.remote(.toggle) == true ? .success : .commandFailed }
+        center.stopCommand.addTarget { [weak self] _ in self?.remote(.stop) == true ? .success : .commandFailed }
+        center.nextTrackCommand.addTarget { [weak self] _ in self?.remote(.next) == true ? .success : .commandFailed }
+        center.previousTrackCommand.addTarget { [weak self] _ in self?.remote(.previous) == true ? .success : .commandFailed }
+    }
+
+    /// A run of replies takes the controls while it has the voice. False when there was
+    /// nothing to do.
+    private func remote(_ command: SpeechRemote) -> Bool {
+        if let run { return run.remote(command) }
+        let able = switch command {
+        case .play: mode == .paused
+        case .pause: mode == .speaking
+        case .toggle, .stop, .next, .previous: isActive
         }
-        center.pauseCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.pause) ? .success : .commandFailed }
-            guard let self, self.mode == .speaking else { return .commandFailed }
-            self.pause()
-            return .success
+        guard able else { return false }
+        switch command {
+        case .play: resume()
+        case .pause: pause()
+        case .toggle: togglePause()
+        case .stop: stop()
+        case .next: skip(1)
+        case .previous: skip(-1)
         }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.toggle) ? .success : .commandFailed }
-            guard let self, self.isActive else { return .commandFailed }
-            self.togglePause()
-            return .success
-        }
-        center.stopCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.stop) ? .success : .commandFailed }
-            guard let self, self.isActive else { return .commandFailed }
-            self.stop()
-            return .success
-        }
-        center.nextTrackCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.next) ? .success : .commandFailed }
-            guard let self, self.isActive else { return .commandFailed }
-            self.skip(1)
-            return .success
-        }
-        center.previousTrackCommand.addTarget { [weak self] _ in
-            if let run = self?.run { return run.remote(.previous) ? .success : .commandFailed }
-            guard let self, self.isActive else { return .commandFailed }
-            self.skip(-1)
-            return .success
-        }
+        return true
     }
 
     /// No duration is knowable up front, so the lock screen is told this is a live

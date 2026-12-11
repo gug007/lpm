@@ -177,7 +177,7 @@ impl TurnTally {
 }
 
 /// OpenCode counts what it read from its cache, and wrote to it, apart.
-fn opencode_tokens(used: &Value) -> TokenUsage {
+pub(crate) fn opencode_tokens(used: &Value) -> TokenUsage {
     let cache = used.get("cache").unwrap_or(&Value::Null);
     let (read, write) = (value_u64(cache, "read"), value_u64(cache, "write"));
     let cached = read.saturating_add(write);

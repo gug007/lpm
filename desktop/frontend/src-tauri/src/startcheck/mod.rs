@@ -19,7 +19,7 @@ mod tests;
 use crate::config;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{mpsc, LazyLock, Mutex};
 use std::time::Duration;
 
@@ -163,21 +163,6 @@ fn look_now(name: &str, profile: &str) -> Option<Vec<Found>> {
 
 fn folders_above(dir: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     dir.ancestors().skip(1).map(Path::to_path_buf)
-}
-
-/// `path` without the `.` and `..` a command's own folder may hold.
-fn tidy(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            part => out.push(part),
-        }
-    }
-    out
 }
 
 /// `dir` from `root`, with forward slashes; the whole path when it's outside.

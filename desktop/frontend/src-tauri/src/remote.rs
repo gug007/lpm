@@ -857,6 +857,11 @@ impl RemoteHub {
         rings.get(id).map(|r| read(r.screen.grid()))
     }
 
+    /// How much `id` has printed, if its output is kept.
+    fn printed(&self, id: &str) -> Option<u64> {
+        self.inner.rings.lock().unwrap().get(id).map(Ring::total)
+    }
+
     fn drop_ring(&self, id: &str) {
         self.inner.rings.lock().unwrap().remove(id);
         mcp_text::forget(id);

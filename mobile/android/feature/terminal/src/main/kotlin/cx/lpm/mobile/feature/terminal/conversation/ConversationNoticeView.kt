@@ -33,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationLimit
+import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.core.model.ConversationNoticeKind
 import cx.lpm.mobile.core.model.ConversationStopRecap
 import cx.lpm.mobile.core.model.TurnUndo
@@ -87,26 +87,7 @@ internal fun ConversationNoticeView(
                     modifier
                 )
             } else {
-                Failed(
-                    notice.text,
-                    next,
-                    carryOn,
-                    actions.onShowTerminal,
-                    modifier,
-                    limitActions = move?.let {
-                        {
-                            ConversationLimitActions(
-                                it,
-                                actions,
-                                ConversationLimitInstead(
-                                    stringResource(R.string.conversation_try_again),
-                                    carryOn
-                                ),
-                                Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                )
+                Failed(notice.text, next, move, actions, carryOn, modifier)
             }
         }
 
@@ -156,10 +137,10 @@ internal fun ConversationNoticeView(
 private fun Failed(
     text: String,
     next: Boolean,
+    move: ConversationLimitMove?,
+    actions: ConversationActions,
     onTryAgain: () -> Unit,
-    onShowTerminal: () -> Unit,
-    modifier: Modifier = Modifier,
-    limitActions: (@Composable () -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
     Row(
@@ -197,27 +178,16 @@ private fun Failed(
                     color = colors.secondaryLabel
                 )
             }
-            if (limitActions != null) {
-                limitActions()
-            } else if (next) {
-                Row(
-                    Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CapsuleButton(
-                        text = stringResource(R.string.conversation_try_again),
-                        onClick = onTryAgain
-                    )
-                    LinkButton(
-                        text = stringResource(R.string.conversation_show_terminal),
-                        onClick = onShowTerminal,
-                        color = colors.secondaryLabel,
-                        textStyle = LpmTheme.typography.footnote.copy(
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    )
-                }
+            if (next) {
+                ConversationLimitActions(
+                    move,
+                    actions,
+                    ConversationLimitInstead(
+                        stringResource(R.string.conversation_try_again),
+                        onTryAgain
+                    ),
+                    Modifier.padding(top = 4.dp)
+                )
             }
         }
     }

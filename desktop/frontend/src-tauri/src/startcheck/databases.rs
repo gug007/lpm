@@ -2,7 +2,6 @@
 //! Only the kind and the port leave here, never the address it came from.
 use super::command::Step;
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(100);
@@ -143,13 +142,7 @@ fn laravel(settings: &BTreeMap<String, String>) -> Option<(Kind, u16)> {
 }
 
 pub(super) fn answers(port: u16) -> bool {
-    let (v4, v6) = (
-        IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V6(Ipv6Addr::LOCALHOST),
-    );
-    [v4, v6]
-        .into_iter()
-        .any(|ip| TcpStream::connect_timeout(&SocketAddr::new(ip, port), CONNECT_TIMEOUT).is_ok())
+    crate::readyprobe::port_accepts(port, CONNECT_TIMEOUT)
 }
 
 /// Programs that may bring a database up themselves, or run something that

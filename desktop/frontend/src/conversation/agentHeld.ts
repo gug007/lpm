@@ -3,6 +3,8 @@
 // src-tauri/src/agent_screen_held.rs, which reads it for the phone: keep the two
 // in step.
 
+import { RULE } from "./screenTail";
+
 export interface HeldRetry {
   kind: "retry";
   reason: string;
@@ -22,7 +24,6 @@ export type AgentHeld = HeldRetry | HeldLimit;
 
 // How many rows over the input box, and under it, can say it.
 const NEAR = 4;
-const RULE = /^\s*[─━]{20,}\s*$/;
 const RETRY =
   /^\s*[^\s\w]\s+(.+?) · [Rr]etrying in (?:(\d+)m ?)?(\d+) ?s(?:econds?)?…? (?:· |\()attempt (\d+)\/(\d+)/;
 const LIMIT = /^\s*Continuing (?:automatically )?(.+?) · esc to cancel/;

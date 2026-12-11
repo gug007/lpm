@@ -26,17 +26,13 @@ export function ConversationLimitActions({ accounts, instead, always }: Conversa
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      {offer ? (
+      {offer && (
         <button type="button" onClick={() => accounts.move(offer.account, offer.label)} className={PILL_BUTTON}>
           Continue on {offer.label}
         </button>
-      ) : (
-        <button type="button" onClick={instead.run} className={PILL_BUTTON}>
-          {instead.label}
-        </button>
       )}
-      {offer && always && (
-        <button type="button" onClick={instead.run} className={QUIET_BUTTON}>
+      {(!offer || always) && (
+        <button type="button" onClick={instead.run} className={offer ? QUIET_BUTTON : PILL_BUTTON}>
           {instead.label}
         </button>
       )}

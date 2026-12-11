@@ -125,7 +125,7 @@ impl Book {
                 0
             };
             let tries = before.map_or(0, |e| if up_for >= STEADY_MS { 0 } else { e.tries });
-            let wait = wait_before(tries.min(TRIES));
+            let wait = wait_before(tries);
             self.entries.insert(
                 pane.id.clone(),
                 Entry {

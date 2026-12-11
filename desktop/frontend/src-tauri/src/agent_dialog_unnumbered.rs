@@ -8,6 +8,7 @@ use super::{
     input, is_blank, join_rows, re, read_body, split_body, width, AgentDialog, AgentDialogOption,
     GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
 };
+use crate::agentapprove::capitalized;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -234,11 +235,6 @@ fn press(key: &str) -> &'static str {
         "esc" => "\x1b",
         _ => input::SHIFT_TAB,
     }
-}
-
-fn capitalized(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
 /// A notice right under its rule, answered with the keys its hint names: "enter

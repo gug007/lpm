@@ -6,7 +6,8 @@
 const MAX_ROWS = 8;
 const DRAWN = /^[\s─━═╌╍┄┅┈┉│┃║╭╮╰╯┌┐└┘├┤┬┴┼▔▁]*$/;
 const SIDES = /^\s*[│┃║]\s?|\s?[│┃║]\s*$/g;
-const RULE = /^\s*[─━]{20,}\s*$/;
+/** What the agents draw their input box between. */
+export const RULE = /^\s*[─━]{20,}\s*$/;
 const INPUT = /^\s*[❯›>](\s|$)/;
 
 // OpenCode asks beside a thick bar at the bottom of its screen, over a key hint

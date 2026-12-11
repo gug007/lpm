@@ -63,15 +63,7 @@ struct ConversationAskQuestion: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(lines)
                 .accessibilityLabel(question.question)
-            if let since {
-                HStack(spacing: 0) {
-                    Text("· waiting ")
-                    ElapsedText(since: since, until: nil)
-                }
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
-            }
+            if let since { ConversationAskWait(since: since) }
         }
     }
 

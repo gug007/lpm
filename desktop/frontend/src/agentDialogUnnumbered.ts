@@ -9,6 +9,7 @@ import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { carriesOn, isBlank, KEY_HINT, readBody, SOLID_RULE, splitBody, splitTitled, TYPED } from "./agentDialogBody";
 import { ESC } from "./agentDialogForm";
 import { arrowsTo, SHIFT_TAB, SUBMIT_KEY, withInputs } from "./agentDialogInput";
+import { capitalized } from "./speech";
 
 // The highlighted row.
 const MARKED = /^(\s*[❯›▶]\s+)\S/;
@@ -110,7 +111,7 @@ function readNotice(lines: string[], hint: number): AgentDialog | null {
   for (const key of keys) {
     if (!key) return null;
     const press = PRESSES[key[1].toLowerCase()];
-    const label = key[2][0].toUpperCase() + key[2].slice(1);
+    const label = capitalized(key[2]);
     options.push({ key: String(options.length + 1), label, description: "", selected: press === "\r", typed: false, press });
   }
   const rule = lines.findLastIndex((line, i) => i < start && SOLID_RULE.test(line));

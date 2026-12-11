@@ -4,7 +4,8 @@ import { useAgentHeld } from "../../conversation/useAgentHeld";
 import { isPlanLimitText } from "../../limitSwitchOffer";
 import { ConversationLimitActions } from "./ConversationLimitActions";
 import { ConversationLimitWait } from "./ConversationLimitWait";
-import { LINK_BUTTON, PILL_BUTTON, useConversationScope } from "./conversationScope";
+import { ConversationNoticeActions } from "./ConversationNoticeActions";
+import { useConversationScope } from "./conversationScope";
 
 interface ConversationFailedProps {
   item: NoticeItem;
@@ -16,7 +17,7 @@ interface ConversationFailedProps {
 // A failed request, which stopped the turn. One a plan's limit stopped offers
 // another account, unless Claude waits for the limit to reset by itself.
 export function ConversationFailed({ item, next, onTryAgain }: ConversationFailedProps) {
-  const { session, terminalId, showTerminal, accounts } = useConversationScope();
+  const { session, terminalId, accounts } = useConversationScope();
   const limited = isPlanLimitText(item.text);
   const held = useAgentHeld(terminalId, next && limited && session.provider === "claude");
   if (item.resumed) return <ConversationLimitWait text={item.text} when={null} />;
@@ -32,14 +33,7 @@ export function ConversationFailed({ item, next, onTryAgain }: ConversationFaile
         (accounts && limited ? (
           <ConversationLimitActions accounts={accounts} instead={{ label: "Try again", run: onTryAgain }} />
         ) : (
-          <div className="mt-1 flex items-center gap-3">
-            <button type="button" onClick={onTryAgain} className={PILL_BUTTON}>
-              Try again
-            </button>
-            <button type="button" onClick={showTerminal} className={LINK_BUTTON}>
-              Show terminal
-            </button>
-          </div>
+          <ConversationNoticeActions label="Try again" run={onTryAgain} />
         ))}
     </div>
   );

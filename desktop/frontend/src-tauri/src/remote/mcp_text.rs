@@ -6,6 +6,7 @@ use crate::agent_dialog::{plain_text, McpForm, McpFormField};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
+#[derive(Default)]
 struct Written {
     form: String,
     texts: HashMap<String, String>,
@@ -24,16 +25,11 @@ pub(super) fn keep(terminal: &str, form: &McpForm, text: &str) {
     };
     let key = form_key(form);
     let mut written = WRITTEN.lock().unwrap();
-    let kept = written
-        .entry(terminal.to_string())
-        .or_insert_with(|| Written {
-            form: key.clone(),
-            texts: HashMap::new(),
-        });
+    let kept = written.entry(terminal.to_string()).or_default();
     if kept.form != key {
         *kept = Written {
             form: key,
-            texts: HashMap::new(),
+            ..Written::default()
         };
     }
     kept.texts.insert(field.label.clone(), plain_text(text));

@@ -23,30 +23,16 @@ struct ConversationLimitWait: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            if when != nil { next.padding(.top, 4) }
+            if when != nil {
+                ConversationLimitActions(move: move, instead: .init(label: "Don't Continue", run: stay), always: true,
+                                         onShowTerminal: onShowTerminal)
+                    .padding(.top, 4)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var next: some View {
-        if let move {
-            ConversationLimitActions(move: move, instead: .init(label: "Don't Continue", run: stay), always: true,
-                                     onShowTerminal: onShowTerminal)
-        } else {
-            HStack(spacing: 12) {
-                Button("Don't Continue", action: stay)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-                Button("Show Terminal", action: onShowTerminal)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     /// Claude drops its wait on Esc, and stays at its prompt.

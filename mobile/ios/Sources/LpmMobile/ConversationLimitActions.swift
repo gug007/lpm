@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A failed request's next steps when it stopped at a usage limit and the tab can move,
-/// as the desktop's error card offers them: Continue on the account with the most room
-/// (what can be done on the same one when none has any), the Mac's other accounts, and
-/// Show Terminal.
+/// A failed request's next steps, as the desktop's error card offers them: what can be
+/// done on the same account, and Show Terminal. Where it stopped at a usage limit and the
+/// tab can move, Continue on the account with the most room comes in its place, or beside
+/// it, with the Mac's other accounts.
 struct ConversationLimitActions: View {
     struct Instead {
         let label: String
@@ -11,7 +11,8 @@ struct ConversationLimitActions: View {
     }
 
     @Environment(AppModel.self) private var model
-    let move: ConversationLimitMove
+    /// Where the tab can carry on; nil when it can't move.
+    let move: ConversationLimitMove?
     /// What can be done on the same account.
     let instead: Instead
     /// It's offered beside an account with room too, and not only without one.
@@ -20,7 +21,7 @@ struct ConversationLimitActions: View {
 
     var body: some View {
         FlowLayout(spacing: 12, centered: true) {
-            if let offer = move.offer {
+            if let move, let offer = move.offer {
                 Button("Continue on \(offer.label)") {
                     model.switchTerminalAccount(move.term, to: offer.account, label: offer.label)
                 }
@@ -28,23 +29,25 @@ struct ConversationLimitActions: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
             }
-            if move.offer == nil || always {
+            if move?.offer == nil || always {
                 Button(instead.label, action: instead.run)
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)
             }
-            Menu {
-                TabClaudeAccountChoices(term: move.term, working: false, accounts: move.accounts)
-            } label: {
-                HStack(spacing: 3) {
-                    Text("Other Account")
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .accessibilityHidden(true)
+            if let move {
+                Menu {
+                    TabClaudeAccountChoices(term: move.term, working: false, accounts: move.accounts)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("Other Account")
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.secondary)
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.secondary)
             }
             Button("Show Terminal", action: onShowTerminal)
                 .font(.footnote.weight(.semibold))

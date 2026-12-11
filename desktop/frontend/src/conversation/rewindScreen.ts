@@ -1,4 +1,5 @@
 import { NAMED_RULE } from "../agentDialog";
+import { RULE } from "./screenTail";
 
 // Claude Code's /rewind, read off its terminal screen: the list of prompts to go
 // back to, then the menu of what to restore. The twin of
@@ -12,7 +13,6 @@ const SELECTED = /^\s{1,4}❯\s+(\S.*?)\s*$/;
 const OPTION = /^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
 const INPUT = /^❯\s(\S.*?)\s*$/;
 const INPUT_BOX = /^[❯›!#]/;
-const RULE = /^\s*[─━]{20,}\s*$/;
 const CURRENT = "(current)";
 // The end of a list too long for the screen, "(current)" among what's out of sight.
 const MORE_BELOW = /^\s*↓ \d+ more\s*$/;

@@ -17,15 +17,7 @@ struct ConversationAskHeader: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(.orange)
                 .lineLimit(1)
-            if let since {
-                HStack(spacing: 0) {
-                    Text("· waiting ")
-                    ElapsedText(since: since, until: nil)
-                }
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
-            }
+            if let since { ConversationAskWait(since: since) }
             Spacer(minLength: 8)
             Button(action: open) {
                 Label("Terminal", systemImage: "apple.terminal")

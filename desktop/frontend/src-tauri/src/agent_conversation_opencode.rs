@@ -2,7 +2,7 @@
 //! holds what it said, thought and did in order, and grows as it goes; a message
 //! that changed is read again from where it starts (agent_conversation_opencode_rows.rs).
 use crate::agent_conversation::{
-    capped, list, str_of, Body, Item, NoticeKind, What, PROMPT_CHARS, TEXT_CHARS,
+    capped, first_of, list, str_of, Body, Item, NoticeKind, What, PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_opencode_tools::{self as tools, calls, command_run};
 use crate::agent_conversation_thought as thought;
@@ -178,10 +178,7 @@ impl OpenCodeParser {
         let Some(detail) = row.data.get("metadata") else {
             return;
         };
-        let work = ["childID", "shellID"]
-            .iter()
-            .map(|key| str_of(detail, key))
-            .find(|id| !id.is_empty());
+        let work = first_of(detail, &["childID", "shellID"]);
         let called = work.and_then(|work| self.away.get(work)).copied();
         // What the person ran themselves is there already.
         let source = str_of(detail, "source");

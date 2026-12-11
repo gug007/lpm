@@ -75,21 +75,10 @@ struct ConversationNoticeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            if let move = limitMove {
-                ConversationLimitActions(move: move, instead: .init(label: "Try Again", run: carryOn),
+            if next {
+                ConversationLimitActions(move: limitMove, instead: .init(label: "Try Again", run: carryOn),
                                          onShowTerminal: actions.onShowTerminal)
                     .padding(.top, 4)
-            } else if next {
-                HStack(spacing: 12) {
-                    Button("Try Again", action: carryOn)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                    Button("Show Terminal", action: actions.onShowTerminal)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.top, 4)
             }
         }
         .padding(.horizontal, 12)

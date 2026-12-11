@@ -5,6 +5,7 @@ use crate::agent_conversation::{list, str_of, Body, Item};
 use crate::agent_conversation_opencode::ms;
 use crate::agent_conversation_opencode_tools::calls;
 use crate::agent_conversation_subagent::is_out;
+use crate::agent_conversation_turn::opencode_tokens;
 use crate::agent_opencode_store::{Session, Store};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -47,13 +48,16 @@ pub(crate) fn follow(store: &Store, items: &mut [Item]) -> rusqlite::Result<bool
         };
         let mut next = run.clone();
         next.ended = agent.idle;
-        for answer in store.answers(&agent.id, NEWEST)? {
-            next.tokens = next.tokens.or_else(|| context(&answer));
-            if let Some(step) = step(&answer) {
+        let mut looked = 0;
+        store.answers(&agent.id, i64::MAX, |answer| {
+            next.tokens = next.tokens.or_else(|| context(answer));
+            if let Some(step) = step(answer) {
                 next.now = step;
-                break;
+                return false;
             }
-        }
+            looked += 1;
+            looked < NEWEST
+        })?;
         if next != *run {
             *run = next;
             moved = true;
@@ -78,16 +82,7 @@ fn step(answer: &Value) -> Option<String> {
 
 /// What the answer read and wrote, None while it's being written.
 fn context(answer: &Value) -> Option<u64> {
-    let tokens = answer.get("tokens")?;
-    let cache = tokens.get("cache").unwrap_or(&Value::Null);
-    let counts = [
-        tokens.get("input"),
-        tokens.get("output"),
-        tokens.get("reasoning"),
-        cache.get("read"),
-        cache.get("write"),
-    ];
-    let used: u64 = counts.into_iter().flatten().filter_map(Value::as_u64).sum();
+    let used = opencode_tokens(answer.get("tokens")?).total_tokens;
     (used > 0).then_some(used)
 }
 

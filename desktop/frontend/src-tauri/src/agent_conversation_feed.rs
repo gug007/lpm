@@ -422,7 +422,9 @@ fn located(
             AgentProvider::OpenCode => {
                 crate::agent_conversation_opencode_agents::find(&path, call)?
             }
-            _ => crate::agent_conversation_subagent::find(&path, call)?,
+            AgentProvider::Claude | AgentProvider::Codex => {
+                crate::agent_conversation_subagent::find(&path, call)?
+            }
         };
         Some(fork::Found {
             transcript: Transcript { provider, path },

@@ -799,9 +799,8 @@ fn parse_resume_args(args: &[String]) -> Result<ResumeArgs, String> {
         .get("provider")
         .map(String::as_str)
         .unwrap_or("codex");
-    if !matches!(provider, "claude" | "codex" | "opencode") {
-        return Err("provider must be claude, codex or opencode".into());
-    }
+    crate::agent_session_titles::parse_provider(provider)
+        .map_err(|_| "provider must be claude, codex or opencode")?;
     Ok(ResumeArgs {
         project: positional[0].clone(),
         pane_id: positional[1].clone(),

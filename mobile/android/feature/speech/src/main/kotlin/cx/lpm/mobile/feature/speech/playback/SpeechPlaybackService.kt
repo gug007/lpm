@@ -1,13 +1,11 @@
 package cx.lpm.mobile.feature.speech.playback
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
@@ -18,6 +16,7 @@ import android.os.IBinder
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.ui.dictation.hasMicrophone
 import cx.lpm.mobile.feature.speech.R
 import cx.lpm.mobile.feature.speech.data.SpeechRemote
 import cx.lpm.mobile.feature.speech.data.SpeechStore
@@ -150,9 +149,6 @@ class SpeechPlaybackService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification, playback)
     }
-
-    private fun hasMicrophone(): Boolean =
-        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun notification(info: NowPlayingInfo): Notification {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {

@@ -1,6 +1,6 @@
 //! What one of OpenCode's tool calls was given and what came back, read when
 //! its line is opened.
-use crate::agent_conversation::{list, str_of};
+use crate::agent_conversation::{first_of, list, str_of};
 use crate::agent_conversation_codex::absolute;
 use crate::agent_conversation_detail::{
     ending_part, part, pretty, questions, todos, Part, Style,
@@ -85,10 +85,7 @@ fn call_parts(call: &Value, file: usize, directory: &str) -> Vec<Part> {
     let name = str_of(call, "name");
     let status = str_of(state, "status");
     let (over, failed) = (status == "completed", status == "error");
-    let path = match field("path") {
-        "" => field("filePath"),
-        path => path,
-    };
+    let path = first_of(input, &["path", "filePath"]).unwrap_or_default();
     let mut parts: Vec<Part> = Vec::new();
     let mut style = Style::Code;
     let mut shows_output = true;

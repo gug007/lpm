@@ -6,16 +6,24 @@ import { OsIcon } from "./os-icon";
 type Props = {
   value: DesktopOs;
   onChange: (os: DesktopOs) => void;
+  className?: string;
+  /** The id of what each system's tab shows. */
+  panelId?: (os: DesktopOs) => string;
 };
 
-// Six rows and their notes make a long column on a narrow screen, so there it
-// shows one system at a time.
-export function DownloadOsTabs({ value, onChange }: Props) {
+// Over the table of builds it's for narrow screens only: six rows and their
+// notes make a long column there, so it shows one system at a time.
+export function DownloadOsTabs({
+  value,
+  onChange,
+  className = "mb-4 sm:hidden",
+  panelId,
+}: Props) {
   return (
     <div
       role="group"
       aria-label="Choose a system"
-      className="mb-4 grid grid-cols-3 gap-1 rounded-full bg-gray-100 p-1 sm:hidden dark:bg-white/[0.06]"
+      className={`grid grid-cols-3 gap-1 rounded-full bg-gray-100 p-1 dark:bg-white/[0.06] ${className}`}
     >
       {DOWNLOAD_OS_ORDER.map((os) => {
         const active = os === value;
@@ -24,6 +32,7 @@ export function DownloadOsTabs({ value, onChange }: Props) {
             key={os}
             type="button"
             aria-pressed={active}
+            aria-controls={panelId?.(os)}
             onClick={() => onChange(os)}
             className={`flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[13.5px] transition-colors ${
               active

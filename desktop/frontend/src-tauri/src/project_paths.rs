@@ -77,7 +77,7 @@ fn full_path(root: &str, path: &str) -> PathBuf {
 }
 
 /// Without `.` and `..`, read the way they are written.
-fn fold(path: &Path) -> PathBuf {
+pub(crate) fn fold(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {

@@ -19,8 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.CapsuleButton
-import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.feature.terminal.R
@@ -71,39 +69,16 @@ internal fun ConversationLimitWait(
             Text(text = text, style = LpmTheme.typography.footnote, color = colors.secondaryLabel)
         }
         if (at != null) {
-            Next(move, actions, Modifier.padding(top = 4.dp))
+            ConversationLimitActions(
+                move,
+                actions,
+                ConversationLimitInstead(
+                    stringResource(R.string.conversation_dont_continue),
+                    actions.onDontContinue
+                ),
+                Modifier.padding(top = 4.dp),
+                always = true
+            )
         }
-    }
-}
-
-@Composable
-private fun Next(
-    move: ConversationLimitMove?,
-    actions: ConversationActions,
-    modifier: Modifier = Modifier
-) {
-    val stay = stringResource(R.string.conversation_dont_continue)
-    if (move != null) {
-        ConversationLimitActions(
-            move,
-            actions,
-            ConversationLimitInstead(stay, actions.onDontContinue),
-            modifier,
-            always = true
-        )
-        return
-    }
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CapsuleButton(text = stay, onClick = actions.onDontContinue)
-        LinkButton(
-            text = stringResource(R.string.conversation_show_terminal),
-            onClick = actions.onShowTerminal,
-            color = LpmTheme.colors.secondaryLabel,
-            textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
-        )
     }
 }

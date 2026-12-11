@@ -42,14 +42,14 @@ import cx.lpm.mobile.feature.terminal.R
 internal class ConversationLimitInstead(val label: String, val run: () -> Unit)
 
 /**
- * A failed request's next steps when it stopped at a usage limit and the tab can move,
- * as the desktop's error card offers them (iOS `ConversationLimitActions`): Continue on
- * the account with the most room ([instead] when none has any, or [always] beside it), the
- * Mac's other accounts, and Show Terminal.
+ * A failed request's next steps, as the desktop's error card offers them (iOS
+ * `ConversationLimitActions`): [instead] and Show Terminal. Where it stopped at a usage
+ * limit and the tab can [move], Continue on the account with the most room comes in place
+ * of [instead], or beside it with [always], with the Mac's other accounts.
  */
 @Composable
 internal fun ConversationLimitActions(
-    move: ConversationLimitMove,
+    move: ConversationLimitMove?,
     actions: ConversationActions,
     instead: ConversationLimitInstead,
     modifier: Modifier = Modifier,
@@ -63,7 +63,7 @@ internal fun ConversationLimitActions(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        val offer = move.offer
+        val offer = move?.offer
         if (offer != null) {
             CapsuleButton(
                 text = stringResource(R.string.conversation_continue_on, offer.label),
@@ -77,8 +77,10 @@ internal fun ConversationLimitActions(
         if (offer == null || always) {
             CapsuleButton(text = instead.label, onClick = instead.run)
         }
-        actions.accountChoices?.let { choices ->
-            OtherAccount { choices(move.term) }
+        if (move != null) {
+            actions.accountChoices?.let { choices ->
+                OtherAccount { choices(move.term) }
+            }
         }
         LinkButton(
             text = stringResource(R.string.conversation_show_terminal),
