@@ -1,11 +1,13 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
+import { isoDate } from "../../jobsScheduleRules";
+import { heldTodo } from "../../todoDay";
 import { byPlace, UP_NEXT, type Todo, type TodoStatus } from "../../todos";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-function todo(id: string, project: string, text: string, at: number, status: TodoStatus = "todo", agent = "", rank = 0): Todo {
+function todo(id: string, project: string, text: string, at: number, status: TodoStatus = "todo", agent = "", rank = 0, nextOn = ""): Todo {
   return {
     id,
     project,
@@ -18,6 +20,8 @@ function todo(id: string, project: string, text: string, at: number, status: Tod
     runAt: status === "todo" ? 0 : at + HOUR,
     doneAt: status === "done" ? at + DAY : 0,
     rank,
+    nextOn,
+    cameUp: "",
   };
 }
 
@@ -34,13 +38,27 @@ const orderedIds = () => [...list()].sort(byPlace).map((t) => t.id);
 // its own project's first few, or at the end of a short list.
 function placeNew(added: Todo): void {
   const ids = orderedIds();
-  const waiting = ids.map((id, i) => ({ i, t: list().find((x) => x.id === id)! })).filter(({ t }) => t.status === "todo");
+  const waiting = ids.map((id, i) => ({ i, t: list().find((x) => x.id === id)! })).filter(({ t }) => t.status === "todo" && !heldTodo(t));
   const own = waiting.filter(({ t }) => t.project === added.project);
   const belowAll = waiting.length >= UP_NEXT ? waiting[UP_NEXT - 1].i + 1 : ids.length;
   const belowOwn = own.length >= UP_NEXT ? own[UP_NEXT - 1].i + 1 : 0;
   ids.splice(Math.max(belowAll, belowOwn), 0, added.id);
   list().push(added);
   setOrder(ids);
+}
+
+// todos_day.rs's bring_up_due: a to-do whose day has come goes to the top, and
+// the ones still waiting for theirs stay last, soonest first.
+function bringUpDue(): void {
+  const today = isoDate(new Date());
+  const group = (t: Todo) => (!heldTodo(t) ? 1 : t.nextOn <= today ? 0 : 2);
+  const day = (t: Todo) => (heldTodo(t) ? t.nextOn : "");
+  const sorted = [...list()].sort(byPlace).sort((a, b) => group(a) - group(b) || day(a).localeCompare(day(b)));
+  setOrder(sorted.map((t) => t.id));
+  for (const t of sorted.filter((t) => group(t) === 0)) {
+    t.nextOn = "";
+    t.cameUp = today;
+  }
 }
 
 function seed(): Todo[] {
@@ -52,6 +70,7 @@ function seed(): Todo[] {
     todo("t4", "auth-service", "Rate-limit /login by IP and email\nTen tries per 15 minutes, then answer 429 with Retry-After.", now - DAY, "todo", "", 1),
     todo("t5", "auth-service", "Rotate refresh tokens on every use", now - 3 * DAY, "todo", "", 4),
     todo("t6", "docs-site", "Add a dark-mode screenshot to Getting started", now - 9 * DAY, "todo", "", 5),
+    todo("t9", "docs-site", "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.", now - 4 * DAY, "todo", "", 6, isoDate(new Date(now + 18 * DAY))),
     todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR, "todo", "", 2),
     todo("t8", "ml-pipeline", "Cache the tokenizer between runs", now - 6 * DAY, "done", "claude"),
   ];
@@ -67,10 +86,11 @@ export function demoWaitingTodos(): Todo[] {
 }
 
 // Every window hears the whole list after a change, as todos.rs sends it.
-function changed<T>(answer: T): T {
+function changed<T>(answer: () => T): T {
+  bringUpDue();
   rev += 1;
   emitEvent("todos-changed", { rev, items: structuredClone(list()) });
-  return answer;
+  return answer();
 }
 
 function find(id: unknown): Todo {
@@ -89,10 +109,10 @@ function cleanText(text: unknown): string {
 // for what each change does.
 export const todoCommands: CommandMap = {
   todos_list: () => ({ rev, items: structuredClone(list()) }),
-  todo_add: ({ project, text }) => {
-    const added = todo(`t${Date.now()}`, String(project ?? "").trim(), cleanText(text), Date.now());
+  todo_add: ({ project, text, nextOn }) => {
+    const added = todo(`t${Date.now()}`, String(project ?? "").trim(), cleanText(text), Date.now(), "todo", "", 0, String(nextOn ?? ""));
     placeNew(added);
-    return changed(structuredClone(added));
+    return changed(() => structuredClone(added));
   },
   todo_update: ({ id, change }) => {
     const t = find(id);
@@ -102,15 +122,22 @@ export const todoCommands: CommandMap = {
     if (c.project !== undefined) t.project = String(c.project).trim();
     if (c.agent !== undefined) t.agent = c.agent;
     if (c.tab !== undefined) t.tab = c.tab;
+    if (c.nextOn !== undefined) {
+      t.nextOn = c.nextOn;
+      t.cameUp = "";
+    }
     if (c.status !== undefined) {
       if (c.status === "running" && !t.project) throw new Error("Pick a project for this to-do before running it.");
-      if (c.status === "running" && t.status !== "running") t.runAt = now;
+      if (c.status === "running" && t.status !== "running") {
+        t.runAt = now;
+        t.nextOn = "";
+      }
       if (c.status === "todo" || c.status === "done") t.tab = "";
       t.doneAt = c.status === "done" ? now : 0;
       t.status = c.status;
     }
     t.updatedAt = now;
-    return changed(structuredClone(t));
+    return changed(() => structuredClone(t));
   },
   todo_move: ({ id, before, after }) => {
     find(id);
@@ -123,12 +150,11 @@ export const todoCommands: CommandMap = {
     const at = before ? anchor(before) : after ? anchor(after) + 1 : ids.length;
     ids.splice(at, 0, String(id));
     setOrder(ids);
-    changed(null);
-    return { rev, items: structuredClone(list()) };
+    return changed(() => ({ rev, items: structuredClone(list()) }));
   },
   todo_remove: ({ id }) => {
     find(id);
     items = list().filter((t) => t.id !== id);
-    return changed(null);
+    return changed(() => null);
   },
 };

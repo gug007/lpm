@@ -73,7 +73,9 @@ a commit's line under its subject (hash ·
   platform's medium date and short time joined by "at", and Copy Hash confirms with
   Android's Confirm haptic; Keep awake's Custom Time sets hours and minutes with
   steppers, and Until's time with a clock dialog, where iOS shows wheel pickers (Compose
-  has no wheel); on a computer without
+  has no wheel); a to-do's "Pick a day…" opens Material's calendar dialog
+  (Cancel and OK, with nothing picked until a tap) where iOS opens a sheet (Cancel and
+  Done, with today picked); on a computer without
   VoiceToText dictation uses each phone's own recognizer, so Android asks only for the
   microphone, and its "not allowed" notice names just that, and because Android's
   recognizer ends at every pause a take restarts it until Stop, which can make the

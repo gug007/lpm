@@ -61,8 +61,6 @@ private struct ProjectTodoScreensHost: ViewModifier {
     @Binding var screens: ProjectTodoScreens
     let project: String
 
-    private var store: TodosStore { model.todos }
-
     func body(content: Content) -> some View {
         content
             .sheet(item: $screens.opened) { todo in
@@ -82,14 +80,7 @@ private struct ProjectTodoScreensHost: ViewModifier {
                 NotificationTerminalDestination(projectName: target.project, terminalId: target.terminalId)
                     .environment(model)
             }
-            // The To-dos screen says so itself while it's open.
-            .alert("Couldn't Change the To-do", isPresented: Binding(
-                get: { store.error != nil && !screens.all && screens.openTerminal == nil },
-                set: { if !$0 { store.error = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(store.error ?? "")
-            }
+            // The To-dos screen and an open to-do say so themselves.
+            .todoErrorAlert(model.todos, shown: screens.opened == nil && !screens.all && screens.openTerminal == nil)
     }
 }

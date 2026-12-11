@@ -254,6 +254,7 @@ const PHONE_FEATURES: &[&str] = &[
     file_write::FEATURE,
     talk::FEATURE,
     todos::FEATURE,
+    todos::NEXT_ON_FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
 ];
@@ -2412,6 +2413,11 @@ fn open_agent_sessions(hub: &RemoteHub, project: &str) -> HashMap<String, String
         .filter_map(|id| sessions.get(id).map(|s| (s.session_id.clone(), id.clone())))
         .collect();
     crate::remote_agents::with_resumed(open, &ids)
+}
+
+/// Starts a saved to-do the way a phone's Run does: `lpm todo run`.
+pub(crate) fn run_todo(app: &AppHandle, v: &Value) -> Result<(), String> {
+    todos::run(&app.state::<RemoteHub>(), app, v)
 }
 
 /// Queue a phone run-action/new-terminal request and wake the main window's

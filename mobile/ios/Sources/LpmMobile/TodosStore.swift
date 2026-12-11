@@ -15,6 +15,9 @@ final class TodosStore {
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.todosFeature) == true }
 
+    /// Whether a to-do can wait for a day; an older Mac would drop it unsaid.
+    var takesDays: Bool { client?.hostFeatures.contains(LpmClient.todosNextOnFeature) == true }
+
     var openCount: Int { TodoListing.openCount(items) }
 
     func noteReady(features: Set<String>) {
@@ -44,9 +47,15 @@ final class TodosStore {
         }
     }
 
-    func add(project: String, text: String) {
+    /// `nextOn` is the day it waits for, "" for any day.
+    func add(project: String, text: String, nextOn: String) {
         error = nil
-        client?.todoAdd(project: project, text: text)
+        client?.todoAdd(project: project, text: text, nextOn: nextOn)
+    }
+
+    func setNextOn(_ todo: TodoItem, _ day: String) {
+        error = nil
+        client?.todoUpdate(id: todo.id, nextOn: day)
     }
 
     func setDone(_ todo: TodoItem, _ done: Bool) {

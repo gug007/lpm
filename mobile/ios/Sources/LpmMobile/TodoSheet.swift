@@ -17,6 +17,9 @@ struct TodoSheet: View {
 
     private var macName: String { model.link.macLabel }
 
+    /// The to-do as the Mac has it now: its day changes while the sheet is open.
+    private var latest: TodoItem { model.todos.items.first { $0.id == todo.id } ?? todo }
+
     private var agents: [AgentOption] { model.agentLaunch.options ?? [] }
 
     var body: some View {
@@ -38,6 +41,13 @@ struct TodoSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
+                }
+                if todo.status == .todo && model.todos.takesDays {
+                    Section {
+                        TodoNextOnRow(day: latest.nextOn, cameToday: latest.cameUp == RecapDates.today()) {
+                            model.todos.setNextOn(todo, $0)
+                        }
+                    }
                 }
                 if todo.status == .todo && !todo.project.isEmpty {
                     runSections
@@ -67,6 +77,7 @@ struct TodoSheet: View {
             .onChange(of: agents.map(\.id)) { _, ids in
                 if !ids.contains(agent) { agent = ids.first ?? agent }
             }
+            .todoErrorAlert(model.todos)
         }
         .presentationDetents([.large])
     }
@@ -79,7 +90,6 @@ struct TodoSheet: View {
                 Picker("Agent", selection: $agent) {
                     ForEach(agents) { Text($0.label).tag($0.id) }
                 }
-                .pickerStyle(.menu)
             }
         }
         Section("Where") {
@@ -127,12 +137,13 @@ struct TodoSheet: View {
     }
 }
 
-/// A new to-do: what to do, and the project it's for.
+/// A new to-do: what to do, the project it's for, and the day it waits for.
 struct TodoNewSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var project: String
     @State private var text = ""
+    @State private var nextOn = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -150,6 +161,9 @@ struct TodoNewSheet: View {
                             Text(model.todoProjectTitle(p.name)).tag(p.name)
                         }
                     }
+                    if model.todos.takesDays {
+                        TodoNextOnRow(day: nextOn) { nextOn = $0 }
+                    }
                 }
             }
             .navigationTitle("New To-do")
@@ -160,7 +174,7 @@ struct TodoNewSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        model.todos.add(project: project, text: text)
+                        model.todos.add(project: project, text: text, nextOn: nextOn)
                         dismiss()
                     }
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

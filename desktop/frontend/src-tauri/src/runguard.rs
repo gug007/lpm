@@ -4,8 +4,8 @@
 // replying in its thread (which answers in words), pairing a phone or a
 // computer, and starting a task in the app's terminals (`lpm run`, a duplicate
 // that runs one, or carrying a run on in a terminal), whose processes would sit outside the run and so
-// could answer for it. Nor can it change an lpm skill, which a person sends to
-// their agent later. A service it starts runs in lpm's own pane, outside the
+// could answer for it. Nor can it change an lpm skill or a to-do, which a
+// person sends to their agent later. A service it starts runs in lpm's own pane, outside the
 // run, so that pane counts as the run's (runguard_starts.rs). The app's own
 // UI, phones and Telegram answer in-process and never meet this check.
 //
@@ -33,6 +33,7 @@ const MAX_DEPTH: usize = 64;
 const REFUSAL: &str = "An automation run can't answer, dismiss or reply to automation questions, or pair a device. Answer in lpm, lpm Link or Telegram.";
 const AGENT_REFUSAL: &str = "An automation run can't copy files to or run commands on another computer. Run it from a terminal in lpm.";
 const SKILL_REFUSAL: &str = "An automation run can't change lpm skills: the next person to use one would send what the run wrote. Change them in lpm.";
+const TODO_REFUSAL: &str = "An automation run can't change to-dos: whoever runs one later would send what the run wrote. Change them in lpm.";
 const TASK_REFUSAL: &str = "An automation run can't start tasks in lpm's terminals (lpm run, lpm automations take-over, or lpm duplicate or lpm worktree with --run or --command): they would run outside the automation.";
 
 struct Mark {
@@ -67,12 +68,13 @@ pub fn refused(verb: &str) -> bool {
 }
 
 /// Whether a socket line is refused to a run: a verb in `refused`, a change to
-/// the lpm skills (reading and expanding them is fine), or a duplicate that
+/// the lpm skills or the to-dos (reading them is fine), or a duplicate that
 /// runs a task in its copies, which would run outside the run like `run_task`.
 pub fn refused_line(verb: &str, args: &[String]) -> bool {
     refused(verb)
         || match verb {
             "lpm_commands" => !crate::lpm_commands_cmds::reads_only(args),
+            "todos" => !crate::todos_socket::reads_only(args),
             "duplicate_project" | "duplicate_worktree" => {
                 let (_, options) = crate::socketsrv::parse_options(args);
                 ["run-action", "run-command"]
@@ -91,9 +93,10 @@ pub fn refusal(verb: &str) -> String {
         "run_task" | "take_over_job" | "duplicate_project" | "duplicate_worktree" => TASK_REFUSAL,
         "agent_cp" | "agent_exec" => AGENT_REFUSAL,
         "lpm_commands" => SKILL_REFUSAL,
+        "todos" => TODO_REFUSAL,
         _ => REFUSAL,
     };
-    if verb.ends_with("_pair") || matches!(verb, "run_task" | "lpm_commands") {
+    if verb.ends_with("_pair") || matches!(verb, "run_task" | "lpm_commands" | "todos") {
         format!("ERROR: {text}")
     } else {
         serde_json::json!({ "ok": false, "error": text }).to_string()

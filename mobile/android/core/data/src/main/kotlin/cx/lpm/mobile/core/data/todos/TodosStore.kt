@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.update
 data class TodosState(
     /** The Mac keeps to-dos: the More menu offers "To-dos". */
     val available: Boolean = false,
+    /** A to-do can wait for a day: an older Mac would drop the one picked without a word. */
+    val takesDay: Boolean = false,
     val items: List<Todo> = emptyList(),
     val loaded: Boolean = false,
     /** Why the last change didn't go through, for an alert. */
@@ -56,8 +58,9 @@ class TodosStore(private val session: MacSession) : SessionStore {
 
     override fun onReady(client: LpmClient) {
         val available = client.hostFeatures.contains(LpmClient.TODOS_FEATURE)
+        val takesDay = client.hostFeatures.contains(LpmClient.TODOS_NEXT_ON_FEATURE)
         mutable.update {
-            if (available) it.copy(available = true) else TodosState()
+            if (available) it.copy(available = true, takesDay = takesDay) else TodosState()
         }
         if (available) client.requestTodos()
     }
@@ -70,14 +73,22 @@ class TodosStore(private val session: MacSession) : SessionStore {
         if (state.value.available) client?.requestTodos()
     }
 
-    fun add(project: String, text: String) {
+    /** [nextOn] is the day it waits for, "YYYY-MM-DD", or "" for any day. */
+    fun add(project: String, text: String, nextOn: String = "") {
         clearError()
-        client?.todoAdd(project, text)
+        client?.todoAdd(project, text, nextOn.takeIf { it.isNotEmpty() && state.value.takesDay })
     }
 
     fun setDone(todo: Todo, done: Boolean) {
         clearError()
-        client?.todoUpdate(todo.id, if (done) "done" else "todo")
+        client?.todoUpdate(todo.id, status = if (done) "done" else "todo")
+    }
+
+    /** Has it wait for [day], "YYYY-MM-DD", or for none with "". */
+    fun setNextOn(todo: Todo, day: String) {
+        if (!state.value.takesDay) return
+        clearError()
+        client?.todoUpdate(todo.id, nextOn = day)
     }
 
     fun remove(todo: Todo) {

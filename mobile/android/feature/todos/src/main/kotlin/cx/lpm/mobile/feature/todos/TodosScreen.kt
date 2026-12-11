@@ -78,6 +78,7 @@ fun TodosRoute(
             setScope = viewModel::setScope,
             add = viewModel::add,
             setDone = viewModel::setDone,
+            setNextOn = viewModel::setNextOn,
             remove = viewModel::remove,
             moveToTop = viewModel::moveToTop,
             run = viewModel::run,
@@ -92,8 +93,9 @@ fun TodosRoute(
 class TodosActions(
     val refresh: () -> Unit = {},
     val setScope: (TodoScope) -> Unit = {},
-    val add: (project: String, text: String) -> Unit = { _, _ -> },
+    val add: (project: String, text: String, nextOn: String) -> Unit = { _, _, _ -> },
     val setDone: (Todo, Boolean) -> Unit = { _, _ -> },
+    val setNextOn: (Todo, day: String) -> Unit = { _, _ -> },
     val remove: (Todo) -> Unit = {},
     val moveToTop: (Todo) -> Unit = {},
     val run: (Todo, agent: String, place: String) -> Unit = { _, _, _ -> },
@@ -210,6 +212,7 @@ fun TodosScreen(
         TodoNewSheet(
             state = state,
             project = (state.scope as? TodoScope.Project)?.name.orEmpty(),
+            today = localDay(now),
             onSave = actions.add,
             onDismiss = { adding = false }
         )
@@ -221,9 +224,11 @@ fun TodosScreen(
         TodoSheet(
             todo = openTodo,
             state = state,
+            today = localDay(now),
             actions = TodoSheetActions(
                 run = { agent, place -> actions.run(openTodo, agent, place) },
                 setDone = { actions.setDone(openTodo, it) },
+                setNextOn = { actions.setNextOn(openTodo, it) },
                 openTab = { project, tab ->
                     opened = null
                     actions.openTab(project, tab)

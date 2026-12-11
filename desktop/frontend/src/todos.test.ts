@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runVerdict } from "./todoRunWatch";
 import {
   moveAnchor,
+  placedTodos,
   openCount,
   readTodoTabRef,
   recentlyDone,
@@ -25,6 +26,8 @@ const todo = (over: Partial<Todo>): Todo => ({
   runAt: 0,
   doneAt: 0,
   rank: 0,
+  nextOn: "",
+  cameUp: "",
   ...over,
 });
 
@@ -67,6 +70,15 @@ describe("sections", () => {
       ["next", ["d", "a", "c"]],
       ["later", ["b"]],
     ]);
+  });
+
+  it("keeps a to-do waiting for its day out of Up next and out of the order you set", () => {
+    const items = [todo({ id: "a", rank: 0 }), todo({ id: "b", rank: 1 }), todo({ id: "held", rank: 2, nextOn: "2026-12-29" })];
+    expect(todoSections(items, { kind: "all" }).map((s) => [s.key, s.items.map((t) => t.id)])).toEqual([
+      ["next", ["a", "b"]],
+      ["later", ["held"]],
+    ]);
+    expect(placedTodos(items, { kind: "all" }).map((t) => t.id)).toEqual(["a", "b"]);
   });
 
   it("counts open to-dos and lists done ones from this week", () => {

@@ -567,6 +567,9 @@ class LpmClient internal constructor(
         // `todos` push.
         const val TODOS_FEATURE = "todos"
 
+        // `nextOn` on `todoAdd` and `todoUpdate`: the day a to-do waits for.
+        const val TODOS_NEXT_ON_FEATURE = "todosNextOn"
+
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.
         const val QUEUED_PROMPTS_FEATURE = "queuedPrompts"

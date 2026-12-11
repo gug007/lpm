@@ -108,7 +108,7 @@ internal class DemoWorld(val clock: Clock) {
     val limitReminders = mutableListOf<Dict>()
 
     // The Mac's to-dos (todos.rs), with the rev each change bumps.
-    val todos = DemoTodo.seed(clock.millis())
+    val todos = DemoTodo.seed(clock)
     var todoRev = 0
     var todoSeq = 0
 

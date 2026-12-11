@@ -13,12 +13,15 @@ use tauri::{AppHandle, Listener, Manager};
 /// `todoRemove` and `todoRun`.
 pub(super) const FEATURE: &str = "todos";
 
+/// `todoAdd` and `todoUpdate` take `nextOn`, the day a to-do waits for.
+pub(super) const NEXT_ON_FEATURE: &str = "todosNextOn";
+
 fn frame(snapshot: &Value) -> Value {
     json!({ "t": "todos", "rev": snapshot["rev"], "items": snapshot["items"] })
 }
 
-/// A phone changes a to-do's words, its project, or whether it's done; how a
-/// run stands is the Mac's to say.
+/// A phone changes a to-do's words, its project, its day, or whether it's
+/// done; how a run stands is the Mac's to say.
 fn change_of(v: &Value) -> Result<TodoChange, String> {
     let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
     let status = match v.get("status").and_then(Value::as_str) {
@@ -30,6 +33,7 @@ fn change_of(v: &Value) -> Result<TodoChange, String> {
     Ok(TodoChange {
         text: text("text"),
         project: text("project"),
+        next_on: text("nextOn"),
         status,
         ..TodoChange::default()
     })
@@ -62,13 +66,15 @@ fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
     })
 }
 
-fn run(hub: &RemoteHub, app: &AppHandle, store: &TodoStore, v: &Value) -> Result<(), String> {
+/// `v` names the to-do (`id`), the `agent` and `where` it runs.
+pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
+    let store = app.state::<TodoStore>();
     if app.get_webview_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {MACHINE} to run a to-do."
         ));
     }
-    let plan = run_plan(store, v)?;
+    let plan = run_plan(&store, v)?;
     let ctx = super::talk::context(app, TalkCan::ALL);
     let plan = serde_json::to_value(&plan).map_err(|e| e.to_string())?;
     let plan = crate::talkplan::checked(&plan, &ctx, chrono::Utc::now().timestamp_millis())?;
@@ -83,7 +89,9 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Va
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let anchor = |k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
     let result = match t {
-        "todoAdd" => store.add(app, field("project"), field("text")).map(drop),
+        "todoAdd" => store
+            .add(app, field("project"), field("text"), field("nextOn"))
+            .map(drop),
         "todoUpdate" => change_of(v)
             .and_then(|c| store.update(app, field("id"), c))
             .map(drop),
@@ -91,7 +99,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Va
             .move_to(app, field("id"), anchor("before"), anchor("after"))
             .map(drop),
         "todoRemove" => store.remove(app, field("id")),
-        "todoRun" => run(hub, app, &store, v),
+        "todoRun" => run(hub, app, v),
         _ => Ok(()),
     };
     let snapshot = serde_json::to_value(store.snapshot()).unwrap_or_default();
@@ -137,7 +145,9 @@ mod tests {
         let c = change_of(&json!({ "status": "done", "text": "New words" })).unwrap();
         assert_eq!(c.status, Some(TodoStatus::Done));
         assert_eq!(c.text.as_deref(), Some("New words"));
-        assert!(c.tab.is_none() && c.agent.is_none());
+        assert!(c.tab.is_none() && c.agent.is_none() && c.next_on.is_none());
+        let c = change_of(&json!({ "nextOn": "2026-12-29" })).unwrap();
+        assert_eq!(c.next_on.as_deref(), Some("2026-12-29"));
         assert!(change_of(&json!({ "status": "running" })).is_err());
     }
 }

@@ -19,6 +19,10 @@ struct TodoItem: Identifiable, Equatable {
     let runAt: Double
     let doneAt: Double
     let rank: Int
+    /// The day it waits for, "YYYY-MM-DD"; "" for any day.
+    let nextOn: String
+    /// The day the Mac moved it to the top, its own having come.
+    let cameUp: String
 
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
@@ -33,6 +37,8 @@ struct TodoItem: Identifiable, Equatable {
         runAt = (o["runAt"] as? NSNumber)?.doubleValue ?? 0
         doneAt = (o["doneAt"] as? NSNumber)?.doubleValue ?? 0
         rank = (o["rank"] as? NSNumber)?.intValue ?? 0
+        nextOn = o["nextOn"] as? String ?? ""
+        cameUp = o["cameUp"] as? String ?? ""
     }
 
     var title: String {
@@ -76,7 +82,8 @@ struct TodoSection: Identifiable {
 }
 
 /// The desktop's rules for listing them (todos.ts): what needs review, what's
-/// running, then the waiting ones by place, the first few as Up next.
+/// running, then the waiting ones by place, the first few as Up next. One that
+/// waits for a day is never up next.
 enum TodoListing {
     static let upNext = 3
     static let inbox = "Inbox"
@@ -96,11 +103,13 @@ enum TodoListing {
             shown.filter { $0.status == status }.sorted { $0.updatedAt > $1.updatedAt }
         }
         let waiting = waiting(todos, scope)
+        let next = waiting.filter(\.nextOn.isEmpty).prefix(upNext)
+        let planned = Set(next.map(\.id))
         return [
             TodoSection(id: "review", label: "Needs your review", items: of(.review)),
             TodoSection(id: "running", label: "Running", items: of(.running)),
-            TodoSection(id: "next", label: "Up next", items: Array(waiting.prefix(upNext))),
-            TodoSection(id: "later", label: "Later", items: Array(waiting.dropFirst(upNext))),
+            TodoSection(id: "next", label: "Up next", items: Array(next)),
+            TodoSection(id: "later", label: "Later", items: waiting.filter { !planned.contains($0.id) }),
         ].filter { !$0.items.isEmpty }
     }
 

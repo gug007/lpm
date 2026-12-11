@@ -46,10 +46,11 @@ struct TodoRowView: View {
                                 }
                             }
                     }
-                    Text(meta)
+                    standing
                         .font(.footnote)
                         .foregroundStyle(todo.status == .review ? Color.accentColor : .secondary)
                         .lineLimit(1)
+                        .layoutPriority(1)
                 }
             }
             Spacer(minLength: 8)
@@ -88,6 +89,19 @@ struct TodoRowView: View {
         case .done: "checkmark.square.fill"
         case .review: "square.inset.filled"
         default: "square"
+        }
+    }
+
+    @ViewBuilder private var standing: some View {
+        if let day = TodoDay.mark(todo) {
+            HStack(spacing: 4) {
+                Image(systemName: "calendar").imageScale(.small)
+                Text(day.text)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(day.spoken)
+        } else {
+            Text(meta)
         }
     }
 

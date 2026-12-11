@@ -3,8 +3,9 @@ import { ChevronRight } from "lucide-react";
 import { useLastTodoAgent } from "../../hooks/useLastTodoAgent";
 import { toast } from "../../notifications/toast";
 import { moveTodo } from "../../store/todos";
+import { heldTodo } from "../../todoDay";
 import { errorText } from "../../todoRun";
-import { recentlyDone, todoSections, waitingTodos, type Todo, type TodoScope } from "../../todos";
+import { placedTodos, recentlyDone, todoSections, type Todo, type TodoScope } from "../../todos";
 import { TodoKeyHints } from "./TodoKeyHints";
 import { TodoPickBar } from "./TodoPickBar";
 import { TodoRow } from "./TodoRow";
@@ -36,7 +37,7 @@ export function TodoList({ todos, scope, showProjects, projectLabel, selectedId 
   const agent = useLastTodoAgent();
   const scopeName = scope.kind === "project" ? scope.name : "";
   const { sections, done, waiting } = useMemo(
-    () => ({ sections: todoSections(todos, scope), done: recentlyDone(todos, scope), waiting: waitingTodos(todos, scope) }),
+    () => ({ sections: todoSections(todos, scope), done: recentlyDone(todos, scope), waiting: placedTodos(todos, scope) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a project tab builds its scope inline
     [todos, scope.kind, scopeName],
   );
@@ -75,7 +76,7 @@ export function TodoList({ todos, scope, showProjects, projectLabel, selectedId 
       picked={picks.isPicked(todo.id)}
       agent={agent}
       onClick={click}
-      onGrab={todo.status === "todo" ? drag.start : undefined}
+      onGrab={todo.status === "todo" && !heldTodo(todo) ? drag.start : undefined}
       dragging={drag.drag?.id === todo.id}
       line={drag.lineAt(placeOf.get(todo.id) ?? -1)}
     />

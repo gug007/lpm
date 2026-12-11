@@ -1,5 +1,8 @@
 package cx.lpm.mobile.core.demo
 
+import java.time.Clock
+import java.time.LocalDate
+
 /*
  * Demo To-dos (iOS `DemoTodos`): the demo Mac keeps its list for the visit with
  * todos_model.rs's rules, and answers every change with all of it.
@@ -16,8 +19,12 @@ internal data class DemoTodo(
     var updatedAt: Long,
     var runAt: Long = 0,
     var doneAt: Long = 0,
-    var rank: Int = 0
+    var rank: Int = 0,
+    var nextOn: String = "",
+    var cameUp: String = ""
 ) {
+    val held: Boolean get() = status == "todo" && nextOn.isNotEmpty()
+
     val wire: Dict
         get() = mapOf(
             "id" to id,
@@ -30,11 +37,14 @@ internal data class DemoTodo(
             "updatedAt" to updatedAt,
             "runAt" to runAt,
             "doneAt" to doneAt,
-            "rank" to rank
+            "rank" to rank,
+            "nextOn" to nextOn,
+            "cameUp" to cameUp
         )
 
     companion object {
-        fun seed(now: Long): MutableList<DemoTodo> {
+        fun seed(clock: Clock): MutableList<DemoTodo> {
+            val now = clock.millis()
             val hour = 3_600_000L
             val day = 24 * hour
             fun todo(id: String, project: String, text: String, ago: Long, rank: Int) = DemoTodo(
@@ -70,6 +80,13 @@ internal data class DemoTodo(
                     status = "done"
                     doneAt = now - day
                 }
+            val held = todo(
+                "todo-8",
+                "blog",
+                "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.",
+                ago = 4 * day,
+                rank = 5
+            ).apply { nextOn = LocalDate.now(clock).plusDays(18).toString() }
             return mutableListOf(
                 review,
                 todo(
@@ -107,6 +124,7 @@ internal data class DemoTodo(
                     ago = 3 * day,
                     rank = 4
                 ),
+                held,
                 done
             )
         }
@@ -121,6 +139,8 @@ internal fun DemoServer.registerTodoHandlers() {
     register("todoAdd") { o ->
         val text = o.string("text").orEmpty().trim()
         if (text.isEmpty()) return@register pushTodos("Write what you want done first.")
+        val nextOn = o.string("nextOn").orEmpty().trim()
+        if (!isTodoDay(nextOn)) return@register pushTodos(notADay(nextOn))
         val now = nowMillis()
         world.todoSeq += 1
         placeNew(
@@ -129,10 +149,11 @@ internal fun DemoServer.registerTodoHandlers() {
                 project = o.string("project").orEmpty().trim(),
                 text = text,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                nextOn = nextOn
             )
         )
-        pushTodos(null)
+        changedTodos()
     }
     register("todoUpdate") { o ->
         val todo =
@@ -144,6 +165,11 @@ internal fun DemoServer.registerTodoHandlers() {
             todo.text = clean
         }
         o.string("project")?.let { todo.project = it.trim() }
+        o.string("nextOn")?.trim()?.let { day ->
+            if (!isTodoDay(day)) return@register pushTodos(notADay(day))
+            todo.nextOn = day
+            todo.cameUp = ""
+        }
         o.string("status")?.let { status ->
             if (status != "todo" && status != "done") {
                 return@register pushTodos("A to-do can only be ticked or put back from the phone.")
@@ -152,7 +178,7 @@ internal fun DemoServer.registerTodoHandlers() {
             todo.doneAt = if (status == "done") now else 0
         }
         todo.updatedAt = now
-        pushTodos(null)
+        changedTodos()
     }
     register("todoMove") { o ->
         val id = o.string("id").orEmpty()
@@ -174,11 +200,11 @@ internal fun DemoServer.registerTodoHandlers() {
         }
         ids.add(at, id)
         setTodoOrder(ids)
-        pushTodos(null)
+        changedTodos()
     }
     register("todoRemove") { o ->
         val removed = world.todos.removeAll { it.id == o.string("id") }
-        pushTodos(if (removed) null else GONE)
+        if (removed) changedTodos() else pushTodos(GONE)
     }
     register("todoRun") { o ->
         val todo =
@@ -194,16 +220,22 @@ internal fun DemoServer.registerTodoHandlers() {
         todo.agent = o.string("agent") ?: "claude"
         todo.runAt = now
         todo.updatedAt = now
-        pushTodos(null)
+        todo.nextOn = ""
+        changedTodos()
         val id = todo.id
         after(4.0) {
             val running =
                 world.todos.firstOrNull { it.id == id && it.status == "running" } ?: return@after
             running.status = "review"
             running.updatedAt = nowMillis()
-            pushTodos(null)
+            changedTodos()
         }
     }
+}
+
+private fun DemoServer.changedTodos() {
+    bringUpDueTodos()
+    pushTodos(null)
 }
 
 private fun DemoServer.pushTodos(error: String?) {
@@ -228,12 +260,41 @@ private fun DemoServer.setTodoOrder(ids: List<String>) {
     ids.forEachIndexed { rank, id -> world.todos.firstOrNull { it.id == id }?.rank = rank }
 }
 
+// todos_day.rs's bring_up_due: the ones whose day has come go first, and the ones still
+// waiting for theirs last, soonest first. The rest keep their order.
+private fun DemoServer.bringUpDueTodos() {
+    if (world.todos.none { it.held }) return
+    val today = LocalDate.now(clock).toString()
+    val byId = world.todos.associateBy { it.id }
+    fun group(todo: DemoTodo) = when {
+        !todo.held -> 1
+        todo.nextOn <= today -> 0
+        else -> 2
+    }
+    setTodoOrder(
+        orderedTodoIds().mapNotNull(byId::get)
+            .sortedWith(compareBy({ group(it) }, { if (it.held) it.nextOn else "" }))
+            .map { it.id }
+    )
+    world.todos.filter { group(it) == 0 }.forEach {
+        it.nextOn = ""
+        it.cameUp = today
+    }
+}
+
+private fun isTodoDay(day: String): Boolean =
+    day.isEmpty() || runCatching { LocalDate.parse(day) }.isSuccess
+
+private fun notADay(day: String) = "\"$day\" isn't a day."
+
 // todos_model.rs's place_new: below the first few waiting overall and below its own
-// project's first few, or at the end of a short list.
+// project's first few, or at the end of a short list. One that waits for a day takes no
+// place in either.
 private fun DemoServer.placeNew(added: DemoTodo) {
     val ids = orderedTodoIds().toMutableList()
     val waiting = ids.mapIndexedNotNull { i, id ->
-        world.todos.firstOrNull { it.id == id && it.status == "todo" }?.let { i to it.project }
+        world.todos.firstOrNull { it.id == id && it.status == "todo" && !it.held }
+            ?.let { i to it.project }
     }
     val own = waiting.filter { it.second == added.project }
     val belowAll = if (waiting.size >= UP_NEXT) waiting[UP_NEXT - 1].first + 1 else ids.size

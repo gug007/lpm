@@ -89,6 +89,19 @@ fn an_edit_cant_empty_the_text() {
 }
 
 #[test]
+fn a_refused_edit_changes_nothing() {
+    let mut t = todo(TodoStatus::Todo);
+    let before = t.clone();
+    let change = TodoChange {
+        text: Some("New text".into()),
+        next_on: Some("someday".into()),
+        ..TodoChange::default()
+    };
+    assert!(apply(&mut t, change, 2).is_err());
+    assert_eq!(t, before);
+}
+
+#[test]
 fn old_done_todos_are_dropped_and_open_ones_kept() {
     let mut old = todo(TodoStatus::Done);
     old.done_at = 0;

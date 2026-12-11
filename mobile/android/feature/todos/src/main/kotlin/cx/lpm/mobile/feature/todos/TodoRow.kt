@@ -53,8 +53,8 @@ internal class TodoRowActions(
 
 /**
  * One to-do in the list (iOS `TodoRowView`): its box, its title, its project, how it
- * stands, and Run while it waits in a project. Swiping ticks or deletes it; a long
- * press offers Move to Top and Delete.
+ * stands or the day it waits for, and Run while it waits in a project. Swiping ticks or
+ * deletes it; a long press offers Move to Top, unless it waits for its day, and Delete.
  */
 @Composable
 internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRowActions) {
@@ -99,7 +99,7 @@ internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRo
             }
         }
         ContextMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (todo.status == Todo.Status.Todo) {
+            if (todo.status == Todo.Status.Todo && !todo.held) {
                 ContextMenuItem(
                     title = stringResource(R.string.todos_move_top),
                     onClick = {
@@ -124,37 +124,46 @@ internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRo
 
 @Composable
 private fun MetaLine(todo: Todo, state: TodosUiState, now: Long) {
-    val colors = LpmTheme.colors
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (state.scope == TodoScope.All) ProjectTag(todo, state)
-        val agent = providerMeta(todo.agent).short
-        val text = when (todo.status) {
-            Todo.Status.Review -> stringResource(R.string.todos_finished, agent)
-
-            Todo.Status.Running -> stringResource(
-                R.string.todos_agent_age,
-                agent,
-                TodoListing.age(todo.runAt, now)
-            )
-
-            Todo.Status.Done -> TodoListing.age(todo.doneAt, now)
-
-            Todo.Status.Todo -> TodoListing.age(todo.createdAt, now)
+        if (state.scope == TodoScope.All) {
+            ProjectTag(todo, state, Modifier.weight(1f, fill = false))
         }
-        Text(
-            text = text,
-            style = LpmTheme.typography.footnote,
-            color = if (todo.status == Todo.Status.Review) colors.tint else colors.secondaryLabel,
-            maxLines = 1
-        )
+        val day = todoDayText(todo, localDay(now))
+        if (day != null) TodoDayLabel(day) else StandingText(todo, now)
     }
 }
 
+/** Who finished it or runs it, or its age. */
 @Composable
-private fun ProjectTag(todo: Todo, state: TodosUiState) {
+private fun StandingText(todo: Todo, now: Long) {
+    val colors = LpmTheme.colors
+    val agent = providerMeta(todo.agent).short
+    val text = when (todo.status) {
+        Todo.Status.Review -> stringResource(R.string.todos_finished, agent)
+
+        Todo.Status.Running -> stringResource(
+            R.string.todos_agent_age,
+            agent,
+            TodoListing.age(todo.runAt, now)
+        )
+
+        Todo.Status.Done -> TodoListing.age(todo.doneAt, now)
+
+        Todo.Status.Todo -> TodoListing.age(todo.createdAt, now)
+    }
+    Text(
+        text = text,
+        style = LpmTheme.typography.footnote,
+        color = if (todo.status == Todo.Status.Review) colors.tint else colors.secondaryLabel,
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun ProjectTag(todo: Todo, state: TodosUiState, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
     val shape = RoundedCornerShape(5.dp)
     val inbox = todo.project.isEmpty()
@@ -163,7 +172,7 @@ private fun ProjectTag(todo: Todo, state: TodosUiState) {
         style = LpmTheme.typography.caption1,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
+        modifier = modifier
             .then(
                 if (inbox) {
                     Modifier.border(

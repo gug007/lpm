@@ -1,6 +1,8 @@
 // To-dos: work written down (or said to Talk) to hand an agent later. The
 // backend keeps the list (todos.rs); these are the rules the views share.
 
+import { heldTodo } from "./todoDay";
+
 export type TodoStatus = "todo" | "running" | "review" | "done";
 
 export interface Todo {
@@ -19,6 +21,10 @@ export interface Todo {
   doneAt: number;
   // Its place in To do, lowest first (todos_model.rs).
   rank: number;
+  // The day it waits for, "YYYY-MM-DD", or "" for any day.
+  nextOn: string;
+  // The day it moved to the top of To do, its own having come.
+  cameUp: string;
 }
 
 export type TodoScope = { kind: "all" } | { kind: "inbox" } | { kind: "project"; name: string };
@@ -69,17 +75,23 @@ export function waitingTodos(todos: Todo[], scope: TodoScope): Todo[] {
   return todos.filter((t) => t.status === "todo" && inScope(t, scope)).sort(byPlace);
 }
 
+// The waiting ones with a place of their own: those waiting for a day come after
+// them, by that day.
+export function placedTodos(todos: Todo[], scope: TodoScope): Todo[] {
+  return waitingTodos(todos, scope).filter((t) => !heldTodo(t));
+}
+
 // What needs you first, then what's running, then the next few to do and the
 // rest for later; empty sections left out.
 export function todoSections(todos: Todo[], scope: TodoScope): TodoSection[] {
   const shown = todos.filter((t) => inScope(t, scope));
   const of = (status: TodoStatus) => shown.filter((t) => t.status === status).sort(latestChange);
-  const waiting = waitingTodos(todos, scope);
+  const next = placedTodos(todos, scope).slice(0, UP_NEXT);
   const sections: TodoSection[] = [
     { key: "review", label: "Needs your review", items: of("review") },
     { key: "running", label: "Running", items: of("running") },
-    { key: "next", label: "Up next", items: waiting.slice(0, UP_NEXT) },
-    { key: "later", label: "Later", items: waiting.slice(UP_NEXT) },
+    { key: "next", label: "Up next", items: next },
+    { key: "later", label: "Later", items: waitingTodos(todos, scope).filter((t) => !next.includes(t)) },
   ];
   return sections.filter((s) => s.items.length > 0);
 }

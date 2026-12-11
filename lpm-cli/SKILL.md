@@ -1,7 +1,7 @@
 ---
 name: lpm-cli
-version: 1.23.0
-description: "Operate lpm projects with the `lpm` CLI: start or stop projects and services, check logs and agent status, run actions, manage automations and lpm `/name` skills, duplicate projects or create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps the user's sign-ins. Use for lpm runtime state, automations, skills, images, audio or websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
+version: 1.24.0
+description: "Operate lpm projects with the `lpm` CLI: start or stop projects or services, see logs and agent status, run actions, manage automations, to-dos and lpm `/name` skills, duplicate projects, create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps sign-ins. Use for lpm runtime state, automations, to-dos, skills, images, audio, websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
 `lpm` is a command-line companion to the lpm desktop app. Verify it is available with `lpm --version`; if it is missing, install it from the lpm app's Settings.
@@ -79,6 +79,20 @@ Automations are tasks the app runs on a schedule, or when CI fails, a service cr
 - `lpm automations output <id> [-p proj | --global]` — live output of the run in progress.
 - `lpm automations reply <id> "message" [-p proj | --global] [--at TIMESTAMP] [--agent X] [--model X] [--effort X]` — continue an AI automation's conversation (the newest by default), fire-and-forget; then read `output` or `history`.
 - `lpm automations answer <id> [-p proj | --global] [--yes | --no | --pick LABEL… | --text "…" | --answers JSON | --dismiss]` — answer the question an automation is waiting on, which resumes its run; with no answer it prints the question and its choices. Answer only with what the user said. It refuses inside an automation run, as does `reply`: a run never answers its own question.
+
+### To-dos
+
+The app's To-dos page keeps work written down to hand an agent later, per project or in the Inbox when it has none. Add one when the user asks to note, remember or postpone something; don't turn your own plan into to-dos. Ids are matched by their first characters, as `list` prints them.
+
+- `lpm todo [-p proj | --all | --inbox] [--done] [--json]` (alias `lpm todos`) — this project's, in the page's sections: Needs your review, Running, Up next (the first three) and Later; `--all` adds every project's, `--done` the ones done in the last 30 days. Outside a project it lists them all. `--json` gives each one's whole `text`, `status`, `section` and `nextOn`.
+- `lpm todo show <id>` — the whole text.
+- `lpm todo add "TEXT" [-p proj | --inbox] [--on DAY] [--json]` — write one down; `-` reads the text from stdin. The first line is its title, and all of it is the prompt the agent gets, so say what's wanted as you would to an agent. `--on` keeps it in Later until that day, when it goes to the top of Up next: `2026-12-29`, `"dec 29"`, `tomorrow`, `monday`, `3d`, `2w`. It is a day to come back to it, not a deadline or a scheduled run: nothing runs by itself.
+- `lpm todo edit <id> [--text TEXT] [-p proj | --inbox] [--on DAY]` — change it; `--on any` takes its day off.
+- `lpm todo move <id> --first | --last | --before ID | --after ID` — its place among the waiting ones. One with a day has no place until that day.
+- `lpm todo done <id>…` / `reopen <id>…` / `rm <id>…` — `rm` can't be undone; delete one only when the user asks.
+- `lpm todo run <id> [--agent claude] [--duplicate | --worktree]` — start an agent on it in a new tab, waiting until it has started. It edits code and costs money; run one only when the user asks.
+
+Inside an automation run, only listing and `show` work.
 
 ### Asking the user from inside an automation run
 

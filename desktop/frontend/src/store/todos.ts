@@ -11,7 +11,7 @@ interface Snapshot {
   items: Todo[];
 }
 
-export type TodoChange = Partial<Pick<Todo, "project" | "text" | "status" | "agent" | "tab">>;
+export type TodoChange = Partial<Pick<Todo, "project" | "text" | "status" | "agent" | "tab" | "nextOn">>;
 
 export { useTodos };
 
@@ -46,8 +46,9 @@ export async function initTodos(): Promise<void> {
   }
 }
 
-export async function addTodo(project: string, text: string): Promise<Todo> {
-  const todo = (await TodoAdd(project, text)) as Todo;
+// `nextOn` is the day it waits for, "" for any day.
+export async function addTodo(project: string, text: string, nextOn = ""): Promise<Todo> {
+  const todo = (await TodoAdd(project, text, nextOn)) as Todo;
   applyItem(todo);
   return todo;
 }

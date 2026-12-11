@@ -172,7 +172,8 @@ failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project f
 `"talk"` — `talkPlan` and `talkRun`, a spoken or typed request turned into a plan
 to approve (see [Talk](#talk));
 `"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
-and the `todos` push (see [To-dos](#to-dos));
+and the `todos` push (see [To-dos](#to-dos)); `"todosNextOn"` — `nextOn` on `todoAdd`
+and `todoUpdate`, the day a to-do waits for;
 `"queuedPrompts"` — `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`, and the
 `queued` push (see [Queued prompts](#queued-prompts)); not offered by a headless host;
 `"projectAbout"` — `setProjectAbout` and `duplicate`'s `abouts`; `"linkIcon"` —
@@ -975,17 +976,28 @@ finishes its turn, then `review` until someone ticks it. A request's `reqId`, wh
 one, comes back on its reply, which a link also hearing the list's pushes tells apart by it
 (the share sheet's To-do adds one with `todoAdd`).
 
+A to-do can wait for a day (`nextOn`), only when `features` has `"todosNextOn"`: until that
+day it sits at the end of Later, soonest first, and never in Up next; when the day comes the
+Mac moves it to the top of the list, empties `nextOn` and sets `cameUp` to that day. Show a
+waiting one's day where its age would be, and "Today" on a waiting one whose `cameUp` is
+today (it stays set while the to-do runs or is done). The Mac
+keeps the order and its own clock decides the day, so a phone only reads `nextOn`: never work
+out from the phone's date whether one is due. Sending today or a day that has passed moves it
+to the top at once, sending any `nextOn` empties `cameUp` first, and one that isn't a
+`YYYY-MM-DD` day is refused with `"<day>" isn't a day.` Running a to-do early empties `nextOn`; ticking it
+keeps it.
+
 | Request | Reply |
 |---|---|
 | `{ "t": "todos" }` | `{ "t": "todos", "rev": N, "items": [Todo…], "ok": true }` |
-| `{ "t": "todoAdd", "project": "<name>"\|"", "text": "<prompt>" }` | the same frame, with the new one in `items`; `{ …, "ok": false, "error": "…" }` when the text is blank or over 20,000 characters. A new one goes just below Up next: after the first three waiting overall and after its project's first three, or last in a shorter list |
-| `{ "t": "todoUpdate", "id": "<id>", "text"?: "…", "project"?: "…", "status"?: "todo"\|"done" }` | the same frame — changes what's given. A phone only ticks a to-do (`done`) or puts it back (`todo`); `running` and `review` are the Mac's to set |
+| `{ "t": "todoAdd", "project": "<name>"\|"", "text": "<prompt>", "nextOn"?: "YYYY-MM-DD" }` | the same frame, with the new one in `items`; `{ …, "ok": false, "error": "…" }` when the text is blank or over 20,000 characters. A new one goes just below Up next: after the first three waiting without a `nextOn` overall and after its project's first three, or last in a shorter list. One with a `nextOn` goes to the end, by its day |
+| `{ "t": "todoUpdate", "id": "<id>", "text"?: "…", "project"?: "…", "status"?: "todo"\|"done", "nextOn"?: "YYYY-MM-DD"\|"" }` | the same frame — changes what's given; `nextOn` `""` is any day. A phone only ticks a to-do (`done`) or puts it back (`todo`); `running` and `review` are the Mac's to set |
 | `{ "t": "todoMove", "id": "<id>", "before"?: "<id>", "after"?: "<id>" }` | the same frame — puts it just before `before`, else just after `after`, else last |
 | `{ "t": "todoRemove", "id": "<id>" }` | the same frame, without it |
 | `{ "t": "todoRun", "id": "<id>", "agent": "<agent id>", "where": "here"\|"copy"\|"worktree" }` | the same frame; `ok: true` means the main window has started it, and the to-do arrives as `running` with the next push. `agent` is an `id` from `agentOptions`. Refused when the main window is closed, the to-do isn't waiting or has no project, or the agent isn't offered |
 | *(server push)* | `{ "t": "todos", "rev": N, "items": [Todo…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
-**Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "rank": N }`. Show them as the desktop does: Needs your review (`review`, latest change first), Running, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`.
+**Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "rank": N, "nextOn": "YYYY-MM-DD"\|"", "cameUp": "YYYY-MM-DD"\|"" }`. A Mac that predates days leaves out the last two. Show them as the desktop does: Needs your review (`review`, latest change first), Running, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three without a `nextOn` as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`.
 
 ### Queued prompts
 

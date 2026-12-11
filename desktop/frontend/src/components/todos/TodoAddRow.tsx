@@ -14,6 +14,7 @@ import { EMPTY_COMPOSER, InputComposer, type ComposerValue } from "../InputCompo
 import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { ICON_ACTION } from "../ui/buttons";
 import { Tooltip } from "../ui/Tooltip";
+import { TodoDayPicker } from "./TodoDayPicker";
 import type { TodoProjectOption } from "./useTodoProjects";
 
 interface TodoAddRowProps {
@@ -37,11 +38,14 @@ function openCounts(items: Todo[]): Map<string, number> {
 
 // The terminal's composer field, for a to-do: type it and press Return. The
 // first line is its title; ⇧Return starts a new line for the rest of the
-// prompt, and "@" picks the project it's for. Talk takes one by voice instead.
+// prompt, "@" picks the project it's for, and "Next on" the day it waits for.
+// Talk takes one by voice instead.
 export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoAddRowProps) {
   const [value, setValue] = useState<ComposerValue>(EMPTY_COMPOSER);
   const [cleared, setCleared] = useState(0);
   const [picked, setPicked] = useState(project);
+  const [nextOn, setNextOn] = useState("");
+  const [dayPicks, setDayPicks] = useState(0);
   const [saving, setSaving] = useState(false);
   const items = useTodos((s) => s.items);
   const target = picker ? picked : project;
@@ -67,7 +71,8 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
     if (!text.trim() || saving || value.pending) return;
     setSaving(true);
     try {
-      await addTodo(target, text);
+      await addTodo(target, text, nextOn);
+      setNextOn("");
       setValue(EMPTY_COMPOSER);
       setCleared((n) => n + 1);
     } catch (e) {
@@ -82,15 +87,23 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
       key={cleared}
       tone="terminal"
       autoFocus={cleared > 0}
-      focusRequest={focusRequest}
+      focusRequest={(focusRequest ?? 0) + dayPicks}
       onChange={setValue}
       onSubmit={() => void save()}
       placeholder={placeholder}
       aiCwd={root}
       tokenMenu={tokenMenu}
       footer={
-        <>
-          <span className="min-w-0 flex-1" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+          <TodoDayPicker
+            named
+            value={nextOn}
+            onChange={(day) => {
+              setNextOn(day);
+              setDayPicks((n) => n + 1);
+            }}
+            triggerClassName="shrink-0"
+          />
           {picker && (
             <AnchoredSelect
               value={picked}
@@ -112,7 +125,7 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
               <AudioLines size={14} />
             </button>
           </Tooltip>
-        </>
+        </div>
       }
     />
   );

@@ -4004,6 +4004,7 @@ pub fn start_scheduler(app: AppHandle) {
                 prune_job_logs();
             }
             tick(&app);
+            app.state::<crate::todos::TodoStore>().new_day(&app);
             ticks += 1;
             std::thread::sleep(TICK);
         }

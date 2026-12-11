@@ -12,11 +12,32 @@ struct DemoTodo {
     var runAt = 0
     var doneAt = 0
     var rank = 0
+    var nextOn = ""
+    var cameUp = ""
+
+    /// Waits for a day that hasn't come.
+    var held: Bool { status == "todo" && !nextOn.isEmpty }
 
     var wire: [String: Any] {
         ["id": id, "project": project, "text": text, "status": status, "agent": agent, "tab": "",
-         "createdAt": createdAt, "updatedAt": updatedAt, "runAt": runAt, "doneAt": doneAt, "rank": rank]
+         "createdAt": createdAt, "updatedAt": updatedAt, "runAt": runAt, "doneAt": doneAt, "rank": rank,
+         "nextOn": nextOn, "cameUp": cameUp]
     }
+
+    private static let days: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    /// The day `ahead` days from now, as the Mac writes it.
+    static func day(ahead: Int = 0) -> String {
+        days.string(from: Calendar(identifier: .gregorian).date(byAdding: .day, value: ahead, to: Date())!)
+    }
+
+    static func isDay(_ text: String) -> Bool { text.isEmpty || days.date(from: text) != nil }
 
     static func seed() -> [DemoTodo] {
         let now = Int(Date().timeIntervalSince1970 * 1000)
@@ -34,6 +55,10 @@ struct DemoTodo {
         var done = todo("todo-7", "blog", "Add a dark-mode screenshot to Getting started", ago: 6 * day, rank: 0)
         done.status = "done"
         done.doneAt = now - day
+        var held = todo("todo-8", "blog",
+                        "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.",
+                        ago: 4 * day, rank: 5)
+        held.nextOn = Self.day(ahead: 18)
         return [
             review,
             todo("todo-2", "storefront",
@@ -46,6 +71,7 @@ struct DemoTodo {
                  ago: 2 * hour, rank: 2),
             todo("todo-5", "storefront", "Move receipt emails to the queue", ago: 5 * day, rank: 3),
             todo("todo-6", "mobile-app", "Add pull to refresh on the orders list", ago: 3 * day, rank: 4),
+            held,
             done,
         ]
     }
@@ -54,7 +80,7 @@ struct DemoTodo {
 private let upNext = 3
 
 /// Demo handlers for the To-dos screen: the demo Mac keeps its list for the
-/// visit with todos_model.rs's rules, and answers every change with all of it.
+/// visit with todos_model.rs's and todos_day.rs's rules, and answers every change with all of it.
 extension DemoServer {
     func registerTodoHandlers() {
         register("todos") { [weak self] _ in self?.pushTodos(error: nil) }
@@ -62,13 +88,15 @@ extension DemoServer {
             guard let self else { return }
             let text = (o["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return self.pushTodos(error: "Write what you want done first.") }
+            let nextOn = (o["nextOn"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            guard DemoTodo.isDay(nextOn) else { return self.pushTodos(error: "\"\(nextOn)\" isn't a day.") }
             let now = Int(Date().timeIntervalSince1970 * 1000)
             self.world.todoSeq += 1
             let added = DemoTodo(id: "todo-new-\(self.world.todoSeq)",
                                  project: (o["project"] as? String ?? "").trimmingCharacters(in: .whitespaces),
-                                 text: text, createdAt: now, updatedAt: now)
+                                 text: text, createdAt: now, updatedAt: now, nextOn: nextOn)
             self.placeNew(added)
-            self.pushTodos(error: nil)
+            self.todosChanged()
         }
         register("todoUpdate") { [weak self] o in
             guard let self else { return }
@@ -84,6 +112,11 @@ extension DemoServer {
             if let project = o["project"] as? String {
                 self.world.todos[at].project = project.trimmingCharacters(in: .whitespaces)
             }
+            if let day = (o["nextOn"] as? String)?.trimmingCharacters(in: .whitespaces) {
+                guard DemoTodo.isDay(day) else { return self.pushTodos(error: "\"\(day)\" isn't a day.") }
+                self.world.todos[at].nextOn = day
+                self.world.todos[at].cameUp = ""
+            }
             if let status = o["status"] as? String {
                 guard status == "todo" || status == "done" else {
                     return self.pushTodos(error: "A to-do can only be ticked or put back from the phone.")
@@ -92,7 +125,7 @@ extension DemoServer {
                 self.world.todos[at].doneAt = status == "done" ? now : 0
             }
             self.world.todos[at].updatedAt = now
-            self.pushTodos(error: nil)
+            self.todosChanged()
         }
         register("todoMove") { [weak self] o in
             guard let self else { return }
@@ -112,13 +145,14 @@ extension DemoServer {
             }
             ids.insert(id, at: at)
             self.setTodoOrder(ids)
-            self.pushTodos(error: nil)
+            self.todosChanged()
         }
         register("todoRemove") { [weak self] o in
             guard let self else { return }
             let before = self.world.todos.count
             self.world.todos.removeAll { $0.id == o["id"] as? String }
-            self.pushTodos(error: self.world.todos.count == before ? "That to-do is gone." : nil)
+            guard self.world.todos.count < before else { return self.pushTodos(error: "That to-do is gone.") }
+            self.todosChanged()
         }
         register("todoRun") { [weak self] o in
             guard let self else { return }
@@ -134,17 +168,23 @@ extension DemoServer {
             self.world.todos[at].status = "running"
             self.world.todos[at].agent = o["agent"] as? String ?? "claude"
             self.world.todos[at].runAt = now
+            self.world.todos[at].nextOn = ""
             self.world.todos[at].updatedAt = now
-            self.pushTodos(error: nil)
+            self.todosChanged()
             let id = todo.id
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 guard let self, let i = self.world.todos.firstIndex(where: { $0.id == id }),
                       self.world.todos[i].status == "running" else { return }
                 self.world.todos[i].status = "review"
                 self.world.todos[i].updatedAt = Int(Date().timeIntervalSince1970 * 1000)
-                self.pushTodos(error: nil)
+                self.todosChanged()
             }
         }
+    }
+
+    private func todosChanged() {
+        bringUpDue()
+        pushTodos(error: nil)
     }
 
     private func pushTodos(error: String?) {
@@ -170,7 +210,7 @@ extension DemoServer {
     private func placeNew(_ added: DemoTodo) {
         var ids = orderedTodoIds()
         let waiting = ids.enumerated().compactMap { i, id in
-            world.todos.first { $0.id == id && $0.status == "todo" }.map { (i, $0.project) }
+            world.todos.first { $0.id == id && $0.status == "todo" && !$0.held }.map { (i, $0.project) }
         }
         let own = waiting.filter { $0.1 == added.project }
         let belowAll = waiting.count >= upNext ? waiting[upNext - 1].0 + 1 : ids.count
@@ -178,5 +218,23 @@ extension DemoServer {
         ids.insert(added.id, at: max(belowAll, belowOwn))
         world.todos.append(added)
         setTodoOrder(ids)
+    }
+
+    /// todos_day.rs's bring_up_due: the ones whose day has come go first, and the
+    /// ones still waiting for theirs last, soonest first.
+    private func bringUpDue() {
+        let held = world.todos.filter(\.held).map { ($0.id, $0.nextOn) }
+        guard !held.isEmpty else { return }
+        let days = Dictionary(uniqueKeysWithValues: held)
+        let today = DemoTodo.day()
+        let placed = orderedTodoIds().enumerated().map { i, id -> (place: (Int, String, Int), id: String) in
+            guard let day = days[id] else { return ((1, "", i), id) }
+            return ((day <= today ? 0 : 2, day, i), id)
+        }
+        setTodoOrder(placed.sorted { $0.place < $1.place }.map(\.id))
+        for i in world.todos.indices where world.todos[i].held && world.todos[i].nextOn <= today {
+            world.todos[i].nextOn = ""
+            world.todos[i].cameUp = today
+        }
     }
 }

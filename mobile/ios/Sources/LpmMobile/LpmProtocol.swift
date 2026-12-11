@@ -780,11 +780,16 @@ enum Wire {
     // MARK: to-dos (a Mac whose `features` has "todos")
 
     static func todos() -> String { json(["t": "todos"]) }
-    static func todoAdd(project: String, text: String) -> String {
-        json(["t": "todoAdd", "project": project, "text": text])
+    static func todoAdd(project: String, text: String, nextOn: String) -> String {
+        var o = ["t": "todoAdd", "project": project, "text": text]
+        if !nextOn.isEmpty { o["nextOn"] = nextOn }
+        return json(o)
     }
     static func todoUpdate(id: String, status: String) -> String {
         json(["t": "todoUpdate", "id": id, "status": status])
+    }
+    static func todoUpdate(id: String, nextOn: String) -> String {
+        json(["t": "todoUpdate", "id": id, "nextOn": nextOn])
     }
     static func todoMove(id: String, before: String?, after: String?) -> String {
         var o: [String: Any] = ["t": "todoMove", "id": id]

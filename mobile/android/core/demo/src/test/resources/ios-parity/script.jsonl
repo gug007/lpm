@@ -944,6 +944,18 @@
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-4", "agent": "claude", "where": "here"}}
+{"at": 105000, "frame": {"t": "todoAdd", "project": "blog", "text": "Renew the domain", "nextOn": "2026-10-20"}}
+{"at": 105000, "frame": {"t": "todoAdd", "project": "blog", "text": "Renew it", "nextOn": "someday"}}
+{"at": 105100, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": " 2026-10-19 "}}
+{"at": 105100, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": "2026-13-01"}}
+{"at": 105200, "frame": {"t": "todoAdd", "project": "storefront", "text": "Thank the beta testers"}}
+{"at": 105300, "frame": {"t": "todoMove", "id": "todo-5", "before": "todo-3"}}
+{"at": 105400, "frame": {"t": "todoUpdate", "id": "todo-8", "nextOn": "2026-10-15"}}
+{"at": 105500, "frame": {"t": "todoUpdate", "id": "todo-5", "status": "done"}}
+{"at": 105500, "frame": {"t": "todoUpdate", "id": "todo-5", "status": "todo"}}
+{"at": 105600, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": ""}}
+{"at": 105700, "frame": {"t": "todoUpdate", "id": "todo-8", "nextOn": "2026-10-16"}}
+{"at": 105800, "frame": {"t": "todoRun", "id": "todo-new-2", "agent": "claude", "where": "here"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Also bump the version"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Then open a PR", "reqId": "q2"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "nope", "text": "Lost"}}

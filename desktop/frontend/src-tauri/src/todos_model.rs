@@ -1,6 +1,7 @@
 //! A to-do's data and the rules for changing it, kept apart from the store so
 //! they can be tested on their own.
 
+use crate::todos_day::{clean_day, held};
 use serde::{Deserialize, Serialize};
 
 /// Longest to-do kept: a prompt, not a document.
@@ -54,6 +55,12 @@ pub struct Todo {
     /// has every rank 0, which keeps it newest first.
     #[serde(default)]
     pub rank: i64,
+    /// The day it waits for, "YYYY-MM-DD" (todos_day.rs); "" for any day.
+    #[serde(default)]
+    pub next_on: String,
+    /// The day it moved to the top of To do, its own having come.
+    #[serde(default)]
+    pub came_up: String,
 }
 
 /// What an edit changes; anything left out stays as it was.
@@ -65,6 +72,7 @@ pub struct TodoChange {
     pub status: Option<TodoStatus>,
     pub agent: Option<String>,
     pub tab: Option<String>,
+    pub next_on: Option<String>,
 }
 
 /// The list as windows see it. `rev` orders snapshots, so one that arrives
@@ -99,6 +107,8 @@ pub fn new_todo(id: String, project: &str, text: &str, now: i64) -> Result<Todo,
         run_at: 0,
         done_at: 0,
         rank: 0,
+        next_on: String::new(),
+        came_up: String::new(),
     })
 }
 
@@ -106,43 +116,50 @@ pub fn new_todo(id: String, project: &str, text: &str, now: i64) -> Result<Todo,
 /// it was done. The run's tab is kept while its work waits for review, and
 /// forgotten once the to-do is done or back to do.
 pub fn apply(todo: &mut Todo, change: TodoChange, now: i64) -> Result<(), String> {
+    let mut next = todo.clone();
     if let Some(text) = change.text {
-        todo.text = clean_text(&text)?;
+        next.text = clean_text(&text)?;
     }
     if let Some(project) = change.project {
-        todo.project = project.trim().to_string();
+        next.project = project.trim().to_string();
     }
     if let Some(agent) = change.agent {
-        todo.agent = agent;
+        next.agent = agent;
     }
     if let Some(tab) = change.tab {
-        todo.tab = tab;
+        next.tab = tab;
+    }
+    if let Some(day) = change.next_on {
+        next.next_on = clean_day(&day)?;
+        next.came_up.clear();
     }
     if let Some(status) = change.status {
-        if status == TodoStatus::Running && todo.project.is_empty() {
+        if status == TodoStatus::Running && next.project.is_empty() {
             return Err("Pick a project for this to-do before running it.".into());
         }
-        if status == TodoStatus::Running && todo.status != TodoStatus::Running {
-            todo.run_at = now;
+        if status == TodoStatus::Running && next.status != TodoStatus::Running {
+            next.run_at = now;
+            next.next_on.clear();
         }
         if status == TodoStatus::Todo || status == TodoStatus::Done {
-            todo.tab.clear();
+            next.tab.clear();
         }
-        todo.done_at = if status == TodoStatus::Done { now } else { 0 };
-        todo.status = status;
+        next.done_at = if status == TodoStatus::Done { now } else { 0 };
+        next.status = status;
     }
-    todo.updated_at = now;
+    next.updated_at = now;
+    *todo = next;
     Ok(())
 }
 
 /// Every to-do's id in the order To do lists them.
-fn ordered_ids(items: &[Todo]) -> Vec<String> {
+pub(crate) fn ordered_ids(items: &[Todo]) -> Vec<String> {
     let mut sorted: Vec<&Todo> = items.iter().collect();
     sorted.sort_by(|a, b| a.rank.cmp(&b.rank).then(b.created_at.cmp(&a.created_at)));
     sorted.into_iter().map(|t| t.id.clone()).collect()
 }
 
-fn set_order(items: &mut [Todo], ids: &[String]) {
+pub(crate) fn set_order(items: &mut [Todo], ids: &[String]) {
     for (rank, id) in ids.iter().enumerate() {
         if let Some(t) = items.iter_mut().find(|t| &t.id == id) {
             t.rank = rank as i64;
@@ -159,7 +176,7 @@ pub fn place_new(items: &mut Vec<Todo>, todo: Todo) -> Todo {
         .iter()
         .enumerate()
         .filter_map(|(i, id)| items.iter().find(|t| &t.id == id).map(|t| (i, t)))
-        .filter(|(_, t)| t.status == TodoStatus::Todo)
+        .filter(|(_, t)| t.status == TodoStatus::Todo && !held(t))
         .collect();
     let below_all = waiting.get(UP_NEXT - 1).map_or(ids.len(), |(i, _)| i + 1);
     let own: Vec<usize> = waiting

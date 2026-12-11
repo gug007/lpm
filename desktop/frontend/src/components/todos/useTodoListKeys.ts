@@ -10,7 +10,7 @@ interface TodoListKeys {
   listRef: RefObject<HTMLElement | null>;
   // Every row the list shows, top to bottom.
   shown: Todo[];
-  // The waiting ones, in the order they're to be done.
+  // The waiting ones that can be moved, in the order they're to be done.
   waiting: Todo[];
   agent: string;
   onOpen: (todo: Todo) => void;
@@ -49,7 +49,7 @@ async function deleteTodo(todo: Todo, waiting: Todo[]): Promise<void> {
     return;
   }
   const restore = async () => {
-    const back = await addTodo(todo.project, todo.text);
+    const back = await addTodo(todo.project, todo.text, todo.nextOn);
     if (todo.status !== "todo") return;
     const anchor = next ? { before: next.id } : prev ? { after: prev.id } : null;
     if (anchor) await moveTodo(back.id, anchor).catch(() => undefined);

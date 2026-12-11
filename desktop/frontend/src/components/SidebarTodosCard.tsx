@@ -3,9 +3,11 @@ import { Play } from "lucide-react";
 import { useLastTodoAgent } from "../hooks/useLastTodoAgent";
 import { plural } from "../projectArchive";
 import { relativeTime } from "../relativeTime";
+import { todoDay } from "../todoDay";
 import { runTodo, setTodoStatus } from "../todoRun";
 import { todoTitle, type Todo } from "../todos";
 import { SidebarRowCard } from "./SidebarRowCard";
+import { TodoDayMark } from "./todos/TodoDayMark";
 import { TodoMark } from "./todos/TodoMark";
 import { BTN_PRIMARY_TONE } from "./ui/buttons";
 import { shortAgent } from "./todos/todoStyles";
@@ -47,6 +49,7 @@ export function SidebarTodosCard({ anchorRef, projectLabel, todos, onOpenTab, on
     >
       {todos.slice(0, SHOWN).map((todo) => {
         const state = STATE[todo.status];
+        const day = todoDay(todo);
         return (
           <div key={todo.id} className="group flex h-8 items-center gap-2 px-3 hover:bg-[var(--bg-hover)]">
             <TodoMark todo={todo} onToggle={() => void setTodoStatus(todo, "done")} />
@@ -56,7 +59,7 @@ export function SidebarTodosCard({ anchorRef, projectLabel, todos, onOpenTab, on
             ) : (
               <>
                 <span className="shrink-0 text-[11px] tabular-nums text-[var(--text-muted)] group-hover:hidden">
-                  {relativeTime(Math.floor(todo.createdAt / 1000))}
+                  {day ? <TodoDayMark {...day} /> : relativeTime(Math.floor(todo.createdAt / 1000))}
                 </span>
                 <button
                   type="button"

@@ -93,6 +93,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.TALK_FEATURE)
                 add(LpmClient.RUN_AFTER_FEATURE)
                 add(LpmClient.TODOS_FEATURE)
+                add(LpmClient.TODOS_NEXT_ON_FEATURE)
                 add(LpmClient.QUEUED_PROMPTS_FEATURE)
                 add(LpmClient.PROJECT_ABOUT_FEATURE)
                 add(LpmClient.LINK_ICON_FEATURE)

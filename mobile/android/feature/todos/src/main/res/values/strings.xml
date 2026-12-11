@@ -21,6 +21,9 @@
     <string name="todos_ok">OK</string>
     <string name="todos_finished">%1$s finished</string>
     <string name="todos_agent_age">%1$s · %2$s</string>
+    <string name="todos_next_on">Next on %1$s</string>
+    <string name="todos_next_on_today">Next on today</string>
+    <string name="todos_today">Today</string>
     <string name="todo_title">To-do</string>
     <string name="todo_done">Done</string>
     <string name="todo_run_with">Run With</string>
@@ -37,4 +40,7 @@
     <string name="todo_new_save">Save</string>
     <string name="todo_new_hint">What should an agent do? The first line is its title.</string>
     <string name="todo_new_project">Project</string>
+    <string name="todo_next_on">Next on</string>
+    <string name="todo_day_ok">OK</string>
+    <string name="todo_day_cancel">Cancel</string>
 </resources>

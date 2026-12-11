@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.model
 
+import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -18,7 +19,11 @@ data class Todo(
     val updatedAt: Long,
     val runAt: Long,
     val doneAt: Long,
-    val rank: Int
+    val rank: Int,
+    /** The day it waits for, "YYYY-MM-DD"; "" for any day. The Mac's clock says when it has come. */
+    val nextOn: String = "",
+    /** The day the Mac moved it to the top, its own having come; "" when it never waited. */
+    val cameUp: String = ""
 ) {
     enum class Status(val wire: String) {
         Todo("todo"),
@@ -31,6 +36,13 @@ data class Todo(
 
     /** The prompt under the title. */
     val detail: String get() = text.split("\n", limit = 2).getOrNull(1)?.trim().orEmpty()
+
+    /** Whether it still waits for its day, and so is never up next. */
+    val held: Boolean get() = status == Status.Todo && nextOn.isNotEmpty()
+
+    /** Whether its day was [today], so the Mac has already moved it to the top. */
+    fun cameUpOn(today: LocalDate): Boolean =
+        status == Status.Todo && nextOn.isEmpty() && cameUp == today.toString()
 
     /**
      * The tab its agent runs in: the project it opened in (a copy's, for a run in
@@ -57,7 +69,9 @@ data class Todo(
                 updatedAt = o.numberLong("updatedAt") ?: 0,
                 runAt = o.numberLong("runAt") ?: 0,
                 doneAt = o.numberLong("doneAt") ?: 0,
-                rank = o.int("rank") ?: 0
+                rank = o.int("rank") ?: 0,
+                nextOn = o.string("nextOn").orEmpty(),
+                cameUp = o.string("cameUp").orEmpty()
             )
         }
     }
@@ -82,7 +96,8 @@ data class TodoSection(val id: String, val label: String, val items: List<Todo>)
 
 /**
  * The desktop's rules for listing them (todos.ts, iOS `TodoListing`): what needs
- * review, what's running, then the waiting ones by place, the first few as Up next.
+ * review, what's running, then the waiting ones by place, the first few that wait for
+ * no day as Up next.
  */
 object TodoListing {
     const val UP_NEXT = 3
@@ -99,11 +114,12 @@ object TodoListing {
         fun of(status: Todo.Status) =
             shown.filter { it.status == status }.sortedByDescending { it.updatedAt }
         val waiting = waiting(todos, scope)
+        val next = waiting.filterNot { it.held }.take(UP_NEXT)
         return listOf(
             TodoSection("review", "Needs your review", of(Todo.Status.Review)),
             TodoSection("running", "Running", of(Todo.Status.Running)),
-            TodoSection("next", "Up next", waiting.take(UP_NEXT)),
-            TodoSection("later", "Later", waiting.drop(UP_NEXT))
+            TodoSection("next", "Up next", next),
+            TodoSection("later", "Later", waiting - next.toSet())
         ).filter { it.items.isNotEmpty() }
     }
 

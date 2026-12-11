@@ -6,17 +6,29 @@ import kotlinx.serialization.json.put
 sealed interface WireTodos {
     fun todos(): String = frame("todos")
 
-    /** [reqId] comes back on the reply, for a link that has to tell it from the list's pushes. */
-    fun todoAdd(project: String, text: String, reqId: String? = null): String = frame("todoAdd") {
+    /**
+     * [reqId] comes back on the reply, for a link that has to tell it from the list's
+     * pushes. [nextOn] ("YYYY-MM-DD") only for a Mac whose `features` has "todosNextOn".
+     */
+    fun todoAdd(
+        project: String,
+        text: String,
+        reqId: String? = null,
+        nextOn: String? = null
+    ): String = frame("todoAdd") {
         put("project", project)
         put("text", text)
+        if (nextOn != null) put("nextOn", nextOn)
         if (reqId != null) put("reqId", reqId)
     }
 
-    fun todoUpdate(id: String, status: String): String = frame("todoUpdate") {
-        put("id", id)
-        put("status", status)
-    }
+    /** Changes what's given; [nextOn] "" is any day, only where `features` has "todosNextOn". */
+    fun todoUpdate(id: String, status: String? = null, nextOn: String? = null): String =
+        frame("todoUpdate") {
+            put("id", id)
+            if (status != null) put("status", status)
+            if (nextOn != null) put("nextOn", nextOn)
+        }
 
     fun todoMove(id: String, before: String?, after: String?): String = frame("todoMove") {
         put("id", id)

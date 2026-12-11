@@ -85,6 +85,7 @@ fun ProjectTodosSection(
         TodoNewSheet(
             state = state,
             project = project,
+            today = localDay(now),
             onSave = viewModel::add,
             onDismiss = { adding = false }
         )
@@ -94,9 +95,11 @@ fun ProjectTodosSection(
         TodoSheet(
             todo = openTodo,
             state = state,
+            today = localDay(now),
             actions = TodoSheetActions(
                 run = { agent, place -> viewModel.run(openTodo, agent, place) },
                 setDone = { viewModel.setDone(openTodo, it) },
+                setNextOn = { viewModel.setNextOn(openTodo, it) },
                 openTab = { tabProject, tab ->
                     opened = null
                     onOpenTab(tabProject, tab)

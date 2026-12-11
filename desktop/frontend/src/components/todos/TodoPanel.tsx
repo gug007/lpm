@@ -14,10 +14,12 @@ import {
   type TodoPlace,
 } from "../../todoRun";
 import { todoHasTab, type Todo } from "../../todos";
+import { pickedDay } from "../../todoDay";
 import { AI_CLI_OPTIONS } from "../../types";
 import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { BTN_PRIMARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { TodoDayPicker } from "./TodoDayPicker";
 import { TODO_RUN, TODO_SMALL } from "./todoStyles";
 import type { TodoProjectOption } from "./useTodoProjects";
 
@@ -89,6 +91,17 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
           triggerClassName="min-w-0 flex-1"
         />
       </div>
+
+      {todo.status === "todo" && (
+        <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+          <span className="w-14 shrink-0">Next on</span>
+          <TodoDayPicker
+            value={pickedDay(todo)}
+            onChange={(nextOn) => void updateTodo(todo.id, { nextOn }).catch(failed("Couldn't change its day"))}
+            triggerClassName="min-w-0 flex-1"
+          />
+        </div>
+      )}
 
       {todo.status === "todo" && (
         <div className="mt-1 flex flex-col gap-2.5 rounded-lg border border-[var(--border)] p-3">

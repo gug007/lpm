@@ -6,9 +6,11 @@ import cx.lpm.mobile.core.protocol.Wire
 
 fun LpmClient.requestTodos() = send(Wire.todos())
 
-fun LpmClient.todoAdd(project: String, text: String) = send(Wire.todoAdd(project, text))
+fun LpmClient.todoAdd(project: String, text: String, nextOn: String?) =
+    send(Wire.todoAdd(project, text, nextOn = nextOn))
 
-fun LpmClient.todoUpdate(id: String, status: String) = send(Wire.todoUpdate(id, status))
+fun LpmClient.todoUpdate(id: String, status: String? = null, nextOn: String? = null) =
+    send(Wire.todoUpdate(id, status, nextOn))
 
 fun LpmClient.todoMove(id: String, before: String?, after: String?) =
     send(Wire.todoMove(id, before, after))

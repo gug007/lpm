@@ -24,11 +24,23 @@ class TodoFrameTest {
         assertEquals("Now", todo.detail)
         assertEquals("storefront" to "t-2", todo.tabRef)
         assertEquals(2, todo.rank)
+        assertEquals("", todo.nextOn)
+        assertEquals("", todo.cameUp)
 
         val refused = decodeInbound(
             """{"t":"todos","rev":3,"ok":false,"error":"That to-do is gone.","items":[]}"""
         )
         assertEquals("That to-do is gone.", (refused as TodoList).error)
+    }
+
+    @Test
+    fun readsTheDayOneWaitsForAndTheDayItCameUp() {
+        val list = decodeInbound(
+            """{"t":"todos","rev":1,"items":[{"id":"a","nextOn":"2026-12-29","cameUp":""},""" +
+                """{"id":"b","nextOn":"","cameUp":"2026-12-11"}]}"""
+        ) as TodoList
+        assertEquals(listOf("2026-12-29", ""), list.items.map { it.nextOn })
+        assertEquals(listOf("", "2026-12-11"), list.items.map { it.cameUp })
     }
 
     @Test
@@ -38,5 +50,25 @@ class TodoFrameTest {
             Wire.todoRun("a", "codex", "copy")
         )
         assertEquals("""{"t":"todoMove","id":"a","after":"b"}""", Wire.todoMove("a", null, "b"))
+    }
+
+    @Test
+    fun namesADayOnlyWhenItsGiven() {
+        assertEquals(
+            """{"t":"todoAdd","project":"web","text":"x"}""",
+            Wire.todoAdd("web", "x")
+        )
+        assertEquals(
+            """{"t":"todoAdd","project":"web","text":"x","nextOn":"2026-12-29"}""",
+            Wire.todoAdd("web", "x", nextOn = "2026-12-29")
+        )
+        assertEquals(
+            """{"t":"todoUpdate","id":"a","status":"done"}""",
+            Wire.todoUpdate("a", status = "done")
+        )
+        assertEquals(
+            """{"t":"todoUpdate","id":"a","nextOn":""}""",
+            Wire.todoUpdate("a", nextOn = "")
+        )
     }
 }

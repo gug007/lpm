@@ -512,7 +512,9 @@ mod termvt;
 mod textinput;
 mod tmuxmigrate;
 mod todos;
+mod todos_day;
 mod todos_model;
+mod todos_socket;
 mod transfer;
 mod trash;
 #[cfg(any(windows, test))]

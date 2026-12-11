@@ -37,6 +37,8 @@ data class TodoChip(val label: String, val count: Int, val scope: TodoScope)
 data class TodosUiState(
     /** The Mac keeps to-dos. */
     val available: Boolean = false,
+    /** A to-do can wait for a day on this Mac. */
+    val takesDay: Boolean = false,
     val loaded: Boolean = false,
     val scope: TodoScope = TodoScope.All,
     val chips: List<TodoChip> = emptyList(),
@@ -106,6 +108,7 @@ class TodosViewModel @AssistedInject constructor(
     ) { mac, todo, agents, shown ->
         TodosUiState(
             available = todo.available,
+            takesDay = todo.takesDay,
             loaded = todo.loaded,
             scope = shown,
             chips = chips(todo.items, mac.order, mac.titles),
@@ -150,12 +153,16 @@ class TodosViewModel @AssistedInject constructor(
         scope.value = next
     }
 
-    fun add(project: String, text: String) {
-        todos?.add(project, text)
+    fun add(project: String, text: String, nextOn: String) {
+        todos?.add(project, text, nextOn)
     }
 
     fun setDone(todo: Todo, done: Boolean) {
         todos?.setDone(todo, done)
+    }
+
+    fun setNextOn(todo: Todo, day: String) {
+        todos?.setNextOn(todo, day)
     }
 
     fun remove(todo: Todo) {

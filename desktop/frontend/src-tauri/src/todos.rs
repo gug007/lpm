@@ -4,10 +4,12 @@
 
 use crate::config;
 use crate::status::now_millis;
+use crate::todos_day::{bring_up_due, clean_day, today};
 use crate::todos_model::{
     apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange,
     GONE,
 };
+use chrono::NaiveDate;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
@@ -19,6 +21,8 @@ struct List {
     items: Vec<Todo>,
     rev: u64,
     loaded: bool,
+    /// The last day whose to-dos were brought up.
+    day: NaiveDate,
 }
 
 impl List {
@@ -59,7 +63,10 @@ impl TodoStore {
         if !list.loaded {
             list.items = load();
             list.loaded = true;
-            if prune(&mut list.items, now_millis()) {
+            let day = today();
+            list.day = day;
+            let pruned = prune(&mut list.items, now_millis());
+            if bring_up_due(&mut list.items, day) || pruned {
                 let _ = save(&list.items);
             }
         }
@@ -76,6 +83,7 @@ impl TodoStore {
         self.with_list(|list| {
             let before = list.items.clone();
             let out = change(&mut list.items)?;
+            bring_up_due(&mut list.items, today());
             if let Err(e) = save(&list.items) {
                 list.items = before;
                 return Err(format!("Couldn't save your to-dos: {e}"));
@@ -83,6 +91,23 @@ impl TodoStore {
             list.rev += 1;
             let _ = app.emit(CHANGED_EVENT, list.snapshot());
             Ok(out)
+        })
+    }
+
+    /// Moves the to-dos whose day has come to the top of To do. Called every
+    /// minute, and does nothing until the date changes.
+    pub fn new_day(&self, app: &AppHandle) {
+        self.with_list(|list| {
+            let day = today();
+            if list.day == day {
+                return;
+            }
+            list.day = day;
+            if bring_up_due(&mut list.items, day) {
+                let _ = save(&list.items);
+                list.rev += 1;
+                let _ = app.emit(CHANGED_EVENT, list.snapshot());
+            }
         })
     }
 
@@ -100,22 +125,31 @@ impl TodoStore {
         self.with_list(|list| list.items.iter().find(|t| t.id == id).cloned())
     }
 
-    pub fn add(&self, app: &AppHandle, project: &str, text: &str) -> Result<Todo, String> {
-        let todo = new_todo(
+    /// `next_on` is the day it waits for, "" for any day.
+    pub fn add(
+        &self,
+        app: &AppHandle,
+        project: &str,
+        text: &str,
+        next_on: &str,
+    ) -> Result<Todo, String> {
+        let mut todo = new_todo(
             uuid::Uuid::new_v4().to_string(),
             project,
             text,
             now_millis(),
         )?;
-        self.mutate(app, |items| Ok(place_new(items, todo)))
+        todo.next_on = clean_day(next_on)?;
+        let id = self.mutate(app, |items| Ok(place_new(items, todo).id))?;
+        self.find(&id).ok_or_else(|| GONE.into())
     }
 
     pub fn update(&self, app: &AppHandle, id: &str, change: TodoChange) -> Result<Todo, String> {
         self.mutate(app, |items| {
             let todo = items.iter_mut().find(|t| t.id == id).ok_or(GONE)?;
-            apply(todo, change, now_millis())?;
-            Ok(todo.clone())
-        })
+            apply(todo, change, now_millis())
+        })?;
+        self.find(id).ok_or_else(|| GONE.into())
     }
 
     /// Puts a to-do just before `before`, or just after `after`, in To do.
@@ -153,8 +187,9 @@ pub fn todo_add(
     store: State<'_, TodoStore>,
     project: String,
     text: String,
+    next_on: Option<String>,
 ) -> Result<Todo, String> {
-    store.add(&app, &project, &text)
+    store.add(&app, &project, &text, &next_on.unwrap_or_default())
 }
 
 #[tauri::command(async)]

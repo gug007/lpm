@@ -1,0 +1,100 @@
+use super::*;
+
+const TODAY: &str = "2026-12-11";
+
+fn todos() -> Vec<Todo> {
+    let todo = |id: &str, project: &str, status: &str, rank: i64, next_on: &str| {
+        json!({ "id": id, "project": project, "text": format!("{id} title\nmore"),
+                "status": status, "rank": rank, "nextOn": next_on, "createdAt": 1 })
+    };
+    read(&json!([
+        todo("held0000-1", "app", "todo", 5, "2026-12-29"),
+        todo("dddd0000-1", "app", "todo", 3, ""),
+        todo("aaaa0000-1", "app", "todo", 0, ""),
+        todo("bbbb0000-1", "", "todo", 1, ""),
+        todo("cccc0000-1", "api", "todo", 2, ""),
+        todo("rrrr0000-1", "app", "review", 0, ""),
+        todo("done0000-1", "app", "done", 0, ""),
+    ]))
+}
+
+fn shape(sections: &[Section]) -> Vec<(&'static str, Vec<String>)> {
+    sections
+        .iter()
+        .map(|s| {
+            (
+                s.key,
+                s.todos.iter().map(|t| t.id[..4].to_string()).collect(),
+            )
+        })
+        .collect()
+}
+
+fn ids(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn lists_the_pages_sections_in_its_order() {
+    let todos = todos();
+    assert_eq!(
+        shape(&sections(&todos, &Scope::All, true)),
+        [
+            ("review", ids(&["rrrr"])),
+            ("upNext", ids(&["aaaa", "bbbb", "cccc"])),
+            ("later", ids(&["dddd", "held"])),
+            ("done", ids(&["done"])),
+        ]
+    );
+}
+
+#[test]
+fn a_dated_todo_is_never_up_next() {
+    let todos = todos();
+    assert_eq!(
+        shape(&sections(&todos, &Scope::Project("app".into()), false)),
+        [
+            ("review", ids(&["rrrr"])),
+            ("upNext", ids(&["aaaa", "dddd"])),
+            ("later", ids(&["held"])),
+        ]
+    );
+    let inbox = sections(&todos, &Scope::Project(String::new()), false);
+    assert_eq!(shape(&inbox), [("upNext", ids(&["bbbb"]))]);
+}
+
+#[test]
+fn an_id_is_found_by_the_start_only_it_has() {
+    let todos = todos();
+    assert_eq!(find(&todos, "AAAA").unwrap().id, "aaaa0000-1");
+    assert!(find(&todos, "zzzz")
+        .unwrap_err()
+        .message()
+        .contains("--all"));
+    assert!(find(&todos, "").is_err());
+    let mut twins = todos;
+    twins[1].id = "aaaa1111-1".into();
+    assert!(find(&twins, "aaaa")
+        .unwrap_err()
+        .message()
+        .contains("more than one"));
+}
+
+#[test]
+fn days_read_short_with_the_year_only_when_far() {
+    assert_eq!(day_label("2026-12-29", TODAY), "Dec 29");
+    assert_eq!(day_label("2027-01-05", TODAY), "Jan 5");
+    assert_eq!(day_label("2027-12-11", TODAY), "Dec 11, 2027");
+    assert_eq!(day_label("soon", TODAY), "soon");
+}
+
+#[test]
+fn the_json_keeps_the_apps_fields_and_adds_the_section() {
+    let todos = todos();
+    let out = render_json(&sections(&todos, &Scope::All, false), TODAY);
+    assert_eq!(out["today"], TODAY);
+    let held = out["todos"].as_array().unwrap().last().unwrap();
+    assert_eq!(held["section"], "later");
+    assert_eq!(held["title"], "held0000-1 title");
+    assert_eq!(held["nextOn"], "2026-12-29");
+}

@@ -75,13 +75,7 @@ struct TodosScreen: View {
         .navigationDestination(item: $openTerminal) { target in
             NotificationTerminalDestination(projectName: target.project, terminalId: target.terminalId)
         }
-        .alert("Couldn't Change the To-do", isPresented: Binding(
-            get: { store.error != nil }, set: { if !$0 { store.error = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(store.error ?? "")
-        }
+        .todoErrorAlert(store, shown: opened == nil)
     }
 
     private var scopeProject: String {

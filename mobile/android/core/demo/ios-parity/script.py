@@ -902,6 +902,20 @@ at(104500, 'todoRemove', id='todo-7')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-4', agent='claude', where='here')
+# A to-do's day: one added with a day and one given a day wait at the end, soonest first,
+# wherever they're moved; a new one is placed without counting them; today brings one to
+# the top; ticking keeps the day, any day and running let go of it, and what isn't a day
+at(105000, 'todoAdd', project='blog', text='Renew the domain', nextOn='2026-10-20')
+at(105000, 'todoAdd', project='blog', text='Renew it', nextOn='someday')
+at(105100, 'todoUpdate', id='todo-5', nextOn=' 2026-10-19 ')
+at(105100, 'todoUpdate', id='todo-5', nextOn='2026-13-01')
+at(105200, 'todoAdd', project='storefront', text='Thank the beta testers')
+at(105300, 'todoMove', id='todo-5', before='todo-3')
+at(105400, 'todoUpdate', id='todo-8', nextOn='2026-10-15')
+at(105500, 'todoUpdate', id='todo-5', status='done'); at(105500, 'todoUpdate', id='todo-5', status='todo')
+at(105600, 'todoUpdate', id='todo-5', nextOn='')
+at(105700, 'todoUpdate', id='todo-8', nextOn='2026-10-16')
+at(105800, 'todoRun', id='todo-new-2', agent='claude', where='here')
 # Queued prompts: two held for a Claude tab, one for a tab that's gone, Send now on the
 # first, and the second going in once Claude is done with it
 at(106000, 'queuePrompt', project='storefront', terminalId='demo-storefront-3', text='Also bump the version')

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A to-do as a list shows it: a tap opens it, as Run does to pick the agent, a
 /// swipe ticks or deletes it, and a hold moves a waiting one to the top of what
-/// `scope` lists.
+/// `scope` lists, unless it waits for its day.
 struct TodoListRow: View {
     @Environment(AppModel.self) private var model
     let todo: TodoItem
@@ -34,7 +34,7 @@ struct TodoListRow: View {
             Button("Delete", role: .destructive) { store.remove(todo) }
         }
         .contextMenu {
-            if todo.status == .todo {
+            if todo.status == .todo && todo.nextOn.isEmpty {
                 Button { store.moveToTop(todo, in: scope) } label: {
                     Label("Move to Top", systemImage: "arrow.up.to.line")
                 }

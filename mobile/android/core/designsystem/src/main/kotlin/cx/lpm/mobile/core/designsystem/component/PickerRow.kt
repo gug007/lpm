@@ -50,7 +50,11 @@ fun <T> PickerRow(
     )
 }
 
-/** A [PickerRow] whose menu groups its options in [sections] (`Section("…")` in a `Picker`). */
+/**
+ * A [PickerRow] whose menu groups its options in [sections] (`Section("…")` in a `Picker`).
+ * [optionDetail] is the gray line under an option, and [valueLabel] what the row shows
+ * for the selected one where that isn't its name in the menu.
+ */
 @JvmName("SectionedPickerRow")
 @Composable
 fun <T> PickerRow(
@@ -60,7 +64,9 @@ fun <T> PickerRow(
     onSelect: (T) -> Unit,
     optionLabel: (T) -> String,
     modifier: Modifier = Modifier,
-    optionIcon: ((T) -> Int)? = null
+    optionIcon: ((T) -> Int)? = null,
+    optionDetail: ((T) -> String?)? = null,
+    valueLabel: String = optionLabel(selected)
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = LpmTheme.colors
@@ -81,7 +87,7 @@ fun <T> PickerRow(
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
-                        text = optionLabel(selected),
+                        text = valueLabel,
                         style = LpmTheme.typography.body,
                         color = colors.secondaryLabel,
                         maxLines = 1
@@ -110,6 +116,7 @@ fun <T> PickerRow(
                                 } else {
                                     null
                                 },
+                                subtitle = optionDetail?.invoke(option),
                                 trailingIcon = optionIcon?.let { painterResource(it(option)) }
                             )
                         }

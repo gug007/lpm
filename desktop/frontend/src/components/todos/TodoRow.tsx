@@ -2,7 +2,9 @@ import type { MouseEvent, PointerEvent } from "react";
 import { GripVertical } from "lucide-react";
 import { relativeTime } from "../../relativeTime";
 import { openTodoTab, setTodoStatus } from "../../todoRun";
+import { todoDay } from "../../todoDay";
 import { todoHasTab, todoTitle, type Todo } from "../../todos";
+import { TodoDayMark } from "./TodoDayMark";
 import { TodoMark } from "./TodoMark";
 import { TodoRunButton } from "./TodoRunButton";
 import { shortAgent, TODO_INBOX_TAG, TODO_SMALL, TODO_TAG } from "./todoStyles";
@@ -39,6 +41,7 @@ const LINE = "pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-[var(
 // how it stands, and what can be done with it from here.
 export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, onGrab, dragging, line }: TodoRowProps) {
   const { text, tone } = meta(todo);
+  const day = todoDay(todo);
   const done = todo.status === "done";
   const tint = picked
     ? "bg-[color-mix(in_srgb,var(--accent-blue)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-blue)_45%,transparent)]"
@@ -79,7 +82,7 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
           {projectLabel}
         </span>
       )}
-      <span className={`w-28 shrink-0 truncate text-right text-[12px] ${tone}`}>{text}</span>
+      <span className={`w-28 shrink-0 truncate text-right text-[12px] ${tone}`}>{day ? <TodoDayMark {...day} /> : text}</span>
       <span className="flex w-40 shrink-0 justify-end">
         {todo.status === "todo" && todo.project !== "" && <TodoRunButton todo={todo} agent={agent} shown={selected} />}
         {(todo.status === "running" || todo.status === "review") && todoHasTab(todo) && (

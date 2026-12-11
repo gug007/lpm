@@ -26,9 +26,12 @@ class TodosStoreTest {
         }
     }
 
-    private fun TestScope.ready(offered: Boolean = true): Fixture {
+    private fun TestScope.ready(offered: Boolean = true, takesDay: Boolean = true): Fixture {
         val h = SessionHarness(this)
-        val features = if (offered) listOf(LpmClient.TODOS_FEATURE) else emptyList()
+        val features = buildList {
+            if (offered) add(LpmClient.TODOS_FEATURE)
+            if (offered && takesDay) add(LpmClient.TODOS_NEXT_ON_FEATURE)
+        }
         return Fixture(h, h.connectReady(features))
     }
 
@@ -76,5 +79,36 @@ class TodosStoreTest {
         val sent = f.socket.sentOf("todoMove").single()
         assertEquals("c", sent.string("id"))
         assertEquals("a", sent.string("before"))
+    }
+
+    @Test
+    fun `a day is sent with a new one and for one already there`() = runTest {
+        val f = ready()
+        assertTrue(f.state.takesDay)
+        f.store.add("web", "Later", "2026-12-29")
+        f.store.add("web", "Any time")
+        assertEquals(
+            listOf("2026-12-29", null),
+            f.socket.sentOf("todoAdd").map { it.string("nextOn") }
+        )
+        f.receive(list(1, todo("a", 0)))
+        f.store.setNextOn(f.state.items.single(), "2026-12-29")
+        f.store.setNextOn(f.state.items.single(), "")
+        val sent = f.socket.sentOf("todoUpdate")
+        assertEquals(listOf("a", "a"), sent.map { it.string("id") })
+        assertEquals(listOf("2026-12-29", ""), sent.map { it.string("nextOn") })
+        assertEquals(listOf(null, null), sent.map { it.string("status") })
+    }
+
+    @Test
+    fun `a Mac that predates days is never sent one`() = runTest {
+        val f = ready(takesDay = false)
+        assertTrue(f.state.available)
+        assertFalse(f.state.takesDay)
+        f.store.add("web", "Later", "2026-12-29")
+        assertNull(f.socket.sentOf("todoAdd").single().string("nextOn"))
+        f.receive(list(1, todo("a", 0)))
+        f.store.setNextOn(f.state.items.single(), "2026-12-29")
+        assertTrue(f.socket.sentOf("todoUpdate").isEmpty())
     }
 }

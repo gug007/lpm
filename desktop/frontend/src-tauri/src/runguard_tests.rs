@@ -253,6 +253,10 @@ fn a_run_reads_lpm_skills_but_cant_change_them() {
         assert!(refused_line("lpm_commands", &line(kind)), "{kind}");
     }
     assert!(refused_line("lpm_commands", &[]));
+    let todos = |op: &str| vec![format!(r#"--request={{"op":"{op}"}}"#)];
+    assert!(!refused_line("todos", &todos("list")));
+    assert!(refused_line("todos", &todos("add")));
+    assert!(refusal("todos").starts_with("ERROR: An automation run can't change to-dos"));
     assert!(refused_line("answer_job_question", &[]));
     assert!(!refused_line(
         "start_service",

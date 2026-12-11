@@ -424,6 +424,8 @@ final class LpmClient: NSObject {
     // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
     // `todos` push.
     static let todosFeature = "todos"
+    // `nextOn` on `todoAdd` and `todoUpdate`: the day a to-do waits for.
+    static let todosNextOnFeature = "todosNextOn"
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
@@ -691,7 +693,8 @@ final class LpmClient: NSObject {
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
-                             Self.runAfterFeature, Self.todosFeature, Self.queuedPromptsFeature, Self.projectAboutFeature,
+                             Self.runAfterFeature, Self.todosFeature, Self.todosNextOnFeature,
+                             Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.undoTurnFeature,
                              Self.mcpServersFeature],
             ]))
@@ -1490,8 +1493,11 @@ final class LpmClient: NSObject {
     func runAfterArm(_ wait: RunAfterWait) { send(Wire.runAfterArm(wait)) }
     func runAfterCancel(project: String, action: String) { send(Wire.runAfterCancel(project: project, action: action)) }
     func requestTodos() { send(Wire.todos()) }
-    func todoAdd(project: String, text: String) { send(Wire.todoAdd(project: project, text: text)) }
+    func todoAdd(project: String, text: String, nextOn: String) {
+        send(Wire.todoAdd(project: project, text: text, nextOn: nextOn))
+    }
     func todoUpdate(id: String, status: String) { send(Wire.todoUpdate(id: id, status: status)) }
+    func todoUpdate(id: String, nextOn: String) { send(Wire.todoUpdate(id: id, nextOn: nextOn)) }
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
     func requestQueued() { send(Wire.queued()) }

@@ -58,6 +58,9 @@ mod statussock;
 mod stop;
 mod style;
 mod terminals;
+mod todo;
+mod todo_args;
+mod todo_list;
 mod sessions;
 mod update;
 mod when_done;
@@ -88,7 +91,7 @@ control projects — start, stop, restart services, set agent status — by aski
 app over that socket (so the app stays the single owner of run-state).\n\n\
 Inspection commands: `list`, `project`, `logs`, `status`, `config resolve`, `config validate`. \
 Config transactions (need the app running): `config get`, `config apply`. Control commands: \
-`start`, `stop`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `skills`, `browser`, `signin`. \
+`start`, `stop`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `todo`, `skills`, `browser`, `signin`. \
 `auto-pull` shows whether the app pulls a project by itself; `auto-pull --set` changes it \
 through the running app. \
 Inside an automation run, `ask` puts a question to the user and waits for the answer. \
@@ -123,6 +126,18 @@ enum Commands {
     Automations {
         #[command(subcommand)]
         command: job::Command,
+    },
+    #[command(
+        name = "todo",
+        visible_alias = "todos",
+        about = "List, add, change and run the to-dos on the app's To-dos page",
+        args_conflicts_with_subcommands = true
+    )]
+    Todo {
+        #[command(subcommand)]
+        command: Option<todo_args::Command>,
+        #[command(flatten)]
+        list: todo_args::ListArgs,
     },
     #[command(
         name = "skills",
@@ -814,6 +829,9 @@ fn main() -> ExitCode {
             pair::run(&ctx, cancel, lan, bind.as_deref(), json)
         }
         Commands::Ports { computers, json } => ports::run(&ctx, computers, json),
+        Commands::Todo { command, list } => {
+            todo::run(&ctx, command.unwrap_or(todo_args::Command::List(list)))
+        }
         Commands::Awake { what, then, json } => {
             awake::run(&ctx, what.as_deref(), then.as_deref(), json)
         }
