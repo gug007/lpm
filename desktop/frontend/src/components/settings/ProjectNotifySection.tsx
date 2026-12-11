@@ -1,8 +1,9 @@
 import { Play, RotateCcw } from "lucide-react";
 import { useNow } from "../../hooks/useNow";
-import { LEVELS, effectiveLevel, isMuted, muteEndLabel, type ProjectNotifyLevel } from "../../projectNotify";
+import { LEVELS, effectiveLevel, isMuted, type ProjectNotifyLevel } from "../../projectNotify";
 import { previewProjectSound, setProjectNotify, unmuteProject } from "../../projectNotifyActions";
 import { LEVEL_ICON } from "../../projectNotifyIcons";
+import { whenInSentence } from "../../sendLater/time";
 import { rowProps } from "../../settings-registry";
 import { useAppStore } from "../../store/app";
 import { useSettingsStore } from "../../store/settings";
@@ -48,7 +49,7 @@ export function ProjectNotifySection() {
                 </div>
                 {muted && (
                   <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                    Muted until {muteEndLabel(policy.mutedUntil!, now)}
+                    Muted until {whenInSentence(policy.mutedUntil!, now)}
                     <button type="button" onClick={() => unmuteProject(target)} className={TEXT_ACTION}>
                       Unmute
                     </button>

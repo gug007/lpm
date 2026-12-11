@@ -17,6 +17,7 @@ import {
 import type { RowDetail, SidebarRowLayout } from "../sidebarRowLayout";
 import type { PrReview } from "../types";
 import { RowBranch } from "./RowBranch";
+import { RowChanges } from "./RowChanges";
 import { RowLinkIcons } from "./RowLinkIcons";
 import { SidebarRowPr } from "./SidebarRowPr";
 
@@ -64,20 +65,8 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
       return <>{builtIns[detail] ?? null}</>;
     case "branch":
       return <RowBranch branch={rowBranch(data)} />;
-    case "changes": {
-      const stats = data.stats;
-      if (!stats) return null;
-      const since = layout.changesSince === "branch" ? "since the branch started" : "since the last commit";
-      return (
-        <span
-          className="shrink-0 tabular-nums"
-          title={`${plural(stats.insertions, "line")} added, ${stats.deletions} removed ${since}`}
-        >
-          <span className="text-[var(--accent-green-text)]">+{stats.insertions}</span>{" "}
-          <span className="text-[var(--accent-red-text)]">−{stats.deletions}</span>
-        </span>
-      );
-    }
+    case "changes":
+      return data.stats ? <RowChanges stats={data.stats} since={layout.changesSince} /> : null;
     case "files": {
       const files = data.stats?.files ?? 0;
       return <span className="shrink-0 tabular-nums">{plural(files, "file")}</span>;

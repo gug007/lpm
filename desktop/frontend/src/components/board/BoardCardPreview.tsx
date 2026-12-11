@@ -1,4 +1,3 @@
-import { PREVIEW_SIZES } from "../../boardModel";
 import { useMiniViewScreen } from "../../hooks/useMiniViewScreen";
 import { useBoard } from "../../store/board";
 
@@ -15,7 +14,7 @@ export const PREVIEW_NOTE = `${BOX} flex items-center justify-center text-[var(-
 /** A card's last lines of its agent's terminal, as its mini view shows them. A
  *  tab this window never opened has no screen to read yet. */
 export function BoardCardPreview({ terminalId }: { terminalId: string }) {
-  const { rows } = PREVIEW_SIZES[useBoard((s) => s.size)];
+  const rows = useBoard((s) => s.rows);
   const { lines, alive } = useMiniViewScreen(terminalId, rows);
   const height = previewHeight(rows);
   if (!alive) {

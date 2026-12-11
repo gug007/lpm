@@ -13,7 +13,7 @@ const SWEEP_TIMING: SweepTiming = { firstDelayMs: 2_000, everyMs: 60_000, focusT
 // A save or a commit lands in several writes.
 const GIT_CHANGE_DELAY_MS = 1_500;
 
-async function check(root: string, sinceBranch: boolean): Promise<void> {
+export async function checkRowStats(root: string, sinceBranch: boolean): Promise<void> {
   try {
     const stats = (await ProjectRowStats(root, sinceBranch)) as RowStats | null;
     if (stats) useRowStats.getState().set(root, stats);
@@ -43,7 +43,7 @@ export function useRowStatsPoller(projects: ProjectInfo[], layout: SidebarRowLay
 
   useSweep(
     async () => {
-      for (const root of rootsRef.current) await check(root, sinceRef.current);
+      for (const root of rootsRef.current) await checkRowStats(root, sinceRef.current);
     },
     wanted,
     SWEEP_TIMING,
@@ -52,7 +52,7 @@ export function useRowStatsPoller(projects: ProjectInfo[], layout: SidebarRowLay
 
   useGitChangedRoots(wanted, rootsRef, GIT_CHANGE_DELAY_MS, (root) => {
     if (document.hidden) missed.current.add(root);
-    else void check(root, sinceRef.current);
+    else void checkRowStats(root, sinceRef.current);
   });
 
   useEventListener(
@@ -61,7 +61,7 @@ export function useRowStatsPoller(projects: ProjectInfo[], layout: SidebarRowLay
       if (document.hidden) return;
       const roots = [...missed.current].filter((root) => rootsRef.current.includes(root));
       missed.current.clear();
-      for (const root of roots) void check(root, sinceRef.current);
+      for (const root of roots) void checkRowStats(root, sinceRef.current);
     },
     document,
     wanted,

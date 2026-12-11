@@ -5,12 +5,11 @@ import {
   LEVEL_LABEL,
   isMuted,
   mondayMorning,
-  muteEndLabel,
   projectPolicy,
   type ProjectNotifyLevel,
 } from "../projectNotify";
 import { muteProject } from "../projectNotifyActions";
-import { HOUR, MINUTE, clockLabel } from "../sendLater/time";
+import { HOUR, MINUTE, clockLabel, whenInSentence } from "../sendLater/time";
 import { MIN_DELAY, buildScale, dayMarks, snapTime } from "../sendLater/timeline";
 import { enterHint } from "../shortcutHints";
 import type { MuteRequest } from "../store/muteDialog";
@@ -194,7 +193,7 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
             disabled={!ready}
             className={COMMIT_BUTTON}
           >
-            {ready ? `Mute until ${muteEndLabel(value, now)}` : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
+            {ready ? `Mute until ${whenInSentence(value, now)}` : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
             {ready && <span className="text-[11px] opacity-70">{enterHint()}</span>}
           </button>
         </div>

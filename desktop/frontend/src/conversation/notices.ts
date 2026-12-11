@@ -1,6 +1,9 @@
 import { startsTurn } from "./teammates";
 import type { ConversationItem, NoticeItem, NoticeKind } from "./types";
 
+/** What an agent is told to pick up where it left off. */
+export const CARRY_ON = "continue";
+
 const OLDER: Record<string, NoticeKind> = {
   "Conversation compacted": "compacted",
   Interrupted: "interrupted",
@@ -21,4 +24,14 @@ export function stoppedAfter(items: ConversationItem[]): Map<string, number> {
     }
   }
   return after;
+}
+
+/** What the last turn failed with. Null when it didn't fail, or doesn't say. */
+export function failureOf(items: readonly ConversationItem[]): NoticeItem | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (startsTurn(item)) return null;
+    if (item.kind === "notice" && noticeKind(item) === "error") return item;
+  }
+  return null;
 }

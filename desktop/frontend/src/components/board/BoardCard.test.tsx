@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("./BoardCardReply", () => ({ BoardCardReply: () => null }));
 vi.mock("./BoardCardMeta", () => ({ BoardCardMeta: () => null }));
 vi.mock("./BoardCardChat", () => ({ BoardCardChat: () => null }));
@@ -56,13 +57,20 @@ afterEach(() => {
 const note = () => [...host.querySelectorAll("div")].find((d) => d.textContent === "Its tab is closed")!;
 
 describe("a card whose tab is closed", () => {
-  it.each([
-    ["small", 5],
-    ["medium", 8],
-    ["large", 15],
-  ] as const)("keeps a %s preview's height, so its row lines up", (size, rows) => {
-    useBoard.setState({ size, hidden: [], overrides: {} });
+  it("keeps the height of a preview, so its row lines up", () => {
+    useBoard.setState({ rows: 22, hidden: [], overrides: {} });
     act(() => root.render(<BoardCard card={closed} projectLabel="web" />));
-    expect(note().style.height).toBe(`${previewHeight(rows)}px`);
+    expect(note().style.height).toBe(`${previewHeight(22)}px`);
+  });
+});
+
+describe("a card whose agent needs the user", () => {
+  it("pulses the bell and holds the title still", () => {
+    const waiting: Card = { ...closed, group: "needs-you", agent: { ...closed.agent, state: "needs-you" } };
+    act(() => root.render(<BoardCard card={waiting} projectLabel="web" />));
+    const pulsing = [...host.querySelectorAll(".sidebar-waiting")];
+    expect(pulsing).toHaveLength(1);
+    expect(pulsing[0].querySelector("svg")).not.toBeNull();
+    expect(pulsing[0].textContent).toBe("");
   });
 });

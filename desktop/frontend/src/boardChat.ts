@@ -3,41 +3,55 @@ import { useAppStore } from "./store/app";
 import { useBoard } from "./store/board";
 import { focusDetachedTerminal } from "./windowFocus";
 
-/** Puts the tab on screen and says whether it was here: a project with a window
- *  of its own is answered there, since its terminals draw in that window. */
-async function reveal(name: string, terminalId: string | null): Promise<boolean> {
+/** Answers a project that has a window of its own there, since its terminals
+ *  draw in that window. False when it's shown in this one. */
+async function shownInOwnWindow(name: string, terminalId: string | null): Promise<boolean> {
+  if (!(await useAppStore.getState().focusDetachedProject(name))) return false;
+  if (terminalId) focusDetachedTerminal(name, terminalId);
+  return true;
+}
+
+const detached = (name: string) => useAppStore.getState().detached.has(name);
+
+function selectTab(name: string, terminalId: string | null): void {
   const app = useAppStore.getState();
-  if (app.detached.has(name) && (await app.focusDetachedProject(name))) {
-    if (terminalId) focusDetachedTerminal(name, terminalId);
-    return false;
-  }
   if (terminalId) app.focusProjectTerminal(name, terminalId);
   else app.selectProject(name);
-  return true;
 }
 
 /** The card's chat over the board, as its project's own view on that tab. */
 export async function openBoardChat(card: BoardCard): Promise<void> {
   const name = card.project.name;
   const terminalId = card.agent.terminalId;
-  if (!(await reveal(name, terminalId))) return;
+  if (detached(name) && (await shownInOwnWindow(name, terminalId))) return;
+  // Selecting leaves the board. Nothing may wait before coming back to it, or
+  // the board is drawn again from nothing under the chat.
+  selectTab(name, terminalId);
   useAppStore.getState().setView("board");
   useBoard.getState().openChat({ key: card.key, project: name, terminalId });
 }
 
 /** Leaves the board for the card's project, on its tab. */
 export async function openBoardCardFull(card: BoardCard): Promise<void> {
+  const name = card.project.name;
+  const terminalId = card.agent.terminalId;
   useBoard.getState().closeChat();
-  await reveal(card.project.name, card.agent.terminalId);
+  if (detached(name) && (await shownInOwnWindow(name, terminalId))) return;
+  selectTab(name, terminalId);
 }
 
 export function showBoard(): void {
-  useBoard.getState().closeChat();
-  useAppStore.getState().setView("board");
+  const app = useAppStore.getState();
+  const board = useBoard.getState();
+  board.closeChat();
+  if (app.view === "board") return;
+  board.setHome(app.selected);
+  app.setView("board");
 }
 
 export function toggleBoard(): void {
   const app = useAppStore.getState();
+  if (app.view !== "board") return showBoard();
   useBoard.getState().closeChat();
-  app.setView(app.view === "board" ? "projects" : "board");
+  app.setView("projects");
 }

@@ -10,8 +10,8 @@ import { useAgentsByProject } from "./useAgentsByProject";
 interface BoardCards {
   cards: BoardCard[];
   idle: ProjectInfo[];
-  /** The original whose duplicates the board can be scoped to: the selected
-   *  project's. Null with nothing selected. */
+  /** The original whose duplicates the board can be scoped to: that of the
+   *  project the board was opened from. Null if none was selected then. */
   family: ProjectInfo | null;
   /** The scope the board covers: all projects while there's no family. */
   scope: BoardScope;
@@ -22,14 +22,18 @@ interface BoardCards {
 export function useBoardCards(): BoardCards {
   const projects = useAppStore((s) => s.projects);
   const selected = useAppStore((s) => s.selected);
+  const home = useBoard((s) => s.home);
   const chosen = useBoard((s) => s.scope);
   const sort = useBoard((s) => s.sort);
   const listed = useMemo(() => listedProjects(projects), [projects]);
   const family = useMemo(() => {
-    if (!selected) return null;
-    const name = originalProjectName(selected, listed);
+    if (!home) return null;
+    // Renamed or removed while the board is open: go by the selection instead.
+    const from = listed.some((p) => p.name === home) ? home : selected;
+    if (!from) return null;
+    const name = originalProjectName(from, listed);
     return listed.find((p) => p.name === name) ?? null;
-  }, [listed, selected]);
+  }, [listed, home, selected]);
   const scope = family ? chosen : "all";
   const inScope = useMemo(() => boardProjects(listed, family?.name ?? null, scope), [listed, family, scope]);
   const agentsByProject = useAgentsByProject(inScope);

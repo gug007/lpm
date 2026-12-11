@@ -1,15 +1,16 @@
 import { memo } from "react";
-import { Eye, EyeOff, Maximize2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import { openBoardChat } from "../../boardChat";
-import { PREVIEW_SIZES, previewShown, type BoardCard as Card } from "../../boardModel";
+import { previewShown, type BoardCard as Card } from "../../boardModel";
 import { useBoard } from "../../store/board";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
 import { BoardCardChat } from "./BoardCardChat";
+import { BoardCardFailure } from "./BoardCardFailure";
 import { BoardCardMeta } from "./BoardCardMeta";
 import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
 import { BoardCardReply } from "./BoardCardReply";
@@ -19,8 +20,16 @@ const BORDER: Partial<Record<Card["group"], string>> = {
   error: "border-[var(--accent-red)]/60",
 };
 
-const ICON_BUTTON =
-  "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+// The bell beside the title does the pulsing, so the card that needs the user
+// most stays readable.
+const TITLE_TONE: typeof AGENT_STATE_TONE = {
+  ...AGENT_STATE_TONE,
+  "needs-you": "text-[var(--accent-amber-text)]",
+};
+
+// Its room stays taken while it's hidden, so nothing moves when it shows.
+const EYE_BUTTON =
+  "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] opacity-0 outline-none transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] group-hover/card:opacity-100";
 
 /** One agent on the board: its task named in the colour of its state, as the
  *  sidebar names it, where it runs, its chat or its terminal's last lines and a
@@ -29,15 +38,17 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
   const { agent, group } = card;
   const shown = useBoard((s) => previewShown(card, s.hidden, s.overrides));
   const setPreview = useBoard((s) => s.setPreview);
+  // Absent for a tab this window never opened.
+  const target = useTerminalTargets((s) => s.byProject[card.project.name]?.find((t) => t.id === agent.terminalId));
   // An agent whose chat can't be read from here (one that isn't Claude Code or
-  // Codex, or a tab this window never opened) shows its terminal.
-  const chat = useTerminalTargets((s) =>
-    s.byProject[card.project.name]?.find((t) => t.id === agent.terminalId)?.chat ?? null,
-  );
+  // Codex) shows its terminal.
+  const chat = target?.chat ?? null;
   const asChat = useBoard((s) => s.kind === "chat");
-  const rows = useBoard((s) => PREVIEW_SIZES[s.size].rows);
+  const rows = useBoard((s) => s.rows);
+  const failed = agent.state === "error" ? target : undefined;
+  const chatShown = shown && asChat && chat !== null;
   const seen = group === "seen";
-  const tone = seen ? "text-[var(--text-primary)]" : agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state];
+  const tone = seen ? "text-[var(--text-primary)]" : agent.pause ? PAUSED_TONE : TITLE_TONE[agent.state];
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <div
@@ -56,6 +67,19 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
         >
           {agent.title}
         </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreview(card.key, !shown);
+          }}
+          className={EYE_BUTTON}
+          aria-pressed={shown}
+          aria-label={shown ? `Hide the preview of ${agent.title}` : `Show the preview of ${agent.title}`}
+          title={shown ? "Hide this preview" : "Show this preview"}
+        >
+          {shown ? <Eye size={13} /> : <EyeOff size={13} />}
+        </button>
         {agent.shared.length > 0 && (
           <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]">+{agent.shared.length}</span>
         )}
@@ -67,37 +91,22 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
             <SidebarAgentElapsed agent={agent} />
           </span>
         )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setPreview(card.key, !shown);
-          }}
-          className={ICON_BUTTON}
-          aria-pressed={shown}
-          aria-label={shown ? `Hide the preview of ${agent.title}` : `Show the preview of ${agent.title}`}
-          title={shown ? "Hide this preview" : "Show this preview"}
-        >
-          {shown ? <Eye size={13} /> : <EyeOff size={13} />}
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          aria-label={`Open the chat of ${agent.title}`}
-          title="Open the chat"
-        >
-          <Maximize2 size={12} />
-        </button>
       </div>
       <BoardCardMeta project={card.project} projectLabel={projectLabel} />
+      {chat && (failed || chatShown) ? (
+        <BoardCardChat
+          project={card.project}
+          session={chat}
+          live={agent.state === "working" || agent.state === "needs-you"}
+          failed={failed}
+          preview={chatShown}
+        />
+      ) : (
+        failed && <BoardCardFailure project={card.project} target={failed} />
+      )}
       {shown &&
-        (asChat && chat ? (
-          <BoardCardChat
-            project={card.project.name}
-            session={chat}
-            live={agent.state === "working" || agent.state === "needs-you"}
-          />
-        ) : agent.terminalId ? (
+        !chatShown &&
+        (agent.terminalId ? (
           <BoardCardPreview terminalId={agent.terminalId} />
         ) : (
           <div style={{ height: previewHeight(rows) }} className={PREVIEW_NOTE}>
@@ -105,7 +114,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
           </div>
         ))}
       {agent.state === "needs-you" && agent.terminalId && (
-        <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} />
+        <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
       )}
     </div>
   );

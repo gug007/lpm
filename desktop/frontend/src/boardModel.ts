@@ -8,7 +8,6 @@ export type BoardGroup = "needs-you" | "error" | "done" | "working" | "seen";
 
 export type BoardScope = "project" | "all";
 export type BoardSort = "status" | "manual";
-export type BoardPreviewSize = "small" | "medium" | "large";
 /** What a card's preview shows: its agent's chat, or the last lines of its terminal. */
 export type BoardPreviewKind = "chat" | "terminal";
 
@@ -18,11 +17,13 @@ export const BOARD_GROUPS: readonly BoardGroup[] = ["needs-you", "error", "done"
 
 const RANK = Object.fromEntries(BOARD_GROUPS.map((group, i) => [group, i])) as Record<BoardGroup, number>;
 
-export const PREVIEW_SIZES: Record<BoardPreviewSize, { label: string; rows: number }> = {
-  small: { label: "Small", rows: 5 },
-  medium: { label: "Medium", rows: 8 },
-  large: { label: "Large", rows: 15 },
-};
+/** The shortest and tallest a preview can be, in lines. */
+export const PREVIEW_ROWS_MIN = 3;
+export const PREVIEW_ROWS_MAX = 40;
+
+export function clampPreviewRows(rows: number): number {
+  return Math.min(PREVIEW_ROWS_MAX, Math.max(PREVIEW_ROWS_MIN, Math.round(rows)));
+}
 
 export interface BoardCard {
   key: string;

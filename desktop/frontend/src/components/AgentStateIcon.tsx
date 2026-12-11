@@ -16,7 +16,7 @@ export function AgentStateIcon({ state, muted = false }: { state: AgentState; mu
     state === "needs-you" ? (
       <BellIcon />
     ) : state === "error" ? (
-      <AlertCircleIcon />
+      <AlertCircleIcon size={14} />
     ) : state === "done" ? (
       <CheckIcon />
     ) : null;

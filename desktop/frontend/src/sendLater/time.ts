@@ -46,6 +46,11 @@ export function shortWhenLabel(at: number, now: number): string {
   return dayOffset(at, now) === 0 ? clockLabel(at) : whenLabel(at, now);
 }
 
+// The same partway through a sentence: "until 3:00 PM", "until tomorrow 3:00 PM".
+export function whenInSentence(at: number, now: number): string {
+  return dayOffset(at, now) === 1 ? `tomorrow ${clockLabel(at)}` : shortWhenLabel(at, now);
+}
+
 export function countdownLabel(at: number, now: number): string {
   const ms = at - now;
   return ms < MINUTE / 2 ? "now" : `in ${durationShort(ms)}`;

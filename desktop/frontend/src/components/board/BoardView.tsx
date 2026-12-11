@@ -1,8 +1,9 @@
-import { useMemo, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
-import { stepCard, type BoardGroup, type BoardScope } from "../../boardModel";
+import { stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
 import { useBoardCards } from "../../hooks/useBoardCards";
 import { useBoardHoverLink } from "../../hooks/useBoardHoverLink";
+import { useBoardRowStats } from "../../hooks/useBoardRowStats";
 import { useAppStore } from "../../store/app";
 import { useBoard } from "../../store/board";
 import type { ProjectInfo } from "../../types";
@@ -14,15 +15,8 @@ import { BoardChatFrame } from "./BoardChatFrame";
 import { BoardIdleFold } from "./BoardIdleFold";
 import { BoardViewMenu } from "./BoardViewMenu";
 
-const SORT_OPTIONS = [
-  {
-    value: "status" as const,
-    label: "By status",
-    tooltip: "What needs you first, then problems, then what just finished",
-  },
-  { value: "manual" as const, label: "Manual", tooltip: "In the sidebar's order" },
-];
-
+// Under an open chat the cards are out of sight, and caught up once it closes.
+const NO_CARDS: Card[] = [];
 const NO_DRAG = { "--app-draggable": "no-drag" } as CSSProperties;
 
 /** Every agent at work in this project's copies, or in all projects, as cards:
@@ -32,19 +26,13 @@ export function BoardView() {
   const { cards, idle, family, scope } = useBoardCards();
   const projects = useAppStore((s) => s.projects);
   const selectProject = useAppStore((s) => s.selectProject);
-  const sort = useBoard((s) => s.sort);
   const chat = useBoard((s) => s.chat);
   const setScope = useBoard((s) => s.setScope);
-  const setSort = useBoard((s) => s.setSort);
   const closeChat = useBoard((s) => s.closeChat);
   useBoardHoverLink(chat === null);
+  useBoardRowStats(chat ? NO_CARDS : cards);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
-  const counts = useMemo(() => {
-    const out: Partial<Record<BoardGroup, number>> = {};
-    for (const card of cards) out[card.group] = (out[card.group] ?? 0) + 1;
-    return out;
-  }, [cards]);
   const scopeOptions = [
     { value: "project" as BoardScope, label: family ? labelOf(family) : "This project", disabled: !family },
     { value: "all" as BoardScope, label: "All projects" },
@@ -74,9 +62,8 @@ export function BoardView() {
           title="Board"
           actions={
             <div className="flex items-center gap-2" style={NO_DRAG}>
-              <SegmentedControl value={scope} options={scopeOptions} onChange={setScope} ariaLabel="Which projects" />
-              <SegmentedControl value={sort} options={SORT_OPTIONS} onChange={setSort} ariaLabel="Order" />
-              <BoardViewMenu counts={counts} />
+              <SegmentedControl compact value={scope} options={scopeOptions} onChange={setScope} ariaLabel="Which projects" />
+              <BoardViewMenu />
             </div>
           }
         />

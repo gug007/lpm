@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noticeKind, stoppedAfter } from "./notices";
+import { failureOf, noticeKind, stoppedAfter } from "./notices";
 import type { ConversationItem, NoticeItem } from "./types";
 
 const notice = (id: string, text: string, at?: number, kind?: NoticeItem["notice"]): NoticeItem => ({
@@ -20,5 +20,12 @@ describe("notices", () => {
       notice("e", "API Error", 70_000, "error"),
     ];
     expect([...stoppedAfter(items)]).toEqual([["n", 64]]);
+  });
+
+  it("finds what the last turn failed with, not an earlier one", () => {
+    const prompt: ConversationItem = { id: "p", kind: "prompt", text: "Add tests" };
+    const error = notice("e", "API Error: overloaded", undefined, "error");
+    expect(failureOf([prompt, error])).toBe(error);
+    expect(failureOf([prompt, error, { ...prompt, id: "p2" }])).toBeNull();
   });
 });

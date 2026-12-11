@@ -1,7 +1,7 @@
 import { AlertTriangle, FoldVertical } from "lucide-react";
 import { providerMeta } from "../../agentStatus";
 import { formatDuration } from "../../jobsFormat";
-import { noticeKind } from "../../conversation/notices";
+import { CARRY_ON, noticeKind } from "../../conversation/notices";
 import type { StopRecap } from "../../conversation/stopRecap";
 import type { NoticeItem } from "../../conversation/types";
 import { isPlanLimitText } from "../../limitSwitchOffer";
@@ -10,9 +10,6 @@ import { ConversationContextCard } from "./ConversationContextCard";
 import { ConversationLimitActions } from "./ConversationLimitActions";
 import { LINK_BUTTON, PILL_BUTTON, useConversationScope, useConversationState } from "./conversationScope";
 import { ConversationStopRecap } from "./ConversationStopRecap";
-
-// What the agent is told to pick up where it left off.
-const CARRY_ON = "continue";
 
 // What happened to the conversation itself. A failed request is a card that says
 // the turn stopped, and one a plan's limit stopped offers another account; a

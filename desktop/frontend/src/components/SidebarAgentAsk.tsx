@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { Square, SquareCheck } from "lucide-react";
-import { keyLabel, sameDialog, toggles, type AgentDialog, type AgentDialogOption } from "../agentDialog";
-import { answerAgentDialog, useAgentDialog } from "../agentDialogScreen";
-import { toast } from "../notifications/toast";
+import { useAgentDialog } from "../agentDialogScreen";
+import { useAgentAnswer } from "../hooks/useAgentAnswer";
+import { AgentAskOptions } from "./AgentAskOptions";
 
-// How long a picked answer may leave the same dialog on screen before the card
-// says it didn't reach the agent.
-const NO_EFFECT_MS = 2500;
+const optionClass = (primary: boolean) =>
+  `flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] transition-colors disabled:opacity-50 ${
+    primary
+      ? "bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90"
+      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+  }`;
 
 interface SidebarAgentAskProps {
   terminalId: string;
@@ -19,38 +20,9 @@ interface SidebarAgentAskProps {
  *  question, boxes to tick and the Submit that moves on. */
 export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskProps) {
   const dialog = useAgentDialog(terminalId);
-  const [sent, setSent] = useState<AgentDialog | null>(null);
-  const [stuck, setStuck] = useState(false);
-
-  useEffect(() => {
-    if (!sent) return;
-    if (!sameDialog(dialog, sent)) {
-      setSent(null);
-      setStuck(false);
-      return;
-    }
-    const timer = setTimeout(() => setStuck(true), NO_EFFECT_MS);
-    return () => clearTimeout(timer);
-  }, [sent, dialog]);
+  const { answer, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen);
 
   if (!dialog || dialog.mcpForm) return null;
-  const choices = dialog.submit ? [...dialog.options, dialog.submit] : dialog.options;
-  const primary = dialog.submit ?? dialog.options[0];
-
-  const answer = async (option: AgentDialogOption) => {
-    try {
-      const result = await answerAgentDialog(terminalId, dialog, option);
-      if (result === "changed") {
-        toast("The question changed. Check it again before answering.");
-        return;
-      }
-      setStuck(false);
-      setSent(dialog);
-      if (option.typed) onOpen();
-    } catch (err) {
-      toast.error(`Couldn't answer: ${String(err)}`);
-    }
-  };
 
   return (
     <div className={`${lead} pb-1.5 pr-2`}>
@@ -70,30 +42,12 @@ export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskPro
           </div>
         ))}
         <div className="flex flex-col gap-0.5" role="group" aria-label="Answers">
-          {choices.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              disabled={sent !== null && !stuck}
-              title={option.description ? `${option.label}\n${option.description}` : option.label}
-              onClick={() => void answer(option)}
-              aria-pressed={toggles(option) ? option.checked : undefined}
-              className={`flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] transition-colors disabled:opacity-50 ${
-                option === primary
-                  ? "bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <span className="shrink-0 tabular-nums opacity-60">{keyLabel(option)}</span>
-              <span className="min-w-0 truncate">{option.label}</span>
-              {toggles(option) &&
-                (option.checked ? (
-                  <SquareCheck size={11} aria-hidden="true" className="ml-auto shrink-0" />
-                ) : (
-                  <Square size={11} aria-hidden="true" className="ml-auto shrink-0 opacity-60" />
-                ))}
-            </button>
-          ))}
+          <AgentAskOptions
+            dialog={dialog}
+            disabled={waiting}
+            onPick={(option) => void answer(option)}
+            className={optionClass}
+          />
         </div>
         {stuck && (
           <div className="text-[10.5px] leading-snug text-[var(--text-muted)]">

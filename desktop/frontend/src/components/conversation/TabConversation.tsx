@@ -1,10 +1,8 @@
 import { useMemo, useRef } from "react";
-import { heldFromShell } from "../../agentAway";
 import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary } from "../../agentSessions";
-import { providerMeta } from "../../agentStatus";
 import { setAgentTabView } from "../../conversation/agentTabView";
-import { heldFromPanel } from "../../conversation/heldFromPanel";
+import { heldFromAgent } from "../../conversation/heldFromAgent";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { toast } from "../../notifications/toast";
 import { joinAbs, relTo } from "../../path";
@@ -94,11 +92,7 @@ export function TabConversation({
     };
     const agentAway = () => {
       const { session, launchCmd } = latest.current;
-      const agent = providerMeta(session.provider).short;
-      return (
-        heldFromShell({ projectName, terminalId, agent, launchCmd }) ||
-        (session.provider === "claude" && heldFromPanel(terminalId))
-      );
+      return heldFromAgent({ projectName, terminalId, provider: session.provider, launchCmd });
     };
     const tab: PromptComposerTab = {
       terminalId,

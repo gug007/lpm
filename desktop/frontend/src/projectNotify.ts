@@ -1,5 +1,5 @@
 import { basename, isRootedPath } from "./path";
-import { HOUR, addDays, atClock, clockLabel, dayOffset, nextMorning, startOfDay, shortWhenLabel } from "./sendLater/time";
+import { HOUR, addDays, atClock, clockLabel, dayOffset, nextMorning, startOfDay, whenInSentence } from "./sendLater/time";
 
 // How much each project says on this computer: everything Settings allows, only
 // what needs you, or nothing; a mute that lifts by itself; and a sound of its
@@ -160,13 +160,6 @@ export function mondayMorning(now: number): number | null {
 
 const weekdayLong = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 
-/** "Today 6:10 PM" is just "6:10 PM"; otherwise the day leads. */
-export function muteEndLabel(until: number, now: number): string {
-  const offset = dayOffset(until, now);
-  if (offset === 1) return `tomorrow ${clockLabel(until)}`;
-  return shortWhenLabel(until, now);
-}
-
 export interface MutePreset {
   key: string;
   label: string;
@@ -194,7 +187,7 @@ export function mutePresets(now: number): MutePreset[] {
 
 /** What the project's row and menu say about it, or null when it's on as usual. */
 export function notifyMarkText(policy: ProjectNotify, now: number): string | null {
-  if (isMuted(policy, now)) return `Muted until ${muteEndLabel(policy.mutedUntil!, now)}`;
+  if (isMuted(policy, now)) return `Muted until ${whenInSentence(policy.mutedUntil!, now)}`;
   if (policy.level === "off") return "Notifications off";
   if (policy.level === "waiting") return "Notifies only when it needs you";
   return null;

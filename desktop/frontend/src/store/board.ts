@@ -1,10 +1,9 @@
 import { create } from "zustand";
 import {
   BOARD_GROUPS,
-  PREVIEW_SIZES,
+  clampPreviewRows,
   type BoardGroup,
   type BoardPreviewKind,
-  type BoardPreviewSize,
   type BoardScope,
   type BoardSort,
 } from "../boardModel";
@@ -15,7 +14,8 @@ interface BoardPrefs {
   sort: BoardSort;
   /** Groups whose cards hide their chat preview. */
   hidden: BoardGroup[];
-  size: BoardPreviewSize;
+  /** How many lines tall a preview is. */
+  rows: number;
   kind: BoardPreviewKind;
 }
 
@@ -27,34 +27,46 @@ interface BoardChat {
 }
 
 interface BoardStore extends BoardPrefs {
+  /** The project selected when the board opened. Opening a card's chat selects
+   *  that card's project, so the board keeps its own note of where it began. */
+  home: string | null;
   chat: BoardChat | null;
   /** A card's own preview choice, over its group's, until the groups change. */
   overrides: Record<string, boolean>;
   setScope: (scope: BoardScope) => void;
   setSort: (sort: BoardSort) => void;
-  setSize: (size: BoardPreviewSize) => void;
+  setRows: (rows: number) => void;
   setKind: (kind: BoardPreviewKind) => void;
   /** Which groups hide their preview; every card's own choice goes with it. */
   setHidden: (hidden: BoardGroup[]) => void;
   setPreview: (key: string, shown: boolean) => void;
+  setHome: (home: string | null) => void;
   openChat: (chat: BoardChat) => void;
   closeChat: () => void;
 }
 
 const KEY = "lpm-board";
-const DEFAULTS: BoardPrefs = { scope: "project", sort: "status", hidden: [], size: "medium", kind: "chat" };
+const DEFAULTS: BoardPrefs = { scope: "project", sort: "status", hidden: [], rows: 8, kind: "chat" };
+
+// How the height was kept through 0.7.85, by name.
+const NAMED_ROWS: Record<string, number> = { small: 5, medium: 8, large: 15 };
+
+function readRows(rows: unknown, size: unknown): number {
+  if (typeof rows === "number" && Number.isFinite(rows)) return clampPreviewRows(rows);
+  return NAMED_ROWS[String(size)] ?? DEFAULTS.rows;
+}
 
 function readPrefs(): BoardPrefs {
   return readLocalJson(
     KEY,
     (value) => {
-      const v = value as Partial<BoardPrefs> | null;
+      const v = value as (Partial<BoardPrefs> & { size?: unknown }) | null;
       if (!v || typeof v !== "object") return undefined;
       return {
         scope: v.scope === "all" ? "all" : "project",
         sort: v.sort === "manual" ? "manual" : "status",
         hidden: Array.isArray(v.hidden) ? BOARD_GROUPS.filter((g) => v.hidden?.includes(g)) : [],
-        size: typeof v.size === "string" && v.size in PREVIEW_SIZES ? v.size : DEFAULTS.size,
+        rows: readRows(v.rows, v.size),
         kind: v.kind === "terminal" ? "terminal" : "chat",
       };
     },
@@ -65,19 +77,21 @@ function readPrefs(): BoardPrefs {
 export const useBoard = create<BoardStore>((set, get) => {
   const keep = (prefs: Partial<BoardPrefs>, also: Partial<BoardStore> = {}) => {
     set({ ...prefs, ...also });
-    const { scope, sort, hidden, size, kind } = get();
-    writeLocalJson(KEY, { scope, sort, hidden, size, kind });
+    const { scope, sort, hidden, rows, kind } = get();
+    writeLocalJson(KEY, { scope, sort, hidden, rows, kind });
   };
   return {
     ...readPrefs(),
+    home: null,
     chat: null,
     overrides: {},
     setScope: (scope) => keep({ scope }),
     setSort: (sort) => keep({ sort }),
-    setSize: (size) => keep({ size }),
+    setRows: (rows) => keep({ rows: clampPreviewRows(rows) }),
     setKind: (kind) => keep({ kind }),
     setHidden: (hidden) => keep({ hidden }, { overrides: {} }),
     setPreview: (key, shown) => set((s) => ({ overrides: { ...s.overrides, [key]: shown } })),
+    setHome: (home) => set({ home }),
     openChat: (chat) => set({ chat }),
     closeChat: () => set({ chat: null }),
   };

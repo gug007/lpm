@@ -1,6 +1,7 @@
 import { BellOff, BellRing, CalendarClock, Sun, Timer } from "lucide-react";
-import { isMuted, muteEndLabel, mutePresets, type ProjectNotify } from "../projectNotify";
+import { isMuted, mutePresets, type ProjectNotify } from "../projectNotify";
 import { muteProject, unmuteProject, type NotifyTarget } from "../projectNotifyActions";
+import { whenInSentence } from "../sendLater/time";
 import { useMuteDialog } from "../store/muteDialog";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -26,7 +27,7 @@ export function ProjectMuteSubmenu({ target, label, policy, now, onClose }: Proj
   };
   return (
     <ContextMenuSubmenu
-      label={muted ? `Muted until ${muteEndLabel(policy.mutedUntil!, now)}` : "Mute"}
+      label={muted ? `Muted until ${whenInSentence(policy.mutedUntil!, now)}` : "Mute"}
       icon={<BellOff {...ICON} />}
     >
       <div className="w-56">
