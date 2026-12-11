@@ -147,6 +147,7 @@ export type View =
   | "stats"
   | "ports"
   | "archive"
+  | "lessons"
   | "gallery"
   | "scheduled"
   | "shared"

@@ -1,13 +1,12 @@
 import { create } from "zustand";
 import {
   ArchiveProject,
-  FocusMainWindow,
   ListProjectTerminals,
   StopTerminal,
   UnarchiveProject,
 } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
-import { IS_MIRROR_WINDOW } from "../mirror";
+import { openMainView } from "../openMainView";
 import { isPeerName } from "../peer/markers";
 import type { ConnectedPeer } from "../peer/route";
 import {
@@ -164,8 +163,7 @@ export function useArchivedCount(): number {
 
 // A detached window has no main area of its own, so the main window shows it.
 export function openArchiveView(): void {
-  if (IS_MIRROR_WINDOW) void FocusMainWindow(undefined, "archive");
-  else useAppStore.getState().setView("archive");
+  openMainView("archive");
 }
 
 export function askArchiveProject(target: ArchiveTarget): void {

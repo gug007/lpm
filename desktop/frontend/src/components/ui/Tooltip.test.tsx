@@ -176,6 +176,29 @@ describe("Tooltip with buttons of its own", () => {
     expect(extend()).toBeUndefined();
   });
 
+  it("goes when one of its buttons is pressed, if its buttons each finish the job", () => {
+    act(() =>
+      root.render(
+        <Tooltip
+          interactive
+          dismissOnClick
+          content={
+            <button type="button" onClick={pressed}>
+              +1 h
+            </button>
+          }
+        >
+          <button type="button">row</button>
+        </Tooltip>,
+      ),
+    );
+    hover();
+    act(() => extend()!.click());
+
+    expect(pressed).toHaveBeenCalled();
+    expect(extend()).toBeUndefined();
+  });
+
   it("goes a moment after the pointer leaves the card itself", () => {
     hover();
     pointer("mouseover", extend()!);

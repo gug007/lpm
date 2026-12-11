@@ -9,6 +9,7 @@ import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
 import { StatsView } from "./components/StatsView";
 import { PortsView } from "./components/ports/PortsView";
 import { ArchiveView } from "./components/archive/ArchiveView";
+import { LessonsView } from "./components/lessons/LessonsView";
 import { GalleryPage } from "./components/gallery/GalleryPage";
 import { TodosView } from "./components/todos/TodosView";
 import { ArchivedProjectBar } from "./components/archive/ArchivedProjectBar";
@@ -422,6 +423,7 @@ export default function App() {
           {isStatsView && <StatsView />}
           {isPortsView && <PortsView />}
           {view === "archive" && <ArchiveView />}
+          {view === "lessons" && <LessonsView />}
           {view === "gallery" && <GalleryPage home={null} shown />}
           {view === "todos" && <TodosView />}
           {isScheduledView && <ScheduledView />}

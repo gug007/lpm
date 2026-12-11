@@ -29,6 +29,9 @@ interface TooltipProps {
   // A card with its own buttons: it takes the pointer, and stays up while the
   // pointer moves from the trigger onto it.
   interactive?: boolean;
+  // An interactive card whose buttons each finish the job: a click on one
+  // takes it down.
+  dismissOnClick?: boolean;
 }
 
 const GAP = 8;
@@ -49,7 +52,7 @@ const ARROW: Record<Side, { edge: Side; borders: string }> = {
   left: { edge: "right", borders: "border-r border-t" },
 };
 
-export function Tooltip({ content, children, side = "top", align = "center", wide = false, maxWidth, flush = false, arrow, maxLines, delay = 0, triggerClassName = "inline-flex", disabled = false, interactive = false }: TooltipProps) {
+export function Tooltip({ content, children, side = "top", align = "center", wide = false, maxWidth, flush = false, arrow, maxLines, delay = 0, triggerClassName = "inline-flex", disabled = false, interactive = false, dismissOnClick = false }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLSpanElement>(null);
   const showTimer = useRef<number | null>(null);
@@ -239,6 +242,7 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
           role={interactive ? undefined : "tooltip"}
           onMouseEnter={interactive ? clearHideTimer : undefined}
           onMouseLeave={interactive ? leave : undefined}
+          onClick={dismissOnClick ? (e) => (e.target as Element).closest("button, a") && hide() : undefined}
           style={{
             top: pos?.top ?? 0,
             left: pos?.left ?? 0,

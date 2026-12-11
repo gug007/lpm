@@ -4,7 +4,7 @@ import { useSettingsStore } from "../store/settings";
 import { FOOTER_LESSONS } from "../footerLessons";
 import { APP_TIPS, shuffledTips } from "./appTips";
 import { AppTipLesson } from "./AppTipLesson";
-import { renderSegments } from "./KeyCombo";
+import { AppTipText } from "./AppTipText";
 import { AppTipsModal } from "./AppTipsModal";
 import { footerItemAt } from "./tipRotation";
 
@@ -88,11 +88,8 @@ export function AppTip({ rowHeight }: { rowHeight?: number }) {
               ) : (
                 <Lightbulb className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
               )}
-              <span
-                key={item.tip.id}
-                className="app-tip-in flex items-center gap-1 whitespace-nowrap text-[12px] text-[var(--composer-fg-muted)]"
-              >
-                {renderSegments(item.tip.segments)}
+              <span key={item.tip.id} className="app-tip-in flex items-center">
+                <AppTipText tip={item.tip} />
               </span>
             </>
           )}

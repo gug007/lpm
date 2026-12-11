@@ -1,9 +1,9 @@
-import { FocusMainWindow, KillPortHolder } from "../../../bridge/commands";
-import { IS_MIRROR_WINDOW } from "../../mirror";
+import { KillPortHolder } from "../../../bridge/commands";
 import { toast } from "../../notifications/toast";
 import { copyPortUrlOn, copyProjectPortUrl, openPortOn } from "../../peer/projectPorts";
 import { openPortInLpm } from "../../portLinks";
 import { portProtocol } from "../../portProtocols";
+import { openMainView } from "../../openMainView";
 import { useAppStore } from "../../store/app";
 import { useListeningPorts } from "../../store/listeningPorts";
 import { LOCAL_MACHINE, type ListeningPort } from "./portsModel";
@@ -46,6 +46,5 @@ export async function killPortHolder(p: ListeningPort): Promise<void> {
 
 // A detached window has no main area of its own, so the main window shows it.
 export function openPortsView(): void {
-  if (IS_MIRROR_WINDOW) void FocusMainWindow(undefined, "ports");
-  else useAppStore.getState().setView("ports");
+  openMainView("ports");
 }

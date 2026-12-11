@@ -5,7 +5,7 @@ import { footerItemAt } from "./tipRotation";
 
 const tips = ["a", "b", "c", "d"].map((id): AppTip => ({ id, segments: [id] }));
 const lessons = ["x", "y"].map(
-  (id): FooterLesson => ({ id, title: id, published: "2026-12-01", short: id, seconds: 60, learn: id }),
+  (id): FooterLesson => ({ id, title: id, published: "2026-12-01", short: id, seconds: 60, learn: id, topic: "agents", name: id }),
 );
 const ids = (n: number, t: readonly AppTip[], l: readonly FooterLesson[]) =>
   Array.from({ length: n }, (_, i) => {

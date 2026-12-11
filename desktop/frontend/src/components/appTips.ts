@@ -8,6 +8,8 @@ export type TipSegment = string | { kbd: string };
 export interface AppTip {
   id: string;
   segments: TipSegment[];
+  // The lesson that shows it at work, offered on the tip's card.
+  lesson?: string;
 }
 
 const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => ({ kbd: chordLabel({ key, meta: true, ...mods }) });
@@ -19,12 +21,20 @@ function hotkey(id: HotkeyId) {
 }
 
 export const APP_TIPS: AppTip[] = [
-  { id: "newline", segments: ["Press ", enter({ shift: true }), " to add a new line without sending"] },
-  { id: "mention", segments: ["Type ", { kbd: "@" }, " to mention files, branches, changes, or terminals"] },
+  { id: "newline", segments: ["Press ", enter({ shift: true }), " to add a new line without sending"], lesson: "CeCJYMt6c_c" },
+  {
+    id: "mention",
+    segments: ["Type ", { kbd: "@" }, " to mention files, branches, changes, or terminals"],
+    lesson: "CeCJYMt6c_c",
+  },
   { id: "new-terminal", segments: ["Press ", cmd("t"), " to open a fresh terminal tab"] },
   { id: "cycle-tabs", segments: ["Press ", hotkey("tabSwitchPrev"), " / ", hotkey("tabSwitchNext"), " to jump between terminals and services"] },
-  { id: "review-diff", segments: ["Press ", cmd("r", { shift: true }), " to review every uncommitted change as one diff"] },
-  { id: "bulk-duplicate", segments: ["Right-click a project and Duplicate to work in parallel"] },
+  {
+    id: "review-diff",
+    segments: ["Press ", cmd("r", { shift: true }), " to review every uncommitted change as one diff"],
+    lesson: "052osNYl05U",
+  },
+  { id: "bulk-duplicate", segments: ["Right-click a project and Duplicate to work in parallel"], lesson: "CIg-rOI1rR4" },
 ];
 
 // A per-mount shuffle keeps the first tip from always being the same one.
