@@ -15,6 +15,7 @@ import { Personas } from "@/components/home/personas";
 import { NEEDS_YOU_CLIP } from "@/components/home/phone-clip";
 import { PhonePath } from "@/components/home/phone-path";
 import { PhoneWrapUp } from "@/components/home/phone-wrap-up";
+import { WhoSeesPassword } from "@/components/home/who-sees-password";
 import { getReleaseSummary } from "@/lib/release-verification";
 import { jsonLdString, youtubeLessonJsonLd } from "@/lib/structured-data";
 
@@ -41,6 +42,7 @@ export default async function HomePage() {
       <PhonePath summary={<PhoneWrapUp />}>
         <BeforeAfter />
         <ChatView />
+        <WhoSeesPassword />
         <CtaBand />
         <PairedDevices />
         <Features />
