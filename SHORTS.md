@@ -93,3 +93,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude writes my commit messages now
 - Ask Claude in the lpm terminal, get a video back
 - What did Claude cost me this month?
+- Claude logged in without my password
