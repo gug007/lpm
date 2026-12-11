@@ -28,7 +28,7 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, verb: &str, v: &Value) 
                 }
             }
         }
-        reply["items"] = json!(check_start(project, profile));
+        reply["items"] = json!(check_start(app, project, profile));
         let _ = out.try_send(reply.to_string());
     });
 }
@@ -38,7 +38,7 @@ fn fix(app: &AppHandle, project: &str, profile: &str, id: &str) -> Result<Option
     if !id.starts_with("env:") && app.get_webview_window("main").is_none() {
         return Err(format!("Open the lpm app on your {MACHINE} to run this."));
     }
-    let fix = fix_start_item(project.into(), profile.into(), id.into())?;
+    let fix = fix_start_item(app.clone(), project.into(), profile.into(), id.into())?;
     if let Some(command) = fix.command {
         let task = json!({ "kind": "command", "command": command, "cwd": fix.cwd });
         app.emit(

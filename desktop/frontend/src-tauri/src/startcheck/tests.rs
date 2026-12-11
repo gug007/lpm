@@ -1,18 +1,19 @@
 use super::find::{find, Machine, Service};
-use super::Found;
+use super::{Fix, Found};
 use crate::config::ServiceFull;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tempfile::TempDir;
 
-struct Here {
-    has: &'static [&'static str],
-    listening: &'static [u16],
-    formulas: &'static [&'static str],
-    started: &'static [&'static str],
+pub(super) struct Here {
+    pub has: &'static [&'static str],
+    pub listening: &'static [u16],
+    pub formulas: &'static [&'static str],
+    pub started: &'static [&'static str],
+    pub running: bool,
 }
 
-const ALL: Here = Here {
+pub(super) const ALL: Here = Here {
     has: &[
         "node", "npm", "npx", "pnpm", "yarn", "bun", "docker", "php", "composer", "uv", "poetry",
         "bundle", "mix",
@@ -20,9 +21,10 @@ const ALL: Here = Here {
     listening: &[],
     formulas: &[],
     started: &[],
+    running: false,
 };
 
-fn folder(files: &[(&str, &str)]) -> TempDir {
+pub(super) fn folder(files: &[(&str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     for (path, text) in files {
         let path = dir.path().join(path);
@@ -32,7 +34,7 @@ fn folder(files: &[(&str, &str)]) -> TempDir {
     dir
 }
 
-fn look_with(here: &Here, dir: &Path, services: &[(&str, &str, &str)]) -> Vec<Found> {
+pub(super) fn look_with(here: &Here, dir: &Path, services: &[(&str, &str, &str)]) -> Vec<Found> {
     let full = |cmd: &str, cwd: &str| ServiceFull {
         cmd: cmd.into(),
         cwd: cwd.into(),
@@ -42,10 +44,17 @@ fn look_with(here: &Here, dir: &Path, services: &[(&str, &str, &str)]) -> Vec<Fo
         .iter()
         .map(|(name, cmd, cwd)| Service::new(name, &full(cmd, cwd), dir.to_str().unwrap()))
         .collect();
-    let started: HashMap<String, PathBuf> = here
+    let started: HashMap<String, Fix> = here
         .started
         .iter()
-        .map(|id| (id.to_string(), dir.join(id.split_once(':').unwrap().1)))
+        .map(|id| {
+            let fix = Fix {
+                dir: dir.join(id.split_once(':').unwrap().1),
+                command: String::new(),
+                running: here.running,
+            };
+            (id.to_string(), fix)
+        })
         .collect();
     find(
         dir,
@@ -72,7 +81,7 @@ fn one(files: &[(&str, &str)], cmd: &str) -> Vec<String> {
     ids(&ALL, files, &[("web", cmd, "")])
 }
 
-const VITE: &str = r#"{"scripts":{"dev":"vite","up":"docker compose up -d && vite","fresh":"npm install && vite","gen":"node gen.js"},"devDependencies":{"vite":"7"}}"#;
+pub(super) const VITE: &str = r#"{"scripts":{"dev":"vite","up":"docker compose up -d && vite","fresh":"npm install && vite","gen":"node gen.js"},"devDependencies":{"vite":"7"}}"#;
 const NONE: [&str; 0] = [];
 
 #[test]
@@ -109,6 +118,24 @@ fn an_installed_folder_says_nothing() {
         look_with(&ALL, dir.path(), &[("web", "npm run dev", "")]).len(),
         1
     );
+}
+
+#[test]
+fn what_a_tool_caches_there_is_not_an_install() {
+    for above in ["", "web/"] {
+        let cache = format!("{above}node_modules/.vite/deps/_metadata.json");
+        let temp = format!("{above}node_modules/.vite-temp/config.mjs");
+        let files = &[
+            ("web/package.json", VITE),
+            (cache.as_str(), "{}"),
+            (temp.as_str(), ""),
+        ];
+        let services = &[("web", "npm run dev", "web")];
+        assert_eq!(ids(&ALL, files, services), ["packages:web"], "{above}");
+        let mut installed = files.to_vec();
+        installed.push(("node_modules/vite/package.json", "{}"));
+        assert_eq!(ids(&ALL, &installed, services), NONE);
+    }
 }
 
 #[test]
@@ -194,20 +221,6 @@ fn a_folder_of_its_own_is_named() {
 fn an_install_another_service_runs_is_waited_for_instead() {
     let services = &[("setup", "npm ci", ""), ("web", "npm run dev", "")];
     assert_eq!(ids(&ALL, &[("package.json", VITE)], services), NONE);
-}
-
-#[test]
-fn an_install_from_the_bar_counts_once_its_manager_is_done() {
-    let here = Here {
-        started: &["packages:"],
-        ..ALL
-    };
-    let half = &[("package.json", VITE), ("node_modules/vite/index.js", "")];
-    let dir = folder(half);
-    let found = look_with(&here, dir.path(), &[("web", "npm run dev", "")]);
-    assert!(found[0].item.started);
-    std::fs::write(dir.path().join("node_modules/.package-lock.json"), "{}").unwrap();
-    assert!(look_with(&here, dir.path(), &[("web", "npm run dev", "")]).is_empty());
 }
 
 #[test]

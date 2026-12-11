@@ -3,7 +3,7 @@
 use super::command::{env_changed, steps, Step};
 use super::databases::{self, Brings, Kind};
 use super::packages::Project;
-use super::{compose, envfiles, packages, tools, Found, Remedy, StartItem};
+use super::{compose, envfiles, packages, tools, Fix, Found, Remedy, StartItem};
 use crate::config::{self, ServiceFull};
 use crate::project_paths::fold;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -96,7 +96,7 @@ fn note<T: PartialEq>(drafts: &mut Vec<Draft<T>>, what: T, service: &str) {
 pub(super) fn find(
     root: &Path,
     services: &[Service],
-    started: &HashMap<String, PathBuf>,
+    started: &HashMap<String, Fix>,
     machine: &Machine,
 ) -> Vec<Found> {
     let mut found = Vec::new();
@@ -150,12 +150,12 @@ fn missing_tools(services: &[Service], machine: &Machine) -> Vec<Found> {
 fn missing_packages(
     root: &Path,
     services: &[Service],
-    started: &HashMap<String, PathBuf>,
+    started: &HashMap<String, Fix>,
 ) -> Vec<Found> {
-    let fixing: Vec<PathBuf> = started
+    let fixing: Vec<&Fix> = started
         .iter()
         .filter(|(id, _)| id.starts_with("packages:"))
-        .map(|(_, dir)| dir.clone())
+        .map(|(_, fix)| fix)
         .collect();
     let project = Project {
         root,

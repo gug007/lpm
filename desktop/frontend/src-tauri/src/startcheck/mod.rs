@@ -14,6 +14,8 @@ pub(crate) mod socket;
 mod tools;
 
 #[cfg(test)]
+mod install_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::config;
@@ -22,6 +24,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, LazyLock, Mutex};
 use std::time::Duration;
+use tauri::{AppHandle, Manager};
 
 const CAP: Duration = Duration::from_millis(300);
 
@@ -68,23 +71,37 @@ struct Found {
     remedy: Remedy,
 }
 
-/// The folders where a command from here is at work, by project and item.
-static STARTED: LazyLock<Mutex<HashMap<String, HashMap<String, PathBuf>>>> =
+/// A command started from here to sort an item out.
+#[derive(Debug, Clone)]
+struct Fix {
+    dir: PathBuf,
+    command: String,
+    /// A terminal says it's still going. One whose shell doesn't say never is.
+    running: bool,
+}
+
+/// What was started from here and hasn't done its work, by project and item.
+static STARTED: LazyLock<Mutex<HashMap<String, HashMap<String, Fix>>>> =
     LazyLock::new(Default::default);
 
 /// What's missing for the services a start of `profile` runs; None when there's
 /// no telling, which must never hold a start back.
 #[tauri::command(async)]
-pub fn check_start(name: String, profile: String) -> Option<Vec<StartItem>> {
-    let found = look(name, profile)?;
+pub fn check_start(app: AppHandle, name: String, profile: String) -> Option<Vec<StartItem>> {
+    let found = look(&app, name, profile)?;
     Some(found.into_iter().map(|found| found.item).collect())
 }
 
 /// Sorts out one of them, as it stands now.
 #[tauri::command(async)]
-pub fn fix_start_item(name: String, profile: String, id: String) -> Result<StartFix, String> {
+pub fn fix_start_item(
+    app: AppHandle,
+    name: String,
+    profile: String,
+    id: String,
+) -> Result<StartFix, String> {
     let root = config::spawn_info(&name)?.root;
-    let found = look(name.clone(), profile)
+    let found = look(&app, name.clone(), profile)
         .ok_or("Couldn't look at the project just now. Try again.")?
         .into_iter()
         .find(|found| found.item.id == id)
@@ -94,7 +111,12 @@ pub fn fix_start_item(name: String, profile: String, id: String) -> Result<Start
         Remedy::Run { dir, command } => {
             let cwd = relative(&dir, Path::new(&root));
             let mut started = STARTED.lock().unwrap();
-            started.entry(name).or_default().insert(id, dir);
+            let fix = Fix {
+                dir,
+                command: command.clone(),
+                running: false,
+            };
+            started.entry(name).or_default().insert(id, fix);
             Ok(StartFix {
                 command: Some(command),
                 cwd: (!cwd.is_empty()).then_some(cwd),
@@ -112,15 +134,30 @@ pub fn fix_start_item(name: String, profile: String, id: String) -> Result<Start
     }
 }
 
-fn look(name: String, profile: String) -> Option<Vec<Found>> {
+fn look(app: &AppHandle, name: String, profile: String) -> Option<Vec<Found>> {
     let (tx, rx) = mpsc::channel();
+    let app = app.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(look_now(&name, &profile));
+        let _ = tx.send(look_now(&app, &name, &profile));
     });
     rx.recv_timeout(CAP).ok().flatten()
 }
 
-fn look_now(name: &str, profile: &str) -> Option<Vec<Found>> {
+/// The project's commands from here, each with whether it's still going.
+fn started_in(app: &AppHandle, name: &str) -> HashMap<String, Fix> {
+    let Some(mut started) = STARTED.lock().unwrap().get(name).cloned() else {
+        return HashMap::new();
+    };
+    if !started.is_empty() {
+        let lines = crate::pty::running_lines(&app.state::<crate::pty::PtyState>(), name);
+        for fix in started.values_mut() {
+            fix.running = lines.iter().any(|line| line.trim() == fix.command);
+        }
+    }
+    started
+}
+
+fn look_now(app: &AppHandle, name: &str, profile: &str) -> Option<Vec<Found>> {
     if config::is_global_project(name) {
         return None;
     }
@@ -132,12 +169,7 @@ fn look_now(name: &str, profile: &str) -> Option<Vec<Found>> {
     let all: Vec<String> = info.services.keys().cloned().collect();
     let asked = config::services_for_profile(&info.profiles, &all, profile);
     let names = config::expand_service_deps(&info.services, &asked).unwrap_or(asked);
-    let started = STARTED
-        .lock()
-        .unwrap()
-        .get(name)
-        .cloned()
-        .unwrap_or_default();
+    let started = started_in(app, name);
     let machine = find::Machine {
         has: &tools::here,
         brew: &tools::brew_here,

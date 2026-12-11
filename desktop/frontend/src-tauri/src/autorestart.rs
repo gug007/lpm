@@ -29,6 +29,8 @@ enum Next {
     At(Instant),
     /// Being started; the next run ends this.
     Starting,
+    /// Started: only the count is still of use, for if it crashes again.
+    Ran,
     /// This crash stays as it is.
     Left,
     GaveUp,
@@ -105,6 +107,13 @@ impl Book {
             let steady = !pane.ended && now_ms - pane.started >= STEADY_MS;
             !steady
         });
+        for pane in panes {
+            if let Some(entry) = self.entries.get_mut(&pane.id) {
+                if entry.next == Next::Starting && entry.started != pane.started {
+                    entry.next = Next::Ran;
+                }
+            }
+        }
         let crashes: Vec<&PaneInfo> = panes.iter().filter(|p| crashed(p)).collect();
         self.left
             .retain(|(id, started)| crashes.iter().any(|p| p.id == *id && p.started == *started));
@@ -168,7 +177,7 @@ impl Book {
                     Next::At(_) => e.tries + 1,
                     Next::Starting => e.tries,
                     Next::GaveUp => return Some((e.service.clone(), Restarting::GaveUp)),
-                    Next::Left => return None,
+                    Next::Ran | Next::Left => return None,
                 };
                 let state = Restarting::Waiting {
                     at: e.at_ms,

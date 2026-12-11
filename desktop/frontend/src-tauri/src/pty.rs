@@ -286,6 +286,21 @@ pub fn project_has_live_sessions(state: &PtyState, project_name: &str) -> bool {
         .any(|s| s.project() == project_name && !*s.closed.read().unwrap())
 }
 
+/// The lines the project's open terminals are running, for shells that say.
+pub fn running_lines(state: &PtyState, project_name: &str) -> Vec<String> {
+    state
+        .sessions
+        .lock()
+        .unwrap()
+        .values()
+        .filter(|s| s.project() == project_name && !*s.closed.read().unwrap())
+        .filter_map(|s| {
+            let marks = s.command_marks.lock().unwrap();
+            marks.running().map(str::to_string)
+        })
+        .collect()
+}
+
 /// The project a live terminal belongs to now; it moves with its tab.
 pub fn project_of(state: &PtyState, id: &str) -> Option<String> {
     state.sessions.lock().unwrap().get(id).map(|s| s.project())

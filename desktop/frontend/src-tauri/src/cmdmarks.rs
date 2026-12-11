@@ -23,6 +23,7 @@ pub enum Mark {
 #[derive(Default)]
 pub struct Scanner {
     partial: String,
+    running: Option<String>,
 }
 
 enum Found {
@@ -55,7 +56,23 @@ impl Scanner {
         }
     }
 
+    /// The line the shell is running, as far as it was typed while lpm listened.
+    pub fn running(&self) -> Option<&str> {
+        self.running.as_deref()
+    }
+
     pub fn feed(&mut self, text: &str) -> Vec<Mark> {
+        let marks = self.read(text);
+        if let Some(last) = marks.last() {
+            self.running = match last {
+                Mark::Start(line) => Some(line.clone()),
+                Mark::End(_) => None,
+            };
+        }
+        marks
+    }
+
+    fn read(&mut self, text: &str) -> Vec<Mark> {
         let owned;
         let mut s = if self.partial.is_empty() {
             text
@@ -148,6 +165,17 @@ mod tests {
             feed_all(&["$ pnpm test\r\n\x1b]7703;pnpm test\x07 ✓ 9 passed\r\n\x1b]7704;0\x07$ "]),
             vec![Mark::Start("pnpm test".into()), Mark::End(0)],
         );
+    }
+
+    #[test]
+    fn knows_what_runs_until_it_ends() {
+        let mut scanner = Scanner::default();
+        assert_eq!(scanner.running(), None);
+        scanner.feed("$ npm install\r\n\x1b]7703;npm install\x07");
+        scanner.feed("added 1 package");
+        assert_eq!(scanner.running(), Some("npm install"));
+        scanner.feed("\x1b]7704;0\x07$ ");
+        assert_eq!(scanner.running(), None);
     }
 
     #[test]

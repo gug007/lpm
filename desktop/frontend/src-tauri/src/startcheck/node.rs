@@ -190,10 +190,13 @@ fn installs_itself(install: &Path) -> bool {
     })
 }
 
-/// Packages in place for `dir`: a node_modules at or above it holding anything,
-/// or Yarn's Plug'n'Play file. While an install lpm started is going, only its
-/// own closing mark counts.
+/// Packages in place for `dir`: a node_modules at or above it holding some, or
+/// Yarn's Plug'n'Play file. After an install lpm started, only its own closing
+/// mark counts, and nothing does while it's still going.
 fn installed(dir: &Path, install: &Path, project: &Project) -> bool {
+    if project.installing(install) {
+        return false;
+    }
     let pnp = |d: &Path| [".pnp.cjs", ".pnp.js"].iter().any(|f| d.join(f).exists());
     if pnp(dir) || pnp(install) {
         return true;
@@ -203,7 +206,18 @@ fn installed(dir: &Path, install: &Path, project: &Project) -> bool {
     }
     std::iter::once(dir.to_path_buf())
         .chain(super::folders_above(dir))
-        .any(|up| super::packages::holds_anything(&up.join("node_modules")))
+        .any(|up| holds_packages(&up.join("node_modules")))
+}
+
+/// What tools keep in a node_modules of their own making, packages or not.
+const CACHES: &[&str] = &[".vite", ".vite-temp", ".cache", ".DS_Store"];
+
+fn holds_packages(modules: &Path) -> bool {
+    std::fs::read_dir(modules).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| !CACHES.iter().any(|cache| entry.file_name() == *cache))
+    })
 }
 
 fn finished(install: &Path, root: &Path) -> bool {
@@ -212,7 +226,9 @@ fn finished(install: &Path, root: &Path) -> bool {
         PackageManager::Npm => &[".package-lock.json"],
         PackageManager::Pnpm => &[".modules.yaml"],
         PackageManager::Yarn => &[".yarn-integrity", ".yarn-state.yml"],
-        PackageManager::Bun => return super::packages::settled(&modules),
+        PackageManager::Bun => {
+            return holds_packages(&modules) && super::packages::settled(&modules)
+        }
     };
     marks.iter().any(|mark| modules.join(mark).exists())
 }

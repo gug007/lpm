@@ -99,6 +99,38 @@ fn a_start_that_failed_leaves_it_crashed() {
 }
 
 #[test]
+fn a_service_brought_back_that_then_ends_is_not_coming_back() {
+    for code in [Some(0), Some(130), Some(143)] {
+        let mut clock = Clock::new();
+        let run = crash(clock.ms - 500);
+        clock.look(run.clone());
+        clock.ms += 2_000;
+        assert_eq!(clock.look(run).1, 1);
+        let again = clock.ms;
+        clock.ms += 5_000;
+        assert_eq!(clock.look(pane(again, code, true)), (false, 0));
+        assert_eq!(clock.state(), None, "{code:?}");
+    }
+}
+
+#[test]
+fn a_crash_soon_after_a_restart_is_the_next_try() {
+    let mut clock = Clock::new();
+    let run = crash(clock.ms - 500);
+    clock.look(run.clone());
+    clock.ms += 2_000;
+    clock.look(run);
+    let again = clock.ms;
+    clock.ms += 5_000;
+    clock.look(pane(again, None, false));
+    clock.look(crash(again));
+    assert!(matches!(
+        clock.state(),
+        Some(Restarting::Waiting { attempt: 2, .. })
+    ));
+}
+
+#[test]
 fn a_service_that_stays_up_starts_counting_again() {
     let mut clock = Clock::new();
     clock.look(crash(clock.ms - 500));

@@ -2,6 +2,7 @@
 //! keep them in the project. One that keeps them elsewhere (RubyGems, a Poetry
 //! cache, Cargo, Go) can't be told by looking at files, so nothing is said.
 use super::command::Step;
+use super::Fix;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -11,13 +12,19 @@ const SETTLED: Duration = Duration::from_secs(4);
 
 pub(super) struct Project<'a> {
     pub root: &'a Path,
-    /// Folders whose install was started from the bar.
-    pub fixing: &'a [PathBuf],
+    /// Installs started from the bar.
+    pub fixing: &'a [&'a Fix],
 }
 
 impl Project<'_> {
     pub fn fixing(&self, dir: &Path) -> bool {
-        self.fixing.iter().any(|d| d == dir)
+        self.fixing.iter().any(|fix| fix.dir == dir)
+    }
+
+    /// Managers leave their closing mark before they run the project's own
+    /// install scripts, so nothing counts until the command itself has ended.
+    pub fn installing(&self, dir: &Path) -> bool {
+        self.fixing.iter().any(|fix| fix.running && fix.dir == dir)
     }
 }
 
@@ -29,21 +36,21 @@ pub(super) struct Missing {
 
 pub(super) fn missing(step: &Step, project: &Project) -> Option<Missing> {
     super::node::missing(step, project)
-        .or_else(|| composer(step))
+        .or_else(|| composer(step, project))
         .or_else(|| python(step, project))
         .or_else(|| poetry(step, project))
         .or_else(|| bundler(step, project))
         .or_else(|| mix(step, project))
 }
 
-fn composer(step: &Step) -> Option<Missing> {
+fn composer(step: &Step, project: &Project) -> Option<Missing> {
     let runs = (step.program == "php" && step.arg(0) == "artisan")
         || (step.program == "composer" && matches!(step.arg(0), "run" | "run-script" | "dev"));
     let manifest = std::fs::read_to_string(step.dir.join("composer.json")).ok()?;
     if !runs || manifest.contains("vendor-dir") {
         return None;
     }
-    if step.dir.join("vendor/autoload.php").exists() {
+    if step.dir.join("vendor/autoload.php").exists() && !project.installing(&step.dir) {
         return None;
     }
     Some(Missing {
@@ -69,7 +76,7 @@ fn python(step: &Step, project: &Project) -> Option<Missing> {
     if there.exists() && !project.fixing(&step.dir) {
         return None;
     }
-    if there.exists() && settled(&packages_of(&there)) {
+    if there.exists() && !project.installing(&step.dir) && settled(&packages_of(&there)) {
         return None;
     }
     let has = |file: &str| step.dir.join(file).exists();
@@ -154,7 +161,7 @@ fn kept_here(
 ) -> Option<Missing> {
     let folder = step.dir.join(folder);
     let there = if project.fixing(&step.dir) {
-        settled(&folder)
+        !project.installing(&step.dir) && settled(&folder)
     } else {
         folder.exists()
     };
@@ -165,7 +172,7 @@ fn kept_here(
 }
 
 /// An empty folder is what a container's volume leaves behind, not packages.
-pub(super) fn holds_anything(dir: &Path) -> bool {
+fn holds_anything(dir: &Path) -> bool {
     std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
 }
 

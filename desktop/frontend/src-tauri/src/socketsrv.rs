@@ -277,7 +277,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "agent_child" => cmd_agent_child(args, app),
         "list_status" => cmd_list_status(args, store),
         "start_project" => cmd_start_project(args, app),
-        "check_start" => crate::startcheck::socket::cmd_check_start(args),
+        "check_start" => crate::startcheck::socket::cmd_check_start(args, app),
         "stop_project" => cmd_stop_project(args, app),
         "start_service" => cmd_set_service(args, app, true),
         "stop_service" => cmd_set_service(args, app, false),
