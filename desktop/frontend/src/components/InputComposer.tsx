@@ -90,6 +90,11 @@ import { TERMINAL_FONT_FAMILY } from "./terminal-utils";
 export { EMPTY_COMPOSER };
 export type { ComposerImage, ComposerValue };
 
+// The field's size outside a terminal, which the launchpad's agent input
+// (TerminalComposer's launch) keeps so the box doesn't jump between the two.
+export const FIELD_SIZE_CLASS = "min-h-[60px] px-3 py-2.5 leading-snug";
+export const PLACEHOLDER_SPOT_CLASS = "left-3 top-2.5 leading-snug";
+
 // Recalls past prompts for a project; when set the composer shows a history
 // button that loads an entry back into the field.
 export interface ComposerHistory {
@@ -865,7 +870,7 @@ export function InputComposer({
             className={`block max-h-[200px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent outline-none [overflow-wrap:anywhere] ${
               terminalInput
                 ? "min-h-[24px] px-3.5 py-1.5 text-[var(--composer-fg)]"
-                : "min-h-[60px] px-3 py-2.5 leading-snug text-[var(--text-primary)]"
+                : `${FIELD_SIZE_CLASS} text-[var(--text-primary)]`
             }`}
           />
 
@@ -875,7 +880,7 @@ export function InputComposer({
               className={`pointer-events-none absolute whitespace-pre-line ${
                 terminalInput
                   ? "left-3.5 top-1.5 text-[var(--composer-fg-muted)]"
-                  : "left-3 top-2.5 leading-snug text-[var(--text-muted)]"
+                  : `${PLACEHOLDER_SPOT_CLASS} text-[var(--text-muted)]`
               }`}
             >
               {placeholder}

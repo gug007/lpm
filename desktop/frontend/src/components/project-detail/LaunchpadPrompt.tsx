@@ -1,5 +1,7 @@
+import { useRef, useState } from "react";
 import type { Launchpad, LaunchpadProject } from "../../hooks/useLaunchpad";
 import { InputComposer } from "../InputComposer";
+import { LaunchpadComposer } from "./LaunchpadComposer";
 import { LaunchpadDestinationTabs } from "./LaunchpadDestinationTabs";
 import { LaunchpadModelMenu } from "./LaunchpadModelMenu";
 import { LaunchpadFoldersMenu } from "./LaunchpadFoldersMenu";
@@ -7,58 +9,90 @@ import { LaunchpadShellMenu } from "./LaunchpadShellMenu";
 import { takesFolders } from "../../agentFolders";
 
 // The launchpad's prompt: where it goes picked at the top of the box, then a
-// task for that agent or a command for a terminal, with the composer's tools
-// under it. ↵ starts it in a new tab; left empty, the pick just opens.
+// command for a terminal or, for an agent, the terminal input itself
+// (LaunchpadComposer). ↵ starts it in a new tab; left empty, the pick just opens.
 export function LaunchpadPrompt({
   project,
   launchpad,
   focusRequest,
-  fontSize,
+  fontSize = 13,
   onSelect,
-  onStart,
+  onStarted,
 }: {
   project: LaunchpadProject;
   launchpad: Launchpad;
   // Bumped when ⌘T asked for the launcher, so the prompt takes the keyboard.
   focusRequest: number;
+  // The field's text size, in px.
   fontSize?: number;
   onSelect: (id: string) => void;
-  onStart: () => void;
+  onStarted?: () => void;
 }) {
   const { tabs, option, command, pick } = launchpad;
-  const startLabel = option && command === null ? `Start ${option.label}` : command ? "Run" : "Open Terminal";
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Picking between the terminal and an agent swaps the field, so one that had
+  // the keyboard hands it to the next.
+  const [handoff, setHandoff] = useState(0);
+  const select = (id: string) => {
+    if ((id === "terminal") !== (option === null) && boxRef.current?.contains(document.activeElement)) {
+      setHandoff((n) => n + 1);
+    }
+    onSelect(id);
+  };
+  const started = (ok: boolean) => {
+    if (ok) onStarted?.();
+    return ok;
+  };
+  const startTerminal = () => void started(launchpad.start());
+  const header = <LaunchpadDestinationTabs tabs={tabs} value={option?.id ?? "terminal"} onChange={select} />;
 
   return (
-    <InputComposer
-      key={launchpad.seeded?.key}
-      defaultValue={launchpad.seeded?.value}
-      tone="terminal"
-      fontSize={fontSize}
-      onChange={launchpad.setValue}
-      onSubmit={onStart}
-      focusRequest={focusRequest}
-      placeholder={option ? `Task for ${option.label} (optional)` : "Command to run (optional)"}
-      header={<LaunchpadDestinationTabs tabs={tabs} value={option?.id ?? "terminal"} onChange={onSelect} />}
-      history={{ terminalId: project.name, projectName: project.name, terminalLabel: project.label }}
-      aiCwd={project.root}
-      memory={option ? { project: project.name, agent: option.agent } : undefined}
-      footer={
-        <>
-          <span className="min-w-0 flex-1" />
-          {option && command === null && takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
-          {pick && command === null && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
-          {!option && <LaunchpadShellMenu projectName={project.name} picked={launchpad.shell} onPick={launchpad.setShell} />}
-          <button
-            type="button"
-            onClick={onStart}
-            disabled={launchpad.value.pending}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 text-[12px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:opacity-50"
-          >
-            {startLabel}
-            <kbd className="font-sans text-[11px] opacity-70">↵</kbd>
-          </button>
-        </>
-      }
-    />
+    <div ref={boxRef}>
+      {option ? (
+        <LaunchpadComposer
+          project={project}
+          option={option}
+          header={header}
+          controls={
+            <>
+              {takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
+              {pick && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
+            </>
+          }
+          focusRequest={focusRequest + handoff}
+          fontSize={fontSize}
+          onStart={(text, images) => started(launchpad.startAgent(text, images))}
+        />
+      ) : (
+        <InputComposer
+          key={launchpad.seedKey}
+          defaultValue={launchpad.value}
+          tone="terminal"
+          fontSize={fontSize}
+          onChange={launchpad.setValue}
+          onSubmit={startTerminal}
+          focusRequest={focusRequest + handoff}
+          placeholder="Command to run (optional)"
+          header={header}
+          history={{ terminalId: project.name, projectName: project.name, terminalLabel: project.label }}
+          aiCwd={project.root}
+          footer={
+            <>
+              <span className="min-w-0 flex-1" />
+              <LaunchpadShellMenu projectName={project.name} picked={launchpad.shell} onPick={launchpad.setShell} />
+              <button
+                type="button"
+                onClick={startTerminal}
+                disabled={launchpad.value.pending}
+                className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 text-[12px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:opacity-50"
+              >
+                {command ? "Run" : "Open Terminal"}
+                <kbd className="font-sans text-[11px] opacity-70">↵</kbd>
+              </button>
+            </>
+          }
+        />
+      )}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionPage } from "../../agentSessions";
 import { useSettingsStore } from "../../store/settings";
@@ -44,24 +45,26 @@ function render(history: PersistedHistoryEntry[] = [], handlers: Handlers = {}) 
   const root = createRoot(container);
   act(() =>
     root.render(
-      <EmptyTerminalState
-        projectName="wt-one"
-        projectLabel="wt-one"
-        projectRoot="/tmp/wt-one"
-        fontSize={13}
-        actions={handlers.actions ?? []}
-        sessionHistory={history}
-        hiddenSessions={new Set()}
-        onNewTerminal={handlers.onNewTerminal ?? (() => {})}
-        onRunCommand={() => {}}
-        onOpenAgent={handlers.onOpenAgent ?? (() => {})}
-        onRunAction={handlers.onRunAction ?? (() => {})}
-        onResumeRow={() => {}}
-        onResumeSession={() => {}}
-        onOpenLayout={() => {}}
-        newTabAsked={false}
-        onNewTabHandled={() => {}}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <EmptyTerminalState
+          projectName="wt-one"
+          projectLabel="wt-one"
+          projectRoot="/tmp/wt-one"
+          fontSize={13}
+          actions={handlers.actions ?? []}
+          sessionHistory={history}
+          hiddenSessions={new Set()}
+          onNewTerminal={handlers.onNewTerminal ?? (() => {})}
+          onRunCommand={() => {}}
+          onOpenAgent={handlers.onOpenAgent ?? (() => {})}
+          onRunAction={handlers.onRunAction ?? (() => {})}
+          onResumeRow={() => {}}
+          onResumeSession={() => {}}
+          onOpenLayout={() => {}}
+          newTabAsked={false}
+          onNewTabHandled={() => {}}
+        />
+      </QueryClientProvider>,
     ),
   );
   return { container, root };

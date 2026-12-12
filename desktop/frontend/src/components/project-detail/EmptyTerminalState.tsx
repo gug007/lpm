@@ -86,7 +86,6 @@ export function EmptyTerminalState({
               focusRequest={focusRequest}
               fontSize={composerFontSize(fontSize)}
               onSelect={launchpad.select}
-              onStart={launchpad.start}
             />
           </div>
           <div ref={contentRef} className="mx-auto flex w-full max-w-3xl flex-col gap-5 self-start pb-10 pt-5">

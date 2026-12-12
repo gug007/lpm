@@ -215,6 +215,8 @@ import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { useDictatedDrafts } from "./useDictatedDrafts";
+import type { ComposerLaunch } from "../composerLaunch";
+import { FIELD_SIZE_CLASS, PLACEHOLDER_SPOT_CLASS } from "./InputComposer";
 
 interface TerminalComposerProps {
   // Terminal whose draft this composer owns; its draft is persisted per id.
@@ -256,7 +258,8 @@ interface TerminalComposerProps {
   // "run in duplicates" run that same action on each copy instead of replaying
   // the resolved launch command (which may carry a one-off session id).
   actionName?: string;
-  // Terminal font size; the composer text scales to match it.
+  // Terminal font size; the composer text scales to match it. A launchpad's
+  // input (launch) takes it as the text size itself.
   fontSize: number;
   // Whether the terminal's agent session can be forked, and how: into a new
   // tab here, or into a fresh copy of the project. Both live in the button
@@ -282,10 +285,11 @@ interface TerminalComposerProps {
   // Hand the current prompt off to the "run in duplicates" flow. The host opens
   // the seeded Duplicate dialog for the seed's copies and, on confirm, calls
   // `runHere` to run the same prompt in this terminal as copy #1 — so the
-  // current project and every copy run it in parallel.
-  onRunInDuplicates: (seed: DuplicatePromptSeed, runHere: () => Promise<void>) => void;
+  // current project and every copy run it in parallel. Left out, the send menu
+  // doesn't offer it.
+  onRunInDuplicates?: (seed: DuplicatePromptSeed, runHere: () => Promise<void>) => void;
   // Show a saved session in the Memory tab instead of inserting its invocation.
-  onOpenMemorySession: (sessionId: string) => void;
+  onOpenMemorySession?: (sessionId: string) => void;
   // The memory session this terminal was last handed, if any — what lights the
   // memory button up. Absent `session` means the agent hasn't named it yet.
   memory?: TerminalMemoryRef;
@@ -297,6 +301,10 @@ interface TerminalComposerProps {
   // project here (memory, composer actions, send later, another tab,
   // duplicates) are off.
   guest?: boolean;
+  // No terminal yet: the input of an agent Send starts (composerLaunch.ts).
+  // What needs the running agent (switching its model, stopping it, sending
+  // when it's done or later) is off.
+  launch?: ComposerLaunch;
 }
 
 // A message that is nothing but a "/fragment" being typed.
@@ -309,6 +317,35 @@ const SHARED_TEXT_ONLY = "Only text can be sent to a shared tab.";
 // service can't bury the prompt (or the agent's context).
 const MENTION_LOG_LINES = 200;
 const NO_PROMPT: SendPrompt = { text: "", imageCount: 0 };
+
+interface ComposerLook {
+  strip: string;
+  ring: string;
+  box: string;
+  field: string;
+  placeholder: string;
+  font?: string;
+  lineHeight?: number;
+}
+// A pane's input sits in a strip under its terminal, in the terminal's font. A
+// launchpad's (launch) keeps the launchpad's own size and the app's font, so its
+// box doesn't change when an agent is picked; the ring's pixel is taken back.
+const PANE_LOOK: ComposerLook = {
+  strip: "border-t border-[var(--composer-border)] bg-[var(--terminal-bg)] px-3 pb-1 pt-2",
+  ring: "",
+  box: "",
+  field: "min-h-[24px] px-3.5 py-1.5",
+  placeholder: "left-3.5 right-3.5 top-1.5",
+  font: TERMINAL_FONT_FAMILY,
+  lineHeight: 1.5,
+};
+const LAUNCH_LOOK: ComposerLook = {
+  strip: "",
+  ring: "-m-px",
+  box: "pb-1",
+  field: FIELD_SIZE_CLASS,
+  placeholder: `right-3 ${PLACEHOLDER_SPOT_CLASS}`,
+};
 const NO_VARIANTS: string[] = [];
 
 
@@ -344,7 +381,7 @@ function sameTabView(a: ComposerTabView[], b: ComposerTabView[]): boolean {
   return a.every((t, i) => t.id === b[i].id && t.label === b[i].label);
 }
 
-export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, inChat = false, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false }: TerminalComposerProps) {
+export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, inChat = false, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false, launch }: TerminalComposerProps) {
   // A remote (peer) terminal runs on another machine, so an attachment is
   // uploaded to the host at attach time and the chip holds the host-valid path
   // that comes back — images via UploadClipboardImageForTerminal, any other file
@@ -353,8 +390,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // the lightbox — since the host is the only machine they exist on.
   const peerSlug = peerSlugOf(terminalId);
   const isRemotePeer = peerSlug !== null;
+  const launching = launch !== undefined;
   // The input reads better slightly larger than the terminal text it feeds.
-  const inputFontSize = composerFontSize(fontSize);
+  const inputFontSize = launching ? fontSize : composerFontSize(fontSize);
+  const look = launching ? LAUNCH_LOOK : PANE_LOOK;
   // `blank` drives the placeholder (no content at all); `disabled` drives the
   // send button (nothing but whitespace).
   const [blank, setBlank] = useState(true);
@@ -455,6 +494,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     project: lpmProject,
   });
   const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));
+  // An answer to the agent's question goes into the question now: it isn't kept
+  // for later, sent elsewhere or run in copies.
+  const prompting = !guest && !askAnswer.target;
+  // Kept for later or for when the agent is done, which takes a running one.
+  const canQueue = prompting && !launching;
   // The agent whose own chat shows over this tab's: a message for one at work
   // goes through Claude, the only one that can pass it on.
   const openAgent = useOpenAgent(inChat ? terminalId : "");
@@ -470,7 +514,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const videoSubjects = useVideoSubjects(videoIdle, cwd, projectName);
   // Only Claude Code and Codex can be re-pointed at another model mid-session,
   // so only their terminals get the model switcher in the button row.
-  const switchCli = switchableCLI(slashCli);
+  const switchCli = launching ? null : switchableCLI(slashCli);
   const modelPick = useAgentModelPicks((s) => s.byTerminal[terminalId]) ?? EMPTY_PICK;
   const modelName = useAgentModelName(terminalId, modelPick.model);
   const modelSwitch = useAgentModelSwitch({
@@ -566,7 +610,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // The ring a walk steps through, taken as it leaves the live draft so prompts
   // sent elsewhere in the project meanwhile don't shift it under the cursor.
   const walk = useRef<ComposerHistoryEntry[] | null>(null);
-  const projectRecall = useProjectRecall(projectName, historyKey, !guest);
+  const projectRecall = useProjectRecall(projectName, historyKey, !guest && (focused || !launching));
   // [Image #N] index -> local file path, swapped back in when the draft is sent.
   const imagePaths = useRef<Map<number, string>>(new Map());
   const imgCounter = useRef(0);
@@ -601,14 +645,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   }, [terminalId]);
   const pushRemoteDraft = useCallback(
     (text: string) => {
-      if (isRemotePeer) return;
+      if (isRemotePeer || launching) return;
       if (!remoteEcho.sends(text)) return;
       lastLocalEditAt.current = Date.now();
       pendingRemoteDraft.current = text;
       if (remoteDraftTimer.current !== null) clearTimeout(remoteDraftTimer.current);
       remoteDraftTimer.current = window.setTimeout(flushRemoteDraft, 250);
     },
-    [isRemotePeer, flushRemoteDraft, remoteEcho],
+    [isRemotePeer, launching, flushRemoteDraft, remoteEcho],
   );
 
   // Give each attachment chip its resting look (lazily). An image chip loads its
@@ -1358,6 +1402,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     finishSend(sentId, editor);
   };
 
+  // Hand a prompt to the terminal, or to the agent a launchpad's input starts.
+  // `sentId`: the prompt tab it was typed in, which notes a dictated one.
+  const submitHere = async (text: string, images: Record<string, string>, sentId?: string): Promise<boolean> => {
+    if (launch) return launch.start(text, images);
+    const payload = await buildPayloadForHere(text, images);
+    if (!onSubmit(payload)) return false;
+    if (sentId !== undefined && takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
+    agentStop.sent({ text, images });
+    return true;
+  };
+
   // Deliver a prompt (its text + token→local-path image map) to the target
   // terminal and retire the active draft — resolve image pastes, submit, bump
   // the recall ring, record durable history, then clear the field. Shared by the
@@ -1378,11 +1433,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (sending.current.has(sentId)) return false;
     sending.current.add(sentId);
     try {
-      const payload = await buildPayloadForHere(text, images);
-      if (!onSubmit(payload)) return false;
-      if (takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
+      if (!(await submitHere(text, images, sentId))) return false;
       noteSlashSent(text);
-      agentStop.sent({ text, images });
       settleSent(sentId, editor, text, images);
       return true;
     } finally {
@@ -1426,6 +1478,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (!value.trim()) {
       const recap = videoIdle && videoSubjects.find((s) => s.id === DEFAULT_VIDEO_SUBJECT);
       if (recap) await sendVideoSubject(recap);
+      else launch?.start("", {});
       return;
     }
     // Snapshot the token→local-path map now (before it's cleared) — a plain-object
@@ -1474,12 +1527,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // live send; a delivered message is recorded so it bumps to the top of history,
   // then focus moves to the terminal to watch the result.
   const sendFromHistory = async (text: string, images: Record<string, string>) => {
-    if (!text.trim()) return;
-    if (heldBySwitch(terminalId)) return;
-    const payload = await buildPayloadForHere(text, images);
-    if (!onSubmit(payload)) return;
+    if (!text.trim() || heldBySwitch(terminalId)) return;
+    if (!(await submitHere(text, images))) return;
     noteSlashSent(text);
-    agentStop.sent({ text, images });
     recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
     onFocusTerminal();
   };
@@ -1621,7 +1671,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       for (const img of images) map[img.token] = img.path;
       await deliverPrompt(text, map);
     };
-    onRunInDuplicates(
+    onRunInDuplicates?.(
       {
         prompt: { text, images, pending: false },
         count: count - 1,
@@ -2476,7 +2526,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (e.key === "Enter" && e.altKey && !e.metaKey && !e.ctrlKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      if (guest || askAnswer.target) return;
+      if (!canQueue) return;
       if (e.shiftKey) void sendLater.sendWhenDone();
       else sendLater.openForPrompt();
       return;
@@ -2493,6 +2543,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       return;
     }
     if (e.key === "Escape") {
+      // Before the agent starts, Escape is the host's: the + popup closes on it.
+      if (launching) return;
       // Escape returns focus to the terminal but keeps the input open — it must
       // not dismiss the composer. Over the chat there's no terminal to move to,
       // so it stops a working agent, as Esc in the agent's own terminal does.
@@ -2634,17 +2686,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // The placeholder is absolutely positioned over the editor's first line, so
   // both must share identical font metrics or the placeholder drifts.
-  const textStyle = { fontSize: inputFontSize, lineHeight: 1.5, fontFamily: TERMINAL_FONT_FAMILY };
+  const textStyle = { fontSize: inputFontSize, lineHeight: look.lineHeight, fontFamily: look.font };
 
   const busy = rewrite !== null;
   const shell = !busy && !answer.kind && !askAnswer.target && !shellAtPrompt && runsAsShell(agentName, lead);
-  // An answer to the agent's question goes into the question now: it isn't kept
-  // for later, sent elsewhere or run in copies.
-  const prompting = !guest && !askAnswer.target;
   const showActions = ai.anyAvailable && !guest;
 
   return (
-    <div data-toast-floor className="composer-terminal-surface border-t border-[var(--composer-border)] bg-[var(--terminal-bg)] px-3 pb-1 pt-2">
+    <div
+      data-toast-floor={launching ? undefined : ""}
+      className={`composer-terminal-surface ${look.strip}`}
+    >
       {tabView.length > 1 && (
         <ComposerTabStrip
           tabs={tabView}
@@ -2673,7 +2725,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         />
       )}
       <div
-        className={`rounded-xl p-px ${
+        className={`rounded-xl p-px ${look.ring} ${
           busy
             ? "[background:conic-gradient(from_var(--gradient-angle),#6366f1,#a855f7,#ec4899,#06b6d4,#6366f1)] animate-[gradient-spin_3s_linear_infinite]"
             : ""
@@ -2694,7 +2746,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           if (!next || !e.currentTarget.contains(next)) setDragOver(false);
         }}
         onDrop={handleDrop}
-        className={`relative rounded-xl bg-[var(--composer-surface)] transition-colors ${
+        className={`relative rounded-xl bg-[var(--composer-surface)] transition-colors ${look.box} ${
           busy
             ? "border border-transparent"
             : askAnswer.target
@@ -2707,7 +2759,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         }`}
       >
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
-        <ComposerReadAloudBar docked={shown && focused} />
+        {launch?.header}
+        <ComposerReadAloudBar docked={shown && focused && !launching} />
         <div className="relative">
         <div
           ref={editorRef}
@@ -2755,26 +2808,28 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onMouseLeave={dismissPreview}
           onScroll={dismissPreview}
           style={textStyle}
-          className={`block max-h-[200px] min-h-[24px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-3.5 py-1.5 text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere] ${shell ? "pr-36" : ""}`}
+          className={`block max-h-[200px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere] ${look.field} ${shell ? "pr-36" : ""}`}
         />
         {shell && <ComposerShellSign />}
         {blank && (
           <div
             style={textStyle}
-            className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
+            className={`pointer-events-none absolute truncate text-[var(--composer-fg-muted)] ${look.placeholder}`}
           >
             {askAnswer.target
               ? askAnswerPlaceholder(agent, askAnswer.target.option)
               : forwardTo !== undefined
                 ? `Message ${forwardTo}…`
-                : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
+                : launch && !answer.kind
+                  ? launch.placeholder
+                  : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}
         </div>
         {hint && (
           <div
             aria-hidden
-            style={{ fontSize: inputFontSize, fontFamily: TERMINAL_FONT_FAMILY, left: hint.left, top: hint.top, height: hint.height, lineHeight: `${hint.height}px` }}
+            style={{ fontSize: inputFontSize, fontFamily: look.font, left: hint.left, top: hint.top, height: hint.height, lineHeight: `${hint.height}px` }}
             className="pointer-events-none absolute whitespace-pre text-[var(--composer-fg-muted)]"
           >
             {hint.text}
@@ -2813,7 +2868,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                   attached: memory,
                   onOpen: reloadMemorySessions,
                   onPick: insertMemorySession,
-                  onView: (item) => onOpenMemorySession(item.insert),
+                  onView: onOpenMemorySession && ((item) => onOpenMemorySession(item.insert)),
                   onRename: (item, name) => void renameMemorySession(item, name),
                   onDelete: (item) => void deleteMemorySession(item),
                   onDetach: onDetachMemory,
@@ -2833,22 +2888,25 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                 }
               : null
           }
+          aside={launch?.controls}
           fork={{ canFork, onFork, canForkCopy, onForkCopy }}
           saveCommand={slashCli && lpmProject !== null ? { disabled, onSave: saveAsCommand } : null}
           answer={{ kind: answer.kind, tools: answer.tools, turnOff: answer.turnOff, agent: slashCli }}
           send={{
-            disabled,
+            // An agent not started yet starts with nothing typed too.
+            disabled: disabled && !launching,
             busy,
+            label: launch?.label,
             onSend: () => void send(),
             onSaveDraft: () => void saveCurrentDraft(),
             // A video or an image is asked of this tab's agent, not kept for later.
             saveTodo: !prompting || answer.kind
               ? undefined
               : { run: () => void saveAsTodo(), hint: `For later, in ${todoProjectLabel}'s to-dos` },
-            sendWhenDone: prompting
+            sendWhenDone: canQueue
               ? { run: () => void sendLater.sendWhenDone(), hint: sendLater.whenDoneHint }
               : undefined,
-            onSendLater: prompting ? sendLater.openForPrompt : undefined,
+            onSendLater: canQueue ? sendLater.openForPrompt : undefined,
             // A video or an image is asked of this tab's agent and
             // made once: it isn't handed to another tab or run in copies.
             onSendElsewhere: !prompting || answer.kind
@@ -2860,7 +2918,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                     imageCount: editor ? presentImageTokens(editor).size : 0,
                   });
                 },
-            onRunInDuplicates: !prompting || answer.kind ? undefined : runInDuplicates,
+            onRunInDuplicates: !prompting || answer.kind || !onRunInDuplicates ? undefined : runInDuplicates,
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}

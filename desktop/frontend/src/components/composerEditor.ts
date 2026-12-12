@@ -213,6 +213,11 @@ export interface ValueSegment {
   text: string;
   image: number | null;
 }
+// Whether any "[Image #N]" in `value` has a file behind it in `images`.
+export function attachesImages(value: string, images: Record<string, string>): boolean {
+  return splitByImageTokens(value).some((s) => s.image !== null && images[s.image] !== undefined);
+}
+
 export function splitByImageTokens(value: string): ValueSegment[] {
   const segments: ValueSegment[] = [];
   let last = 0;

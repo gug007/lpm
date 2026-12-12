@@ -92,10 +92,6 @@ export function NewTabPopup({
     if (!popupRef.current?.contains(document.activeElement)) setFocusTick((n) => n + 1);
   };
 
-  const start = () => {
-    if (launchpad.start()) onClose();
-  };
-
   const resume =
     onResumeSession &&
     (() => {
@@ -135,7 +131,7 @@ export function NewTabPopup({
         launchpad={launchpad}
         focusRequest={focusRequest + focusTick}
         onSelect={select}
-        onStart={start}
+        onStarted={onClose}
       />
       <NewTabFooter onResumeSession={resume} />
     </div>,

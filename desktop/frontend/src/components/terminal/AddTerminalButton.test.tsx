@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { launchpadHistoryKey, launchpadInputId } from "../../composerLaunch";
+import { forgetComposerDraft } from "../../store/composerDrafts";
 import { useSettingsStore } from "../../store/settings";
 import type { ActionInfo } from "../../types";
 
@@ -29,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  forgetComposerDraft(launchpadInputId("wt-one"), launchpadHistoryKey("wt-one"));
 });
 
 function render(props: Partial<Parameters<typeof AddTerminalButton>[0]> = {}) {
@@ -42,7 +46,11 @@ function render(props: Partial<Parameters<typeof AddTerminalButton>[0]> = {}) {
   };
   const project = { name: "wt-one", label: "wt-one", root: "/tmp/wt-one", actions: [] };
   act(() =>
-    root.render(<AddTerminalButton project={project} openRequested={false} {...handlers} {...props} />),
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AddTerminalButton project={project} openRequested={false} {...handlers} {...props} />
+      </QueryClientProvider>,
+    ),
   );
   return handlers;
 }
@@ -126,6 +134,31 @@ describe("AddTerminalButton", () => {
 
     rightClick(plus());
     expect(button("Start Codex")).toBeTruthy();
+  });
+
+  it("gives an agent the terminal's own input, where a $ line still runs in a terminal", () => {
+    const h = render();
+    rightClick(plus());
+    act(() => tab("Claude").click());
+    expect(prompt().hasAttribute("data-terminal-composer")).toBe(true);
+    expect(button("Start Claude")).toBeTruthy();
+    typeInto(prompt(), "$ npm test");
+    press(prompt(), "Enter");
+    expect(h.onRunCommand).toHaveBeenCalledWith("npm test", undefined);
+    expect(h.onOpenAgent).not.toHaveBeenCalled();
+    expect(popup()).toBeNull();
+  });
+
+  it("keeps an agent's prompt through a switch to Terminal and back", () => {
+    render();
+    rightClick(plus());
+    act(() => tab("Claude").click());
+    typeInto(prompt(), "fix the flaky test");
+    act(() => tab("Terminal").click());
+    expect(prompt().hasAttribute("data-terminal-composer")).toBe(false);
+    expect(prompt().textContent).toBe("");
+    act(() => tab("Claude").click());
+    expect(prompt().textContent).toBe("fix the flaky test");
   });
 
   it("stays open while a model is picked from its menu, and closes on a press outside", () => {

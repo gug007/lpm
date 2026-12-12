@@ -1,7 +1,7 @@
 import { UploadAndQuoteForTerminal } from "../bridge/commands";
 import { isImagePath, quoteImagePathForPaste } from "./composerValue";
 import { shellQuote } from "./terminal-io";
-import { splitByImageTokens } from "./components/composerEditor";
+import { attachesImages, splitByImageTokens } from "./components/composerEditor";
 import { peerSlugOf } from "./peer/markers";
 
 // Resolve a message (its serialized text + token→path image map) into what the
@@ -20,12 +20,10 @@ export async function buildTerminalPayload(
   text: string,
   images: Record<string, string>,
 ): Promise<string | string[]> {
-  const segments = splitByImageTokens(text);
-  const hasImages = segments.some((s) => s.image !== null && images[s.image] !== undefined);
-  if (!hasImages) return text;
+  if (!attachesImages(text, images)) return text;
   const isRemotePeer = peerSlugOf(terminalId) !== null;
   const parts = await Promise.all(
-    segments.map(async (s) => {
+    splitByImageTokens(text).map(async (s) => {
       const path = s.image === null ? undefined : images[s.image];
       if (path === undefined) return s.text;
       // For a peer terminal the path is already host-valid — the host wrote the

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { AnswerKind } from "../answerKind";
 import type { ComposerAnswerTools } from "../hooks/useComposerAnswer";
 import { useComposerToolbar } from "../hooks/useComposerToolbar";
@@ -50,6 +50,9 @@ interface ComposerToolbarProps {
   actions: ComposerActionsButtonProps | null;
   memory: ComposerMemoryButtonProps | null;
   model: ComposerModelButtonProps | null;
+  // The host's own controls in the model's seat, such as what an agent not
+  // started yet opens with.
+  aside?: ReactNode;
   fork: ComposerForkProps;
   // Saving the prompt as an lpm command; null where the terminal runs no agent.
   saveCommand: { disabled: boolean; onSave: () => void } | null;
@@ -77,6 +80,7 @@ export function ComposerToolbar({
   actions,
   memory,
   model,
+  aside,
   fork,
   saveCommand,
   answer,
@@ -264,6 +268,7 @@ export function ComposerToolbar({
             <ComposerContextRing tab={history.terminalId} />
           </span>
         )}
+        {!dictating && aside}
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} />}
         {stop && sendIdle && !recording ? (

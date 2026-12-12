@@ -41,6 +41,8 @@ export interface SendSplitButtonProps {
   // Video is on and the field is empty: Send asks for a recap instead of
   // waiting for a prompt, and its menu lists what else a video can be about.
   subjects?: { items: VideoSubject[]; onPick: (s: VideoSubject) => void };
+  // Said on the button instead of the send arrow: "Start Claude".
+  label?: string;
 }
 
 const MENU_WIDTH = 300;
@@ -56,7 +58,7 @@ const MAX_DUPES = 10;
 // or run it across several parallel duplicates instead. The
 // menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -92,7 +94,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
   }, [inert, open]);
 
   const divider = inert ? "bg-[var(--composer-border)]" : "bg-[var(--bg-primary)]/20";
-  const sendLabel = subjects ? VIDEO_SUBJECT_SEND_LABEL : answer ? answerSendLabel(answer) : "Send";
+  const sendLabel = subjects ? VIDEO_SUBJECT_SEND_LABEL : answer ? answerSendLabel(answer) : (label ?? "Send");
 
   return (
     <div
@@ -109,7 +111,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
           }}
           disabled={inert}
           aria-label={sendLabel}
-          className={answer ? sendAnswerFaceClass(inert) : sendFaceClass(inert, "rounded-l-lg")}
+          className={answer || label ? sendAnswerFaceClass(inert) : sendFaceClass(inert, "rounded-l-lg")}
         >
           {answer ? (
             <>
@@ -117,7 +119,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
               {sendLabel}
             </>
           ) : (
-            <SendIcon />
+            label ?? <SendIcon />
           )}
         </button>
       </Tooltip>
