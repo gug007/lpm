@@ -44,7 +44,7 @@ import { ChevronRightIcon } from "./icons";
 import { SidebarDeckRun } from "./SidebarDeckRun";
 import { SidebarDeckPullRow } from "./SidebarDeckPullRow";
 import { SidebarDuplicateSkeletonRow } from "./SidebarDuplicateSkeletonRow";
-import { ROW_BASE_CLASS, ROW_INDENT_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { COPY_NAME_CLASS, ROW_BASE_CLASS, ROW_INDENT_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 import { peerSectionRows, visiblePeerRowNames, type PeerRowItem } from "./peerSectionRows";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
@@ -1116,7 +1116,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     const isContextTarget = contextMenu?.name === project.name;
     const isBusy = duplicatingNames.includes(project.name) || removingNames.has(project.name);
     const parent = project.parentName ? allByName.get(project.parentName) : undefined;
-    const name = peerRow?.label ?? <ProjectNameDisplay project={project} parent={parent} />;
     const displayName = peerRow?.label ?? projectDisplayName(project, parent);
     const isChecked = selectedForDelete.has(project.name);
     const follow = follows.get(project.name);
@@ -1197,11 +1196,15 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       },
     };
 
+    const active = (isSelected && !agentHoldsSelected) || deckHoldsSelected;
+    const sideBySide = sideBySideColumns.includes(project.name);
+    const copyAtRest = Boolean(project.parentName) && (selecting ? !isChecked : !active && !sideBySide);
+
     const identity = (
       <>
         {work && <WorkStatusMark status={work} />}
         <span
-          className="truncate"
+          className={copyAtRest ? `truncate ${COPY_NAME_CLASS}` : "truncate"}
           style={muted ? MUTED_STYLE : undefined}
           title={
             project.configError ||
@@ -1270,7 +1273,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               e.preventDefault();
               setContextMenu({ name: project.name, x: e.clientX, y: e.clientY });
             }}
-            className={buttonClass}
+            className={`group/row ${buttonClass}`}
           >
             {selecting ? (
               <span className="shrink-0">

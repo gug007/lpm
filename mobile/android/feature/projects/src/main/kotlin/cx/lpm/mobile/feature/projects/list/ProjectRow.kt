@@ -50,7 +50,8 @@ import cx.lpm.mobile.feature.projects.detail.restartingSummaryText
  * A project in the list: its running dot (a spinner while a Start/Stop is out, red
  * for a config error), the status a person gave it, its name with the status's note
  * and any action waiting on the Mac under it, and how many terminals it has going.
- * A machine's project that can't be opened from here is grayed out ([enabled]).
+ * A copy's name is gray, and so is a machine's project that can't be opened from
+ * here ([enabled]).
  */
 @Composable
 fun ProjectRow(
@@ -108,7 +109,10 @@ fun ProjectRow(
                     style = LpmTheme.typography.body,
                     color = when {
                         picked -> Color.White
-                        project.configError == null && enabled -> LpmTheme.colors.label
+
+                        project.configError == null && !project.isDuplicate && enabled ->
+                            LpmTheme.colors.label
+
                         else -> LpmTheme.colors.secondaryLabel
                     },
                     modifier = Modifier.weight(1f, fill = false)

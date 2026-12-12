@@ -995,7 +995,7 @@ struct ProjectRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(project.label)
-                        .foregroundStyle(project.configError == nil ? .primary : .secondary)
+                        .foregroundStyle(project.configError == nil && !project.isDuplicate ? .primary : .secondary)
                     ProjectLinkIcons(project: project)
                 }
                 if let status = project.workStatus {
