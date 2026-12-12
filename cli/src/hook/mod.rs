@@ -27,7 +27,14 @@ use crate::statussock::quote_arg;
 use serde_json::Value;
 use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
+use std::time::Duration;
 use transport::{deliver, is_socket, parent_pid, status_socket};
+
+/// A hook run takes milliseconds. One still running after this is stuck on
+/// something under it (a stdin writer that never closes, a socket that never
+/// answers), and a running lpm-cli.exe stops lpm's Windows installer from
+/// replacing it, so the run ends here with the exit 0 every hook gives.
+const DEADLINE: Duration = Duration::from_secs(5);
 
 const WAITING: &str = "Waiting --icon=bell --color=#f59e0b";
 const APPROVAL: &str = "Waiting --icon=bell --color=#f59e0b --approval";
@@ -110,6 +117,10 @@ pub fn run(args: &[String]) {
     let (Some(agent), Some(event)) = (args.first(), args.get(1)) else {
         return;
     };
+    std::thread::spawn(|| {
+        std::thread::sleep(DEADLINE);
+        std::process::exit(0);
+    });
     let payload = read_payload();
     let env = HookEnv::from_process();
     let mut lines = frames(agent, event, &payload, &env);

@@ -78,3 +78,30 @@ fn an_installed_hook_delivers_its_frame() {
         "{line}"
     );
 }
+
+#[test]
+fn a_hook_whose_stdin_never_closes_still_exits() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lpm"))
+        .args(["hook", "claude", "statusline"])
+        .env_remove("LPM_SOCKET_PATH")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(br#"{"x":1}"#).unwrap();
+    let started = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if started.elapsed() > std::time::Duration::from_secs(30) {
+            child.kill().unwrap();
+            panic!("the hook was still running after 30 s");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    drop(stdin);
+    assert!(status.success(), "{status:?}");
+}

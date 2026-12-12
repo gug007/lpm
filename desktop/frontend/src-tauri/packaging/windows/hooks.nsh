@@ -113,6 +113,15 @@ FunctionEnd
   !endif
 !macroend
 
+; lpm-cli.exe beside the app runs only as an agent hook or statusline
+; forwarder, which ends in milliseconds; one stuck on a pipe that never closes
+; would keep the file locked. Tauri checks the app right before it writes or
+; deletes the files, so the hook runs end there too, without asking.
+!macro LPM_END_CLI_HOOKS
+  StrCpy $LpmAppExe "$INSTDIR\lpm-cli.exe"
+  !insertmacro LPM_APP_PROCESSES 1
+!macroend
+
 !macroundef CheckIfAppIsRunning
 !macro CheckIfAppIsRunning executablePath productName
   nsis_tauri_utils::StrReplace "$(appRunning)" "{{product_name}}" "${productName}"
@@ -145,4 +154,5 @@ FunctionEnd
       Abort $R3
     ${EndIf}
   ${EndIf}
+  !insertmacro LPM_END_CLI_HOOKS
 !macroend
