@@ -3,6 +3,7 @@ import { GenerateCommitSplit, GitCommit, GitMergeState, GitPush } from "../../br
 import { commitGroups, type CommitGroup } from "../commitSplit";
 import { count } from "../count";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
+import { pullAndPush, toastPushError } from "../gitPushErrors";
 import { toast } from "../notifications/toast";
 import { getSettings } from "../store/settings";
 import { aiLimitStop, type AIRetry } from "../aiLimit";
@@ -82,7 +83,9 @@ export function useCommitSplit(
         await GitPush(projectPath, pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG));
         toast.success(`Committed ${count(total, "commit", "commits")} and pushed`);
       } catch (err) {
-        toast.error(`Committed ${count(total, "commit", "commits")}, but the push failed: ${String(err)}`);
+        toastPushError(err, `Committed ${count(total, "commit", "commits")}, but the push failed: ${String(err)}`, {
+          pullAndPush: () => void pullAndPush(projectPath),
+        });
       }
       return true;
     } finally {

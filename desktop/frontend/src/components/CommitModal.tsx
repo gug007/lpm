@@ -32,6 +32,7 @@ import { createAIGeneration, isCanceledError, useAIGeneration } from "../hooks/u
 import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { runAutoCommit } from "../autoCommit";
+import { pullAndPush, toastPushError } from "../gitPushErrors";
 import {
   ChangedFilesTree,
   TriStateCheckbox,
@@ -388,7 +389,10 @@ export function CommitModal({
           await GitPush(projectPath, pushFlags(pushCfg));
           toast.success(`${verb} and pushed`);
         } catch (err) {
-          toast.error(`${verb}, but not pushed`, { description: String(err) });
+          toastPushError(err, `${verb}, but not pushed`, {
+            description: String(err),
+            pullAndPush: () => void pullAndPush(projectPath),
+          });
         }
       } else {
         toast.success(amend.on ? "Amended the last commit" : "Committed successfully");

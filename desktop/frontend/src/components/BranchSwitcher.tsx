@@ -55,6 +55,7 @@ import { CommitActionsMenu } from "./CommitActionsMenu";
 import { isUnpublished } from "./branchUtils";
 import { shouldFetch, recordFetch } from "../gitFetchThrottle";
 import { toastPullError } from "../gitPullErrors";
+import { toastPushError } from "../gitPushErrors";
 import { DISCARD_KEPT_TEXT, announceDiscard } from "../gitDiscardUndo";
 import { canAmendCommit, canUndoCommit } from "../commitRewrite";
 import { undoCommit } from "../commitUndo";
@@ -227,7 +228,10 @@ export function BranchSwitcher({
       await refresh();
       toast.success(pushedText(ahead, branch));
     } catch (err) {
-      toast.error(`Couldn't push: ${err}`, { retry: () => void runPush(cfg) });
+      toastPushError(err, `Couldn't push: ${err}`, {
+        retry: () => void runPush(cfg),
+        pullAndPush: () => void runSync(),
+      });
     } finally {
       setBusy(false);
     }

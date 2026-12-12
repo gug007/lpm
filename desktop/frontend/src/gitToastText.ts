@@ -14,3 +14,7 @@ export function syncedText(behind: number, ahead: number, branch: string): strin
   const what = `Pulled ${behind}, pushed ${commits(ahead)}`;
   return branch ? `${what} on ${branch}` : what;
 }
+
+export function pulledAndPushedText(branch: string): string {
+  return branch ? `Pulled and pushed ${branch}` : "Pulled and pushed";
+}

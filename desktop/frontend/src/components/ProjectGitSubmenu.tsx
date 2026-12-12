@@ -40,6 +40,7 @@ import {
   type GitPullConfig,
 } from "../gitOptions";
 import { toastPullError } from "../gitPullErrors";
+import { pullAndPush, toastPushError } from "../gitPushErrors";
 import { useAppStore } from "../store/app";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { pulledText, pushedText } from "../gitToastText";
@@ -189,6 +190,21 @@ function GitSubmenuItems({
     );
   };
 
+  const push = () => {
+    const name = label();
+    const id = toast.loading(`Pushing ${name}`, { description: status.branch });
+    const cfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
+    GitPush(projectPath, pushFlags(cfg)).then(
+      () => toast.success(pushedText(status.ahead, status.branch), { id }),
+      (err) =>
+        toastPushError(err, `Couldn't push ${name}: ${err}`, {
+          id,
+          retry: push,
+          pullAndPush: () => void pullAndPush(projectPath, status.branch),
+        }),
+    );
+  };
+
   const copyBranch = async () => {
     onClose();
     try {
@@ -214,12 +230,10 @@ function GitSubmenuItems({
       <ContextMenuItem
         label="Push"
         icon={<UploadIcon />}
-        onClick={() =>
-          runOp("Pushing", "Couldn't push", pushedText(status.ahead, status.branch), () => {
-            const cfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
-            return GitPush(projectPath, pushFlags(cfg));
-          })
-        }
+        onClick={() => {
+          onClose();
+          push();
+        }}
       />
       <ContextMenuItem
         label="Fetch"

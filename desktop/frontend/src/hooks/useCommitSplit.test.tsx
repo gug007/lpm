@@ -119,6 +119,21 @@ describe("useCommitSplit", () => {
       done = await split.commitAll(true);
     });
     expect(done).toBe(true);
-    expect(bridge.error).toHaveBeenCalledWith("Committed 2 commits, but the push failed: rejected");
+    expect(bridge.error).toHaveBeenCalledWith("Committed 2 commits, but the push failed: rejected", {
+      retry: undefined,
+      action: undefined,
+    });
+  });
+
+  it("offers Pull and push when origin has commits the push lacks", async () => {
+    bridge.push.mockRejectedValue("origin/main has commits you don't have yet. Pull first, then push.");
+    act(() => split.setGroups(TWO));
+    await act(async () => {
+      await split.commitAll(true);
+    });
+    expect(bridge.error).toHaveBeenCalledWith(
+      expect.stringContaining("but the push failed"),
+      expect.objectContaining({ action: expect.objectContaining({ label: "Pull and push" }) }),
+    );
   });
 });

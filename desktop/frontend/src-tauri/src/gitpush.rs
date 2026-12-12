@@ -1,6 +1,10 @@
 // A push that catches up when origin moved on: a background commit & push
 // shouldn't fail just because someone else pushed to the branch in the meantime.
-use crate::git::{git_merge_conflicts, git_out, git_push, pull_out};
+use crate::git::{git_merge_conflicts, git_out, git_push, pull_out, push_out};
+
+/// Ends the message for a push origin refused because it has commits we don't;
+/// the app offers Pull and push on it (gitPushErrors.ts).
+const PULL_FIRST: &str = "Pull first, then push.";
 
 /// `git push -u origin HEAD`; when origin rejects it only because it has commits
 /// we don't, rebase onto them and push once more. Returns whether it rebased.
@@ -8,10 +12,10 @@ use crate::git::{git_merge_conflicts, git_out, git_push, pull_out};
 /// mid-rebase and the local commits stay as they were, unpushed.
 #[tauri::command(async)]
 pub fn git_push_rebasing(cwd: String, flags: Vec<String>) -> Result<bool, String> {
-    let rejected = match git_push(cwd.clone(), flags.clone()) {
+    let rejected = match push_out(&cwd, &flags) {
         Ok(()) => return Ok(false),
-        Err(e) if is_behind_rejection(&e) => e,
-        Err(e) => return Err(e),
+        Err(e) if is_behind_rejection(&e) => explain_push(&e),
+        Err(e) => return Err(explain_push(&e)),
     };
     // Detached HEAD (e.g. an interactive rebase stopped mid-way) isn't ours to rebase.
     let branch = git_out(&cwd, &["symbolic-ref", "--short", "HEAD"]).map_err(|_| rejected)?;
@@ -32,6 +36,39 @@ pub fn git_push_rebasing(cwd: String, flags: Vec<String>) -> Result<bool, String
     git_push(cwd, flags).map(|()| true)
 }
 
+/// A failed push in words: origin being ahead says so and what to do, and
+/// git's "To <remote>" heading, which says nothing about what went wrong, is
+/// left out so the reason comes first.
+pub(crate) fn explain_push(stderr: &str) -> String {
+    if is_behind_rejection(stderr) {
+        return match rejected_branch(stderr) {
+            Some(branch) => format!("origin/{branch} has commits you don't have yet. {PULL_FIRST}"),
+            None => format!("origin has commits you don't have yet. {PULL_FIRST}"),
+        };
+    }
+    let lines: Vec<&str> = stderr.lines().collect();
+    let kept: Vec<&str> = lines
+        .iter()
+        .enumerate()
+        .filter(|(i, line)| {
+            !(line.starts_with("To ") && lines.get(i + 1).is_some_and(|next| next.starts_with(' ')))
+        })
+        .map(|(_, line)| *line)
+        .collect();
+    if kept.is_empty() {
+        return stderr.to_string();
+    }
+    kept.join("\n").trim().to_string()
+}
+
+/// The branch on origin in " ! [rejected]   HEAD -> main (fetch first)".
+fn rejected_branch(stderr: &str) -> Option<&str> {
+    let line = stderr.lines().find(|l| l.contains("[rejected]"))?;
+    let (_, to) = line.split_once(" -> ")?;
+    let branch = to.split_once(" (").map_or(to, |(b, _)| b).trim();
+    (!branch.is_empty()).then_some(branch)
+}
+
 /// Git's "[rejected] … (fetch first)" / "(non-fast-forward)" — origin is ahead.
 /// These markers are not translated, so matching them is locale-safe.
 fn is_behind_rejection(stderr: &str) -> bool {
@@ -41,7 +78,7 @@ fn is_behind_rejection(stderr: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{git_push_rebasing, is_behind_rejection};
+    use super::{explain_push, git_push_rebasing, is_behind_rejection};
     use crate::git::git_out;
     use std::path::Path;
 
@@ -195,6 +232,36 @@ mod tests {
                 "{strategy}"
             );
         }
+    }
+
+    #[test]
+    fn a_push_origin_refused_for_being_ahead_says_so() {
+        let r = setup();
+        commit(&r.theirs, "theirs.txt", "theirs\n");
+        git_out(&r.theirs, &["push", "-q"]).unwrap();
+        commit(&r.mine, "mine.txt", "mine\n");
+        assert_eq!(
+            crate::git::git_push(r.mine.clone(), vec![]),
+            Err("origin/main has commits you don't have yet. Pull first, then push.".into())
+        );
+    }
+
+    #[test]
+    fn a_push_error_leads_with_the_reason_not_the_remote() {
+        assert_eq!(
+            explain_push(
+                "To github.com:acme/web.git\n ! [remote rejected] HEAD -> main (protected branch hook declined)\nerror: failed to push some refs to 'github.com:acme/web.git'"
+            ),
+            "! [remote rejected] HEAD -> main (protected branch hook declined)\nerror: failed to push some refs to 'github.com:acme/web.git'"
+        );
+        assert_eq!(
+            explain_push("fatal: Authentication failed for 'https://github.com/acme/web.git/'"),
+            "fatal: Authentication failed for 'https://github.com/acme/web.git/'"
+        );
+        assert_eq!(
+            explain_push(" ! [rejected]        main (fetch first)"),
+            "origin has commits you don't have yet. Pull first, then push."
+        );
     }
 
     #[test]

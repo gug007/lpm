@@ -47,7 +47,9 @@ function clip(text: string): string {
   return `${text.slice(0, TITLE_MAX).trimEnd()}…`;
 }
 
-/** All an error said, for Copy error: its title, reason and raw output. */
+/** All an error said, for Copy error: its title, reason and raw output. A
+ *  reason that is the output's first line is copied once. */
 export function errorCopyText(title: string, description?: string, details?: string): string {
-  return [title, description, details].filter(Boolean).join("\n");
+  const repeated = description && details?.startsWith(description);
+  return [title, repeated ? undefined : description, details].filter(Boolean).join("\n");
 }

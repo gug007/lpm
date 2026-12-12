@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pulledText, pushedText, syncedText } from "./gitToastText";
+import { pulledAndPushedText, pulledText, pushedText, syncedText } from "./gitToastText";
 
 describe("git toast text", () => {
   it("names the commits and the branch", () => {
@@ -12,5 +12,6 @@ describe("git toast text", () => {
   it("falls back to the branch alone when there is nothing to count", () => {
     expect(pushedText(0, "main")).toBe("Pushed main");
     expect(pulledText(0, "")).toBe("Pulled");
+    expect(pulledAndPushedText("")).toBe("Pulled and pushed");
   });
 });

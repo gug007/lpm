@@ -1383,11 +1383,15 @@ pub(crate) fn commit_files(
 
 #[tauri::command(async)]
 pub fn git_push(cwd: String, flags: Vec<String>) -> Result<(), String> {
-    let mut args: Vec<String> = vec!["push".into()];
-    args.extend(flags);
-    args.extend(["-u", "origin", "HEAD"].iter().map(|s| s.to_string()));
-    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    git_out(&cwd, &refs).map(|_| crate::gitmoved::announce(&cwd))
+    push_out(&cwd, &flags).map_err(|e| crate::gitpush::explain_push(&e))
+}
+
+/// `git push -u origin HEAD` with git's own words on failure.
+pub(crate) fn push_out(cwd: &str, flags: &[String]) -> Result<(), String> {
+    let mut args: Vec<&str> = vec!["push"];
+    args.extend(flags.iter().map(String::as_str));
+    args.extend(["-u", "origin", "HEAD"]);
+    git_out(cwd, &args).map(|_| crate::gitmoved::announce(cwd))
 }
 
 #[tauri::command(async)]
