@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.client.todoAdd
 import cx.lpm.mobile.core.data.client.todoMove
 import cx.lpm.mobile.core.data.client.todoRemove
 import cx.lpm.mobile.core.data.client.todoRun
+import cx.lpm.mobile.core.data.client.todoRunInTab
 import cx.lpm.mobile.core.data.client.todoUpdate
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -26,6 +27,8 @@ data class TodosState(
     val available: Boolean = false,
     /** A to-do can wait for a day: an older Mac would drop the one picked without a word. */
     val takesDay: Boolean = false,
+    /** A to-do sent to a tab's agent from the phone can show Running on that tab. */
+    val runsInTabs: Boolean = false,
     val items: List<Todo> = emptyList(),
     val loaded: Boolean = false,
     /** Why the last change didn't go through, for an alert. */
@@ -59,8 +62,13 @@ class TodosStore(private val session: MacSession) : SessionStore {
     override fun onReady(client: LpmClient) {
         val available = client.hostFeatures.contains(LpmClient.TODOS_FEATURE)
         val takesDay = client.hostFeatures.contains(LpmClient.TODOS_NEXT_ON_FEATURE)
+        val runsInTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_IN_TAB_FEATURE)
         mutable.update {
-            if (available) it.copy(available = true, takesDay = takesDay) else TodosState()
+            if (available) {
+                it.copy(available = true, takesDay = takesDay, runsInTabs = runsInTabs)
+            } else {
+                TodosState()
+            }
         }
         if (available) client.requestTodos()
     }
@@ -108,6 +116,12 @@ class TodosStore(private val session: MacSession) : SessionStore {
     fun run(todo: Todo, agent: String, place: String) {
         mutable.update { it.copy(error = null, feedback = it.feedback.next(Haptic.Success)) }
         client?.todoRun(todo.id, agent, place)
+    }
+
+    /** A to-do already sent to the agent of tab [tab]: it shows Running there. */
+    fun runInTab(todo: Todo, agent: String, tab: String) {
+        mutable.update { it.copy(error = null, feedback = it.feedback.next(Haptic.Success)) }
+        client?.todoRunInTab(todo.id, agent, tab)
     }
 
     fun clearError() {

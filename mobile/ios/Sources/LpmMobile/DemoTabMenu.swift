@@ -9,7 +9,16 @@ extension DemoServer {
             guard let self, let project = o["project"] as? String, let id = o["id"] as? String else { return }
             self.push(["t": "forkTerminal", "ok": true])
             guard let source = self.forkableTerminal(project, id: id) else { return }
-            self.world.terminals[project, default: []].append(self.fork(of: source, in: project))
+            var made = self.fork(of: source, in: project)
+            let now = Int(Date().timeIntervalSince1970 * 1000)
+            made.forks = [["id": "from", "kind": "from", "label": source.label, "at": now, "tab": source.id]]
+            var into: [String: Any] = ["id": made.id, "kind": "into", "label": made.label, "at": now, "tab": made.id]
+            if let at = o["at"] as? String, !at.isEmpty { into["cut"] = at }
+            if let i = self.world.terminals[project]?.firstIndex(where: { $0.id == source.id }) {
+                self.world.terminals[project]?[i].forks.append(into)
+            }
+            self.world.conversations[made.id] = self.forkedConversation(source.id, at: o["at"] as? String)
+            self.world.terminals[project, default: []].append(made)
             self.push(self.world.terminalsPayload(project))
         }
         // A copy of the project, made the way Duplicate makes one, with the
@@ -176,6 +185,15 @@ extension DemoServer {
 
     private func forkableTerminal(_ project: String, id: String) -> DemoWorld.Terminal? {
         world.terminals[project]?.first { $0.id == id && $0.cli == "claude" }
+    }
+
+    /// What a fork's conversation starts with: `source`'s, up to the end of the turn
+    /// holding the entry `at` when there is one.
+    private func forkedConversation(_ source: String, at: String?) -> [[String: Any]] {
+        let items = world.conversations[source] ?? []
+        guard let at, let cut = items.firstIndex(where: { $0["id"] as? String == at }) else { return items }
+        let end = items[(cut + 1)...].firstIndex { $0["kind"] as? String == "prompt" } ?? items.endIndex
+        return Array(items[..<end])
     }
 
     /// A new tab carrying on `source`'s conversation: what it has said so far, and

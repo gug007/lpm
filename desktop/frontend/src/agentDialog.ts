@@ -27,6 +27,7 @@ import {
   KEY_HINT,
   MAX_BODY_LINES,
   readBody,
+  readRemarks,
   SOLID_RULE,
   splitAsked,
   splitBody,
@@ -76,6 +77,10 @@ export interface AgentDialog {
   /** The rest of what it is about, past `details`: the lines of a diff after
    *  its first, say, for a reader with room for them. */
   more?: string[];
+  /** What Claude says about the call under its last dashed rule, above the
+   *  question (a command's warning, an MCP tool's description), for a card that
+   *  shows the call itself in place of `details`. */
+  remarks?: string[];
   options: AgentDialogOption[];
   /** Claude Code draws a preview beside the options: a number only moves to
    *  its option, and Enter answers. */
@@ -250,8 +255,10 @@ function readDialog(lines: string[], cols: number): AgentDialog | null {
   const body = readBody(lines, first);
   const tabs = row === undefined ? undefined : readTabs(row);
   const review = submits ? readAskReview(body) : tabs && readReview(body);
+  const remarks = ask || (tabs && tabs.length > 1) ? [] : readRemarks(lines, first, cols);
   return {
     ...(review || (ask ? splitAsked(body, cols) : splitBody(body, cols))),
+    ...(remarks.length > 0 && { remarks }),
     options,
     ...(submit && { submit }),
     ...(tabs && tabs.length > 1 && { tabs: review ? tabs.map((t, i) => ({ ...t, current: i === tabs.length - 1 })) : tabs }),

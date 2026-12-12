@@ -83,6 +83,12 @@ data class AgentDialog(
      * tool's description under its name.
      */
     val more: List<String> = emptyList(),
+    /**
+     * What Claude says about the call under its last dashed rule, above the question (a
+     * command's warning, an MCP tool's description), for a card that shows the call
+     * itself in place of [details].
+     */
+    val remarks: List<String> = emptyList(),
     /** An MCP server's form, in place of options: [question] is its message. */
     val mcpForm: McpForm? = null,
     /**
@@ -116,6 +122,7 @@ data class AgentDialog(
                 preview = o.strings("preview"),
                 note = o.string("note"),
                 more = o.strings("more").orEmpty(),
+                remarks = o.strings("remarks").orEmpty(),
                 mcpForm = mcpForm,
                 notice = o.bool("notice") ?: false
             )

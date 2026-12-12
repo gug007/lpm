@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.projects.resume
 
 import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.ui.resume.agentSessionTime
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.YearMonth

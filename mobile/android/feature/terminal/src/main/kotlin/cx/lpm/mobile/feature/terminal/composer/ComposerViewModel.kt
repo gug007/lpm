@@ -262,6 +262,7 @@ class ComposerViewModel @AssistedInject constructor(
         .combine(answers.state) { state, answer -> state.copy(answer = answer) }
         .combine(askAnswer.state) { state, ask -> state.copy(ask = ask) }
         .combine(askAnswer.problem) { state, problem -> state.copy(askProblem = problem) }
+        .combine(askAnswer.asksBeforeStart) { state, asks -> state.copy(asksBeforeStart = asks) }
         .combine(
             combine(
                 conversations?.state?.map { it.openAgents[target.termId] }?.distinctUntilChanged()
@@ -403,8 +404,8 @@ class ComposerViewModel @AssistedInject constructor(
         return sendComposed(onSend, reply)
     }
 
-    /** The edit becomes a new message: Send no longer rewinds. */
-    fun cancelEdit() = store?.edit(null)
+    /** The message box goes back to what it held before the edit. */
+    fun cancelEdit() = store?.cancelEdit()
 
     /** The resend confirmation's answer; [code] restores the files too. */
     fun resendRewinding(code: Boolean) = resend.answer(code)

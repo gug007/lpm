@@ -14,6 +14,10 @@ export type SessionTitleSource = "vendor" | "manual";
 export interface TabFork {
   label: string;
   at: number;
+  /** The session it branched from. */
+  from?: string;
+  /** The entry of that session whose turn the fork ends with; absent for a whole fork. */
+  cut?: string;
 }
 
 const FORK_SUFFIX = " · fork";

@@ -91,7 +91,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  * - a failed call that a later run of the same step in its turn put right is retried,
  *   the live turn's too, so it reads the same everywhere;
  * - a day divider where the date changes, the first only when it isn't [today], and a
- *   gap where a prompt comes over an hour after what came before.
+ *   gap where a prompt comes over an hour after what came before;
+ * - a rule where this chat and a fork of it part ([ConversationForkPlacer]).
  *
  * The last turn counts as finished only once the agent isn't [live]. A run of steps
  * breaks at [splitAt], so the reader's "New" divider can go between two. Days are
@@ -102,9 +103,11 @@ fun ConversationRow.Companion.rows(
     live: Boolean = false,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
-    splitAt: String? = null
+    splitAt: String? = null,
+    forks: List<ConversationForkMark> = emptyList()
 ): List<ConversationRow> {
     val rows = mutableListOf<ConversationRow>()
+    val forked = ConversationForkPlacer(forks)
     val marks = dayMarks(zone, today)
     fun draw(
         part: List<ConversationItem>,
@@ -119,6 +122,7 @@ fun ConversationRow.Companion.rows(
         val turn = markRetried(items.subList(start, starts.getOrElse(n + 1) { items.size }))
         val finished = n < starts.lastIndex || !live
         val prompt = turn.first().takeIf { it.startsTurn }
+        forked.before(turn).mapTo(rows) { ConversationRow.Fork(it) }
         val promptAt = prompt?.at
         val before = lastAt
         if (prompt != null && promptAt != null && before != null) {
@@ -171,6 +175,7 @@ fun ConversationRow.Companion.rows(
         }
         lastAt = turn.lastOrNull { it.at != null }?.at ?: lastAt
     }
+    forked.rest().mapTo(rows) { ConversationRow.Fork(it) }
     return rows
 }
 

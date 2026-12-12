@@ -1,10 +1,12 @@
 import { useMemo, useRef } from "react";
 import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary } from "../../agentSessions";
+import type { ForkMark } from "../../conversation/forkMarks";
 import { setAgentTabView } from "../../conversation/agentTabView";
 import { heldFromAgent } from "../../conversation/heldFromAgent";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { toast } from "../../notifications/toast";
+import { useAppStore } from "../../store/app";
 import { joinAbs, relTo } from "../../path";
 import { useComposerStore } from "../../store/composer";
 import { insertComposerText } from "../../store/composerDrafts";
@@ -14,7 +16,7 @@ import { formatQuote } from "../composerQuote";
 import { loadFileIndex } from "../terminal/fileIndex";
 import { filesExist, openPrinted } from "../terminal/pathLinkProvider";
 import { ConversationView } from "./ConversationView";
-import type { ConversationActions } from "./conversationScope";
+import type { ConversationActions, RecentChats } from "./conversationScope";
 import { TabPromptComposer, type PromptComposerTab } from "./TabPromptComposer";
 
 interface TabConversationProps {
@@ -47,6 +49,10 @@ interface TabConversationProps {
   projectLabel: string;
   /** Opens another of the project's conversations, at the words it was found by. */
   onOpenChat?: (session: AgentSessionSummary, query: string) => void;
+  /** Where this chat and its forks part. */
+  forks?: ForkMark[];
+  /** The project's past conversations, for a chat with nothing in it yet. */
+  recent?: RecentChats;
 }
 
 const showTerminal = () => setAgentTabView("terminal");
@@ -77,6 +83,8 @@ export function TabConversation({
   onSwitchAccount,
   projectLabel,
   onOpenChat,
+  forks,
+  recent,
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
@@ -137,8 +145,10 @@ export function TabConversation({
       chats: canOpenChats
         ? { label: projectLabel, open: (session, query) => latest.current.onOpenChat?.(session, query) }
         : undefined,
+      openTab: (id) => useAppStore.getState().focusProjectTerminal(projectName, id),
+      recent,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, forksAt, canForkCopy, movable, canOpenChats, projectLabel]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, forksAt, canForkCopy, movable, canOpenChats, projectLabel, recent]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);
@@ -155,6 +165,7 @@ export function TabConversation({
       focused={focused}
       actions={actions}
       onShowTerminal={showTerminal}
+      forks={forks}
     />
   );
 }

@@ -34,6 +34,8 @@ import { useShallow } from "zustand/react/shallow";
 import { listenForTerminalCommands, useTerminalCommands } from "../store/terminalCommands";
 import { terminalStripLabel } from "../tabCommand";
 import { scanMemoryInvocation } from "../terminalMemory";
+import { forkMarksOf } from "../conversation/forkMarks";
+import { useRecentChats } from "../hooks/terminals/useRecentChats";
 import { notePromptSent } from "../conversation/pending";
 import { PaneLayout } from "./PaneLayout";
 import { TerminalTabDnd } from "./TerminalTabDnd";
@@ -542,6 +544,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         sessionsReachable,
         label: stripLabels[i],
         move: t.historyKey ? claudeSwitches[t.historyKey] : undefined,
+        tabs: terminalTabs,
       }),
     );
     if (sameRemoteTabs(allTerminalsRef.current, next)) return allTerminalsRef.current;
@@ -773,6 +776,13 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     }
     return live;
   }, [tree]);
+
+  const recentChats = useRecentChats({ liveAgentSessions, focusTerminalById, resumeFromHistory });
+
+  const forkMarks = useCallback(
+    (tab: TerminalInstance) => forkMarksOf(tab, tree ? collectTerminals(tree) : []),
+    [tree],
+  );
 
   // A conversation a search across the project's chats found: its tab when it's
   // on screen, else resumed in a new one, which opens on the words it was found by.
@@ -1452,6 +1462,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddFiles={showFilesInPane}
             onResumeSession={onResumeSession}
             onOpenChat={sessionsReachable ? openChat : undefined}
+            forkMarksOf={forkMarks}
+            recentChats={sessionsReachable ? recentChats : undefined}
             onCloseTerminal={closeTerminal}
             onCloseOtherTerminals={closeOtherTerminals}
             onKeepOpen={keepOpen}

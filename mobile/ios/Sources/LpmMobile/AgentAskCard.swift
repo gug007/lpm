@@ -7,7 +7,8 @@ import SwiftUI
 /// In a conversation the card shows the step the agent waits on whole, as the
 /// desktop's ConversationAsk does: `title` says what it wants, `counts` what its
 /// edit adds and removes, and `step` draws its command or diff in place of the
-/// dialog's details, which otherwise show whole when `clampDetails` is off. Its
+/// dialog's details, which otherwise show whole when `clampDetails` is off, with
+/// what Claude says about it under the step (`remarks`). Its
 /// `header` says who asks and for how long, over a plain card whose answers read as
 /// the conversation words them (ConversationAsk.optionText). In a pick-many
 /// question each answer shows its box, and `submit` moves on. A form of several
@@ -88,6 +89,16 @@ struct AgentAskCard: View {
             let details = clampDetails ? dialog.details : dialog.details + dialog.more
             if let step {
                 AskCardSubject { step }
+                if !dialog.remarks.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(dialog.remarks.enumerated()), id: \.offset) { _, remark in
+                            Text(remark)
+                        }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             } else if !details.isEmpty {
                 AskCardSubject(spacing: inConversation ? 10 : 8) {
                     ForEach(Array(details.enumerated()), id: \.offset) { index, detail in

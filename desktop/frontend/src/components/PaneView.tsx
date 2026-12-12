@@ -34,8 +34,10 @@ import { TabOpenOnPhoneMenu } from "./terminal/TabOpenOnPhoneMenu";
 import { ClaudeSwitchOverlay } from "./terminal/ClaudeSwitchOverlay";
 import { TabViewSubmenu } from "./terminal/TabViewSubmenu";
 import { TabConversation } from "./conversation/TabConversation";
+import type { RecentChats } from "./conversation/conversationScope";
 import { ConversationViewToggle } from "./conversation/ConversationViewToggle";
 import { conversationSessionOf, useAgentTabView } from "../conversation/agentTabView";
+import type { ForkMark } from "../conversation/forkMarks";
 import { useClaudeSwitches } from "../store/claudeSwitches";
 import { isClaudeTab } from "../claudeTab";
 import { useHasClaudeAccounts } from "../hooks/useHasClaudeAccounts";
@@ -272,6 +274,10 @@ export interface PaneViewProps {
   onResumeSession?: () => void;
   // Opens another of the project's conversations, found by a search across them.
   onOpenChat?: (session: AgentSessionSummary, query: string) => void;
+  // Where a tab's chat and its forks part, from the project's other tabs.
+  forkMarksOf?: (tab: TerminalInstance) => ForkMark[];
+  // The project's past conversations, for a chat with nothing in it yet.
+  recentChats?: RecentChats;
   onCloseTerminal: (paneId: string, tabIdx: number) => void;
   onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
   onKeepOpen: (termId: string) => void;
@@ -384,6 +390,8 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddTodos,
     onResumeSession,
     onOpenChat,
+    forkMarksOf,
+    recentChats,
     onCloseTerminal,
     onCloseOtherTerminals,
     onKeepOpen,
@@ -1118,6 +1126,8 @@ function PaneViewImpl(props: PaneViewProps) {
                       onSwitchAccount={isClaudeTab(t) ? switchAccount : undefined}
                       projectLabel={projectLabel}
                       onOpenChat={onOpenChat}
+                      forks={forkMarksOf?.(t)}
+                      recent={recentChats}
                     />
                   )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}

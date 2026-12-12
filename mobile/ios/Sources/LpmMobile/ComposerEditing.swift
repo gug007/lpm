@@ -6,6 +6,9 @@ struct ComposerEditing: Equatable {
     /// The prompt's conversation entry.
     let item: String
     let at: Date?
+    /// What the message box held before the prompt came in, which Cancel puts back.
+    var draft = ""
+    var pictures: [UUID] = []
 
     /// The line over the composer: which prompt, then what Send does.
     var title: String {
@@ -35,6 +38,17 @@ extension ComposerStore {
     var editing: ComposerEditing? {
         get { activeTab.editing }
         set { if tabs.indices.contains(activeIndex) { tabs[activeIndex].editing = newValue } }
+    }
+
+    /// Cancel on an edit: the message box goes back to what it held before the
+    /// prompt came in, as the desktop's Cancel puts the bubble back.
+    func cancelEditing() {
+        guard let editing else { return }
+        self.editing = nil
+        text = editing.draft
+        for picture in attachments where !editing.pictures.contains(picture.id) {
+            removeAttachment(picture.id)
+        }
     }
 }
 

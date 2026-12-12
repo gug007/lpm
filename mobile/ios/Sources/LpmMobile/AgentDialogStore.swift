@@ -159,6 +159,13 @@ final class AgentDialogStore {
         read(terminal: terminal, key: "")
     }
 
+    /// What an agent asks before it starts, while its chat reads the screen for it:
+    /// Enter would pick its highlighted answer, so nothing may be sent meanwhile.
+    func asksBeforeStart(terminal: String) -> AgentDialogRead? {
+        guard starting[terminal] != nil, let read = startRead(terminal: terminal), read.dialog != nil else { return nil }
+        return read
+    }
+
     /// Asks for what the screen asks while the tab's chat is on screen with the agent
     /// neither at work nor waiting, and again a moment after each time the terminal
     /// draws: what an agent asks before it starts comes with no report that it waits

@@ -26,6 +26,7 @@ struct ConversationReplyMetaLine<Details: View>: View {
                                 Image(systemName: filesOpen ? "chevron.up" : "chevron.down")
                                     .font(.system(size: 8, weight: .semibold))
                             }
+                            .fixedSize()
                             .frame(minHeight: 28)
                             .contentShape(Rectangle())
                         }

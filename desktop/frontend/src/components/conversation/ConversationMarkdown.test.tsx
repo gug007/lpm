@@ -154,6 +154,18 @@ describe("follow-ups", () => {
     expect(asks().filter((a) => a?.startsWith("Ask:"))).toEqual(["Ask: Split the module", "Ask: Rename it"]);
   });
 
+  it("leaves a list of what was done before a question about something else", async () => {
+    await render(
+      <ConversationAnswer
+        text={"Discounts work now.\n\n- `src/products.js` takes a `discount`\n- `src/discount.js` lists the sales\n\nShould I show it in the cart too?"}
+        reply
+      />,
+    );
+    expect(asks().some((a) => a?.startsWith("Ask:"))).toBe(false);
+    await render(<ConversationAnswer text={"Done.\n\n- Split the module\n- Rename it\n\nShould I do any of these?"} reply />);
+    expect(asks().filter((a) => a?.startsWith("Ask:"))).toEqual(["Ask: Split the module", "Ask: Rename it"]);
+  });
+
   it("leaves a list of what was done, a list mid-reply, and words that aren't a reply", async () => {
     await render(<ConversationAnswer text={"Changed:\n\n- auth.ts\n- session.ts"} reply />);
     expect(asks().some((a) => a?.startsWith("Ask:"))).toBe(false);

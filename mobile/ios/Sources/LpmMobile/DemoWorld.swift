@@ -189,6 +189,8 @@ struct DemoWorld {
         var tabKey: String?
         // A Claude tab whose turn stopped at a usage limit, as the Mac lists it.
         var limitStop: [String: Any]?
+        // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
+        var forks: [[String: Any]] = []
         // Waits for its agent, then closes.
         var closesWhenDone = false
     }
@@ -884,9 +886,28 @@ extension DemoWorld {
         return d
     }
 
+    /// `t`'s fork marks while the tabs in `open` are: a closed fork takes its mark with
+    /// it, and a closed original leaves its fork no way back to it.
+    func forkMarks(_ t: Terminal, open: Set<String>) -> [[String: Any]] {
+        t.forks.compactMap { mark in
+            guard let tab = mark["tab"] as? String, !open.contains(tab) else { return mark }
+            if mark["kind"] as? String == "into" { return nil }
+            var kept = mark
+            kept["tab"] = nil
+            return kept
+        }
+    }
+
     func terminalsPayload(_ project: String) -> [String: Any] {
-        ["t": "terminals", "project": project,
-         "terminals": (terminals[project] ?? []).map(terminalDict)]
+        let list = terminals[project] ?? []
+        let open = Set(list.map(\.id))
+        return ["t": "terminals", "project": project,
+                "terminals": list.map { t in
+                    var d = terminalDict(t)
+                    let marks = forkMarks(t, open: open)
+                    if !marks.isEmpty { d["forks"] = marks }
+                    return d
+                }]
     }
 
     func gitFileDict(_ f: GitFile) -> [String: Any] {

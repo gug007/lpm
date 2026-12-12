@@ -38,6 +38,8 @@ struct ConversationRowActions {
     var compaction: String?
     /// The entries the reply lines a prompt quotes are looked for in.
     var entries: [ConversationItem]?
+    /// Puts another of the project's tabs on screen, by its terminal id: a fork's original, or a fork.
+    var onOpenTab: ((String) -> Void)?
     /// Brings an entry into view.
     var onShowItem: ((String) -> Void)?
 
@@ -77,6 +79,7 @@ struct ConversationRowView: View, Equatable {
             && (a.actions.onRewind == nil) == (b.actions.onRewind == nil)
             && (a.actions.onForkCopy == nil) == (b.actions.onForkCopy == nil)
             && (a.actions.onRunCommand == nil) == (b.actions.onRunCommand == nil)
+            && (a.actions.onOpenTab == nil) == (b.actions.onOpenTab == nil)
     }
 
     /// The context meter, for the row that holds the newest compacted notice.
@@ -108,6 +111,8 @@ struct ConversationRowView: View, Equatable {
             ConversationDayDivider(day: day)
         case .gap(let hours, _):
             ConversationGapDivider(hours: hours)
+        case .fork(let mark):
+            ConversationForkRule(mark: mark, onOpen: mark.tab.flatMap { tab in actions.onOpenTab.map { open in { open(tab) } } })
         case .turnEnd(let end):
             ConversationTurnEndView(end: end, source: actions.source, held: live, onOpenPath: actions.onOpenPath,
                                     onReview: actions.onReview)

@@ -7,6 +7,9 @@ import Foundation
 enum MarkdownFollowUps {
     /// Words that say a list is what to do next, rather than what was done.
     private static let leadIn = #/(?i)\b(next steps?|next up|follow[- ]?ups?|suggest\w*|recommend\w*|could also|you (?:might|may|could)|want me to|would you like|shall I|should I|options?|ideas?|consider|from here|if you(?:'d| would)? like)\b/#
+    /// A closing question that offers the list above it points back at it; one that
+    /// asks about something else leaves a list of what was done as it is.
+    private static let pointsBack = #/(?i)\b(these|those|them|either|any|which|both|all of|one of|the above)\b/#
     private static let maxItems = 8
     private static let maxChars = 300
 
@@ -21,7 +24,9 @@ enum MarkdownFollowUps {
         guard !list.isEmpty, list.count <= maxItems, list.allSatisfy({ $0.listDepth == 0 }) else { return [:] }
         let lead = start > 0 ? blocks[start - 1] : nil
         let leads = lead.map { ($0.isParagraph || $0.isHeading) && offers(plain($0.text)) } ?? false
-        guard leads || (asks && offers(plain(last.text))) else { return [:] }
+        let question = plain(last.text)
+        let offered = asks && offers(question) && question.firstMatch(of: pointsBack) != nil
+        guard leads || offered else { return [:] }
         var items: [Int: String] = [:]
         for item in list {
             let text = plain(item.text)

@@ -41,6 +41,11 @@ struct Mark {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     at: i64,
+    /// When the prompt it marked was written down. A mark marks only that prompt
+    /// from then on, so once it's rewound away or paged out of a read, the same
+    /// words sent again from the Mac aren't taken for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    took: Option<i64>,
 }
 
 const KEEP: usize = 400;
@@ -124,6 +129,7 @@ pub(crate) fn note(session: Option<&AgentSession>, text: &str, via: Via, name: O
         via,
         name: name.filter(|n| !n.trim().is_empty()),
         at,
+        took: None,
     };
     let saved = with_marks(|marks| {
         marks.retain(|m| at - m.at < KEEP_MS);
@@ -133,7 +139,11 @@ pub(crate) fn note(session: Option<&AgentSession>, text: &str, via: Via, name: O
         serde_json::to_vec(marks).unwrap_or_default()
     });
     NOTED.fetch_add(1, Ordering::Relaxed);
-    if let Err(e) = crate::fsatomic::write(&path(), &saved, crate::fsatomic::Mode::Exact(0o600)) {
+    save(&saved);
+}
+
+fn save(marks: &[u8]) {
+    if let Err(e) = crate::fsatomic::write(&path(), marks, crate::fsatomic::Mode::Exact(0o600)) {
         eprintln!("warning: could not note where a prompt came from: {e}");
     }
 }
@@ -203,7 +213,22 @@ pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
         return;
     }
     marks.sort_by_key(|m| m.at);
-    mark_prompts(&marks, items);
+    let took = mark_prompts(&marks, items);
+    if took.is_empty() {
+        return;
+    }
+    let saved = with_marks(|stored| {
+        for (mark, at) in &took {
+            if let Some(m) = stored
+                .iter_mut()
+                .find(|m| m.took.is_none() && **m == marks[*mark])
+            {
+                m.took = Some(*at);
+            }
+        }
+        serde_json::to_vec(stored).unwrap_or_default()
+    });
+    save(&saved);
 }
 
 /// Whether a prompt the agent wrote down at `at` can be the one noted at `noted`.
@@ -211,7 +236,9 @@ fn taken_after(noted: i64, at: i64) -> bool {
     at >= noted - SKEW_MS && at - noted <= TAKEN_WITHIN_MS
 }
 
-fn mark_prompts(marks: &[Mark], items: &mut [Item]) {
+/// Marks the prompts in `items` that `marks` noted, and says which marks took a
+/// prompt for the first time: the mark's index, and when its prompt was written.
+fn mark_prompts(marks: &[Mark], items: &mut [Item]) -> Vec<(usize, i64)> {
     let prompts: Vec<(usize, i64, u64)> = items
         .iter()
         .enumerate()
@@ -225,14 +252,24 @@ fn mark_prompts(marks: &[Mark], items: &mut [Item]) {
         })
         .collect();
     let mut taken = vec![false; prompts.len()];
-    for mark in marks {
+    let mut took = Vec::new();
+    let owned = |m: &&Mark| m.took.is_some();
+    let order = marks.iter().enumerate().filter(|(_, m)| owned(m));
+    for (m, mark) in order.chain(marks.iter().enumerate().filter(|(_, m)| !owned(m))) {
         let found = prompts.iter().enumerate().position(|(p, &(_, at, words))| {
-            !taken[p] && words == mark.words && taken_after(mark.at, at)
+            !taken[p]
+                && words == mark.words
+                && mark
+                    .took
+                    .map_or_else(|| taken_after(mark.at, at), |took| took == at)
         });
         let Some(p) = found else {
             continue;
         };
         taken[p] = true;
+        if mark.took.is_none() {
+            took.push((m, prompts[p].1));
+        }
         if let Body::Prompt { origin, .. } = &mut items[prompts[p].0].body {
             *origin = Some(PromptOrigin {
                 via: mark.via,
@@ -240,6 +277,7 @@ fn mark_prompts(marks: &[Mark], items: &mut [Item]) {
             });
         }
     }
+    took
 }
 
 /// A prompt the desktop typed in for someone, from Send later or dictation.

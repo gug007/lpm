@@ -825,6 +825,10 @@ enum Wire {
         json(["t": "todoRun", "id": id, "agent": agent, "where": place])
     }
 
+    static func todoRun(id: String, agent: String, tab: String) -> String {
+        json(["t": "todoRun", "id": id, "agent": agent, "tab": tab])
+    }
+
     // MARK: lock or sleep (a Mac whose `features` has "power")
 
     static func power() -> String { json(["t": "power"]) }
@@ -2875,6 +2879,8 @@ struct TerminalInfo: Identifiable, Hashable {
     let switchedFrom: String?
     // A Claude tab whose turn stopped at a usage limit, while that still holds.
     let limitStop: LimitStop?
+    // Where the tab's chat and its forks part; none from an older server.
+    let forks: [ConversationForkMark]
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
@@ -2898,6 +2904,7 @@ struct TerminalInfo: Identifiable, Hashable {
         switchingTo = o["switchingTo"] as? String
         switchedFrom = o["switchedFrom"] as? String
         limitStop = LimitStop(o["limitStop"] as? [String: Any])
+        forks = ConversationForkMark.list(o["forks"])
     }
 }
 

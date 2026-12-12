@@ -64,6 +64,40 @@ export function readBody(lines: string[], first: number): string[] {
   return body;
 }
 
+/** What Claude says about the call under its last dashed rule, above the
+ *  question: why a command needs approval, what an MCP tool does, with the rows
+ *  it wrapped joined back. A card that shows the call itself in place of the
+ *  details shows these with it. None without such a rule. */
+export function readRemarks(lines: string[], first: number, cols: number): string[] {
+  const rows: string[] = [];
+  let ruled = false;
+  for (let i = first - 1; i >= 0 && first - i <= MAX_BODY_LINES; i--) {
+    const line = lines[i];
+    if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line) || ASK_TABS.test(line)) break;
+    if (ANY_RULE.test(line)) {
+      ruled = true;
+      break;
+    }
+    if (isBlank(line)) rows.unshift("");
+    else if (!TIP.test(line)) rows.unshift(line.trimEnd());
+  }
+  const span = ruled ? questionRows(rows, cols) : null;
+  if (!span) return [];
+  const remarks: string[] = [];
+  let above = "";
+  for (const row of rows.slice(0, span[0])) {
+    if (!row) {
+      above = "";
+      continue;
+    }
+    const text = row.replace(GUTTER, "").trim();
+    if (above && remarks.length && wrapped(above, text, cols)) remarks[remarks.length - 1] += ` ${text}`;
+    else remarks.push(text);
+    above = row;
+  }
+  return remarks;
+}
+
 /** Rows of one question back into its text: a paragraph's rows joined by
  *  spaces, its paragraphs by newlines. */
 export function joinRows(rows: string[]): string {

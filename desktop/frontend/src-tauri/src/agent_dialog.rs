@@ -65,6 +65,11 @@ pub struct AgentDialog {
     /// it: an MCP tool's description under its name, say.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub more: Vec<String>,
+    /// What Claude says about the call under its last dashed rule, above the
+    /// question (a command's warning, an MCP tool's description), for a card
+    /// that shows the call itself in place of `details`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub remarks: Vec<String>,
     pub options: Vec<AgentDialogOption>,
     /// Claude Code draws a preview beside the options: a number only moves to
     /// its option, and Enter answers.
@@ -331,10 +336,16 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         None if ask => split_asked(&body, cols),
         None => split_body(&body, cols),
     };
+    let remarks = if ask || tabs.is_some() {
+        Vec::new()
+    } else {
+        read_remarks(lines, first, cols)
+    };
     Some(AgentDialog {
         question,
         details,
         more,
+        remarks,
         options,
         submit,
         tabs,
@@ -470,7 +481,7 @@ mod body;
 
 #[path = "agent_dialog_input.rs"]
 mod input;
-use body::{join_rows, read_body, split_asked, split_body};
+use body::{join_rows, read_body, read_remarks, split_asked, split_body};
 
 #[path = "agent_dialog_form.rs"]
 mod form;
@@ -508,6 +519,10 @@ mod input_tests;
 #[cfg(test)]
 #[path = "agent_dialog_titles_tests.rs"]
 mod titles_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_remarks_tests.rs"]
+mod remarks_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_mcp_tests.rs"]

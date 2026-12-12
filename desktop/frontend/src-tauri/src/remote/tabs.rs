@@ -61,7 +61,8 @@ pub(super) fn with_agent_sessions(hub: &RemoteHub, terminals: &mut [Value]) {
 
 /// Records the tab list the frontend just reported and says whether anything a
 /// remote shows — which tabs, their order, names, pins, icons, menu, a close that
-/// waits for an agent or a move to another Claude account — changed.
+/// waits for an agent, a move to another Claude account or where forks split
+/// off — changed.
 pub(super) fn note_tree(
     hub: &RemoteHub,
     project: &str,
@@ -88,7 +89,8 @@ pub(super) fn note_tree(
                 item.get("closesWhenDone"),
                 item.get("canSwitchAccount"),
                 item.get("switchingTo"),
-                item.get("switchedFrom")
+                item.get("switchedFrom"),
+                item.get("forks")
             ])
         })
         .collect();
@@ -270,5 +272,18 @@ mod tests {
         assert!(note_tree(&hub, "p", ids(), &[tab("b", false)]));
         assert!(note_tree(&hub, "p", ids(), &[tab("b", true)]));
         assert!(note_tree(&hub, "p", vec![], &[]));
+    }
+
+    #[test]
+    fn a_fork_made_or_closed_counts_as_a_change() {
+        let hub = RemoteHub::default();
+        let ids = || vec!["p-1".to_string()];
+        let plain = json!({ "id": "p-1", "label": "Claude" });
+        let forked = json!({ "id": "p-1", "label": "Claude",
+            "forks": [{ "id": "p-2", "kind": "into", "label": "Claude · fork", "at": 1, "tab": "p-2" }] });
+        assert!(note_tree(&hub, "p", ids(), &[plain.clone()]));
+        assert!(note_tree(&hub, "p", ids(), &[forked.clone()]));
+        assert!(!note_tree(&hub, "p", ids(), &[forked]));
+        assert!(note_tree(&hub, "p", ids(), &[plain]));
     }
 }

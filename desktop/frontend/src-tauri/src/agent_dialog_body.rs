@@ -51,6 +51,52 @@ pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String>
     body
 }
 
+/// What Claude says about the call under its last dashed rule, above the
+/// question: why a command needs approval, what an MCP tool does, with the rows
+/// it wrapped joined back. A card that shows the call itself in place of the
+/// details shows these with it. None without such a rule.
+pub(super) fn read_remarks<S: AsRef<str>>(lines: &[S], first: usize, cols: usize) -> Vec<String> {
+    let mut rows = Vec::new();
+    let mut ruled = false;
+    for line in lines[..first].iter().rev().take(MAX_BODY_LINES) {
+        let line = line.as_ref();
+        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) || form::is_ask(line) {
+            break;
+        }
+        if ANY_RULE.is_match(line) {
+            ruled = true;
+            break;
+        }
+        if is_blank(line) {
+            rows.push(String::new());
+        } else if !TIP.is_match(line) {
+            rows.push(line.trim_end().to_string());
+        }
+    }
+    rows.reverse();
+    let Some((start, _)) = ruled.then(|| question_rows(&rows, cols)).flatten() else {
+        return Vec::new();
+    };
+    let mut remarks: Vec<String> = Vec::new();
+    let mut above: Option<&str> = None;
+    for row in &rows[..start] {
+        if row.is_empty() {
+            above = None;
+            continue;
+        }
+        let text = GUTTER.replace(row, "").trim().to_string();
+        match (above, remarks.last_mut()) {
+            (Some(above), Some(last)) if wrapped(above, &text, cols) => {
+                last.push(' ');
+                last.push_str(&text);
+            }
+            _ => remarks.push(text),
+        }
+        above = Some(row);
+    }
+    remarks
+}
+
 /// Rows of one question back into its text: a paragraph's rows joined by
 /// spaces, its paragraphs by newlines.
 pub(super) fn join_rows(rows: &[String]) -> String {

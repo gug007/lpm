@@ -19,3 +19,6 @@ fun LpmClient.todoRemove(id: String) = send(Wire.todoRemove(id))
 
 fun LpmClient.todoRun(id: String, agent: String, place: String) =
     send(Wire.todoRun(id, agent, place))
+
+fun LpmClient.todoRunInTab(id: String, agent: String, tab: String) =
+    send(Wire.todoRunInTab(id, agent, tab))

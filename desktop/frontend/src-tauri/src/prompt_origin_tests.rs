@@ -22,6 +22,7 @@ fn mark(text: &str, via: Via, at: i64) -> Mark {
         via,
         name: None,
         at,
+        took: None,
     }
 }
 
@@ -97,4 +98,41 @@ fn a_phone_prompt_is_a_paste_then_return_on_its_own() {
     assert_eq!(phone_prompt("t1", "y\r"), None);
     assert_eq!(phone_prompt("t1", "\x1b[A\r"), None);
     assert_eq!(phone_prompt("t1", "\0abcd"), None);
+}
+
+#[test]
+fn a_mark_that_took_a_prompt_marks_only_that_one() {
+    let mut first = vec![prompt("a", "add a discount", 10_000)];
+    let noted = mark("add a discount", Via::Phone, 9_000);
+    assert_eq!(
+        mark_prompts(&[noted.clone()], &mut first),
+        vec![(0, 10_000)]
+    );
+
+    let took = Mark {
+        took: Some(10_000),
+        ..noted
+    };
+    let mut rewound = vec![prompt("b", "add a discount", 600_000)];
+    assert!(mark_prompts(&[took.clone()], &mut rewound).is_empty());
+    assert_eq!(origins(&rewound), vec![None]);
+
+    let mut read_again = vec![
+        prompt("a", "add a discount", 10_000),
+        prompt("b", "add a discount", 600_000),
+    ];
+    assert!(mark_prompts(&[took], &mut read_again).is_empty());
+    assert_eq!(origins(&read_again), vec![Some(Via::Phone), None]);
+}
+
+#[test]
+fn a_mark_with_its_prompt_claims_it_before_an_older_one() {
+    let mut items = vec![prompt("a", "go on", 60_000)];
+    let older = mark("go on", Via::Later, 1_000);
+    let owner = Mark {
+        took: Some(60_000),
+        ..mark("go on", Via::Phone, 59_000)
+    };
+    mark_prompts(&[older, owner], &mut items);
+    assert_eq!(origins(&items), vec![Some(Via::Phone)]);
 }

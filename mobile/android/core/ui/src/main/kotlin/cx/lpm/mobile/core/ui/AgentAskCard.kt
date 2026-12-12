@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -97,7 +98,8 @@ private data class Writing(val key: String, val since: String?)
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
  * ConversationAsk does: [title] says what it wants, [counts] what its edit adds and
  * removes, and [step] draws its command or diff in place of the dialog's details,
- * which otherwise show whole when [clampDetails] is off. Its [header] says who asks and
+ * which otherwise show whole when [clampDetails] is off, with what Claude says about it
+ * under the step (its remarks). Its [header] says who asks and
  * for how long, over a plain card whose answers read as the conversation words them
  * ([ConversationAsk.optionText]), the one Enter would pick ringed, and a form's preview
  * of it under them. With [onForm], a form of several questions shows its tabs, its note,
@@ -186,6 +188,13 @@ fun AgentAskCard(
         val details = if (clampDetails) dialog.details else dialog.details + dialog.more
         if (step != null) {
             AskCardSubject(spacing) { step() }
+            if (dialog.remarks.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    dialog.remarks.forEach { remark ->
+                        Text(remark, style = typography.footnote, color = colors.secondaryLabel)
+                    }
+                }
+            }
         } else if (details.isNotEmpty()) {
             AskCardSubject(spacing) {
                 details.forEachIndexed { index, detail ->

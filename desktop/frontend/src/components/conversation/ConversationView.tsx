@@ -4,6 +4,7 @@ import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
 import { closingQuestion } from "../../conversation/closingQuestion";
+import { forkMarksKey, type ForkMark } from "../../conversation/forkMarks";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
@@ -71,6 +72,8 @@ interface ConversationViewProps {
   focused: boolean;
   actions: ConversationActions;
   onShowTerminal: () => void;
+  /** Where this chat and its forks part. */
+  forks?: ForkMark[];
 }
 
 const PLACEHOLDER = "flex h-full items-center justify-center";
@@ -89,6 +92,7 @@ export function ConversationView({
   focused,
   actions,
   onShowTerminal,
+  forks,
 }: ConversationViewProps) {
   const { provider, sessionId } = session;
   const live = status?.state === "working" || status?.state === "needs-you";
@@ -112,9 +116,12 @@ export function ConversationView({
   const [endedOn, setEndedOn] = useState<string>();
   if (!feed.live && last && endedOn !== last.id) setEndedOn(last.id);
   const working = feed.live && last?.id !== endedOn;
+  const forksKey = forkMarksKey(forks ?? []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
+  const forkMarks = useMemo(() => forks ?? [], [forksKey]);
   const rows = useMemo(
-    () => conversationRows(list.items, working, { splitAt: firstNewId }),
-    [list.items, working, firstNewId],
+    () => conversationRows(list.items, working, { splitAt: firstNewId, forks: forkMarks }),
+    [list.items, working, firstNewId, forkMarks],
   );
   const newRow = useMemo(
     () => (firstNewId ? rows.find((row) => rowHolds(row, firstNewId))?.id : undefined),

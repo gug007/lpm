@@ -1,5 +1,6 @@
 import { agentSessionOf, resumableSessionRefOf, type AgentSessionRef } from "./agentSession";
 import { isClaudeTab } from "./claudeTab";
+import { forkMarksKey, forkMarksOf, type ForkMark } from "./conversation/forkMarks";
 import { canForkSession, forkedFromOf } from "./forkSession";
 import { followsAgentTitle, terminalDisplayLabel, type TerminalInstance } from "./paneTree";
 import { peerSlugOf } from "./peer/markers";
@@ -15,7 +16,8 @@ import { detectAICLI } from "./slashCommands";
 // phone's list opens that tab instead of a second agent. The `can*` flags gate the phone's tab menu the
 // way the desktop's own tab menu is gated. While the tab moves to another
 // Claude account, `switchingTo` names it and `switchedFrom` is the terminal the
-// tab ran before.
+// tab ran before. `forks` are where its chat and its forks part, for the
+// phone's chat to mark as the desktop's does.
 export interface RemoteTab {
   id: string;
   label: string;
@@ -33,6 +35,7 @@ export interface RemoteTab {
   closesWhenDone: boolean;
   switchingTo: string | null;
   switchedFrom: string | null;
+  forks: ForkMark[];
 }
 
 export function remoteTabOf(
@@ -42,7 +45,15 @@ export function remoteTabOf(
     sessionsReachable,
     label,
     move,
-  }: { localSessions: boolean; sessionsReachable: boolean; label?: string; move?: ClaudeSwitch },
+    tabs = [],
+  }: {
+    localSessions: boolean;
+    sessionsReachable: boolean;
+    label?: string;
+    move?: ClaudeSwitch;
+    /** The project's other tabs, which its forks are among. */
+    tabs?: TerminalInstance[];
+  },
 ): RemoteTab {
   const canFork = canForkSession(t.resumeCmd);
   const local = localSessions && peerSlugOf(t.id) === null;
@@ -68,6 +79,7 @@ export function remoteTabOf(
     closesWhenDone: t.closeWhenDone !== undefined,
     switchingTo: move?.to ?? null,
     switchedFrom: move && move.from !== t.id ? move.from : null,
+    forks: forkMarksOf(t, tabs),
   };
 }
 
@@ -93,7 +105,8 @@ export function sameRemoteTabs(a: RemoteTab[], b: RemoteTab[]): boolean {
         p.canSwitchAccount === b[i].canSwitchAccount &&
         p.closesWhenDone === b[i].closesWhenDone &&
         p.switchingTo === b[i].switchingTo &&
-        p.switchedFrom === b[i].switchedFrom,
+        p.switchedFrom === b[i].switchedFrom &&
+        forkMarksKey(p.forks) === forkMarksKey(b[i].forks),
     )
   );
 }

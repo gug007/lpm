@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -161,16 +162,28 @@ internal class ComposerAskAnswer(
 
     /**
      * What a message sent now does, with no answer begun: while the agent's question waits,
-     * as the Mac read it for the report standing now, it answers the question's text box
-     * ([answerBox]), or with none it waits.
+     * as the Mac read it for the report standing now or before the agent starts, it answers
+     * the question's text box ([answerBox]), or with none it waits.
      */
     fun reply(): AskReply {
-        val dialogs = dialogs?.takeIf { it.inputAvailable } ?: return AskReply.Prompt
-        val read = dialogs.state.value.reads[termId] ?: return AskReply.Prompt
+        val dialogs = dialogs ?: return AskReply.Prompt
+        val now = projects?.state?.value
+        val read = dialogs.state.value.reads[termId]?.takeIf {
+            dialogs.inputAvailable && now != null && asking(it, now) != null && now.standing(it)
+        }
+        if (read != null) return answering(read, writes = true)
+        val start = dialogs.asksBeforeStart(termId) ?: return AskReply.Prompt
+        return answering(start, dialogs.inputAvailable)
+    }
+
+    /** The key bar offers no replies while the agent asks before it starts. */
+    val asksBeforeStart: Flow<Boolean> = dialogs?.let { d ->
+        d.state.map { d.asksBeforeStart(termId) != null }.distinctUntilChanged()
+    } ?: flowOf(false)
+
+    private fun answering(read: AgentDialogRead, writes: Boolean): AskReply {
         val dialog = read.dialog ?: return AskReply.Prompt
-        val now = projects?.state?.value ?: return AskReply.Prompt
-        if (asking(read, now) == null || !now.standing(read)) return AskReply.Prompt
-        val box = dialog.answerBox() ?: return AskReply.Wait
+        val box = dialog.answerBox()?.takeIf { writes } ?: return AskReply.Wait
         return AskReply.Answer(AskAnswerTarget(read, dialog, box))
     }
 

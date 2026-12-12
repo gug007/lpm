@@ -44,10 +44,13 @@ extension AppModel {
     /// For Claude Code, Send then takes the prompt's place (`ComposerEditing`).
     func editPrompt(_ text: String, item: String, images: Int, in term: TerminalInfo, from source: AnswerSource) {
         let composer = composerStore(for: term.id, project: term.project, label: term.label)
+        let draft = composer.text
+        let pictures = composer.attachments.map(\.id)
         composer.appendParagraph(text)
+        composer.focusAsked += 1
         if canRewind(cli: term.cli) {
             let at = conversations.list(term.id).items.first { $0.id == item }?.at
-            composer.editing = ComposerEditing(item: item, at: at)
+            composer.editing = ComposerEditing(item: item, at: at, draft: draft, pictures: pictures)
             agentDialogs.answers.clear(term.id)
         }
         guard conversations.showsImages else { return }

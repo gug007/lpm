@@ -30,6 +30,7 @@ final class ConversationShownCache {
     private var items: [ConversationItem]?
     private var working = false
     private var firstNew: String?
+    private var forks: [ConversationForkMark] = []
     private var pace = ConversationPace()
     private var files: Set<String> = []
     private var shown = ConversationShown()
@@ -37,13 +38,14 @@ final class ConversationShownCache {
     /// `live` is the agent's status now, and `settled` that status once it's held for
     /// `ConversationPace.wait`.
     func shown(_ items: [ConversationItem], live: Bool, settled: Bool? = nil,
-               firstNew: String?) -> ConversationShown {
+               firstNew: String?, forks: [ConversationForkMark] = []) -> ConversationShown {
         pace.read(items, status: live, settled: settled)
         shown.live = pace.live
         let working = pace.working
         // An unchanged list is the same array, which compares at once.
-        if let made = self.items, made == items, working == self.working, firstNew == self.firstNew { return shown }
-        let rows = ConversationRow.rows(items, live: working, splitAt: firstNew)
+        if let made = self.items, made == items, working == self.working, firstNew == self.firstNew,
+           forks == self.forks { return shown }
+        let rows = ConversationRow.rows(items, live: working, splitAt: firstNew, forks: forks)
         let files = ConversationFileLinks.files(items)
         // The same links while no new file comes in, so the answers needn't be drawn again.
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }
@@ -61,6 +63,7 @@ final class ConversationShownCache {
         self.items = items
         self.working = working
         self.firstNew = firstNew
+        self.forks = forks
         self.files = files
         return shown
     }

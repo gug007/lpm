@@ -57,6 +57,11 @@ extension AppModel {
         if runsOpenCode(terminal), agentRow(terminal: terminal, project: project)?.state == .needsYou { return .wait }
         let entries = projects.first { $0.name == project }?.statusEntries ?? []
         let shown = asked(terminal: terminal, project: project).flatMap { $0.read.stands(in: entries) ? $0 : nil }
+        if shown == nil, let start = agentDialogs.asksBeforeStart(terminal: terminal) {
+            let agent = conversationSource(terminal: terminal, project: project).map(conversationProvider) ?? "claude"
+            let reply = AskReply(start, agent: providerMeta(agent).short, writes: agentDialogs.inputAvailable)
+            return reply == .prompt ? .wait : reply
+        }
         return AskReply(shown?.read, agent: shown?.agent ?? "", writes: agentDialogs.inputAvailable)
     }
 }

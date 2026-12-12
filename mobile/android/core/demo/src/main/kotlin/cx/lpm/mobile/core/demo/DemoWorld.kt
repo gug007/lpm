@@ -199,6 +199,8 @@ internal class DemoWorld(val clock: Clock) {
         var tabKey: String? = null,
         // A Claude tab whose turn stopped at a usage limit, as the Mac lists it.
         var limitStop: Dict? = null,
+        // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
+        var forks: List<Dict> = emptyList(),
         // Waits for its agent, then closes.
         var closesWhenDone: Boolean = false
     )

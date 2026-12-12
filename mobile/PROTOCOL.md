@@ -175,7 +175,7 @@ start;
 to approve (see [Talk](#talk));
 `"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
 and the `todos` push (see [To-dos](#to-dos)); `"todosNextOn"` — `nextOn` on `todoAdd`
-and `todoUpdate`, the day a to-do waits for;
+and `todoUpdate`, the day a to-do waits for; `"todoRunInTab"` — `tab` on `todoRun`;
 `"queuedPrompts"` — `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`, and the
 `queued` push (see [Queued prompts](#queued-prompts)); not offered by a headless host;
 `"projectAbout"` — `setProjectAbout` and `duplicate`'s `abouts`; `"linkIcon"` —
@@ -1000,6 +1000,7 @@ keeps it.
 | `{ "t": "todoMove", "id": "<id>", "before"?: "<id>", "after"?: "<id>" }` | the same frame — puts it just before `before`, else just after `after`, else last |
 | `{ "t": "todoRemove", "id": "<id>" }` | the same frame, without it |
 | `{ "t": "todoRun", "id": "<id>", "agent": "<agent id>", "where": "here"\|"copy"\|"worktree" }` | the same frame; `ok: true` means the main window has started it, and the to-do arrives as `running` with the next push. `agent` is an `id` from `agentOptions`. Refused when the main window is closed, the to-do isn't waiting or has no project, or the agent isn't offered |
+| `{ "t": "todoRun", "id": "<id>", "agent": "<agent>", "tab": "<termId>" }` | the same frame — only when `features` has `"todoRunInTab"`. The phone has already sent the to-do's text to that tab's agent, as its composer sends a prompt; the Mac marks it `running` on that tab (`tab` becomes `<project>\|<termId>`) and it shows Running until the agent finishes, as one started from a desktop chat does. `agent` is the tab's agent (`claude`, `codex`, …). Refused when the to-do isn't waiting or has no project; the main window needn't be open |
 | *(server push)* | `{ "t": "todos", "rev": N, "items": [Todo…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
 **Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "rank": N, "nextOn": "YYYY-MM-DD"\|"", "cameUp": "YYYY-MM-DD"\|"" }`. A Mac that predates days leaves out the last two. Show them as the desktop does: Needs your review (`review`, latest change first), Running, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three without a `nextOn` as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`.
@@ -2396,13 +2397,18 @@ the question and its options under the agent's row and answer with one tap.
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "start"?: true, "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "notice"?: true, "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "remarks"?: ["…"], "notice"?: true, "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason); `more` is the rest of them, for a card with
 room for it (an MCP tool's description under its name, say), absent when there
 is none and from an older Mac. The chat's card shows `details` and `more`
-whole; an alert or a small card, `details` alone. An option that is `typed` ("Type
+whole; an alert or a small card, `details` alone. A chat card that draws the
+call itself (the command, the diff) in place of `details` shows `remarks` under
+it: what Claude says about the call under its last dashed rule, above the
+question, such as why a command needs approval or an MCP tool's description,
+one line each, wrapped lines joined. Absent when there is none, for a question
+form, and from an older Mac. An option that is `typed` ("Type
 something.", "Chat about this") doesn't answer by itself; without
 `"agentDialogInput"` the phone picks it and then opens the tab. In a pick-many
 question each option carries `checked`, and picking one ticks or clears its box
@@ -2451,7 +2457,10 @@ shows and again a moment after each time the terminal draws or comes back in a
 conversation. It stops when the last chat reading the tab leaves the screen, or a
 report or a prompt sent takes over. A pick there stays sent until the dialog on
 screen changes or goes away: the read's missing `key` doesn't mean the agent
-moved on.
+moved on. While it shows, a message from the reply field is held as one sent
+while a question waits (see Answering in words), and the key bar offers no
+replies: Enter would pick the highlighted answer, which for the folder question
+is "No, exit".
 
 ##### A question form
 
@@ -3306,6 +3315,24 @@ claudeAccount?: string // with canSwitchAccount: the account the tab runs as ("d
 switchingTo?: string   // while the tab moves to another account: that account's name
 switchedFrom?: string  // … and the terminal id the tab ran before, which a phone showing it follows here
 limitStop?: LimitStop  // a Claude tab whose turn stopped at a usage limit, while that still holds
+forks?: [ForkMark]     // where the tab's chat and its forks part; absent with none
+```
+**ForkMark** — a rule in an agent tab's chat where it and a fork of it part, as the desktop
+draws it:
+```
+id: string             // "from", or the fork's terminal id
+kind: "from" | "into"  // "from": this tab is a fork — "Forked from <label> · <time>",
+                       // before its first turn of its own (at the end while it has none).
+                       // "into": a fork of this tab — "Forked here into <label> · <time>",
+                       // after the turn its `cut` is in (that turn may be followed by
+                       // turns the original went on with), or for a whole fork before
+                       // this tab's first turn after `at` (at the end when there is none)
+label: string          // the other tab's name
+at: unix MILLIS        // when the fork was made
+cut?: string           // "into" only: the entry of this chat the fork ends with. Drop the
+                       // mark while that entry isn't among those loaded
+tab?: string           // the other tab's terminal id while it's open: "Open original"
+                       // ("from") or "Open fork" ("into") goes there
 ```
 **LimitStop** — why a Claude tab stopped, and where its conversation can go on:
 ```

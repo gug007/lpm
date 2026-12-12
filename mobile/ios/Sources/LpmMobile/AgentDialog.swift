@@ -71,6 +71,10 @@ struct AgentDialog: Equatable {
     /// The rest of what it is about, past `details`, for a card with room for it:
     /// an MCP tool's description under its name.
     var more: [String] = []
+    /// What Claude says about the call under its last dashed rule, above the
+    /// question (a command's warning, an MCP tool's description), for a card that
+    /// shows the call itself in place of `details`.
+    var remarks: [String] = []
     /// What the agent has to say before it goes on, rather than a question about a
     /// call it waits on.
     var notice = false
@@ -129,6 +133,7 @@ extension AgentDialog {
         self.id = id
         self.mcpForm = mcpForm
         more = o["more"] as? [String] ?? []
+        remarks = o["remarks"] as? [String] ?? []
         notice = o["notice"] as? Bool ?? false
         question = o["question"] as? String ?? ""
         details = o["details"] as? [String] ?? []

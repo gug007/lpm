@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AgentSessionProvider } from "../../agentSession";
 import { stopKeys } from "../../agentStop";
 import { providerMeta } from "../../agentStatus";
@@ -29,8 +30,8 @@ const shortcuts = () => [
 ];
 
 // A conversation with nothing said yet: the keys the message box and this view
-// answer to, in place of an empty pane.
-export function ConversationKeys({ agent }: { agent: AgentSessionProvider }) {
+// answer to, in place of an empty pane, under what it can start from.
+export function ConversationKeys({ agent, children }: { agent: AgentSessionProvider; children?: ReactNode }) {
   return (
     <div className={`mx-auto flex w-full ${CARD_WIDTH} flex-col gap-5 px-8 py-10`}>
       <div className="flex flex-col gap-1.5">
@@ -42,6 +43,7 @@ export function ConversationKeys({ agent }: { agent: AgentSessionProvider }) {
           What you ask and what {providerMeta(agent).short} answers shows up here.
         </p>
       </div>
+      {children}
       <dl className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-7 gap-y-2.5">
         {shortcuts().map(({ keys, does }) => (
           <div key={does} className="flex items-center gap-3">

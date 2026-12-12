@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode, type RefObject } from "react
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
-import type { AgentSessionSummary } from "../../agentSessions";
+import type { AgentSessionSummary, SessionRow } from "../../agentSessions";
 import type { ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
@@ -43,6 +43,18 @@ export interface ConversationActions {
   accounts?: AccountMove;
   /** The tab a reply read aloud is from, for the player to name and go back to. */
   origin?: () => ReadingOrigin;
+  /** Puts another of the project's tabs on screen. */
+  openTab?: (terminalId: string) => void;
+  /** The project's recent conversations, for a chat with nothing in it yet to pick one up; absent where they can't be read. */
+  recent?: RecentChats;
+}
+
+// Picking up one of the project's past conversations: its tab when it's open,
+// else resumed in a new one.
+export interface RecentChats {
+  resume: (row: SessionRow) => void;
+  /** The tab a conversation is open in, if any. */
+  tabOf: (sessionId: string) => string | undefined;
 }
 
 // A Claude tab carrying its conversation on on another of the machine's accounts.

@@ -49,6 +49,9 @@ final class MarkdownCalloutTests: XCTestCase {
         XCTAssertEqual(followUps("Changed:\n\n- auth.ts\n- session.ts"), [])
         XCTAssertEqual(followUps("Next steps:\n\n- One\n\nThat's all for now."), [])
         XCTAssertEqual(followUps("Next steps:\n\n- One\n  - nested"), [])
+        XCTAssertEqual(followUps("Discounts work now.\n\n- `src/products.js` takes a `discount`\n- `src/discount.js` lists the sales\n\nShould I show it in the cart too?"), [])
+        XCTAssertEqual(followUps("Done.\n\n- Split the module\n- Rename it\n\nShould I do any of these?"),
+                       ["Split the module", "Rename it"])
     }
 
     /// The desktop's conversation/thoughtGist.test.ts.

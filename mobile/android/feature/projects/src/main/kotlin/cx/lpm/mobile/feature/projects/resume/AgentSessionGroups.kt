@@ -2,12 +2,13 @@ package cx.lpm.mobile.feature.projects.resume
 
 import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.ChatSearchChat
+import cx.lpm.mobile.core.ui.resume.ResumeRow
+import cx.lpm.mobile.core.ui.resume.agentSessionTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /** The day heading a past session sits under, as the desktop's Resume session list names it. */
@@ -28,9 +29,6 @@ sealed interface SessionDay {
     /** When it last ran is unknown. */
     data object Older : SessionDay
 }
-
-/** One past session with when it last ran, as its row shows it. */
-data class ResumeRow(val session: AgentSession, val time: String?)
 
 /** A conversation a search found the words in, with when it last ran. */
 data class FoundRow(val chat: ChatSearchChat, val time: String?)
@@ -83,21 +81,6 @@ fun agentSessionDay(updatedAt: Long, today: LocalDate, zone: ZoneId): SessionDay
         since(EARLIER_THIS_MONTH) -> SessionDay.EarlierThisMonth
         else -> SessionDay.Month(YearMonth.from(at.atZone(zone)))
     }
-}
-
-/**
- * When a session last ran: the time of day for today and yesterday ("9:41 AM"), the
- * date before that ("Oct 12"); null when unknown.
- */
-fun agentSessionTime(updatedAt: Long, today: LocalDate, zone: ZoneId, locale: Locale): String? {
-    if (updatedAt <= 0) return null
-    val at = Instant.ofEpochMilli(updatedAt).atZone(zone)
-    val format = if (!at.toLocalDate().isBefore(today.minusDays(1))) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
-    } else {
-        DateTimeFormatter.ofPattern("MMM d", locale)
-    }
-    return format.format(at)
 }
 
 /** "September 2026" for a session older than this month. */

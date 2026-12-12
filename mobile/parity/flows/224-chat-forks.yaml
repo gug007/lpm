@@ -1,0 +1,70 @@
+# A fork's chat ends where it split from the original, with the way back to it;
+# the original marks the same place with the way to the fork. Forked here from the
+# sample run's prompt, so both split after its turn.
+appId: cx.lpm.mobile
+name: 224-chat-forks
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 10000
+# As in 210-edit-resend: the chat is dragged to its start from above the question's card.
+- repeat:
+    times: 20
+    while:
+      notVisible: "I'll look at the current checkout implementation first."
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- waitForAnimationToEnd
+- longPressOn: "Implement the checkout redesign.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Fork Session"
+- scrollUntilVisible:
+    element:
+      text: "Forked from.*"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Open Original"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-fork
+- tapOn: "Open Original"
+# The original opens where it was left, at its start: the mark is further down,
+# reached by dragging above the question's card.
+- repeat:
+    times: 20
+    while:
+      notVisible: "Forked here into.*"
+    commands:
+      - swipe:
+          start: "50%,38%"
+          end: "50%,22%"
+          duration: 400
+- assertVisible: "Forked here into.*"
+- assertVisible: "Open Fork"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-original

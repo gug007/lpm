@@ -40,6 +40,12 @@ internal fun ConversationRowView(
 
         is ConversationRow.Gap -> ConversationGapDivider(row.label, modifier)
 
+        is ConversationRow.Fork -> ConversationForkRule(
+            row.mark,
+            onOpen = row.mark.tab?.let { tab -> actions.onOpenTab?.let { open -> { open(tab) } } },
+            modifier = modifier
+        )
+
         is ConversationRow.TurnEnd -> ConversationTurnEndView(
             row.end,
             actions,

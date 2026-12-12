@@ -12,7 +12,7 @@ import { setBrowserStartUrl } from "../../browserStartUrls";
 import { logDiagnostic } from "../../diagnostics";
 import { terminalStartFailed } from "./terminalStartFailed";
 import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
-import { claudeResumeSessionId } from "../../agentSession";
+import { claudeResumeSessionId, resumableSessionOf } from "../../agentSession";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
 import { useTerminalCommands } from "../../store/terminalCommands";
 import {
@@ -380,6 +380,7 @@ export function useTabCreation({
         return;
       }
       const launch = buildForkLaunch(tab.resumeCmd, written)!;
+      const from = resumableSessionOf(tab)?.sessionId;
       addTerminal(
         makeTerminal(id, forkLabel(tab.label), {
           startCmd: launch.startCmd ?? tab.startCmd,
@@ -389,7 +390,12 @@ export function useTabCreation({
           color: tab.color,
           // A fork carries on the same conversation, memory session included.
           memory: tab.memory,
-          forkOf: { label: terminalDisplayLabel(tab), at: Date.now() },
+          forkOf: {
+            label: terminalDisplayLabel(tab),
+            at: Date.now(),
+            ...(from ? { from } : {}),
+            ...(written && at ? { cut: at } : {}),
+          },
         }),
         paneId,
       );

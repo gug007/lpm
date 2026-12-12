@@ -44,6 +44,14 @@ final class McpFormTests: XCTestCase {
         XCTAssertEqual(order.more, [])
     }
 
+    func testWhatClaudeSaysAboutTheCallComesAsRemarks() {
+        let prompt = AgentDialog(["id": "p", "question": "Do you want to proceed?", "details": ["Tool use"],
+                                  "remarks": ["About the cafe — Order Coffee Tool:", "Order a coffee for pickup"],
+                                  "options": [["key": "1", "label": "Yes"], ["key": "2", "label": "No"]]])
+        XCTAssertEqual(prompt?.remarks, ["About the cafe — Order Coffee Tool:", "Order a coffee for pickup"])
+        XCTAssertEqual(order.remarks, [], "from an older Mac")
+    }
+
     func testALongerListSaysHowManyChoicesAreOutOfSight() {
         let field = McpFormField(["label": "Country", "current": true, "kind": "list", "choicesAbove": 25,
                                   "choicesBelow": 8, "choices": [["label": "Norway"]]])

@@ -5,6 +5,7 @@ import { spaceAbove } from "../../conversation/stepLines";
 import { ConversationAgent } from "./ConversationAgent";
 import { ConversationAgents } from "./ConversationAgents";
 import { ConversationAnswer } from "./ConversationAnswer";
+import { ConversationForkMark } from "./ConversationForkMark";
 import { ConversationRule } from "./ConversationRule";
 import { ConversationNotice } from "./ConversationNotice";
 import { ConversationPlan } from "./ConversationPlan";
@@ -22,6 +23,8 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       return <ConversationRule label={dayLabel(row.day)} />;
     case "gap":
       return <ConversationRule label={gapLabel(row.hours)} faint />;
+    case "fork":
+      return <ConversationForkMark mark={row.mark} />;
     case "turnEnd":
       return <ConversationTurnEnd id={row.id} end={row.end} />;
     case "steps":

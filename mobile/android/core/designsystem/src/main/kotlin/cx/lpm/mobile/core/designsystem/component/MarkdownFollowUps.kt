@@ -18,6 +18,15 @@ object MarkdownFollowUps {
             """ideas?|consider|from here|if you(?:'d| would)? like)\b""",
         RegexOption.IGNORE_CASE
     )
+
+    /**
+     * A closing question that offers the list above it points back at it; one that asks
+     * about something else leaves a list of what was done as it is.
+     */
+    private val POINTS_BACK = Regex(
+        """\b(these|those|them|either|any|which|both|all of|one of|the above)\b""",
+        RegexOption.IGNORE_CASE
+    )
     private val WHITESPACE = Regex("""\s+""")
     private val CODE = SpanStyle(fontFamily = FontFamily.Monospace)
     private val PLAIN = SpanStyle()
@@ -41,7 +50,9 @@ object MarkdownFollowUps {
         val leads = lead != null &&
             (lead.kind == Kind.Paragraph || lead.kind is Kind.Heading) &&
             offers(plain(lead.text))
-        if (!leads && !(asks && offers(plain(last.text)))) return emptyMap()
+        val question = plain(last.text)
+        val offered = asks && offers(question) && POINTS_BACK.containsMatchIn(question)
+        if (!leads && !offered) return emptyMap()
         return list.mapNotNull { item ->
             plain(item.text).takeIf { it.isNotEmpty() && it.length <= MAX_CHARS }
                 ?.let { item.id to it }

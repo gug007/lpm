@@ -43,4 +43,11 @@ sealed interface WireTodos {
         put("agent", agent)
         put("where", place)
     }
+
+    /** A to-do already sent to the agent of tab [tab]; only where `features` has "todoRunInTab". */
+    fun todoRunInTab(id: String, agent: String, tab: String): String = frame("todoRun") {
+        put("id", id)
+        put("agent", agent)
+        put("tab", tab)
+    }
 }

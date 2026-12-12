@@ -83,18 +83,22 @@ extension ConversationRow {
     ///   retried, the live turn's too, so it reads the same everywhere;
     /// - a day divider where the date changes, and a gap where a prompt comes over
     ///   an hour after what came before.
+    /// - a rule where this chat and a fork of it part (`ConversationForkPlacer`).
     /// The last turn counts as finished only once the agent isn't `live`. A run of
     /// steps breaks at `splitAt`, so the reader's "New" divider can go between two.
     static func rows(_ items: [ConversationItem], live: Bool = false, now: Date = .now,
-                     splitAt: String? = nil, calendar: Calendar = .current) -> [ConversationRow] {
+                     splitAt: String? = nil, forks: [ConversationForkMark] = [],
+                     calendar: Calendar = .current) -> [ConversationRow] {
         var rows: [ConversationRow] = []
         var drawer = RowDrawer(calendar: calendar, today: calendar.startOfDay(for: now), splitAt: splitAt)
+        var forked = ConversationForkPlacer(forks)
         let starts = items.indices.filter { $0 == 0 || items[$0].startsTurn }
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
             let turn = markRetried(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)]))
             let finished = n < starts.count - 1 || !live
             let prompt = turn[0].startsTurn ? turn[0] : nil
+            rows += forked.before(turn).map(ConversationRow.fork)
             if let prompt, let at = prompt.at, let lastAt {
                 let away = at.timeIntervalSince(lastAt)
                 if away >= gapAfter, calendar.isDate(at, inSameDayAs: lastAt) {
@@ -133,6 +137,7 @@ extension ConversationRow {
             }
             lastAt = turn.last { $0.at != nil }?.at ?? lastAt
         }
+        rows += forked.rest().map(ConversationRow.fork)
         return rows
     }
 

@@ -33,6 +33,8 @@ data class TerminalInfo(
     val switchedFrom: String? = null,
     // A Claude tab whose turn stopped at a usage limit, while that still holds.
     val limitStop: LimitStop? = null,
+    // Where the tab's chat and its forks part; none from an older server.
+    val forks: List<ConversationForkMark> = emptyList(),
     // The desktop tab's own identity, the same across the new ids a restart or a move
     // to another Claude account gives it; the id from an older server.
     val tabKey: String = id
@@ -61,6 +63,7 @@ data class TerminalInfo(
             switchingTo = o.string("switchingTo"),
             switchedFrom = o.string("switchedFrom"),
             limitStop = LimitStop.parse(o.obj("limitStop")),
+            forks = ConversationForkMark.list(o),
             tabKey = o.string("tabKey")?.takeIf { it.isNotEmpty() } ?: o.string("id").orEmpty()
         )
     }

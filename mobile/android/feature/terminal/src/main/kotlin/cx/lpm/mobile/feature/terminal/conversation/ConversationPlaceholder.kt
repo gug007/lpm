@@ -44,13 +44,19 @@ internal fun ConversationPlaceholder(
             modifier.verticalScroll(rememberScrollState()).padding(16.dp).readable()
         )
 
-        state.loaded -> EmptyState(
-            title = stringResource(R.string.conversation_empty),
-            icon = painterResource(DesignR.drawable.ic_chat_bubble),
-            modifier = modifier,
-            description = { PlaceholderText(stringResource(R.string.conversation_empty_detail)) }
-        )
+        state.loaded -> actions.start?.invoke(modifier) ?: ConversationEmpty(modifier)
     }
+}
+
+/** A chat with nothing in it yet, and nothing to start it from. */
+@Composable
+internal fun ConversationEmpty(modifier: Modifier = Modifier) {
+    EmptyState(
+        title = stringResource(R.string.conversation_empty),
+        icon = painterResource(DesignR.drawable.ic_chat_bubble),
+        modifier = modifier,
+        description = { PlaceholderText(stringResource(R.string.conversation_empty_detail)) }
+    )
 }
 
 @Composable

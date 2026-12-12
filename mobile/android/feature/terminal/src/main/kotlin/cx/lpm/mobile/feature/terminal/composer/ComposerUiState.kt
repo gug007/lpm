@@ -76,6 +76,8 @@ data class ComposerUiState(
     val ask: ComposerAsk? = null,
     /** Why the last answer written here didn't go. */
     val askProblem: AskAnswerProblem? = null,
+    /** The agent asks before it starts: Return would pick its highlighted answer. */
+    val asksBeforeStart: Boolean = false,
     /** The agent whose own chat shows over the tab's, while the chat does. */
     val openAgent: OpenAgent? = null,
     /** The key bar's ctrl holds for this terminal's next key. */

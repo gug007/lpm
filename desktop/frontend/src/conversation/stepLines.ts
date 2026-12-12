@@ -48,11 +48,16 @@ export const hugsWords = (above: ConversationRow | undefined, row: ConversationR
 
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 export const opensNextTurn = (above: ConversationRow | undefined, row: ConversationRow) =>
-  row.kind === "item" && row.item.kind === "prompt" && above !== undefined && above.kind !== "day" && above.kind !== "gap";
+  row.kind === "item" &&
+  row.item.kind === "prompt" &&
+  above !== undefined &&
+  above.kind !== "day" &&
+  above.kind !== "gap" &&
+  above.kind !== "fork";
 
 /** The room above a row in the conversation's list. */
 export function spaceAbove(above: ConversationRow | undefined, row: ConversationRow, compact: boolean): string {
   if (!above) return "";
-  if (opensNextTurn(above, row)) return "pt-6";
+  if (opensNextTurn(above, row) || row.kind === "fork") return "pt-6";
   return compact && hugsWords(above, row) ? "pt-0.5" : "pt-2.5";
 }

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
+import cx.lpm.mobile.core.data.agents.AgentLaunchState
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
@@ -17,14 +19,19 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.todos.TodosState
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentFormAction
+import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
+import cx.lpm.mobile.core.model.ConversationForkMark
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationNotices
 import cx.lpm.mobile.core.model.ConversationPace
@@ -36,12 +43,18 @@ import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.model.TodoListing
+import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
+import cx.lpm.mobile.core.ui.resume.ResumeRow
+import cx.lpm.mobile.core.ui.resume.agentSessionTime
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerStore
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerTarget
 import dagger.assisted.Assisted
@@ -49,6 +62,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +75,12 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The terminal whose conversation is shown. */
 data class ConversationTarget(val terminal: String, val project: String, val session: SessionKey)
+
+/** What a chat with nothing in it yet can start from: recent conversations and the next to-dos. */
+data class ConversationStart(
+    val recent: List<ResumeRow> = emptyList(),
+    val todos: List<Todo> = emptyList()
+)
 
 /** Which agent's own chat shows over the tab's, and whether the list of agents is folded. */
 data class ConversationAgentsShown(val open: String? = null, val folded: Boolean = false)
@@ -81,6 +102,13 @@ class ConversationViewModel @AssistedInject constructor(
     private val dialogs = session?.store<AgentDialogStore>()
     private val projects = session?.store<ProjectsStore>()
     private val answers = session?.store<AskAnswerStore>()
+    private val terminals = session?.stores?.filterIsInstance<TerminalsStore>()?.singleOrNull()
+    private val launch = session?.stores?.filterIsInstance<AgentLaunchStore>()?.singleOrNull()
+    private val todos = session?.stores?.filterIsInstance<TodosStore>()?.singleOrNull()
+
+    /** Where this tab's chat and its forks part. */
+    private val forks = terminals?.state?.map(::forksOf)?.distinctUntilChanged()
+        ?: flowOf(emptyList())
     private val chatCommands =
         session?.stores?.filterIsInstance<ChatCommandsStore>()?.singleOrNull()
 
@@ -110,7 +138,7 @@ class ConversationViewModel @AssistedInject constructor(
             MutableStateFlow(ConversationUiState(connected = false))
         } else {
             combine(
-                combine(conversations.state, conversations.seen.visits, ::shown)
+                combine(conversations.state, conversations.seen.visits, forks, ::shown)
                     .distinctUntilChanged(),
                 conversations.state.map(::fetched).distinctUntilChanged(),
                 combine(
@@ -128,7 +156,11 @@ class ConversationViewModel @AssistedInject constructor(
                     viewModelScope,
                     SharingStarted.WhileSubscribed(5_000),
                     build(
-                        shown(conversations.state.value, conversations.seen.visits.value),
+                        shown(
+                            conversations.state.value,
+                            conversations.seen.visits.value,
+                            terminals?.state?.value?.let(::forksOf).orEmpty()
+                        ),
                         fetched(conversations.state.value),
                         Status(
                             projects.state.value,
@@ -146,11 +178,17 @@ class ConversationViewModel @AssistedInject constructor(
      * This tab's conversation; its rows are folded again only when it changes, not
      * when a call's detail or an image comes in.
      */
-    private data class Shown(val list: ConversationList, val visit: ConversationSeen.Visit?) {
+    private data class Shown(
+        val list: ConversationList,
+        val visit: ConversationSeen.Visit?,
+        val forks: List<ConversationForkMark>
+    ) {
         val firstNew by lazy { visit?.firstNew(list.items) }
-        private val finished by lazy { ConversationRow.rows(list.items, splitAt = firstNew) }
+        private val finished by lazy {
+            ConversationRow.rows(list.items, splitAt = firstNew, forks = forks)
+        }
         private val going by lazy {
-            ConversationRow.rows(list.items, live = true, splitAt = firstNew)
+            ConversationRow.rows(list.items, live = true, splitAt = firstNew, forks = forks)
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
@@ -163,11 +201,87 @@ class ConversationViewModel @AssistedInject constructor(
 
     private fun shown(
         conversations: ConversationState,
-        visits: Map<String, ConversationSeen.Visit>
+        visits: Map<String, ConversationSeen.Visit>,
+        forks: List<ConversationForkMark>
     ) = Shown(
         list = conversations.lists[target.terminal] ?: ConversationList(),
-        visit = visits[target.terminal]
+        visit = visits[target.terminal],
+        forks = forks
     )
+
+    private fun tab(terminals: TerminalsState): TerminalInfo? =
+        terminals.terminals[target.project]?.firstOrNull { it.id == target.terminal }
+
+    private fun forksOf(terminals: TerminalsState): List<ConversationForkMark> =
+        tab(terminals)?.forks.orEmpty()
+
+    /** Another of the project's tabs, by its terminal id. */
+    fun terminal(id: String): TerminalInfo? =
+        terminals?.state?.value?.terminals?.get(target.project)?.firstOrNull { it.id == id }
+
+    /** Read while the chat shows nothing yet; asked for by [loadStart]. */
+    val start: StateFlow<ConversationStart> =
+        if (terminals == null || launch == null || todos == null || projects == null) {
+            MutableStateFlow(ConversationStart())
+        } else {
+            combine(terminals.state, launch.state, todos.state, ::startOf)
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConversationStart())
+        }
+
+    private val readsChats: Boolean
+        get() {
+            val project = projects?.state?.value?.projects?.firstOrNull {
+                it.name == target.project
+            }
+            return project != null && launch?.canResumeSessions(project) == true
+        }
+
+    private fun startOf(
+        terminals: TerminalsState,
+        launch: AgentLaunchState,
+        todos: TodosState
+    ): ConversationStart {
+        val zone = clock.zone
+        val today = LocalDate.now(clock)
+        val recent = if (readsChats) {
+            launch.sessions[target.project]?.rows.orEmpty()
+                .filter { it.openIn != target.terminal && it.title.isNotEmpty() }
+                .take(RECENT_CHATS)
+                .map {
+                    ResumeRow(it, agentSessionTime(it.updatedAt, today, zone, Locale.getDefault()))
+                }
+        } else {
+            emptyList()
+        }
+        val next = if (todos.runsInTabs && tab(terminals)?.cli?.isNotEmpty() == true) {
+            TodoListing.waiting(todos.items, TodoScope.Project(target.project))
+                .filter { it.nextOn.isEmpty() }
+                .take(TodoListing.UP_NEXT)
+        } else {
+            emptyList()
+        }
+        return ConversationStart(recent, next)
+    }
+
+    /** Asks for the project's recent conversations, for the chat's start. */
+    fun loadStart() {
+        if (readsChats) launch?.loadSessions(target.project, "")
+    }
+
+    /** Opens [agentSession]'s tab, or resumes it in a new one. */
+    fun openSession(agentSession: AgentSession, open: (TerminalInfo) -> Unit) {
+        val launch = launch ?: return
+        launch.openTab(agentSession, target.project)?.let(open)
+            ?: launch.resumeSession(agentSession, target.project, open)
+    }
+
+    /** Sends [todo] to this tab's agent and has it show Running here. */
+    fun startTodo(todo: Todo, send: (String) -> Boolean) {
+        val tab = terminals?.state?.value?.let(::tab) ?: return
+        if (!send(todo.text)) return
+        todos?.runInTab(todo, tab.cli, tab.id)
+    }
 
     /** What rows asked the Mac for: opened calls and prompts' images. */
     private data class Fetched(
@@ -402,3 +516,5 @@ class ConversationViewModel @AssistedInject constructor(
         dialogs?.write(option, text, approve, ask.read)
     }
 }
+
+private const val RECENT_CHATS = 3

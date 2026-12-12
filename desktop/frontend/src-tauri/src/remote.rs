@@ -260,6 +260,7 @@ const PHONE_FEATURES: &[&str] = &[
     talk::FEATURE,
     todos::FEATURE,
     todos::NEXT_ON_FEATURE,
+    todos::RUN_IN_TAB_FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
     crate::startcheck::PHONE_FEATURE,
@@ -449,6 +450,9 @@ struct HubInner {
     // Live terminal id -> whether the desktop's tab menu offers Claude account
     // for it, and the account it's moving to while it moves.
     tab_accounts: Mutex<HashMap<String, tab_account::TabAccount>>,
+    // Live terminal id -> where its chat and its forks part (the desktop's
+    // forkMarks.ts), for the phone's chat to mark the same; absent with none.
+    tab_forks: Mutex<HashMap<String, Value>>,
     // Live terminal id -> the desktop tab's own identity (its historyKey), the same
     // across the new terminals a restart or a move to another account gives it, so
     // a phone keeps the tab's row in place.
@@ -6943,6 +6947,7 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
     let clis = hub.inner.clis.lock().unwrap();
     let caps = hub.inner.tab_caps.lock().unwrap();
     let accounts = hub.inner.tab_accounts.lock().unwrap();
+    let forks = hub.inner.tab_forks.lock().unwrap();
     let tab_keys = hub.inner.tab_keys.lock().unwrap();
     terms
         .iter()
@@ -6974,6 +6979,9 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
                 }
                 if let Some(stop) = stops.get(&t.id) {
                     m.insert("limitStop".into(), stop.clone());
+                }
+                if let Some(marks) = forks.get(&t.id) {
+                    m.insert("forks".into(), marks.clone());
                 }
             }
             o
@@ -7032,6 +7040,7 @@ pub fn remote_set_terminal_labels(
     let mut session_map = hub.inner.agent_sessions.lock().unwrap();
     let mut caps_map = hub.inner.tab_caps.lock().unwrap();
     let mut account_map = hub.inner.tab_accounts.lock().unwrap();
+    let mut fork_map = hub.inner.tab_forks.lock().unwrap();
     let mut ids: Vec<String> = Vec::new();
     for item in &labels {
         let id = item.get("id").and_then(Value::as_str).unwrap_or("");
@@ -7060,6 +7069,13 @@ pub fn remote_set_terminal_labels(
         );
         caps_map.insert(id.to_string(), tab_menu::TabCaps::from_value(item));
         account_map.insert(id.to_string(), tab_account::TabAccount::from_value(item));
+        match item
+            .get("forks")
+            .filter(|marks| marks.as_array().is_some_and(|a| !a.is_empty()))
+        {
+            Some(marks) => fork_map.insert(id.to_string(), marks.clone()),
+            None => fork_map.remove(id),
+        };
         if let Some(session) = item.get("agentSession") {
             crate::agent_conversation_fork::note_tab(session);
         }
@@ -7079,6 +7095,7 @@ pub fn remote_set_terminal_labels(
         session_map,
         caps_map,
         account_map,
+        fork_map,
     ));
     crate::remote_agents::note_tabs(&labels);
     if project.is_empty() {

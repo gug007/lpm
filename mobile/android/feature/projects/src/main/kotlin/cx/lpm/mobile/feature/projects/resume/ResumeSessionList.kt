@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.ui.resume.ResumeSessionRow
 import cx.lpm.mobile.feature.projects.R
 
 /** What the Resume Session list's controls do. */

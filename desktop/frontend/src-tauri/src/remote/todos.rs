@@ -5,7 +5,7 @@ use super::{broadcast, has_clients, RemoteHub};
 use crate::sys::MACHINE;
 use crate::talkplan::{TalkCan, TalkKind, TalkPlan};
 use crate::todos::{TodoStore, CHANGED_EVENT};
-use crate::todos_model::{TodoChange, TodoStatus, GONE};
+use crate::todos_model::{Todo, TodoChange, TodoStatus, GONE};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Listener, Manager};
 
@@ -15,6 +15,9 @@ pub(super) const FEATURE: &str = "todos";
 
 /// `todoAdd` and `todoUpdate` take `nextOn`, the day a to-do waits for.
 pub(super) const NEXT_ON_FEATURE: &str = "todosNextOn";
+
+/// `todoRun` takes `tab`: the phone sent the to-do to that tab's agent itself.
+pub(super) const RUN_IN_TAB_FEATURE: &str = "todoRunInTab";
 
 fn frame(snapshot: &Value) -> Value {
     json!({ "t": "todos", "rev": snapshot["rev"], "items": snapshot["items"] })
@@ -41,20 +44,39 @@ fn change_of(v: &Value) -> Result<TodoChange, String> {
 
 /// The plan Talk's Run would start for this to-do, with the agent and place
 /// the phone picked. A copy made for it is named after it by the window.
-fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
-    let field = |k: &str| {
-        v.get(k)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string()
-    };
-    let todo = store.find(&field("id")).ok_or(GONE)?;
+fn field(v: &Value, k: &str) -> String {
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// The to-do `v` names, while it waits in a project to be run.
+fn waiting(store: &TodoStore, v: &Value) -> Result<Todo, String> {
+    let todo = store.find(&field(v, "id")).ok_or(GONE)?;
     if todo.status != TodoStatus::Todo {
         return Err("That to-do has already been run.".into());
     }
     if todo.project.is_empty() {
         return Err("Pick a project for this to-do before running it.".into());
     }
+    Ok(todo)
+}
+
+/// A to-do the phone sent to the agent of tab `tab` itself: it shows Running
+/// on that tab until the agent finishes, as one run from a desktop chat does.
+fn run_here(todo: &Todo, agent: &str, tab: &str) -> TodoChange {
+    TodoChange {
+        status: Some(TodoStatus::Running),
+        agent: Some(agent.to_string()),
+        tab: Some(format!("{}|{tab}", todo.project)),
+        ..TodoChange::default()
+    }
+}
+
+fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
+    let field = |k: &str| field(v, k);
+    let todo = waiting(store, v)?;
     Ok(TalkPlan {
         kind: TalkKind::Agent,
         project: todo.project,
@@ -66,9 +88,15 @@ fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
     })
 }
 
-/// `v` names the to-do (`id`), the `agent` and `where` it runs.
+/// `v` names the to-do (`id`), the `agent` and `where` it runs, or the `tab`
+/// the phone already sent it to.
 pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
     let store = app.state::<TodoStore>();
+    if let Some(tab) = v.get("tab").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+        let todo = waiting(&store, v)?;
+        let change = run_here(&todo, &field(v, "agent"), tab);
+        return store.update(app, &todo.id, change).map(drop);
+    }
     if app.get_webview_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {MACHINE} to run a to-do."
@@ -149,5 +177,14 @@ mod tests {
         let c = change_of(&json!({ "nextOn": "2026-12-29" })).unwrap();
         assert_eq!(c.next_on.as_deref(), Some("2026-12-29"));
         assert!(change_of(&json!({ "status": "running" })).is_err());
+    }
+
+    #[test]
+    fn a_run_in_a_tab_marks_it_running_on_that_tab() {
+        let todo = crate::todos_model::new_todo("a".into(), "shop", "Fix the cart", 1).unwrap();
+        let c = run_here(&todo, "claude", "shop-3");
+        assert_eq!(c.status, Some(TodoStatus::Running));
+        assert_eq!(c.agent.as_deref(), Some("claude"));
+        assert_eq!(c.tab.as_deref(), Some("shop|shop-3"));
     }
 }

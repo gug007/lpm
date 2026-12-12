@@ -66,6 +66,7 @@ const GUESS: Record<ConversationRow["kind"], number> = {
   work: 46,
   day: 34,
   gap: 34,
+  fork: 46,
   turnEnd: 40,
 };
 // Rows drawn past each edge of the screen, so a scroll lands on drawn ones.

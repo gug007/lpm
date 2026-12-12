@@ -60,7 +60,8 @@ class ComposerResendTest {
 
     private fun TestScope.setup(
         features: List<String> = listOf(LpmClient.REWIND_AGENT_FEATURE),
-        cli: String = "claude"
+        cli: String = "claude",
+        draft: String = ""
     ): Setup {
         val media = FakeMedia(Files.createTempDirectory("resend").toFile())
         val io = StandardTestDispatcher(testScheduler)
@@ -91,6 +92,13 @@ class ComposerResendTest {
         backgroundScope.launch { vm.resending.collect {} }
         val s = Setup(t, socket, vm)
         receive(s, conversation(EDITED, LATER, edit(LATER_EDIT)))
+        if (draft.isNotEmpty()) {
+            t.store<ComposerSessions>().store(
+                "t1",
+                "storefront",
+                "Claude"
+            ).setText(draft)
+        }
         t.session.editPrompt(terminal(cli), "Fix the badge", "t1/p1", images = 0)
         testScheduler.runCurrent()
         return s
@@ -235,16 +243,29 @@ class ComposerResendTest {
     }
 
     @Test
-    fun `cancel leaves edit mode and keeps the text`() = runTest {
+    fun `edit and resend focuses the message box`() = runTest {
+        val s = setup()
+        assertEquals(1, s.composer.focusAsked)
+    }
+
+    @Test
+    fun `cancel keeps what was typed before the edit`() = runTest {
+        val s = setup(draft = "check the totals")
+        assertEquals("check the totals\n\nFix the badge", s.composer.text)
+        s.vm.cancelEdit()
+        testScheduler.runCurrent()
+        assertEquals("check the totals", s.composer.text)
+    }
+
+    @Test
+    fun `cancel puts the message box back as it was before the edit`() = runTest {
         val s = setup()
         s.vm.cancelEdit()
         testScheduler.runCurrent()
         assertNull(s.composer.editing)
-        assertEquals("Fix the badge", s.composer.text)
-        assertTrue(s.vm.send())
-        testScheduler.runCurrent()
+        assertEquals("", s.composer.text)
         assertTrue(s.rewinds().isEmpty())
-        assertEquals(listOf("Fix the badge"), submitted)
+        assertTrue(submitted.isEmpty())
     }
 
     private fun itemsOf(s: Setup) =

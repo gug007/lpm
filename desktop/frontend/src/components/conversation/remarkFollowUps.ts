@@ -10,6 +10,10 @@ interface MdNode {
 // Words that say a list is what to do next, rather than what was done.
 const LEAD_IN =
   /\b(next steps?|next up|follow[- ]?ups?|suggest\w*|recommend\w*|could also|you (?:might|may|could)|want me to|would you like|shall I|should I|options?|ideas?|consider|from here|if you(?:'d| would)? like)\b/i;
+// A closing question that offers the list above it points back at it; one that
+// asks about something else ("Should I show it in the cart too?") leaves a list
+// of what was done as it is.
+const POINTS_BACK = /\b(these|those|them|either|any|which|both|all of|one of|the above)\b/i;
 const MAX_ITEMS = 8;
 const MAX_CHARS = 300;
 
@@ -37,7 +41,8 @@ export function followUpList(blocks: MdNode[]): MdNode | null {
   if (items.some((item) => item.children?.some((child) => child.type !== "paragraph"))) return null;
   const lead = blocks[at - 1];
   const leads = (lead?.type === "paragraph" || lead?.type === "heading") && LEAD_IN.test(plain(lead));
-  return leads || (asks && LEAD_IN.test(plain(last))) ? list : null;
+  const offers = asks && LEAD_IN.test(plain(last)) && POINTS_BACK.test(plain(last));
+  return leads || offers ? list : null;
 }
 
 // Marks each item of the list of next steps a reply ends on with its words, for

@@ -15,6 +15,7 @@ internal data class DemoTodo(
     var text: String,
     var status: String = "todo",
     var agent: String = "",
+    var tab: String = "",
     val createdAt: Long,
     var updatedAt: Long,
     var runAt: Long = 0,
@@ -32,7 +33,7 @@ internal data class DemoTodo(
             "text" to text,
             "status" to status,
             "agent" to agent,
-            "tab" to "",
+            "tab" to tab,
             "createdAt" to createdAt,
             "updatedAt" to updatedAt,
             "runAt" to runAt,
@@ -218,6 +219,7 @@ internal fun DemoServer.registerTodoHandlers() {
         val now = nowMillis()
         todo.status = "running"
         todo.agent = o.string("agent") ?: "claude"
+        o.string("tab")?.takeIf { it.isNotEmpty() }?.let { todo.tab = "${todo.project}|$it" }
         todo.runAt = now
         todo.updatedAt = now
         todo.nextOn = ""

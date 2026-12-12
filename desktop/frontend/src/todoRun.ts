@@ -3,7 +3,7 @@ import { toast } from "./notifications/toast";
 import { newTabAgent, startPromptInNewTab } from "./sendToNewTab";
 import { useAppStore } from "./store/app";
 import { findTodo, updateTodo } from "./store/todos";
-import { readTodoTabRef, todoTitle, type Todo } from "./todos";
+import { readTodoTabRef, todoTabRef, todoTitle, type Todo } from "./todos";
 import { AI_CLI_OPTIONS } from "./types";
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -25,6 +25,23 @@ export async function runTodo(todo: Todo, agent: string, project = todo.project)
   const { launch } = newTabAgent(agent);
   startPromptInNewTab(project, { ...launch, label: todoTitle(todo.text), todoId: todo.id }, todo.text, {});
   return true;
+}
+
+// Runs a to-do in an agent tab that's already open: `send` puts it to the
+// agent, and the to-do shows Running on that tab until the agent finishes.
+export async function runTodoInTab(
+  todo: Todo,
+  project: string,
+  tab: string,
+  agent: string,
+  send: (text: string) => boolean,
+): Promise<void> {
+  if (!send(todo.text)) return;
+  try {
+    await updateTodo(todo.id, { status: "running", agent, tab: todoTabRef(project, tab) });
+  } catch (e) {
+    toast.error(`Couldn't mark the to-do as running: ${errorText(e)}`);
+  }
 }
 
 // The tab a running to-do's agent opened in, once it has one.

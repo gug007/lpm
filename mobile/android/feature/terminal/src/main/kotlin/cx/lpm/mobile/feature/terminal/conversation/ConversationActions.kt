@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.conversation
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.designsystem.component.MessageReading
@@ -122,7 +123,11 @@ internal class ConversationActions(
      * Shows the own chat of the agent a call sent off, by the call's id; null where the
      * Mac can't read it.
      */
-    val onOpenAgent: ((String) -> Unit)? = null
+    val onOpenAgent: ((String) -> Unit)? = null,
+    /** Puts another of the project's tabs on screen, by its terminal id; null where it can't. */
+    val onOpenTab: ((String) -> Unit)? = null,
+    /** What a chat with nothing in it yet can start from; null for none. */
+    val start: (@Composable (Modifier) -> Unit)? = null
 ) {
     /** What the pictures and videos answers name do. */
     val media = ConversationMediaActions(picture, onLoadPicture, onOpenPath)

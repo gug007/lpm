@@ -487,7 +487,7 @@ struct TerminalComposer: View {
                     .padding(.top, 8)
             }
             if let editing {
-                ComposerEditBanner(editing: editing) { store.editing = nil }
+                ComposerEditBanner(editing: editing) { store.cancelEditing() }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
@@ -1091,10 +1091,13 @@ struct TerminalComposer: View {
         withAnimation(.easeOut(duration: 0.2)) { isFull = false }
     }
 
-    /// The key bar's replies, except while the agent asks: Return in its menu would
-    /// pick whichever option is highlighted, so its question's card answers it.
+    /// The key bar's replies, except while the agent asks, before it starts too:
+    /// Return in its menu would pick whichever option is highlighted, so its
+    /// question's card answers it.
     private var replies: ((String) -> Void)? {
-        model.agentRow(terminal: termId, project: project)?.state == .needsYou ? nil : sendReply
+        let asks = model.agentRow(terminal: termId, project: project)?.state == .needsYou
+            || model.agentDialogs.asksBeforeStart(terminal: termId) != nil
+        return asks ? nil : sendReply
     }
 
     /// A reply from the key bar goes out as Send would send it, and leaves the draft be.

@@ -9,6 +9,7 @@ const bridge = vi.hoisted(() => ({
   StopTerminal: vi.fn(async () => {}),
   TerminalExists: vi.fn(async () => false),
   TerminalTabOp: vi.fn(async () => {}),
+  MovePaneStatus: vi.fn(async () => {}),
   ClaudeConversationUnsaved: vi.fn(async (_project: string, _session: string) => false),
 }));
 vi.mock("../../../bridge/commands", () => bridge);
@@ -54,6 +55,11 @@ describe("useTerminalRestart", () => {
     const [tab] = collectTerminals(treeRef.current!);
     expect(tab).toMatchObject({ id: "pty-2", label: "Claude", historyKey: "h1" });
     expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "claude --resume abc");
+  });
+
+  it("keeps the tab's agent status with the tab's new terminal", async () => {
+    await restart("pty-1");
+    expect(bridge.MovePaneStatus).toHaveBeenCalledWith("web", "pty-1", "pty-2");
   });
 
   it("starts a Claude tab whose conversation was never saved anew", async () => {

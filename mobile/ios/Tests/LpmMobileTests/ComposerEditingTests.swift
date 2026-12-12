@@ -61,6 +61,16 @@ final class ComposerEditingTests: XCTestCase {
         XCTAssertNil(store.editing, "sent, the composer is back to new messages")
     }
 
+    func testCancelPutsTheMessageBoxBackAsItWas() {
+        let store = ComposerStore(termId: "t", project: "p", label: "Claude", model: AppModel())
+        store.text = "check the totals"
+        store.editing = ComposerEditing(item: "p1", at: nil, draft: store.text, pictures: [])
+        store.appendParagraph("how do i run the app")
+        store.cancelEditing()
+        XCTAssertNil(store.editing)
+        XCTAssertEqual(store.text, "check the totals")
+    }
+
     func testEditAndResendEditsOnlyWhereClaudeCanRewind() async {
         let model = AppModel()
         model.enterDemo()

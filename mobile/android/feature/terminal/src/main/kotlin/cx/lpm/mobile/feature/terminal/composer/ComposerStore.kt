@@ -119,6 +119,19 @@ class ComposerStore internal constructor(
         s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(editing = edit) })
     }
 
+    /**
+     * Cancel on an edit: the message box goes back to what it held before the prompt came
+     * in, as the desktop's Cancel puts the bubble back.
+     */
+    fun cancelEdit() {
+        val editing = current.editing ?: return
+        edit(null)
+        setText(editing.draft)
+        current.attachments.filter {
+            it.id !in editing.pictures
+        }.forEach { removeAttachment(it.id) }
+    }
+
     /** Put a prompt's text back as it was (a toast's Undo). */
     fun restoreText(text: String, tabId: String) {
         val index = current.tabs.indexOfFirst { it.id == tabId }

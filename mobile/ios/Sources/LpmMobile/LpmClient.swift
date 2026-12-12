@@ -436,6 +436,8 @@ final class LpmClient: NSObject {
     static let todosFeature = "todos"
     // `nextOn` on `todoAdd` and `todoUpdate`: the day a to-do waits for.
     static let todosNextOnFeature = "todosNextOn"
+    // `tab` on `todoRun`: a to-do the phone sent to that tab's agent itself.
+    static let todoRunInTabFeature = "todoRunInTab"
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
@@ -704,6 +706,7 @@ final class LpmClient: NSObject {
                              Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
                              Self.runAfterFeature, Self.todosFeature, Self.todosNextOnFeature,
+                             Self.todoRunInTabFeature,
                              Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.undoTurnFeature,
                              Self.mcpServersFeature, Self.startCheckFeature],
@@ -1522,6 +1525,7 @@ final class LpmClient: NSObject {
     func queuedSendNow(id: String) { send(Wire.queuedSendNow(id: id)) }
     func queuedRemove(id: String) { send(Wire.queuedRemove(id: id)) }
     func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
+    func todoRun(id: String, agent: String, tab: String) { send(Wire.todoRun(id: id, agent: agent, tab: tab)) }
     func requestGitCommitFiles(project: String, hash: String) {
         send(Wire.gitCommitFiles(project: project, hash: hash))
     }

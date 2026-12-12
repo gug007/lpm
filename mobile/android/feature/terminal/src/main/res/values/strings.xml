@@ -32,6 +32,13 @@
     <string name="conversation_error">Couldn\'t Load the Conversation</string>
     <string name="conversation_empty">No Conversation Yet</string>
     <string name="conversation_empty_detail">What you ask and what the agent answers shows up here.</string>
+    <string name="conversation_start_recent">Continue a recent chat</string>
+    <string name="conversation_start_todos">Start from a to-do</string>
+    <string name="conversation_start_todo_hint">Sends it to the agent</string>
+    <string name="conversation_fork_from">Forked from</string>
+    <string name="conversation_fork_into">Forked here into</string>
+    <string name="conversation_fork_open_original">Open Original</string>
+    <string name="conversation_fork_open">Open Fork</string>
     <string name="conversation_show_more_lines">Show %1$s More Lines</string>
     <string name="conversation_show_less">Show Less</string>
     <string name="conversation_show_all_lines">Show All %1$s Lines</string>

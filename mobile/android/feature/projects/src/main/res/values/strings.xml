@@ -456,7 +456,6 @@
     <string name="resume_this_week">Earlier this week</string>
     <string name="resume_this_month">Earlier this month</string>
     <string name="resume_older">Older</string>
-    <string name="resume_in_tab">In a tab</string>
     <string name="resume_show_older">Show Older Sessions</string>
     <string name="resume_failed">Couldn\'t Load Sessions</string>
     <string name="resume_try_again">Try Again</string>

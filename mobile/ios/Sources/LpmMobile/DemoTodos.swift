@@ -7,6 +7,7 @@ struct DemoTodo {
     var text: String
     var status = "todo"
     var agent = ""
+    var tab = ""
     var createdAt: Int
     var updatedAt: Int
     var runAt = 0
@@ -19,7 +20,7 @@ struct DemoTodo {
     var held: Bool { status == "todo" && !nextOn.isEmpty }
 
     var wire: [String: Any] {
-        ["id": id, "project": project, "text": text, "status": status, "agent": agent, "tab": "",
+        ["id": id, "project": project, "text": text, "status": status, "agent": agent, "tab": tab,
          "createdAt": createdAt, "updatedAt": updatedAt, "runAt": runAt, "doneAt": doneAt, "rank": rank,
          "nextOn": nextOn, "cameUp": cameUp]
     }
@@ -167,6 +168,7 @@ extension DemoServer {
             let now = Int(Date().timeIntervalSince1970 * 1000)
             self.world.todos[at].status = "running"
             self.world.todos[at].agent = o["agent"] as? String ?? "claude"
+            if let tab = o["tab"] as? String, !tab.isEmpty { self.world.todos[at].tab = "\(todo.project)|\(tab)" }
             self.world.todos[at].runAt = now
             self.world.todos[at].nextOn = ""
             self.world.todos[at].updatedAt = now

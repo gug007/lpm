@@ -1,5 +1,5 @@
 import { count } from "../count";
-import { dayOffset } from "../sendLater/time";
+import { clockLabel, dayOffset, startOfDay } from "../sendLater/time";
 import type { ToolItem } from "./types";
 
 export const gapLabel = (hours: number) => (hours === 1 ? "An hour later" : `${hours} hours later`);
@@ -33,4 +33,10 @@ export function dayLabel(day: number, now = Date.now()): string {
   if (offset === -1) return "Yesterday";
   const thisYear = new Date(day).getFullYear() === new Date(now).getFullYear();
   return (thisYear ? thisYearFormat : otherYearFormat).format(day);
+}
+
+// "9:20 AM" today, else "Yesterday 9:20 AM" or the date and time.
+export function forkWhen(at: number, now = Date.now()): string {
+  const day = dayOffset(startOfDay(at), now) === 0 ? "" : `${dayLabel(startOfDay(at), now)} `;
+  return `${day}${clockLabel(at)}`;
 }

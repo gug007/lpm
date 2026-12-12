@@ -1,0 +1,36 @@
+# A chat with nothing in it yet offers the project's last few conversations to
+# pick up instead, and its next to-dos to start this one with. A to-do sent from
+# there runs in this tab.
+appId: cx.lpm.mobile
+name: 223-chat-start
+tags: [demo, terminal, conversation, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "New tab"
+- extendedWaitUntil:
+    visible: "Claude Code"
+    timeout: 5000
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: "Applies to this tab only."
+    timeout: 5000
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "(?i)continue a recent chat"
+    timeout: 15000
+- assertVisible: "(?i)start from a to-do"
+- assertVisible: "Rate-limit /login by IP and email"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-start
+- tapOn: "Rate-limit /login by IP and email"
+- extendedWaitUntil:
+    notVisible: "(?i)continue a recent chat"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-todo-sent

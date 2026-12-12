@@ -89,6 +89,11 @@ sealed interface ConversationRow {
         override val id: String get() = "turnEnd:" + end.turn
     }
 
+    /** Where this chat and a fork of it part. */
+    data class Fork(val mark: ConversationForkMark) : ConversationRow {
+        override val id: String get() = "fork:" + mark.id
+    }
+
     /** A stop that ended its turn, and where the turn had got to. */
     data class Stopped(val item: ConversationItem, val recap: ConversationStopRecap) :
         ConversationRow {
@@ -106,7 +111,7 @@ sealed interface ConversationRow {
         is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }
         is Work -> work.rows.any { it.holds(entry) }
-        is Day, is Gap, is TurnEnd -> false
+        is Day, is Gap, is TurnEnd, is Fork -> false
     }
 
     companion object

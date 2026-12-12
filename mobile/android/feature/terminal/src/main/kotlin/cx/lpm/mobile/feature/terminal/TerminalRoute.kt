@@ -303,7 +303,8 @@ internal fun TerminalRoute(
                                 { command -> viewModel.typeInNewTerminal(command, openSpawned) }
                             } else {
                                 null
-                            }
+                            },
+                            onOpenTerminal = openSpawned
                         )
                     }
                     forkingIntoCopy?.let { at ->

@@ -18,6 +18,9 @@ final class TodosStore {
     /// Whether a to-do can wait for a day; an older Mac would drop it unsaid.
     var takesDays: Bool { client?.hostFeatures.contains(LpmClient.todosNextOnFeature) == true }
 
+    /// Whether a to-do sent to a tab's agent from the phone can show Running on that tab.
+    var runsInTabs: Bool { client?.hostFeatures.contains(LpmClient.todoRunInTabFeature) == true }
+
     var openCount: Int { TodoListing.openCount(items) }
 
     func noteReady(features: Set<String>) {
@@ -81,6 +84,13 @@ final class TodosStore {
     func run(_ todo: TodoItem, agent: String, place: String) {
         error = nil
         client?.todoRun(id: todo.id, agent: agent, place: place)
+        Haptics.success()
+    }
+
+    /// A to-do already sent to the agent of tab `tab`: it shows Running there.
+    func run(_ todo: TodoItem, agent: String, tab: String) {
+        error = nil
+        client?.todoRun(id: todo.id, agent: agent, tab: tab)
         Haptics.success()
     }
 

@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationPace
 import cx.lpm.mobile.core.model.OpenAgent
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkingActivity
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
@@ -61,6 +62,8 @@ internal fun ConversationRoute(
     onForkCopy: ((String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     onRunCommand: ((String) -> Unit)? = null,
+    /** Puts another of the project's tabs on screen; null where it can't. */
+    onOpenTerminal: ((TerminalInfo) -> Unit)? = null,
     /** The tab runs Claude Code, which can go back to before a prompt. */
     rewindable: Boolean = false,
     slots: TerminalSlots = TerminalSlots(),
@@ -175,6 +178,7 @@ internal fun ConversationRoute(
         onFork,
         onForkCopy,
         onRunCommand,
+        onOpenTerminal,
         reading,
         showsAgents,
         provider,
@@ -242,7 +246,22 @@ internal fun ConversationRoute(
                 rows.firstOrNull { it.holds(id) }?.let { reveal = ConversationReveal(it.id) }
             },
             onDismissSending = viewModel::dismissSending,
-            onOpenAgent = if (showsAgents) openAgent else null
+            onOpenAgent = if (showsAgents) openAgent else null,
+            onOpenTab = onOpenTerminal?.let { open ->
+                { id -> viewModel.terminal(id)?.let(open) }
+            },
+            start = { startModifier ->
+                val start by viewModel.start.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { viewModel.loadStart() }
+                ConversationStartView(
+                    start = start,
+                    onOpen = onOpenTerminal?.let { open ->
+                        { session -> viewModel.openSession(session, open) }
+                    },
+                    onTodo = { todo -> viewModel.startTodo(todo, onSend) },
+                    modifier = startModifier
+                )
+            }
         )
     }
     val follow = slots.readingFollow()

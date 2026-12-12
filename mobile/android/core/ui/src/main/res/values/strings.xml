@@ -107,4 +107,5 @@
         <item quantity="one">An image</item>
         <item quantity="other">%1$d images</item>
     </plurals>
+    <string name="ui_resume_in_tab">In a tab</string>
 </resources>

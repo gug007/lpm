@@ -254,7 +254,7 @@ internal fun ComposerHost(
                     if (viewModel.sendReply(text)) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     }
-                }.takeIf { mode.replies },
+                }.takeIf { mode.replies && !state.asksBeforeStart },
                 onApproveAsk = {
                     if (viewModel.answerAsk(approve = true)) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)

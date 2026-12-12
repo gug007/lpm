@@ -36,7 +36,8 @@ private val NEXT_TURN_GAP = 28.dp
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boolean =
     row is ConversationRow.Entry && row.item.kind is ConversationItem.Kind.Prompt &&
-        above != null && above !is ConversationRow.Day && above !is ConversationRow.Gap
+        above != null && above !is ConversationRow.Day && above !is ConversationRow.Gap &&
+        above !is ConversationRow.Fork
 
 /**
  * The room above [row] in a list spaced [ROW_GAP] apart, [above] the row over it (the
@@ -44,6 +45,7 @@ internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boole
  */
 internal fun rowGapAbove(above: ConversationRow?, row: ConversationRow, compact: Boolean): Dp =
     when {
+        row is ConversationRow.Fork && above != null -> NEXT_TURN_GAP
         opensNextTurn(above, row) -> NEXT_TURN_GAP
         compact && ConversationStepLine.hugsWords(above, row) -> HUG_GAP
         else -> ROW_GAP

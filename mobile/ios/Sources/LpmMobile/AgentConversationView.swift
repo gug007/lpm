@@ -33,6 +33,8 @@ struct AgentConversationView: View {
     /// Opens a new terminal with a shell block's commands typed, ready to run;
     /// nil where the Mac can't.
     var onRunCommand: ((String) -> Void)? = nil
+    /// Puts another of the project's tabs on screen; nil where it can't.
+    var onOpenTerminal: ((TerminalInfo) -> Void)? = nil
     /// The end of the list is on screen.
     @State private var seesEnd = false
     /// The first entry the last time what came before it was asked for ahead of the reader.
@@ -61,7 +63,10 @@ struct AgentConversationView: View {
         let live = agent?.state == .working || agent?.state == .needsYou
         // What came in since the reader last looked starts under a divider.
         let firstNew = model.conversations.seen.firstNew(source.terminal, in: list.items)
-        let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew)
+        // Where this tab's chat and its forks part, which a subagent's chat has none of.
+        let forks = source.agent == nil
+            ? model.terminals[source.project]?.first { $0.id == source.terminal }?.forks ?? [] : []
+        let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew, forks: forks)
         let newRow = shown.newRow
         let named = providerMeta(model.conversationProvider(source)).short
         let actions = ConversationRowActions(source: source, links: shown.links,
@@ -82,6 +87,13 @@ struct AgentConversationView: View {
                                              meter: shown.compaction == nil ? nil : model.conversationMeter(source),
                                              compaction: shown.compaction,
                                              entries: list.items,
+                                             onOpenTab: onOpenTerminal.map { open in
+                                                 { id in
+                                                     if let tab = model.terminals[source.project]?.first(where: { $0.id == id }) {
+                                                         open(tab)
+                                                     }
+                                                 }
+                                             },
                                              onShowItem: { [rows = shown.rows] id in
                                                  if let row = rows.first(where: { $0.holds(id) }) {
                                                      reveal = ConversationReveal(row.id)
@@ -246,7 +258,8 @@ struct AgentConversationView: View {
             } else if list.loaded {
                 // An agent at work shows that instead, under where its answer will land.
                 if !live {
-                    ConversationStartAsk(source: source, onShowTerminal: onShowTerminal)
+                    ConversationStartAsk(source: source, onShowTerminal: onShowTerminal, onSend: onSend,
+                                         onOpenTerminal: onOpenTerminal)
                 }
             } else if ready {
                 ConversationLoading()

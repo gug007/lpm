@@ -11,7 +11,28 @@ internal fun DemoServer.registerTabMenuHandlers() {
         val id = o.string("id") ?: return@register
         push(mapOf("t" to "forkTerminal", "ok" to true))
         val source = forkableTerminal(project, id) ?: return@register
-        world.terminals.getOrPut(project) { mutableListOf() }.add(fork(source, project))
+        val made = fork(source, project)
+        val now = nowMillis()
+        made.forks = listOf(
+            mapOf(
+                "id" to "from",
+                "kind" to "from",
+                "label" to source.label,
+                "at" to now,
+                "tab" to source.id
+            )
+        )
+        val into = buildMap<String, Any?> {
+            put("id", made.id)
+            put("kind", "into")
+            put("label", made.label)
+            put("at", now)
+            put("tab", made.id)
+            o.string("at")?.takeIf { it.isNotEmpty() }?.let { put("cut", it) }
+        }
+        source.forks = source.forks + into
+        world.conversations[made.id] = forkedConversation(source.id, o.string("at")).toMutableList()
+        world.terminals.getOrPut(project) { mutableListOf() }.add(made)
         push(world.terminalsPayload(project))
     }
     // A copy of the project, made the way Duplicate makes one, with the conversation
@@ -194,6 +215,18 @@ private fun handoffPrompt(project: String, from: String, to: String): String {
 
 private fun DemoServer.forkableTerminal(project: String, id: String): DemoWorld.Terminal? =
     world.terminals[project]?.firstOrNull { it.id == id && it.cli == "claude" }
+
+/**
+ * What a fork's conversation starts with: [source]'s, up to the end of the turn holding the
+ * entry [at] when there is one.
+ */
+private fun DemoServer.forkedConversation(source: String, at: String?): List<Dict> {
+    val items = world.conversations[source].orEmpty()
+    val cut = items.indexOfFirst { it["id"] == at }
+    if (at == null || cut < 0) return items.toList()
+    val next = items.drop(cut + 1).indexOfFirst { it["kind"] == "prompt" }
+    return items.take(if (next < 0) items.size else cut + 1 + next)
+}
 
 /**
  * A new tab carrying on [source]'s conversation: what it has said so far, and no

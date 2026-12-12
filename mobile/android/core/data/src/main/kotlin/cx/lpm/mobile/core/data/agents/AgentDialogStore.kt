@@ -194,6 +194,13 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         if (startAvailable) start.follow(project, terminal)
     }
 
+    /**
+     * What an agent asks before it starts, while its chat reads the screen for it: Enter
+     * would pick its highlighted answer, so nothing may be sent meanwhile.
+     */
+    fun asksBeforeStart(terminal: String): AgentDialogRead? =
+        if (terminal in start) state.value.read(terminal, "") else null
+
     /** The agent was stopped: what it asked is gone. */
     fun forget(terminal: String) {
         queued -= terminal

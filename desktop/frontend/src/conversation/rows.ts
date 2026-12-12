@@ -1,5 +1,6 @@
 import { HOUR, startOfDay } from "../sendLater/time";
 import { markRetried } from "./failures";
+import { forkPlacer, type ForkMark } from "./forkMarks";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { markOver } from "./stepsOver";
 import { stopRecap, type StopRecap } from "./stopRecap";
@@ -60,6 +61,8 @@ export type ConversationRow =
   | { kind: "work"; id: string; work: TurnWork }
   | { kind: "day"; id: string; day: number }
   | { kind: "gap"; id: string; hours: number }
+  /** Where this chat and a fork of it part. */
+  | { kind: "fork"; id: string; mark: ForkMark }
   | { kind: "turnEnd"; id: string; end: TurnEnd };
 
 type PlanItem = ToolItem & { todos: Todo[] };
@@ -89,15 +92,19 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 // - a failed call that a later run of the same step in its turn put right is
 //   retried, the live turn's too, so it reads the same everywhere;
 // - a day divider where the date changes, and a gap where a prompt comes over
-//   an hour after what came before.
+//   an hour after what came before;
+// - where this chat and a fork of it part (`forks`), a mark before the first
+//   turn after the split.
 // The last turn counts as finished only once the agent isn't `live`. A run of
 // steps breaks at `splitAt`, so the reader's "New" divider can go between two.
 export function conversationRows(
   items: ConversationItem[],
   live: boolean,
-  { splitAt, now = Date.now() }: { splitAt?: string; now?: number } = {},
+  { splitAt, now = Date.now(), forks = [] }: { splitAt?: string; now?: number; forks?: ForkMark[] } = {},
 ): ConversationRow[] {
   const rows: ConversationRow[] = [];
+  const forked = forkPlacer(forks);
+  const forkRow = (mark: ForkMark): ConversationRow => ({ kind: "fork", id: `fork:${mark.id}`, mark });
   const day = dayMarks(now);
   const draw = (part: ConversationItem[], plan?: ToolItem, reply?: Reply, work = false) =>
     drawn(part, { dayOf: day, plan, splitAt, reply, work });
@@ -107,6 +114,7 @@ export function conversationRows(
     const turn = markRetried(items.slice(start, starts[n + 1] ?? items.length));
     const finished = n < starts.length - 1 || !live;
     const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
+    rows.push(...forked.before(turn).map(forkRow));
     if (prompt?.at !== undefined && lastAt !== undefined) {
       const away = prompt.at - lastAt;
       if (away >= HOUR && startOfDay(prompt.at) === startOfDay(lastAt)) {
@@ -147,6 +155,7 @@ export function conversationRows(
     }
     lastAt = turn.findLast((item) => item.at !== undefined)?.at ?? lastAt;
   });
+  rows.push(...forked.rest().map(forkRow));
   const newest = rows.findLastIndex((row) => row.kind === "item" && row.reply);
   if (newest !== -1) rows[newest] = { ...rows[newest], latest: true } as ConversationRow;
   return rows;

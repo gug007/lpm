@@ -39,6 +39,10 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
       return a.day === (b as typeof a).day;
     case "gap":
       return a.hours === (b as typeof a).hours;
+    case "fork": {
+      const other = (b as typeof a).mark;
+      return a.mark.label === other.label && a.mark.at === other.at && a.mark.tab === other.tab;
+    }
     case "turnEnd":
       return JSON.stringify(a.end) === JSON.stringify((b as typeof a).end);
   }

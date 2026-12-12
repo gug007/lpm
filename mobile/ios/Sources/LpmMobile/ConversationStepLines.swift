@@ -57,13 +57,14 @@ func hugsWords(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
 func opensNextTurn(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
     guard case .item(let item) = row, case .prompt = item.kind, let above else { return false }
     switch above {
-    case .day, .gap: return false
+    case .day, .gap, .fork: return false
     default: return true
     }
 }
 
 /// The room above a row in the conversation's list.
 func spaceAbove(_ above: ConversationRow?, _ row: ConversationRow, compact: Bool) -> CGFloat {
+    if case .fork = row, above != nil { return 28 }
     if opensNextTurn(above, row) { return 28 }
     return compact && hugsWords(above, row) ? 2 : conversationRowGap
 }

@@ -149,7 +149,8 @@ struct TerminalScreen: View {
                                           onForkCopy: model.canUseTabMenu && term.canForkCopy && term.cli == "claude"
                                               ? { forkingAt = $0 } : nil,
                                           onRunCommand: model.canTypeInNewTerminal
-                                              ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil)
+                                              ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil,
+                                          onOpenTerminal: openSpawned)
                         .id(term.id)
                 }
                 if let keptAnswer {

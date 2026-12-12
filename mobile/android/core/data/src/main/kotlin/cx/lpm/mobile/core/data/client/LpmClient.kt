@@ -576,6 +576,9 @@ class LpmClient internal constructor(
         // `nextOn` on `todoAdd` and `todoUpdate`: the day a to-do waits for.
         const val TODOS_NEXT_ON_FEATURE = "todosNextOn"
 
+        // `tab` on `todoRun`: a to-do the phone sent to that tab's agent itself.
+        const val TODO_RUN_IN_TAB_FEATURE = "todoRunInTab"
+
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.
         const val QUEUED_PROMPTS_FEATURE = "queuedPrompts"

@@ -151,11 +151,32 @@ internal fun terminalDict(t: DemoWorld.Terminal): Dict {
     }
 }
 
-internal fun DemoWorld.terminalsPayload(project: String): Dict = mapOf(
-    "t" to "terminals",
-    "project" to project,
-    "terminals" to (terminals[project] ?: emptyList()).map(::terminalDict)
-)
+/**
+ * [t]'s fork marks while the tabs in [open] are: a closed fork takes its mark with it, and a
+ * closed original leaves its fork no way back to it.
+ */
+internal fun forkMarks(t: DemoWorld.Terminal, open: Set<String>): List<Dict> =
+    t.forks.mapNotNull { mark ->
+        val tab = mark["tab"] as? String
+        when {
+            tab == null || tab in open -> mark
+            mark["kind"] == "into" -> null
+            else -> mark - "tab"
+        }
+    }
+
+internal fun DemoWorld.terminalsPayload(project: String): Dict {
+    val list = terminals[project] ?: emptyList()
+    val open = list.map { it.id }.toSet()
+    return mapOf(
+        "t" to "terminals",
+        "project" to project,
+        "terminals" to list.map { t ->
+            val marks = forkMarks(t, open)
+            if (marks.isEmpty()) terminalDict(t) else terminalDict(t) + ("forks" to marks)
+        }
+    )
+}
 
 internal fun gitFileDict(f: DemoWorld.GitFile): Dict =
     mapOf("path" to f.path, "status" to f.status, "staged" to f.staged, "stamp" to f.stamp)

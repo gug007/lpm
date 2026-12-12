@@ -84,6 +84,17 @@ class MarkdownCalloutTest {
         assertEquals(emptyList<String>(), followUps("Changed:\n\n- auth.ts\n- session.ts"))
         assertEquals(emptyList<String>(), followUps("Next steps:\n\n- One\n\nThat's all for now."))
         assertEquals(emptyList<String>(), followUps("Next steps:\n\n- One\n  - nested"))
+        assertEquals(
+            emptyList<String>(),
+            followUps(
+                "Discounts work now.\n\n- `src/products.js` takes a `discount`\n" +
+                    "- `src/discount.js` lists the sales\n\nShould I show it in the cart too?"
+            )
+        )
+        assertEquals(
+            listOf("Split the module", "Rename it"),
+            followUps("Done.\n\n- Split the module\n- Rename it\n\nShould I do any of these?")
+        )
     }
 
     @Test

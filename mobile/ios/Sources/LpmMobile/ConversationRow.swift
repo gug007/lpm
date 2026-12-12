@@ -29,6 +29,8 @@ enum ConversationRow: Identifiable, Equatable {
     case turnEnd(ConversationTurnEnd)
     /// A stop that ended its turn, and where the turn had got to.
     case stopped(ConversationItem, recap: ConversationStopRecap)
+    /// Where this chat and a fork of it part.
+    case fork(ConversationForkMark)
 
     var id: String {
         switch self {
@@ -41,6 +43,7 @@ enum ConversationRow: Identifiable, Equatable {
         case .day(_, let first): return "day:" + first
         case .gap(_, let first): return "gap:" + first
         case .turnEnd(let end): return "turnEnd:" + end.turn
+        case .fork(let mark): return "fork:" + mark.id
         }
     }
 
@@ -53,7 +56,7 @@ enum ConversationRow: Identifiable, Equatable {
         case .plan(let plan, _): return plan == id
         case .steps(let steps, _): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }
-        case .day, .gap, .turnEnd: return false
+        case .day, .gap, .turnEnd, .fork: return false
         }
     }
 }

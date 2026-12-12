@@ -12,7 +12,34 @@ vi.mock("./ConversationAsk", () => ({
     <section aria-label={`${agent}'s question`}>{String(since)}</section>
   ),
 }));
-vi.mock("./ConversationKeys", () => ({ ConversationKeys: () => <p>Ready when you are</p> }));
+vi.mock("./ConversationKeys", () => ({
+  ConversationKeys: ({ children }: { children?: React.ReactNode }) => (
+    <div>
+      <p>Ready when you are</p>
+      {children}
+    </div>
+  ),
+}));
+vi.mock("./ConversationRecentChats", () => ({
+  ConversationRecentChats: ({ self }: { self: string }) => <p>Recent but {self}</p>,
+}));
+vi.mock("./ConversationStartTodos", () => ({
+  ConversationStartTodos: ({ terminalId, agent }: { terminalId: string; agent: string }) => (
+    <p>
+      To-dos for {agent} in {terminalId}
+    </p>
+  ),
+}));
+const scope = vi.hoisted(() => ({ recent: undefined as object | undefined }));
+vi.mock("./conversationScope", async (original) => ({
+  ...(await original<typeof import("./conversationScope")>()),
+  useConversationScope: () => ({
+    projectName: "shop",
+    session: { provider: "claude", sessionId: "s-1" },
+    send: () => true,
+    recent: scope.recent,
+  }),
+}));
 
 const trust: AgentDialog = {
   question: "Accessing workspace:",
@@ -43,10 +70,13 @@ const show = (active = true) =>
   act(() => root.render(<ConversationStart terminalId="t" agent="claude" active={active} onShowTerminal={() => {}} />));
 
 describe("ConversationStart", () => {
-  it("shows the keys, or the question the agent asks before it starts", () => {
+  it("shows what a chat can start from and the keys, or the question the agent asks before it starts", () => {
     screen.dialog = null;
     show();
-    expect(container.textContent).toBe("Ready when you are");
+    expect(container.textContent).toBe("Ready when you areTo-dos for claude in t");
+    scope.recent = {};
+    show();
+    expect(container.textContent).toBe("Ready when you areRecent but s-1To-dos for claude in t");
     screen.dialog = trust;
     show();
     expect(container.querySelector('section[aria-label="Claude\'s question"]')?.textContent).toBe("null");
@@ -55,6 +85,6 @@ describe("ConversationStart", () => {
   it("doesn't read the screen of a chat that isn't shown", () => {
     screen.dialog = trust;
     show(false);
-    expect(container.textContent).toBe("Ready when you are");
+    expect(container.textContent).toContain("Ready when you are");
   });
 });
