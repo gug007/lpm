@@ -34,6 +34,7 @@ fun ProjectTodosSection(
     session: SessionKey,
     project: String,
     onOpenTab: (project: String, terminalId: String) -> Unit,
+    onOpenFile: (path: String) -> Unit,
     onSeeAll: () -> Unit,
     viewModel: TodosViewModel = hiltViewModel<TodosViewModel, TodosViewModel.Factory>(
         key = "project-todos:$session:$project",
@@ -46,6 +47,7 @@ fun ProjectTodosSection(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val now = tickingNow(periodMs = MINUTE_MS)
     HapticEffect(state.feedback)
+    val media = rememberTodoMedia(viewModel, onOpenFile)
     val open = state.sections.flatMap { it.items }
     val rowActions = TodoRowActions(
         open = {
@@ -103,7 +105,8 @@ fun ProjectTodosSection(
                 openTab = { tabProject, tab ->
                     opened = null
                     onOpenTab(tabProject, tab)
-                }
+                },
+                media = media.closing { opened = null }
             ),
             onDismiss = { opened = null }
         )

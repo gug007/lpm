@@ -32,10 +32,23 @@ data class Todo(
         Done("done")
     }
 
-    val title: String get() = text.split("\n", limit = 2).first().trim()
+    private val lines: List<String> get() = text.split("\n", limit = 2)
 
-    /** The prompt under the title. */
-    val detail: String get() = text.split("\n", limit = 2).getOrNull(1)?.trim().orEmpty()
+    /** The first line, each image in it named "Image N". */
+    val title: String
+        get() = TodoText.labeled(lines.first()).split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .joinToString(" ")
+
+    /** The prompt under the title, its images named on from the title's. */
+    val detail: String
+        get() {
+            val rest = lines.getOrNull(1) ?: return ""
+            val before = TodoText.images(lines.first()).size
+            return TodoText.labeled(rest, before + 1).trim()
+        }
+
+    /** Every image the to-do hands its agent: paths on the Mac, in order. */
+    val images: List<String> get() = TodoText.images(text)
 
     /** Whether it still waits for its day, and so is never up next. */
     val held: Boolean get() = status == Status.Todo && nextOn.isNotEmpty()

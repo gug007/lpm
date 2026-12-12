@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.todos.TodosStore
@@ -14,6 +15,7 @@ import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.TodoSection
 import cx.lpm.mobile.core.navigation.TodosKey
+import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -74,6 +76,16 @@ class TodosViewModel @AssistedInject constructor(
         MutableStateFlow<TodoScope>(key.project?.let(TodoScope::Project) ?: TodoScope.All)
 
     private val todos: TodosStore? get() = sessions[key.session]?.store()
+
+    /**
+     * The to-dos' images, fetched as they show. They sit on the Mac that keeps the
+     * list, whichever project a to-do is for, so they're read outside any project.
+     */
+    val pictures = ConversationMediaPictures(
+        sessions[key.session]?.stores?.filterIsInstance<MacFileBytes>()?.firstOrNull(),
+        viewModelScope,
+        ""
+    )
 
     val uiState: StateFlow<TodosUiState> = sessions.session(key.session)
         .flatMapLatest { s -> s?.let(::screenState) ?: flowOf(TodosUiState()) }

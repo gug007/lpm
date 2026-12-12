@@ -79,6 +79,9 @@ internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
             onOpenTab = { tabProject, tab ->
                 navigator.navigate(TerminalKey(tabProject, tab, session))
             },
+            onOpenFile = { path ->
+                navigator.navigate(FilePreviewKey("", listOf(path), session = session))
+            },
             onSeeAll = { navigator.navigate(TodosKey(session, project)) }
         )
     },

@@ -892,7 +892,12 @@ export function ProjectDetail({
             machineName={machineName}
             wslDistro={isWindows ? wslDistroOf(project.root) : null}
             badges={
-              <ProjectGalleryChip project={project.name} label={displayName} onOpen={() => switchDetailView("gallery")} />
+              <ProjectGalleryChip
+                project={project.name}
+                label={displayName}
+                open={detailView === "gallery"}
+                onToggle={() => switchDetailView(detailView === "gallery" ? "terminal" : "gallery")}
+              />
             }
             showProjectName={showProjectName}
             sidebarCollapsed={sidebarCollapsed}

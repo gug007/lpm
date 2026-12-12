@@ -4,12 +4,14 @@
 
 use crate::config;
 use crate::status::now_millis;
+use crate::todos_images;
 use crate::todos_day::{bring_up_due, clean_day, today};
 use crate::todos_model::{
     apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange,
     GONE,
 };
 use chrono::NaiveDate;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
@@ -31,6 +33,11 @@ impl List {
             rev: self.rev,
             items: self.items.clone(),
         }
+    }
+
+    fn sweep_images(&self) {
+        let live: HashSet<String> = self.items.iter().map(|t| t.id.clone()).collect();
+        todos_images::sweep(&live);
     }
 }
 
@@ -69,6 +76,7 @@ impl TodoStore {
             if bring_up_due(&mut list.items, day) || pruned {
                 let _ = save(&list.items);
             }
+            list.sweep_images();
         }
         read(&mut list)
     }
@@ -103,6 +111,7 @@ impl TodoStore {
                 return;
             }
             list.day = day;
+            list.sweep_images();
             if bring_up_due(&mut list.items, day) {
                 let _ = save(&list.items);
                 list.rev += 1;
@@ -133,18 +142,16 @@ impl TodoStore {
         text: &str,
         next_on: &str,
     ) -> Result<Todo, String> {
-        let mut todo = new_todo(
-            uuid::Uuid::new_v4().to_string(),
-            project,
-            text,
-            now_millis(),
-        )?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let text = todos_images::keep(&id, text);
+        let mut todo = new_todo(id, project, &text, now_millis())?;
         todo.next_on = clean_day(next_on)?;
         let id = self.mutate(app, |items| Ok(place_new(items, todo).id))?;
         self.find(&id).ok_or_else(|| GONE.into())
     }
 
-    pub fn update(&self, app: &AppHandle, id: &str, change: TodoChange) -> Result<Todo, String> {
+    pub fn update(&self, app: &AppHandle, id: &str, mut change: TodoChange) -> Result<Todo, String> {
+        change.text = change.text.map(|text| todos_images::keep(id, &text));
         self.mutate(app, |items| {
             let todo = items.iter_mut().find(|t| t.id == id).ok_or(GONE)?;
             apply(todo, change, now_millis())
@@ -172,7 +179,9 @@ impl TodoStore {
                 return Err(GONE.into());
             }
             Ok(())
-        })
+        })?;
+        todos_images::release(id);
+        Ok(())
     }
 }
 

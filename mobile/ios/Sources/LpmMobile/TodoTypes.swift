@@ -41,16 +41,24 @@ struct TodoItem: Identifiable, Equatable {
         cameUp = o["cameUp"] as? String ?? ""
     }
 
-    var title: String {
-        text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first
-            .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    private var lines: [Substring] {
+        text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
     }
 
-    /// The prompt under the title.
-    var detail: String {
-        let lines = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        return lines.count > 1 ? String(lines[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    /// The first line, each image in it named "Image N".
+    var title: String {
+        TodoText.labeled(String(lines.first ?? "")).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
+
+    /// The prompt under the title, its images named on from the title's.
+    var detail: String {
+        guard lines.count > 1 else { return "" }
+        let before = TodoText.images(String(lines[0])).count
+        return TodoText.labeled(String(lines[1]), from: before + 1).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Every image the to-do hands its agent: paths on the Mac, in order.
+    var images: [String] { TodoText.images(text) }
 
     /// The tab its agent runs in: the project it opened in (a copy's, for a run
     /// in a duplicate) and the tab's id.

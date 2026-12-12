@@ -50,6 +50,7 @@ import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.ui.HapticEffect
+import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.tickingNow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,6 +60,7 @@ fun TodosRoute(
     key: TodosKey,
     onBack: () -> Unit,
     onOpenTab: (project: String, terminalId: String) -> Unit,
+    onOpenFile: (path: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodosViewModel = hiltViewModel<TodosViewModel, TodosViewModel.Factory>(
         creationCallback = { it.create(key) }
@@ -70,6 +72,7 @@ fun TodosRoute(
         onDispose {}
     }
     HapticEffect(state.feedback)
+    val media = rememberTodoMedia(viewModel, onOpenFile)
     TodosScreen(
         state = state,
         onBack = onBack,
@@ -83,7 +86,8 @@ fun TodosRoute(
             moveToTop = viewModel::moveToTop,
             run = viewModel::run,
             openTab = onOpenTab,
-            clearError = viewModel::clearError
+            clearError = viewModel::clearError,
+            media = media
         ),
         modifier = modifier
     )
@@ -100,7 +104,8 @@ class TodosActions(
     val moveToTop: (Todo) -> Unit = {},
     val run: (Todo, agent: String, place: String) -> Unit = { _, _, _ -> },
     val openTab: (project: String, terminalId: String) -> Unit = { _, _ -> },
-    val clearError: () -> Unit = {}
+    val clearError: () -> Unit = {},
+    val media: ConversationMediaActions = ConversationMediaActions()
 )
 
 /**
@@ -232,7 +237,8 @@ fun TodosScreen(
                 openTab = { project, tab ->
                     opened = null
                     actions.openTab(project, tab)
-                }
+                },
+                media = actions.media.closing { opened = null }
             ),
             onDismiss = { opened = null }
         )

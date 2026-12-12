@@ -10,6 +10,7 @@ struct TodoSheet: View {
 
     @State private var agent = ""
     @State private var place = "here"
+    @State private var preview: FilePreviewTarget?
 
     private static let places: [(id: String, label: String)] = [
         ("here", "New Tab"), ("copy", "Duplicate"), ("worktree", "Worktree"),
@@ -38,6 +39,10 @@ struct TodoSheet: View {
                             Text(todo.detail)
                                 .font(.subheadline)
                                 .padding(.top, 4)
+                        }
+                        if !images.isEmpty {
+                            ConversationMediaShots(project: "", media: images, onOpen: open)
+                                .padding(.top, 6)
                         }
                     }
                     .padding(.vertical, 4)
@@ -78,8 +83,22 @@ struct TodoSheet: View {
                 if !ids.contains(agent) { agent = ids.first ?? agent }
             }
             .todoErrorAlert(model.todos)
+            .sheet(item: $preview) { FilePreviewSheet(target: $0).environment(model) }
         }
         .presentationDetents([.large])
+    }
+
+    /// The images sit on the Mac that keeps the list, whichever project the
+    /// to-do is for, so they're read by their own paths, outside any project.
+    private var images: [ConversationMedia] {
+        var seen = Set<String>()
+        return todo.images.filter { seen.insert($0).inserted }
+            .compactMap { ConversationMedia(["path": $0, "kind": "image"]) }
+    }
+
+    private func open(_ path: String) {
+        Haptics.tap()
+        preview = FilePreviewTarget(project: "", path: path)
     }
 
     @ViewBuilder private var runSections: some View {

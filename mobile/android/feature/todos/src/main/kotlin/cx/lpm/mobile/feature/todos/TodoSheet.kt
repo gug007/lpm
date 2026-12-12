@@ -35,15 +35,19 @@ import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.SheetScaffold
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.ui.media.ConversationMediaActions
+import cx.lpm.mobile.core.ui.media.ConversationMediaShots
 import java.time.LocalDate
 
-/** What the to-do's sheet does. */
+/** What the to-do's sheet does; [media] shows its images and opens one. */
 internal class TodoSheetActions(
     val run: (agent: String, place: String) -> Unit,
     val setDone: (Boolean) -> Unit,
     val setNextOn: (day: String) -> Unit,
-    val openTab: (project: String, terminalId: String) -> Unit
+    val openTab: (project: String, terminalId: String) -> Unit,
+    val media: ConversationMediaActions = ConversationMediaActions()
 )
 
 private val places = listOf("here", "copy", "worktree")
@@ -120,6 +124,15 @@ internal fun TodoSheet(
                                 todo.detail,
                                 style = LpmTheme.typography.subheadline,
                                 modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        val images = todo.images.distinct()
+                            .map { ConversationMedia(it, ConversationMedia.Kind.Image) }
+                        if (images.isNotEmpty()) {
+                            ConversationMediaShots(
+                                images,
+                                actions.media,
+                                Modifier.padding(top = 6.dp)
                             )
                         }
                     }

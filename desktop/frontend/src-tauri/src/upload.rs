@@ -178,7 +178,7 @@ pub(crate) fn format_paste_paths(paths: &[String]) -> String {
 /// with an apostrophe, or a backslash — lands as plain text instead. Double
 /// quotes cover all of those and are equally accepted by Claude Code (both honor
 /// \" and \\), while a path with nothing to quote passes through byte-for-byte.
-fn quote_image_path(path: &str) -> String {
+pub(crate) fn quote_image_path(path: &str) -> String {
     if !path
         .chars()
         .any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '\\'))
@@ -189,7 +189,7 @@ fn quote_image_path(path: &str) -> String {
 }
 
 // IMAGE_EXT_RE in InteractivePane.tsx, case-insensitive.
-fn is_image_path(s: &str) -> bool {
+pub(crate) fn is_image_path(s: &str) -> bool {
     let l = s.to_ascii_lowercase();
     [
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif",

@@ -33,9 +33,7 @@ export const ALL_TODOS: TodoScope = { kind: "all" };
 
 export const INBOX = "Inbox";
 
-export function todoTitle(text: string): string {
-  return text.split("\n", 1)[0].trim();
-}
+export { todoTitle } from "./todoImages";
 
 // A title and the rest put back together as the to-do's text.
 export function todoText(title: string, detail: string): string {

@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { ChevronDown, Loader2, Play, Trash2, X } from "lucide-react";
 import { agentName } from "../../agentHandoff";
+import type { ComposerValue } from "../../composerValue";
 import { toast } from "../../notifications/toast";
 import { relativeAgo } from "../../relativeTime";
+import { useAppStore } from "../../store/app";
 import { removeTodo, updateTodo } from "../../store/todos";
+import { editedImages, todoEditable, todoFromEditable } from "../../todoImages";
 import {
   errorText,
   lastTodoAgent,
@@ -16,10 +19,12 @@ import {
 import { todoHasTab, type Todo } from "../../todos";
 import { pickedDay } from "../../todoDay";
 import { AI_CLI_OPTIONS } from "../../types";
+import { InputComposer } from "../InputComposer";
 import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { BTN_PRIMARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { TodoDayPicker } from "./TodoDayPicker";
+import { TodoImageStrip } from "./TodoImageStrip";
 import { TodoResultCard } from "./TodoResultCard";
 import { TODO_CARD, TODO_SMALL } from "./todoStyles";
 import type { TodoProjectOption } from "./useTodoProjects";
@@ -39,22 +44,46 @@ const PLACES: { value: TodoPlace; label: string }[] = [
 
 const failed = (what: string) => (e: unknown) => toast.error(`${what}: ${errorText(e)}`);
 
-// One to-do beside the list: its prompt to read and change, the project it's
-// for, and the one button that hands it to an agent.
+// One to-do beside the list: its prompt to read and change in the composer's
+// field, images and all, the project it's for, and the one button that hands
+// it to an agent.
 export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelProps) {
-  const [text, setText] = useState(todo.text);
+  const seed = useMemo(() => todoEditable(todo.text), [todo.text]);
+  const [draft, setDraft] = useState<ComposerValue>(seed);
   const [agent, setAgent] = useState(lastTodoAgent);
   const [place, setPlace] = useState<TodoPlace>("here");
   const [options, setOptions] = useState(false);
-  useEffect(() => setText(todo.text), [todo.text]);
+  const sent = useRef(todo.text);
+  const saveWhenReady = useRef(false);
+  const root = useAppStore((s) => s.projects.find((p) => p.name === todo.project)?.root);
+  useEffect(() => {
+    setDraft(seed);
+    sent.current = todo.text;
+  }, [seed, todo.text]);
 
-  const saveText = () => {
-    if (text.trim() && text !== todo.text) void updateTodo(todo.id, { text }).catch(failed("Couldn't save the to-do"));
+  // An image still being saved is waited for: the to-do saves once it's there.
+  const saveText = (value = draft) => {
+    if (value.pending) {
+      saveWhenReady.current = true;
+      return;
+    }
+    saveWhenReady.current = false;
+    const text = todoFromEditable(value);
+    if (!text || text === sent.current) return;
+    sent.current = text;
+    void updateTodo(todo.id, { text }).catch(failed("Couldn't save the to-do"));
+  };
+  const change = (value: ComposerValue) => {
+    setDraft(value);
+    if (saveWhenReady.current && !value.pending) saveText(value);
+  };
+  const leave = (e: FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) saveText();
   };
   const run = () => {
     saveText();
     rememberTodoAgent(agent);
-    void runTodoIn({ ...todo, text: text.trim() || todo.text }, agent, place);
+    void runTodoIn({ ...todo, text: todoFromEditable(draft) || todo.text }, agent, place);
   };
 
   return (
@@ -70,15 +99,24 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
         </button>
       </div>
 
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={saveText}
-        rows={7}
-        aria-label="Prompt"
-        className="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2 text-[13px] leading-5 text-[var(--text-primary)] focus:border-[var(--text-muted)] focus:outline-none"
-      />
-      <p className="-mt-1.5 text-[11.5px] text-[var(--text-muted)]">The first line is the title. All of it is what the agent gets.</p>
+      <div onBlur={leave} aria-label="Prompt" role="group">
+        <InputComposer
+          key={`${todo.id}:${todo.text}`}
+          tone="terminal"
+          defaultValue={seed}
+          onChange={change}
+          onSubmit={() => {
+            saveText();
+            (document.activeElement as HTMLElement | null)?.blur();
+          }}
+          placeholder="What the agent should do"
+          aiCwd={root}
+        />
+      </div>
+      <p className="-mt-1.5 text-[11.5px] text-[var(--text-muted)]">
+        The first line is the title. All of it, images too, is what the agent gets. Return saves.
+      </p>
+      <TodoImageStrip paths={editedImages(draft)} />
 
       <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
         <span className="w-14 shrink-0">Project</span>

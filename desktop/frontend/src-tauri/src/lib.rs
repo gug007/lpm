@@ -528,6 +528,7 @@ mod textinput;
 mod tmuxmigrate;
 mod todos;
 mod todos_day;
+mod todos_images;
 mod todos_model;
 mod todos_socket;
 mod transfer;

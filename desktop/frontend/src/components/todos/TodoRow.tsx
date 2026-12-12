@@ -1,12 +1,13 @@
 import type { MouseEvent, PointerEvent } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Pencil } from "lucide-react";
 import { relativeTime } from "../../relativeTime";
 import { openTodoTab, setTodoStatus } from "../../todoRun";
 import { todoDay } from "../../todoDay";
-import { todoHasTab, todoTitle, type Todo } from "../../todos";
+import { todoHasTab, type Todo } from "../../todos";
 import { TodoDayMark } from "./TodoDayMark";
 import { TodoMark } from "./TodoMark";
 import { TodoRunButton } from "./TodoRunButton";
+import { TodoTitle } from "./TodoTitle";
 import { shortAgent, TODO_INBOX_TAG, TODO_SMALL, TODO_TAG } from "./todoStyles";
 
 interface TodoRowProps {
@@ -76,11 +77,20 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
         type="button"
         data-todo-focus
         onClick={(e) => onClick(todo, e)}
-        className={`min-w-0 flex-1 truncate text-left text-[13px] outline-none @max-[45rem]/todos:line-clamp-2 @max-[45rem]/todos:whitespace-normal ${
-          done ? "text-[var(--text-muted)] line-through" : "text-[var(--text-primary)]"
-        }`}
+        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] outline-none"
       >
-        {todoTitle(todo.text)}
+        <span
+          className={`min-w-0 truncate @max-[45rem]/todos:line-clamp-2 @max-[45rem]/todos:whitespace-normal ${
+            done ? "text-[var(--text-muted)] line-through" : "text-[var(--text-primary)]"
+          }`}
+        >
+          <TodoTitle text={todo.text} />
+        </span>
+        <Pencil
+          size={12}
+          aria-hidden
+          className="shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+        />
       </button>
       <span className={TAIL}>
         {projectLabel !== null && (
