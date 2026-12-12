@@ -21,6 +21,9 @@ export const TODO_CHIP_ON = "bg-[var(--text-primary)] text-[var(--bg-primary)]";
 export const TODO_CHIP_OFF =
   "bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
+// The card of a to-do that has run: still working, or waiting for review.
+export const TODO_CARD = "flex flex-col rounded-lg border border-[var(--accent-blue)]/40 bg-[var(--accent-blue)]/10 p-3";
+
 export const TODO_RUN = `${BTN_PRIMARY} inline-flex h-7 shrink-0 items-center gap-1.5`;
 
 export const TODO_SMALL = `${BTN_SECONDARY_SM} inline-flex h-7 shrink-0 items-center gap-1.5`;

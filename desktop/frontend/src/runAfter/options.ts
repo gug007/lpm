@@ -1,3 +1,4 @@
+import { findAction } from "../actionTree";
 import { providerMeta, statusProvider } from "../agentStatus";
 import { summarizeChecks } from "../prChecks";
 import { projectAgentRows } from "../sidebarAgents";
@@ -79,15 +80,6 @@ export function shortName(action: Pick<ActionInfo, "emoji" | "label" | "name">):
 export function actionName(actions: ActionInfo[], name: string): string {
   const found = findAction(actions, name);
   return found ? shortName(found) : name;
-}
-
-function findAction(actions: ActionInfo[], name: string): ActionInfo | undefined {
-  for (const action of actions) {
-    if (action.name === name) return action;
-    const child = action.children ? findAction(action.children, name) : undefined;
-    if (child) return child;
-  }
-  return undefined;
 }
 
 export function actionOptions(runs: ActionRun[], actions: ActionInfo[], self: string): RunAfterOption[] {

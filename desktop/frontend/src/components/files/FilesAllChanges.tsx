@@ -27,6 +27,8 @@ interface FilesAllChangesProps {
   selected?: Set<string>;
   onDirtyPathsChange?: (paths: Set<string>) => void;
   onSplitFitsChange?: (fits: boolean) => void;
+  // The project whose agents line comments go to; none in the commit review.
+  commentsFor?: string;
 }
 
 // Every changed file as one scrolling stack of diffs. Memoized so the pane
@@ -46,6 +48,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
   selected,
   onDirtyPathsChange,
   onSplitFitsChange,
+  commentsFor,
 }: FilesAllChangesProps) {
   const baseFontSize = useSettingsStore((s) => s.editorFontSize) || DEFAULT_MONACO_FONT_SIZE;
   // Tree order — folders first, alphabetical — so the stack reads in the order
@@ -73,6 +76,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
       onActiveFileChange={onActiveFileChange}
       onDirtyPathsChange={onDirtyPathsChange}
       onSplitFitsChange={onSplitFitsChange}
+      commentsFor={commentsFor}
     />
   );
 });

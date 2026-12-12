@@ -37,6 +37,11 @@ function meta(todo: Todo): { text: string; tone: string } {
 
 const LINE = "pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-[var(--accent-blue)]";
 
+// Its project, standing and actions: in the row's own line while the list has
+// room, under the title when it doesn't, lined up with it (grip, box, gaps).
+const TAIL =
+  "contents @max-[45rem]/todos:flex @max-[45rem]/todos:min-w-0 @max-[45rem]/todos:basis-full @max-[45rem]/todos:items-center @max-[45rem]/todos:gap-2.5 @max-[45rem]/todos:pl-[3.125rem]";
+
 // One to-do, the same wherever it's listed: its box, its title, its project,
 // how it stands, and what can be done with it from here.
 export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, onGrab, dragging, line }: TodoRowProps) {
@@ -51,7 +56,7 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
   return (
     <div
       data-todo-id={todo.id}
-      className={`group relative flex h-10 items-center gap-2.5 rounded-md pl-1 pr-2.5 transition-colors ${tint} ${dragging ? "opacity-40" : ""}`}
+      className={`group relative flex h-10 items-center gap-2.5 rounded-md pl-1 pr-2.5 transition-colors @max-[45rem]/todos:h-auto @max-[45rem]/todos:flex-wrap @max-[45rem]/todos:gap-y-1 @max-[45rem]/todos:py-2 ${tint} ${dragging ? "opacity-40" : ""}`}
     >
       {line && <span className={`${LINE} ${line === "above" ? "-top-px" : "-bottom-px"}`} aria-hidden />}
       {onGrab ? (
@@ -71,25 +76,29 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
         type="button"
         data-todo-focus
         onClick={(e) => onClick(todo, e)}
-        className={`min-w-0 flex-1 truncate text-left text-[13px] outline-none ${
+        className={`min-w-0 flex-1 truncate text-left text-[13px] outline-none @max-[45rem]/todos:line-clamp-2 @max-[45rem]/todos:whitespace-normal ${
           done ? "text-[var(--text-muted)] line-through" : "text-[var(--text-primary)]"
         }`}
       >
         {todoTitle(todo.text)}
       </button>
-      {projectLabel !== null && (
-        <span className={todo.project ? TODO_TAG : TODO_INBOX_TAG} title={projectLabel}>
-          {projectLabel}
-        </span>
-      )}
-      <span className={`w-28 shrink-0 truncate text-right text-[12px] ${tone}`}>{day ? <TodoDayMark {...day} /> : text}</span>
-      <span className="flex w-40 shrink-0 justify-end">
-        {todo.status === "todo" && todo.project !== "" && <TodoRunButton todo={todo} agent={agent} shown={selected} />}
-        {(todo.status === "running" || todo.status === "review") && todoHasTab(todo) && (
-          <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
-            Open tab
-          </button>
+      <span className={TAIL}>
+        {projectLabel !== null && (
+          <span className={todo.project ? TODO_TAG : TODO_INBOX_TAG} title={projectLabel}>
+            {projectLabel}
+          </span>
         )}
+        <span className={`w-28 shrink-0 truncate text-right text-[12px] @max-[45rem]/todos:w-auto @max-[45rem]/todos:text-left ${tone}`}>
+          {day ? <TodoDayMark {...day} /> : text}
+        </span>
+        <span className="flex w-40 shrink-0 justify-end @max-[45rem]/todos:ml-auto @max-[45rem]/todos:w-auto">
+          {todo.status === "todo" && todo.project !== "" && <TodoRunButton todo={todo} agent={agent} shown={selected} />}
+          {(todo.status === "running" || todo.status === "review") && todoHasTab(todo) && (
+            <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
+              Open tab
+            </button>
+          )}
+        </span>
       </span>
     </div>
   );

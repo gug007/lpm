@@ -22,10 +22,12 @@ export function HeroTrustLine({
   os,
   withPlatforms = false,
   compactOnPhone = false,
+  licenseLabel,
 }: {
   os: DesktopOs | null;
   withPlatforms?: boolean;
   compactOnPhone?: boolean;
+  licenseLabel?: string;
 }) {
   const { release, downloads } = useRelease();
   const updatedAt = release?.publishedAt;
@@ -56,7 +58,7 @@ export function HeroTrustLine({
             className={ITEM}
           />
         ),
-        license("Free, open source on GitHub"),
+        license(licenseLabel ?? "Free, open source on GitHub"),
         os && (
           <Link
             key="signing"
@@ -89,7 +91,9 @@ export function HeroTrustLine({
       {compactOnPhone ? (
         <>
           <span className="sm:hidden">
-            <DotRow items={[license("Free, open source"), downloadCount]} />
+            <DotRow
+              items={[license(licenseLabel ?? "Free, open source"), downloadCount]}
+            />
           </span>
           <span className="hidden sm:block">{full}</span>
         </>

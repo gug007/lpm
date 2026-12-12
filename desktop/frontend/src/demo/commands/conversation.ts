@@ -35,6 +35,11 @@ export const conversationCommands: CommandMap = {
     const usage = args.provider === "opencode" ? undefined : demoUsage(items, args.provider === "codex" ? "codex" : "claude");
     return { ok: true, reset, items: structuredClone(changed), more: false, usage };
   },
+  // The newest reply in a sample session, as the Mac reads it from the transcript.
+  agent_last_answer: (args) => {
+    const reply = demoConversation(str(args.sessionId)).findLast((item) => item.kind === "text");
+    return reply?.kind === "text" ? reply.text : null;
+  },
   agent_conversation_close: (args) => {
     watched.delete(str(args.watch));
     return null;

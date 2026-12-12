@@ -127,8 +127,8 @@ class MacUpdateVerdictTest {
         assertEquals(
             "lpm restarts on Studio, and these terminals don't keep running through it: " +
                 "api (1 agent, 1 terminal) and web (2 terminals). Agents there stop " +
-                "mid-task, and other programs end. They were opened before Keep terminals " +
-                "running was on; new terminals keep running.\n\n" +
+                "mid-task, and other programs end. They were opened before “Keep agents " +
+                "running when lpm quits” was on; new terminals keep running.\n\n" +
                 "1 agent keeps running through the restart, and so do services.",
             impact.reviewMessage("Studio", and)
         )
@@ -141,7 +141,7 @@ class MacUpdateVerdictTest {
         assertEquals(
             "lpm restarts on Studio, and these terminals don't keep running through it: " +
                 "api (2 agents). Agents there stop mid-task, and other programs end. " +
-                "Keep terminals running is off in Settings › Agents on Studio.\n\n" +
+                "“Keep agents running when lpm quits” is off in Settings › Agents on Studio.\n\n" +
                 "Run Tests runs inside lpm, so the restart stops it.\n\n" +
                 "Services keep running through the restart.",
             off.reviewMessage("Studio", and)

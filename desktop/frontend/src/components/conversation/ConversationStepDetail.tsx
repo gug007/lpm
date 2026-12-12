@@ -40,6 +40,7 @@ export function ConversationStepDetail({ item }: { item: ToolItem }) {
             part={i === change ? { ...part, label: undefined } : part}
             file={i === change ? file : undefined}
             path={item.path}
+            commentable={i === change}
           />
         ))
       )}

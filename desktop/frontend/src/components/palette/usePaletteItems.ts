@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { projectHotkeyLabel } from "../../hooks/useSidebarProjectKeys";
 import { actionActs, commandActs, projectActs, serviceActs, settingActs, skillActs, tabActs, todoActs } from "../../palette/acts";
 import { actionItems } from "../../palette/sources/actions";
 import { commandItems } from "../../palette/sources/commands";
@@ -9,8 +10,10 @@ import { skillItems } from "../../palette/sources/skills";
 import { tabItems } from "../../palette/sources/tabs";
 import { todoItems } from "../../palette/sources/todos";
 import type { PaletteItem } from "../../palette/types";
+import { peerSlugOf } from "../../peer/markers";
 import { buildSearchEntries } from "../../settings-registry";
 import { useAppStore } from "../../store/app";
+import { useComposerStore } from "../../store/composer";
 import { useGlobalAgentStatus } from "../../store/globalAgentStatus";
 import { useLpmCommandLists } from "../../store/lpmCommands";
 import { listedProjects } from "../../store/openedArchive";
@@ -35,6 +38,8 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ReturnType<
   const todos = useTodos((s) => s.items);
   const experimentalTTS = useSettingsStore((s) => !!s.experimentalTTS);
   const skillLists = useLpmCommandLists(selected ?? GLOBAL_TERMINALS_KEY);
+  const hotkeys = useSettingsStore((s) => s.hotkeys);
+  const frontTab = useComposerStore((s) => (selected ? (s.active[selected] ?? null) : null));
   const [now] = useState(Date.now);
   useEffect(() => void initTodos(), []);
 
@@ -55,13 +60,27 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ReturnType<
     () => settingItems(buildSearchEntries({ experimentalTTS }), settingActs),
     [experimentalTTS],
   );
+  const duplicateShortcut = projectHotkeyLabel(hotkeys, "duplicateProject");
+  // Shared as the tab menu shares it: a terminal tab, of a project on this computer.
+  const shareTab = useMemo(() => {
+    if (!selected || !frontTab || peerSlugOf(selected)) return null;
+    const tab = targets[selected]?.find((t) => t.id === frontTab);
+    return tab ? { id: tab.id, label: titles[selected]?.[tab.id] || tab.label } : null;
+  }, [selected, frontTab, targets, titles]);
   const commands = useMemo(
     () =>
       commandItems(
-        selected ? { name: selected, label: displayNameForProjectName(selected, projects) } : null,
+        selected
+          ? {
+              name: selected,
+              label: displayNameForProjectName(selected, projects),
+              duplicateShortcut,
+              tab: shareTab,
+            }
+          : null,
         commandActs,
       ),
-    [selected, projects],
+    [selected, projects, duplicateShortcut, shareTab],
   );
 
   const items = useMemo(

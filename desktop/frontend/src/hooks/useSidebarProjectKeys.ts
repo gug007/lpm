@@ -41,6 +41,12 @@ function cmdHotkey(hotkeys: HotkeysConfig | undefined, id: HotkeyId) {
   return parsed && { ...parsed, cmdOnly: true };
 }
 
+// A project chord as the menus show it: the Duplicate shortcut, say.
+export function projectHotkeyLabel(hotkeys: HotkeysConfig | undefined, id: HotkeyId): string | undefined {
+  const key = cmdHotkey(hotkeys, id);
+  return key ? formatShortcut(key) : undefined;
+}
+
 function useActionYieldingKey(
   shortcut: KeyboardShortcut | null,
   target: string | null,

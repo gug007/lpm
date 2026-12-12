@@ -1,25 +1,30 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type MouseEvent } from "react";
 import { count } from "../../count";
 import { foldDiff, wordChanges } from "../../conversation/diffFold";
 import { parseDiffRows, type DiffRow } from "../diffRows";
+import { DiffLineComment } from "../review/DiffLineComment";
 import { useRowTokens } from "../syntaxTokens";
 import { ConversationDiffLine } from "./ConversationDiffLine";
 import { ROW_HOVER } from "./conversationScope";
+import { commentKey, useDiffComments } from "./useDiffComments";
 
 // A diff as lines with their numbers: unchanged lines away from any change
 // folded until asked for, and the words that changed within a line marked.
 // `rows` instead of `text` when they're read already; with `path`, the code is
 // coloured as that file's language; `whole` folds nothing, for a file's lines.
+// `commentable` lets the gutter of a numbered line start a comment for the agent.
 export function ConversationDiff({
   text = "",
   rows: read,
   path,
   whole = false,
+  commentable = false,
 }: {
   text?: string;
   rows?: DiffRow[];
   path?: string;
   whole?: boolean;
+  commentable?: boolean;
 }) {
   const rows = useMemo(() => read ?? parseDiffRows(text), [read, text]);
   const entries = useMemo(
@@ -29,18 +34,38 @@ export function ConversationDiff({
   const words = useMemo(() => wordChanges(rows), [rows]);
   const tokens = useRowTokens(rows, path);
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
+  const notes = useDiffComments(commentable ? path : undefined);
+
+  const onClick = notes
+    ? (event: MouseEvent) => {
+        const at = (event.target as HTMLElement).closest<HTMLElement>("[data-comment]")?.dataset.comment;
+        if (at !== undefined) notes.start(rows[Number(at)]);
+      }
+    : undefined;
+  const line = (row: DiffRow, index: number, span?: ReturnType<typeof words.get>) => {
+    const key = notes ? commentKey(row) : null;
+    const ids = key === null ? undefined : notes?.anchored.get(key);
+    return (
+      <Fragment key={index}>
+        <ConversationDiffLine row={row} span={span} tokens={tokens.get(index)} comment={key === null ? undefined : index} />
+        {ids && notes && (
+          <div className="sticky left-0 flex flex-col gap-1.5 whitespace-normal px-2.5 py-1.5">
+            {ids.map((id) => (
+              <DiffLineComment key={id} project={notes.project} id={id} />
+            ))}
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
   return (
-    <div className="select-text overflow-x-auto py-1 font-mono text-[12px] leading-[1.6]">
+    <div onClick={onClick} className="select-text overflow-x-auto py-1 font-mono text-[12px] leading-[1.6]">
       {entries.map((entry) =>
         entry.kind === "row" ? (
-          <ConversationDiffLine
-            key={entry.index}
-            row={entry.row}
-            span={words.get(entry.index)}
-            tokens={tokens.get(entry.index)}
-          />
+          line(entry.row, entry.index, words.get(entry.index))
         ) : opened.has(entry.id) ? (
-          entry.rows.map(({ row, index }) => <ConversationDiffLine key={index} row={row} tokens={tokens.get(index)} />)
+          entry.rows.map(({ row, index }) => line(row, index))
         ) : (
           <button
             key={`fold:${entry.id}`}

@@ -91,8 +91,8 @@ export interface ShareTarget {
   project: string;
   label: string;
   // What the share popover opens next to: the Share button, or where the tab
-  // menu was.
-  anchor: ShareAnchor;
+  // menu was. None from the palette.
+  anchor?: ShareAnchor;
 }
 
 interface TabSharesState {

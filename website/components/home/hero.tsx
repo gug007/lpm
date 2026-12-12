@@ -21,14 +21,15 @@ export function Hero() {
         </h1>
         <p className="mx-auto mt-5 max-w-3xl text-balance text-base leading-relaxed text-gray-600 sm:text-[17px] dark:text-gray-400">
           <strong className="font-semibold text-gray-900 sm:block dark:text-gray-100">
-            A free, open-source desktop app.
+            Free and open source, for Mac, Windows and Linux, with a free phone
+            app.
           </strong>{" "}
           Start every service in one click, give each agent its own copy, and
-          see which one needs you.
+          answer the one that needs you, at your desk or on your phone.
         </p>
 
         <div className="mx-auto mt-[clamp(1.25rem,3vh,1.75rem)] max-w-5xl">
-          <HeroCta appStoreSource="home-hero" />
+          <HeroCta appStoreSource="home-hero" offerInHeadline />
         </div>
       </div>
     </section>

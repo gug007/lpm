@@ -98,6 +98,7 @@ import { FOLDER_DROP_ATTR } from "../sidebarFolderDrop";
 import { useSidebarResize } from "../hooks/useSidebarResize";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useSidebarProjectKeys } from "../hooks/useSidebarProjectKeys";
+import { useDuplicateRequests } from "../hooks/useDuplicateRequests";
 import { ProjectContextMenu, type FollowingMenuState } from "./ProjectContextMenu";
 import { ProjectGitModals, type GitModalTarget } from "./ProjectGitModals";
 import { BulkDuplicateDialog, type BulkDuplicateOptions } from "./BulkDuplicateDialog";
@@ -792,6 +793,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     selectMode && !contextMenu && !groupMenu && !selectionBarMenu,
   );
 
+  const openDuplicate = (name: string, mode: DuplicateMode) => {
+    if (selectMode || !allByName.has(name) || removingNames.has(name)) return;
+    setContextMenu(null);
+    setBulkDuplicate({ name, mode });
+  };
+  useDuplicateRequests(openDuplicate);
   const { renameShortcut, duplicateShortcut, pinShortcut, deleteShortcut } = useSidebarProjectKeys({
     selected,
     menuTarget: contextMenu?.name ?? null,
@@ -800,11 +807,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       setContextMenu(null);
       setRenamingName(name);
     },
-    onDuplicate: (name) => {
-      if (selectMode || !allByName.has(name) || removingNames.has(name)) return;
-      setContextMenu(null);
-      setBulkDuplicate({ name, mode: "copy" });
-    },
+    onDuplicate: (name) => openDuplicate(name, "copy"),
     onTogglePin: (name) => {
       const project = allByName.get(name);
       if (selectMode || !project) return;

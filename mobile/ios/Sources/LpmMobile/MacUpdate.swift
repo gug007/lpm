@@ -83,7 +83,7 @@ struct RestartImpact: Equatable {
     var stops: [Stop] = []
     var waits: [Wait] = []
     /// New terminals start in the host, so what stops is in older ones; false
-    /// when Keep terminals running is off.
+    /// when “Keep agents running when lpm quits” is off.
     var hosting = true
 }
 

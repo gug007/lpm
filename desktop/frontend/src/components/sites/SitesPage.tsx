@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Globe } from "lucide-react";
 import { SitesCheck } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
+import { MACHINE } from "../../machineWords";
 import { SITES_EVENT, siteProjectKey } from "../../sites";
 import { useSitesPage } from "../../hooks/useSitesPage";
 import { useAppStore } from "../../store/app";
@@ -54,7 +55,7 @@ export function SitesPage({
       badge={<BetaBadge />}
       description={
         machine
-          ? `Agents on ${machine} sign in without ever seeing a password. ${machine} has no screen, so this Mac keeps its logins and sends one over when an agent needs it.`
+          ? `Agents on ${machine} sign in without ever seeing a password. ${machine} has no screen, so ${MACHINE.thisMachine} keeps its logins and sends one over when an agent needs it.`
           : "Agents sign in to websites without ever seeing a password: lpm types it for them."
       }
       actions={

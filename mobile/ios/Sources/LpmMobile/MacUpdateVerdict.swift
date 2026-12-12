@@ -64,8 +64,8 @@ extension RestartImpact {
         if !stops.isEmpty {
             let places = stops.map { "\($0.name) (\($0.detail))" }.formatted(.list(type: .and))
             let why = hosting
-                ? "They were opened before Keep terminals running was on; new terminals keep running."
-                : "Keep terminals running is off in Settings › Agents on \(mac)."
+                ? "They were opened before “Keep agents running when lpm quits” was on; new terminals keep running."
+                : "“Keep agents running when lpm quits” is off in Settings › Agents on \(mac)."
             parts.append("lpm restarts on \(mac), and these terminals don't keep running through it: \(places). "
                 + "Agents there stop mid-task, and other programs end. \(why)")
         }

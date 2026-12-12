@@ -2,7 +2,7 @@ import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { isoDate } from "../../jobsScheduleRules";
 import { heldTodo } from "../../todoDay";
-import { byPlace, UP_NEXT, type Todo, type TodoStatus } from "../../todos";
+import { byPlace, todoTabRef, UP_NEXT, type Todo, type TodoStatus } from "../../todos";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -73,6 +73,7 @@ function seed(): Todo[] {
     todo("t9", "docs-site", "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.", now - 4 * DAY, "todo", "", 6, isoDate(new Date(now + 18 * DAY))),
     todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR, "todo", "", 2),
     todo("t8", "ml-pipeline", "Cache the tokenizer between runs", now - 6 * DAY, "done", "claude"),
+    todo("t10", "docs-site", "Regenerate the API reference docs from the current routes\nThe routes moved to header auth and gained webhooks. Bring every API page up to date.", now - DAY, "review", "claude"),
   ];
 }
 
@@ -103,6 +104,18 @@ function cleanText(text: unknown): string {
   const clean = String(text ?? "").trim();
   if (!clean) throw new Error("Write what you want done first.");
   return clean;
+}
+
+// The review to-do each project's seeded agent tab ran, which takes that tab
+// once the project reopens it, as a run's new tab does on the Mac.
+const RAN_IN_SEEDED_TAB: Record<string, string> = { "docs-site": "t10" };
+
+export function attachSeededTodoTab(project: string, terminalId: string): void {
+  const t = list().find((x) => x.id === RAN_IN_SEEDED_TAB[project]);
+  const tab = todoTabRef(project, terminalId);
+  if (!t || t.status !== "review" || t.tab === tab) return;
+  t.tab = tab;
+  changed(() => null);
 }
 
 // The sample Mac keeps its to-dos for the visit, with todos_model.rs's rules

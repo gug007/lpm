@@ -40,8 +40,8 @@ export function TodosView() {
   const addFor = scope.kind === "project" ? scope.name : "";
 
   return (
-    <div className="flex min-h-0 flex-1 gap-6">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="@container/todopage flex min-h-0 flex-1 gap-6">
+      <div className={`flex min-w-0 flex-1 flex-col ${selected ? "@max-[40rem]/todopage:hidden" : ""}`}>
         <GlobalPageHeader
           title="To-dos"
           description={description}

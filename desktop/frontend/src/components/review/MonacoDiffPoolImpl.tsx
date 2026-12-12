@@ -34,6 +34,7 @@ import {
 } from "./reviewSource";
 import { DiffPoolRow, type ConflictResolution } from "./DiffPoolRow";
 import { createDiffRowsStore, DEFAULT_SLOT_HEIGHT, type DiffRowState } from "./diffPoolRows";
+import { attachLineComments } from "./diffLineComments";
 import { disposeDiffEditor } from "./disposeDiffEditor";
 import { syncModelText } from "./modelText";
 import { StackLayout } from "./stackLayout";
@@ -132,6 +133,8 @@ interface MonacoDiffPoolProps {
   onDirtyPathsChange?: (paths: Set<string>) => void;
   // Whether the stack is wide enough for Split; narrower, Monaco shows it inline.
   onSplitFitsChange?: (fits: boolean) => void;
+  // The project whose line comments the diffs take, for its agent.
+  commentsFor?: string;
 }
 
 export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolProps>(
@@ -149,6 +152,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       selected,
       onDirtyPathsChange,
       onSplitFitsChange,
+      commentsFor,
     },
     ref,
   ) {
@@ -205,6 +209,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const sideBySideRef = useRef(sideBySide);
     const wordWrapRef = useRef(wordWrap);
     const filesRef = useRef<ChangedFile[]>(files);
+    const commentsForRef = useRef(commentsFor);
+    commentsForRef.current = commentsFor;
     const statusRef = useRef<Map<string, string>>(new Map());
     const saveRef = useRef<(path: string) => void>(() => {});
     const resolveRef = useRef<(path: string, kind: ConflictResolution) => void>(
@@ -597,6 +603,10 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
             setDirty(path, e.models.modified.getAlternativeVersionId() !== e.cleanVersionId);
           }),
         );
+        const monaco = monacoRef.current;
+        if (monaco && commentsForRef.current) {
+          slot.subs.push(attachLineComments(monaco, editor, commentsForRef.current, path));
+        }
         if (entry.stale) {
           entry.stale = false;
           queueReconcile(path);

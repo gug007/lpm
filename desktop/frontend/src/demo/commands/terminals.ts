@@ -13,6 +13,7 @@ import { dirEntries } from "./files";
 import { announceTurnEnd } from "../tour/turnEnd";
 import { GENERIC_DEV_LOG } from "./services";
 import { movePaneStatus, setAgentStatus, statusKey } from "./status";
+import { attachSeededTodoTab } from "./todos";
 import { HOME, agentAction, project, projects, record } from "./state";
 
 interface Terminal {
@@ -137,7 +138,10 @@ function spawn({ projectName }: Record<string, unknown>): string {
         const p = project(name);
         const sessionId = cmd.resumeId ?? cmd.sessionId ?? crypto.randomUUID();
         const resumed = cmd.resumeId ? seeded.get(cmd.resumeId) : undefined;
-        if (resumed) movePaneStatus(name, seedPane(name), id);
+        if (resumed) {
+          movePaneStatus(name, seedPane(name), id);
+          attachSeededTodoTab(name, id);
+        }
         const key = statusKey(cmd.kind, sessionId, id);
         noteTerminalSession(id, sessionId);
         if (cmd.kind === "opencode") {

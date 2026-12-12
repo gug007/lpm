@@ -13,7 +13,20 @@ const FOLD_LINES = 24;
 // diff, under the file it's of when that's `file`. Long code folds to its first
 // lines until asked for whole, which is kept as `id` when there is one. With
 // `path`, the file a diff or a file's contents are of, their code is coloured.
-export function ConversationPart({ id, part, file, path }: { id?: string; part: Part; file?: DiffFile; path?: string }) {
+// `commentable`, for an edit already made, lets its lines take comments.
+export function ConversationPart({
+  id,
+  part,
+  file,
+  path,
+  commentable = false,
+}: {
+  id?: string;
+  part: Part;
+  file?: DiffFile;
+  path?: string;
+  commentable?: boolean;
+}) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = part.style !== "markdown" && lines.length > FOLD_LINES && !whole;
@@ -30,9 +43,9 @@ export function ConversationPart({ id, part, file, path }: { id?: string; part: 
         <div className={`relative overflow-hidden rounded-md ${CODE_FILL}`}>
           {file && <ConversationDiffHeader file={file} />}
           {part.style === "diff" ? (
-            <ConversationDiff text={text} path={path} />
+            <ConversationDiff text={text} path={path} commentable={commentable} />
           ) : rows ? (
-            <ConversationDiff rows={rows} path={path} whole />
+            <ConversationDiff rows={rows} path={path} whole commentable={commentable} />
           ) : (
             <pre className="m-0 select-text overflow-x-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-[var(--text-primary)]">
               {text}

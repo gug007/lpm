@@ -204,8 +204,9 @@ class MacUpdateBarTest {
         compose.onNodeWithText(
             "lpm restarts on Studio Mac, and these terminals don't keep running through it: " +
                 "api (1 agent, 1 terminal). Agents there stop mid-task, and other programs end. " +
-                "They were opened before Keep terminals running was on; new terminals keep " +
-                "running.\n\n1 agent keeps running through the restart, and so do services."
+                "They were opened before “Keep agents running when lpm quits” was on; new " +
+                "terminals keep running.\n\n1 agent keeps running through the restart, " +
+                "and so do services."
         ).assertExists()
         assertEquals(emptyList<String>(), events)
         compose.onNodeWithText("Update When Done").performClick()

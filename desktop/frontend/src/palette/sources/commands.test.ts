@@ -13,6 +13,9 @@ const acts = (): CommandActs => ({
   board: vi.fn(),
   projectView: vi.fn(),
   skillsTab: vi.fn(),
+  duplicate: vi.fn(),
+  shareTab: vi.fn(),
+  checkUpdates: vi.fn(),
 });
 
 describe("commandItems", () => {
@@ -38,5 +41,32 @@ describe("commandItems", () => {
     const titles = commandItems(null, acts()).map((i) => i.title);
     expect(titles).not.toContain("MCP servers");
     expect(titles).toContain("Settings");
+  });
+
+  it("duplicates the project on screen or starts a worktree from it, with the menu's chord", () => {
+    const a = acts();
+    const items = commandItems({ name: "web", label: "Web", duplicateShortcut: "⌘D" }, a);
+    const duplicate = items.find((i) => i.id === "command:duplicate")!;
+    expect(duplicate.shortcut).toBe("⌘D");
+    duplicate.open.run();
+    items.find((i) => i.id === "command:worktree")!.open.run();
+    expect(a.duplicate).toHaveBeenNthCalledWith(1, "web", "copy");
+    expect(a.duplicate).toHaveBeenNthCalledWith(2, "web", "worktree");
+  });
+
+  it("shares the tab in front, and offers nothing to share without one", () => {
+    const a = acts();
+    const items = commandItems({ name: "web", label: "Web", tab: { id: "t1", label: "Claude" } }, a);
+    const share = items.find((i) => i.id === "command:share-tab")!;
+    expect(share.detail).toBe("Claude · Web");
+    share.open.run();
+    expect(a.shareTab).toHaveBeenCalledWith("web", "t1", "Claude");
+    expect(commandItems({ name: "web", label: "Web", tab: null }, a).some((i) => i.id === "command:share-tab")).toBe(false);
+  });
+
+  it("checks for updates from anywhere", () => {
+    const a = acts();
+    commandItems(null, a).find((i) => i.title === "Check for updates")!.open.run();
+    expect(a.checkUpdates).toHaveBeenCalledOnce();
   });
 });

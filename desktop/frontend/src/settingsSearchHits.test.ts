@@ -32,6 +32,11 @@ describe("groupSearchResults", () => {
     expect(hit?.keywords).toEqual(["caffeinate"]);
   });
 
+  it("names the keyword behind a word the result doesn't show", () => {
+    const hits = grouped("caffeinate awake").flatMap((g) => g.hits);
+    expect(hits.find((h) => h.entry.id === "general.keepAwakeTail")?.keywords).toEqual(["caffeinate"]);
+  });
+
   it("names no keywords when the label, description or page matched", () => {
     const hits = grouped("theme").flatMap((g) => g.hits);
     expect(hits.find((h) => h.entry.id === "general.theme")?.keywords).toEqual([]);
@@ -58,6 +63,15 @@ describe("highlightParts", () => {
   it("leaves text without the query whole", () => {
     expect(highlightParts("Theme", "font")).toEqual([{ text: "Theme", match: false }]);
     expect(highlightParts("Theme", "  ")).toEqual([{ text: "Theme", match: false }]);
+  });
+
+  it("marks each word of a query on its own", () => {
+    expect(highlightParts("Keep awake on battery", "battery awake")).toEqual([
+      { text: "Keep ", match: false },
+      { text: "awake", match: true },
+      { text: " on ", match: false },
+      { text: "battery", match: true },
+    ]);
   });
 
   it("matches the trimmed query", () => {

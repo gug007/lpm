@@ -121,3 +121,29 @@
 .monaco-diff-editor .editor.original .margin-view-zones .gutter-delete {
   background: transparent !important;
 }
+
+/* Line comments on a diff: the + on the line under the pointer, and the box a
+   comment draws in under its line. */
+.monaco-editor .lpm-comment-add {
+  cursor: pointer;
+}
+
+.monaco-editor .lpm-comment-add::before {
+  content: "+";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0 1px;
+  border-radius: 4px;
+  background: var(--accent-blue);
+  color: #fff;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.monaco-editor .lpm-comment-zone {
+  padding: 6px 12px 8px;
+  white-space: normal;
+  cursor: auto;
+}

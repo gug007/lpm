@@ -76,6 +76,29 @@ describe("matchSettings", () => {
     );
   });
 
+  it("finds a row from words in any order and any field", () => {
+    const results = ids(matchSettings(withTTS, "awake battery"));
+    expect(results[0]).toBe("general.keepAwakeBattery");
+    expect(ids(matchSettings(withTTS, "battery awake"))[0]).toBe("general.keepAwakeBattery");
+  });
+
+  it("needs every word to match", () => {
+    expect(ids(matchSettings(withTTS, "awake zzzqx"))).toEqual([]);
+  });
+
+  it("still finds a phrase the whole query matched before", () => {
+    expect(ids(matchSettings(withTTS, "keep awake"))).toEqual(
+      expect.arrayContaining(["general.keepAwakeBattery", "general.keepAwakeTail"]),
+    );
+  });
+
+  it("ranks a label that is the word above one that only holds it", () => {
+    const results = matchSettings(withTTS, "theme");
+    const firstPartial = results.findIndex((r) => r.label.toLowerCase() !== "theme" && r.label.toLowerCase().includes("theme"));
+    const lastExact = results.map((r) => r.label.toLowerCase()).lastIndexOf("theme");
+    if (firstPartial !== -1) expect(lastExact).toBeLessThan(firstPartial);
+  });
+
   it("excludes filtered-out entries from results", () => {
     expect(ids(matchSettings(withoutTTS, "kokoro"))).not.toContain("tts.enable");
     expect(ids(matchSettings(withTTS, "kokoro"))).toContain("tts.enable");

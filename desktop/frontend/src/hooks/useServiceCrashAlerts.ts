@@ -11,6 +11,7 @@ import { toast } from "../notifications/toast";
 import { crashToastId, crashedServices, type ServiceCrash } from "../serviceCrashAlerts";
 import { useAppStore } from "../store/app";
 import { notifyUnattended } from "../projectNotifyGate";
+import { showService } from "../showService";
 import { toastProject } from "../toastProject";
 
 // A stop or a restart passes through ended panes on its way, so a crash is
@@ -48,7 +49,7 @@ function tell(crash: ServiceCrash): void {
     action: { label: "Restart", onClick: () => void useAppStore.getState().restartService(crash.project, name) },
     actions: [
       ...(agent ? [{ label: `Fix with ${agent.label}`, onClick: () => void fixCrash(crash, agent) }] : []),
-      { label: "Show", onClick: () => useAppStore.getState().selectProject(crash.project) },
+      { label: "Show", onClick: () => showService(crash.project, name) },
     ],
   });
 }

@@ -29,6 +29,7 @@ const scope = {
   showTerminal,
   openFile: vi.fn(),
   openDiff,
+  relative: (path: string) => path,
   projectName: "app",
   session: { provider: "claude", sessionId: "s" },
 } as unknown as ConversationScope;

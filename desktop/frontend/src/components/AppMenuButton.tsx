@@ -1,8 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent } from "react";
-import { toast } from "../notifications/toast";
-import { CheckForUpdate } from "../../bridge/commands";
-import { EventsEmit } from "../../bridge/runtime";
 import { isQuitChord, QUIT_LABEL, SETTINGS_CHORD } from "../appMenuKeys";
+import { checkForUpdates } from "../checkForUpdates";
 import { starOnGithub } from "../githubStarred";
 import { useEventListener } from "../hooks/useEventListener";
 import { chordLabel, matchesChord } from "../keys";
@@ -20,20 +18,6 @@ import { Tooltip } from "./ui/Tooltip";
 interface AppMenuButtonProps {
   onSettings: () => void;
   onFeedback: () => void;
-}
-
-async function checkForUpdates() {
-  try {
-    const info = await CheckForUpdate();
-    if (info?.updateAvail) {
-      EventsEmit("update-available", info);
-      toast(`lpm ${info.latestVersion} is available`);
-    } else {
-      toast("lpm is up to date");
-    }
-  } catch (err) {
-    toast.error(String(err));
-  }
 }
 
 /** Linux/Windows stand-in for the macOS app menu: Settings, About, updates,

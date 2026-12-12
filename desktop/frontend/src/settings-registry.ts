@@ -4,6 +4,7 @@ import { builtinShortcutGroups } from "./builtinShortcuts";
 import { HOTKEYS } from "./hotkeys";
 import { chordLabel } from "./keys";
 import { MACHINE } from "./machineWords";
+import { queryTokens, scoreText } from "./palette/match";
 import { isMac } from "./platform";
 import { removeAppDescription } from "./removeAppCopy";
 import { terminalThemeLabel, terminalThemeNames } from "./terminal-themes";
@@ -1208,18 +1209,18 @@ export function buildSearchEntries(ctx: {
   );
 }
 
-// Case-insensitive substring match over label, description, keywords, and (for
-// row entries) the tab title. Label matches rank above the rest; ties keep the
-// registry's declaration order.
+// Every word of the query has to be found in the label, description, keywords
+// or (for row entries) the tab title, so "awake battery" finds Keep awake on
+// battery. A word in the label counts for more; ties keep the registry's
+// declaration order.
 export function matchSettings(
   entries: SettingsSearchEntry[],
   query: string,
 ): SettingsSearchEntry[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const scored: { entry: SettingsSearchEntry; rank: number; index: number }[] = [];
+  const tokens = queryTokens(query);
+  if (tokens.length === 0) return [];
+  const scored: { entry: SettingsSearchEntry; score: number; index: number }[] = [];
   entries.forEach((entry, index) => {
-    const inLabel = entry.label.toLowerCase().includes(q);
     const rest = [
       entry.description,
       ...(entry.keywords ?? []),
@@ -1227,10 +1228,9 @@ export function matchSettings(
     ]
       .join(" ")
       .toLowerCase();
-    const inRest = rest.includes(q);
-    if (!inLabel && !inRest) return;
-    scored.push({ entry, rank: inLabel ? 0 : 1, index });
+    const hit = scoreText(entry.label.toLowerCase(), rest, tokens, false);
+    if (hit) scored.push({ entry, score: hit.score, index });
   });
-  scored.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.map((s) => s.entry);
 }

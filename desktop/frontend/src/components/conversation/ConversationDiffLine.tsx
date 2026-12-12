@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Span } from "../../conversation/diffFold";
 import type { Token } from "../../highlight";
 import { hunkLabel, type DiffRow } from "../diffRows";
@@ -25,14 +26,33 @@ const GUTTER_TONE = {
 
 const SIGN = { add: "+", del: "−", ctx: " " } as const;
 
+// The + that starts a comment on the line, over the gutter while the row is hovered.
+const COMMENTABLE =
+  "relative cursor-pointer before:absolute before:left-1 before:top-1/2 before:hidden before:size-3.5 before:-translate-y-1/2 before:items-center before:justify-center before:rounded-[3px] before:bg-[var(--accent-blue)] before:font-sans before:text-[11px] before:font-semibold before:leading-none before:text-white before:content-['+'] group-hover/row:before:flex";
+
 // One line of a diff, its changed words marked when `span` says which, in its
-// syntax colours when `tokens` has them.
-export function ConversationDiffLine({ row, span, tokens }: { row: DiffRow; span?: Span; tokens?: Token[] }) {
+// syntax colours when `tokens` has them. With `comment`, the row's index, its
+// gutter starts a comment on it.
+export const ConversationDiffLine = memo(function ConversationDiffLine({
+  row,
+  span,
+  tokens,
+  comment,
+}: {
+  row: DiffRow;
+  span?: Span;
+  tokens?: Token[];
+  comment?: number;
+}) {
   if (row.kind === "hunk") return <div className={`px-2.5 ${HUNK_TONE}`}>{hunkLabel(row)}</div>;
   if (row.kind === "note") return <div className="px-2.5 text-[var(--text-muted)]">{row.text}</div>;
   return (
-    <div className={`flex whitespace-pre ${ROW_TONE[row.type]}`}>
-      <span className={`w-10 shrink-0 pr-2.5 text-right tabular-nums ${GUTTER_TONE[row.type]}`}>
+    <div className={`group/row flex whitespace-pre ${ROW_TONE[row.type]}`}>
+      <span
+        data-comment={comment}
+        title={comment === undefined ? undefined : "Comment on this line"}
+        className={`w-10 shrink-0 pr-2.5 text-right tabular-nums ${GUTTER_TONE[row.type]} ${comment === undefined ? "" : COMMENTABLE}`}
+      >
         {row.newNo ?? row.oldNo}
       </span>
       <span className="pr-2.5 text-[var(--text-primary)]">
@@ -41,4 +61,4 @@ export function ConversationDiffLine({ row, span, tokens }: { row: DiffRow; span
       </span>
     </div>
   );
-}
+});

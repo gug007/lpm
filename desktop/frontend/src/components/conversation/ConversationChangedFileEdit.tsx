@@ -10,5 +10,7 @@ export function ConversationChangedFileEdit({ id, path }: { id: string; path: st
   if (!parts) return <p className="text-xs text-[var(--text-muted)]">Loading…</p>;
   const part = parts[changeAt(parts)];
   if (!part) return <p className="text-xs text-[var(--text-muted)]">This edit has no diff to show.</p>;
-  return <ConversationPart id={`fileEdit:${id}`} part={{ style: part.style, text: part.text }} path={path} />;
+  return (
+    <ConversationPart id={`fileEdit:${id}`} part={{ style: part.style, text: part.text }} path={path} commentable />
+  );
 }

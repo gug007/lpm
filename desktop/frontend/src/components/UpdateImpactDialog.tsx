@@ -1,6 +1,9 @@
+import { ROWS, TAB_TITLES } from "../settings-registry";
 import { canWaitFor, keptLine, reviewTitle, stopDetail, type UpdateImpact } from "../updateImpact";
 import { BusyAgentPlaceList } from "./BusyAgentPlaceList";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+
+const KEEP_RUNNING = ROWS["agents.keepRunning"];
 
 export interface UpdateReview {
   impact: UpdateImpact;
@@ -47,8 +50,8 @@ export function UpdateImpactDialog({ review, onCancel, onNow, onWait }: UpdateIm
               <p className="mt-1.5 text-xs text-[var(--text-muted)]">
                 Agents there stop mid-task, and other programs end.{" "}
                 {impact?.hosting
-                  ? "They were opened before Keep terminals running was on; new terminals keep running."
-                  : "Keep terminals running is off in Settings › Agents."}
+                  ? `They were opened before “${KEEP_RUNNING.label}” was on; new terminals keep running.`
+                  : `“${KEEP_RUNNING.label}” is off in Settings › ${TAB_TITLES[KEEP_RUNNING.tab]}.`}
               </p>
             </div>
           )}

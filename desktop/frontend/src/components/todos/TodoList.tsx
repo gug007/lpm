@@ -82,7 +82,7 @@ export function TodoList({ todos, scope, showProjects, projectLabel, selectedId 
     />
   );
   return (
-    <div ref={listRef} onKeyDown={onKeyDown} className="group/list flex flex-col">
+    <div ref={listRef} onKeyDown={onKeyDown} className="group/list @container/todos flex flex-col">
       {picks.picked.length > 0 && (
         <TodoPickBar picked={picks.picked} agent={agent} projectLabel={projectLabel} onClear={picks.clear} />
       )}

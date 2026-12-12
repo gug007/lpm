@@ -3,7 +3,7 @@
 // handled by a demo module nor listed here.
 const NULL: string[] = [
   "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item",
-  "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "agent_last_answer", "allow_repo_commands",
+  "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
   "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
   "branch_commit_checks", "pull_request_discussion", "git_host_info", "cancel_ci_fix_loop", "ci_fix_loop_state", "browser_back", "browser_forward", "browser_reload", "inspect_browser", "pick_in_browser", "cancel_browser_pick",

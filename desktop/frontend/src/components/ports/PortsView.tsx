@@ -11,7 +11,7 @@ import { copyPortUrl, killPortHolder, openPort, stopPortService } from "./portsA
 import { matchesFilter, portKey, type ListeningPort } from "./portsModel";
 import { PortsKillDialog } from "./PortsKillDialog";
 import { PortsRow } from "./PortsRow";
-import { FOCUS, PORTS_GRID } from "./portsStyles";
+import { FOCUS, PORTS_ACTIONS, PORTS_GRID } from "./portsStyles";
 import { usePortsPolling } from "./usePortsPolling";
 
 const POLL_MS = 5_000;
@@ -96,16 +96,18 @@ export function PortsView() {
 
       <div className={`mt-5 pb-1 ${GLOBAL_SCROLL}`}>
         <div className={GLOBAL_COLUMN}>
-          <div className={`min-w-[46rem] overflow-hidden ${CARD_CLASS}`}>
+          <div className={`@container/ports overflow-hidden ${CARD_CLASS}`}>
             <div
               className={`${PORTS_GRID} sticky top-0 z-[1] border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 ${CAPS_LABEL}`}
             >
               <span>Port</span>
               <span>Process</span>
-              <span>Owner</span>
-              <span>Computer</span>
-              <span>Up</span>
-              <span className="text-right">Actions</span>
+              <span className="contents @max-[44rem]/ports:hidden">
+                <span>Owner</span>
+                <span>Computer</span>
+                <span>Up</span>
+              </span>
+              <span className={`text-right ${PORTS_ACTIONS}`}>Actions</span>
             </div>
             {shown.map((p) => (
               <PortsRow

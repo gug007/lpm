@@ -6,6 +6,7 @@ export interface ServiceActs {
   show: (project: string, service: string) => void;
   start: (project: string, service: string) => void;
   restart: (project: string, service: string) => void;
+  stop: (project: string, service: string) => void;
 }
 
 function serviceState(live: ServiceInfo | undefined): { status: string; tone: PaletteTone } {
@@ -21,8 +22,9 @@ function serviceState(live: ServiceInfo | undefined): { status: string; tone: Pa
 }
 
 // Every service of every project, running or not. Return shows a running
-// one's output and starts a stopped one; ⌘Return restarts. The services of the
-// project on screen show before anything is typed.
+// one's output and starts a stopped one; ⌘Return restarts. A running one also
+// has a Stop row. The services of the project on screen show before anything
+// is typed.
 export function serviceItems(projects: ProjectInfo[], selected: string | null, acts: ServiceActs): PaletteItem[] {
   const items: PaletteItem[] = [];
   for (const project of projects) {
@@ -31,15 +33,16 @@ export function serviceItems(projects: ProjectInfo[], selected: string | null, a
     const onScreen = project.name === selected;
     for (const service of project.allServices ?? []) {
       const live = project.running ? project.services.find((s) => s.name === service.name) : undefined;
-      const { status, tone } = serviceState(live);
+      const { status: state, tone } = serviceState(live);
       const port = (live ?? service).port;
+      const status = port ? `${state} · :${port}` : state;
       items.push({
         id: `service:${project.name}:${service.name}`,
         kind: "service",
         title: service.name,
         detail: home,
         keywords: `${service.cmd} ${port ? `${port} localhost:${port}` : ""}`,
-        status: port ? `${status} · :${port}` : status,
+        status,
         tone,
         boost: onScreen ? 3 : 0,
         featured: onScreen,
@@ -47,6 +50,17 @@ export function serviceItems(projects: ProjectInfo[], selected: string | null, a
           ? { label: "Show", run: () => acts.show(project.name, service.name) }
           : { label: "Start", run: () => acts.start(project.name, service.name) },
         alt: live ? { label: "Restart", run: () => acts.restart(project.name, service.name) } : undefined,
+      });
+      if (!live) continue;
+      items.push({
+        id: `service-stop:${project.name}:${service.name}`,
+        kind: "service",
+        title: `Stop ${service.name}`,
+        detail: home,
+        keywords: "stop kill halt end service",
+        status,
+        tone,
+        open: { label: "Stop", run: () => acts.stop(project.name, service.name) },
       });
     }
   }

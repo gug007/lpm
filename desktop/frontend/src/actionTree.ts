@@ -29,6 +29,16 @@ export function forEachAction(
   }
 }
 
+// The action named `name`, at any depth.
+export function findAction(actions: readonly ActionInfo[], name: string): ActionInfo | undefined {
+  for (const action of actions) {
+    if (action.name === name) return action;
+    const child = action.children ? findAction(action.children, name) : undefined;
+    if (child) return child;
+  }
+  return undefined;
+}
+
 // Every runnable action in the tree, depth-first (parents before their
 // children), for "is anything runnable?" checks and default seeding.
 export function flattenRunnableActions(actions: ActionInfo[]): ActionInfo[] {

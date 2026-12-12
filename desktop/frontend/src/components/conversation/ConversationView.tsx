@@ -26,6 +26,7 @@ import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationBackToReading } from "./ConversationBackToReading";
+import { ConversationCommentsPill } from "./ConversationCommentsPill";
 import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
@@ -337,6 +338,7 @@ export function ConversationView({
                 />
               )}
               <ConversationBackToReading scroller={scroller} lower={find.open} />
+              <ConversationCommentsPill lifted={!scroll.atEnd} />
               {!scroll.atEnd && (
                 <ConversationJumpButton
                   count={scroll.newCount}

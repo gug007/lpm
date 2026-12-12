@@ -66,21 +66,28 @@ function TourLink() {
 
 // Phones and tablets can't install lpm, so they send the link on to a
 // computer; pages that pass an App Store source offer the phone companion
-// second, from the store that phone uses.
+// second, from the store that phone uses. offerInHeadline is for heroes whose
+// copy already says free, open source and which systems: their trust line
+// names the license and the missing account instead, and drops the systems.
 export function HeroCta({
   source = "hero",
   secondary,
   appStoreSource,
+  offerInHeadline = false,
 }: {
   source?: DownloadSource;
   secondary?: ReactNode;
   appStoreSource?: AppStoreSource;
+  offerInHeadline?: boolean;
 }) {
   const platform = usePlatform();
   const { release } = useRelease();
   const onMobile = isMobilePlatform(platform);
   const shell = `${SHELL} ${appStoreSource ? PHONE_MIN_H_WITH_STORE : PHONE_MIN_H}`;
-  const trust = <HeroTrustLine os={null} compactOnPhone />;
+  const licenseLabel = offerInHeadline ? "MIT, no account" : undefined;
+  const trust = (
+    <HeroTrustLine os={null} compactOnPhone licenseLabel={licenseLabel} />
+  );
 
   if (onMobile) {
     return (
@@ -115,7 +122,12 @@ export function HeroCta({
         />
         {secondary ?? <TourLink />}
       </div>
-      <HeroTrustLine os={primary.os} withPlatforms compactOnPhone />
+      <HeroTrustLine
+        os={primary.os}
+        withPlatforms={!offerInHeadline}
+        compactOnPhone
+        licenseLabel={licenseLabel}
+      />
     </div>
   );
 }

@@ -43,9 +43,10 @@ fun RestartImpact.reviewMessage(mac: String, list: (List<String>) -> String): St
     if (stops.isNotEmpty()) {
         val places = list(stops.map { "${it.name} (${it.detail})" })
         val why = if (hosting) {
-            "They were opened before Keep terminals running was on; new terminals keep running."
+            "They were opened before “Keep agents running when lpm quits” was on; " +
+                "new terminals keep running."
         } else {
-            "Keep terminals running is off in Settings › Agents on $mac."
+            "“Keep agents running when lpm quits” is off in Settings › Agents on $mac."
         }
         parts += "lpm restarts on $mac, and these terminals don't keep running through it: " +
             "$places. Agents there stop mid-task, and other programs end. $why"

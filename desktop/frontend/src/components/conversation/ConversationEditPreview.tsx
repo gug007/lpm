@@ -20,7 +20,7 @@ export function ConversationEditPreview({ item }: { item: ToolItem }) {
   const text = folds ? lines.slice(0, PREVIEW_LINES).join("\n") : part.text;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 px-3 pb-3 pt-0.5">
-      <ConversationPart id={`preview:${item.id}`} part={{ style: part.style, text }} path={item.path} />
+      <ConversationPart id={`preview:${item.id}`} part={{ style: part.style, text }} path={item.path} commentable />
       <div className="flex items-center gap-3">
         {folds && (
           <button type="button" onClick={() => setWhole(true)} className={LINK_BUTTON}>

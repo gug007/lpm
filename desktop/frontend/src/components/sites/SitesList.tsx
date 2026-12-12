@@ -8,6 +8,7 @@ import {
   SiteSignIn,
   SiteSignOut,
 } from "../../../bridge/commands";
+import { MACHINE } from "../../machineWords";
 import type { LoginInput, SiteRow } from "../../sites";
 import { toast } from "../../notifications/toast";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
@@ -136,7 +137,7 @@ export function SitesList({
         title={`Sites ${name}'s agents can sign in to`}
         caption={
           onServer
-            ? `Kept on this Mac. When an agent asks, lpm sends the server that one login to type in, and nothing else.`
+            ? `Kept on ${MACHINE.thisMachine}. When an agent asks, lpm sends the server that one login to type in, and nothing else.`
             : `Its own logins first, then shared ones. Other projects never see ${name}'s logins. While the agent browser is open, lpm checks each site every hour.`
         }
         actions={

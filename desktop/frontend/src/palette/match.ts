@@ -41,15 +41,15 @@ function subsequence(text: string, token: string): Range[] | null {
   return from - first <= token.length * 2 ? ranges : null;
 }
 
-function titleScore(title: string, token: string): { score: number; ranges: Range[] } | null {
+function titleScore(title: string, token: string, loose: boolean): { score: number; ranges: Range[] } | null {
   if (title === token) return { score: 100, ranges: [[0, token.length]] };
   if (title.startsWith(token)) return { score: 80, ranges: [[0, token.length]] };
   const word = wordStartAt(title, token);
   if (word !== -1) return { score: 60, ranges: [[word, word + token.length]] };
   const inside = title.indexOf(token);
   if (inside !== -1) return { score: 40, ranges: [[inside, inside + token.length]] };
-  const loose = subsequence(title, token);
-  return loose ? { score: 15, ranges: loose } : null;
+  const letters = loose ? subsequence(title, token) : null;
+  return letters ? { score: 15, ranges: letters } : null;
 }
 
 function restScore(rest: string, token: string): number {
@@ -58,25 +58,37 @@ function restScore(rest: string, token: string): number {
   return rest.includes(token) ? 18 : 0;
 }
 
-// Every word of the query has to be found, in the title or in what the row
-// says about itself; a word in the title counts for more.
-export function scoreItem(item: PaletteItem, tokens: readonly string[]): Scored | null {
-  const title = item.title.toLowerCase();
-  // Lowercasing can change a string's length, which would shift every range.
-  const markable = title.length === item.title.length;
-  const rest = `${item.detail ?? ""} ${item.status ?? ""} ${item.keywords ?? ""}`.toLowerCase();
+// Every word of the query has to be found, in the title or in the text that
+// goes with it; a word in the title counts for more. Both lowercased already.
+// `loose` also lets a word's letters stand apart in the title: "dpl" for deploy.
+export function scoreText(
+  title: string,
+  rest: string,
+  tokens: readonly string[],
+  loose = true,
+): { score: number; ranges: Range[] } | null {
   let score = 0;
   const ranges: Range[] = [];
   for (const token of tokens) {
-    const inTitle = titleScore(title, token);
+    const inTitle = titleScore(title, token, loose);
     const inRest = restScore(rest, token);
     if (!inTitle && !inRest) return null;
     if (inTitle && inTitle.score >= inRest) {
       score += inTitle.score;
-      if (markable) ranges.push(...inTitle.ranges);
+      ranges.push(...inTitle.ranges);
     } else score += inRest;
   }
-  return { item, score: score + (item.boost ?? 0), ranges: mergeRanges(ranges) };
+  return { score, ranges };
+}
+
+export function scoreItem(item: PaletteItem, tokens: readonly string[]): Scored | null {
+  const title = item.title.toLowerCase();
+  const rest = `${item.detail ?? ""} ${item.status ?? ""} ${item.keywords ?? ""}`.toLowerCase();
+  const hit = scoreText(title, rest, tokens);
+  if (!hit) return null;
+  // Lowercasing can change a string's length, which would shift every range.
+  const markable = title.length === item.title.length;
+  return { item, score: hit.score + (item.boost ?? 0), ranges: markable ? mergeRanges(hit.ranges) : [] };
 }
 
 export function mergeRanges(ranges: Range[]): Range[] {

@@ -1,5 +1,6 @@
 // A project's Browser & sign-ins page: the sites its agents can sign in to,
 // what lpm last saw of each, and what happened lately.
+import { MACHINE } from "./machineWords";
 import { isPeerName, peerSlugOf, prefixName } from "./peer/markers";
 import { relativeAgo, shortStamp } from "./relativeTime";
 import { clockLabel } from "./sendLater/time";
@@ -169,10 +170,10 @@ export function belongsLabel(
 
 const HOW: Record<string, string> = {
   always: "Always, no prompt",
-  mac: "you approved on this Mac",
+  mac: `you approved on ${MACHINE.thisMachine}`,
   touchId: "you approved with Touch ID",
   phone: "you approved on your phone",
-  otherMac: "you approved on another Mac",
+  otherMac: `you approved on ${MACHINE.anotherMachine}`,
   self: "you signed in for it",
   you: "from the Sites list",
 };
@@ -191,7 +192,7 @@ export function activityLine(act: SiteActivity, name: string): string {
       act.how === "phone"
         ? " on your phone"
         : act.how === "mac"
-          ? " on this Mac"
+          ? ` on ${MACHINE.thisMachine}`
           : "";
     return `${who} asked for ${act.site} · you denied it${where}`;
   }

@@ -1,11 +1,15 @@
 import type { AgentSessionSummary } from "../agentSessions";
 import { showBoard } from "../boardChat";
+import { checkForUpdates } from "../checkForUpdates";
 import { revealSettingsRow } from "../components/settings/revealSettingsRow";
 import { revealTerminal } from "../revealTerminal";
+import { showService } from "../showService";
 import { useAppStore, type ProjectDetailTarget, type SettingsTab, type View } from "../store/app";
 import { useCommandsOpen } from "../store/commandsOpen";
+import { useDuplicateRequest } from "../store/duplicateRequest";
 import { seedLaunchpad } from "../store/launchpadSeed";
 import { usePalette } from "../store/palette";
+import { useTabShares } from "../store/tabShares";
 import { openTodosView } from "../store/todos";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import type { ActionActs } from "./sources/actions";
@@ -41,11 +45,6 @@ export const tabActs: TabActs = {
   openProject: (project) => void openProject(project),
 };
 
-function showService(project: string, service: string): void {
-  app().selectProject(project);
-  usePalette.getState().ask({ kind: "service", project, service });
-}
-
 export const serviceActs: ServiceActs = {
   show: showService,
   start: (project, service) => {
@@ -54,6 +53,7 @@ export const serviceActs: ServiceActs = {
       .then(() => showService(project, service));
   },
   restart: (project, service) => void app().restartService(project, service),
+  stop: (project, service) => void app().stopService(project, service),
 };
 
 export const actionActs: ActionActs = {
@@ -98,6 +98,9 @@ export const commandActs: CommandActs = {
     app().selectProject(project);
     useCommandsOpen.getState().request(project, undefined, view);
   },
+  duplicate: (project, mode) => useDuplicateRequest.getState().ask(project, mode),
+  shareTab: (project, terminalId, label) => useTabShares.getState().openShareDialog({ terminalId, project, label }),
+  checkUpdates: () => void checkForUpdates(),
 };
 
 export const chatActs: ChatActs = {

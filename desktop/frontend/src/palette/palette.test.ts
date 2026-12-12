@@ -106,7 +106,7 @@ describe("projectItems", () => {
 });
 
 describe("serviceItems", () => {
-  const acts = { show: vi.fn(), start: vi.fn(), restart: vi.fn() };
+  const acts = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn() };
 
   it("starts a stopped service and shows a running one", () => {
     const stopped = project("app", { allServices: [{ name: "web", cmd: "npm run dev", port: 3000 }] as ProjectInfo["allServices"] });
@@ -137,5 +137,22 @@ describe("serviceItems", () => {
     const [row] = serviceItems([p], null, acts);
     expect(row.status).toBe("exited 1");
     expect(row.tone).toBe("red");
+  });
+
+  it("gives a running service a Stop row, and a stopped one none", () => {
+    const p = project("app", {
+      running: true,
+      allServices: [
+        { name: "web", cmd: "npm run dev", port: 3000 },
+        { name: "worker", cmd: "node w.js" },
+      ] as ProjectInfo["allServices"],
+      services: [{ name: "web", cmd: "npm run dev", port: 3000 }] as ProjectInfo["services"],
+    });
+    const rows = serviceItems([p], null, acts);
+    expect(rows.map((r) => r.title)).toEqual(["web", "Stop web", "worker"]);
+    const stop = rows[1];
+    expect(stop.open.label).toBe("Stop");
+    stop.open.run();
+    expect(acts.stop).toHaveBeenCalledWith("app", "web");
   });
 });

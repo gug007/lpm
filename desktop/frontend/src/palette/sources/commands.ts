@@ -1,6 +1,7 @@
 import type { SkillsTabView } from "../../components/commands/skillsTabView";
 import { chordLabel, type Chord } from "../../keys";
 import type { ProjectDetailTarget, SettingsTab, View } from "../../store/app";
+import type { DuplicateMode } from "../../types";
 import type { PaletteItem } from "../types";
 
 export interface CommandActs {
@@ -15,6 +16,19 @@ export interface CommandActs {
   board: () => void;
   projectView: (project: string, target: ProjectDetailTarget) => void;
   skillsTab: (project: string, view: SkillsTabView) => void;
+  duplicate: (project: string, mode: DuplicateMode) => void;
+  shareTab: (project: string, terminalId: string, label: string) => void;
+  checkUpdates: () => void;
+}
+
+// The project on screen, for the commands that act on it.
+export interface CommandProject {
+  name: string;
+  label: string;
+  /** The Duplicate chord as the project menu shows it. */
+  duplicateShortcut?: string;
+  /** The terminal tab in front, when it can be shared. */
+  tab?: { id: string; label: string } | null;
 }
 
 const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, meta: true, ...mods });
@@ -57,6 +71,7 @@ const APP_COMMANDS: CommandDef[] = [
   { id: "add-project", title: "Add a project…", keywords: "new folder clone ssh", run: (a) => a.addProject() },
   { id: "phone", title: "Connect your phone…", keywords: "mobile lpm link ios android", run: (a) => a.connectPhone() },
   { id: "feedback", title: "Send feedback…", keywords: "bug idea", run: (a) => a.feedback() },
+  { id: "updates", title: "Check for updates", keywords: "update upgrade new version release", run: (a) => a.checkUpdates() },
   { id: "sidebar", title: "Show or hide the sidebar", shortcut: cmd("b"), run: (a) => a.toggleSidebar() },
 ];
 
@@ -77,11 +92,19 @@ const PROJECT_COMMANDS: (CommandText & { run: (acts: CommandActs, project: strin
     keywords: "model context protocol tools claude codex",
     run: (a, p) => a.skillsTab(p, "mcp"),
   },
+  { id: "duplicate", title: "Duplicate project…", keywords: "copy clone parallel", run: (a, p) => a.duplicate(p, "copy") },
+  {
+    id: "worktree",
+    title: "New worktree…",
+    keywords: "git branch copy duplicate",
+    run: (a, p) => a.duplicate(p, "worktree"),
+  },
 ];
 
 // Places and app commands; the project on screen adds its config, notes,
-// memory, skills and MCP servers.
-export function commandItems(project: { name: string; label: string } | null, acts: CommandActs): PaletteItem[] {
+// memory, skills and MCP servers, its Duplicate and New worktree, and sharing
+// the tab in front.
+export function commandItems(project: CommandProject | null, acts: CommandActs): PaletteItem[] {
   const items: PaletteItem[] = APP_COMMANDS.map((def) => ({
     id: `command:${def.id}`,
     kind: "command",
@@ -98,8 +121,19 @@ export function commandItems(project: { name: string; label: string } | null, ac
       title: def.title,
       detail: project.label,
       keywords: def.keywords,
-      shortcut: def.shortcut,
+      shortcut: def.id === "duplicate" ? project.duplicateShortcut : def.shortcut,
       open: { label: "Open", run: () => def.run(acts, project.name) },
+    });
+  }
+  const tab = project.tab;
+  if (tab) {
+    items.push({
+      id: "command:share-tab",
+      kind: "command",
+      title: "Share tab…",
+      detail: `${tab.label} · ${project.label}`,
+      keywords: "invite guest live collaborate pair link",
+      open: { label: "Open", run: () => acts.shareTab(project.name, tab.id, tab.label) },
     });
   }
   return items;

@@ -16,6 +16,7 @@ import { useAppStore } from "../../store/app";
 import { useSettingsStore } from "../../store/settings";
 import { DiffConflictBanner } from "../review/DiffConflictBanner";
 import type { MonacoDiffPoolHandle } from "../review/MonacoDiffPoolImpl";
+import { ReviewCommentsBar } from "../review/ReviewCommentsBar";
 import { canDownload, downloadFile } from "./downloadFile";
 import { copyAbsolutePath, copyText, revealInFinder } from "./fileActions";
 import { FilesAllChanges } from "./FilesAllChanges";
@@ -467,6 +468,7 @@ export function FilesPane({
                 selected={review?.selected}
                 onDirtyPathsChange={commit.onStackDirty}
                 onSplitFitsChange={setSplitFits}
+                commentsFor={review ? undefined : projectName}
               />
             </div>
           )}
@@ -486,6 +488,7 @@ export function FilesPane({
                   active={active}
                   onActiveFileChange={setBranchStackPath}
                   onSplitFitsChange={setSplitFits}
+                  commentsFor={projectName}
                 />
               </div>
             ) : (
@@ -519,6 +522,7 @@ export function FilesPane({
               jump={jump}
             />
           )}
+          {!review && stackShown && <ReviewCommentsBar project={projectName} />}
         </div>
         {treeSide === "right" && rail}
       </div>

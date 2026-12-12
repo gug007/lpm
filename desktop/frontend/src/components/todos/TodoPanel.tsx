@@ -20,7 +20,8 @@ import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { BTN_PRIMARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { TodoDayPicker } from "./TodoDayPicker";
-import { TODO_RUN, TODO_SMALL } from "./todoStyles";
+import { TodoResultCard } from "./TodoResultCard";
+import { TODO_CARD, TODO_SMALL } from "./todoStyles";
 import type { TodoProjectOption } from "./useTodoProjects";
 
 interface TodoPanelProps {
@@ -55,10 +56,9 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
     rememberTodoAgent(agent);
     void runTodoIn({ ...todo, text: text.trim() || todo.text }, agent, place);
   };
-  const ran = todo.status === "running" || todo.status === "review";
 
   return (
-    <aside aria-label="To-do" className="flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] pl-5">
+    <aside aria-label="To-do" className="flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] pl-5 @max-[40rem]/todopage:w-full @max-[40rem]/todopage:border-l-0 @max-[40rem]/todopage:pl-0">
       <div className="app-drag flex items-center gap-1 pt-1.5">
         <span className="text-[12px] text-[var(--text-muted)]">Added {relativeAgo(Math.floor(todo.createdAt / 1000))}</span>
         <span className="flex-1" />
@@ -128,36 +128,22 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
         </div>
       )}
 
-      {ran && (
-        <div className="flex flex-col gap-2 rounded-lg border border-[var(--accent-blue)]/40 bg-[var(--accent-blue)]/10 p-3">
+      {todo.status === "running" && (
+        <div className={`${TODO_CARD} gap-2`}>
           <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
-            {todo.status === "running" && <Loader2 size={13} className="animate-spin" />}
-            {agentName(todo.agent)} {todo.status === "running" ? "is working" : "finished"}
+            <Loader2 size={13} className="animate-spin" />
+            {agentName(todo.agent)} is working
           </p>
-          <p className="text-[12px] text-[var(--text-secondary)]">
-            {todo.status === "running"
-              ? "When its turn ends, this waits for your review."
-              : "Look over what it did, then mark it done, or run it again."}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {todo.status === "review" && (
-              <button type="button" onClick={() => void setTodoStatus(todo, "done")} className={TODO_RUN}>
-                Mark done
-              </button>
-            )}
-            {todoHasTab(todo) && (
-              <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
-                Open tab
-              </button>
-            )}
-            {todo.status === "review" && (
-              <button type="button" onClick={() => void setTodoStatus(todo, "todo")} className={TODO_SMALL}>
-                Back to To do
-              </button>
-            )}
-          </div>
+          <p className="text-[12px] text-[var(--text-secondary)]">When its turn ends, this waits for your review.</p>
+          {todoHasTab(todo) && (
+            <button type="button" onClick={() => openTodoTab(todo)} className={`${TODO_SMALL} self-start`}>
+              Open tab
+            </button>
+          )}
         </div>
       )}
+
+      {todo.status === "review" && <TodoResultCard todo={todo} projectLabel={projectLabel} />}
 
       {todo.status === "done" && (
         <button type="button" onClick={() => void setTodoStatus(todo, "todo")} className={`${TODO_SMALL} self-start`}>
