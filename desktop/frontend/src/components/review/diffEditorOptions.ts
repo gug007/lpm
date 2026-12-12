@@ -23,6 +23,9 @@ export const READ_HEAVY_DIFF_OPTIONS: monacoNs.editor.IStandaloneDiffEditorConst
     // same to place its bounds. Both are pure cost in a stacked diff.
     renderGutterMenu: false,
     editContext: false,
+    // Each would ask the language worker about the file as soon as it shows.
+    lightbulb: { enabled: "off" as monacoNs.editor.ShowLightbulbIconMode },
+    inlayHints: { enabled: "off" },
   };
 
 export function wrapOptions(on: boolean): monacoNs.editor.IDiffEditorOptions {

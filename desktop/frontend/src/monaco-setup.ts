@@ -65,6 +65,13 @@ export function setupMonaco(): typeof monaco {
   };
   monaco.typescript.typescriptDefaults.setDiagnosticsOptions(tsDiagnostics);
   monaco.typescript.javascriptDefaults.setDiagnosticsOptions(tsDiagnostics);
+  // Even with validation off, the diagnostics adapter syncs every TS/JS model
+  // into the worker, and inlay hints (none are enabled) call it for each editor:
+  // with a review of thousands of files open, the worker rebuilds a program over
+  // all of them, pinning a core and taking gigabytes long after scrolling stops.
+  for (const defaults of [monaco.typescript.typescriptDefaults, monaco.typescript.javascriptDefaults]) {
+    defaults.setModeConfiguration({ ...defaults.modeConfiguration, diagnostics: false, inlayHints: false });
+  }
 
   // Files opened here are often JSON that allows comments (tsconfig.json,
   // devcontainer.json) or CSS with Tailwind's at-rules: flag neither.

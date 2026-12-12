@@ -45,6 +45,25 @@ describe("sendReviewComments", () => {
     expect(projectComments("p").map((c) => c.id)).toEqual([typing]);
   });
 
+  it("sends a saved comment open for editing as it now reads", () => {
+    const id = comment("Rename to sessionToken.");
+    const { edit, type } = useReviewComments.getState();
+    edit("p", id);
+    type(id, "Rename to sessionToken and update every caller.");
+    expect(sendReviewComments("p", claude)).toBe(true);
+    expect(sent.calls[0][2]).toContain("Rename to sessionToken and update every caller.");
+    expect(projectComments("p")).toEqual([]);
+  });
+
+  it("sends the saved words when the open box was emptied, as saving it would keep them", () => {
+    const id = comment("Rename to sessionToken.");
+    const { edit, type } = useReviewComments.getState();
+    edit("p", id);
+    type(id, "  ");
+    expect(sendReviewComments("p", claude)).toBe(true);
+    expect(sent.calls[0][2]).toContain("Rename to sessionToken.");
+  });
+
   it("keeps every comment when the agent isn't there or the prompt couldn't go", () => {
     comment("one");
     held.value = true;

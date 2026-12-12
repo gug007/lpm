@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { forgetFiles, hasUnsavedFiles, heldFiles, holdFiles } from "./fileDrafts";
+import {
+  forgetFiles,
+  hasUnsavedFiles,
+  heldFiles,
+  heldStack,
+  holdFiles,
+  holdStack,
+} from "./fileDrafts";
 
 const draft = new Map([["README.md", { baseline: "# Shop\n", draft: "notes # Shop\n" }]]);
 
@@ -23,5 +30,26 @@ describe("a Files tab's held state", () => {
     holdFiles("tab-4", { path: "a.ts", buffers: new Map() });
     holdFiles("tab-4", { path: null, buffers: new Map() });
     expect(heldFiles("tab-4")).toBeUndefined();
+  });
+
+  it("counts the All changes stack's edits as unsaved, live or taken", () => {
+    holdStack("tab-5", { dirty: new Set(["a.ts"]) });
+    expect(hasUnsavedFiles("tab-5")).toBe(true);
+    holdStack("tab-5", { dirty: new Set(), drafts: draft });
+    expect(hasUnsavedFiles("tab-5")).toBe(true);
+    holdStack("tab-5", { drafts: new Map() });
+    expect(hasUnsavedFiles("tab-5")).toBe(false);
+  });
+
+  it("keeps the stack's place until the tab goes, and forgets an empty one", () => {
+    holdStack("tab-6", { shown: true, anchor: { path: "a.ts", offset: 40 } });
+    expect(heldStack("tab-6")).toMatchObject({ shown: true, anchor: { path: "a.ts", offset: 40 } });
+    forgetFiles("tab-6");
+    expect(heldStack("tab-6").shown).toBe(false);
+
+    holdStack("tab-7", { shown: true });
+    holdStack("tab-7", { shown: false });
+    expect(heldStack("tab-7").anchor).toBeNull();
+    expect(hasUnsavedFiles("tab-7")).toBe(false);
   });
 });

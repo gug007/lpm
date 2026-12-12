@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useEventListener } from "../../hooks/useEventListener";
+import { isImeComposing } from "../../imeComposing";
 import { useModalDrag } from "../../hooks/useModalDrag";
 import { useOverlay } from "../../store/overlay";
 import { coveredByLayer } from "./layers";
@@ -60,10 +61,12 @@ export function Modal({
 
   // A blocking modal owns Escape globally; a non-blocking one must not hijack
   // it from the rest of the app, so it handles Escape only when focused (below).
+  // An Esc that closes a word's choices while it's being typed isn't for it.
   useEventListener(
     "keydown",
     (e) => {
-      if (e.key === "Escape" && !coveredByLayer(contentRef.current)) onClose();
+      if (e.key !== "Escape" || isImeComposing(e) || coveredByLayer(contentRef.current)) return;
+      onClose();
     },
     document,
     open && closeOnEscape && dimmed,
@@ -183,7 +186,7 @@ export function Modal({
         onKeyDown={
           !dimmed && closeOnEscape
             ? (e) => {
-                if (e.key !== "Escape" || coveredByLayer(contentRef.current)) return;
+                if (e.key !== "Escape" || isImeComposing(e) || coveredByLayer(contentRef.current)) return;
                 // Marked handled so a window listener behind it, like the
                 // board's, doesn't take the same Esc once the modal is gone.
                 e.preventDefault();

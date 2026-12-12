@@ -96,3 +96,34 @@ describe("a modal without a backdrop", () => {
     expect(heard).toEqual([true]);
   });
 });
+
+describe("a blocking modal", () => {
+  it("leaves the Esc that closes a word's choices to the typing, and closes on the next", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    let closes = 0;
+    await act(async () =>
+      root.render(
+        <Modal open onClose={() => closes++}>
+          <textarea aria-label="Comment" />
+        </Modal>,
+      ),
+    );
+    done.push(() => {
+      act(() => root.unmount());
+      el.remove();
+    });
+
+    const field = document.querySelector("textarea")!;
+    const esc = (init: KeyboardEventInit) =>
+      act(() => {
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, ...init }));
+      });
+    esc({ isComposing: true });
+    esc({ keyCode: 229 });
+    expect(closes).toBe(0);
+    esc({});
+    expect(closes).toBe(1);
+  });
+});

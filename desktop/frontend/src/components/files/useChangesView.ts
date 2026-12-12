@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { heldStack, holdStack } from "./fileDrafts";
 import { indexEntry, type IndexEntry } from "./filesFilter";
 import { decorate } from "./gitDecorations";
 import type { ReviewScope } from "./ReviewScopeSwitch";
@@ -32,12 +33,14 @@ function useStoredFlag(key: string, fallback: boolean) {
 // which git view the editor shows — the open file against HEAD, or every
 // change as one stack of diffs. `review` holds the rail on the changes and
 // opens on the stack, for the commit dialog's review. The Branch scope lists
-// what the branch's own commits changed instead, as a read-only stack.
+// what the branch's own commits changed instead, as a read-only stack. With a
+// `holdKey` (the tab), the stack showing outlives a remount of the tab.
 export function useChangesView(
   root: string,
   selectedPath: string | null,
   active: boolean,
   review = false,
+  holdKey?: string,
 ) {
   const changes = useChangedFiles(root, active);
   const files = changes.status === "ready" ? changes.files : NO_FILES;
@@ -55,7 +58,12 @@ export function useChangesView(
   );
   const branchDecorations = useMemo(() => decorate(branchFiles), [branchFiles]);
   const decorations = onBranch ? branchDecorations : workingDecorations;
-  const [allWanted, setAllWanted] = useState(review);
+  const [allWanted, setAllWanted] = useState(
+    () => review || (!!holdKey && heldStack(holdKey).shown),
+  );
+  useEffect(() => {
+    if (holdKey) holdStack(holdKey, { shown: allWanted });
+  }, [holdKey, allWanted]);
   const [sideBySide, showSideBySide] = useStoredFlag(SIDE_BY_SIDE_KEY, true);
   const [wordWrap, showWordWrap] = useStoredFlag(WORD_WRAP_KEY, false);
   // The open file's diff is always against HEAD, so its own changes decide.
@@ -83,8 +91,9 @@ export function useChangesView(
     if (!on) {
       setAllWanted(false);
       setStackShown(false);
+      if (holdKey) holdStack(holdKey, { anchor: null });
     }
-  }, []);
+  }, [holdKey]);
 
   return {
     changes,

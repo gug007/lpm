@@ -4,6 +4,7 @@ import type * as monacoNs from "monaco-editor";
 import type { ReviewComment } from "../../reviewComments";
 import { useReviewComments } from "../../store/reviewComments";
 import { DiffLineComment } from "./DiffLineComment";
+import { unifiedSpot } from "./unifiedSpot";
 
 type Monaco = typeof monacoNs;
 type CodeEditor = monacoNs.editor.ICodeEditor;
@@ -12,13 +13,27 @@ type Side = ReviewComment["side"];
 // Until the box is measured: about an open box's height.
 const FIRST_HEIGHT = 96;
 
+// Before the removed lines a unified diff draws after the same line, which keep
+// Monaco's default order. Above the change rather than under its removed lines,
+// a box keeps the old side's line numbers beside those lines: Monaco lines the
+// two sides up by the line a box comes after.
+const ABOVE_REMOVED = 9999;
+
 // Events a box keeps to itself: the editor around it would otherwise take the
 // click as placing its caret, and run its own shortcuts on the keys typed.
 const KEPT_EVENTS = ["mousedown", "pointerdown", "mouseup", "click", "dblclick", "contextmenu", "keydown", "keyup", "keypress"];
 
+interface Spot {
+  editor: CodeEditor;
+  after: number;
+  ordinal?: number;
+}
+
 interface Zone {
   editor: CodeEditor;
   id: string;
+  // Where it is drawn, to tell when the view moved it.
+  at: string;
   root: Root;
   observer: ResizeObserver;
   resized: monacoNs.IDisposable;
@@ -63,7 +78,18 @@ export function attachLineComments(
   };
 
   // The + needs the glyph margin, which a diff editor leaves off on its new side.
+  // There Monaco puts a revert arrow at the right of a change's first line, and
+  // the margin widens by a slot for each one a line uses: the + keeps its own
+  // slot from the start, so the code doesn't move when it shows.
   editors.new.updateOptions({ glyphMargin: true });
+  const lane = monaco.editor.GlyphMarginLane.Left;
+  const slot = editors.new.createDecorationsCollection([
+    {
+      range: new monaco.Range(1, 1, 1, 1),
+      options: { glyphMarginClassName: "lpm-comment-lane", glyphMargin: { position: lane, persistLane: true } },
+    },
+  ]);
+  subs.push({ dispose: () => slot.clear() });
   for (const side of ["new", "old"] as const) {
     const editor = editors[side];
     const hover = editor.createDecorationsCollection();
@@ -73,7 +99,14 @@ export function attachLineComments(
       if (line === shown) return;
       shown = line;
       hover.set(
-        line ? [{ range: new monaco.Range(line, 1, line, 1), options: { glyphMarginClassName: "lpm-comment-add" } }] : [],
+        line
+          ? [
+              {
+                range: new monaco.Range(line, 1, line, 1),
+                options: { glyphMarginClassName: "lpm-comment-add", glyphMargin: { position: lane } },
+              },
+            ]
+          : [],
       );
     };
     subs.push(
@@ -95,17 +128,43 @@ export function attachLineComments(
     );
   }
 
-  const add = (c: ReviewComment) => {
+  // A unified diff shows the old side as only its line numbers, so there an old
+  // line's box goes in the new side, where that line shows.
+  const unified = () => {
+    const { width, contentLeft } = editors.old.getLayoutInfo();
+    return width <= contentLeft;
+  };
+  const spotOf = (c: ReviewComment): Spot | null => {
+    const line = c.endLine ?? c.line;
+    if (c.side === "old" && unified()) {
+      const changes = diff.getLineChanges();
+      const old = editors.old.getModel();
+      const model = editors.new.getModel();
+      if (!changes || !old || !model) return null;
+      const at = unifiedSpot(changes, line ?? old.getLineCount());
+      return {
+        editor: editors.new,
+        after: Math.min(at.after, model.getLineCount()),
+        ordinal: at.removed ? ABOVE_REMOVED : undefined,
+      };
+    }
     const editor = editors[c.side];
     const model = editor.getModel();
-    if (!model) return;
+    if (!model) return null;
+    return { editor, after: Math.min(line ?? model.getLineCount(), model.getLineCount()) };
+  };
+  const spotKey = (s: Spot) => `${s.editor === editors.new ? "new" : "old"}:${s.after}:${s.ordinal ?? ""}`;
+
+  const add = (c: ReviewComment, spot: Spot) => {
+    const { editor } = spot;
     const domNode = document.createElement("div");
     const box = document.createElement("div");
     box.className = "lpm-comment-zone";
     domNode.appendChild(box);
     for (const type of KEPT_EVENTS) domNode.addEventListener(type, (e) => e.stopPropagation());
     const zone: monacoNs.editor.IViewZone = {
-      afterLineNumber: Math.min(c.endLine ?? c.line ?? model.getLineCount(), model.getLineCount()),
+      afterLineNumber: spot.after,
+      ordinal: spot.ordinal,
       heightInPx: FIRST_HEIGHT,
       domNode,
     };
@@ -127,7 +186,7 @@ export function attachLineComments(
       editor.changeViewZones((a) => a.layoutZone(id));
     });
     observer.observe(box);
-    zones.set(c.id, { editor, id, root, observer, resized });
+    zones.set(c.id, { editor, id, at: spotKey(spot), root, observer, resized });
   };
 
   const drop = (key: string) => {
@@ -145,9 +204,18 @@ export function attachLineComments(
     const mine = (useReviewComments.getState().byProject[project] ?? []).filter((c) => c.path === path);
     const ids = new Set(mine.map((c) => c.id));
     for (const key of [...zones.keys()]) if (!ids.has(key)) drop(key);
-    for (const c of mine) if (!zones.has(c.id)) add(c);
+    for (const c of mine) {
+      const spot = spotOf(c);
+      const at = spot && spotKey(spot);
+      if (zones.get(c.id)?.at === at) continue;
+      drop(c.id);
+      if (spot) add(c, spot);
+    }
   };
   sync();
+  // Switching between split and unified resizes the old side; an edit can move
+  // where its lines show.
+  subs.push(editors.old.onDidLayoutChange(sync), diff.onDidUpdateDiff(sync));
   const unsubscribe = useReviewComments.subscribe((s, prev) => {
     if (s.byProject[project] !== prev.byProject[project]) sync();
   });

@@ -41,7 +41,6 @@ export function SideBySideDiffModal({
       selected,
       onSetSelection,
       onClose: () => (dirtyCount > 0 ? setConfirmDiscard(true) : onClose()),
-      onDirtyChange: setDirtyCount,
       dialogZIndexClassName: "z-[120]",
     }),
     [selected, onSetSelection, dirtyCount, onClose],
@@ -66,6 +65,7 @@ export function SideBySideDiffModal({
           active
           focused
           review={review}
+          onDirtyChange={setDirtyCount}
         />
       </div>
       <ConfirmDialog

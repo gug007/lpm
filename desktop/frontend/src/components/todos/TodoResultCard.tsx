@@ -5,7 +5,7 @@ import { useBranchPr } from "../../store/branchPr";
 import { lastTodoAgent, openTodoTab, runTodo, setTodoStatus } from "../../todoRun";
 import { todoHasTab, type Todo } from "../../todos";
 import { TodoOpenPr } from "./TodoOpenPr";
-import { requestTodoReview, TodoReviewModal } from "./TodoReviewModal";
+import { requestTodoReview, TodoReviewModal, useForgetClosedReview } from "./TodoReviewModal";
 import { TodoResultAnswer } from "./TodoResultAnswer";
 import { TodoResultFiles } from "./TodoResultFiles";
 import { TodoRunOutcome } from "./TodoRunOutcome";
@@ -22,6 +22,7 @@ interface TodoResultCardProps {
 export function TodoResultCard({ todo, projectLabel }: TodoResultCardProps) {
   const { place, answer, files, reloadFiles } = useTodoResult(todo);
   const [reviewing, setReviewing] = useState(false);
+  useForgetClosedReview(place && reviewing ? place.root : null);
   const changed = !!files && files.length > 0;
   const prOpen = useBranchPr((s) => !!place && s.entries[place.root]?.pr?.state === "OPEN");
   const elsewhere = place && place.name !== todo.project;

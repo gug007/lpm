@@ -116,6 +116,17 @@
   background: transparent !important;
 }
 
+/* Deleted files render inline too: their empty modified side leaves one phantom
+   inserted line under the removed code, numbered "1". Nothing was added. */
+.lpm-diff-deleted .editor.modified .gutter-insert,
+.lpm-diff-deleted .editor.modified .line-insert,
+.lpm-diff-deleted .editor.modified .char-insert {
+  background: transparent !important;
+}
+.lpm-diff-deleted .editor.modified .margin-view-overlays .line-numbers {
+  visibility: hidden;
+}
+
 /* Unified view pads the original line-number column beside inserted lines with
    a margin zone Monaco tints as deleted; nothing was removed there. */
 .monaco-diff-editor .editor.original .margin-view-zones .gutter-delete {
@@ -142,7 +153,10 @@
   font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Monaco draws its lines over its zones: the box sits above them to be clicked. */
 .monaco-editor .lpm-comment-zone {
+  position: relative;
+  z-index: 1;
   padding: 6px 12px 8px;
   white-space: normal;
   cursor: auto;

@@ -37,7 +37,10 @@ import { createDiffRowsStore, DEFAULT_SLOT_HEIGHT, type DiffRowState } from "./d
 import { attachLineComments } from "./diffLineComments";
 import { disposeDiffEditor } from "./disposeDiffEditor";
 import { syncModelText } from "./modelText";
+import { anchoredTop, captureRowsAnchor, type RowsAnchor } from "./rowsAnchor";
 import { StackLayout } from "./stackLayout";
+import { heldRowsAnchor, useHeldStack } from "./useHeldStack";
+import { wholeFileChange } from "./wholeFileChange";
 
 type Monaco = typeof monacoNs;
 type ChangedFile = main.ChangedFile;
@@ -90,6 +93,11 @@ const ASSIGN_MARGIN_PX = 500;
 const MOUNT_MARGIN_PX = 900;
 // A row's header and border, for rows that have never been measured.
 const ROW_CHROME_PX = 34;
+
+function mountRange(layout: StackLayout, top: number, height: number) {
+  const range = layout.range(top - MOUNT_MARGIN_PX, top + height + MOUNT_MARGIN_PX);
+  return range ? { first: range[0], last: range[1] } : { first: 0, last: -1 };
+}
 // A scroll that carries more than a viewport in this window is a fling: frames
 // passing by are left as placeholders, since each editor assigned mid-fling
 // would queue a diff in the worker that lands long after the frame has gone,
@@ -135,6 +143,9 @@ interface MonacoDiffPoolProps {
   onSplitFitsChange?: (fits: boolean) => void;
   // The project whose line comments the diffs take, for its agent.
   commentsFor?: string;
+  // Holds unsaved edits and the reading position under this key (the Files
+  // tab), so a remount of the stack picks them back up.
+  holdKey?: string;
 }
 
 export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolProps>(
@@ -153,6 +164,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       onDirtyPathsChange,
       onSplitFitsChange,
       commentsFor,
+      holdKey,
     },
     ref,
   ) {
@@ -168,12 +180,15 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const layoutFilesRef = useRef<ChangedFile[] | null>(null);
     // The row the viewport top sat in when the file list last changed, and how
     // far into it, so rows arriving or leaving above don't shove the reading.
-    const rowsAnchorRef = useRef<{ paths: string[]; index: number; offset: number } | null>(null);
+    const rowsAnchorRef = useRef<RowsAnchor | null>(null);
     const layoutDirtyRef = useRef(true);
     const scrollTopRef = useRef(0);
     const frameRafRef = useRef<number | null>(null);
     const sampleVelocityRef = useRef(false);
     const compensatingRef = useRef(false);
+    // Scrolled all the way down: the end stays in view as the last rows measure
+    // in, or a jump to the end would land short of the last file.
+    const atEndRef = useRef(false);
     const monacoRef = useRef<Monaco | null>(null);
     // True only while the pool mount effect is live. Guards lazy slot creation so
     // a torn-down (StrictMode remount) instance can never build editors.
@@ -231,32 +246,40 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       [files],
     );
     statusRef.current = statusMap;
-    if (layoutFilesRef.current !== files) {
-      const prev = layoutFilesRef.current;
-      const index = prev?.length ? layoutRef.current.indexAt(scrollTopRef.current) : -1;
-      rowsAnchorRef.current =
-        prev && index >= 0
-          ? {
-              paths: prev.map((f) => f.path),
-              index,
-              offset: scrollTopRef.current - layoutRef.current.top(index),
-            }
-          : null;
-      layoutFilesRef.current = files;
-      layoutRef.current.setRows(files.map((f) => f.path));
-      layoutDirtyRef.current = true;
-    }
-
-    const [ready, setReady] = useState(false);
     // The mounted rows, as an inclusive index range.
     const [view, setView] = useState({ first: 0, last: -1 });
     const viewRef = useRef(view);
+    if (layoutFilesRef.current !== files) {
+      const prev = layoutFilesRef.current;
+      rowsAnchorRef.current = prev
+        ? captureRowsAnchor(layoutRef.current, prev.map((f) => f.path), scrollTopRef.current)
+        : heldRowsAnchor(holdKey);
+      layoutFilesRef.current = files;
+      layoutRef.current.setRows(files.map((f) => f.path));
+      layoutDirtyRef.current = true;
+      // Mount what the viewport shows once it is back on its row: the old
+      // range's indices name other files now, and a row left out of even one
+      // render gives up its editor, blanking it until the diff is shown again.
+      const anchor = rowsAnchorRef.current;
+      if (anchor) {
+        const top = anchoredTop(layoutRef.current, anchor) ?? scrollTopRef.current;
+        viewRef.current = mountRange(layoutRef.current, top, viewportRef.current.height);
+      }
+    }
+
+    const [ready, setReady] = useState(false);
     // Per-file row state lives in a store the rows subscribe to, so a settle
     // re-renders one row rather than the whole stack.
     const [rowStore] = useState(createDiffRowsStore);
     const patchRow = useCallback(
       (path: string, patch: Partial<DiffRowState>) => rowStore.getState().patch(path, patch),
       [rowStore],
+    );
+    const { take, keep, restore, holdAnchor } = useHeldStack(
+      holdKey,
+      entriesRef,
+      rowStore,
+      patchRow,
     );
     const setDirty = useCallback(
       (path: string, dirty: boolean) => patchRow(path, { dirty }),
@@ -304,9 +327,10 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         };
         entriesRef.current.set(path, entry);
         patchRow(path, { binary, tooLarge });
+        restore(path, entry);
         return entry;
       },
-      [mode, isEditable, patchRow],
+      [mode, isEditable, patchRow, restore],
     );
 
     // Fetch every not-yet-fetched path in ONE batch call, registering a shared
@@ -392,12 +416,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
 
     // The rows to mount for the current scroll position; true when it changed.
     const updateView = useCallback((): boolean => {
-      const top = scrollTopRef.current;
-      const range = layoutRef.current.range(
-        top - MOUNT_MARGIN_PX,
-        top + viewportRef.current.height + MOUNT_MARGIN_PX,
-      );
-      const next = range ? { first: range[0], last: range[1] } : { first: 0, last: -1 };
+      const next = mountRange(layoutRef.current, scrollTopRef.current, viewportRef.current.height);
       const prev = viewRef.current;
       if (!layoutDirtyRef.current && prev.first === next.first && prev.last === next.last) {
         return false;
@@ -509,27 +528,27 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           modified: entry.models.modified,
         });
         editor.setModel(slot.viewModel);
-        // A new file has nothing to compare against, so render it full-width
-        // inline instead of wasting half the pane on an empty original. With an
-        // empty original the diff would otherwise paint the deleted-side gutter
-        // and a phantom removed line down the edge; renderIndicators off drops
-        // that gutter and showEmptyDecorations + useTrueInlineView drop the
-        // phantom line. The slot is recycled across files, so both modes are set
-        // explicitly every attach. Deleted files keep side-by-side (inline would
-        // paint the mirror-image inserted-side artifacts).
-        const added =
-          entry.models.original.getValueLength() === 0 &&
-          entry.models.modified.getValueLength() > 0;
+        // A new or deleted file renders full-width inline instead of wasting half
+        // the pane on an empty side. With an empty original the diff would
+        // otherwise paint the deleted-side gutter and a phantom removed line down
+        // the edge; renderIndicators off drops that gutter and
+        // showEmptyDecorations + useTrueInlineView drop the phantom line. A
+        // deleted file's empty modified side keeps one phantom inserted line,
+        // which the lpm-diff-deleted styles blank. The slot is recycled across
+        // files, so every mode is set explicitly every attach.
+        const whole = wholeFileChange(entry.models);
+        const added = whole === "added";
         editor.updateOptions({
           readOnly: !entry.editable,
-          renderSideBySide: !added && sideBySideRef.current,
-          renderIndicators: !added,
+          renderSideBySide: !whole && sideBySideRef.current,
+          renderIndicators: !whole,
           experimental: { useTrueInlineView: added, showEmptyDecorations: !added },
         });
         // The empty original can still leave a stray deleted-gutter cell painted
         // (it varies with hideUnchangedRegions' async passes); a new file has
         // nothing removed, so scope away the delete tint via this host class.
         slot.host.classList.toggle("lpm-diff-added", added);
+        slot.host.classList.toggle("lpm-diff-deleted", whole === "deleted");
         // Inline view still renders the empty original's line-number gutter (a lone
         // "1"); a new file has no original lines to number, so collapse that column.
         editor.getOriginalEditor().updateOptions({
@@ -915,6 +934,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const disposeTheme = observeMonacoTheme(monaco);
       slotsRef.current = [];
       poolLiveRef.current = true;
+      take((path) => statusRef.current.has(path));
       if (!cancelled) setReady(true);
       return () => {
         cancelled = true;
@@ -931,6 +951,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           s.host.remove();
         });
         slotsRef.current = [];
+        keep();
         entriesRef.current.forEach((e) => {
           try {
             e.models?.original.dispose();
@@ -943,25 +964,22 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       };
       // Monaco is set up once; editors are created lazily by syncAssignments and
       // font-size changes are pushed via updateOptions below.
-    }, []);
+    }, [take, keep]);
 
     useEffect(() => {
       slotsRef.current.forEach((s) => s.editor.updateOptions({ fontSize }));
     }, [fontSize]);
 
-    // Push a Split/Unified toggle to every already-attached editor. Added files
-    // stay pinned to their true-inline rendering; only normal/modified/deleted
-    // files follow the toggle. Content height changes with the layout, so route
-    // the re-measure through the shared layout path.
+    // Push a Split/Unified toggle to every already-attached editor. Added and
+    // deleted files stay pinned to their single column; only modified files
+    // follow the toggle. Content height changes with the layout, so route the
+    // re-measure through the shared layout path.
     useEffect(() => {
       for (const slot of slotsRef.current) {
         if (!slot.path) continue;
         const entry = entriesRef.current.get(slot.path);
         if (!entry?.models) continue;
-        const added =
-          entry.models.original.getValueLength() === 0 &&
-          entry.models.modified.getValueLength() > 0;
-        slot.editor.updateOptions({ renderSideBySide: !added && sideBySide });
+        slot.editor.updateOptions({ renderSideBySide: !wholeFileChange(entry.models) && sideBySide });
         scheduleLayout(slot);
       }
     }, [sideBySide, scheduleLayout]);
@@ -995,6 +1013,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const c = scrollRef.current;
       if (!c || c.clientHeight === 0) return;
       const y = c.scrollTop;
+      atEndRef.current = y > 0 && y >= c.scrollHeight - c.clientHeight - 2;
       if (sampleVelocityRef.current) {
         sampleVelocityRef.current = false;
         const sample = scrollSampleRef.current;
@@ -1003,6 +1022,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         scrollSampleRef.current = { t, y, v: sample.v };
       }
       scrollTopRef.current = y;
+      const at = layoutRef.current.indexAt(y);
+      const atPath = at >= 0 ? filesRef.current[at]?.path : undefined;
+      if (atPath) holdAnchor(atPath, y - layoutRef.current.top(at));
       // A changed view assigns from its effect, once the rows are in the DOM.
       if (!updateView()) syncRef.current();
       if (!onActiveFileChange || suppressAnchorRef.current) return;
@@ -1011,7 +1033,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         lastActiveRef.current = p;
         onActiveFileChange(p);
       }
-    }, [updateView, activePath, onActiveFileChange]);
+    }, [updateView, activePath, onActiveFileChange, holdAnchor]);
     const runFrameRef = useRef(runFrame);
     runFrameRef.current = runFrame;
 
@@ -1050,7 +1072,14 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         }
         if (!changed) return;
         layoutDirtyRef.current = true;
-        if (shift && !suppressAnchorRef.current) {
+        if (atEndRef.current && !suppressAnchorRef.current) {
+          const before = c.scrollTop;
+          compensatingRef.current = true;
+          c.scrollTop = c.scrollHeight - c.clientHeight;
+          if (c.scrollTop === before) compensatingRef.current = false;
+          scrollTopRef.current = c.scrollTop;
+          scrollSampleRef.current.y = c.scrollTop;
+        } else if (shift && !suppressAnchorRef.current) {
           compensatingRef.current = true;
           c.scrollTop += shift;
           scrollTopRef.current += shift;
@@ -1099,14 +1128,10 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     useLayoutEffect(() => {
       const anchor = rowsAnchorRef.current;
       rowsAnchorRef.current = null;
+      if (!anchor) return;
       const c = scrollRef.current;
-      if (!anchor || !c) return;
-      const layout = layoutRef.current;
-      for (let i = anchor.index; i < anchor.paths.length; i++) {
-        const at = layout.indexOf(anchor.paths[i]);
-        if (at < 0) continue;
-        const target = layout.top(at) + (i === anchor.index ? anchor.offset : 0);
-        if (Math.abs(target - scrollTopRef.current) < 1) return;
+      const target = anchoredTop(layoutRef.current, anchor);
+      if (c && target !== null && Math.abs(target - scrollTopRef.current) >= 1) {
         scrollTopRef.current = target;
         scrollSampleRef.current.y = target;
         if (c.clientHeight > 0) {
@@ -1116,9 +1141,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           // A clamped move fires no scroll event to clear the flag.
           if (c.scrollTop === before) compensatingRef.current = false;
         }
-        return;
       }
-    }, [files]);
+      updateView();
+    }, [files, updateView]);
 
     const onSplitFitsChangeRef = useRef(onSplitFitsChange);
     onSplitFitsChangeRef.current = onSplitFitsChange;
@@ -1272,6 +1297,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       [parkSlot],
     );
 
+    // Ahead of the view state for the one render after the file list changes.
+    const shown = viewRef.current;
     return (
       <div
         ref={scrollRef}
@@ -1291,11 +1318,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         ) : (
           <div
             style={{
-              paddingTop: layoutRef.current.top(view.first),
-              paddingBottom: layoutRef.current.total() - layoutRef.current.top(view.last + 1),
+              paddingTop: layoutRef.current.top(shown.first),
+              paddingBottom: layoutRef.current.total() - layoutRef.current.top(shown.last + 1),
             }}
           >
-            {files.slice(view.first, view.last + 1).map((file) => (
+            {files.slice(shown.first, shown.last + 1).map((file) => (
               <DiffPoolRow
                 key={`${mode}-${file.path}`}
                 path={file.path}

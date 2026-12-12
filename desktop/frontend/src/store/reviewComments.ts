@@ -15,6 +15,7 @@ interface ReviewCommentsState {
   /** Opens a box for a new comment, or the open one already on those lines, to take the keyboard. */
   start: (project: string, comment: Omit<ReviewComment, "id" | "body">) => string;
   type: (id: string, text: string) => void;
+  /** Opens a saved comment's box, to take the keyboard. */
   edit: (project: string, id: string) => void;
   save: (project: string, id: string) => void;
   /** Closes a box: a comment never saved goes with it. */
@@ -64,11 +65,13 @@ export const useReviewComments = create<ReviewCommentsState>((set, get) => ({
 
   type: (id, text) => set((s) => (s.drafts[id] === text ? s : { drafts: { ...s.drafts, [id]: text } })),
 
-  edit: (project, id) =>
-    set((s) => {
-      const c = s.byProject[project]?.find((x) => x.id === id);
-      return c && s.drafts[id] === undefined ? { drafts: { ...s.drafts, [id]: c.body } } : s;
-    }),
+  edit: (project, id) => {
+    const { byProject, drafts } = get();
+    const c = byProject[project]?.find((x) => x.id === id);
+    if (!c || drafts[id] !== undefined) return;
+    wantsFocus.add(id);
+    set((s) => ({ drafts: { ...s.drafts, [id]: c.body } }));
+  },
 
   save: (project, id) => {
     const body = (get().drafts[id] ?? "").trim();
@@ -125,8 +128,16 @@ export function takeFocus(id: string): boolean {
   return wantsFocus.delete(id);
 }
 
+/** The saved comments as they now read: one open for editing goes with what's
+ *  typed in its box. */
 export function savedComments(project: string): ReviewComment[] {
-  return projectComments(project).filter((c) => c.body !== "");
+  const { drafts } = useReviewComments.getState();
+  return projectComments(project)
+    .filter((c) => c.body !== "")
+    .map((c) => {
+      const typed = drafts[c.id]?.trim();
+      return typed && typed !== c.body ? { ...c, body: typed } : c;
+    });
 }
 
 /** Hands the saved comments to `deliver` as one prompt and, once it takes them,

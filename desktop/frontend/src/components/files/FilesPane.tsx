@@ -81,6 +81,8 @@ interface FilesPaneProps {
   focused: boolean;
   // Set when the pane is the commit dialog's review instead of a tab.
   review?: CommitReview;
+  // How many files hold unsaved edits, so a dialog can confirm dropping them.
+  onDirtyChange?: (count: number) => void;
 }
 
 // The Files tab (`kind: "files"`, like the review and toolkit tabs): the
@@ -94,6 +96,7 @@ export function FilesPane({
   active,
   focused,
   review,
+  onDirtyChange,
 }: FilesPaneProps) {
   const treeSide = useSettingsStore((s) => s.filesTreeSide ?? "right");
   const updateSettings = useSettingsStore((s) => s.update);
@@ -106,7 +109,7 @@ export function FilesPane({
   // uncommitted files under their folders, and the filter then ranks those
   // instead of the project index.
   const selectedPath = buffer.file?.path ?? null;
-  const git = useChangesView(projectRoot, selectedPath, active, !!review);
+  const git = useChangesView(projectRoot, selectedPath, active, !!review, review ? undefined : tabId);
   const { changesOnly, decorations, showAllChanges } = git;
   const { expanded, collapsed, expandDirs, uncollapse, toggleDir } = useTreeExpansion(changesOnly, {
     load,
@@ -115,7 +118,7 @@ export function FilesPane({
   });
   const fileView = useFileView(selectedPath, git.diff, active && focused);
   const { showSource } = fileView;
-  const commit = useCommitReview(git.files, buffer.dirtyPaths, review);
+  const commit = useCommitReview(git.files, buffer.dirtyPaths, review, onDirtyChange);
   const rootRef = useRef<HTMLDivElement>(null);
   const search = useFilesSearch(projectRoot, active);
   const { show: showSearch, hide: hideSearch } = search;
@@ -469,6 +472,7 @@ export function FilesPane({
                 onDirtyPathsChange={commit.onStackDirty}
                 onSplitFitsChange={setSplitFits}
                 commentsFor={review ? undefined : projectName}
+                holdKey={review ? undefined : tabId}
               />
             </div>
           )}

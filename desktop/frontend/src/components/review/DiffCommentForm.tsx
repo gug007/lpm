@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { isImeComposing } from "../../imeComposing";
 import { hasPrimaryMod } from "../../keyEvents";
 import { enterHint } from "../../shortcutHints";
 import { takeFocus, useReviewComments } from "../../store/reviewComments";
@@ -60,8 +61,11 @@ export function DiffCommentForm({
         aria-label={`Comment on ${label}`}
         onChange={(e) => type(id, e.target.value)}
         onKeyDown={(e) => {
+          if (isImeComposing(e)) return;
           if (e.key === "Escape") {
+            // Only the box closes, not a dialog the diff is in.
             e.preventDefault();
+            e.stopPropagation();
             cancel(project, id);
           } else if (e.key === "Enter" && hasPrimaryMod(e)) {
             e.preventDefault();
