@@ -114,7 +114,7 @@ import { syncSupported } from "../syncApi";
 import { FollowIndicator } from "./FollowIndicator";
 import { useFollowState } from "../hooks/useFollowState";
 import { followPause, followResume, followStop } from "../followApi";
-import { ProjectNameDisplay, displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
+import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { SidebarNotifyMark } from "./SidebarNotifyMark";
 import { useWorkStatusDialogs } from "./useWorkStatusDialogs";
@@ -1215,7 +1215,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               : displayName)
           }
         >
-          {nameClass ? <span className={nameClass}>{name}</span> : name}
+          {nameClass ? <span className={nameClass}>{displayName}</span> : displayName}
         </span>
         <SidebarSendLaterMark projectName={project.name} />
         <SidebarNotifyMark projectName={project.name} original={project.parentName} />
@@ -1242,9 +1242,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       : `${rowShape} ${trailingPad} ${indentClass} ${
           isContextTarget ? "ring-1 ring-inset ring-[var(--accent-cyan)]/60" : ""
         } ${
-          (isSelected && !agentHoldsSelected) || deckHoldsSelected
+          active
             ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
-            : sideBySideColumns.includes(project.name)
+            : sideBySide
               ? "bg-[var(--bg-active)]/50 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] data-[linked]:bg-[var(--bg-hover)]"
               : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[linked]:bg-[var(--bg-hover)] data-[linked]:text-[var(--text-primary)]"
         }`;

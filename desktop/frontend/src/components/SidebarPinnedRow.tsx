@@ -2,7 +2,7 @@ import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import type { ProjectInfo } from "../types";
 import type { ProjectWindow } from "../windowFocus";
-import { ProjectNameDisplay, projectDisplayName } from "./ProjectNameDisplay";
+import { projectDisplayName } from "./ProjectNameDisplay";
 import { ProjectStatusLight } from "./ProjectStatusLight";
 import { RowMenuButton } from "./RowMenuButton";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
@@ -18,7 +18,7 @@ import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { SidebarNotifyMark } from "./SidebarNotifyMark";
-import { ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { COPY_NAME_CLASS, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 
@@ -58,7 +58,6 @@ export function SidebarPinnedRow({
   const status = computeProjectStatus(project.statusEntries);
   const nameClass = rowNameClass(status, expanded, Boolean(project.configError));
   const displayName = projectDisplayName(project, parent);
-  const name = <ProjectNameDisplay project={project} parent={parent} />;
   const work = project.workStatus;
   const noteLine = projectNoteLine(project);
   const layout = useSidebarRowLayout();
@@ -92,11 +91,11 @@ export function SidebarPinnedRow({
     <>
       {work && <WorkStatusMark status={work} />}
       <span
-        className="truncate"
+        className={project.parentName && !selected ? `truncate ${COPY_NAME_CLASS}` : "truncate"}
         title={project.configError || displayName}
         style={project.configError ? MUTED_STYLE : undefined}
       >
-        {nameClass ? <span className={nameClass}>{name}</span> : name}
+        {nameClass ? <span className={nameClass}>{displayName}</span> : displayName}
       </span>
       <SidebarSendLaterMark projectName={project.name} />
       <SidebarNotifyMark projectName={project.name} original={project.parentName} />
@@ -124,7 +123,7 @@ export function SidebarPinnedRow({
           e.preventDefault();
           onOpenMenu(e.clientX, e.clientY);
         }}
-        className={`${twoLine ? ROW_TWO_LINE_CLASS : ROW_BASE_CLASS} ${
+        className={`group/row ${twoLine ? ROW_TWO_LINE_CLASS : ROW_BASE_CLASS} ${
           menuOpen ? `${trailing.menu} ring-1 ring-inset ring-[var(--accent-cyan)]/60` : trailing.rest
         } ${
           selected

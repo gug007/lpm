@@ -8,6 +8,9 @@ export const ROW_TWO_LINE_CLASS = `${ROW_SHARED_CLASS} items-start py-1`;
 // expanded folder. Overrides ROW_BASE_CLASS's `px-3` the same way `pr-*` does.
 // The folder tree's elbows land on the status dot this leaves room for.
 export const ROW_INDENT_CLASS = "pl-[27px]";
+// A copy's name at rest, on a row button marked `group/row`.
+export const COPY_NAME_CLASS =
+  "text-[var(--text-muted)] group-hover/row:text-[var(--text-primary)] group-data-[linked]/row:text-[var(--text-primary)]";
 
 // Room at a project row's end for what parks there: the ⋮ once the row is
 // hovered or holding the menu, the agent chevron, and the mark of a synced copy.
