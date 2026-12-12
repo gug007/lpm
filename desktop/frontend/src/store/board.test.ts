@@ -18,7 +18,7 @@ describe("the saved preview height", () => {
     ["large", 15],
   ])("carries a height saved as %s over to %i lines", async (size, rows) => {
     const board = await load({ scope: "all", sort: "manual", hidden: ["seen"], size, kind: "terminal" });
-    expect(board.getState()).toMatchObject({ scope: "all", sort: "manual", hidden: ["seen"], rows, kind: "terminal" });
+    expect(board.getState()).toMatchObject({ scope: "all", hidden: ["seen"], rows, kind: "terminal" });
   });
 
   it("keeps a custom height for the next start", async () => {
@@ -35,21 +35,5 @@ describe("the saved preview height", () => {
     [{ size: "huge" }, 8],
   ])("reads %j as a height it can draw", async (saved, rows) => {
     expect((await load(saved)).getState().rows).toBe(rows);
-  });
-});
-
-describe("the cards' order", () => {
-  it("is the sidebar's to begin with", async () => {
-    expect((await load({})).getState().sort).toBe("manual");
-  });
-
-  it("moves a save from before to the sidebar's, as its By status was only the old default", async () => {
-    expect((await load({ scope: "all", sort: "status", hidden: [], rows: 8, kind: "chat" })).getState().sort).toBe("manual");
-  });
-
-  it("keeps By status once it's picked", async () => {
-    const board = await load({});
-    board.getState().setSort("status");
-    expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().sort).toBe("status");
   });
 });

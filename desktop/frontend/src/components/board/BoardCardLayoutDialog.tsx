@@ -57,7 +57,11 @@ export function BoardCardLayoutDialog({ sample, projectLabel, onClose }: BoardCa
   const sampleCards = useMemo(() => (sample ? [sample] : NO_CARDS), [sample]);
   useBoardCardPollers(sampleCards, readAll);
   useBoardRowStats(sampleCards, readAll);
-  const names = sample ? { task: sample.agent.title, project: projectLabel, agent: sample.agent.provider } : PLACEHOLDER;
+  const names = sample?.agent
+    ? { task: sample.agent.title, project: projectLabel, agent: sample.agent.provider }
+    : sample
+      ? { ...PLACEHOLDER, project: projectLabel }
+      : PLACEHOLDER;
   const { src, nodes } = useBoardCardSource(sample?.project, names, readAll);
   const own = ownCardLayout(card, sidebar);
 
@@ -101,7 +105,7 @@ export function BoardCardLayoutDialog({ sample, projectLabel, onClose }: BoardCa
             lineCount={view.lines.length}
             title={names[card.title]}
             keepEnd={card.title === "project"}
-            state={sample?.agent.state ?? "done"}
+            state={sample?.agent?.state ?? "done"}
             src={src}
             nodes={nodes}
             row={view.row}

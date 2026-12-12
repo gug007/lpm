@@ -4,7 +4,7 @@ import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import type { CardView } from "../../boardCardLayout";
 import { openBoardChat } from "../../boardChat";
-import { previewShown, type BoardCard as Card } from "../../boardModel";
+import { previewShown, type AgentCard } from "../../boardModel";
 import { PINNED_QUIET } from "../../sidebarAgents";
 import { useNearView } from "../../hooks/useNearView";
 import { useBoard } from "../../store/board";
@@ -19,7 +19,7 @@ import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPrevie
 import { BoardCardReply } from "./BoardCardReply";
 import { BoardCardTitleText } from "./BoardCardTitleText";
 
-const BORDER: Partial<Record<Card["group"], string>> = {
+const BORDER: Partial<Record<AgentCard["group"], string>> = {
   "needs-you": "border-[var(--accent-amber)]/60",
   error: "border-[var(--accent-red)]/60",
 };
@@ -36,7 +36,7 @@ const EYE_BUTTON =
   "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] opacity-0 outline-none transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] group-hover/card:opacity-100";
 
 interface BoardCardProps {
-  card: Card;
+  card: AgentCard;
   projectLabel: string;
   // What it's named by and what shows under the name.
   view: CardView;
@@ -44,7 +44,7 @@ interface BoardCardProps {
   scroller: HTMLElement | null;
 }
 
-/** One agent on the board: named by its project or its task, the task in the
+/** A project on the board with an agent at work: named by it or its task, the task in the
  *  colour of its state as the sidebar shows it, the lines the Board cards
  *  layout gives it, its chat or its terminal's last lines and a way to answer
  *  it. A click opens its chat over the board. */
@@ -102,6 +102,14 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
         >
           {shown ? <Eye size={13} /> : <EyeOff size={13} />}
         </button>
+        {card.more > 0 && (
+          <span
+            className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]"
+            title={`${card.more} more agent${card.more === 1 ? "" : "s"} in this project`}
+          >
+            +{card.more}
+          </span>
+        )}
         {agent.shared.length > 0 && (
           <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]">+{agent.shared.length}</span>
         )}

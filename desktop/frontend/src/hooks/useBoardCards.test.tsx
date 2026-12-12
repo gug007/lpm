@@ -13,7 +13,14 @@ vi.mock("./useAgentsByProject", () => ({
 }));
 vi.mock("../store/app", async () => {
   const { create } = await import("zustand");
-  return { useAppStore: create(() => ({ projects: [] as ProjectInfo[], selected: null as string | null })) };
+  return {
+    useAppStore: create(() => ({
+      projects: [] as ProjectInfo[],
+      selected: null as string | null,
+      sidebarOrder: [] as string[],
+      groups: [],
+    })),
+  };
 });
 vi.mock("../store/openedArchive", () => ({ listedProjects: (projects: ProjectInfo[]) => projects }));
 
@@ -35,47 +42,40 @@ function Harness() {
 
 const shown = () => {
   act(() => root.render(<Harness />));
-  return { keys: seen.cards.map((c) => c.agent.key), elsewhere: seen.elsewhere };
+  return seen.sections.map((s) => s.cards.map((c) => `${c.key}:${c.agent?.key ?? "-"}`));
 };
 
 beforeEach(() => {
   agents.byProject = {
-    web: [row("w1", "working")],
+    "api-2": [row("b1", "working")],
     docs: [row("d1", "needs-you")],
   };
   useAppStore.setState({
     projects: [project("api"), project("api-2", "api"), project("web"), project("docs")],
     selected: "api-2",
+    sidebarOrder: ["docs", "api", "web"],
   });
-  useBoard.setState({ home: "api-2", chat: null, scope: "project", sort: "status" });
+  useBoard.setState({ home: "api-2", chat: null, scope: "project" });
   root = createRoot(document.createElement("div"));
 });
 
 afterEach(() => act(() => root.unmount()));
 
 describe("useBoardCards", () => {
-  it("shows the other projects' agents while the project has none, the waiting one first", () => {
-    expect(shown()).toEqual({ keys: ["d1", "w1"], elsewhere: true });
+  it("shows the project and every copy, with or without an agent", () => {
+    expect(shown()).toEqual([["api:-", "api-2:b1"]]);
   });
 
-  it("keeps to the project once one of its own is at work", () => {
-    agents.byProject = { ...agents.byProject, api: [row("a1", "working")] };
-    expect(shown()).toEqual({ keys: ["a1"], elsewhere: false });
-  });
-
-  it("is empty with no agent anywhere, and never says elsewhere for all projects", () => {
-    agents.byProject = {};
-    expect(shown()).toMatchObject({ keys: [], elsewhere: false });
-    agents.byProject = { web: [row("w1", "working")] };
+  it("shows every project in the sidebar's order for all projects", () => {
     act(() => useBoard.setState({ scope: "all" }));
-    expect(shown()).toMatchObject({ keys: ["w1"], elsewhere: false });
+    expect(shown()).toEqual([["docs:d1"], ["api:-", "api-2:b1"], ["web:-"]]);
   });
 
-  it("keeps its cards to step through once a chat on one of them selects its project", () => {
+  it("keeps to its family once a chat on a card selects that card's project", () => {
     act(() => {
-      useBoard.setState({ chat: { key: "docs\u0000d1", project: "docs", terminalId: "t-d1" } });
+      useBoard.setState({ chat: { key: "api-2", project: "api-2", terminalId: "t-b1" } });
       useAppStore.setState({ selected: "docs" });
     });
-    expect(shown()).toMatchObject({ keys: ["d1", "w1"], elsewhere: true });
+    expect(shown()).toEqual([["api:-", "api-2:b1"]]);
   });
 });
