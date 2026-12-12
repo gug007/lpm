@@ -18,6 +18,7 @@ export function ClaudeLimitsAccount(...args: any[]): Promise<any>;
 export function AgentSessionTitle(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
 export function AgentLastAnswer(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
 export function WriteHandoffMemory(project: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, toAgent: string, title: string | null, session: string | null, reason: string | null): Promise<{ name: string; path: string }>;
+export function AgentModels(projectName?: string): Promise<unknown>;
 export function ClaudeSessionState(projectName: string, sessionId: string): Promise<{ model: string; effort: string; at: number | null; modelAt?: number | null } | null>;
 export function ClaudeConversationUnsaved(projectName: string, sessionId: string): Promise<boolean>;
 export function AgentRecentAnswers(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;

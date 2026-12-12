@@ -3,6 +3,7 @@ import {
   AI_CLI_OPTIONS,
   aiDefaultModel,
   aiEfforts,
+  aiModels,
   aiSupportsFast,
   type AICLI,
   type AIEffortOption,
@@ -83,7 +84,7 @@ export function AICLIMenu({
         {selectedCLI === "claude" && top}
         {availableCLIs.map((o) => {
           const cliActive = selectedCLI === o.value;
-          const models = o.models ?? [];
+          const models = aiModels(o.value);
           if (models.length === 0) {
             return (
               <MenuRow

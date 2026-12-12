@@ -94,3 +94,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Ask Claude in the lpm terminal, get a video back
 - What did Claude cost me this month?
 - Claude logged in without my password
+- GPT-6.3 Astra xhigh vs Fable 5.2 xhigh: the giraffe test

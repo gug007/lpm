@@ -32,6 +32,7 @@ import {
 } from "../store/agentModelPicks";
 import { sendTerminalInput } from "../terminal-io";
 import type { AgentSessionRef } from "../agentSession";
+import { loadAgentModels, machineOf } from "../agentModelCatalogLoad";
 import { useClaudeSessionLevel } from "./useClaudeSessionLevel";
 
 // Codex answers a keystroke with a redraw, so every wait below is "poll the pane
@@ -90,6 +91,10 @@ export function heldBySwitch(terminalId: string): boolean {
   return true;
 }
 
+// Opening the menu asks the CLI's computer for its list again past this age,
+// so a model it gained since shows the next time the menu opens.
+const MENU_LIST_FRESH_MS = 30_000;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -104,6 +109,9 @@ export interface AgentModelSwitch {
    *  the reading back. Cheap and synchronous — called when the menu opens, whose
    *  own `pick` prop is a render too old to carry it. */
   refresh: () => ModelPick;
+  /** The computer the agent runs on ("" for this one), whose CLI's models the
+   *  menu offers. */
+  machine: string;
 }
 
 interface Options {
@@ -163,6 +171,14 @@ export function useAgentModelSwitch({
     return agentModelPick(terminalId);
   }, [cli, screen, terminalId]);
 
+  useEffect(() => {
+    if (cli) loadAgentModels(projectName);
+  }, [cli, projectName]);
+  const openRefresh = useCallback(() => {
+    loadAgentModels(projectName, MENU_LIST_FRESH_MS);
+    return refresh();
+  }, [projectName, refresh]);
+
   // The pane names Claude's level only in passing; the session's own transcript
   // records it on every turn, and keeps saying so for as long as the tab is open.
   useClaudeSessionLevel({
@@ -217,7 +233,7 @@ export function useAgentModelSwitch({
     [cli, screen, terminalId],
   );
 
-  return { applying, apply, refresh };
+  return { applying, apply, refresh: openRefresh, machine: machineOf(projectName) };
 }
 
 interface Run {

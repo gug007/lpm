@@ -46,6 +46,9 @@ final class ConversationReplyMetaTests: XCTestCase {
             .parts(provider: "claude"), ["Opus 5.5", "Extra High"])
         XCTAssertEqual(claudeModelName("claude-haiku-4-5-20251001"), "Haiku 4.5")
         XCTAssertEqual(claudeModelValue("claude-fable-5-2"), "fable")
+        XCTAssertEqual(claudeModelValue("claude-mythos-5-2"), "mythos")
+        XCTAssertEqual(claudeModelName("claude-mythos-5-2[1m]"), "Mythos 5.2")
+        XCTAssertEqual(claudeModelName("anthropic.claude-v2"), "")
     }
 
     func testCountsTokensShort() {

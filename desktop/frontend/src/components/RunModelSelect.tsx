@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Cpu } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
-import { AI_CLI_OPTIONS, aiEffectiveEffort, aiEfforts } from "../types";
+import { aiEffectiveEffort, aiEfforts, aiModels } from "../types";
 import { pickSummary, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
 
 interface RunModelSelectProps {
@@ -27,7 +27,7 @@ export function RunModelSelect({ cli, value, onChange }: RunModelSelectProps) {
     width: PANEL_WIDTH,
   });
 
-  const models = AI_CLI_OPTIONS.find((o) => o.value === cli)?.models ?? [];
+  const models = aiModels(cli);
   const levels = aiEfforts(cli, value.model);
   const pinned = Boolean(value.model || value.effort);
 

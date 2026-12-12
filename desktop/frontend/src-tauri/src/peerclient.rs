@@ -2786,7 +2786,7 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                     conn.extend_offset(id, off, d.as_bytes().len());
                     d.to_string()
                 };
-                // Before the bytes, so a shared tab's screen is sized for them.
+                // Size background tabs and shared screens before replaying the bytes.
                 note_size(conn, app, id, &v);
                 let _ = app.emit(&format!("pty-output-peer-{slug}-{id}"), chunk);
             }
@@ -2908,16 +2908,18 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
     }
 }
 
-/// A shared tab's host says what size its terminal is. Paired machines size
-/// their own terminals, and their hosts never send it.
+/// A pane driving the PTY size ignores this event. A guest also needs the
+/// dimensions when it opens a shared tab after the replay arrived.
 fn note_size(conn: &PeerConn, app: &AppHandle, id: &str, v: &Value) {
     let Some((cols, rows)) = share::reported_size(v) else {
         return;
     };
-    conn.sizes
-        .lock()
-        .unwrap()
-        .insert(id.to_string(), (cols, rows));
+    if conn.guest.load(Ordering::Relaxed) {
+        conn.sizes
+            .lock()
+            .unwrap()
+            .insert(id.to_string(), (cols, rows));
+    }
     let _ = app.emit(
         &format!("pty-size-peer-{}-{id}", conn.slug),
         json!({ "cols": cols, "rows": rows }),

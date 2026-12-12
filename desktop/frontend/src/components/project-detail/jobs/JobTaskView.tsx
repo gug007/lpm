@@ -35,7 +35,7 @@ import { RowSelect } from "./RowSelect";
 import { InputComposer } from "../../InputComposer";
 import { useAppStore } from "../../../store/app";
 import { displayNameForProjectName } from "../../ProjectNameDisplay";
-import { effortsFor, MODEL_OPTIONS } from "../../../agentModelOptions";
+import { effortsFor, modelOptions } from "../../../agentModelOptions";
 import {
   composerValueToText,
   EMPTY_COMPOSER,
@@ -390,7 +390,7 @@ export function JobTaskView({
                     const nextEfforts = effortsFor(nextAgent, nextModel);
                     if (!nextEfforts.some((e) => e.value === effort)) setEffort("");
                   }}
-                  options={MODEL_OPTIONS}
+                  options={modelOptions()}
                 />
                 {efforts.length > 0 && (
                   <RowSelect value={effort} onChange={setEffort} options={efforts} />

@@ -1,5 +1,5 @@
 import { ROWS, TAB_TITLES } from "../../settings-registry";
-import { AI_CLI_OPTIONS, aiEffectiveEffort, aiEfforts, aiSupportsFast } from "../../types";
+import { AI_CLI_OPTIONS, aiEffectiveEffort, aiEfforts, aiModelLabel, aiSupportsFast } from "../../types";
 import { SettingsRow } from "../SettingsRow";
 import { useAppStore } from "../../store/app";
 import { BTN_SECONDARY } from "../ui/buttons";
@@ -14,12 +14,11 @@ export function AIModelSummaryRow() {
   const { cli, model } = useAIModelPick();
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const option = AI_CLI_OPTIONS.find((o) => o.value === cli);
-  const models = option?.models ?? [];
   const efforts = aiEfforts(cli, model);
   const effort = efforts.find((e) => e.value === aiEffectiveEffort(cli, model, settings.aiEffort ?? ""));
 
   const parts = [option?.label ?? cli];
-  if (models.length > 0) parts.push((model && models.find((m) => m.value === model)?.label) || "Default model");
+  if (option?.models) parts.push(model ? aiModelLabel(cli, model) : "Default model");
   if (efforts.length > 0) parts.push(effort?.value ? `${effort.label} effort` : "Default effort");
   if (aiSupportsFast(cli, model) && settings.aiFast) parts.push("Fast mode");
 

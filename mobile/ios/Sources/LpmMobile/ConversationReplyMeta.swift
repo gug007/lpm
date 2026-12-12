@@ -89,9 +89,9 @@ struct ConversationReplyMeta: Equatable {
 }
 
 private let claudeModelPattern = try? NSRegularExpression(
-    pattern: #"claude-(fable|opus|sonnet|haiku)((?:-\d{1,2}(?!\d))*)"#, options: .caseInsensitive)
+    pattern: #"claude-([a-z]+)\b((?:-\d{1,2}(?!\d))*)"#, options: .caseInsensitive)
 private let claudeFamilyPattern = try? NSRegularExpression(
-    pattern: #"claude-(fable|opus|sonnet|haiku)\b"#, options: .caseInsensitive)
+    pattern: #"claude-([a-z]+)\b"#, options: .caseInsensitive)
 
 /// A model id as Claude names it on screen: "claude-fable-5-2" is "Fable 5.2",
 /// "claude-haiku-4-5-20251001" "Haiku 4.5". Version parts are one or two digits, so a

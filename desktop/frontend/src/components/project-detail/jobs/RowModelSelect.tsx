@@ -1,5 +1,5 @@
-import { AI_CLI_OPTIONS } from "../../../types";
-import { effortsFor, MODEL_OPTIONS } from "../../../agentModelOptions";
+import { AI_CLI_OPTIONS, aiModelLabel, aiModels } from "../../../types";
+import { effortsFor } from "../../../agentModelOptions";
 import { RowMenu } from "./RowMenu";
 import { RowMenuItem } from "./RowMenuItem";
 
@@ -26,8 +26,12 @@ export function RowModelSelect({
   onChange,
 }: ModelPick & { onChange: (pick: ModelPick) => void }) {
   const efforts = effortsFor(agent, model);
-  const modelLabel =
-    MODEL_OPTIONS.find((o) => o.value === `${agent}|${model}`)?.label ?? (model || agent);
+  const picked = AI_CLI_OPTIONS.find((o) => o.value === agent);
+  const modelLabel = picked
+    ? model
+      ? `${picked.label} · ${aiModelLabel(picked.value, model)}`
+      : picked.label
+    : model || agent || "Default";
   const effortLabel = effort ? efforts.find((e) => e.value === effort)?.label : undefined;
 
   const pickModel = (nextAgent: string, nextModel: string, close: () => void) => {
@@ -72,7 +76,7 @@ export function RowModelSelect({
             {AI_CLI_OPTIONS.map((cli) => (
               <div key={cli.value}>
                 <div className={HEADER_CLASS}>{cli.label}</div>
-                {(cli.models ?? [{ value: "", label: "Default" }]).map((m) => (
+                {(cli.models ? aiModels(cli.value) : [{ value: "", label: "Default" }]).map((m) => (
                   <RowMenuItem
                     key={m.value || "default"}
                     label={m.label}

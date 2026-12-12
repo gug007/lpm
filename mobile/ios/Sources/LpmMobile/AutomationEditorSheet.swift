@@ -230,7 +230,10 @@ struct AutomationEditorSheet: View {
             }
         }
         .interactiveDismissDisabled(model.jobMutationInFlight)
-        .onAppear(perform: seedIfReady)
+        .onAppear {
+            seedIfReady()
+            if model.canLaunchAgents && model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
+        }
         .onChange(of: model.jobConfigBody == nil) { _, _ in seedIfReady() }
         .onChange(of: model.jobMutationDoneToken) { _, token in
             if let pending = pendingToken, token > pending {
@@ -395,11 +398,26 @@ struct AutomationEditorSheet: View {
         var id: String { value }
     }
 
+    /// The levels the pinned model takes as the Mac's agent lists them, when
+    /// the Mac has sent its agents' models and names this one: a model newer
+    /// than this app gets its own levels.
+    private var macEffortOptions: [EffortOption]? {
+        let pinned = draft.model.trimmed.lowercased()
+        guard !pinned.isEmpty,
+              let listed = model.agentLaunch.options?
+                  .first(where: { $0.id == draft.agent })?
+                  .models.first(where: { $0.value.lowercased() == pinned }),
+              !listed.efforts.isEmpty
+        else { return nil }
+        return listed.efforts.map { EffortOption(value: $0.value, label: $0.label) }
+    }
+
     /// The levels the picked agent and model actually accept — an unsupported
     /// one fails the run rather than falling back. Every Claude model goes to
     /// Max; Codex needs a supported pinned model for its top two. An unpinned
     /// agent gets only the levels both CLIs share.
     private var effortOptions: [EffortOption] {
+        if let mac = macEffortOptions { return mac }
         var opts = [EffortOption(value: "", label: "Default"),
                     EffortOption(value: "low", label: "Low"),
                     EffortOption(value: "medium", label: "Medium"),

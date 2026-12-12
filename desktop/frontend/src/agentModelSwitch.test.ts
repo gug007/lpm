@@ -242,6 +242,7 @@ describe("row lookup", () => {
     expect(effortValueOf("Extra high")).toBe("xhigh");
     expect(effortValueOf("medium")).toBe("medium");
     expect(effortValueOf("More reasoning…")).toBeNull();
+    expect(effortValueOf("Persistent")).toBe("persistent");
     expect(findEffortRow(efforts, "xhigh")?.index).toBe(4);
     expect(findEffortRow(efforts, "ultra")).toBeNull();
     expect(findMoreEffortsRow(efforts)?.index).toBe(5);
@@ -286,6 +287,10 @@ describe("codexCurrentPick", () => {
   });
 
   it("does not take a git branch or run state for a model", () => {
+    expect(codexCurrentPick("  gpt-6.3-astra persistent · ~/Projects/x")).toEqual({
+      model: "gpt-6.3-astra",
+      effort: "persistent",
+    });
     expect(codexCurrentPick("  ~/Projects/x · main · Working")).toBeNull();
     expect(codexCurrentPick("  Ready · main")).toBeNull();
   });

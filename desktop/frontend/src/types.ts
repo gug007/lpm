@@ -2,6 +2,7 @@ import type { ComposerValue } from "./components/composerEditor";
 import type { ComposerAction } from "./store/composerActions";
 import type { TerminalMemoryRef } from "./terminalMemory";
 import type { ModelPick } from "./agentModelSwitch";
+import { catalogModel, catalogModels, effortOption, LOCAL_MACHINE } from "./agentModelCatalog";
 
 export interface ServiceInfo {
   name: string;
@@ -772,12 +773,43 @@ export const AI_CLI_OPTIONS: AICLIOption[] = [
   { value: "opencode", label: "OpenCode" },
 ];
 
+function liveCLI(cli: AICLI): cli is "claude" | "codex" {
+  return cli === "claude" || cli === "codex";
+}
+
+// The models to offer for `cli` on `machine`: what the CLI there lists, once
+// lpm has read it, else the list above. "Default" leads either way.
+export function aiModels(cli: AICLI, machine = LOCAL_MACHINE): AIModelOption[] {
+  const shipped = AI_CLI_OPTIONS.find((o) => o.value === cli)?.models ?? [];
+  const live = liveCLI(cli) ? catalogModels(cli, machine) : null;
+  if (!live) return shipped;
+  return [
+    { value: "", label: "Default" },
+    ...live.filter((m) => !m.hidden).map(({ value, label }) => ({ value, label })),
+  ];
+}
+
+// A model a pick may keep: one any computer's CLI knows, hidden ones included,
+// or one this build shipped with — a saved pick isn't dropped for being
+// missing from a list that was read before the CLI caught up.
+export function aiKnowsModel(cli: AICLI, model: string): boolean {
+  if (!model) return true;
+  if (liveCLI(cli) && catalogModel(cli, model)) return true;
+  return AI_CLI_OPTIONS.find((o) => o.value === cli)?.models?.some((m) => m.value === model) ?? false;
+}
+
+export function aiModelLabel(cli: AICLI, model: string): string {
+  const live = liveCLI(cli) ? catalogModel(cli, model) : null;
+  return (
+    live?.label ??
+    AI_CLI_OPTIONS.find((o) => o.value === cli)?.models?.find((m) => m.value === model)?.label ??
+    model
+  );
+}
+
 export function aiPickLabel(cli: AICLI, model: string): string {
-  const opt = AI_CLI_OPTIONS.find((o) => o.value === cli);
-  const base = opt?.label ?? cli;
-  if (!model) return base;
-  const m = opt?.models?.find((x) => x.value === model)?.label ?? model;
-  return `${base} ${m}`;
+  const base = AI_CLI_OPTIONS.find((o) => o.value === cli)?.label ?? cli;
+  return model ? `${base} ${aiModelLabel(cli, model)}` : base;
 }
 
 export function aiDefaultModel(cli: AICLI): string {
@@ -820,10 +852,12 @@ const CODEX_TOP_EFFORTS: { option: AIEffortOption; models: ReadonlySet<string> }
 ];
 
 // Effort options for a CLI/model pair. Only Codex varies by model — Claude
-// takes every level on every model.
+// takes every level on every model — and Codex lists each model's own levels.
 export function aiEfforts(cli: AICLI, model: string): AIEffortOption[] {
   const base = AI_CLI_OPTIONS.find((o) => o.value === cli)?.efforts ?? [];
   if (cli !== "codex") return base;
+  const live = catalogModel("codex", model)?.efforts;
+  if (live) return [base[0], ...live.map(effortOption)];
   return [
     ...base,
     ...CODEX_TOP_EFFORTS.filter((t) => t.models.has(model)).map((t) => t.option),
@@ -855,7 +889,9 @@ const CODEX_FAST_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 export function aiSupportsFast(cli: AICLI, model: string): boolean {
-  return cli === "codex" && CODEX_FAST_MODELS.has(model);
+  if (cli !== "codex") return false;
+  const live = catalogModel("codex", model);
+  return live ? !!live.fast : CODEX_FAST_MODELS.has(model);
 }
 
 // effectiveFast collapses the saved toggle to false whenever the current
@@ -878,9 +914,7 @@ export function resolveAIPick(
     const opt = AI_CLI_OPTIONS.find((o) => o.value === savedCli);
     if (opt) {
       const m = savedModel ?? "";
-      const valid = opt.models
-        ? opt.models.some((x) => x.value === m)
-        : m === "";
+      const valid = opt.models ? aiKnowsModel(opt.value, m) : m === "";
       return { cli: opt.value, model: valid ? m : aiDefaultModel(opt.value) };
     }
   }

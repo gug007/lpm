@@ -10,6 +10,8 @@ import {
 } from "../../bridge/commands";
 import { starOnGithub } from "../githubStarred";
 import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs";
+import { subscribeAgentModelCatalog } from "../agentModelCatalog";
+import { loadAgentModels } from "../agentModelCatalogLoad";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useAutomationOpen } from "../store/automationOpen";
 import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
@@ -210,8 +212,12 @@ export function useAppEvents(): void {
       void drainRemoteActions();
     });
     void drainRemoteActions();
-    // What a phone's New Tab sheet may start: this build's own agents and models.
-    void RemoteSetAgentOptions(agentOptionsForRemote()).catch(() => {});
+    // What a phone's New Tab sheet may start: this computer's agents and the
+    // models their CLIs list, sent again whenever a list changes.
+    const reportAgentOptions = () => void RemoteSetAgentOptions(agentOptionsForRemote()).catch(() => {});
+    reportAgentOptions();
+    const cancelAgentModels = subscribeAgentModelCatalog(reportAgentOptions);
+    loadAgentModels();
     // The mobile app duplicated a project (Rust already created the copy) and wants
     // to run a task in it. Running a task is frontend-owned — the copy's mounted
     // ProjectDetail types the command + seeds the AI prompt — so queue it into
@@ -369,6 +375,7 @@ export function useAppEvents(): void {
     return () => {
       if (typeof cancelDock === "function") cancelDock();
       if (typeof cancelRemoteAction === "function") cancelRemoteAction();
+      cancelAgentModels();
       if (typeof cancelRemoteRunTask === "function") cancelRemoteRunTask();
       if (typeof cancelRemoteTermOp === "function") cancelRemoteTermOp();
       if (typeof cancelReveal === "function") cancelReveal();

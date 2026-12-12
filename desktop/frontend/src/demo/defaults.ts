@@ -115,7 +115,7 @@ const ZERO: string[] = [
 ];
 
 const EMPTY_MAP: string[] = [
-  "ignored_sync_list", "ignored_sync_read", "ignored_sync_undo", "move_claude_tab_to_account",
+  "agent_models", "ignored_sync_list", "ignored_sync_read", "ignored_sync_undo", "move_claude_tab_to_account",
   "release_notes", "services_build", "update_impact",
 ];
 

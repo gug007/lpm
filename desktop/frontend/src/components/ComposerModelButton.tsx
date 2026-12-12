@@ -8,13 +8,14 @@ import {
   modelLabel,
   switchEffortUnion,
   switchEfforts,
-  switchModels,
+  switchModelsWith,
   type ModelPick,
   type SwitchableCLI,
 } from "../agentModelSwitch";
 import { menuCommit } from "../agentModelMenu";
 import { recentModels, rememberModel, splitModels } from "../modelSwitchRecents";
 import { useAgentModelMenuKeys } from "../hooks/useAgentModelMenuKeys";
+import { useAgentModelCatalog } from "../hooks/useAgentModelCatalog";
 import type { ComposerToolPresentation } from "../composerTools";
 import type { AIModelOption } from "../types";
 import { ComposerModelPanel } from "./ComposerModelPanel";
@@ -41,6 +42,9 @@ export interface ComposerModelButtonProps {
   // carry a reading taken in this same click.
   onOpen: () => ModelPick;
   onPick: (want: Partial<ModelPick>) => void;
+  // The computer the agent runs on ("" for this one): the menu offers the
+  // models its CLI lists.
+  machine?: string;
 }
 
 interface ModelOrder {
@@ -58,6 +62,7 @@ export function ComposerModelButton({
   applying,
   onOpen,
   onPick,
+  machine = "",
   variant = "button",
   onOpenChange,
 }: ComposerModelButtonProps & ComposerToolPresentation) {
@@ -91,16 +96,19 @@ export function ComposerModelButton({
     onOpenChange?.(open);
   }, [open, onOpenChange]);
 
-  const models = useMemo(() => switchModels(cli), [cli]);
-  const modelValues = useMemo(
-    () => [...order.top, ...order.rest].map((m) => m.value),
-    [order],
+  const catalog = useAgentModelCatalog();
+  const listed = useMemo(() => [...order.top, ...order.rest], [order]);
+  const modelValues = useMemo(() => listed.map((m) => m.value), [listed]);
+  // Every level any listed model offers. The row renders the union and greys
+  // out what the cursor's model can't take, so it keeps one shape as the cursor
+  // moves and shows *why* a level is missing: Haiku's Ultracode is visibly
+  // unavailable rather than quietly absent.
+  const levelRows = useMemo(
+    () => switchEffortUnion(cli, listed),
+    // The catalog can change a listed model's levels without changing the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cli, listed, catalog],
   );
-  // Every level any model of this CLI offers. The row renders the union and
-  // greys out what the cursor's model can't take, so it keeps one shape as the
-  // cursor moves and shows *why* a level is missing: Haiku's Ultracode is
-  // visibly unavailable rather than quietly absent.
-  const levelRows = useMemo(() => switchEffortUnion(cli), [cli]);
   const allowed = useMemo(
     () => new Set(switchEfforts(cli, cursorModel).map((e) => e.value)),
     [cli, cursorModel],
@@ -178,6 +186,7 @@ export function ComposerModelButton({
     // Seed from the reading onOpen just took, not from `pick` — that prop is
     // this render's, one behind the store write onOpen makes.
     const now = onOpen();
+    const models = switchModelsWith(cli, machine, now.model, now.model === pick.model ? name : "");
     keyboardUsed.current = false;
     setOrder(splitModels(models, now.model, recentModels(cli)));
     setShowMore(false);

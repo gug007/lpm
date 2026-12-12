@@ -1,4 +1,5 @@
 import type { ModelPick } from "./agentModelSwitch";
+import { agentModelCatalogVersion, catalogFamilies } from "./agentModelCatalog";
 
 // What a Claude Code pane says about the session running in it. Claude states
 // its model and level in several places, none of which is a readout in the way
@@ -15,8 +16,11 @@ export function claudeRefusals(screen: string): number {
 }
 
 // Claude names its model by family and version — "Fable 5.1", "Opus 5" — and
-// lpm pins models by family alias, so the family word is the whole mapping.
-const CLAUDE_FAMILY = "Fable|Opus|Sonnet|Haiku";
+// lpm pins models by family alias, so the family word is the whole mapping. The
+// families are the ones lpm shipped knowing plus any Claude Code has listed
+// since: matching any capitalized word would read a status line's "Node 22"
+// segment as a model.
+const KNOWN_FAMILIES = ["fable", "opus", "sonnet", "haiku"];
 // A variant note can follow the version: "Opus 5 (1M context)". It names neither
 // the family nor the level, so every reading has to step over it rather than
 // stop at it — a model read as far as "Opus 5" and no further matches nothing.
@@ -28,28 +32,47 @@ const VARIANT = String.raw`(?:\s*\([^)]*\))?`;
 // max**") read as having set one.
 const LINE_LEAD = String.raw`^\s*(?:[⎿└]\s*)?`;
 
-// The welcome banner: "Opus 5 (1M context) with xhigh effort · Claude Max",
-// drawn beside the logo's block glyphs on the same line — hence "anything but
-// letters" before the name here, not the elbow. The one place Claude prints the
-// level unprompted, and only at startup.
-const CLAUDE_BANNER = new RegExp(
-  String.raw`^[^A-Za-z]*(${CLAUDE_FAMILY})\s+[\d.]+${VARIANT}\s+with\s+([a-z]+)\s+effort\b`,
-  "gim",
-);
-// A status line that prints the model's display name as one " · " segment —
-// wherever the user ordered it, first included — redrawn live at the bottom of
-// the pane.
-const CLAUDE_STATUS = new RegExp(
-  String.raw`(?:^[^A-Za-z]*|·\s*)(${CLAUDE_FAMILY})\s+[\d.]+${VARIANT}\s*(?=·|$)`,
-  "gim",
-);
-// What "/model" and "/effort" print when they land. Claude has several phrasings
-// of each, depending on whether the pick was saved as a default and whether it
-// holds for this session only.
-const CLAUDE_MODEL_SET = new RegExp(
-  String.raw`${LINE_LEAD}(?:Model set to|Set model to)\s+\`?(${CLAUDE_FAMILY})\b`,
-  "gim",
-);
+interface FamilyPatterns {
+  banner: RegExp;
+  status: RegExp;
+  modelSet: RegExp;
+}
+
+let patternsAt = -1;
+let patterns: FamilyPatterns | null = null;
+
+function familyPatterns(): FamilyPatterns {
+  if (patterns && patternsAt === agentModelCatalogVersion()) return patterns;
+  patternsAt = agentModelCatalogVersion();
+  const words = [...new Set([...KNOWN_FAMILIES, ...catalogFamilies()])].map(titled).join("|");
+  patterns = {
+    // The welcome banner: "Opus 5 (1M context) with xhigh effort · Claude Max",
+    // drawn beside the logo's block glyphs on the same line — hence "anything
+    // but letters" before the name here, not the elbow. The one place Claude
+    // prints the level unprompted, and only at startup.
+    banner: new RegExp(
+      String.raw`^[^A-Za-z]*(${words})\s+[\d.]+${VARIANT}\s+with\s+([a-z]+)\s+effort\b`,
+      "gim",
+    ),
+    // A status line that prints the model's display name as one " · " segment
+    // — wherever the user ordered it, first included — redrawn live at the
+    // bottom of the pane.
+    status: new RegExp(
+      String.raw`(?:^[^A-Za-z]*|·\s*)(${words})\s+[\d.]+${VARIANT}\s*(?=·|$)`,
+      "gim",
+    ),
+    // What "/model" prints when it lands. Claude has several phrasings,
+    // depending on whether the pick was saved as a default and whether it holds
+    // for this session only.
+    modelSet: new RegExp(
+      String.raw`${LINE_LEAD}(?:Model set to|Set model to)\s+\`?(${words})\b`,
+      "gim",
+    ),
+  };
+  return patterns;
+}
+
+// What "/effort" prints when it lands, in each of Claude's phrasings.
 const CLAUDE_EFFORT_SET = new RegExp(
   String.raw`${LINE_LEAD}(?:Effort set to|Set effort level to|Effort level set to)\s+([a-z]+)`,
   "gim",
@@ -73,7 +96,7 @@ export function claudeUltracodeMark(screen: string): boolean {
 /** The lpm model value a transcript's model id names — "claude-opus-5[1m]" is
  *  the Opus row, variant and version alike being the same pick here. */
 export function claudeModelValue(model: string): string {
-  const family = /claude-(fable|opus|sonnet|haiku)\b/i.exec(model);
+  const family = /claude-([a-z]+)\b/i.exec(model);
   return family ? family[1].toLowerCase() : "";
 }
 
@@ -85,7 +108,7 @@ function titled(family: string): string {
  *  "claude-haiku-4-5-20251001" "Haiku 4.5". Version parts are one or two digits,
  *  so a date suffix is never read as one. "" for an id naming no family. */
 export function claudeModelName(model: string): string {
-  const m = /claude-(fable|opus|sonnet|haiku)((?:-\d{1,2}(?!\d))*)/i.exec(model);
+  const m = /claude-([a-z]+)\b((?:-\d{1,2}(?!\d))*)/i.exec(model);
   if (!m) return "";
   const version = m[2].split("-").filter(Boolean).join(".");
   return version ? `${titled(m[1])} ${version}` : titled(m[1]);
@@ -108,7 +131,8 @@ function lowest(screen: string, res: RegExp[]): RegExpMatchArray | undefined {
  *  the banner and a status line do ("Fable 5.2"), a "/model" confirmation names
  *  the family alone and leaves `name` empty. */
 export function claudeShownModel(screen: string): { model: string; name: string } | null {
-  const m = lowest(screen, [CLAUDE_STATUS, CLAUDE_MODEL_SET, CLAUDE_BANNER]);
+  const { status, modelSet, banner } = familyPatterns();
+  const m = lowest(screen, [status, modelSet, banner]);
   if (!m) return null;
   const version = new RegExp(String.raw`\b(${m[1]})\s+(\d+(?:\.\d+)*)`).exec(m[0]);
   return {
@@ -132,7 +156,7 @@ export function claudeCurrentPick(
   shown = claudeShownModel(screen),
 ): ModelPick | null {
   const model = shown?.model ?? "";
-  const raw = lowest(screen, [CLAUDE_EFFORT_SET, CLAUDE_EFFORT_CHIP, CLAUDE_BANNER]);
+  const raw = lowest(screen, [CLAUDE_EFFORT_SET, CLAUDE_EFFORT_CHIP, familyPatterns().banner]);
   // The banner's level is its second group; the confirmation's and the chip's
   // is their first.
   const said = (raw ? (raw[2] ?? raw[1]) : "").toLowerCase();

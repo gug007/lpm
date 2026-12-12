@@ -86,6 +86,17 @@ fn run_probe(account: &str) -> Result<String, String> {
     .map(|s| s.to_string())
     .collect();
     let mut cmd = crate::shellpath::cli_command("claude", &args);
+    clear_session_env(&mut cmd);
+    crate::config::claude_env_for_account(Some(account)).apply(&mut cmd);
+    cmd.current_dir(std::env::temp_dir());
+    let out =
+        crate::statusfwd::run_with_timeout(cmd, TIMEOUT).ok_or("Claude didn't answer in time.")?;
+    Ok(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// Keeps a background `claude -p` from passing for a session lpm or another
+/// Claude Code started.
+pub(crate) fn clear_session_env(cmd: &mut std::process::Command) {
     for (key, _) in std::env::vars_os() {
         let name = key.to_string_lossy();
         if name.starts_with("LPM_")
@@ -95,11 +106,6 @@ fn run_probe(account: &str) -> Result<String, String> {
             cmd.env_remove(&key);
         }
     }
-    crate::config::claude_env_for_account(Some(account)).apply(&mut cmd);
-    cmd.current_dir(std::env::temp_dir());
-    let out =
-        crate::statusfwd::run_with_timeout(cmd, TIMEOUT).ok_or("Claude didn't answer in time.")?;
-    Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
 /// The last `rate_limit_event`'s windows in a stream-json run, as

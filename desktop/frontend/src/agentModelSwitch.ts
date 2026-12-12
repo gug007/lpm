@@ -1,6 +1,7 @@
 import {
-  AI_CLI_OPTIONS,
   aiEfforts,
+  aiModelLabel,
+  aiModels,
   type AICLI,
   type AIEffortOption,
   type AIModelOption,
@@ -26,11 +27,26 @@ export interface ModelPick {
 
 export const EMPTY_PICK: ModelPick = { model: "", effort: "" };
 
-// The models a live session can be moved to. The launch-time "Default" entry
-// (empty value = "don't pass --model") is dropped: there is no command that
-// un-pins a model mid-session, only ones that pin a different one.
-export function switchModels(cli: SwitchableCLI): AIModelOption[] {
-  return (AI_CLI_OPTIONS.find((o) => o.value === cli)?.models ?? []).filter((m) => m.value);
+// The models a live session on `machine` ("" for this computer) can be moved
+// to. The launch-time "Default" entry (empty value = "don't pass --model") is
+// dropped: there is no command that un-pins a model mid-session, only ones that
+// pin a different one.
+export function switchModels(cli: SwitchableCLI, machine = ""): AIModelOption[] {
+  return aiModels(cli, machine).filter((m) => m.value);
+}
+
+/** The menu's models, with the one the session runs added when its CLI's list
+ *  doesn't name it — a model newer than the list, or one picked in the
+ *  terminal by its full id — so it still shows, checked, as the running row. */
+export function switchModelsWith(
+  cli: SwitchableCLI,
+  machine: string,
+  running: string,
+  name = "",
+): AIModelOption[] {
+  const models = switchModels(cli, machine);
+  if (!running || models.some((m) => m.value === running)) return models;
+  return [{ value: running, label: name || modelLabel(cli, running) }, ...models];
 }
 
 // "/effort ultracode" is xhigh plus standing dynamic-workflow orchestration. It
@@ -58,9 +74,9 @@ export function switchEfforts(cli: SwitchableCLI, model: string): AIEffortOption
  *  lists these and greys out the ones the highlighted model can't take keeps one
  *  height as the highlight moves — and shows *why* a level is missing instead of
  *  quietly dropping the row. */
-export function switchEffortUnion(cli: SwitchableCLI): AIEffortOption[] {
+export function switchEffortUnion(cli: SwitchableCLI, models = switchModels(cli)): AIEffortOption[] {
   const seen = new Map<string, AIEffortOption>();
-  for (const model of switchModels(cli)) {
+  for (const model of models) {
     for (const effort of switchEfforts(cli, model.value)) {
       if (!seen.has(effort.value)) seen.set(effort.value, effort);
     }
@@ -81,7 +97,7 @@ export function switchEffectiveEffort(
 }
 
 export function modelLabel(cli: SwitchableCLI, model: string): string {
-  return switchModels(cli).find((m) => m.value === model)?.label ?? model;
+  return aiModelLabel(cli, model);
 }
 
 export function effortLabel(cli: SwitchableCLI, model: string, effort: string): string {
@@ -214,8 +230,11 @@ const EFFORT_BY_LABEL: Record<string, string> = {
   ultra: "ultra",
 };
 
+// A one-word name lpm has no entry for is taken as its own value: Codex lists
+// new levels before lpm knows them, and names them by their value.
 export function effortValueOf(label: string): string | null {
-  return EFFORT_BY_LABEL[label.trim().toLowerCase()] ?? null;
+  const key = label.trim().toLowerCase();
+  return EFFORT_BY_LABEL[key] ?? (/^[a-z]+$/.test(key) ? key : null);
 }
 
 export function findModelRow(rows: PickerRow[], model: string): PickerRow | null {
@@ -252,7 +271,9 @@ export function moveKeys(rows: PickerRow[], target: PickerRow): string | null {
 
 // ---- Codex: reading back what the session actually runs ---------------------
 
-const CODEX_EFFORTS = "minimal|low|medium|high|xhigh|max|ultra";
+// Any one word, so a level newer than lpm still reads: the slug before it is
+// what pins the segment down as the model's.
+const CODEX_EFFORTS = "[a-z]+";
 // A model slug, as Codex prints it: "gpt-6-astra", "gpt-5.3-codex", "o3". Pinned
 // to the families Codex serves rather than any word, because the status line's
 // other segments are words too — a git branch called "main" must not be read as

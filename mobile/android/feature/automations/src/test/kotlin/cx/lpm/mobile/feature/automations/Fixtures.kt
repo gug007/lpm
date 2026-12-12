@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.automations
 
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
@@ -11,11 +12,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /** A session in Demo Mode with the sample Mac's first answers in. */
-fun TestScope.demoSession(): TestSession =
-    TestSession(this, setOf(SessionStore.Factory(::AutomationsStore))).apply {
-        enterDemo()
-        settle()
-    }
+fun TestScope.demoSession(): TestSession = TestSession(
+    this,
+    setOf(SessionStore.Factory(::AutomationsStore), SessionStore.Factory(::AgentLaunchStore))
+).apply {
+    enterDemo()
+    settle()
+}
 
 /** Let the demo Mac answer everything sent so far. */
 @OptIn(ExperimentalCoroutinesApi::class)

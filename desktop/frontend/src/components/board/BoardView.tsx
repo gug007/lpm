@@ -33,6 +33,7 @@ export function BoardView() {
   const closeChat = useBoard((s) => s.closeChat);
   const view = useBoardCardView();
   const [customizing, setCustomizing] = useState(false);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useBoardHoverLink(chat === null);
   useBoardRowStats(chat ? NO_CARDS : cards, view.row);
   useBoardCardPollers(chat ? NO_CARDS : cards, view.row);
@@ -74,7 +75,7 @@ export function BoardView() {
           }
         />
       </div>
-      <div className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {cards.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
         ) : (
@@ -86,7 +87,7 @@ export function BoardView() {
             )}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
               {cards.map((card) => (
-                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} />
+                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} scroller={scroller} />
               ))}
             </div>
           </>

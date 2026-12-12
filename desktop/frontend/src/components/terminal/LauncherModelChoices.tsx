@@ -1,5 +1,7 @@
 import { aiEfforts } from "../../types";
 import { levelBlurb, modelsOf, resolveNewTabPick, type NewTabPick } from "../../newTabPick";
+import { machineOf } from "../../agentModelCatalogLoad";
+import { useAgentModelCatalog } from "../../hooks/useAgentModelCatalog";
 import { ChoicePill } from "./ChoicePill";
 
 const CAPTION = "mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]";
@@ -9,11 +11,15 @@ const CAPTION = "mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-
 export function LauncherModelChoices({
   pick,
   onChange,
+  projectName = "",
 }: {
   pick: NewTabPick;
   onChange: (pick: NewTabPick) => void;
+  // The project the agent opens in: the models offered are its computer's.
+  projectName?: string;
 }) {
-  const models = modelsOf(pick.agent);
+  useAgentModelCatalog(projectName);
+  const models = modelsOf(pick.agent, machineOf(projectName));
   const levels = aiEfforts(pick.agent, pick.model);
   const blurb = levelBlurb(pick.agent, pick.effort);
 

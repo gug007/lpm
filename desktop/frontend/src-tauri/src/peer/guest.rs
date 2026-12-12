@@ -238,13 +238,7 @@ fn handle<L: GuestLink>(
             else {
                 return send(link, gone_frame(&id));
             };
-            let (cols, rows) =
-                pty::remote_dims(&app.state::<pty::PtyState>(), &id).unwrap_or((0, 0));
-            send(
-                link,
-                json!({ "t": "seed", "id": id, "d": data, "off": off, "reset": reset,
-                    "cols": cols, "rows": rows }),
-            )?;
+            send(link, seed_frame(app, &id, &data, off, reset))?;
             if reset {
                 nudge_repaint(hub, app, &id);
             }

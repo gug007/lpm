@@ -64,6 +64,10 @@ export function AgentLastAnswer(projectName, provider, sessionId) {
 export function WriteHandoffMemory(project, provider, sessionId, toAgent, title, session, reason) {
   return invoke("write_handoff_memory", { project, provider, sessionId, toAgent, title, session, reason });
 }
+// A project on a paired computer only routes the call there; this lpm takes no arguments.
+export function AgentModels(projectName) {
+  return invoke("agent_models", projectName ? { projectName } : {});
+}
 export function ClaudeSessionState(projectName, sessionId) {
   return invoke("claude_session_state", { projectName, sessionId });
 }

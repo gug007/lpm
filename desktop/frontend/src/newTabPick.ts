@@ -1,5 +1,5 @@
 import { effortBlurb } from "./agentModelMenu";
-import { AI_CLI_OPTIONS, aiEfforts, type AICLI } from "./types";
+import { AI_CLI_OPTIONS, aiEfforts, aiKnowsModel, aiModelLabel, aiModels, type AICLI } from "./types";
 
 // What the launchpad opens a bare agent CLI with: a model and level, "" being
 // the CLI's own default.
@@ -15,15 +15,16 @@ export type NewTabMemory = Record<AICLI, NewTabPick>;
 
 const KEY = "lpm:new-tab:picks:v1";
 
-export function modelsOf(agent: AICLI) {
-  return AI_CLI_OPTIONS.find((o) => o.value === agent)?.models ?? [];
+/** The models to offer for `agent` on `machine` ("" for this computer). */
+export function modelsOf(agent: AICLI, machine = "") {
+  return aiModels(agent, machine);
 }
 
 /** An agent's pick as it is offered now: a model or level no longer offered
  *  is that agent's default. */
 export function resolveNewTabPick(agent: AICLI, p: { model?: unknown; effort?: unknown }): NewTabPick {
   const model =
-    typeof p.model === "string" && modelsOf(agent).some((m) => m.value === p.model) ? p.model : "";
+    typeof p.model === "string" && aiKnowsModel(agent, p.model) ? p.model : "";
   const effort =
     typeof p.effort === "string" && aiEfforts(agent, model).some((e) => e.value === p.effort)
       ? p.effort
@@ -61,7 +62,7 @@ export function saveNewTabMemory(memory: NewTabMemory): void {
 
 export function modelName(agent: AICLI, model: string): string {
   if (!model) return "Default model";
-  return modelsOf(agent).find((m) => m.value === model)?.label ?? model;
+  return aiModelLabel(agent, model);
 }
 
 export function levelName(agent: AICLI, model: string, effort: string): string {

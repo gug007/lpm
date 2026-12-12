@@ -1,6 +1,6 @@
 import { isImagePath, quoteImagePathForPaste } from "./composerValue";
 import { splitByImageTokens } from "./components/composerEditor";
-import { loadNewTabMemory, modelsOf } from "./newTabPick";
+import { loadNewTabMemory, modelName } from "./newTabPick";
 import type { RemoteAgentLaunch } from "./remoteAgentTabs";
 import type { SendTargetRow } from "./sendTargets";
 import { useAppStore } from "./store/app";
@@ -12,11 +12,10 @@ import { AI_CLI_OPTIONS, type AICLI } from "./types";
 export function newTabAgent(sourceAgent: string): { launch: RemoteAgentLaunch; label: string; detail: string } {
   const cli = AI_CLI_OPTIONS.find((o) => o.value === sourceAgent) ?? AI_CLI_OPTIONS[0];
   const pick = loadNewTabMemory()[cli.value as AICLI];
-  const model = modelsOf(cli.value).find((m) => m.value === pick.model && m.value !== "");
   return {
     launch: { agent: cli.value, model: pick.model, effort: pick.effort },
     label: `New ${cli.label} tab`,
-    detail: model?.label ?? "",
+    detail: pick.model ? modelName(cli.value, pick.model) : "",
   };
 }
 

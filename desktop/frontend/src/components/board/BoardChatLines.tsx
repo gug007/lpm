@@ -3,19 +3,21 @@ import type { ConversationList } from "../../conversation/list";
 import type { ConversationItem } from "../../conversation/types";
 import { useBoard } from "../../store/board";
 import { BoardChatLine } from "./BoardChatLine";
-import { PREVIEW_FADE, PREVIEW_FRAME, previewHeight } from "./BoardCardPreview";
+import { BoardCardPreview, PREVIEW_FADE, PREVIEW_FRAME, previewHeight } from "./BoardCardPreview";
 
 const BOX = `${PREVIEW_FRAME} bg-[var(--bg-primary)] text-[11px]`;
 
 interface BoardChatLinesProps {
   list: ConversationList;
   live: boolean;
+  /** Its terminal, shown in place of a chat that can't be read. */
+  fallbackTerminalId?: string;
   /** An entry the card shows elsewhere. */
   without?: ConversationItem | null;
 }
 
 /** The end of a chat, newest at the bottom, as tall as the board's previews. */
-export function BoardChatLines({ list, live, without }: BoardChatLinesProps) {
+export function BoardChatLines({ list, live, without, fallbackTerminalId }: BoardChatLinesProps) {
   const rows = useBoard((s) => s.rows);
   // No entry takes less than a line, so no more than these can show.
   const shown = useMemo(
@@ -24,9 +26,13 @@ export function BoardChatLines({ list, live, without }: BoardChatLinesProps) {
   );
   const height = previewHeight(rows);
   if (shown.length === 0) {
+    const empty = list.error ? "Couldn't read its chat" : list.loaded ? "Nothing in its chat yet" : "Loading chat…";
+    if (fallbackTerminalId && list.error && !list.loaded) {
+      return <BoardCardPreview terminalId={fallbackTerminalId} empty={empty} />;
+    }
     return (
       <div style={{ height }} className={`${BOX} flex items-center justify-center text-[var(--text-muted)]`}>
-        {list.loaded && (list.error ? "Couldn't read its chat" : "Nothing in its chat yet")}
+        {empty}
       </div>
     );
   }

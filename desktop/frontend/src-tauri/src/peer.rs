@@ -734,6 +734,12 @@ fn gone_frame(id: &str) -> Value {
     json!({ "t": "exit", "id": id, "code": -1, "gone": true })
 }
 
+fn seed_frame(app: &AppHandle, id: &str, data: &str, off: u64, reset: bool) -> Value {
+    let (cols, rows) = pty::remote_dims(&app.state::<pty::PtyState>(), id).unwrap_or((0, 0));
+    json!({ "t": "seed", "id": id, "d": data, "off": off, "reset": reset,
+        "cols": cols, "rows": rows })
+}
+
 fn terminal_alive(app: &AppHandle, id: &str) -> bool {
     pty::session_exists(&app.state::<pty::PtyState>(), id)
 }
@@ -1745,18 +1751,14 @@ fn handle_msg(
                 // charset and all — intact; a replay onto a reset emulator can
                 // only approximate the screen a running full-screen program
                 // believes it is drawing on, and the program's next incremental
-                // update then lands on stale cells. No cols/rows here, unlike
-                // the phone: the viewing Mac is the geometry authority and would
-                // only be fighting its own fit.
+                // update then lands on stale cells. Background tabs need the
+                // host's dimensions until they have a layout of their own.
                 let from = v.get("from").and_then(Value::as_u64);
                 let attached = hub.ring_attach(subs, &id, from, 0, || terminal_alive(app, &id));
                 let Some((data, off, reset)) = attached else {
                     return send(ws, gone_frame(&id));
                 };
-                send(
-                    ws,
-                    json!({ "t": "seed", "id": id, "d": data, "off": off, "reset": reset }),
-                )?;
+                send(ws, seed_frame(app, &id, &data, off, reset))?;
                 if reset {
                     nudge_repaint(hub, app, &id);
                 }

@@ -140,6 +140,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
               name={cli === "claude" ? modelName : ""}
               applying={modelSwitch.applying}
               onOpen={modelSwitch.refresh}
+              machine={modelSwitch.machine}
               onPick={modelSwitch.apply}
             />
           )

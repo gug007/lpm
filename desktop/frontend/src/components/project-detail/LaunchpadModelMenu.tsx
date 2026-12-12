@@ -11,9 +11,11 @@ const PANEL_WIDTH = 300;
 export function LaunchpadModelMenu({
   pick,
   onChange,
+  projectName,
 }: {
   pick: NewTabPick;
   onChange: (pick: NewTabPick) => void;
+  projectName: string;
 }) {
   const summary = newTabModelLabel(pick);
   if (!summary) return null;
@@ -36,7 +38,7 @@ export function LaunchpadModelMenu({
         </>
       }
     >
-      <LauncherModelChoices pick={pick} onChange={onChange} />
+      <LauncherModelChoices pick={pick} onChange={onChange} projectName={projectName} />
     </LaunchpadFooterMenu>
   );
 }

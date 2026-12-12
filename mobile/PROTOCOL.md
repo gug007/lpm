@@ -3241,7 +3241,10 @@ label: string         // "Claude Code"
 models: [ { value: string, label: string, efforts: [ { value: string, label: string } ] } ]
                       // [] when the agent has no model or level control. value "" is the
                       // agent's own default ("Default"); a model whose efforts hold only
-                      // Default takes no level
+                      // Default takes no level. Claude Code's and Codex's models and
+                      // levels are the ones those CLIs list on the Mac, so a model they
+                      // gain shows here without an app release; an automation's model,
+                      // typed by hand, takes its levels from here when the Mac lists it
 ```
 
 **AgentSession** — one past conversation (`agentSessions`):

@@ -5,11 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationFrame } from "./types";
 import { useConversationFeed, type ConversationFeed } from "./useConversationFeed";
 
-const polls = vi.hoisted(() => ({ answer: [] as ((frame: ConversationFrame | null) => void)[] }));
+const polls = vi.hoisted(() => ({
+  answer: [] as ((frame: ConversationFrame | null) => void)[],
+  poll: vi.fn((_watch: string) => new Promise<ConversationFrame | null>((resolve) => polls.answer.push(resolve))),
+  close: vi.fn(async (_watch: string, _project: string) => {}),
+}));
 
 vi.mock("../../bridge/commands", () => ({
-  AgentConversationPoll: () => new Promise((resolve) => polls.answer.push(resolve)),
-  AgentConversationClose: async () => {},
+  AgentConversationPoll: polls.poll,
+  AgentConversationClose: polls.close,
   AgentConversationPage: async () => ({ ok: true, items: [], more: false }),
 }));
 
@@ -40,6 +44,27 @@ beforeEach(async () => {
 afterEach(() => act(() => root.unmount()));
 
 describe("useConversationFeed", () => {
+  it("requests a fresh snapshot when a still card loses its first reply", async () => {
+    vi.useFakeTimers();
+    try {
+      polls.poll.mockRejectedValueOnce(new Error("Disconnected"));
+      await act(async () => root.render(<Probe key="new" live={false} once />));
+      const lost = polls.poll.mock.lastCall![0];
+      expect(polls.close).toHaveBeenCalledWith(lost, "app");
+      expect(feed.list.error).toContain("Disconnected");
+      await act(async () => vi.advanceTimersByTime(2000));
+      expect(polls.poll.mock.lastCall![0]).not.toBe(lost);
+      await answer({ ok: true, reset: true, items: [{ id: "a", kind: "text", text: "Recovered" }] });
+      expect(feed.list.loaded).toBe(true);
+      expect(feed.list.error).toBeUndefined();
+      expect(feed.list.items[0].id).toBe("a");
+      await act(async () => vi.advanceTimersByTime(5000));
+      expect(polls.answer).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says the agent stopped only with the read that came after", async () => {
     expect(feed.live).toBe(true);
     await act(async () => root.render(<Probe live={false} />));

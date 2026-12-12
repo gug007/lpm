@@ -78,6 +78,9 @@ class ConversationReplyMetaTest {
         )
         assertEquals("Haiku 4.5", claudeModelName("claude-haiku-4-5-20251001"))
         assertEquals("fable", claudeModelValue("claude-fable-5-2"))
+        assertEquals("mythos", claudeModelValue("claude-mythos-5-2"))
+        assertEquals("Mythos 5.2", claudeModelName("claude-mythos-5-2[1m]"))
+        assertEquals("", claudeModelName("anthropic.claude-v2"))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package cx.lpm.mobile.feature.automations.editor
 
+import cx.lpm.mobile.core.model.AgentEffortOption
+import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -131,23 +133,36 @@ data class JobEditorDraft(
 
     /**
      * The levels the agent and model accept — an unsupported one fails the run rather
-     * than falling back. Every Claude model goes to Max; Codex needs a supported pinned
-     * model for its top two. An unpinned agent gets only the levels both CLIs share.
+     * than falling back. The Mac's agents list each model's own, so a model newer than
+     * this app gets its levels; otherwise every Claude model goes to Max, Codex needs a
+     * supported pinned model for its top two, and an unpinned agent gets only the
+     * levels both CLIs share.
      */
-    val effortOptions: List<String>
-        get() {
-            val m = model.trimmingWhitespace().lowercase()
-            return buildList {
-                addAll(listOf("", "low", "medium", "high", "xhigh"))
-                if (agent == "claude" || (agent == "codex" && m in CODEX_MAX_MODELS)) add("max")
-                if (agent == "codex" && m in CODEX_ULTRA_MODELS) add("ultra")
-            }
+    fun effortOptions(agents: List<AgentOption>? = null): List<String> {
+        macEfforts(agents)?.let { listed -> return listed.map { it.value } }
+        val m = model.trimmingWhitespace().lowercase()
+        return buildList {
+            addAll(listOf("", "low", "medium", "high", "xhigh"))
+            if (agent == "claude" || (agent == "codex" && m in CODEX_MAX_MODELS)) add("max")
+            if (agent == "codex" && m in CODEX_ULTRA_MODELS) add("ultra")
         }
+    }
+
+    /** The pinned model's levels as the Mac's agent lists them, when it lists the model. */
+    fun macEfforts(agents: List<AgentOption>?): List<AgentEffortOption>? {
+        val m = model.trimmingWhitespace().lowercase()
+        if (m.isEmpty()) return null
+        return agents?.firstOrNull { it.id == agent }
+            ?.models
+            ?.firstOrNull { it.value.lowercase() == m }
+            ?.efforts
+            ?.takeIf { it.isNotEmpty() }
+    }
 
     /** A picked agent or model can rule out the effort; it falls back to the default. */
-    fun clampedEffort(): JobEditorDraft = when {
+    fun clampedEffort(agents: List<AgentOption>? = null): JobEditorDraft = when {
         !effortAvailable -> copy(effort = "")
-        effort !in effortOptions -> copy(effort = "")
+        effort !in effortOptions(agents) -> copy(effort = "")
         else -> this
     }
 

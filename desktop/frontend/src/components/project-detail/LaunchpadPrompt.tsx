@@ -46,7 +46,7 @@ export function LaunchpadPrompt({
         <>
           <span className="min-w-0 flex-1" />
           {option && command === null && takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
-          {pick && command === null && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} />}
+          {pick && command === null && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
           {!option && <LaunchpadShellMenu projectName={project.name} picked={launchpad.shell} onPick={launchpad.setShell} />}
           <button
             type="button"

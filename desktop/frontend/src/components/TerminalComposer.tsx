@@ -2828,6 +2828,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                   name: switchCli === "claude" ? modelName : "",
                   applying: modelSwitch.applying,
                   onOpen: modelSwitch.refresh,
+                  machine: modelSwitch.machine,
                   onPick: modelSwitch.apply,
                 }
               : null

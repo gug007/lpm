@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
@@ -6,6 +6,7 @@ import type { CardView } from "../../boardCardLayout";
 import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
 import { PINNED_QUIET } from "../../sidebarAgents";
+import { useNearView } from "../../hooks/useNearView";
 import { useBoard } from "../../store/board";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
@@ -39,14 +40,18 @@ interface BoardCardProps {
   projectLabel: string;
   // What it's named by and what shows under the name.
   view: CardView;
+  /** The board's scrolling area: a card reads its chat only near view. */
+  scroller: HTMLElement | null;
 }
 
 /** One agent on the board: named by its project or its task, the task in the
  *  colour of its state as the sidebar shows it, the lines the Board cards
  *  layout gives it, its chat or its terminal's last lines and a way to answer
  *  it. A click opens its chat over the board. */
-export const BoardCard = memo(function BoardCard({ card, projectLabel, view }: BoardCardProps) {
+export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scroller }: BoardCardProps) {
   const { agent, group } = card;
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useNearView(ref, scroller);
   const byProject = view.title === "project";
   const title = byProject ? projectLabel : agent.title;
   const shown = useBoard((s) => previewShown(card, s.hidden, s.overrides));
@@ -68,6 +73,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view }: B
   const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <div
+      ref={ref}
       data-board-project={card.project.name}
       data-board-agent={agent.key}
       onClick={() => void openBoardChat(card)}
@@ -113,9 +119,11 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view }: B
         names={{ task: agent.title, project: projectLabel, agent: agent.provider, taskTone: stateTone }}
         view={view}
       />
-      {chat && (failed || chatShown) ? (
+      {chat && target && (failed || chatShown) ? (
         <BoardCardChat
           project={card.project}
+          terminalId={target.id}
+          visible={visible}
           session={chat}
           live={agent.state === "working" || agent.state === "needs-you"}
           still={idle}

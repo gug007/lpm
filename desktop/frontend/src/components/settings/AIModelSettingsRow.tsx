@@ -5,9 +5,11 @@ import {
   aiDefaultModel,
   aiEffectiveEffort,
   aiEfforts,
+  aiModels,
   aiSupportsFast,
   type AICLI,
 } from "../../types";
+import { useAgentModelCatalog } from "../../hooks/useAgentModelCatalog";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSelect } from "../SettingsSelect";
 import { LabeledControl } from "./LabeledControl";
@@ -23,7 +25,8 @@ export function AIModelSettingsRow() {
   const { thisMachine } = useMachineWords();
   const { cli, model, available } = useAIModelPick();
   const savedEffort = settings.aiEffort ?? "";
-  const models = AI_CLI_OPTIONS.find((o) => o.value === cli)?.models ?? [];
+  useAgentModelCatalog();
+  const models = aiModels(cli);
   const efforts = aiEfforts(cli, model);
   const noneInstalled = available !== null && !AI_CLI_OPTIONS.some((o) => available[o.value]);
 

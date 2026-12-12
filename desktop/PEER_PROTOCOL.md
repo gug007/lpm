@@ -661,8 +661,12 @@ went away) sends `agentExecKill`.
   every tab, background ones included, and report what they show through `ctl`
   (see Control ownership). Without it the host claims display control for the
   peer, as it did for clients that predate `ctl`.
-- host → `{ "t": "seed", "id", "d", "off", "reset" }` — the answer to `sub`,
-  delivered before any live output.
+- host → `{ "t": "seed", "id", "d", "off", "reset", "cols", "rows" }` — the
+  answer to `sub`, delivered before any live output.
+  - `cols`/`rows` — the terminal's size on the host. A tab the client isn't
+    sizing itself (one in the back, or under its chat) takes it before it writes
+    `d`, so what a full-screen program drew lands where it drew it and a question
+    on it can be read. A host from before this sends neither.
   - `reset: false` — `d` is exactly the bytes emitted since the `from` that was
     asked for. Apply it untouched to the surviving screen; clearing first would
     erase the screen it continues.
@@ -695,7 +699,9 @@ The client re-emits these locally under the prefixed event names the mirrored
 ProjectDetail already listens on, so the frontend needs zero changes:
 
 - `seed`/`o` → Tauri event `pty-output-peer-{slug}-{id}` with the `d` string
-  (seed arrives as the first chunk, before live output).
+  (seed arrives as the first chunk, before live output). A seed's size goes out
+  first as `pty-size-peer-{slug}-{id}` with `{ cols, rows }`, which a pane that
+  sizes the terminal itself ignores.
 - `exit` → `pty-exit-peer-{slug}-{id}` with the exit code.
 
 On reconnect the client re-sends `sub` for every terminal the frontend currently
@@ -1193,7 +1199,8 @@ device token.
 change takes effect on the next frame rather than the next connection:
 - `ping`
 - `sub` / `unsub` for the shared terminal only (anything else gets the `gone`
-  exit). A guest's `sub` never claims control; its `seed` adds `cols`/`rows`.
+  exit). A guest's `sub` never claims control; its `seed` carries `cols`/`rows`
+  like any other.
 - `invoke` of `write_terminal` (only while the host lets this guest type) and
   `terminal_exists`, both for the shared terminal only. Every other command is
   refused, and nothing reaches the generic proxy.

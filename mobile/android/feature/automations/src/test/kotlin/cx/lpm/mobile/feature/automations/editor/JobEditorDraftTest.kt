@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.automations.editor
 
+import cx.lpm.mobile.core.model.AgentEffortOption
+import cx.lpm.mobile.core.model.AgentModelOption
+import cx.lpm.mobile.core.model.AgentOption
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -162,7 +165,7 @@ class JobEditorDraftTest {
         assertEquals(RunMode.Prompt, action.toggleTarget("b").runMode)
         assertEquals(
             listOf("", "low", "medium", "high", "xhigh", "max"),
-            d.copy(agent = "claude").effortOptions
+            d.copy(agent = "claude").effortOptions()
         )
         assertEquals("", d.copy(agent = "codex", effort = "max").clampedEffort().effort)
         assertEquals(
@@ -170,6 +173,26 @@ class JobEditorDraftTest {
             d.copy(agent = "codex", model = "gpt-6-luna", effort = "max").clampedEffort().effort
         )
         assertEquals("", d.copy(agent = "gemini", effort = "low").clampedEffort().effort)
+    }
+
+    @Test
+    fun `a model the Mac lists takes the levels the Mac lists for it`() {
+        val levels = listOf("", "low", "ultra").map { AgentEffortOption(it, it) }
+        val agents = listOf(
+            AgentOption(
+                "codex",
+                "Codex",
+                listOf(AgentModelOption("gpt-7-nova", "GPT-7 Nova", levels))
+            )
+        )
+        val d = JobEditorDraft(agent = "codex", model = "GPT-7-Nova", effort = "ultra")
+        assertEquals(listOf("", "low", "ultra"), d.effortOptions(agents))
+        assertEquals("ultra", d.clampedEffort(agents).effort)
+        assertEquals("", d.clampedEffort().effort)
+        assertEquals(
+            listOf("", "low", "medium", "high", "xhigh"),
+            d.copy(model = "gpt-9").effortOptions(agents)
+        )
     }
 
     @Test

@@ -13,14 +13,14 @@ export const PREVIEW_NOTE = `${BOX} flex items-center justify-center text-[var(-
 
 /** A card's last lines of its agent's terminal, as its mini view shows them. A
  *  tab this window never opened has no screen to read yet. */
-export function BoardCardPreview({ terminalId }: { terminalId: string }) {
+export function BoardCardPreview({ terminalId, empty }: { terminalId: string; empty?: string }) {
   const rows = useBoard((s) => s.rows);
   const { lines, alive } = useMiniViewScreen(terminalId, rows);
   const height = previewHeight(rows);
-  if (!alive) {
+  if (!alive || lines.length === 0) {
     return (
       <div style={{ height }} className={PREVIEW_NOTE}>
-        Open it once to show its output here
+        {empty ?? (alive ? "No output yet" : "Open it once to show its output here")}
       </div>
     );
   }

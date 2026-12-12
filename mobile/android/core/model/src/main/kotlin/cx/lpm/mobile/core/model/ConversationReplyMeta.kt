@@ -135,8 +135,8 @@ data class ConversationReplyMeta(
 }
 
 private val claudeName =
-    Regex("""claude-(fable|opus|sonnet|haiku)((?:-\d{1,2}(?!\d))*)""", RegexOption.IGNORE_CASE)
-private val claudeFamily = Regex("""claude-(fable|opus|sonnet|haiku)\b""", RegexOption.IGNORE_CASE)
+    Regex("""claude-([a-z]+)\b((?:-\d{1,2}(?!\d))*)""", RegexOption.IGNORE_CASE)
+private val claudeFamily = Regex("""claude-([a-z]+)\b""", RegexOption.IGNORE_CASE)
 
 /**
  * A model id as Claude names it on screen: "claude-fable-5-2" is "Fable 5.2",

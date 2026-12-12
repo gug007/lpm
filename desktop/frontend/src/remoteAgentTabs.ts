@@ -5,7 +5,7 @@ import type { TerminalViewHandle } from "./components/TerminalView";
 import type { TerminalStartOpts } from "./hooks/terminals/types";
 import { findAICLI } from "./slashCommands";
 import { getProjectTerminals } from "./terminals";
-import { AI_CLI_OPTIONS, aiEfforts, type ActionInfo, type AICLI } from "./types";
+import { AI_CLI_OPTIONS, aiEfforts, aiModels, type ActionInfo, type AICLI } from "./types";
 
 // A phone's New Tab sheet asked for an agent, with the model, level and first
 // prompt picked there ("" = the agent's own default).
@@ -44,7 +44,7 @@ export function agentOptionsForRemote() {
   return AI_CLI_OPTIONS.map((cli) => ({
     id: cli.value,
     label: cli.label,
-    models: (cli.models ?? []).map((model) => ({
+    models: aiModels(cli.value).map((model) => ({
       value: model.value,
       label: model.label,
       efforts: aiEfforts(cli.value, model.value).map(({ value, label }) => ({ value, label })),

@@ -52,6 +52,7 @@ mod agent_last_answer;
 mod agent_last_answer_codex;
 mod agent_last_answer_opencode;
 mod agent_limits;
+mod agent_models;
 mod agent_limits_login;
 mod agent_limits_share;
 mod agent_opencode_store;
@@ -626,6 +627,7 @@ use claude_pool::{
 };
 use claude_session_move::*;
 use claude_session_state::*;
+use agent_models::agent_models;
 use claude_statusline::*;
 use claude_transcripts::*;
 use claude_usage_read::*;

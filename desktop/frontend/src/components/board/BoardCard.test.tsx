@@ -65,7 +65,7 @@ const note = () => [...host.querySelectorAll("div")].find((d) => d.textContent =
 describe("a card whose tab is closed", () => {
   it("keeps the height of a preview, so its row lines up", () => {
     useBoard.setState({ rows: 22, hidden: [], overrides: {} });
-    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} scroller={null} />));
     expect(note().style.height).toBe(`${previewHeight(22)}px`);
   });
 });
@@ -73,7 +73,7 @@ describe("a card whose tab is closed", () => {
 describe("a card whose agent needs the user", () => {
   it("pulses the bell and holds the title still", () => {
     const waiting: Card = { ...closed, group: "needs-you", agent: { ...closed.agent, state: "needs-you" } };
-    act(() => root.render(<BoardCard card={waiting} projectLabel="web" view={byProject} />));
+    act(() => root.render(<BoardCard card={waiting} projectLabel="web" view={byProject} scroller={null} />));
     const pulsing = [...host.querySelectorAll(".sidebar-waiting")];
     expect(pulsing).toHaveLength(1);
     expect(pulsing[0].querySelector("svg")).not.toBeNull();
@@ -84,22 +84,22 @@ describe("a card whose agent needs the user", () => {
 describe("a card's title", () => {
   it("leaves the state's colour to the task when it names the project", () => {
     const tone = () => host.querySelector("button")!.className;
-    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} scroller={null} />));
     expect(tone()).toContain("text-[var(--text-primary)]");
-    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byTask} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byTask} scroller={null} />));
     expect(tone()).toContain("text-[var(--accent-blue)]");
   });
 
   it("names the project it works in, unless the layout names the task", () => {
-    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byProject} scroller={null} />));
     expect(title()).toBe("web");
-    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byTask} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel="web" view={byTask} scroller={null} />));
     expect(title()).toBe("Fix the checkout bug");
   });
 
   it("keeps the end of a long copy's name, where its ticket is", () => {
     const name = "useai-android-sentry-7869411011-UAI-6002";
-    act(() => root.render(<BoardCard card={closed} projectLabel={name} view={byProject} />));
+    act(() => root.render(<BoardCard card={closed} projectLabel={name} view={byProject} scroller={null} />));
     const parts = [...host.querySelector("button")!.querySelectorAll("span span")].map((s) => s.textContent);
     expect(parts.join("")).toBe(name);
     expect(parts.at(-1)).toBe("1-UAI-6002");

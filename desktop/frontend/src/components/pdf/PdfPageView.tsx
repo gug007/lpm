@@ -1,28 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useNearView } from "../../hooks/useNearView";
 import type { PdfDrawing, PdfPage } from "./pdfEngine";
 import { outputScale } from "./pdfScale";
 
 // While a zoom gesture runs, the page already drawn is stretched to fit, and
 // drawn again sharp once the zoom holds still this long.
 const REDRAW_DELAY_MS = 150;
-
-// A page is drawn while it is within a screen of being visible, and its pixels
-// given back once it leaves that range; a long PDF would otherwise hold every
-// page's canvas at once.
-function useNearView(ref: RefObject<HTMLElement | null>, root: HTMLElement | null): boolean {
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !root) return;
-    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), {
-      root,
-      rootMargin: "100% 0px",
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, root]);
-  return near;
-}
 
 function dropCanvases(slot: HTMLElement) {
   for (const canvas of slot.querySelectorAll("canvas")) {
@@ -55,6 +38,8 @@ interface PdfPageViewProps {
 // the slot's children.
 export function PdfPageView({ page, scale, root }: PdfPageViewProps) {
   const slotRef = useRef<HTMLDivElement>(null);
+  // Drawn only near view, its pixels given back once it leaves: a long PDF
+  // would otherwise hold every page's canvas at once.
   const near = useNearView(slotRef, root);
   const drawn = useRef(false);
   const width = Math.floor(page.width * scale);

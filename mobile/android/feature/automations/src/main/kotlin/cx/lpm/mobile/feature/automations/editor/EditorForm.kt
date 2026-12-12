@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ValueRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.feature.automations.R
 
 /** Changes the form, the way [AutomationEditorViewModel.edit] does. */
@@ -151,7 +152,7 @@ private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
 
             RunMode.Action -> ActionRow(state, onEdit)
 
-            RunMode.Prompt -> PromptRows(draft, onEdit)
+            RunMode.Prompt -> PromptRows(draft, state.agents, onEdit)
         }
     }
 }
@@ -174,7 +175,7 @@ private fun ActionRow(state: AutomationEditorUiState, onEdit: DraftEdit) {
 }
 
 @Composable
-private fun PromptRows(draft: JobEditorDraft, onEdit: DraftEdit) {
+private fun PromptRows(draft: JobEditorDraft, macAgents: List<AgentOption>?, onEdit: DraftEdit) {
     TextFieldRow(
         value = draft.prompt,
         onValueChange = { v -> onEdit { it.copy(prompt = v) } },
@@ -214,10 +215,14 @@ private fun PromptRows(draft: JobEditorDraft, onEdit: DraftEdit) {
         )
         PickerRow(
             title = stringResource(R.string.editor_effort),
-            options = draft.effortOptions,
+            options = draft.effortOptions(macAgents),
             selected = draft.effort,
             onSelect = { effort -> onEdit { it.copy(effort = effort) } },
-            optionLabel = { efforts[it] ?: it }
+            optionLabel = { value ->
+                efforts[value]
+                    ?: draft.macEfforts(macAgents)?.firstOrNull { it.value == value }?.label
+                    ?: value
+            }
         )
     }
     val full = stringResource(R.string.editor_access_full)

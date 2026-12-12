@@ -3,12 +3,15 @@ package cx.lpm.mobile.feature.automations.editor
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.agents.AgentLaunchState
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
@@ -61,7 +64,9 @@ data class AutomationEditorUiState(
     /** How the job names the computers it lists, for any not among [machines]. */
     val machineNames: List<AutomationMachine> = emptyList(),
     /** Like the desktop, "Runs on" shows once there's another computer to name. */
-    val showsMachines: Boolean = false
+    val showsMachines: Boolean = false,
+    /** The Mac's agents with each model's levels; null until it answers. */
+    val agents: List<AgentOption>? = null
 )
 
 /**
@@ -77,6 +82,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
     private val session: MacSession? = sessions[sessionKey]
     private val store: AutomationsStore? = session?.store()
     private val projects: ProjectsStore? = session?.store()
+    private val agentLaunch: AgentLaunchStore? = session?.store()
     private val editingJob = (target as? AutomationEditorTarget.Edit)?.job
     private val source = editingJob?.source ?: "global"
     private val draft = MutableStateFlow(JobEditorDraft())
@@ -89,8 +95,9 @@ class AutomationEditorViewModel @AssistedInject constructor(
         draft,
         seeded,
         store?.state ?: flowOf(AutomationsState()),
-        projects?.state ?: flowOf(ProjectsState())
-    ) { d, isSeeded, a, p -> state(d, isSeeded, a, p) }
+        projects?.state ?: flowOf(ProjectsState()),
+        agentLaunch?.state ?: flowOf(AgentLaunchState())
+    ) { d, isSeeded, a, p, agents -> state(d, isSeeded, a, p).copy(agents = agents.options) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -98,6 +105,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
         )
 
     init {
+        agentLaunch?.takeIf { it.canLaunchAgents && it.state.value.options == null }?.loadOptions()
         val s = store
         when (target) {
             is AutomationEditorTarget.Create -> {
@@ -195,7 +203,9 @@ class AutomationEditorViewModel @AssistedInject constructor(
      */
     fun edit(change: (JobEditorDraft) -> JobEditorDraft) = draft.update { old ->
         var next = change(old)
-        if (next.agent != old.agent || next.model != old.model) next = next.clampedEffort()
+        if (next.agent != old.agent || next.model != old.model) {
+            next = next.clampedEffort(agentLaunch?.state?.value?.options)
+        }
         val toAction = next.runMode == RunMode.Action && old.runMode != RunMode.Action
         if (toAction && next.action.isEmpty()) {
             val actions = availableActions(next, projects?.state?.value ?: ProjectsState())
