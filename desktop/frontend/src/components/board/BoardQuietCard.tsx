@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { CardView } from "../../boardCardLayout";
-import { openBoardCardFull } from "../../boardChat";
+import { openBoardChat } from "../../boardChat";
 import type { BoardCard as Card } from "../../boardModel";
 import { BoardCardLines } from "./BoardCardLines";
 import { BoardCardTitleText } from "./BoardCardTitleText";
@@ -12,13 +12,13 @@ interface BoardQuietCardProps {
 }
 
 /** A project on the board with no agent in it: its name and the lines the
- *  Board cards layout gives it. A click opens the project. */
+ *  Board cards layout gives it. A click opens the project over the board. */
 export const BoardQuietCard = memo(function BoardQuietCard({ card, projectLabel, view }: BoardQuietCardProps) {
   return (
     <div
       data-board-project={card.project.name}
       data-board-agent=""
-      onClick={() => void openBoardCardFull(card)}
+      onClick={() => void openBoardChat(card)}
       className="group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] transition hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)]"
     >
       <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">

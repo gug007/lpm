@@ -57,7 +57,7 @@ export function BoardView() {
       cards.find((c) => c.project.name === chat.project))
     : undefined;
   const step = (by: 1 | -1) => {
-    const next = stepCard(working, chatCard?.key ?? null, by);
+    const next = stepCard(cards, chatCard?.key ?? null, by);
     if (next) void openBoardChat(next);
   };
   const openFull = () => {
@@ -116,8 +116,8 @@ export function BoardView() {
       )}
       {chat && (
         <BoardChatFrame
-          position={chatCard ? working.findIndex((c) => c.key === chatCard.key) : -1}
-          count={working.length}
+          position={chatCard ? cards.indexOf(chatCard) : -1}
+          count={cards.length}
           title={chatCard?.agent?.title ?? displayNameForProjectName(chat.project, projects)}
           onStep={step}
           onClose={closeChat}
