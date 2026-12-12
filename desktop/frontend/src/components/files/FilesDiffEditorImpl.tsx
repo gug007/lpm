@@ -12,6 +12,7 @@ import { useSettingsStore } from "../../store/settings";
 import { disposeDiffEditor } from "../review/disposeDiffEditor";
 import { syncModelText } from "../review/modelText";
 import { makeDiffModels, type DiffModels } from "../review/reviewSource";
+import { showWholeFileChange, wholeFileChange, type WholeFileChange } from "../review/wholeFileChange";
 
 interface FilesDiffEditorProps {
   path: string;
@@ -40,6 +41,8 @@ export function FilesDiffEditor({
   const onSaveRef = useRef(onSave);
   const lastEmittedRef = useRef(value);
   const suppressRef = useRef(false);
+  // A new or deleted file reads as one full-width column, like in the stack.
+  const syncWholeRef = useRef<() => void>(() => {});
   const [ready, setReady] = useState(false);
   const fontSize = useSettingsStore((s) => s.editorFontSize) || DEFAULT_MONACO_FONT_SIZE;
   const fontSizeRef = useRef(fontSize);
@@ -80,9 +83,18 @@ export function FilesDiffEditor({
     const viewModel = editor.createViewModel(models);
     editor.setModel(viewModel);
     editorRef.current = editor;
+    let whole: WholeFileChange | undefined;
+    syncWholeRef.current = () => {
+      const next = wholeFileChange(models);
+      if (next === whole) return;
+      whole = next;
+      showWholeFileChange(editor, host, next, true);
+    };
+    syncWholeRef.current();
 
     const modified = editor.getModifiedEditor();
     const sub = models.modified.onDidChangeContent(() => {
+      syncWholeRef.current();
       if (suppressRef.current) return;
       const text = models.modified.getValue();
       lastEmittedRef.current = text;
@@ -116,6 +128,7 @@ export function FilesDiffEditor({
       models.modified.dispose();
       editorRef.current = null;
       modelsRef.current = null;
+      syncWholeRef.current = () => {};
     };
     // The models live as long as the file does; the props are synced below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,6 +148,7 @@ export function FilesDiffEditor({
     if (!ready) return;
     const model = modelsRef.current?.original;
     if (model) syncModelText(model, original);
+    syncWholeRef.current();
   }, [original, ready]);
 
   useEffect(() => {

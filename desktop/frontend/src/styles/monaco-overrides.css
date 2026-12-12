@@ -127,6 +127,12 @@
   visibility: hidden;
 }
 
+/* The review stack's editors draw a window taller than the screen; an open
+   find box sits at the top of what shows (findWidgetPin.ts). */
+.lpm-stack-slot .monaco-editor .find-widget.visible {
+  top: var(--lpm-find-top, 0px) !important;
+}
+
 /* Unified view pads the original line-number column beside inserted lines with
    a margin zone Monaco tints as deleted; nothing was removed there. */
 .monaco-diff-editor .editor.original .margin-view-zones .gutter-delete {

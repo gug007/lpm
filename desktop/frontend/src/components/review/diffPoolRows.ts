@@ -6,9 +6,9 @@ export const DEFAULT_SLOT_HEIGHT = 220;
 // notifies that file's row alone rather than re-rendering every row in the
 // stack, which is what keeps a long changeset cheap to scroll.
 export interface DiffRowState {
-  // The placeholder's height while no editor is attached to the file.
+  // The diff's full height, which the row keeps whether or not an editor is
+  // attached to it.
   height: number;
-  revealed: boolean;
   dirty: boolean;
   binary: boolean;
   tooLarge: boolean;
@@ -18,7 +18,6 @@ export interface DiffRowState {
 
 export const EMPTY_ROW: DiffRowState = {
   height: DEFAULT_SLOT_HEIGHT,
-  revealed: false,
   dirty: false,
   binary: false,
   tooLarge: false,

@@ -38,9 +38,15 @@ import { attachLineComments } from "./diffLineComments";
 import { disposeDiffEditor } from "./disposeDiffEditor";
 import { syncModelText } from "./modelText";
 import { anchoredTop, captureRowsAnchor, type RowsAnchor } from "./rowsAnchor";
+import { editorWindow, type EditorWindow } from "./editorWindow";
+import { entriesToEvict } from "./entryEviction";
+import { onFindWidgetShown, pinFindWidget } from "./findWidgetPin";
+import { anchorLine, type LineAnchor } from "./lineAnchor";
+import { followCaret } from "./followCaret";
+import { panSidewaysOnWheel } from "./sidewaysWheel";
 import { StackLayout } from "./stackLayout";
 import { heldRowsAnchor, useHeldStack } from "./useHeldStack";
-import { wholeFileChange } from "./wholeFileChange";
+import { showWholeFileChange, wholeFileChange } from "./wholeFileChange";
 
 type Monaco = typeof monacoNs;
 type ChangedFile = main.ChangedFile;
@@ -83,7 +89,26 @@ type Slot = {
   // StrictMode remount) checks this before touching the editor, which Monaco
   // would otherwise throw "InstantiationService has been disposed" on.
   disposed: boolean;
+  // Once revealed: the diff's full height, the part of it the editor draws
+  // (editorWindow), where the file's body starts below its frame's top, and
+  // the height of the file's sticky header.
+  full: number;
+  win: EditorWindow | null;
+  bodyOffset: number;
+  headerHeight: number;
+  // Set while the pool moves the editor's scroll itself.
+  placing: boolean;
+  // The line on screen held in place while a change from disk settles in.
+  anchor: LineAnchor | null;
+  anchorUntil: number;
 };
+
+// How long a line stays held after a change from disk: the diff of the new
+// text and its folded regions land a few relayouts later.
+const ANCHOR_HOLD_MS = 1500;
+
+const contentHeight = (editor: monacoNs.editor.IStandaloneDiffEditor) =>
+  Math.max(40, editor.getOriginalEditor().getContentHeight(), editor.getModifiedEditor().getContentHeight());
 
 const POOL_SIZE = 10;
 // Rows this close to the viewport get an editor...
@@ -185,7 +210,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const scrollTopRef = useRef(0);
     const frameRafRef = useRef<number | null>(null);
     const sampleVelocityRef = useRef(false);
-    const compensatingRef = useRef(false);
+    // Where the stack's own last scroll move left it: the scroll event that
+    // move fires is not the user's. A move that changes nothing fires none, and
+    // a user scroll landing in the same frame ends elsewhere, so neither can
+    // swallow the user's next scroll.
+    const ownScrollTopRef = useRef<number | null>(null);
     // Scrolled all the way down: the end stays in view as the last rows measure
     // in, or a jump to the end would land short of the last file.
     const atEndRef = useRef(false);
@@ -212,6 +241,13 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     // Scroll velocity, sampled per frame while scrolling, and the time of the
     // last scroll event, which says whether the scrolling has stopped.
     const scrollSampleRef = useRef({ t: 0, y: 0, v: 0 });
+    const moveScroll = (c: HTMLElement, top: number) => {
+      const before = c.scrollTop;
+      c.scrollTop = top;
+      ownScrollTopRef.current = c.scrollTop === before ? null : c.scrollTop;
+      scrollTopRef.current = c.scrollTop;
+      scrollSampleRef.current.y = c.scrollTop;
+    };
     const lastScrollEventRef = useRef(0);
     const deferredSyncRef = useRef<number | null>(null);
     const syncRef = useRef<() => void>(() => {});
@@ -232,6 +268,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       () => {},
     );
     const reconcileRef = useRef<(changedFiles?: string[] | null) => void>(() => {});
+    const scheduleFrameRef = useRef<() => void>(() => {});
     const pendingReconcileRef = useRef<Set<string>>(new Set());
     // Set while the stack sits in a display:none tab, where every size and the
     // scroll position read 0.
@@ -283,10 +320,6 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     );
     const setDirty = useCallback(
       (path: string, dirty: boolean) => patchRow(path, { dirty }),
-      [patchRow],
-    );
-    const markRevealed = useCallback(
-      (path: string, on: boolean) => patchRow(path, { revealed: on }),
       [patchRow],
     );
 
@@ -395,24 +428,107 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       [projectRoot, mode, baseBranch, buildEntry],
     );
 
-    // Size a slot's editor to its content and cache the height for the placeholder
+    // Where a slot's file body starts in the stack's content.
+    const bodyTopOf = (slot: Slot) => {
+      const layout = layoutRef.current;
+      const i = slot.path ? layout.indexOf(slot.path) : -1;
+      return (i >= 0 ? layout.top(i) : 0) + slot.bodyOffset;
+    };
+
+    // Put a revealed editor's window over the part of its file near the viewport
+    // and scroll the editor to match, so the lines it draws sit where the full
+    // diff would have them. `force` refits even when the window could stay.
+    const placeSlot = useCallback((slot: Slot, force: boolean) => {
+      if (slot.disposed || !slot.path || !slot.revealed) return;
+      const bodyTop = bodyTopOf(slot);
+      const prev = slot.win;
+      const next = editorWindow(
+        slot.full,
+        scrollTopRef.current - bodyTop,
+        viewportRef.current.height,
+        force ? null : prev,
+      );
+      pinFindWidget(slot.editor, scrollTopRef.current + slot.headerHeight - bodyTop - next.top, next.height);
+      if (next === prev) return;
+      slot.win = next;
+      slot.placing = true;
+      try {
+        slot.host.style.top = `${next.top}px`;
+        slot.host.style.height = `${next.height}px`;
+        if (force || prev?.height !== next.height) {
+          slot.editor.layout({ width: viewportRef.current.width, height: next.height });
+        }
+        const orig = slot.editor.getOriginalEditor();
+        const mod = slot.editor.getModifiedEditor();
+        mod.setScrollTop(next.top, 1 /* Immediate */);
+        orig.setScrollTop(next.top, 1 /* Immediate */);
+        // Drawn now rather than on Monaco's next frame, so the moved window
+        // never shows the lines it held before.
+        mod.render();
+        orig.render();
+      } finally {
+        slot.placing = false;
+      }
+    }, []);
+
+    // Where the top of the screen, below the file's sticky header, falls in a
+    // revealed slot's content.
+    const viewTopInContent = useCallback(
+      (slot: Slot) => scrollTopRef.current + slot.headerHeight - bodyTopOf(slot),
+      [],
+    );
+
+    const releaseAnchor = useCallback((slot: Slot) => {
+      slot.anchor?.dispose();
+      slot.anchor = null;
+    }, []);
+
+    // A change from disk to a file whose top is above the screen would push
+    // the lines being read down the screen: hold the line at the top in place.
+    const holdLineOnScreen = useCallback((path: string) => {
+      const slot = slotsRef.current.find((s) => s.path === path && s.revealed && s.win);
+      if (!slot) return;
+      const y = viewTopInContent(slot);
+      if (y <= 0 || y >= slot.full) return;
+      releaseAnchor(slot);
+      slot.anchor = anchorLine(slot.editor.getModifiedEditor(), y);
+      slot.anchorUntil = performance.now() + ANCHOR_HOLD_MS;
+    }, [viewTopInContent, releaseAnchor]);
+
+    const keepHeldLine = useCallback((slot: Slot) => {
+      const anchor = slot.anchor;
+      const c = scrollRef.current;
+      if (!anchor || !c) return;
+      if (performance.now() > slot.anchorUntil) {
+        releaseAnchor(slot);
+        return;
+      }
+      const delta = anchor.shift(viewTopInContent(slot));
+      if (Math.abs(delta) < 1) return;
+      moveScroll(c, c.scrollTop + delta);
+      placeSlot(slot, false);
+      scheduleFrameRef.current();
+    }, [viewTopInContent, releaseAnchor, placeSlot]);
+
+    // Size a slot's diff to its content and cache the height for the placeholder
     // shown when the editor later recycles away from this file. Never touches
     // scroll: the frame observer keeps the viewport in place as the row resizes.
     const applyLayout = useCallback((slot: Slot) => {
       if (slot.disposed || !slot.path) return;
+      // A hidden (settling) editor measures at its small size: laid out at its
+      // content height it would draw every line of the file.
+      if (!slot.revealed) {
+        slot.editor.layout({ width: viewportRef.current.width, height: DEFAULT_SLOT_HEIGHT });
+        return;
+      }
       const body = frameBodyRef.current.get(slot.path);
       if (!body) return;
-      const orig = slot.editor.getOriginalEditor();
-      const mod = slot.editor.getModifiedEditor();
-      const h = Math.max(40, orig.getContentHeight(), mod.getContentHeight());
-      slot.host.style.height = `${h}px`;
-      slot.editor.layout({ width: viewportRef.current.width, height: h });
-      // Only a revealed slot drives the frame's height; a hidden (settling) one
-      // is out of flow, so committing its height would wrongly resize the
-      // placeholder before the diff is even shown.
-      if (!slot.revealed) return;
-      patchRow(slot.path, { height: h });
-    }, [patchRow]);
+      slot.full = contentHeight(slot.editor);
+      body.style.minHeight = `${slot.full}px`;
+      patchRow(slot.path, { height: slot.full });
+      placeSlot(slot, true);
+      keepHeldLine(slot);
+    }, [patchRow, placeSlot, keepHeldLine]);
 
     // The rows to mount for the current scroll position; true when it changed.
     const updateView = useCallback((): boolean => {
@@ -456,14 +572,6 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       if (slot.path) {
         const entry = entriesRef.current.get(slot.path);
         if (entry) entry.viewState = slot.editor.saveViewState();
-        // Pin the placeholder height synchronously before the host detaches, so
-        // the body doesn't collapse to 0 for the frame before React (markRevealed)
-        // restores its min-height — a jump the frame observer would then undo.
-        if (slot.revealed) {
-          const b = frameBodyRef.current.get(slot.path);
-          if (b) b.style.minHeight = `${slot.host.offsetHeight}px`;
-        }
-        markRevealed(slot.path, false);
       }
       slot.subs.forEach((s) => s.dispose());
       slot.subs = [];
@@ -474,10 +582,12 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       slot.host.style.position = "";
       slot.host.style.top = "";
       slot.revealed = false;
+      slot.win = null;
+      releaseAnchor(slot);
       holdingRef.current?.appendChild(slot.host);
       slot.path = null;
       slot.token++;
-    }, [markRevealed]);
+    }, [releaseAnchor]);
 
     // Stale files attached in one pass are checked against disk in one fetch.
     const queueReconcile = useCallback((path: string) => {
@@ -528,33 +638,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           modified: entry.models.modified,
         });
         editor.setModel(slot.viewModel);
-        // A new or deleted file renders full-width inline instead of wasting half
-        // the pane on an empty side. With an empty original the diff would
-        // otherwise paint the deleted-side gutter and a phantom removed line down
-        // the edge; renderIndicators off drops that gutter and
-        // showEmptyDecorations + useTrueInlineView drop the phantom line. A
-        // deleted file's empty modified side keeps one phantom inserted line,
-        // which the lpm-diff-deleted styles blank. The slot is recycled across
-        // files, so every mode is set explicitly every attach.
-        const whole = wholeFileChange(entry.models);
-        const added = whole === "added";
-        editor.updateOptions({
-          readOnly: !entry.editable,
-          renderSideBySide: !whole && sideBySideRef.current,
-          renderIndicators: !whole,
-          experimental: { useTrueInlineView: added, showEmptyDecorations: !added },
-        });
-        // The empty original can still leave a stray deleted-gutter cell painted
-        // (it varies with hideUnchangedRegions' async passes); a new file has
-        // nothing removed, so scope away the delete tint via this host class.
-        slot.host.classList.toggle("lpm-diff-added", added);
-        slot.host.classList.toggle("lpm-diff-deleted", whole === "deleted");
-        // Inline view still renders the empty original's line-number gutter (a lone
-        // "1"); a new file has no original lines to number, so collapse that column.
-        editor.getOriginalEditor().updateOptions({
-          lineNumbers: added ? "off" : "on",
-          lineDecorationsWidth: added ? 0 : 10,
-        });
+        editor.updateOptions({ readOnly: !entry.editable });
+        showWholeFileChange(editor, slot.host, wholeFileChange(entry.models), sideBySideRef.current);
         if (entry.viewState) editor.restoreViewState(entry.viewState);
         editor.layout({ width: viewportRef.current.width, height: DEFAULT_SLOT_HEIGHT });
 
@@ -576,16 +661,18 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           clearRevealTimers();
           if (slot.disposed || slot.token !== token || slot.revealed || slot.path !== path) return;
           slot.revealed = true;
-          const h = Math.max(40, orig.getContentHeight(), mod.getContentHeight());
-          // Set the body min-height synchronously too, so a short file doesn't
+          slot.full = contentHeight(editor);
+          // The body holds the diff's full height; the editor stays out of flow
+          // as a window over it. Set synchronously too, so a short file doesn't
           // keep the taller placeholder floor for the frame until React drops it.
-          slot.host.style.position = "";
-          slot.host.style.top = "";
+          body.style.minHeight = `${slot.full}px`;
+          const frame = frameRef.current.get(path);
+          const frameTop = frame?.getBoundingClientRect().top;
+          slot.bodyOffset = frameTop === undefined ? 0 : body.getBoundingClientRect().top - frameTop;
+          slot.headerHeight = frame?.firstElementChild?.getBoundingClientRect().height ?? 0;
           slot.host.style.visibility = "";
-          slot.host.style.height = `${h}px`;
-          editor.layout({ width: viewportRef.current.width, height: h });
-          body.style.minHeight = `${h}px`;
-          patchRow(path, { height: h, revealed: true });
+          placeSlot(slot, true);
+          patchRow(path, { height: slot.full });
         };
         // Until the worker hands back the diff, the editor holds both files at
         // full height: revealing then would paint every line and pin that height
@@ -614,6 +701,29 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           }),
         );
         slot.subs.push({ dispose: clearRevealTimers });
+        // The editor scrolled itself (the caret moved past the window, a find):
+        // the window follows it, and the stack scrolls by as much, so the lines
+        // stay where they were on screen. A scroll from a size change is left
+        // to the relayout that follows it.
+        slot.subs.push(
+          mod.onDidScrollChange((e) => {
+            const win = slot.win;
+            if (!e.scrollTopChanged || e.scrollHeightChanged || slot.placing || !win) return;
+            if (!slot.revealed || contentHeight(editor) !== slot.full) return;
+            const delta = e.scrollTop - win.top;
+            const c = scrollRef.current;
+            if (Math.abs(delta) < 1 || !c) return;
+            slot.win = { top: e.scrollTop, height: win.height };
+            slot.host.style.top = `${e.scrollTop}px`;
+            moveScroll(c, c.scrollTop + delta);
+            scheduleFrameRef.current();
+          }),
+        );
+        slot.subs.push(onFindWidgetShown(editor, () => placeSlot(slot, false)));
+        const monaco = monacoRef.current;
+        if (monaco) {
+          slot.subs.push(followCaret(monaco, editor, () => scrollRef.current, () => scheduleFrameRef.current()));
+        }
         slot.subs.push(
           mod.onDidChangeModelContent(() => {
             if (suppressRef.current) return;
@@ -622,7 +732,6 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
             setDirty(path, e.models.modified.getAlternativeVersionId() !== e.cleanVersionId);
           }),
         );
-        const monaco = monacoRef.current;
         if (monaco && commentsForRef.current) {
           slot.subs.push(attachLineComments(monaco, editor, commentsForRef.current, path));
         }
@@ -631,7 +740,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           queueReconcile(path);
         }
       },
-      [parkSlot, ensureEntry, scheduleLayout, patchRow, setDirty, queueReconcile],
+      [parkSlot, ensureEntry, scheduleLayout, patchRow, setDirty, queueReconcile, placeSlot],
     );
 
     // Build one pool editor on demand and register it, up to POOL_SIZE. Editors
@@ -645,6 +754,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       if (!poolLiveRef.current || !monaco || !holding) return null;
       if (slotsRef.current.length >= POOL_SIZE) return null;
       const host = document.createElement("div");
+      host.className = "lpm-stack-slot";
       host.style.width = "100%";
       holding.appendChild(host);
       const editor = monaco.editor.createDiffEditor(host, {
@@ -660,8 +770,14 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         hideUnchangedRegions: { enabled: true },
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
+        // The find box is pinned over the lines on screen (pinFindWidget), so
+        // no blank band is needed above the file's first line.
+        find: { addExtraSpaceOnTop: false },
+        // The stack scrolls, never the editor: a wheel over a windowed editor
+        // would otherwise scroll its window instead of the page.
         scrollbar: {
           vertical: "hidden",
+          handleMouseWheel: false,
           alwaysConsumeMouseWheel: false,
           horizontalScrollbarSize: 10,
         },
@@ -681,7 +797,15 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         subs: [],
         revealed: false,
         disposed: false,
+        full: 0,
+        win: null,
+        bodyOffset: 0,
+        headerHeight: 0,
+        placing: false,
+        anchor: null,
+        anchorUntil: 0,
       };
+      panSidewaysOnWheel(host, editor);
       editor
         .getModifiedEditor()
         .addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
@@ -690,6 +814,29 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       slotsRef.current.push(slot);
       return slot;
     }, []);
+
+    // Let go of the models of clean files far from the view; they are fetched
+    // again if the view comes back to them, their row keeping its height.
+    const evictFarEntries = useCallback(() => {
+      const entries = entriesRef.current;
+      const attached = new Set(slotsRef.current.map((s) => s.path));
+      const rows = rowStore.getState().rows;
+      const idle: string[] = [];
+      for (const [path, entry] of entries) {
+        if (!entry.models || attached.has(path) || savingRef.current.has(path)) continue;
+        const row = rows[path];
+        if (row?.dirty || row?.theirs !== undefined) continue;
+        idle.push(path);
+      }
+      const layout = layoutRef.current;
+      const center = layout.indexAt(scrollTopRef.current);
+      for (const path of entriesToEvict(idle, (p) => layout.indexOf(p), center)) {
+        const models = entries.get(path)?.models;
+        entries.delete(path);
+        models?.original.dispose();
+        models?.modified.dispose();
+      }
+    }, [rowStore]);
 
     // Assign pool editors to the visible files (document order, capped at the pool
     // size), recycling editors off files that scrolled away and creating new ones
@@ -754,7 +901,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       for (const slot of free.slice(fi)) {
         if (slot.path) parkSlot(slot);
       }
-    }, [attachSlot, parkSlot, fetchBatch, createSlot, flinging, deferSync]);
+      evictFarEntries();
+    }, [attachSlot, parkSlot, fetchBatch, createSlot, flinging, deferSync, evictFarEntries]);
     syncRef.current = syncAssignments;
 
     // --- save / conflict / reconcile (per file, mirrors the single-file pane) ---
@@ -896,6 +1044,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
             readOnly: !editable,
           });
         }
+        if (original !== entry.original || disk !== entry.diskBaseline) holdLineOnScreen(path);
         if (original !== entry.original) {
           entry.original = original;
           suppressRef.current = true;
@@ -915,7 +1064,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         entry.diskBaseline = disk;
         entry.cleanVersionId = entry.models.modified.getAlternativeVersionId();
       }
-    }, [projectRoot, mode, baseBranch, isEditable, patchRow]);
+    }, [projectRoot, mode, baseBranch, isEditable, patchRow, holdLineOnScreen]);
     reconcileRef.current = reconcile;
 
     useGitChanged(projectRoot, reconcile);
@@ -1022,6 +1171,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         scrollSampleRef.current = { t, y, v: sample.v };
       }
       scrollTopRef.current = y;
+      for (const slot of slotsRef.current) placeSlot(slot, false);
       const at = layoutRef.current.indexAt(y);
       const atPath = at >= 0 ? filesRef.current[at]?.path : undefined;
       if (atPath) holdAnchor(atPath, y - layoutRef.current.top(at));
@@ -1033,7 +1183,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         lastActiveRef.current = p;
         onActiveFileChange(p);
       }
-    }, [updateView, activePath, onActiveFileChange, holdAnchor]);
+    }, [updateView, activePath, onActiveFileChange, holdAnchor, placeSlot]);
     const runFrameRef = useRef(runFrame);
     runFrameRef.current = runFrame;
 
@@ -1041,6 +1191,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       if (frameRafRef.current != null) return;
       frameRafRef.current = requestAnimationFrame(() => runFrameRef.current());
     }, []);
+    scheduleFrameRef.current = scheduleFrame;
 
     useEffect(() => {
       if (ready) syncAssignments();
@@ -1073,17 +1224,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         if (!changed) return;
         layoutDirtyRef.current = true;
         if (atEndRef.current && !suppressAnchorRef.current) {
-          const before = c.scrollTop;
-          compensatingRef.current = true;
-          c.scrollTop = c.scrollHeight - c.clientHeight;
-          if (c.scrollTop === before) compensatingRef.current = false;
-          scrollTopRef.current = c.scrollTop;
-          scrollSampleRef.current.y = c.scrollTop;
+          moveScroll(c, c.scrollHeight - c.clientHeight);
         } else if (shift && !suppressAnchorRef.current) {
-          compensatingRef.current = true;
-          c.scrollTop += shift;
-          scrollTopRef.current += shift;
-          scrollSampleRef.current.y += shift;
+          moveScroll(c, c.scrollTop + shift);
         }
         scheduleFrame();
       });
@@ -1134,13 +1277,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       if (c && target !== null && Math.abs(target - scrollTopRef.current) >= 1) {
         scrollTopRef.current = target;
         scrollSampleRef.current.y = target;
-        if (c.clientHeight > 0) {
-          const before = c.scrollTop;
-          compensatingRef.current = true;
-          c.scrollTop = target;
-          // A clamped move fires no scroll event to clear the flag.
-          if (c.scrollTop === before) compensatingRef.current = false;
-        }
+        if (c.clientHeight > 0) moveScroll(c, target);
       }
       updateView();
     }, [files, updateView]);
@@ -1170,8 +1307,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           hiddenRef.current = false;
           // Not every engine keeps a display:none box's scroll position.
           if (Math.abs(root.scrollTop - scrollTopRef.current) > 1) {
-            compensatingRef.current = true;
-            root.scrollTop = scrollTopRef.current;
+            moveScroll(root, scrollTopRef.current);
           }
         }
         if (widthChanged) {
@@ -1210,17 +1346,17 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const c = scrollRef.current;
       if (!c) return;
       const onScroll = () => {
-        if (compensatingRef.current) {
-          compensatingRef.current = false;
-          return;
-        }
+        const own = ownScrollTopRef.current;
+        ownScrollTopRef.current = null;
+        if (own !== null && Math.abs(c.scrollTop - own) < 1) return;
         lastScrollEventRef.current = performance.now();
         sampleVelocityRef.current = true;
+        for (const slot of slotsRef.current) if (slot.anchor) releaseAnchor(slot);
         scheduleFrame();
       };
       c.addEventListener("scroll", onScroll, { passive: true });
       return () => c.removeEventListener("scroll", onScroll);
-    }, [scheduleFrame]);
+    }, [scheduleFrame, releaseAnchor]);
 
     useImperativeHandle(
       ref,

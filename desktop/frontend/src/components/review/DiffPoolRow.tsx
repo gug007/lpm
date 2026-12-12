@@ -37,7 +37,7 @@ function DiffPoolRowInner({
   onResolve,
 }: DiffPoolRowProps) {
   const row = useStore(store, (s) => s.rows[path]) ?? EMPTY_ROW;
-  const { dirty, revealed, binary, tooLarge, theirs, height: placeholderHeight } = row;
+  const { dirty, binary, tooLarge, theirs, height } = row;
   const editable = isPathEditable(mode, status, binary || tooLarge);
   const { dot } = STATUS_DISPLAY[status] ?? DEFAULT_STATUS;
   return (
@@ -89,11 +89,8 @@ function DiffPoolRowInner({
           />
         </div>
       ) : (
-        <div
-          ref={bodyRef}
-          className="relative w-full"
-          style={{ minHeight: revealed ? undefined : placeholderHeight }}
-        />
+        // The diff's full height: its editor is a window over it, out of flow.
+        <div ref={bodyRef} className="relative w-full" style={{ minHeight: height }} />
       )}
     </div>
   );
