@@ -3,14 +3,8 @@
 import { useRef, useState } from "react";
 import { MotionToggle } from "@/components/home/paired-devices-pause";
 import { HighwaySpeedup } from "@/components/home/parallel-highway-speedup";
-import { HighwayTimeline, type HighwayLane } from "@/components/home/parallel-highway-timeline";
+import { HighwayTimeline } from "@/components/home/parallel-highway-timeline";
 import { useOnScreen } from "@/components/home/use-on-screen";
-
-const LANES: HighwayLane[] = [
-  { color: "#e8603c", task: "Sign-in page" },
-  { color: "#0d9488", task: "Cart bug" },
-  { color: "#7c3aed", task: "Payments" },
-];
 
 // The idea behind duplicates, told as a road whose length is the clock: three
 // tasks one after another take an hour and a half, three lanes take half an
@@ -49,7 +43,7 @@ export function ParallelHighway() {
             drive all three tasks at once in their own lanes and are done at
             30 minutes, so you get back an hour.
           </figcaption>
-          <HighwayTimeline lanes={LANES} />
+          <HighwayTimeline />
         </figure>
 
         <div className="mt-5 flex items-center justify-center gap-4">

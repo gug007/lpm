@@ -1,16 +1,14 @@
 import { HighwayTrail } from "@/components/home/parallel-highway-trail";
 
-export type HighwayLane = {
-  color: string;
-  task: string;
-};
-
-type Props = {
-  lanes: HighwayLane[];
-};
+const LANES = [
+  { color: "#e8603c", task: "Sign-in page" },
+  { color: "#0d9488", task: "Cart bug" },
+  { color: "#7c3aed", task: "Payments" },
+];
 
 const TRACK = "relative h-8 rounded-full bg-gray-100 sm:h-9 dark:bg-white/[0.07]";
-const HEADING = "flex items-baseline justify-between gap-3 font-bold";
+const HEADING =
+  "flex items-baseline justify-between gap-3 text-sm font-bold text-gray-900 sm:text-[15px] dark:text-white";
 
 const TICKS = [
   { label: "0", at: "left-0" },
@@ -19,21 +17,18 @@ const TICKS = [
   { label: "1h 30m", at: "right-0" },
 ];
 
-// The road's length is the clock, 30 minutes a task. One at a time, each car
-// starts where the last one stopped; in lpm duplicates they all start at 0,
-// and the road they leave empty is the time you get back.
-export function HighwayTimeline({ lanes }: Props) {
+export function HighwayTimeline() {
   return (
     <div
       aria-hidden="true"
       className="rounded-2xl border border-gray-200 bg-white p-4 [--hw-label:0px] sm:p-6 sm:[--hw-label:140px] dark:border-gray-800 dark:bg-white/[0.02]"
     >
       <div className={HEADING}>
-        <span className="text-sm text-gray-900 sm:text-[15px] dark:text-white">One at a time</span>
+        <span>One at a time</span>
         <span className="text-xs text-red-700 sm:text-[13px] dark:text-red-400">Done at 1h 30m</span>
       </div>
       <div className={`${TRACK} mt-3 ml-[var(--hw-label)] flex`}>
-        {lanes.map((lane, i) => (
+        {LANES.map((lane, i) => (
           <div key={lane.task} className="relative flex-1">
             <HighwayTrail color={lane.color} step={i} />
           </div>
@@ -41,11 +36,11 @@ export function HighwayTimeline({ lanes }: Props) {
       </div>
 
       <div className={`${HEADING} mt-6`}>
-        <span className="text-sm text-gray-900 sm:text-[15px] dark:text-white">lpm duplicates</span>
+        <span>lpm duplicates</span>
         <span className="text-xs text-green-700 sm:text-[13px] dark:text-green-400">Done at 30m</span>
       </div>
       <div className="relative mt-3 flex flex-col gap-2 sm:gap-1">
-        {lanes.map((lane) => (
+        {LANES.map((lane) => (
           <div key={lane.task} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
             <span className="text-xs leading-4 whitespace-nowrap text-gray-700 sm:w-[var(--hw-label)] sm:shrink-0 sm:pr-2 sm:text-[13px] dark:text-gray-300">
               {lane.task}

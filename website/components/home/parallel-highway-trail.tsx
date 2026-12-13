@@ -3,12 +3,10 @@ type Props = {
   step: number;
 };
 
-const STEPS = ["hw-trail-1", "hw-trail-2", "hw-trail-3"];
-
 export function HighwayTrail({ color, step }: Props) {
   return (
     <span
-      className={`${STEPS[step]} absolute inset-y-1 left-0 min-w-8 rounded-full sm:min-w-[46px]`}
+      className={`hw-trail hw-trail-${step + 1} absolute inset-y-1 left-0 min-w-8 rounded-full sm:min-w-[46px]`}
       style={{
         backgroundImage: `linear-gradient(90deg, transparent, color-mix(in srgb, ${color} 42%, transparent))`,
       }}
