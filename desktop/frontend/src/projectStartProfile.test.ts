@@ -3,27 +3,11 @@ import { projectStartProfile } from "./projectStartProfile";
 
 describe("projectStartProfile", () => {
   it("uses the active profile", () => {
-    expect(
-      projectStartProfile({
-        activeProfile: "api",
-        profiles: [
-          { name: "web", services: ["web"] },
-          { name: "api", services: ["api"] },
-        ],
-      }),
-    ).toBe("api");
+    expect(projectStartProfile({ activeProfile: "api" })).toBe("api");
   });
 
-  it("uses the first profile when none is active", () => {
-    expect(
-      projectStartProfile({
-        activeProfile: "",
-        profiles: [{ name: "web", services: ["web"] }],
-      }),
-    ).toBe("web");
-  });
-
-  it("uses all services when there are no profiles", () => {
-    expect(projectStartProfile({ activeProfile: "", profiles: [] })).toBe("");
+  // Naming the first profile started `backend` here instead of `default`.
+  it("leaves the choice to the backend when none is active", () => {
+    expect(projectStartProfile({ activeProfile: "" })).toBe("");
   });
 });

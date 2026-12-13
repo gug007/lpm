@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Network } from "lucide-react";
 import { SetCopyPorts } from "../../bridge/commands";
-import { COPY_PORT_STEP, nextSlots, portedServices, portPlan } from "../copyPorts";
+import { COPY_PORT_STEP, fixedHint, nextSlots, portedServices, portPlan } from "../copyPorts";
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
 import type { ProjectInfo } from "../types";
@@ -74,8 +74,4 @@ export function CopyPortsRow({ project, count, isWorktree }: CopyPortsRowProps) 
       )}
     </div>
   );
-}
-
-function fixedHint(port: number): string {
-  return `Its command says ${port}, so every copy would start it there. Write $PORT in its command instead.`;
 }

@@ -22,6 +22,11 @@ export function portedServices(original: ProjectInfo): PortedService[] {
     .filter((s) => s.port > 0);
 }
 
+// Why a `fixed` service can't move, with its name where nothing else shows it.
+export function fixedHint(port: number, name?: string): string {
+  return `${name ? `${name}'s` : "Its"} command says ${port}, so every copy would start it there. Write $PORT in its command instead.`;
+}
+
 // `${PORT:-3000}` falls back to 3000 only when PORT is unset, and lpm sets
 // PORT and LPM_PORT_* whenever the switch is on.
 function namesPort(cmd: string, port: number): boolean {

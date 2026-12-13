@@ -28,6 +28,11 @@ import { reifyTreeWithFreshPtys, legacyEntriesToTree } from "./persistedTree";
 import { stopLeftoverPtys } from "./leftoverPtys";
 import { claimUnclaimedTerminals, keptIdsOf, withTabsFor } from "./keptTerminals";
 
+// StrictMode mounts, cleans up and mounts again before this resolves, so a
+// restore that waits for it never takes back the kept terminals the mount that
+// stays will take, only to stop them.
+const afterRemount = () => Promise.resolve();
+
 interface UseSessionRestoreProps {
   projectName: string;
   treeRef: RefObject<PaneNode | null>;
@@ -98,14 +103,16 @@ export function useSessionRestore({
     if (!persistedTree) {
       let gone = false;
       const claimed: string[] = [];
-      void claimUnclaimedTerminals(projectName).then((ids) => {
-        claimed.push(...ids);
-        if (gone) return claimed.forEach((id) => StopTerminal(id).catch(() => {}));
-        if (ids.length === 0) return;
-        const tree = withTabsFor(ids, treeRef.current);
-        applyTree(tree, focusedRef.current ?? firstPaneId(tree));
-        onCountRef.current?.(collectTerminals(tree).length);
-      });
+      void afterRemount()
+        .then(() => (gone ? [] : claimUnclaimedTerminals(projectName)))
+        .then((ids) => {
+          claimed.push(...ids);
+          if (gone) return claimed.forEach((id) => StopTerminal(id).catch(() => {}));
+          if (ids.length === 0) return;
+          const tree = withTabsFor(ids, treeRef.current);
+          applyTree(tree, focusedRef.current ?? firstPaneId(tree));
+          onCountRef.current?.(collectTerminals(tree).length);
+        });
       return () => {
         gone = true;
         claimed.forEach((id) => StopTerminal(id).catch(() => {}));
@@ -126,6 +133,8 @@ export function useSessionRestore({
     const replacedIds: string[] = [];
 
     (async () => {
+      await afterRemount();
+      if (cancelled) return;
       const dropped: PersistedTab[] = [];
       const discarded: PersistedTab[] = [];
       const reified = await reifyTreeWithFreshPtys(

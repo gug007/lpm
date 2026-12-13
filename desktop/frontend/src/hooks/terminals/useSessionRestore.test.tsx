@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useRef, useState } from "react";
+import { act, StrictMode, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PersistedPaneNode } from "../../terminals";
@@ -171,6 +171,62 @@ describe("useSessionRestore kept terminals", () => {
     act(() => root.unmount());
 
     expect(h.stopTerminal.mock.calls.map(([id]) => id).sort()).toEqual(["demo-1", "demo-2"]);
+  });
+
+  // StrictMode's first mount, cleaned up at once, took the kept terminals back
+  // and then stopped them, killing every live tab across a reload.
+  it("takes the kept terminals back once under StrictMode and leaves them running", async () => {
+    h.reify.mockImplementation(
+      async (_n: unknown, _p: unknown, _s: string[], _d: unknown, _x: unknown, _r: unknown, keptIds: string[]) => {
+        keptIds.push("demo-1");
+        return makePaneLeaf("pane-1", [makeTerminal("demo-1", "Claude")]);
+      },
+    );
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Harness projectName="demo" />
+        </StrictMode>,
+      );
+    });
+
+    expect(h.reify).toHaveBeenCalledTimes(1);
+    expect(h.stopTerminal).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    expect(h.stopTerminal).toHaveBeenCalledWith("demo-1");
+  });
+
+  it("claims the kept terminals of a project with no saved tree once under StrictMode", async () => {
+    h.saved = null;
+    h.unclaimed.mockResolvedValue(["demo-9"]);
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Harness projectName="demo" />
+        </StrictMode>,
+      );
+    });
+
+    expect(h.unclaimed).toHaveBeenCalledTimes(1);
+    expect(h.stopTerminal).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+
+  it("stops the kept terminals of a restore whose view goes before it lands", async () => {
+    let finish!: () => void;
+    h.reify.mockImplementation(
+      async (_n: unknown, _p: unknown, _s: string[], _d: unknown, _x: unknown, _r: unknown, keptIds: string[]) => {
+        keptIds.push("demo-1");
+        await new Promise<void>((resolve) => (finish = resolve));
+        return makePaneLeaf("pane-1", [makeTerminal("demo-1", "Claude")]);
+      },
+    );
+    await mountAndRestore("demo");
+
+    act(() => root.unmount());
+    await act(async () => finish());
+
+    expect(h.stopTerminal).toHaveBeenCalledWith("demo-1");
   });
 
   it("gives a tab to a kept terminal no saved tab came back for", async () => {

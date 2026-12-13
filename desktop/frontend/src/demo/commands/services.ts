@@ -111,13 +111,25 @@ function withDeps(p: Project, names: string[]): string[] {
   return out;
 }
 
+// The profile the backend reports for a start that named none (match_profile):
+// the first by name whose services, with their dependencies, are the running ones.
+function matchProfile(p: Project, running: ReadonlySet<string>): string {
+  const match = [...p.profiles]
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
+    .find((pr) => {
+      const set = new Set(withDeps(p, pr.services));
+      return set.size === running.size && [...set].every((n) => running.has(n));
+    });
+  return match?.name ?? "";
+}
+
 // Starts exactly these services, leaving any that keep running untouched.
 function runOnly(p: Project, names: string[], profile = ""): void {
   const next = new Set(names.filter((n) => p.services.some((s) => s.name === n)));
   for (const name of p.running) if (!next.has(name)) halt(p, name);
   const started = [...next].filter((n) => !p.running.has(n));
   p.running = next;
-  p.activeProfile = next.size ? profile : "";
+  p.activeProfile = next.size ? profile || matchProfile(p, next) : "";
   for (const svc of p.services) if (started.includes(svc.name)) play(p, svc);
   changed();
   for (const name of p.running) publish(p, name);

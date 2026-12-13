@@ -5,7 +5,8 @@ import type { GalleryKindFilter } from "./galleryModel";
 // scope; null while one project is.
 export function gallerySummary(counts: Record<GalleryKindFilter, number>, projects: number | null): string {
   if (projects !== null) {
-    return `Everything your agents have made: ${count(counts.all, "item", "items")} across ${count(projects, "project", "projects")}.`;
+    const across = projects > 0 ? ` across ${count(projects, "project", "projects")}` : "";
+    return `Everything your agents have made: ${count(counts.all, "item", "items")}${across}.`;
   }
   if (counts.all === 0) return "Images and videos agents make in this project show up here.";
   return `${count(counts.image, "image", "images")} and ${count(counts.video, "video", "videos")} made in this project.`;
