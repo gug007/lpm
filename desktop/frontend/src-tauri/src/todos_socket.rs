@@ -106,7 +106,7 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
         "remove" => store.remove(app, &ask.id).map(|()| ask.id),
         "run" => {
             let agent = match ask.agent.is_empty() {
-                true => crate::talkplan::local_projects(app).1.into_iter().next(),
+                true => crate::talkplan::offered_agents().into_iter().next(),
                 false => None,
             };
             let agent = agent.map_or(ask.agent, |a| a.id);

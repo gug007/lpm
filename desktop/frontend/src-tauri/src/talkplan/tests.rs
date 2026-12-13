@@ -17,12 +17,13 @@ fn projects() -> Vec<TalkProject> {
     list
 }
 
-fn agents() -> Vec<TalkAgent> {
+pub(super) fn agents() -> Vec<TalkAgent> {
     [("claude", "Claude Code"), ("codex", "Codex")]
         .iter()
         .map(|(id, label)| TalkAgent {
             id: id.to_string(),
             label: label.to_string(),
+            ..TalkAgent::default()
         })
         .collect()
 }
@@ -33,6 +34,7 @@ fn tabs() -> Vec<TalkTab> {
         project: "saas-app".into(),
         label: "Fix checkout bug".into(),
         agent: "claude".into(),
+        ..TalkTab::default()
     }]
 }
 
@@ -44,24 +46,25 @@ fn todos() -> Vec<TalkTodo> {
     }]
 }
 
-fn ctx(can: TalkCan) -> TalkContext {
+pub(super) fn ctx(can: TalkCan) -> TalkContext {
     TalkContext {
         projects: projects(),
         agents: agents(),
         tabs: tabs(),
         todos: todos(),
         can,
+        ..TalkContext::default()
     }
 }
 
-fn now() -> NaiveDateTime {
+pub(super) fn now() -> NaiveDateTime {
     NaiveDate::from_ymd_opt(2026, 11, 29)
         .unwrap()
         .and_hms_opt(14, 5, 0)
         .unwrap()
 }
 
-fn ms(y: i32, m: u32, d: u32, h: u32, min: u32) -> i64 {
+pub(super) fn ms(y: i32, m: u32, d: u32, h: u32, min: u32) -> i64 {
     let t = NaiveDate::from_ymd_opt(y, m, d)
         .unwrap()
         .and_hms_opt(h, min, 0)
@@ -113,6 +116,7 @@ fn a_label_names_the_project_it_shows_as() {
         tabs: tabs(),
         todos: todos(),
         can: TalkCan::ALL,
+        ..TalkContext::default()
     };
     let raw = r#"{"project": "storefront", "where": "worktree", "agent": "CODEX", "prompt": "bump deps"}"#;
     let r = read_reply(raw, &c, now());

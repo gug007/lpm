@@ -6,8 +6,10 @@ import { useDelayedFlag } from "../../hooks/useDelayedFlag";
 import { useDictationHost } from "../../hooks/useDictationHost";
 import { DICTATION_AVAILABLE, useVoiceDictation } from "../../hooks/useVoiceDictation";
 import { isImeComposing } from "../../imeComposing";
-import { ACTIVE_PHASES, useDictationStore } from "../../store/dictation";
+import { ACTIVE_PHASES, useDictationStore, type DictationHint } from "../../store/dictation";
+import { useAppStore } from "../../store/app";
 import { useTalkStore } from "../../store/talk";
+import { talkProjects } from "../../talk/plan";
 import { DictationStrip } from "../dictation/DictationStrip";
 import { DictationTimer } from "../dictation/DictationTimer";
 import { MicIcon } from "../icons";
@@ -21,14 +23,20 @@ import { TalkWaitFooter } from "./TalkWaitFooter";
 import { TALK_QUIET_ACTION } from "./talkStyles";
 
 const HINT = "Name the project, say if you want a copy, and what to do";
+const CHANGE_HINT = "Say what to change, like “use Codex” or “in a worktree”";
 // A warm model is ready in milliseconds; only a longer wait says so.
 const LOADING_REVEAL_MS = 300;
+
+// A sentence for Talk names projects, tabs, actions and services: VoiceToText
+// is told to listen for them.
+const talkHint = (): DictationHint => ({ projects: talkProjects(useAppStore.getState().projects, {}) });
 
 // Where the sentence comes in: spoken through VoiceToText where it is
 // installed, typed everywhere. A take shows as its recording, not its words,
 // and once transcribed it sends itself.
 export function TalkAsk() {
   const text = useTalkStore((s) => s.text);
+  const changing = useTalkStore((s) => s.base !== null);
   const { setText, submit, close } = useTalkStore.getState();
   const { toggle, installOpen, setInstallOpen, startAfterInstall } = useVoiceDictation();
   const modelName = useDictationStore((s) => s.modelName);
@@ -54,14 +62,14 @@ export function TalkAsk() {
     const settle = () => {
       if (live) setAwaiting(false);
     };
-    const onSaid = () => void submit(field.value);
+    const onSaid = () => void submit(field.value, true);
     field.addEventListener(DICTATION_DELIVERED, onSaid);
     if (field.value) {
       field.setSelectionRange(field.value.length, field.value.length);
     } else if (DICTATION_AVAILABLE) {
       VoiceToTextAvailable().then((there) => {
         if (live && there && autoStart.current && useDictationStore.getState().phase === "idle") {
-          void toggle(field).finally(settle);
+          void toggle(field, talkHint()).finally(settle);
         } else {
           settle();
         }
@@ -86,13 +94,14 @@ export function TalkAsk() {
     voice === "connecting" || !modelName
       ? "Starting VoiceToText…"
       : `Loading ${modelName}…${progress != null ? ` ${Math.round(progress * 100)}%` : ""}`;
+  const hint = changing ? CHANGE_HINT : HINT;
   const [tile, title, subtitle]: [TalkTile, string, string] = transcribing
     ? ["working", "Transcribing", "Turning your recording into text"]
     : loading
       ? ["working", "Getting ready", loadingLine]
       : spoken
-        ? ["listening", "Listening", HINT]
-        : ["rest", "What should I do?", HINT];
+        ? ["listening", "Listening", hint]
+        : ["rest", changing ? "What should change?" : "What should I do?", hint];
 
   return (
     <section
@@ -135,8 +144,8 @@ export function TalkAsk() {
           }}
           rows={2}
           autoFocus
-          placeholder="Say or type what to do"
-          aria-label="What to do"
+          placeholder={changing ? "Say or type the change" : "Say or type what to do"}
+          aria-label={changing ? "What to change" : "What to do"}
           className={
             spoken
               ? "sr-only"
@@ -156,7 +165,7 @@ export function TalkAsk() {
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => void toggle(fieldRef.current)}
+                  onClick={() => void toggle(fieldRef.current, talkHint())}
                   aria-label="Speak"
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
@@ -207,7 +216,7 @@ export function TalkAsk() {
             className={`${BTN_PRIMARY} flex items-center gap-2`}
             title="Return"
           >
-            Make a plan
+            {changing ? "Change the plan" : "Make a plan"}
             <CornerDownLeft size={12} aria-hidden className="opacity-60" />
           </button>
         </div>

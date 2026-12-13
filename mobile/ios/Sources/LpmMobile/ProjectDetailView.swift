@@ -214,7 +214,11 @@ struct ProjectDetail: View {
             model.loadTerminals(project.name)
             model.loadBackgroundRuns(project.name)
             model.lastOpenedProject = project.name
+            model.talk.projectOnScreen = project.name
             openPendingNewTab()
+        }
+        .onDisappear {
+            if model.talk.projectOnScreen == project.name { model.talk.projectOnScreen = nil }
         }
         .task(id: "\(model.macAway)|\(terminalsLoaded)") {
             let kept = model.macAway && !terminalsLoaded ? await model.savedAgentTabs(project.name) : []

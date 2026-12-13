@@ -200,7 +200,7 @@ fun ProjectsRoute(
                 seeAll = { onNavigate(MessagesKey()) }
             )
         )
-        TalkSheetHost()
+        TalkSheetHost(reading = slots.messageReading)
 
         ProjectsDialogHost(
             dialog = dialog,

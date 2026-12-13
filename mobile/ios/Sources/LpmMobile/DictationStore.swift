@@ -28,7 +28,8 @@ final class DictationStore {
     private(set) var heard = ""
 
     @ObservationIgnored let meter = DictationMeter()
-    @ObservationIgnored var makeEngine: @MainActor () -> DictationEngine = { SpeechDictationEngine() }
+    /// Makes a take's engine; the hint ("talk") tells the Mac's VoiceToText what the words are likely to name.
+    @ObservationIgnored var makeEngine: @MainActor (_ hint: String?) -> DictationEngine = { _ in SpeechDictationEngine() }
     /// Runs before the microphone opens: read-aloud can't share it.
     @ObservationIgnored var willRecord: (() -> Void)?
 
@@ -74,7 +75,7 @@ final class DictationStore {
     }
 
     /// Start a take for `owner`; `insert` receives its words, and `failed` why there are none.
-    func start(owner: String, outOfSight: Bool = false, insert: @escaping (String) -> Void,
+    func start(owner: String, hint: String? = nil, outOfSight: Bool = false, insert: @escaping (String) -> Void,
                failed: ((DictationFailure) -> Void)? = nil) {
         guard Date() >= holdOffUntil else { return }
         switch phase {
@@ -92,7 +93,7 @@ final class DictationStore {
         heard = ""
         phase = .starting
         willRecord?()
-        let engine = makeEngine()
+        let engine = makeEngine(hint)
         self.engine = engine
         Haptics.tap()
         Task {

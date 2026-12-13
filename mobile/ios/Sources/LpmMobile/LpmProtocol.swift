@@ -128,8 +128,13 @@ enum Wire {
         json(["t": "uploadAbort", "id": id, "uploadId": uploadId])
     }
     /// A take the Mac transcribes, for one whose `features` has "dictation". `pcm` is
-    /// base64 of 16-bit little-endian mono samples at 16 kHz.
-    static func dictateStart(id: String) -> String { json(["t": "dictateStart", "id": id]) }
+    /// base64 of 16-bit little-endian mono samples at 16 kHz. `hint` "talk" asks for
+    /// the names a Talk sentence is likely to hold.
+    static func dictateStart(id: String, hint: String? = nil) -> String {
+        var o: [String: Any] = ["t": "dictateStart", "id": id]
+        if let hint { o["hint"] = hint }
+        return json(o)
+    }
     static func dictateAudio(id: String, pcm: String) -> String {
         json(["t": "dictateAudio", "id": id, "pcm": pcm])
     }

@@ -38,6 +38,9 @@ final class WatchTalk {
             }
         }
         guard let reply else { return .failed("The Mac didn't answer. Try again.") }
+        if let answer = reply.answer {
+            return WatchReply(answer: WatchAnswer(title: answer.title, lines: answer.lines))
+        }
         guard let plan = reply.plan else {
             return .failed(reply.unsupported ? "Update lpm on your Mac to use Talk." : reply.error)
         }
@@ -137,7 +140,7 @@ final class WatchTalk {
                 reply = planned
                 done(true)
             }
-            client.talkPlan(reqId: reqId, text: sentence)
+            client.talkPlan(reqId: reqId, text: sentence, can: Wire.watchTalkCan)
         }
         if old { return .failure(Failure(message: "Update lpm on \(mac.displayName) to use Talk.")) }
         guard finished, let reply else { return .failure(Failure(message: "Couldn't reach \(mac.displayName).")) }

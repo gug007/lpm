@@ -1,38 +1,22 @@
 package cx.lpm.mobile.feature.projects.talk
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.ContextMenu
-import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.TalkKind
 import cx.lpm.mobile.core.model.TalkPlan
@@ -41,23 +25,36 @@ import cx.lpm.mobile.core.model.TalkWhen
 import cx.lpm.mobile.core.model.TalkWhenChoice
 import cx.lpm.mobile.feature.projects.R
 
-/** What the plan's rows and buttons do. */
+/**
+ * What the plan's rows and buttons do. A row's change names its part of a plan of
+ * several, or `null` for the plan itself.
+ */
 @Immutable
 internal class TalkPlanActions(
-    val setProject: (String) -> Unit = {},
-    val setAgent: (String) -> Unit = {},
-    val setPrompt: (String) -> Unit = {},
-    val setTab: (String) -> Unit = {},
-    val setWhen: (TalkWhenChoice) -> Unit = {},
-    val setAt: (Long) -> Unit = {},
-    val setStepVerb: (Int, TalkVerb) -> Unit = { _, _ -> },
-    val removeStep: (Int) -> Unit = {},
+    val setProject: (String, Int?) -> Unit = { _, _ -> },
+    val setAgent: (String, Int?) -> Unit = { _, _ -> },
+    val setModel: (String, Int?) -> Unit = { _, _ -> },
+    val setEffort: (String, Int?) -> Unit = { _, _ -> },
+    val setLabel: (String, Int?) -> Unit = { _, _ -> },
+    val setPrompt: (String, Int?) -> Unit = { _, _ -> },
+    val setTab: (String, Int?) -> Unit = { _, _ -> },
+    val setWhen: (TalkWhenChoice, Int?) -> Unit = { _, _ -> },
+    val setAt: (Long, Int?) -> Unit = { _, _ -> },
+    val setStepVerb: (Int, TalkVerb, Int?) -> Unit = { _, _, _ -> },
+    /** A service ticked or cleared in a step's list; `null` picks every service. */
+    val toggleStepService: (Int, String?, Int?) -> Unit = { _, _, _ -> },
+    val moveStep: (Int, Int, Int?) -> Unit = { _, _, _ -> },
+    val addStep: (Int?) -> Unit = {},
+    val removeStep: (Int, Int?) -> Unit = { _, _ -> },
+    val dropPart: (Int) -> Unit = {},
+    val startChange: () -> Unit = {},
     val approve: () -> Unit = {}
 )
 
 /**
  * The plan the Mac made of the sentence, a step a row (iOS `TalkPlanView`), each open to
- * a change before Approve sends it back.
+ * a change before Approve sends it back. Where the Mac takes changes said, the sentence
+ * offers one, and the subtitle says what the last one did.
  */
 @Composable
 internal fun TalkPlanView(
@@ -69,43 +66,63 @@ internal fun TalkPlanView(
 ) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
-    val running = state.talk.running
+    val talk = state.talk
+    val running = talk.running
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = stringResource(R.string.talk_plan_title),
-                style = type.title3.copy(fontWeight = FontWeight.Bold),
-                color = colors.label,
-                modifier = Modifier
-                    .weight(1f)
-                    .alignByBaseline()
-            )
-            Text(
-                text = plan.stepCount,
-                style = type.subheadline,
-                color = colors.secondaryLabel,
-                modifier = Modifier.alignByBaseline()
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = if (plan.kind == TalkKind.Parts) {
+                        pluralStringResource(
+                            R.plurals.talk_parts_title,
+                            plan.parts.size,
+                            plan.parts.size
+                        )
+                    } else {
+                        stringResource(R.string.talk_plan_title)
+                    },
+                    style = type.title3.copy(fontWeight = FontWeight.Bold),
+                    color = colors.label,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alignByBaseline()
+                )
+                Text(
+                    text = plan.stepCount,
+                    style = type.subheadline,
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.alignByBaseline()
+                )
+            }
+            if (talk.changed.isNotEmpty()) {
+                Text(talk.changed, style = type.subheadline, color = colors.secondaryLabel)
+            }
         }
-        when (plan.kind) {
-            TalkKind.Agent -> TalkAgentRows(plan, state, actions)
-            TalkKind.Send -> TalkSendRows(plan, state, actions)
-            TalkKind.Steps -> TalkStepRows(plan, state, actions)
+        TalkHeard(talk, onChange = actions.startChange.takeIf { talk.changeable && !running })
+        if (plan.kind == TalkKind.Parts) {
+            TalkPartRows(plan, state, actions)
+        } else {
+            TalkPlanRows(plan, part = null, candidates = talk.candidates, state, actions)
         }
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            state.talk.runError?.let {
+            talk.runError?.let {
                 Text(it, style = type.footnote, color = colors.red, textAlign = TextAlign.Center)
             }
-            Text(
-                text = footnote(plan, state),
-                style = type.footnote,
-                color = colors.secondaryLabel,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            val footnote = footnote(plan, state)
+            if (footnote.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+            } else {
+                Text(
+                    text = footnote,
+                    style = type.footnote,
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
             TalkSheetButton(
                 text = stringResource(
                     if (plan.later) R.string.talk_schedule else R.string.talk_approve
@@ -119,7 +136,24 @@ internal fun TalkPlanView(
     }
 }
 
-/** The line over Approve: what Approve will do when it isn't plain. */
+/** One plan's rows, for its kind; [part] names a part of a plan of several. */
+@Composable
+internal fun TalkPlanRows(
+    plan: TalkPlan,
+    part: Int?,
+    candidates: List<String>,
+    state: TalkUiState,
+    actions: TalkPlanActions
+) {
+    when (plan.kind) {
+        TalkKind.Agent -> TalkAgentRows(plan, part, candidates, state, actions)
+        TalkKind.Send -> TalkSendRows(plan, part, state, actions)
+        TalkKind.Steps -> TalkStepRows(plan, part, state, actions)
+        TalkKind.Parts -> Unit
+    }
+}
+
+/** The line over Approve: what Approve will do when it isn't plain, else nothing. */
 @Composable
 private fun footnote(plan: TalkPlan, state: TalkUiState): String = when {
     plan.kind == TalkKind.Agent && plan.whenRun == TalkWhen.At -> if (plan.project.isEmpty()) {
@@ -136,109 +170,5 @@ private fun footnote(plan: TalkPlan, state: TalkUiState): String = when {
         R.string.talk_waits_send_later
     )
 
-    else -> stringResource(R.string.talk_nothing_runs)
-}
-
-/** "Change" over a menu of [choices], the one in the plan checked, and Remove when given. */
-@Composable
-internal fun ChangeMenu(
-    choices: List<TalkChoice>,
-    picked: String,
-    enabled: Boolean,
-    onPick: (String) -> Unit,
-    onRemove: (() -> Unit)? = null
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TalkPlanRowLabel(
-            title = stringResource(R.string.talk_change),
-            onClick = { open = true },
-            enabled = enabled
-        )
-        ContextMenu(expanded = open, onDismissRequest = { open = false }) {
-            choices.forEach { choice ->
-                ContextMenuItem(
-                    title = choice.title,
-                    onClick = { onPick(choice.id) },
-                    icon = if (choice.id == picked) {
-                        painterResource(DesignR.drawable.ic_check)
-                    } else {
-                        null
-                    },
-                    iconDescription = stringResource(R.string.auto_pull_selected)
-                )
-            }
-            onRemove?.let {
-                ContextMenuItem(
-                    title = stringResource(R.string.talk_remove),
-                    onClick = it,
-                    destructive = true
-                )
-            }
-        }
-    }
-}
-
-/** The Send row: the prompt, or a field while Edit is on. */
-@Composable
-internal fun TalkPromptRow(prompt: String, running: Boolean, onChange: (String) -> Unit) {
-    val colors = LpmTheme.colors
-    var editing by rememberSaveable { mutableStateOf(false) }
-    TalkPlanRow(
-        icon = painterResource(DesignR.drawable.ic_send),
-        iconSize = 22.dp,
-        title = stringResource(R.string.talk_send),
-        connects = false,
-        change = {
-            TalkPlanRowLabel(
-                title = stringResource(if (editing) R.string.talk_done else R.string.talk_edit),
-                onClick = { editing = !editing },
-                enabled = !running
-            )
-        }
-    ) {
-        if (editing) {
-            PromptField(prompt, onChange, enabled = !running)
-        } else {
-            Text(prompt, style = TalkPlanValueStyle, color = colors.label)
-        }
-    }
-}
-
-/** The prompt being edited, focused with the cursor after what the plan had. */
-@Composable
-private fun PromptField(value: String, onValueChange: (String) -> Unit, enabled: Boolean) {
-    val colors = LpmTheme.colors
-    val style = TalkPlanValueStyle.copy(color = colors.label)
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    val shown = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
-    BasicTextField(
-        value = shown,
-        onValueChange = {
-            field = it
-            if (it.text != value) onValueChange(it.text)
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focus),
-        enabled = enabled,
-        textStyle = style,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        minLines = 2,
-        maxLines = 8,
-        cursorBrush = SolidColor(colors.tint),
-        decorationBox = { inner ->
-            Box {
-                if (value.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.talk_prompt),
-                        style = style.copy(color = colors.placeholderText)
-                    )
-                }
-                inner()
-            }
-        }
-    )
+    else -> ""
 }

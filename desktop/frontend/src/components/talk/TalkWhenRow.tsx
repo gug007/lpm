@@ -27,6 +27,8 @@ function triggerLabel(plan: TalkPlan, choice: TalkWhenChoice): string {
 
 interface TalkWhenRowProps {
   plan: TalkPlan;
+  // A "parts" plan's part the row belongs to.
+  part?: number;
   status: TalkRowStatus;
   last?: boolean;
   onPicked: () => void;
@@ -34,12 +36,12 @@ interface TalkWhenRowProps {
 
 // When the plan runs: a menu of the ways it can, and the time it runs at once
 // one is picked. A repeating plan edits its clock, and a weekly one its day too.
-export function TalkWhenRow({ plan, status, last = false, onPicked }: TalkWhenRowProps) {
+export function TalkWhenRow({ plan, part, status, last = false, onPicked }: TalkWhenRowProps) {
   const running = useTalkStore((s) => s.phase === "running");
   const { edit } = useTalkStore.getState();
   const choice = talkWhenChoice(plan);
   const setAt = (at: number | null) => {
-    if (at !== null) edit({ at });
+    if (at !== null) edit({ at }, part);
   };
 
   return (
@@ -53,7 +55,7 @@ export function TalkWhenRow({ plan, status, last = false, onPicked }: TalkWhenRo
             picks={talkWhenChoices(plan.kind)}
             picked={choice}
             onPick={(id) => {
-              edit(withWhenChoice(plan, id as TalkWhenChoice));
+              edit(withWhenChoice(plan, id as TalkWhenChoice), part);
               onPicked();
             }}
             className={TALK_VALUE_MENU}

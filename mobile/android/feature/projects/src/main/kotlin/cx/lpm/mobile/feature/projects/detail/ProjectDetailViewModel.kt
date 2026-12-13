@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionAlerts
+import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.canCloseWhenDone
@@ -158,16 +159,19 @@ class ProjectDetailViewModel @AssistedInject constructor(
 
     /**
      * The screen came up: its title follows the project's changes while it shows, and
-     * the app icon's New Tab offers this project next (a machine visit's projects aren't
-     * the live Mac's).
+     * the app icon's New Tab offers this project next and Talk takes it for "here" (a
+     * machine visit's projects aren't the live Mac's).
      */
     fun appear() {
         git?.follow(key.project)
-        if (key.session == SessionKey.Live) opens.opened(key.project)
+        if (key.session != SessionKey.Live) return
+        opens.opened(key.project)
+        session?.store<TalkStore>()?.showProject(key.project)
     }
 
     fun disappear() {
         git?.unfollow(key.project)
+        if (key.session == SessionKey.Live) session?.store<TalkStore>()?.hideProject(key.project)
     }
 
     /** Takes the app icon's New Tab when it's for this project on the live Mac. */

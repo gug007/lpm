@@ -1,9 +1,11 @@
 import type { CommandMap } from "../backend";
 import { todoTitle } from "../../todos";
+import { projects as demoProjects } from "./state";
 import { demoWaitingTodos } from "./todos";
 import {
   fullTalkPlan,
   type TalkAgentOption,
+  type TalkFocus,
   type TalkPlace,
   type TalkPlan,
   type TalkProjectOption,
@@ -73,10 +75,13 @@ function demoSavedTodo(lower: string) {
 // The sample Mac sorts a sentence by the words in it, with no AI behind it:
 // a project it names, "copy" or "worktree", an agent it names, a time, or a
 // service or action of the project.
-function demoPlan(text: string, projects: TalkProjectOption[], agents: TalkAgentOption[]): TalkReply {
+function demoPlan(text: string, projects: TalkProjectOption[], agents: TalkAgentOption[], focus?: TalkFocus): TalkReply {
   const said = text.trim();
   const lower = said.toLowerCase();
   if (!said) return { ok: false, error: "Say or type what to do first.", unsupported: false };
+  if (QUESTION.test(lower)) return demoAnswer(lower);
+  const pieces = said.split(THEN).filter((p) => p.trim());
+  if (pieces.length > 1) return demoParts(pieces, projects, agents, focus);
   if (lower.includes("delete")) {
     return {
       ok: false,
@@ -84,7 +89,9 @@ function demoPlan(text: string, projects: TalkProjectOption[], agents: TalkAgent
       unsupported: true,
     };
   }
-  const named = projects.find((p) => lower.includes(p.name.toLowerCase()) || lower.includes(p.label.toLowerCase()));
+  const here = /\b(here|this project)\b/.test(lower) ? projects.find((p) => p.name === focus?.project) : undefined;
+  const named =
+    projects.find((p) => lower.includes(p.name.toLowerCase()) || lower.includes(p.label.toLowerCase())) ?? here;
   const todo = demoTodo(said, lower, named);
   if (todo) return { ok: true, plan: todo, candidates: [], tabs: [] };
   const saved = /^run\b/.test(lower) && /\bone\b|\bto-?do\b/.test(lower) ? demoSavedTodo(lower) : undefined;
@@ -120,7 +127,67 @@ function demoPlan(text: string, projects: TalkProjectOption[], agents: TalkAgent
   };
 }
 
+const QUESTION = /^(what|what's|whats|is|are|which|how many|who)\b|\?$/;
+const THEN = /\s*,?\s*\b(?:and then|then)\b\s*/i;
+
+// "what's running?", "what's on my to-do list?", "what are my agents doing?",
+// answered from the sample workspace.
+function demoAnswer(lower: string): TalkReply {
+  if (/to-?dos?|list|next/.test(lower)) {
+    const titles = demoWaitingTodos().map((t) => todoTitle(t.text));
+    const title = titles.length ? `${titles.length} to-dos waiting.` : "No to-dos.";
+    const lines = titles.length ? [`Up next: ${titles.slice(0, 3).join("; ")}.`] : [];
+    return { ok: true, answer: { title, lines, say: [title, ...lines].join(" ") } };
+  }
+  if (/agent|claude|codex|done|working/.test(lower)) {
+    const title = "No agent is working.";
+    return { ok: true, answer: { title, lines: [], say: title } };
+  }
+  const running = [...demoProjects.values()].filter((p) => p.running.size > 0);
+  const title = running.length ? `${running.length} running.` : "Nothing is running.";
+  const lines = running.slice(0, 8).map((p) => `${p.label || p.name}: ${[...p.running].join(", ")}.`);
+  return { ok: true, answer: { title, lines, say: [title, ...lines].join(" ") } };
+}
+
+// "restart the api, then have Claude fix the test": each piece a plan of its own.
+function demoParts(pieces: string[], projects: TalkProjectOption[], agents: TalkAgentOption[], focus?: TalkFocus): TalkReply {
+  const parts: TalkPlan[] = [];
+  for (const piece of pieces.slice(0, 4)) {
+    const one = demoPlan(piece, projects, agents, focus);
+    if (!one.ok || !("plan" in one)) return one;
+    parts.push({ ...one.plan, candidates: one.candidates });
+  }
+  return { ok: true, plan: fullTalkPlan({ kind: "parts", parts }), candidates: [], tabs: [] };
+}
+
+// "make it a worktree", "use Codex", "on Opus": the plan on screen, changed.
+function demoChange(text: string, current: TalkPlan, agents: TalkAgentOption[]): TalkReply {
+  const lower = text.toLowerCase();
+  const where: TalkPlace | undefined = lower.includes("worktree")
+    ? "worktree"
+    : /\b(duplicate|copy)\b/.test(lower)
+      ? "copy"
+      : /\bin the project\b|\bhere\b/.test(lower)
+        ? "here"
+        : undefined;
+  const agent = agents.find((a) => lower.includes(a.id) || lower.includes(a.label.toLowerCase()));
+  const model = agent?.models?.find((m) => m.value && lower.includes(m.label.toLowerCase()))?.value;
+  const patch: Partial<TalkPlan> = {
+    ...(where ? { where, label: where === "here" ? "" : current.label || "talk" } : {}),
+    ...(agent ? { agent: agent.id, model: model ?? "", effort: "" } : {}),
+  };
+  if (!Object.keys(patch).length) return { ok: false, error: "I didn't catch what to change.", unsupported: false };
+  if (current.kind === "parts") {
+    const parts = (current.parts ?? []).map((p) => (p.kind === "agent" ? { ...p, ...patch } : p));
+    return { ok: true, plan: fullTalkPlan({ ...current, parts }), candidates: [], tabs: [] };
+  }
+  return { ok: true, plan: fullTalkPlan({ ...current, ...patch }), candidates: [], tabs: [] };
+}
+
 export const talkCommands: CommandMap = {
-  talk_plan: ({ text, projects, agents }) =>
-    demoPlan(String(text ?? ""), (projects ?? []) as TalkProjectOption[], (agents ?? []) as TalkAgentOption[]),
+  talk_plan: ({ text, projects, agents, focus, current }) => {
+    const options = (agents ?? []) as TalkAgentOption[];
+    if (current) return demoChange(String(text ?? ""), current as TalkPlan, options);
+    return demoPlan(String(text ?? ""), (projects ?? []) as TalkProjectOption[], options, focus as TalkFocus | undefined);
+  },
 };

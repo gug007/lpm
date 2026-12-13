@@ -198,7 +198,7 @@ export function useAppEvents(): void {
         } & RemoteTabRequest
       > = (await RemoteTakeRunActions().catch(() => [])) ?? [];
       for (const req of pending) {
-        if (req?.talk) void runTalkPlan(fullTalkPlan(req.talk));
+        if (req?.talk) void runTalkPlan(fullTalkPlan(req.talk)).then((end) => end.done || !end.error || toast.error(end.error));
         else if (req?.project)
           triggerRemoteAction(req.project, req.action ?? null, req.inputValues, req.confirmed, {
             agent: req.agent,

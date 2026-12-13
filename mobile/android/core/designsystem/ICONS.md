@@ -249,6 +249,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `waveform` (Talk) | `graphic_eq` | 28 dp on a 56 dp tint circle | the Talk button over the projects list | "Talk" |
 | `plus.square.on.square` / `sparkle` / `paperplane` (Talk plan) | `library_add` / `auto_awesome` (fill) / `send` | 19 dp / 18 dp / 22 dp on a 36 dp tile | a Talk plan's steps: where, Start, Send | |
 | `mic.circle.fill` (Talk) | `mic` on a label-colored circle (`DictationMicDisc`) | 20 dp on a 30 dp circle | the Talk sheet's mic | "Dictate" |
+| `tag` / `wand.and.stars` / `xmark` / `chevron.up.chevron.down` / `plus` / `arrow.up` / `arrow.down` (Talk plan) | `sell` / `auto_fix_high` / `close` / `unfold_more` / `add` / `arrow_upward` / `arrow_downward` | 19 dp on a 36 dp tile / 16 dp / 12 dp in a 32 dp target / 12 dp / 16 dp / 22 dp in menus | a Talk plan's Name row, Change, a part's drop, the model and effort menus, "+ Step", Move up, Move down | "Say what to change", "Drop part N", "Add a step" |
 | `clock` / `play.fill` / `xmark` (Run after menu) | `schedule` / `play_arrow` (fill) / `close` | 22 dp | an action's long-press "Run After…", "Wait for Something Else…", the waiting header, "Run Now", "Don't Run" | |
 | `clock` (Run after chip, note) | `schedule` | 12 dp on the chip, 16 dp in the inputs sheet's note | a waiting action's "after CI" chip; "Runs once, after …" over its questions | |
 | `sparkle` / `bolt` (Run After rows) | `auto_awesome` (fill) / `bolt` | 22 dp | the Run After sheet's agent and action rows (CI rows use `CiStateIcon`) | |
@@ -311,6 +312,7 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `clock` (watch chip) | `schedule` | 14 dp | a suggestion said on this watch before | "Recent" |
 | `checkmark.circle.fill` / `exclamationmark.triangle.fill` (watch outcome) | `check_circle` (fill) / `warning` | 44 dp | "Sent to Claude" / "Not sent" | |
 | `chevron.right` (watch plan) | `chevron_right` | 18 dp | a plan's missing project or agent, which opens the pick list | |
+| `questionmark.bubble` (watch Talk) | `contact_support` | 18 dp in Recent | a sentence the Mac answered, among Talk's recent sentences | |
 | `clock` / `plus.square.on.square` / `sparkle` / `terminal` / `paperplane` / `play` / `stop` / `arrow.clockwise` / `bolt` (watch plan steps) | `schedule` / `library_add` / `auto_awesome` (fill) / `terminal` / `send` / `play_arrow` (fill) / `stop` (fill) / `refresh` / `bolt` | 16 dp in a plan, 18 dp in Recent | a Talk plan's rows and recent sentences | |
 | `bubble.left.and.text.bubble.right` (replies) | `forum` | 22 dp, 48 dp | the projects "…" menu's Messages, and Messages with no replies | |
 | `envelope.open` / `envelope.badge` (replies) | `drafts` / `mark_email_unread` | 22 dp | a reply's swipe and long-press Mark as Read / Mark as Unread | |

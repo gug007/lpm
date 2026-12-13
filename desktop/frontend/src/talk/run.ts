@@ -1,7 +1,6 @@
 import { ListJobs, StartProjectWithServices } from "../../bridge/commands";
 import { makeCopyForTask } from "../copyForTask";
 import { saveJobDraft } from "../jobsSave";
-import { toast } from "../notifications/toast";
 import { projectStartProfile } from "../projectStartProfile";
 import { startPromptInNewTab } from "../sendToNewTab";
 import { addTodo, findTodo } from "../store/todos";
@@ -10,22 +9,49 @@ import { todoText } from "../todos";
 import { useAppStore } from "../store/app";
 import { schedulePrompt, sendPromptNow, type ScheduledPromptKind } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
-import type { TalkPlan, TalkStep } from "./plan";
+import { talkPlanParts, type TalkPlan, type TalkStep } from "./plan";
+import { talkBefore, talkUnits, type TalkCursor } from "./progress";
 import { talkJobDraft } from "./when";
 
+// How a run ended: every part ran, or one stopped it, with why when it
+// can say ("" when its own toast already did).
+export type TalkRunEnd = { done: true } | { done: false; at: TalkCursor; error: string };
+
+interface RunOptions {
+  // Where to start: after a stop, the step to try again, or the one after it to skip.
+  from?: TalkCursor;
+  onAt?: (at: TalkCursor) => void;
+}
+
 // Runs an approved plan behind whatever is on screen, the way the buttons it
-// stands for would. False when nothing ran, which the step that failed has
-// already said in its own toast.
-export async function runTalkPlan(plan: TalkPlan): Promise<boolean> {
+// stands for would: each part in order, and a steps part one step at a time.
+export async function runTalkPlan(plan: TalkPlan, { from = { part: 0, step: 0 }, onAt }: RunOptions = {}): Promise<TalkRunEnd> {
+  const parts = talkPlanParts(plan);
+  for (const at of talkUnits(plan)) {
+    if (talkBefore(at, from)) continue;
+    onAt?.(at);
+    const one = parts[at.part];
+    try {
+      if (one.kind === "steps") await runStep(one.steps[at.step]);
+      else if (!(await runOne(one))) return { done: false, at, error: "" };
+    } catch (err) {
+      return { done: false, at, error: String(err instanceof Error ? err.message : err) };
+    }
+  }
+  return { done: true };
+}
+
+// One plan that isn't steps. False when nothing ran, which the step that
+// failed has already said in its own toast.
+function runOne(plan: TalkPlan): Promise<boolean> {
   if (plan.kind === "todo") return saveTodo(plan);
-  if (plan.kind === "steps") return runSteps(plan.steps);
   if (plan.kind === "send") return sendToTab(plan);
   if (plan.when === "at") return saveAutomation(plan);
   return startAgent(plan);
 }
 
 async function saveTodo(plan: TalkPlan): Promise<boolean> {
-  await addTodo(plan.project, todoText(plan.label, plan.prompt));
+  await addTodo(plan.project, todoText(plan.label, plan.prompt), plan.nextOn);
   return true;
 }
 
@@ -40,7 +66,7 @@ async function startAgent(plan: TalkPlan): Promise<boolean> {
     target = await makeCopyForTask(plan.project, plan.where, plan.label);
     if (!target) return false;
   }
-  startPromptInNewTab(target, { agent: plan.agent }, plan.prompt, {});
+  startPromptInNewTab(target, { agent: plan.agent, model: plan.model, effort: plan.effort }, plan.prompt, {});
   return true;
 }
 
@@ -75,13 +101,16 @@ async function sendToTab(plan: TalkPlan): Promise<boolean> {
   return true;
 }
 
+// One service or action step. Throws when it can tell the step failed, so
+// the plan stops there.
 async function runStep(step: TalkStep): Promise<void> {
   const app = useAppStore.getState();
   const { project, services } = step;
   if (step.do === "action") {
     const action = app.projects.find((p) => p.name === project)?.actions.find((a) => a.name === step.action);
+    if (!action) throw new Error(`${project} has no action called “${step.label || step.action}”.`);
     // One that asks for values or a confirmation asks on screen; any other runs out of sight.
-    const asks = (action?.inputs?.length ?? 0) > 0 || action?.confirm === true;
+    const asks = (action.inputs?.length ?? 0) > 0 || action.confirm === true;
     app.triggerRemoteAction(project, step.action, asks ? undefined : {}, !asks);
     return;
   }
@@ -96,18 +125,14 @@ async function runStep(step: TalkStep): Promise<void> {
     try {
       await StartProjectWithServices(project, services);
     } catch (err) {
-      toast.error(`Failed to start ${services.join(", ")}: ${String(err)}`);
+      throw new Error(`Couldn't start ${services.join(", ")}: ${String(err)}`);
+    } finally {
+      await app.refreshProjects();
     }
-    await app.refreshProjects();
     return;
   }
   for (const service of services) {
     if (step.do === "stop") await app.stopService(project, service);
     else await app.restartService(project, service);
   }
-}
-
-async function runSteps(steps: TalkStep[]): Promise<boolean> {
-  for (const step of steps) await runStep(step);
-  return true;
 }

@@ -1,0 +1,70 @@
+# Talk with a plan of several: one sentence becomes a restart and then a new agent,
+# each under its own line, run in order on Approve. Dropping a part leaves the other
+# as the plan.
+appId: cx.lpm.mobile
+name: 226-talk-parts
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "restart storefront then have claude fix the tests in blog"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run these 2 things\\?"
+    timeout: 10000
+- assertVisible: "Services"
+- assertVisible: "Restart"
+- assertVisible: "storefront · every service"
+- assertVisible: "Then · New agent"
+- assertVisible: "Claude Code"
+- assertVisible: "Default model"
+- assertVisible: "Default effort"
+- assertVisible: "Drop part 1"
+- assertVisible: "Drop part 2"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-parts-plan
+- tapOn: "Approve"
+- extendedWaitUntil:
+    notVisible: "Run these 2 things\\?"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "restart storefront then have claude fix the tests in blog"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run these 2 things\\?"
+    timeout: 10000
+- tapOn: "Drop part 1"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 3000
+- assertNotVisible: "Then · New agent"
+- assertNotVisible: "Drop part 1"
+- assertVisible: "blog"
+- assertVisible: "Claude Code"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-one-part-left
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Run this plan\\?"
+    timeout: 5000

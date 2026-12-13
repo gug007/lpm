@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The plan the Mac made of the sentence, a step a row, each open to a change
-/// before Approve sends it back.
+/// before Approve sends it back. Where the Mac takes changes said, the sentence
+/// offers one, and the subtitle says what the last one did.
 struct TalkPlanView: View {
     @Environment(AppModel.self) private var model
     let plan: TalkPlan
@@ -10,19 +11,27 @@ struct TalkPlanView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Run this plan?")
-                    .font(.title3.weight(.bold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(plan.stepCount)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(plan.title)
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(plan.stepCount)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                if !talk.changed.isEmpty {
+                    Text(talk.changed)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
+            TalkHeard(offersChange: talk.changeOffered && !talk.running)
             Group {
-                switch plan.kind {
-                case .agent: TalkAgentRows(plan: plan)
-                case .send: TalkSendRows(plan: plan)
-                case .steps: TalkStepRows(plan: plan)
+                if plan.kind == .parts {
+                    TalkPartRows(plan: plan)
+                } else {
+                    TalkPlanRows(plan: plan, part: nil, candidates: talk.candidates)
                 }
             }
             .disabled(talk.running)
@@ -47,10 +56,27 @@ struct TalkPlanView: View {
     }
 }
 
+/// One plan's rows, for its kind; `part` names a part of a plan of several.
+struct TalkPlanRows: View {
+    let plan: TalkPlan
+    let part: Int?
+    let candidates: [String]
+
+    var body: some View {
+        switch plan.kind {
+        case .agent: TalkAgentRows(plan: plan, part: part, candidates: candidates)
+        case .send: TalkSendRows(plan: plan, part: part)
+        case .steps: TalkStepRows(plan: plan, part: part)
+        case .parts: EmptyView()
+        }
+    }
+}
+
 /// A plan's prompt: shown, or a field while Edit is on.
 struct TalkPromptRow: View {
     @Environment(AppModel.self) private var model
     let prompt: String
+    let part: Int?
 
     @State private var editing = false
     @FocusState private var focused: Bool
@@ -58,8 +84,9 @@ struct TalkPromptRow: View {
     var body: some View {
         TalkPlanRow(icon: "paperplane", title: "Send", connects: false) {
             if editing {
-                TextField("Prompt", text: Binding(get: { prompt }, set: { model.talk.plan?.prompt = $0 }),
-                          axis: .vertical)
+                TextField("Prompt", text: Binding(get: { prompt }, set: { text in
+                    model.talk.edit(part) { $0.prompt = text }
+                }), axis: .vertical)
                     .lineLimit(2...8)
                     .focused($focused)
             } else {

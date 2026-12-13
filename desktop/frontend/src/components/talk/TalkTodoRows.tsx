@@ -1,24 +1,34 @@
-import { Folder, Inbox, ListChecks, Send } from "lucide-react";
+import { CalendarDays, Folder, Inbox, ListChecks, Send } from "lucide-react";
 import { useTalkStore } from "../../store/talk";
 import { talkProjectChoices, talkProjectLabel, type TalkPlan } from "../../talk/plan";
 import { INBOX } from "../../todos";
+import { dayLabel } from "../../todoDay";
+import { TodoDayPicker } from "../todos/TodoDayPicker";
 import { TalkPickMenu } from "./TalkPickMenu";
-import { TalkPlanRow, type TalkRowStatus } from "./TalkPlanRow";
+import { TalkLineField } from "./TalkLineField";
+import { TalkPlanRow } from "./TalkPlanRow";
 import { TalkPromptField } from "./TalkPromptField";
 import { TalkShown } from "./TalkShown";
 import { TalkShownPrompt } from "./TalkShownPrompt";
-import { TALK_TIME_FIELD, TALK_VALUE_MENU } from "./talkStyles";
+import { TALK_VALUE_MENU } from "./talkStyles";
+import { useTalkUnit } from "./useTalkRowStatus";
 
-// A to-do Talk heard: the project it's for (or the Inbox), its title, and the
-// prompt an agent gets when it's run.
-export function TalkTodoRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () => void }) {
-  const candidates = useTalkStore((s) => s.candidates);
+interface TalkTodoRowsProps {
+  plan: TalkPlan;
+  // A "parts" plan's part these rows show.
+  part?: number;
+  candidates: string[];
+  onPicked: () => void;
+}
+
+// A to-do Talk heard: the project it's for (or the Inbox), its title, the day
+// it comes up, and the prompt an agent gets when it's run.
+export function TalkTodoRows({ plan, part, candidates, onPicked }: TalkTodoRowsProps) {
   const projects = useTalkStore((s) => s.projects);
   const running = useTalkStore((s) => s.phase === "running");
-  const done = useTalkStore((s) => s.done);
+  const { status: first, rest, error } = useTalkUnit(part);
   const { edit, approve } = useTalkStore.getState();
 
-  const statusOf = (first: boolean): TalkRowStatus => (done ? "done" : running && first ? "running" : "idle");
   const projectText = plan.project ? talkProjectLabel(plan.project, projects) : INBOX;
   const picks = [
     ...talkProjectChoices(projects, candidates).map((p) => ({ id: p.name, label: p.label })),
@@ -27,7 +37,7 @@ export function TalkTodoRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () 
 
   return (
     <ol className="flex flex-col">
-      <TalkPlanRow icon={plan.project ? <Folder size={14} /> : <Inbox size={14} />} status={statusOf(true)} last={false} title="In">
+      <TalkPlanRow icon={plan.project ? <Folder size={14} /> : <Inbox size={14} />} status={first} last={false} title="In" note={first === "failed" ? error : undefined}>
         {running ? (
           <TalkShown>{projectText}</TalkShown>
         ) : (
@@ -36,7 +46,7 @@ export function TalkTodoRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () 
             picks={picks}
             picked={plan.project}
             onPick={(project) => {
-              edit({ project });
+              edit({ project }, part);
               onPicked();
             }}
             className={TALK_VALUE_MENU}
@@ -45,30 +55,32 @@ export function TalkTodoRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () 
           </TalkPickMenu>
         )}
       </TalkPlanRow>
-      <TalkPlanRow icon={<ListChecks size={14} />} status={statusOf(false)} last={false} title="To-do">
+      <TalkPlanRow icon={<ListChecks size={14} />} status={rest} last={false} title="To-do">
         {running ? (
           <TalkShown>{plan.label}</TalkShown>
         ) : (
-          <input
+          <TalkLineField
             value={plan.label}
-            onChange={(e) => edit({ label: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void approve();
-              }
-            }}
+            onChange={(label) => edit({ label }, part)}
+            onSubmit={() => void approve()}
             placeholder="A few words that name it"
-            aria-label="To-do title"
-            className={`${TALK_TIME_FIELD} w-full font-medium`}
+            ariaLabel="To-do title"
+            className="font-medium"
           />
         )}
       </TalkPlanRow>
-      <TalkPlanRow icon={<Send size={14} />} status={statusOf(false)} last title="Prompt">
+      <TalkPlanRow icon={<CalendarDays size={14} />} status={rest} last={false} title="Day">
+        {running ? (
+          <TalkShown>{plan.nextOn ? dayLabel(plan.nextOn, undefined, "short") : "Any day"}</TalkShown>
+        ) : (
+          <TodoDayPicker value={plan.nextOn} onChange={(nextOn) => edit({ nextOn }, part)} />
+        )}
+      </TalkPlanRow>
+      <TalkPlanRow icon={<Send size={14} />} status={rest} last title="Prompt">
         {running ? (
           <TalkShownPrompt text={plan.prompt} />
         ) : (
-          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt })} onSubmit={() => void approve()} />
+          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt }, part)} onSubmit={() => void approve()} />
         )}
       </TalkPlanRow>
     </ol>

@@ -85,6 +85,8 @@ internal class WatchTalkWording(
             TalkKind.Steps -> plan.steps.map {
                 WatchStep(it.verb.symbol, "${it.verb.title} ${stepLine(it)}")
             }
+
+            TalkKind.Parts -> plan.parts.flatMap { steps(it, nowMs) }
         }
     }
 
@@ -93,6 +95,7 @@ internal class WatchTalkWording(
         TalkKind.Agent -> "sparkle"
         TalkKind.Send -> "paperplane"
         TalkKind.Steps -> plan.steps.firstOrNull()?.verb?.symbol ?: "bolt"
+        TalkKind.Parts -> plan.parts.firstOrNull()?.let(::icon) ?: "bolt"
     }
 
     private val TalkVerb.symbol: String

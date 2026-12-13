@@ -529,13 +529,13 @@ final class AppModel {
     init(visitHost: AppModel? = nil) {
         self.visitHost = visitHost
         link.model = self
-        dictation.makeEngine = { [weak self] in
+        dictation.makeEngine = { [weak self] hint in
             if self?.demoMode == true { return DemoDictationEngine() }
             guard let self, let client, connection == .ready,
                   client.hostFeatures.contains(LpmClient.dictationFeature) else {
                 return SpeechDictationEngine()
             }
-            let engine = ComputerDictationEngine(client: client)
+            let engine = ComputerDictationEngine(client: client, hint: hint)
             computerDictation = engine
             return engine
         }

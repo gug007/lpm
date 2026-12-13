@@ -16,7 +16,12 @@ import cx.lpm.mobile.feature.projects.R
  * it, when, and what it says.
  */
 @Composable
-internal fun TalkSendRows(plan: TalkPlan, state: TalkUiState, actions: TalkPlanActions) {
+internal fun TalkSendRows(
+    plan: TalkPlan,
+    part: Int?,
+    state: TalkUiState,
+    actions: TalkPlanActions
+) {
     val colors = LpmTheme.colors
     val running = state.talk.running
     val tabs = state.tabs
@@ -30,7 +35,7 @@ internal fun TalkSendRows(plan: TalkPlan, state: TalkUiState, actions: TalkPlanA
                     choices = tabs,
                     picked = plan.tab,
                     enabled = !running && tabs.isNotEmpty(),
-                    onPick = actions.setTab
+                    onPick = { actions.setTab(it, part) }
                 )
             }
         ) {
@@ -40,7 +45,7 @@ internal fun TalkSendRows(plan: TalkPlan, state: TalkUiState, actions: TalkPlanA
                 color = if (plan.tab.isEmpty()) colors.orange else colors.label
             )
         }
-        TalkWhenRow(plan, running, actions)
-        TalkPromptRow(plan.prompt, running, actions.setPrompt)
+        TalkWhenRow(plan, part, running, actions)
+        TalkPromptRow(plan.prompt, running) { actions.setPrompt(it, part) }
     }
 }

@@ -258,6 +258,7 @@ const PHONE_FEATURES: &[&str] = &[
     pr_threads::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
+    talk::CHANGE_FEATURE,
     todos::FEATURE,
     todos::NEXT_ON_FEATURE,
     todos::RUN_IN_TAB_FEATURE,
@@ -4526,7 +4527,7 @@ fn handle_msg(
         // A take recorded on the phone and transcribed here (see remote/dictation).
         // Kept in `watches` too, so a phone that goes away ends it.
         "dictateStart" | "dictateAudio" | "dictateStop" | "dictateCancel" => {
-            dictation::handle(out, watches, t, &v)
+            dictation::handle(out, app, watches, t, &v)
         }
         // Paginated history query (keyset, page 60), mirroring the desktop popover:
         // this Mac's history merged with every connected paired computer's.

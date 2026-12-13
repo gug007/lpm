@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.TalkAnswer
+import cx.lpm.mobile.core.model.TalkFocus
 import cx.lpm.mobile.core.model.TalkKind
 import cx.lpm.mobile.core.model.TalkPlace
 import cx.lpm.mobile.core.model.TalkPlan
@@ -28,9 +30,156 @@ class TalkFrameTest {
     fun theSentenceGoesAsText() {
         assertFrame(
             """{ "t": "talkPlan", "reqId": "r1", "text": "fix the latest issue in glimpse",
-                 "can": ["send", "steps", "when"] }""",
+                 "can": ["send", "steps", "when", "parts", "answer", "model"] }""",
             Wire.talkPlan("r1", "fix the latest issue in glimpse")
         )
+        assertFrame(
+            """{ "t": "talkPlan", "reqId": "r1", "text": "restart the api",
+                 "can": ["send", "steps", "when", "answer"] }""",
+            Wire.talkPlan("r1", "restart the api", can = WireTalk.WATCH_TALK_CAN)
+        )
+    }
+
+    @Test
+    fun theSentenceSaysWhatThePhoneHasOpen() {
+        assertFrame(
+            """{ "t": "talkPlan", "reqId": "r1", "text": "fix the tests here",
+                 "can": ["send", "steps", "when", "parts", "answer", "model"],
+                 "focus": { "project": "glimpse", "tab": "k1" } }""",
+            Wire.talkPlan("r1", "fix the tests here", focus = TalkFocus("glimpse", "k1"))
+        )
+        assertFrame(
+            """{ "t": "talkPlan", "reqId": "r1", "text": "what's running?",
+                 "can": ["send", "steps", "when", "parts", "answer", "model"],
+                 "focus": { "project": "", "tab": "" } }""",
+            Wire.talkPlan("r1", "what's running?", focus = TalkFocus())
+        )
+    }
+
+    @Test
+    fun aChangeCarriesThePlanShown() {
+        assertFrame(
+            """{ "t": "talkPlan", "reqId": "r4", "text": "use codex",
+                 "can": ["send", "steps", "when", "parts", "answer", "model"],
+                 "focus": { "project": "", "tab": "" },
+                 "current": { "kind": "agent", "project": "glimpse", "where": "copy",
+                   "agent": "claude", "prompt": "fix the latest GitHub issue assigned to me",
+                   "label": "latest-issue", "tab": "", "when": "now", "at": 0, "repeat": "",
+                   "steps": [], "model": "opus", "effort": "high" } }""",
+            Wire.talkPlan(
+                "r4",
+                "use codex",
+                focus = TalkFocus(),
+                current = plan.copy(model = "opus", effort = "high")
+            )
+        )
+    }
+
+    @Test
+    fun aPlanOfSeveralGoesBackWhole() {
+        val parts = TalkPlan(
+            project = "",
+            place = TalkPlace.Here,
+            agent = "",
+            prompt = "",
+            label = "",
+            kind = TalkKind.Parts,
+            parts = listOf(
+                TalkPlan(
+                    project = "",
+                    place = TalkPlace.Here,
+                    agent = "",
+                    prompt = "",
+                    label = "",
+                    kind = TalkKind.Steps,
+                    steps = listOf(TalkStep(TalkVerb.Restart, "storefront"))
+                ),
+                TalkPlan(
+                    "",
+                    TalkPlace.Here,
+                    "codex",
+                    "fix the tests",
+                    "",
+                    candidates = listOf("blog", "api")
+                )
+            )
+        )
+        assertFrame(
+            """{ "t": "talkRun", "reqId": "r5", "plan": { "kind": "parts", "project": "",
+                 "where": "here", "agent": "", "prompt": "", "label": "", "tab": "",
+                 "when": "now", "at": 0, "repeat": "", "steps": [], "parts": [
+                   { "kind": "steps", "project": "", "where": "here", "agent": "", "prompt": "",
+                     "label": "", "tab": "", "when": "now", "at": 0, "repeat": "",
+                     "steps": [{ "do": "restart", "project": "storefront", "services": [],
+                       "action": "", "label": "" }] },
+                   { "kind": "agent", "project": "", "where": "here", "agent": "codex",
+                     "prompt": "fix the tests", "label": "", "tab": "", "when": "now", "at": 0,
+                     "repeat": "", "steps": [], "candidates": ["blog", "api"] }] } }""",
+            Wire.talkRun("r5", parts)
+        )
+    }
+
+    @Test
+    fun aPlanOfSeveralComesWithEachPartsProjects() {
+        val plan = decode<TalkPlanReply>(
+            """{ "t": "talkPlan", "reqId": "r1", "ok": true, "candidates": [], "tabs": [],
+                 "plan": { "kind": "parts", "project": "", "where": "here", "agent": "",
+                   "prompt": "", "label": "", "tab": "", "when": "now", "at": 0, "repeat": "",
+                   "steps": [], "todo": "", "parts": [
+                     { "kind": "steps", "where": "here", "steps": [
+                       { "do": "restart", "project": "storefront", "services": [] }] },
+                     { "kind": "agent", "project": "", "where": "worktree", "agent": "claude",
+                       "prompt": "fix the tests", "label": "talk", "model": "opus",
+                       "effort": "high", "candidates": ["blog", "api-gateway"] }] } }"""
+        ).plan!!
+        assertEquals(TalkKind.Parts, plan.kind)
+        assertEquals(listOf(TalkKind.Steps, TalkKind.Agent), plan.parts.map { it.kind })
+        val agent = plan.parts[1]
+        assertEquals(listOf("blog", "api-gateway"), agent.candidates)
+        assertEquals("opus", agent.model)
+        assertEquals("high", agent.effort)
+        assertFalse(plan.canRun)
+        assertEquals("4 steps", plan.stepCount)
+        assertTrue(plan.copy(parts = listOf(plan.parts[0], agent.copy(project = "blog"))).canRun)
+    }
+
+    @Test
+    fun aQuestionIsAnswered() {
+        val f = decode<TalkPlanReply>(
+            """{ "t": "talkPlan", "reqId": "r1", "ok": true, "answer": { "title": "2 running.",
+                 "lines": ["storefront: web, api.", "blog: web."],
+                 "say": "2 running. storefront: web, api. blog: web." } }"""
+        )
+        assertNull(f.plan)
+        assertEquals(
+            TalkAnswer(
+                "2 running.",
+                listOf("storefront: web, api.", "blog: web."),
+                "2 running. storefront: web, api. blog: web."
+            ),
+            f.answer
+        )
+        val bare = decode<TalkPlanReply>(
+            """{ "t": "talkPlan", "reqId": "r1", "ok": true, "answer": { "title": "Nothing is running." } }"""
+        )
+        assertEquals(
+            TalkAnswer("Nothing is running.", emptyList(), "Nothing is running."),
+            bare.answer
+        )
+        assertNull(
+            decode<TalkPlanReply>(
+                """{ "t": "talkPlan", "reqId": "r1", "ok": false, "answer": { "title": "x" } }"""
+            ).answer
+        )
+    }
+
+    @Test
+    fun aTalkTakeAsksForTheNamesItHolds() {
+        assertFrame(
+            """{ "t": "dictateStart", "id": "d1", "hint": "talk" }""",
+            Wire.dictateStart("d1", "talk")
+        )
+        assertFrame("""{ "t": "dictateStart", "id": "d1" }""", Wire.dictateStart("d1"))
     }
 
     @Test

@@ -14,6 +14,8 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "show_terminal",
   "unclaimed_terminals",
   "talk_plan",
+  // A Talk take's projects, a paired computer's among them, only name what to listen for.
+  "voice_to_text_start",
   "focus_detached_window",
   "focus_main_window",
   "restore_detached_windows",

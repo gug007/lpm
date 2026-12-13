@@ -253,7 +253,7 @@ pub fn project_display_name(name: &str) -> String {
     )
 }
 
-fn display_name_of(name: &str, label: &str, parent: Option<(&str, &str)>) -> String {
+pub(crate) fn display_name_of(name: &str, label: &str, parent: Option<(&str, &str)>) -> String {
     if !label.is_empty() {
         return label.to_string();
     }

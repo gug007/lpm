@@ -9,7 +9,7 @@ enum WatchRequest: Codable, Equatable {
     case list
     /// Press `action` on notification `item`, with the words a text button takes.
     case answer(item: String, action: String, text: String?)
-    /// Talk: what the Mac would do for `text`.
+    /// Talk: what the Mac would do for `text`, or its answer to it.
     case talkPlan(text: String)
     /// Talk: run the plan the Watch showed.
     case talkRun(plan: String)
@@ -20,6 +20,8 @@ enum WatchRequest: Codable, Equatable {
 struct WatchReply: Codable, Equatable {
     var items: [WatchItem]?
     var plan: WatchPlan?
+    /// Talk: what the Mac answered a question with.
+    var answer: WatchAnswer?
     /// What went wrong, in a sentence for the user; nil when it went through.
     var error: String?
 
@@ -89,6 +91,12 @@ struct WatchPlan: Codable, Equatable, Hashable {
     let button: String
     /// What the plan lacks that the Watch can choose: its project or its agent.
     let pick: WatchPick?
+}
+
+/// What the Mac answered a Talk question with ("is the agent done?").
+struct WatchAnswer: Codable, Equatable, Hashable {
+    let title: String
+    let lines: [String]
 }
 
 /// One row of a plan: a symbol and a line.

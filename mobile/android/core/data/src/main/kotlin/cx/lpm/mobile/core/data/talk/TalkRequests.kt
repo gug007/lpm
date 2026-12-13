@@ -3,8 +3,8 @@ package cx.lpm.mobile.core.data.talk
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.LpmClientFactory
-import cx.lpm.mobile.core.data.client.talkPlan
 import cx.lpm.mobile.core.data.client.talkRun
+import cx.lpm.mobile.core.data.client.watchTalkPlan
 import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.mac.CredentialStore
 import cx.lpm.mobile.core.data.mac.MacRecord
@@ -90,7 +90,7 @@ class TalkRequests @Inject constructor(
             if (LpmClient.TALK_FEATURE in client.hostFeatures) {
                 val reqId = UUID.randomUUID().toString()
                 client.onTalkPlan = { if (it.reqId == reqId) done(it) }
-                client.talkPlan(reqId, sentence)
+                client.watchTalkPlan(reqId, sentence)
             } else {
                 old = true
                 done(NO_PLAN)

@@ -18,7 +18,7 @@ tags: [demo, projects, talk]
 - extendedWaitUntil:
     visible: "I can't do that from here"
     timeout: 10000
-- assertVisible: "A plan can only duplicate a project, start an agent and send it a prompt."
+- assertVisible: "A plan can't delete projects."
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-unsupported

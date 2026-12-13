@@ -22,6 +22,7 @@
     <string name="wear_talk_finish_on_phone">Finish this plan on your phone.</string>
     <string name="wear_talk_say_differently">Say it differently</string>
     <string name="wear_talk_refused">The Mac couldn\'t do it.</string>
+    <string name="wear_talk_done">Done</string>
     <string name="wear_phone_away">Your phone isn\'t nearby.</string>
     <string name="wear_phone_slow">Your phone didn\'t answer in time.</string>
     <string name="wear_phone_failed">Couldn\'t reach your phone.</string>

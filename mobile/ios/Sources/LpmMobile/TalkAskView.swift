@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The sheet's first state: one sentence, typed or dictated. A take that ends
-/// with words sends them by itself; typed text waits for Make a plan.
+/// The sheet's first state: one sentence, typed or dictated, or a change to the
+/// plan on screen. A take that ends with words sends them by itself; typed text
+/// waits for Make a plan.
 struct TalkAskView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
@@ -16,9 +17,9 @@ struct TalkAskView: View {
         @Bindable var talk = model.talk
         let fieldHidden = stripShown && (!talk.hasText || !heardWords.isEmpty)
         VStack(alignment: .leading, spacing: 18) {
-            Text("What should I do?").font(.title3.weight(.bold))
+            Text(talk.changing ? "What should change?" : "What should I do?").font(.title3.weight(.bold))
             VStack(alignment: .leading, spacing: 8) {
-                TextField("Say or type what to do", text: $talk.text, axis: .vertical)
+                TextField(talk.changing ? Self.changeHint : "Say or type what to do", text: $talk.text, axis: .vertical)
                     .lineLimit(3...8)
                     .focused($focused)
                     .frame(height: fieldHidden ? 0 : nil)
@@ -48,16 +49,18 @@ struct TalkAskView: View {
             .padding(.bottom, 8)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             VStack(spacing: 4) {
-                TalkSheetButton("Make a plan", prominent: true) {
+                TalkSheetButton(talk.changing ? "Change the plan" : "Make a plan", prominent: true) {
                     focused = false
                     talk.makePlan()
                 }
                 .disabled(!talk.hasText || takeActive)
-                TalkSheetButton("Cancel") { talk.close() }
+                TalkSheetButton("Cancel") { talk.cancel() }
             }
         }
         .onDisappear { dictation.abandon(owner) }
     }
+
+    static let changeHint = "Say what to change, like “use Codex” or “in a worktree”"
 
     private var mic: some View {
         Button(action: startDictation) {

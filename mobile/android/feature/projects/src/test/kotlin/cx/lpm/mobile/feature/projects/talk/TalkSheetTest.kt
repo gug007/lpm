@@ -43,6 +43,8 @@ class TalkSheetTest {
     private fun plan(project: String = "storefront", place: TalkPlace = TalkPlace.Copy) =
         TalkPlan(project, place, agent = "claude", prompt = "Fix the cart badge", label = "talk")
 
+    private val prompt = hasSetTextAction() and hasText("Fix the cart badge", substring = true)
+
     private fun planned(plan: TalkPlan, running: Boolean = false, runError: String? = null) =
         TalkState(
             open = true,
@@ -71,9 +73,9 @@ class TalkSheetTest {
                         tryAgain = { events += "try again" },
                         close = { events += "close" },
                         plan = TalkPlanActions(
-                            setProject = { events += "project $it" },
-                            setAgent = { events += "agent $it" },
-                            setPrompt = { events += "prompt $it" },
+                            setProject = { name, _ -> events += "project $name" },
+                            setAgent = { id, _ -> events += "agent $id" },
+                            setPrompt = { prompt, _ -> events += "prompt $prompt" },
                             approve = { events += "approve" }
                         )
                     )
@@ -137,7 +139,7 @@ class TalkSheetTest {
         compose.onNodeWithText("Claude Code, in the copy").assertExists()
         compose.onNodeWithText("Send").assertExists()
         compose.onNodeWithText("Fix the cart badge").assertExists()
-        compose.onNodeWithText("Nothing runs until you approve").assertExists()
+        compose.onNodeWithText("Nothing runs until you approve").assertDoesNotExist()
         compose.onNodeWithText("Approve").assertIsEnabled().performClick()
         assertEquals(listOf("approve"), events)
     }
@@ -175,7 +177,7 @@ class TalkSheetTest {
         show(planned(plan()))
         compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithText("Done").assertExists()
-        compose.onNode(hasSetTextAction()).performTextInput(" Then commit.")
+        compose.onNode(prompt).performTextInput(" Then commit.")
         assertEquals(listOf("prompt Fix the cart badge Then commit."), events)
     }
 

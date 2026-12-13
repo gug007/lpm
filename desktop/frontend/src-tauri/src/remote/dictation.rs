@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::Arc;
+use tauri::AppHandle;
 
 /// The phone may send `dictateStart`, `dictateAudio`, `dictateStop` and
 /// `dictateCancel`. Offered only while an installed VoiceToText takes audio from
@@ -18,7 +19,8 @@ use std::sync::Arc;
 pub(super) const FEATURE: &str = "dictation";
 
 // One take per connection, under one key in the connection's `watches`, apart from
-// the project names its git watches are keyed by.
+// the project names its git watches are keyed by. A take whose `hint` is "talk" is
+// a sentence for Talk: VoiceToText is told this Mac's project names to listen for.
 const WATCH: &str = "dictation\u{0}";
 #[cfg(target_os = "macos")]
 const OUTDATED: &str = "Update VoiceToText to dictate from your phone.";
@@ -55,6 +57,7 @@ pub(super) fn available() -> bool {
 /// Answer one of `dictateStart`, `dictateAudio`, `dictateStop`, `dictateCancel`.
 pub(super) fn handle(
     out: &SyncSender<String>,
+    app: &AppHandle,
     watches: &mut HashMap<String, RemoteWatch>,
     t: &str,
     v: &Value,
@@ -68,7 +71,8 @@ pub(super) fn handle(
             id: id.to_string(),
             out: out.clone(),
         };
-        spawn_take(phone, feed.clone(), steps, stop.clone());
+        let talk = (v.get("hint").and_then(Value::as_str) == Some("talk")).then(|| app.clone());
+        spawn_take(phone, talk, feed.clone(), steps, stop.clone());
         let take = Take {
             id: id.to_string(),
             feed,
@@ -128,18 +132,40 @@ impl Phone {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn spawn_take(phone: Phone, _: Sender<Step>, _: Receiver<Step>, _: Arc<AtomicBool>) {
+fn spawn_take(
+    phone: Phone,
+    _: Option<AppHandle>,
+    _: Sender<Step>,
+    _: Receiver<Step>,
+    _: Arc<AtomicBool>,
+) {
     phone.refuse(
         "unavailable",
         "Voice dictation is not available on this platform",
     );
 }
 
+// The names a Talk sentence is likely to hold: this Mac's projects and its open
+// agent tabs, as the planner will match them.
 #[cfg(target_os = "macos")]
-fn spawn_take(phone: Phone, feed: Sender<Step>, steps: Receiver<Step>, stop: Arc<AtomicBool>) {
+fn talk_vocabulary(app: &AppHandle) -> Vec<String> {
+    crate::talkplan::vocabulary_for(app, &crate::talkplan::local_projects(app))
+}
+
+#[cfg(target_os = "macos")]
+fn spawn_take(
+    phone: Phone,
+    talk: Option<AppHandle>,
+    feed: Sender<Step>,
+    steps: Receiver<Step>,
+    stop: Arc<AtomicBool>,
+) {
     use crate::voicetotext_api::{self as api, Unavailable};
     std::thread::spawn(move || match api::open() {
-        Ok(stream) => run_take(stream, phone, feed, steps, stop),
+        Ok(stream) => {
+            let vocabulary = talk.as_ref().map(talk_vocabulary).unwrap_or_default();
+            run_take(stream, phone, &vocabulary, feed, steps, stop)
+        }
         Err(Unavailable::NotInstalled) => {
             phone.refuse("unavailable", "VoiceToText is not installed.")
         }
@@ -152,6 +178,7 @@ fn spawn_take(phone: Phone, feed: Sender<Step>, steps: Receiver<Step>, stop: Arc
 fn run_take(
     stream: crate::ipc::UnixStream,
     phone: Phone,
+    vocabulary: &[String],
     feed: Sender<Step>,
     steps: Receiver<Step>,
     stop: Arc<AtomicBool>,
@@ -161,14 +188,19 @@ fn run_take(
     };
     let stopped = stop.clone();
     std::thread::spawn(move || read_events(events, phone, feed, stopped));
-    write_steps(&stream, &steps, &stop);
+    write_steps(&stream, vocabulary, &steps, &stop);
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
 // Audio waits here until VoiceToText says it is recording, which can take as long
 // as launching it and loading its model, so the phone can start talking at once.
 #[cfg(target_os = "macos")]
-fn write_steps(mut stream: &crate::ipc::UnixStream, steps: &Receiver<Step>, stop: &AtomicBool) {
+fn write_steps(
+    mut stream: &crate::ipc::UnixStream,
+    vocabulary: &[String],
+    steps: &Receiver<Step>,
+    stop: &AtomicBool,
+) {
     use std::io::Write;
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
@@ -178,8 +210,8 @@ fn write_steps(mut stream: &crate::ipc::UnixStream, steps: &Receiver<Step>, stop
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     let audio = |pcm: &str| json!({ "method": "audio", "params": { "pcm": pcm } }).to_string();
     let halt = json!({ "id": STOP_ID, "method": "stop" }).to_string();
-    let begin =
-        json!({ "id": START_ID, "method": "startStream", "params": { "client": "lpm-phone" } });
+    let params = crate::voicetotext_api::start_params("lpm-phone", vocabulary);
+    let begin = json!({ "id": START_ID, "method": "startStream", "params": params });
     if writeln!(stream, "{begin}").is_err() {
         return;
     }
@@ -254,131 +286,5 @@ fn read_events(
 }
 
 #[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use super::*;
-    use crate::ipc::UnixStream;
-    use std::io::{BufRead, BufReader, Write};
-    use std::time::Duration;
-
-    struct Harness {
-        voice: BufReader<UnixStream>,
-        feed: Sender<Step>,
-        phone: Receiver<String>,
-        stop: Arc<AtomicBool>,
-    }
-
-    // Runs a take's two threads against a stand-in for VoiceToText.
-    fn take() -> Harness {
-        let (ours, voice) = UnixStream::pair().unwrap();
-        voice
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let (feed, steps) = mpsc::channel();
-        let (out, phone) = mpsc::sync_channel(16);
-        let stop = Arc::new(AtomicBool::new(false));
-        let caller = Phone {
-            id: "take".to_string(),
-            out,
-        };
-        let (events, stopped) = (feed.clone(), stop.clone());
-        std::thread::spawn(move || run_take(ours, caller, events, steps, stopped));
-        Harness {
-            voice: BufReader::new(voice),
-            feed,
-            phone,
-            stop,
-        }
-    }
-
-    impl Harness {
-        fn request(&mut self) -> Value {
-            let mut line = String::new();
-            self.voice.read_line(&mut line).unwrap();
-            serde_json::from_str(&line).unwrap()
-        }
-
-        fn answer(&mut self, msg: Value) {
-            writeln!(self.voice.get_mut(), "{msg}").unwrap();
-        }
-
-        fn frame(&self) -> Value {
-            let frame = self.phone.recv_timeout(Duration::from_secs(5)).unwrap();
-            serde_json::from_str(&frame).unwrap()
-        }
-    }
-
-    #[test]
-    fn audio_waits_for_recording_and_keeps_its_order() {
-        let mut h = take();
-        assert_eq!(h.request()["method"], "startStream");
-        h.feed.send(Step::Audio("one".into())).unwrap();
-        h.feed.send(Step::Stop).unwrap();
-        h.answer(json!({ "id": 1, "ok": true, "result": { "model": { "name": "Parakeet" } } }));
-        assert_eq!(h.frame()["event"], "started");
-        assert_eq!(h.request()["params"]["pcm"], "one");
-        assert_eq!(h.request()["method"], "stop");
-    }
-
-    #[test]
-    fn events_reach_the_phone_named_for_the_take() {
-        let mut h = take();
-        h.request();
-        h.answer(json!({ "event": "transcript", "text": "hello", "duration": 1.5 }));
-        let frame = h.frame();
-        assert_eq!(frame["t"], "dictation");
-        assert_eq!(frame["id"], "take");
-        assert_eq!(frame["event"], "transcript");
-        assert_eq!(frame["text"], "hello");
-    }
-
-    #[test]
-    fn a_refused_start_reaches_the_phone_and_ends_the_take() {
-        let mut h = take();
-        h.request();
-        h.answer(json!({ "id": 1, "ok": false, "error": { "code": "busy", "message": "Busy." } }));
-        h.answer(json!({ "event": "state", "state": "idle" }));
-        assert_eq!(h.frame()["code"], "busy");
-        let mut line = String::new();
-        assert_eq!(
-            h.voice.read_line(&mut line).unwrap(),
-            0,
-            "the socket closes"
-        );
-    }
-
-    #[test]
-    fn an_older_voicetotext_is_told_apart() {
-        let mut h = take();
-        h.request();
-        let unknown = json!({ "code": "unknown_method", "message": "Unknown method." });
-        h.answer(json!({ "id": 1, "ok": false, "error": unknown }));
-        let frame = h.frame();
-        assert_eq!(frame["code"], "unavailable");
-        assert_eq!(frame["message"], OUTDATED);
-    }
-
-    #[test]
-    fn voicetotext_quitting_mid_take_is_reported() {
-        let mut h = take();
-        h.request();
-        h.voice
-            .get_ref()
-            .shutdown(std::net::Shutdown::Both)
-            .unwrap();
-        assert_eq!(h.frame()["code"], "disconnected");
-    }
-
-    #[test]
-    fn stopping_closes_the_socket_without_a_report() {
-        let mut h = take();
-        h.request();
-        h.stop.store(true, Ordering::SeqCst);
-        let mut line = String::new();
-        assert_eq!(
-            h.voice.read_line(&mut line).unwrap(),
-            0,
-            "the socket closes"
-        );
-        assert!(h.phone.recv_timeout(Duration::from_millis(200)).is_err());
-    }
-}
+#[path = "dictation_tests.rs"]
+mod tests;

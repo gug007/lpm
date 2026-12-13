@@ -8,6 +8,9 @@ export const TALK_VALUE_MENU = `inline-flex h-7 min-w-0 max-w-full items-center 
 
 export const TALK_QUIET_ACTION = `inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${FOCUS_RING}`;
 
+// A small icon button in a row: move, remove, clear.
+export const TALK_ICON_BUTTON = `flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-30 ${FOCUS_RING}`;
+
 export const TALK_KEYCAP = "rounded border border-[var(--border)] px-1 text-[10px] leading-[14px] text-[var(--text-muted)]";
 
 // A time field in a row's value, boxed like the menus beside it.

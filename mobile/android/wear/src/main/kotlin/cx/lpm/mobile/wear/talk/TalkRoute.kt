@@ -42,7 +42,8 @@ fun TalkRoute(
             makePlan = viewModel::makePlan,
             pick = { state.plan?.pick?.let(onPick) },
             run = viewModel::run,
-            sayItDifferently = viewModel::sayItDifferently
+            sayItDifferently = viewModel::sayItDifferently,
+            done = done
         ),
         modifier = modifier
     )

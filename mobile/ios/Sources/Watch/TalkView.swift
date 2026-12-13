@@ -3,7 +3,8 @@ import WatchKit
 
 /// Talk on the Watch: say what should happen, or tap one of your recent
 /// sentences, see the plan the Mac made of it, choose what it lacks, and
-/// approve it. Nothing runs before that, and it runs exactly what's shown.
+/// approve it. Nothing runs before that, and it runs exactly what's shown. A
+/// question ("is the agent done?") comes back answered.
 struct TalkView: View {
     @Environment(PhoneLink.self) private var phone
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +12,7 @@ struct TalkView: View {
     @State private var text = ""
     @State private var said = ""
     @State private var plan: WatchPlan?
+    @State private var answer: WatchAnswer?
     @State private var busy = false
     @State private var problem: String?
     @State private var picking = false
@@ -20,7 +22,10 @@ struct TalkView: View {
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let plan {
+                    if let answer {
+                        TalkAnswerCard(answer: answer)
+                        Button("Done") { dismiss() }
+                    } else if let plan {
                         TalkPlanCard(plan: plan) { picking = true }
                             .disabled(busy)
                         Button(plan.button) { run(plan) }
@@ -85,7 +90,11 @@ struct TalkView: View {
         Task {
             let reply = await phone.plan(sentence)
             busy = false
-            if let planned = reply.plan {
+            if let answered = reply.answer {
+                answer = answered
+                WatchRecents.noteTalk(sentence, icon: TalkAnswerCard.icon)
+                recents = WatchRecents.talks
+            } else if let planned = reply.plan {
                 plan = planned
             } else {
                 fail(reply.error ?? "The Mac couldn't do it.")

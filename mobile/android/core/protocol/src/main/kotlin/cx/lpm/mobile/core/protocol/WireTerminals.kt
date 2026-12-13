@@ -278,9 +278,13 @@ sealed interface WireTerminals {
 
     /**
      * A take the Mac transcribes, for one whose `features` has "dictation". `pcm` is
-     * base64 of 16-bit little-endian mono samples at 16 kHz.
+     * base64 of 16-bit little-endian mono samples at 16 kHz. [hint] is "talk" on a take
+     * for the Talk sheet, and left out anywhere else.
      */
-    fun dictateStart(id: String): String = frame("dictateStart") { put("id", id) }
+    fun dictateStart(id: String, hint: String? = null): String = frame("dictateStart") {
+        put("id", id)
+        putNonEmpty("hint", hint)
+    }
 
     fun dictateAudio(id: String, pcm: String): String = frame("dictateAudio") {
         put("id", id)

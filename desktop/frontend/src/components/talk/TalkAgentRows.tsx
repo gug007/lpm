@@ -1,4 +1,5 @@
-import { Copy, Folder, GitBranch, Send, Sparkles } from "lucide-react";
+import { Copy, Folder, GitBranch, Send, Sparkles, Tag } from "lucide-react";
+import { resolveNewTabPick } from "../../newTabPick";
 import { useTalkStore } from "../../store/talk";
 import {
   TALK_AGENTS,
@@ -11,41 +12,56 @@ import {
   type TalkPlace,
   type TalkPlan,
 } from "../../talk/plan";
+import type { AICLI } from "../../types";
+import { TalkCandidates } from "./TalkCandidates";
+import { TalkModelMenus, talkModelText } from "./TalkModelMenus";
+import { TalkLineField } from "./TalkLineField";
 import { TalkPickMenu } from "./TalkPickMenu";
-import { TalkPlanRow, type TalkRowStatus } from "./TalkPlanRow";
+import { TalkPlanRow } from "./TalkPlanRow";
 import { TalkPromptField } from "./TalkPromptField";
 import { TalkShown } from "./TalkShown";
 import { TalkShownPrompt } from "./TalkShownPrompt";
 import { TalkWhenRow } from "./TalkWhenRow";
 import { TALK_TITLE_MENU, TALK_VALUE_MENU } from "./talkStyles";
+import { useTalkUnit } from "./useTalkRowStatus";
 
 const PLACE_ICON: Record<TalkPlace, typeof Copy> = { copy: Copy, worktree: GitBranch, here: Folder };
 const PLACE_PICKS = TALK_PLACES.map((p) => ({ id: p.id, label: p.choice }));
 
-// A new agent's plan: where it starts, which agent, when (only once a time is
-// said), and what it's told.
-export function TalkAgentRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () => void }) {
-  const candidates = useTalkStore((s) => s.candidates);
+interface TalkAgentRowsProps {
+  plan: TalkPlan;
+  // A "parts" plan's part these rows show.
+  part?: number;
+  candidates: string[];
+  onPicked: () => void;
+}
+
+// A new agent's plan: where it starts (and the copy's name), which agent on
+// which model, when (only once a time is said), and what it's told.
+export function TalkAgentRows({ plan, part, candidates, onPicked }: TalkAgentRowsProps) {
   const projects = useTalkStore((s) => s.projects);
   const running = useTalkStore((s) => s.phase === "running");
-  const done = useTalkStore((s) => s.done);
+  const { status: first, rest, error } = useTalkUnit(part);
   const { edit, approve } = useTalkStore.getState();
 
-  const statusOf = (first: boolean): TalkRowStatus => (done ? "done" : running && first ? "running" : "idle");
   const PlaceIcon = PLACE_ICON[plan.where];
   const pick = (patch: Partial<TalkPlan>) => {
-    edit(patch);
+    edit(patch, part);
     onPicked();
   };
   const projectText = plan.project ? talkProjectLabel(plan.project, projects) : WHICH_PROJECT;
+  const projectPicks = talkProjectChoices(projects, candidates).map((p) => ({ id: p.name, label: p.label }));
   const timed = plan.when === "at";
+  const copied = plan.where !== "here";
+  const modelText = talkModelText(plan.agent, plan.model, plan.effort);
 
   return (
     <ol className="flex flex-col">
       <TalkPlanRow
         icon={<PlaceIcon size={14} />}
-        status={statusOf(true)}
+        status={first}
         last={false}
+        note={first === "failed" ? error : undefined}
         title={
           running ? (
             talkPlaceLabel(plan.where)
@@ -64,10 +80,17 @@ export function TalkAgentRows({ plan, onPicked }: { plan: TalkPlan; onPicked: ()
       >
         {running ? (
           <TalkShown>{projectText}</TalkShown>
+        ) : !plan.project && candidates.length > 0 ? (
+          <TalkCandidates
+            candidates={candidates}
+            projects={projects}
+            picks={projectPicks}
+            onPick={(project) => pick({ project })}
+          />
         ) : (
           <TalkPickMenu
             ariaLabel="Change the project"
-            picks={talkProjectChoices(projects, candidates).map((p) => ({ id: p.name, label: p.label }))}
+            picks={projectPicks}
             picked={plan.project}
             onPick={(project) => pick({ project })}
             className={TALK_VALUE_MENU}
@@ -76,32 +99,50 @@ export function TalkAgentRows({ plan, onPicked }: { plan: TalkPlan; onPicked: ()
           </TalkPickMenu>
         )}
       </TalkPlanRow>
+      {copied && (
+        <TalkPlanRow icon={<Tag size={14} />} status={rest} last={false} title="Name">
+          {running ? (
+            <TalkShown>{plan.label || "Default name"}</TalkShown>
+          ) : (
+            <TalkLineField
+              value={plan.label}
+              onChange={(label) => edit({ label }, part)}
+              onSubmit={() => void approve()}
+              placeholder="Empty uses the default name"
+              ariaLabel={plan.where === "worktree" ? "Worktree name" : "Copy name"}
+            />
+          )}
+        </TalkPlanRow>
+      )}
       <TalkPlanRow
         icon={<Sparkles size={14} className={plan.agent === "claude" ? "text-[var(--accent-claude)]" : undefined} />}
-        status={statusOf(false)}
+        status={rest}
         last={false}
         title="Start"
       >
         {running ? (
-          <TalkShown>{talkAgentLabel(plan.agent)}</TalkShown>
+          <TalkShown>{modelText ? `${talkAgentLabel(plan.agent)} · ${modelText}` : talkAgentLabel(plan.agent)}</TalkShown>
         ) : (
-          <TalkPickMenu
-            ariaLabel="Change the agent"
-            picks={TALK_AGENTS}
-            picked={plan.agent}
-            onPick={(agent) => pick({ agent })}
-            className={TALK_VALUE_MENU}
-          >
-            <span className="truncate">{talkAgentLabel(plan.agent)}</span>
-          </TalkPickMenu>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <TalkPickMenu
+              ariaLabel="Change the agent"
+              picks={TALK_AGENTS}
+              picked={plan.agent}
+              onPick={(agent) => pick(resolveNewTabPick(agent as AICLI, plan))}
+              className={TALK_VALUE_MENU}
+            >
+              <span className="truncate">{talkAgentLabel(plan.agent)}</span>
+            </TalkPickMenu>
+            <TalkModelMenus agent={plan.agent} model={plan.model} effort={plan.effort} onPick={pick} />
+          </div>
         )}
       </TalkPlanRow>
-      {timed && <TalkWhenRow plan={plan} status={statusOf(false)} onPicked={onPicked} />}
-      <TalkPlanRow icon={<Send size={14} />} status={statusOf(false)} last title="Send">
+      {timed && <TalkWhenRow plan={plan} part={part} status={rest} onPicked={onPicked} />}
+      <TalkPlanRow icon={<Send size={14} />} status={rest} last title="Send">
         {running ? (
           <TalkShownPrompt text={plan.prompt} />
         ) : (
-          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt })} onSubmit={() => void approve()} />
+          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt }, part)} onSubmit={() => void approve()} />
         )}
       </TalkPlanRow>
     </ol>

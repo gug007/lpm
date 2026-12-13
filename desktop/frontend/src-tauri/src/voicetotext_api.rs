@@ -46,7 +46,21 @@ struct Connection {
 
 static CONNECTION: Mutex<Option<Connection>> = Mutex::new(None);
 
-pub fn send(app: &AppHandle, method: &'static str) -> Result<(), Unavailable> {
+/// A `start` or `startStream`'s params: who asks, and the words the take is
+/// likely to hear, which VoiceToText hints to a model that takes a hint.
+pub fn start_params(client: &str, vocabulary: &[String]) -> Value {
+    let mut params = json!({ "client": client });
+    if !vocabulary.is_empty() {
+        params["vocabulary"] = json!(vocabulary);
+    }
+    params
+}
+
+pub fn start(app: &AppHandle, vocabulary: &[String]) -> Result<(), Unavailable> {
+    send(app, "start", start_params("lpm", vocabulary))
+}
+
+fn send(app: &AppHandle, method: &'static str, params: Value) -> Result<(), Unavailable> {
     let mut guard = CONNECTION.lock().unwrap_or_else(|e| e.into_inner());
     if !guard
         .as_ref()
@@ -57,7 +71,7 @@ pub fn send(app: &AppHandle, method: &'static str) -> Result<(), Unavailable> {
     let conn = guard.as_mut().expect("connected above");
     conn.next_id += 1;
     let id = conn.next_id;
-    let line = json!({ "id": id, "method": method, "params": { "client": "lpm" } });
+    let line = json!({ "id": id, "method": method, "params": params });
     conn.pending
         .lock()
         .unwrap_or_else(|e| e.into_inner())

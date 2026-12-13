@@ -857,6 +857,37 @@ at(97500, 'talkRun', reqId='tr14', plan={'kind': 'agent', 'project': 'blog', 'wh
 at(99500, 'terminals', project='storefront')
 at(95500, 'terminals', project='storefront'); at(95500, 'git', project='talk')
 at(95500, 'talkPlan', reqId='tp8', text='look at talk-2 here')
+# Talk for a phone that names plans of several, answers and models: questions answered,
+# a sentence of several, "here" as the project on screen, and changes said to the plan shown
+TALK_CAN = ['send', 'steps', 'when', 'parts', 'answer', 'model']
+TALK_AGENT = {'kind': 'agent', 'project': 'storefront', 'where': 'here', 'agent': 'claude', 'prompt': 'Fix the badge',
+              'label': '', 'tab': '', 'when': 'now', 'at': 0, 'repeat': '', 'steps': [], 'model': 'opus',
+              'effort': 'high'}
+TALK_STEPS = {'kind': 'steps', 'project': '', 'where': 'here', 'agent': '', 'prompt': '', 'label': '', 'tab': '',
+              'when': 'now', 'at': 0, 'repeat': '', 'steps': [
+                  {'do': 'restart', 'project': 'storefront', 'services': [], 'action': '', 'label': ''}]}
+at(96100, 'talkPlan', reqId='tq1', text="what's running?", can=TALK_CAN, focus={'project': '', 'tab': ''})
+at(96100, 'talkPlan', reqId='tq2', text='Is the Claude agent done', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq3', text='which services are up', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq4', text="what's running?", can=['send', 'steps', 'when'])
+at(96100, 'talkPlan', reqId='tq5', text='restart storefront, then fix the flaky test with codex and then stop worker '
+                                        'in storefront', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq6', text='restart storefront then delete the blog', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq7', text='a then b then c then d then e', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq8', text='then', can=TALK_CAN)
+at(96100, 'talkPlan', reqId='tq9', text='fix the typos here', can=TALK_CAN, focus={'project': 'blog', 'tab': ''})
+at(96100, 'talkPlan', reqId='tq10', text='tidy this project', can=TALK_CAN, focus={'project': 'nope', 'tab': ''})
+at(96100, 'talkPlan', reqId='tq11', text='use Codex in a worktree', can=TALK_CAN, current=TALK_AGENT)
+at(96100, 'talkPlan', reqId='tq12', text='make it faster', can=TALK_CAN, current=TALK_AGENT)
+at(96100, 'talkPlan', reqId='tq13', text='do it here with claude code', can=TALK_CAN,
+   current={**TALK_STEPS, 'kind': 'parts', 'steps': [], 'parts': [
+       TALK_STEPS, {**TALK_AGENT, 'where': 'copy', 'label': 'badge', 'agent': 'gemini'}]})
+at(96100, 'talkPlan', reqId='tq14', text='in a duplicate', can=TALK_CAN, current=TALK_STEPS)
+at(97600, 'talkRun', reqId='tr15', plan={**TALK_STEPS, 'kind': 'parts', 'steps': [], 'parts': [
+    TALK_STEPS, {**TALK_AGENT, 'project': 'nope'}]})
+at(97600, 'talkRun', reqId='tr16', plan={**TALK_STEPS, 'kind': 'parts', 'steps': [], 'parts': [
+    {**TALK_AGENT, 'kind': 'send', 'tab': 'demo-storefront-2', 'when': 'at', 'at': 1792200000000},
+    {**TALK_AGENT, 'project': 'blog', 'when': 'at', 'at': 1792200000000, 'repeat': 'daily'}]})
 # Run after: what an action can wait for (CI, agents at work, other actions running),
 # one wait per action (a new one taking its place), refusals, and ending one
 at(100000, 'runAfterList')

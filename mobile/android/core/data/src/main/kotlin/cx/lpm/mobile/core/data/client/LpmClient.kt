@@ -565,6 +565,9 @@ class LpmClient internal constructor(
         // `talkPlan` and `talkRun`: the Talk button.
         const val TALK_FEATURE = "talk"
 
+        // `current` on `talkPlan`: a change to the plan shown, said in words.
+        const val TALK_CHANGE_FEATURE = "talkChange"
+
         // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
         // `runAfter` frames.
         const val RUN_AFTER_FEATURE = "runAfter"

@@ -1,0 +1,75 @@
+# Talk changes a plan by being told what to change: the plan stays while the change
+# is said, comes back changed with the change listed under the sentence, and a change
+# it didn't catch goes back to the plan as it was.
+appId: cx.lpm.mobile
+name: 227-talk-change
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "Fix the cart badge in storefront"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 10000
+- assertVisible: "Claude Code"
+- tapOn: "Say what to change"
+- extendedWaitUntil:
+    visible: "What should change\\?"
+    timeout: 5000
+- assertVisible:
+    text: "Change the plan"
+    enabled: false
+- takeScreenshot: 1-say-the-change
+- tapOn: "Say what to change, like.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "use Codex"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Change the plan"
+- extendedWaitUntil:
+    visible: "Changed the agent"
+    timeout: 10000
+- assertVisible: "Changed: “use Codex”"
+- assertVisible: "Codex"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-changed
+- tapOn: "Say what to change"
+- extendedWaitUntil:
+    visible: "What should change\\?"
+    timeout: 5000
+- tapOn: "Say what to change, like.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "faster please"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Change the plan"
+- extendedWaitUntil:
+    visible: "I didn't catch what to change\\."
+    timeout: 10000
+- assertVisible: "Back to the plan"
+- takeScreenshot: 3-not-caught
+- tapOn: "Back to the plan"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 5000
+- assertVisible: "Changed the agent"
+- assertVisible: "Codex"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Run this plan\\?"
+    timeout: 5000

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.watch.TalkRecent
+import cx.lpm.mobile.core.watch.WatchAnswer
 import cx.lpm.mobile.core.watch.WatchOption
 import cx.lpm.mobile.core.watch.WatchPlan
 import cx.lpm.mobile.core.watch.WatchReply
@@ -23,6 +24,8 @@ import kotlinx.coroutines.launch
 
 data class TalkUiState(
     val plan: WatchPlan? = null,
+    /** What the Mac answered a question with, in place of a plan. */
+    val answer: WatchAnswer? = null,
     val busy: Boolean = false,
     val problem: String? = null,
     val recents: List<TalkRecent> = emptyList(),
@@ -34,7 +37,8 @@ data class TalkUiState(
 /**
  * Talk on the watch (iOS `TalkView`): say what should happen, or tap a recent sentence,
  * see the plan the Mac made of it, choose what it lacks, and approve it. Nothing runs
- * before that, and it runs exactly what's shown.
+ * before that, and it runs exactly what's shown. A question ("is the agent done?")
+ * comes back answered.
  */
 @HiltViewModel
 class TalkViewModel @Inject constructor(
@@ -84,9 +88,13 @@ class TalkViewModel @Inject constructor(
         mutable.update { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
             val reply = request()
+            reply.answer?.let { recents.noteTalk(said, ANSWER_ICON) }
             mutable.update {
                 val plan = reply.plan
-                if (plan != null) {
+                val answer = reply.answer
+                if (answer != null) {
+                    it.copy(busy = false, answer = answer, recents = recents.talks)
+                } else if (plan != null) {
                     it.copy(busy = false, plan = plan)
                 } else {
                     val why = reply.error ?: context.getString(R.string.wear_talk_refused)
@@ -96,3 +104,6 @@ class TalkViewModel @Inject constructor(
         }
     }
 }
+
+/** An answered question among Talk's recents, as iOS `TalkAnswerCard.icon` marks it. */
+const val ANSWER_ICON = "questionmark.bubble"

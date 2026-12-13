@@ -7,6 +7,7 @@ import { FLOATING_CARD, FLOATING_CARD_TILE } from "../ui/floatingCard";
 // another go.
 export function TalkFailure() {
   const failure = useTalkStore((s) => s.failure);
+  const changing = useTalkStore((s) => s.base !== null);
   const { askAgain, close } = useTalkStore.getState();
 
   if (!failure) return null;
@@ -35,7 +36,7 @@ export function TalkFailure() {
       </div>
       <div className="flex items-center justify-end gap-2">
         <button type="button" onClick={close} className={BTN_QUIET}>
-          Cancel
+          {changing ? "Back to the plan" : "Cancel"}
         </button>
         <button type="button" autoFocus onClick={askAgain} className={BTN_SECONDARY}>
           Try again

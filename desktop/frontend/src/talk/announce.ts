@@ -2,6 +2,7 @@ import { toast } from "../notifications/toast";
 import { shortWhenLabel } from "../sendLater/time";
 import { useAppStore } from "../store/app";
 import { openTodosView } from "../store/todos";
+import { dayLabel } from "../todoDay";
 import { talkAgentLabel, talkProjectLabel, type TalkPlan, type TalkProjectOption, type TalkTab } from "./plan";
 import { talkWhenText } from "./when";
 
@@ -19,7 +20,7 @@ export function announceTalkRun(plan: TalkPlan, projects: TalkProjectOption[], t
   }
   if (plan.kind === "todo") {
     toast.success(plan.project ? `Saved to ${where}` : "Saved to the Inbox", {
-      description: plan.label,
+      description: plan.nextOn ? `${plan.label} · comes up ${dayLabel(plan.nextOn, undefined, "short")}` : plan.label,
       action: { label: "Show", onClick: () => openTodosView() },
     });
     return;

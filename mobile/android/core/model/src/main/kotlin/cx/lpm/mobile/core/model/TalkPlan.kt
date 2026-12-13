@@ -12,11 +12,15 @@ enum class TalkPlace(val wire: String) {
     Here("here")
 }
 
-/** A new agent with a task, a prompt for an agent already open in a tab, or services and actions in order. */
-enum class TalkKind(val wire: String) {
-    Agent("agent"),
-    Send("send"),
-    Steps("steps")
+/**
+ * A new agent with a task, a prompt for an agent already open in a tab, services and
+ * actions in order, or two to four of those run in order. [title] names a part.
+ */
+enum class TalkKind(val wire: String, val title: String) {
+    Agent("agent", "New agent"),
+    Send("send", "Message"),
+    Steps("steps", "Services"),
+    Parts("parts", "")
 }
 
 /** When a plan runs: now, once the tab's agent finishes its turn, or at `at`. */
@@ -102,7 +106,14 @@ data class TalkPlan(
     /** Epoch milliseconds, for [TalkWhen.At]. */
     val at: Long = 0,
     val repeat: TalkRepeat = TalkRepeat.Once,
-    val steps: List<TalkStep> = emptyList()
+    val steps: List<TalkStep> = emptyList(),
+    /** A new agent's model and effort level; "" is the agent's default. */
+    val model: String = "",
+    val effort: String = "",
+    /** A plan of several's plans, in the order they run. */
+    val parts: List<TalkPlan> = emptyList(),
+    /** A part's projects to pick from while its [project] is "". */
+    val candidates: List<String> = emptyList()
 ) {
     /** Approve waits for what the plan acts on and something to tell the agent. */
     val canRun: Boolean
@@ -112,21 +123,24 @@ data class TalkPlan(
                 TalkKind.Agent -> project.isNotEmpty() && told
                 TalkKind.Send -> tab.isNotEmpty() && told
                 TalkKind.Steps -> steps.isNotEmpty()
+                TalkKind.Parts -> parts.isNotEmpty() && parts.all { it.canRun }
             }
         }
 
     /** Saved as an automation (a new agent) or left in Send later (a message). */
-    val later: Boolean get() = kind != TalkKind.Steps && whenRun == TalkWhen.At
+    val later: Boolean
+        get() = (kind == TalkKind.Agent || kind == TalkKind.Send) && whenRun == TalkWhen.At
+
+    private val stepTotal: Int
+        get() = when (kind) {
+            TalkKind.Agent -> (if (place == TalkPlace.Here) 2 else 3) + (if (later) 1 else 0)
+            TalkKind.Send -> 3
+            TalkKind.Steps -> steps.size
+            TalkKind.Parts -> parts.sumOf { it.stepTotal }
+        }
 
     val stepCount: String
-        get() {
-            val n = when (kind) {
-                TalkKind.Agent -> (if (place == TalkPlace.Here) 2 else 3) + (if (later) 1 else 0)
-                TalkKind.Send -> 3
-                TalkKind.Steps -> steps.size
-            }
-            return if (n == 1) "1 step" else "$n steps"
-        }
+        get() = stepTotal.let { if (it == 1) "1 step" else "$it steps" }
 
     val placeTitle: String
         get() = when (place) {
@@ -163,7 +177,11 @@ data class TalkPlan(
                 repeat =
                     TalkRepeat.entries.firstOrNull { it.wire == o.string("repeat") }
                         ?: TalkRepeat.Once,
-                steps = o.objects("steps").orEmpty().mapNotNull(TalkStep::parse)
+                steps = o.objects("steps").orEmpty().mapNotNull(TalkStep::parse),
+                model = o.string("model").orEmpty(),
+                effort = o.string("effort").orEmpty(),
+                parts = o.objects("parts").orEmpty().mapNotNull(::parse),
+                candidates = o.strings("candidates").orEmpty()
             )
         }
     }
