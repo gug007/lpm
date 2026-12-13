@@ -15,7 +15,7 @@ vi.mock("../../store/app", async () => {
 });
 
 import { cardView, normalizeCardLayout } from "../../boardCardLayout";
-import type { BoardCard as Card } from "../../boardModel";
+import type { AgentCard as Card } from "../../boardModel";
 import { normalizeRowLayout } from "../../sidebarRowLayout";
 import { useBoard } from "../../store/board";
 import type { ProjectInfo } from "../../types";
@@ -25,8 +25,9 @@ import { previewHeight } from "./BoardCardPreview";
 const project = { name: "web", session: "web", root: "/tmp/web", running: false, services: [], allServices: [], actions: [] } as unknown as ProjectInfo;
 
 const closed: Card = {
-  key: "web:agent",
+  key: "web",
   project,
+  more: 0,
   group: "done",
   agent: {
     key: "web:agent",

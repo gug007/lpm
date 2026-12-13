@@ -13,6 +13,8 @@ vi.mock("./store/app", async () => {
       view: "projects",
       selected: null,
       projects: [],
+      sidebarOrder: [],
+      groups: [],
       detached: new Set(),
       setView: (view: string) => set({ view }),
       selectProject: (selected: string) => set({ selected, view: "projects" }),

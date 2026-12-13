@@ -15,8 +15,8 @@ function agentsByRoot(cards: readonly BoardCard[]): Map<string, string> {
     originRoots(cards.map((c) => c.project)).map((root) => [
       root,
       cards
-        .filter((c) => c.project.root === root)
-        .map((c) => `${c.agent.key}:${c.agent.state}`)
+        .filter((c) => c.project.root === root && c.agent)
+        .map((c) => `${c.agent!.key}:${c.agent!.state}`)
         .sort()
         .join("\n"),
     ]),

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { LayoutList, SlidersHorizontal } from "lucide-react";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
-import { BOARD_GROUPS, type BoardGroup, type BoardPreviewKind, type BoardSort } from "../../boardModel";
+import { BOARD_GROUPS, type BoardGroup, type BoardPreviewKind } from "../../boardModel";
 import { useBoard } from "../../store/board";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { MenuCheck } from "../ui/MenuCheck";
@@ -11,11 +11,6 @@ import { BoardPreviewHeight } from "./BoardPreviewHeight";
 const KIND_OPTIONS: { value: BoardPreviewKind; label: string }[] = [
   { value: "chat", label: "Chat" },
   { value: "terminal", label: "Terminal" },
-];
-
-const SORT_OPTIONS: { value: BoardSort; label: string; tooltip?: string }[] = [
-  { value: "status", label: "By status", tooltip: "What needs you first, then problems, then what just finished" },
-  { value: "manual", label: "Sidebar order" },
 ];
 
 // Each group in the words and colours the sidebar gives its state.
@@ -33,7 +28,7 @@ const LINK =
 
 /** How the board draws its cards: the way into the Board cards builder, which
  *  states show a preview, whether it shows the chat or the terminal and how
- *  tall it stands, and the cards' order. */
+ *  tall it stands. */
 export function BoardViewMenu({ onCustomize }: { onCustomize: () => void }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -43,8 +38,6 @@ export function BoardViewMenu({ onCustomize }: { onCustomize: () => void }) {
     setHidden(hidden.includes(group) ? hidden.filter((g) => g !== group) : [...hidden, group]);
   const kind = useBoard((s) => s.kind);
   const setKind = useBoard((s) => s.setKind);
-  const sort = useBoard((s) => s.sort);
-  const setSort = useBoard((s) => s.setSort);
   return (
     <>
       <button
@@ -123,17 +116,6 @@ export function BoardViewMenu({ onCustomize }: { onCustomize: () => void }) {
           <div className={SECTION}>Preview height</div>
           <div className={CONTROL}>
             <BoardPreviewHeight />
-          </div>
-          <div className={SECTION}>Order</div>
-          <div className={CONTROL}>
-            <SegmentedControl
-              compact
-              fullWidth
-              value={sort}
-              options={SORT_OPTIONS}
-              onChange={setSort}
-              ariaLabel="Order"
-            />
           </div>
           <div className="max-w-[340px] border-t border-[var(--border)] px-3 pb-1.5 pt-2 text-[11px] leading-snug text-[var(--text-muted)]">
             Point at a card for the eye button that shows or hides just its preview. Chat works for Claude Code

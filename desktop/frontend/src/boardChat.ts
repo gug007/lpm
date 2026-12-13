@@ -22,7 +22,7 @@ function selectTab(name: string, terminalId: string | null): void {
 /** The card's chat over the board, as its project's own view on that tab. */
 export async function openBoardChat(card: BoardCard): Promise<void> {
   const name = card.project.name;
-  const terminalId = card.agent.terminalId;
+  const terminalId = card.agent?.terminalId ?? null;
   if (detached(name) && (await shownInOwnWindow(name, terminalId))) return;
   // Selecting leaves the board. Nothing may wait before coming back to it, or
   // the board is drawn again from nothing under the chat.
@@ -34,7 +34,7 @@ export async function openBoardChat(card: BoardCard): Promise<void> {
 /** Leaves the board for the card's project, on its tab. */
 export async function openBoardCardFull(card: BoardCard): Promise<void> {
   const name = card.project.name;
-  const terminalId = card.agent.terminalId;
+  const terminalId = card.agent?.terminalId ?? null;
   useBoard.getState().closeChat();
   if (detached(name) && (await shownInOwnWindow(name, terminalId))) return;
   selectTab(name, terminalId);

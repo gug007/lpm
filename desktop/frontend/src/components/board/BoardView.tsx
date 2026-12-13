@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
-import { stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
+import { Fragment } from "react";
+import { hasAgent, stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
 import { useBoardCardView } from "../../hooks/useBoardCardLayout";
 import { useBoardCardPollers } from "../../hooks/useBoardCardPollers";
 import { useBoardCards } from "../../hooks/useBoardCards";
@@ -15,17 +16,20 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { BoardCard } from "./BoardCard";
 import { BoardCardLayoutDialog } from "./BoardCardLayoutDialog";
 import { BoardChatFrame } from "./BoardChatFrame";
+import { BoardQuietCard } from "./BoardQuietCard";
+import { BoardSection } from "./BoardSection";
 import { BoardViewMenu } from "./BoardViewMenu";
 
 // Under an open chat the cards are out of sight, and caught up once it closes.
 const NO_CARDS: Card[] = [];
 const NO_DRAG = { "--app-draggable": "no-drag" } as CSSProperties;
 
-/** Every agent in this project's copies, or in all projects, as cards: each
- *  named in the colour of its state, an idle one dimmed in its place, with its
- *  last output and a way to answer it, and its chat a click away. */
+/** This project and its copies, or every project, as the sidebar lists them:
+ *  a card each, under its folder and its original. One with an agent is named
+ *  in the colour of its state, with its last output, a way to answer it and its
+ *  chat a click away; a copy drags among its siblings. */
 export function BoardView() {
-  const { cards, elsewhere, family, scope } = useBoardCards();
+  const { sections, cards, family, scope } = useBoardCards();
   const projects = useAppStore((s) => s.projects);
   const selectProject = useAppStore((s) => s.selectProject);
   const chat = useBoard((s) => s.chat);
@@ -39,7 +43,7 @@ export function BoardView() {
   useBoardCardPollers(chat ? NO_CARDS : cards, view.row);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
-  const nobody = `No agents ${family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}`;
+  const working = cards.filter(hasAgent);
   const scopeOptions = [
     { value: "project" as BoardScope, label: family ? labelOf(family) : "This project", disabled: !family },
     { value: "all" as BoardScope, label: "All projects" },
@@ -49,7 +53,7 @@ export function BoardView() {
   // its tab, else its project.
   const chatCard = chat
     ? (cards.find((c) => c.key === chat.key) ??
-      cards.find((c) => c.project.name === chat.project && c.agent.terminalId === chat.terminalId) ??
+      cards.find((c) => c.project.name === chat.project && c.agent?.terminalId === chat.terminalId) ??
       cards.find((c) => c.project.name === chat.project))
     : undefined;
   const step = (by: 1 | -1) => {
@@ -76,27 +80,37 @@ export function BoardView() {
         />
       </div>
       <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {cards.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
+        {sections.length === 0 ? (
+          <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">No projects</div>
         ) : (
-          <>
-            {elsewhere && (
-              <p className="mb-3 mt-1 px-1 text-[12.5px] text-[var(--text-muted)]">
-                {nobody}. These are in your other projects:
-              </p>
-            )}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
-              {cards.map((card) => (
-                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} scroller={scroller} />
-              ))}
-            </div>
-          </>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-x-3 gap-y-4">
+            {sections.map((section, i) => (
+              <Fragment key={section.key}>
+                {section.folder && section.folder.id !== sections[i - 1]?.folder?.id && (
+                  <h2 className="col-span-full -mb-2 mt-2 truncate px-1 text-[13px] font-semibold text-[var(--text-secondary)] first:mt-0">
+                    {section.folder.name}
+                  </h2>
+                )}
+                <BoardSection
+                  section={section}
+                  title={labelOf(section.cards[0].project)}
+                  renderCard={(card) =>
+                    hasAgent(card) ? (
+                      <BoardCard card={card} projectLabel={labelOf(card.project)} view={view} scroller={scroller} />
+                    ) : (
+                      <BoardQuietCard card={card} projectLabel={labelOf(card.project)} view={view} />
+                    )
+                  }
+                />
+              </Fragment>
+            ))}
+          </div>
         )}
       </div>
       {customizing && !chat && (
         <BoardCardLayoutDialog
-          sample={cards[0]}
-          projectLabel={cards[0] ? labelOf(cards[0].project) : ""}
+          sample={working[0] ?? cards[0]}
+          projectLabel={(working[0] ?? cards[0]) ? labelOf((working[0] ?? cards[0]).project) : ""}
           onClose={() => setCustomizing(false)}
         />
       )}
@@ -104,7 +118,7 @@ export function BoardView() {
         <BoardChatFrame
           position={chatCard ? cards.indexOf(chatCard) : -1}
           count={cards.length}
-          title={chatCard?.agent.title ?? displayNameForProjectName(chat.project, projects)}
+          title={chatCard?.agent?.title ?? displayNameForProjectName(chat.project, projects)}
           onStep={step}
           onClose={closeChat}
           onOpenFull={openFull}

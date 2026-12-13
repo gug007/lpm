@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { boardCards, boardProjects, type BoardCard, type BoardScope } from "../boardModel";
+import { boardCardsOf, boardProjects, boardSections, type BoardCard, type BoardScope, type BoardSection } from "../boardModel";
 import { originalProjectName } from "../projectOriginal";
 import { useAppStore } from "../store/app";
 import { useBoard } from "../store/board";
@@ -8,9 +8,9 @@ import type { ProjectInfo } from "../types";
 import { useAgentsByProject } from "./useAgentsByProject";
 
 interface BoardCards {
+  sections: BoardSection[];
+  /** Every card, section after section. */
   cards: BoardCard[];
-  /** Nothing is at work in the family, so the cards are the other projects'. */
-  elsewhere: boolean;
   /** The original whose duplicates the board can be scoped to: that of the
    *  project the board was opened from. Null if none was selected then. */
   family: ProjectInfo | null;
@@ -18,16 +18,15 @@ interface BoardCards {
   scope: BoardScope;
 }
 
-const NO_PROJECTS: ProjectInfo[] = [];
-
-/** The board's cards, in its scope and order, read from the same agent rows the
- *  sidebar lists. */
+/** The board's projects, in its scope and the sidebar's order, with the agent
+ *  rows the sidebar lists for them. */
 export function useBoardCards(): BoardCards {
   const projects = useAppStore((s) => s.projects);
   const selected = useAppStore((s) => s.selected);
+  const order = useAppStore((s) => s.sidebarOrder);
+  const groups = useAppStore((s) => s.groups);
   const home = useBoard((s) => s.home);
   const chosen = useBoard((s) => s.scope);
-  const sort = useBoard((s) => s.sort);
   const listed = useMemo(() => listedProjects(projects), [projects]);
   const family = useMemo(() => {
     if (!home) return null;
@@ -40,20 +39,8 @@ export function useBoardCards(): BoardCards {
   const scope = family ? chosen : "all";
   const inScope = useMemo(() => boardProjects(listed, family?.name ?? null, scope), [listed, family, scope]);
   const agentsByProject = useAgentsByProject(inScope);
-  const cards = useMemo(
-    () => boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort),
-    [inScope, agentsByProject, sort],
-  );
-  const others = useMemo(() => {
-    if (cards.length > 0 || scope === "all") return NO_PROJECTS;
-    const own = new Set(inScope.map((p) => p.name));
-    return listed.filter((p) => !own.has(p.name));
-  }, [cards, scope, inScope, listed]);
-  const agentsOfOthers = useAgentsByProject(others);
   return useMemo(() => {
-    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort);
-    return elsewhere.length > 0
-      ? { cards: elsewhere, elsewhere: true, family, scope }
-      : { cards, elsewhere: false, family, scope };
-  }, [cards, others, agentsOfOthers, sort, family, scope]);
+    const sections = boardSections({ order, groups }, inScope, (name) => agentsByProject.get(name) ?? []);
+    return { sections, cards: boardCardsOf(sections), family, scope };
+  }, [order, groups, inScope, agentsByProject, family, scope]);
 }
