@@ -46,6 +46,10 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
 - One React component per file
 - Keep files focused: don't grow a file past ~400 lines — put new features in their own module
 - Agents tab chat (`src/components/conversation/`, `agent_conversation*.rs`) must stay fast and easy on the battery. Prioritize performance when making changes to the Agents tab chat. Keep the chat fast, responsive, and efficient with battery usage.
+- Keep the desktop app and lpm Link light on battery without hurting UI/UX or
+  performance: prefer events to polling, pause timers, polls and animations
+  nobody can see and refresh right away on return, and never slow
+  notifications, automations, the phone link or a headless host
 - On any `cli/` change, bump `version` in `cli/Cargo.toml` — patch for fixes, minor
   for new commands/flags — so stale installed binaries stay detectable via
   `lpm --version`. When a desktop change touches CLI-supported functionality,
