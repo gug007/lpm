@@ -20,6 +20,7 @@ mod cp;
 #[allow(dead_code)]
 mod copyports;
 mod exec;
+mod focus;
 mod generate;
 mod duplicate;
 mod error;
@@ -425,6 +426,28 @@ or type one yourself."
     Mobile {
         #[command(subcommand)]
         command: mobile::Command,
+    },
+    /// Put a terminal tab on screen (via the running app).
+    ///
+    /// As the phone's Show on <computer> does: the app comes forward on the
+    /// tab, in whichever window its project opens in. With no tab it shows the
+    /// one that needs you most: the agent waiting longest, else one in error,
+    /// else the latest status. Exit codes: 0 shown, 2 no such tab, several, no
+    /// agent to pick, or the app isn't running.
+    Focus {
+        /// The tab's id, as `run` and `status` print it, or its name in the tab
+        /// strip. Omit to pick the tab that needs you.
+        tab: Option<String>,
+        /// Project to look in; omit to infer from the environment / cwd. A tab's
+        /// id is found wherever it is, and with no tab every project is searched.
+        #[arg(long, short = 'p')]
+        project: Option<String>,
+        /// Switch the tab without bringing the window forward or taking focus.
+        #[arg(long)]
+        no_raise: bool,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
     },
     /// Clear an agent-status key on a project (via the running app).
     ClearStatus {
@@ -858,6 +881,20 @@ fn main() -> ExitCode {
         } => signin::run(&ctx, &url, reason.as_deref(), project.as_deref(), json),
         Commands::Generate { command } => generate::run(&ctx, command),
         Commands::Mobile { command } => mobile::run(&ctx, command),
+        Commands::Focus {
+            tab,
+            project,
+            no_raise,
+            json,
+        } => focus::run(
+            &ctx,
+            &focus::Args {
+                tab: tab.as_deref(),
+                project: project.as_deref(),
+                no_raise,
+                json,
+            },
+        ),
         Commands::ClearStatus { key, project } => {
             setstatus::run_clear(&ctx, &key, project.as_deref())
         }

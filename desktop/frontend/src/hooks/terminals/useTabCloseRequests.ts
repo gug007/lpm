@@ -15,7 +15,7 @@ import { useSendLater } from "../../store/sendLater";
 import { useTerminalCommands } from "../../store/terminalCommands";
 import { terminalStripLabel } from "../../tabCommand";
 import { decideClose, matchingTabs, namedTab, type ClosableTab } from "../../tabClose/decide";
-import { answerTabCloses, type CloseTabAnswer, type CloseTabRequest } from "../../tabClose/request";
+import { answerTabCloses, listTabNames, type CloseTabAnswer, type CloseTabRequest } from "../../tabClose/request";
 
 // How long a tab that closes after its agent's first turn waits for that turn.
 const FIRST_TURN_MS = 10 * 60_000;
@@ -122,8 +122,18 @@ export function useTabCloseRequests(props: UseTabCloseRequestsProps): void {
         ...namedTab(found[0]),
       };
     });
+    const stopListing = listTabNames(projectName, async () => {
+      await restoreSettled.current;
+      const { byId } = useTerminalCommands.getState();
+      const tree = treeRef.current;
+      if (!tree) return [];
+      return collectTerminals(tree)
+        .filter(isTerminalTab)
+        .map((t) => ({ id: t.id, names: [terminalStripLabel(t, byId[t.id]), terminalDisplayLabel(t)] }));
+    });
     return () => {
       stop();
+      stopListing();
       for (const end of [...firstTurns.values()]) end();
     };
   }, [projectName, treeRef, restoreSettled]);

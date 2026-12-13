@@ -25,7 +25,7 @@ export const namedTab = (tab: ClosableTab): NamedTab => ({ tab: tab.id, name: ta
 
 /** The tabs `wanted` stands for: the one with that id, else those with that
  *  name, exactly before ignoring case. */
-export function matchingTabs(tabs: ClosableTab[], wanted: string): ClosableTab[] {
+export function matchingTabs<T extends { id: string; names: string[] }>(tabs: T[], wanted: string): T[] {
   const byId = tabs.filter((t) => t.id === wanted);
   if (byId.length > 0) return byId;
   const exact = tabs.filter((t) => t.names.includes(wanted));
