@@ -1,12 +1,17 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -24,6 +30,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,8 +46,9 @@ internal const val FOLDED_OUTPUT_LINES = 24
 /**
  * What a tool call was given or returned, under its line: words, code or output, or a
  * diff, under the [file] it's of when that's an edit's, with [onOpenPath] the way to it.
- * A long one stops at [FOLDED_OUTPUT_LINES], fading out, and opens full screen. [ext] is
- * the file's extension, for the full screen diff's syntax colours.
+ * A long one stops at [FOLDED_OUTPUT_LINES], fading out, and opens full screen; with
+ * [tail], a command's output, it shows its last lines instead, where it says how it went.
+ * [ext] is the file's extension, for the full screen diff's syntax colours.
  */
 @Composable
 internal fun ConversationPartView(
@@ -48,40 +56,79 @@ internal fun ConversationPartView(
     ext: String,
     modifier: Modifier = Modifier,
     fold: Int = FOLDED_OUTPUT_LINES,
+    tail: Boolean = false,
     file: ConversationDiffFile? = null,
     onOpenPath: (String) -> Unit = {}
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val lines = remember(part.text) { part.text.split("\n") }
     val folds = part.style != ConversationPart.Style.Markdown && lines.size > fold
-    val shown = remember(lines, folds, fold) {
-        if (folds) lines.take(fold).joinToString("\n") else part.text
+    val shown = remember(lines, folds, fold, tail) {
+        when {
+            !folds -> part.text
+            tail -> lines.takeLast(fold).joinToString("\n")
+            else -> lines.take(fold).joinToString("\n")
+        }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (part.label.isNotEmpty()) {
-            Text(
-                text = part.label,
-                style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
-                color = LpmTheme.colors.secondaryLabel
-            )
+            PartLabel(part)
         }
+        if (folds && tail) ShowAll(lines.size) { full = true }
         if (part.style == ConversationPart.Style.Markdown) {
             MarkdownText(part.text)
         } else {
-            PartBox(part.style, shown, folds, file, onOpenPath)
+            PartBox(part.style, shown, folds, tail, file, onOpenPath)
         }
-        if (folds) {
-            LinkButton(
-                text = stringResource(R.string.conversation_show_all_lines, lines.size.toString()),
-                onClick = { full = true },
-                icon = painterResource(DesignR.drawable.ic_open_in_full),
-                iconSize = 16.dp,
-                color = LpmTheme.colors.secondaryLabel,
-                textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
-            )
+        if (folds && !tail) ShowAll(lines.size) { full = true }
+    }
+    if (full) ConversationOutputSheet(part, ext, tail = tail, onDismiss = { full = false })
+}
+
+/** A part's label, with a way to copy the whole of it when it's code or output. */
+@Composable
+private fun PartLabel(part: ConversationPart) {
+    val colors = LpmTheme.colors
+    val flash = rememberCopyFlash()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = part.label,
+            modifier = Modifier.weight(1f),
+            style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.secondaryLabel
+        )
+        if (part.style != ConversationPart.Style.Markdown) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clickable(role = Role.Button) { flash.copy(part.text) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(flash.icon),
+                    contentDescription = if (flash.copied) {
+                        stringResource(R.string.conversation_copied)
+                    } else {
+                        stringResource(R.string.conversation_copy_part, part.label)
+                    },
+                    tint = if (flash.copied) colors.green else colors.secondaryLabel,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
-    if (full) ConversationOutputSheet(part, ext, onDismiss = { full = false })
+}
+
+@Composable
+private fun ShowAll(lines: Int, onClick: () -> Unit) {
+    LinkButton(
+        text = stringResource(R.string.conversation_show_all_lines, lines.toString()),
+        onClick = onClick,
+        icon = painterResource(DesignR.drawable.ic_open_in_full),
+        iconSize = 16.dp,
+        color = LpmTheme.colors.secondaryLabel,
+        textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
+    )
 }
 
 /** Code, output or a diff on its ground, under its file's header when it's an edit's. */
@@ -90,6 +137,7 @@ private fun PartBox(
     style: ConversationPart.Style,
     shown: String,
     folds: Boolean,
+    tail: Boolean,
     file: ConversationDiffFile?,
     onOpenPath: (String) -> Unit
 ) {
@@ -98,7 +146,7 @@ private fun PartBox(
     Column(
         Modifier
             .fillMaxWidth()
-            .fade(folds)
+            .fade(folds, tail)
             .clip(shape)
             .background(
                 if (colors.isDark) {
@@ -130,20 +178,26 @@ private fun PartBox(
     }
 }
 
-/** The folded edge fades, so it reads as more below. */
-private fun Modifier.fade(folds: Boolean): Modifier = if (!folds) {
+/** The folded edge fades, so it reads as more below, or above when it's the end that shows. */
+private fun Modifier.fade(folds: Boolean, tail: Boolean): Modifier = if (!folds) {
     this
 } else {
+    val brush = if (tail) {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.15f),
+            0.3f to Color.Black,
+            1f to Color.Black
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color.Black,
+            0.7f to Color.Black,
+            1f to Color.Black.copy(alpha = 0.15f)
+        )
+    }
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent {
             drawContent()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.Black,
-                    0.7f to Color.Black,
-                    1f to Color.Black.copy(alpha = 0.15f)
-                ),
-                blendMode = BlendMode.DstIn
-            )
+            drawRect(brush = brush, blendMode = BlendMode.DstIn)
         }
 }

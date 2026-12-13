@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// A step's whole output, full screen: every line kept whole and scrolled sideways,
-/// with find and copy. The conversation keeps its place behind it.
+/// with find and copy. The conversation keeps its place behind it. A command's
+/// output (`tail`) opens at its end.
 struct ConversationOutputSheet: View {
     let part: ConversationPart
     let lines: [String]
     /// The output parsed as a diff, when it is one.
     let diff: ParsedDiff?
+    var tail = false
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var index = 0
@@ -60,6 +62,7 @@ struct ConversationOutputSheet: View {
                 .padding(12)
                 .textSelection(.enabled)
             }
+            .defaultScrollAnchor(tail ? .bottomLeading : nil)
         }
     }
 

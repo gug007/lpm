@@ -1,9 +1,14 @@
 import { FileText, Loader2 } from "lucide-react";
 import { changeAt } from "../../conversation/preview";
-import type { ToolItem } from "../../conversation/types";
+import type { ConversationPart as Part, ToolItem } from "../../conversation/types";
 import { ConversationPart } from "./ConversationPart";
 import { PILL_BUTTON, useConversationScope } from "./conversationScope";
 import { useStepParts } from "./useStepParts";
+
+// A command's output reads from its end: that's where a test run or a build
+// says how it went.
+const fromEnd = (item: ToolItem, part: Part) =>
+  item.what === "run" && (part.label === "Output" || part.label === "Error");
 
 // What a step was given and returned. An edit's change goes under a header
 // that names its file, which then needs no part or button of its own.
@@ -41,6 +46,7 @@ export function ConversationStepDetail({ item }: { item: ToolItem }) {
             file={i === change ? file : undefined}
             path={item.path}
             commentable={i === change}
+            tail={fromEnd(item, part)}
           />
         ))
       )}

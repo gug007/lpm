@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What a tool call was given or returned, under its line: words, code or output,
 /// or a diff, under the file it's of when that's `file`. A long one stops at
-/// `foldedLines`, fading out, and opens full screen.
+/// `foldedLines`, fading out, and opens full screen; with `tail`, a command's
+/// output, it shows its last lines instead, where it says how it went.
 struct ConversationPartView: View {
     let part: ConversationPart
     /// The file's extension, for the full screen diff's syntax colours.
@@ -17,40 +18,47 @@ struct ConversationPartView: View {
     @State private var full = false
     /// The lines a long one stops at.
     private let foldedLines: Int
+    private let tail: Bool
 
-    init(part: ConversationPart, ext: String = "", fold: Int = 24, file: ConversationDiffFile? = nil,
-         onOpenPath: @escaping (String) -> Void = { _ in }) {
+    init(part: ConversationPart, ext: String = "", fold: Int = 24, tail: Bool = false,
+         file: ConversationDiffFile? = nil, onOpenPath: @escaping (String) -> Void = { _ in }) {
         self.part = part
         self.ext = ext
         self.file = file
         self.onOpenPath = onOpenPath
         foldedLines = fold
+        self.tail = tail
         lines = part.text.components(separatedBy: "\n")
     }
 
     private var folds: Bool { part.style != .markdown && lines.count > foldedLines }
-    private var shown: String { folds ? lines.prefix(foldedLines).joined(separator: "\n") : part.text }
+    private var shown: String {
+        guard folds else { return part.text }
+        return (tail ? lines.suffix(foldedLines) : lines.prefix(foldedLines)).joined(separator: "\n")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if !part.label.isEmpty {
-                Text(part.label)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(part.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if part.style != .markdown {
+                        CopyIconButton(text: part.text, label: "Copy \(part.label)",
+                                       size: CGSize(width: 28, height: 28), font: .caption)
+                            .padding(.vertical, -6)
+                    }
+                }
             }
+            if folds, tail { showAll }
             if part.style == .markdown {
                 MarkdownText(part.text)
             } else {
                 box
             }
-            if folds {
-                Button { full = true } label: {
-                    Label("Show All \(lines.count) Lines", systemImage: "arrow.up.left.and.arrow.down.right")
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .buttonStyle(.plain)
-            }
+            if folds, !tail { showAll }
         }
         // Parsed only for the full screen it feeds, once that opens.
         .task(id: full && part.style == .diff ? part.text : nil) {
@@ -60,8 +68,17 @@ struct ConversationPartView: View {
             parsed = (text, diff)
         }
         .sheet(isPresented: $full) {
-            ConversationOutputSheet(part: part, lines: lines, diff: diff)
+            ConversationOutputSheet(part: part, lines: lines, diff: diff, tail: tail)
         }
+    }
+
+    private var showAll: some View {
+        Button { full = true } label: {
+            Label("Show All \(lines.count) Lines", systemImage: "arrow.up.left.and.arrow.down.right")
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .buttonStyle(.plain)
     }
 
     private var diff: ParsedDiff? {
@@ -91,10 +108,11 @@ struct ConversationPartView: View {
         .mask(fade)
     }
 
-    /// The folded edge fades, so it reads as more below.
+    /// The folded edge fades, so it reads as more below, or above when it's the end that shows.
     private var fade: LinearGradient {
-        LinearGradient(stops: [.init(color: .black, location: folds ? 0.7 : 1),
-                               .init(color: .black.opacity(folds ? 0.15 : 1), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
+        let stops: [Gradient.Stop] = !folds ? [.init(color: .black, location: 0), .init(color: .black, location: 1)]
+            : tail ? [.init(color: .black.opacity(0.15), location: 0), .init(color: .black, location: 0.3)]
+            : [.init(color: .black, location: 0.7), .init(color: .black.opacity(0.15), location: 1)]
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 }

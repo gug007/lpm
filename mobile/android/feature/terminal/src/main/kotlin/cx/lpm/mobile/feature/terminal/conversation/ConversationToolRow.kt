@@ -101,7 +101,8 @@ internal fun ConversationToolRow(
                 actions.detail(item),
                 tool.path,
                 actions.onOpenPath,
-                file = ConversationDiffFile.of(tool, actions.projectPath)
+                file = ConversationDiffFile.of(tool, actions.projectPath),
+                command = tool.what == "run"
             )
         } else if (previews) {
             ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))

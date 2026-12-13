@@ -56,14 +56,16 @@ import kotlinx.coroutines.withContext
 /**
  * A step's whole output, full screen: every line kept whole and scrolled sideways,
  * with find and copy. The conversation keeps its place behind it. A diff is parsed as it
- * opens, coloured as a file with extension [ext], and shows as lines until then.
+ * opens, coloured as a file with extension [ext], and shows as lines until then. A
+ * command's output ([tail]) opens at its end.
  */
 @Composable
 internal fun ConversationOutputSheet(
     part: ConversationPart,
     ext: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tail: Boolean = false
 ) {
     val diff = if (part.style == ConversationPart.Style.Diff) {
         rememberParsedDiff(part.text, ext)?.takeIf { it.blocks.isNotEmpty() }
@@ -102,7 +104,7 @@ internal fun ConversationOutputSheet(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (diff != null) DiffOutput(diff, find) else LinesOutput(lines, find)
+            if (diff != null) DiffOutput(diff, find) else LinesOutput(lines, find, tail)
         }
         if (query.isNotEmpty()) {
             FindBar(
@@ -147,8 +149,10 @@ private fun DiffOutput(diff: ParsedDiff, find: ConversationFind) {
 }
 
 @Composable
-private fun LinesOutput(lines: List<String>, find: ConversationFind) {
-    val list = rememberLazyListState()
+private fun LinesOutput(lines: List<String>, find: ConversationFind, tail: Boolean) {
+    val list = rememberLazyListState(
+        initialFirstVisibleItemIndex = if (tail) lines.lastIndex else 0
+    )
     val colors = LpmTheme.colors
     val current = find.current
     LaunchedEffect(current) {

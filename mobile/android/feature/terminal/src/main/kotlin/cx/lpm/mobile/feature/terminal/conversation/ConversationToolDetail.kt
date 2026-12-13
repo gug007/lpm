@@ -27,7 +27,7 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * What an opened call shows: what it was given, what came back, and its file. An edit's
  * change goes under a header that names its [file], which then needs no part or button
- * of its own.
+ * of its own. A [command]'s output shows its end first.
  */
 @Composable
 internal fun ConversationToolDetail(
@@ -36,7 +36,8 @@ internal fun ConversationToolDetail(
     onOpenPath: (String) -> Unit,
     modifier: Modifier = Modifier,
     file: ConversationDiffFile? = null,
-    report: String = ""
+    report: String = "",
+    command: Boolean = false
 ) {
     val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf {
         file != null
@@ -67,7 +68,11 @@ internal fun ConversationToolDetail(
                             onOpenPath = onOpenPath
                         )
                     } else if (change == null || part.label != "File") {
-                        ConversationPartView(part, ext)
+                        ConversationPartView(
+                            part,
+                            ext,
+                            tail = command && (part.label == "Output" || part.label == "Error")
+                        )
                     }
                 }
                 if (parts.isEmpty() && path.isEmpty()) {

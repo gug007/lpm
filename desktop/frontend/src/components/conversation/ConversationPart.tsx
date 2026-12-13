@@ -5,13 +5,15 @@ import { CODE_FILL, PILL_BUTTON } from "./conversationScope";
 import { ConversationDiff } from "./ConversationDiff";
 import { ConversationDiffHeader, type DiffFile } from "./ConversationDiffHeader";
 import { ConversationMarkdown } from "./ConversationMarkdown";
+import { ConversationPartCopy } from "./ConversationPartCopy";
 import { useKept } from "./useKept";
 
 const FOLD_LINES = 24;
 
 // One piece of what a step was given or returned: words, code or output, or a
 // diff, under the file it's of when that's `file`. Long code folds to its first
-// lines until asked for whole, which is kept as `id` when there is one. With
+// lines until asked for whole, which is kept as `id` when there is one; with
+// `tail`, a command's output, to its last, where it says how it went. With
 // `path`, the file a diff or a file's contents are of, their code is coloured.
 // `commentable`, for an edit already made, lets its lines take comments.
 export function ConversationPart({
@@ -20,23 +22,31 @@ export function ConversationPart({
   file,
   path,
   commentable = false,
+  tail = false,
 }: {
   id?: string;
   part: Part;
   file?: DiffFile;
   path?: string;
   commentable?: boolean;
+  tail?: boolean;
 }) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = part.style !== "markdown" && lines.length > FOLD_LINES && !whole;
-  const shown = folds ? lines.slice(0, FOLD_LINES) : lines;
+  const shown = !folds ? lines : tail ? lines.slice(-FOLD_LINES) : lines.slice(0, FOLD_LINES);
+  const earlier = lines.length - FOLD_LINES;
   const text = shown.join("\n");
   const contents = !!path && part.style === "code" && part.label === "Contents";
   const rows = useMemo(() => (contents ? fileRows(text) : undefined), [contents, text]);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {part.label && <span className="text-[11px] font-semibold text-[var(--text-muted)]">{part.label}</span>}
+      {part.label && (
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[var(--text-muted)]">{part.label}</span>
+          {part.style !== "markdown" && <ConversationPartCopy text={part.text} label={part.label} />}
+        </div>
+      )}
       {part.style === "markdown" ? (
         <ConversationMarkdown text={part.text} />
       ) : (
@@ -52,13 +62,11 @@ export function ConversationPart({
             </pre>
           )}
           {folds && (
-            <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-[var(--terminal-bg)] to-transparent pb-1.5 pt-6">
-              <button
-                type="button"
-                onClick={() => setWhole(true)}
-                className={PILL_BUTTON}
-              >
-                Show all {lines.length} lines
+            <div
+              className={`absolute inset-x-0 flex justify-center from-[var(--terminal-bg)] to-transparent ${tail ? "top-0 bg-gradient-to-b pb-6 pt-1.5" : "bottom-0 bg-gradient-to-t pb-1.5 pt-6"}`}
+            >
+              <button type="button" onClick={() => setWhole(true)} className={PILL_BUTTON}>
+                {tail ? `Show ${earlier} earlier ${earlier === 1 ? "line" : "lines"}` : `Show all ${lines.length} lines`}
               </button>
             </div>
           )}

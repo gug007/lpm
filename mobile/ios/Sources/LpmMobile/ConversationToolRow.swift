@@ -206,7 +206,8 @@ struct ConversationToolDetail: View {
                         ConversationPartView(part: part.unlabeled, ext: (path as NSString).pathExtension, file: file,
                                              onOpenPath: onOpenPath)
                     } else if change == nil || part.label != "File" {
-                        ConversationPartView(part: part, ext: (path as NSString).pathExtension)
+                        ConversationPartView(part: part, ext: (path as NSString).pathExtension,
+                                             tail: tool.what == "run" && (part.label == "Output" || part.label == "Error"))
                     }
                 }
                 if parts.isEmpty, path.isEmpty {
