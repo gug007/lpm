@@ -53,3 +53,17 @@ describe("the cards' order", () => {
     expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().sort).toBe("status");
   });
 });
+
+describe("the layout", () => {
+  it("is the grid to begin with, and for a save from before lanes", async () => {
+    expect((await load({})).getState().layout).toBe("grid");
+    expect((await load({ scope: "all", sort: "manual", hidden: [], rows: 8, kind: "chat" })).getState().layout).toBe("grid");
+    expect((await load({ layout: "columns" })).getState().layout).toBe("grid");
+  });
+
+  it("keeps Lanes once it's picked", async () => {
+    const board = await load({});
+    board.getState().setLayout("lanes");
+    expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().layout).toBe("lanes");
+  });
+});

@@ -7,10 +7,12 @@ import {
   type BoardScope,
   type BoardSort,
 } from "../boardModel";
+import type { BoardLayout } from "../boardLanes";
 import { readLocalJson, writeLocalJson } from "../localJson";
 
 interface BoardPrefs {
   scope: BoardScope;
+  layout: BoardLayout;
   sort: BoardSort;
   /** Groups whose cards hide their chat preview. */
   hidden: BoardGroup[];
@@ -34,6 +36,7 @@ interface BoardStore extends BoardPrefs {
   /** A card's own preview choice, over its group's, until the groups change. */
   overrides: Record<string, boolean>;
   setScope: (scope: BoardScope) => void;
+  setLayout: (layout: BoardLayout) => void;
   setSort: (sort: BoardSort) => void;
   setRows: (rows: number) => void;
   setKind: (kind: BoardPreviewKind) => void;
@@ -50,7 +53,7 @@ const KEY = "lpm-board";
 // without it is from before.
 const VERSION = 2;
 const savedVersion = (v: unknown) => (typeof v === "number" ? v : 1);
-const DEFAULTS: BoardPrefs = { scope: "project", sort: "manual", hidden: [], rows: 8, kind: "chat" };
+const DEFAULTS: BoardPrefs = { scope: "project", layout: "grid", sort: "manual", hidden: [], rows: 8, kind: "chat" };
 
 // How the height was kept through 0.7.85, by name.
 const NAMED_ROWS: Record<string, number> = { small: 5, medium: 8, large: 15 };
@@ -68,6 +71,7 @@ function readPrefs(): BoardPrefs {
       if (!v || typeof v !== "object") return undefined;
       return {
         scope: v.scope === "all" ? "all" : "project",
+        layout: v.layout === "lanes" ? "lanes" : "grid",
         // An older save carries By status, the old default, picked or not.
         sort: savedVersion(v.version) >= 2 && v.sort === "status" ? "status" : "manual",
         hidden: Array.isArray(v.hidden) ? BOARD_GROUPS.filter((g) => v.hidden?.includes(g)) : [],
@@ -82,8 +86,8 @@ function readPrefs(): BoardPrefs {
 export const useBoard = create<BoardStore>((set, get) => {
   const keep = (prefs: Partial<BoardPrefs>, also: Partial<BoardStore> = {}) => {
     set({ ...prefs, ...also });
-    const { scope, sort, hidden, rows, kind } = get();
-    writeLocalJson(KEY, { version: VERSION, scope, sort, hidden, rows, kind });
+    const { scope, layout, sort, hidden, rows, kind } = get();
+    writeLocalJson(KEY, { version: VERSION, scope, layout, sort, hidden, rows, kind });
   };
   return {
     ...readPrefs(),
@@ -91,6 +95,7 @@ export const useBoard = create<BoardStore>((set, get) => {
     chat: null,
     overrides: {},
     setScope: (scope) => keep({ scope }),
+    setLayout: (layout) => keep({ layout }),
     setSort: (sort) => keep({ sort }),
     setRows: (rows) => keep({ rows: clampPreviewRows(rows) }),
     setKind: (kind) => keep({ kind }),

@@ -1,10 +1,12 @@
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
+import { withLaneDetails, type BoardLayout } from "../../boardLanes";
 import { stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
 import { useBoardCardView } from "../../hooks/useBoardCardLayout";
 import { useBoardCardPollers } from "../../hooks/useBoardCardPollers";
 import { useBoardCards } from "../../hooks/useBoardCards";
 import { useBoardHoverLink } from "../../hooks/useBoardHoverLink";
+import { useBoardLanes } from "../../hooks/useBoardLanes";
 import { useBoardRowStats } from "../../hooks/useBoardRowStats";
 import { useAppStore } from "../../store/app";
 import { useBoard } from "../../store/board";
@@ -15,11 +17,16 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { BoardCard } from "./BoardCard";
 import { BoardCardLayoutDialog } from "./BoardCardLayoutDialog";
 import { BoardChatFrame } from "./BoardChatFrame";
+import { BoardLanes } from "./BoardLanes";
 import { BoardViewMenu } from "./BoardViewMenu";
 
 // Under an open chat the cards are out of sight, and caught up once it closes.
 const NO_CARDS: Card[] = [];
 const NO_DRAG = { "--app-draggable": "no-drag" } as CSSProperties;
+const LAYOUT_OPTIONS: { value: BoardLayout; label: string }[] = [
+  { value: "grid", label: "Grid" },
+  { value: "lanes", label: "Lanes" },
+];
 
 /** Every agent in this project's copies, or in all projects, as cards: each
  *  named in the colour of its state, an idle one dimmed in its place, with its
@@ -30,13 +37,22 @@ export function BoardView() {
   const selectProject = useAppStore((s) => s.selectProject);
   const chat = useBoard((s) => s.chat);
   const setScope = useBoard((s) => s.setScope);
+  const layout = useBoard((s) => s.layout);
+  const setLayout = useBoard((s) => s.setLayout);
   const closeChat = useBoard((s) => s.closeChat);
   const view = useBoardCardView();
   const [customizing, setCustomizing] = useState(false);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useBoardHoverLink(chat === null);
-  useBoardRowStats(chat ? NO_CARDS : cards, view.row);
-  useBoardCardPollers(chat ? NO_CARDS : cards, view.row);
+  const lanesOn = layout === "lanes";
+  const lanes = useBoardLanes(cards, lanesOn);
+  // In lanes, cards step in the order the lanes show them.
+  const ordered = useMemo(() => (lanesOn ? lanes.flatMap((l) => l.cards) : cards), [lanesOn, lanes, cards]);
+  // Lanes place a finished card by its pull request, so they look it up
+  // whatever the cards show.
+  const fetched = useMemo(() => (lanesOn ? withLaneDetails(view.row) : view.row), [lanesOn, view.row]);
+  useBoardRowStats(chat ? NO_CARDS : cards, fetched);
+  useBoardCardPollers(chat ? NO_CARDS : cards, fetched);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
   const nobody = `No agents ${family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}`;
@@ -53,7 +69,7 @@ export function BoardView() {
       cards.find((c) => c.project.name === chat.project))
     : undefined;
   const step = (by: 1 | -1) => {
-    const next = stepCard(cards, chatCard?.key ?? null, by);
+    const next = stepCard(ordered, chatCard?.key ?? null, by);
     if (next) void openBoardChat(next);
   };
   const openFull = () => {
@@ -69,13 +85,14 @@ export function BoardView() {
           title="Board"
           actions={
             <div className="flex items-center gap-2" style={NO_DRAG}>
+              <SegmentedControl compact value={layout} options={LAYOUT_OPTIONS} onChange={setLayout} ariaLabel="Layout" />
               <SegmentedControl compact value={scope} options={scopeOptions} onChange={setScope} ariaLabel="Which projects" />
               <BoardViewMenu onCustomize={() => setCustomizing(true)} />
             </div>
           }
         />
       </div>
-      <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-auto px-2 pb-2">
         {cards.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
         ) : (
@@ -85,11 +102,15 @@ export function BoardView() {
                 {nobody}. These are in your other projects:
               </p>
             )}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
-              {cards.map((card) => (
-                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} scroller={scroller} />
-              ))}
-            </div>
+            {lanesOn ? (
+              <BoardLanes lanes={lanes} labelOf={labelOf} view={view} scroller={scroller} />
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
+                {cards.map((card) => (
+                  <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} scroller={scroller} />
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -102,8 +123,8 @@ export function BoardView() {
       )}
       {chat && (
         <BoardChatFrame
-          position={chatCard ? cards.indexOf(chatCard) : -1}
-          count={cards.length}
+          position={chatCard ? ordered.indexOf(chatCard) : -1}
+          count={ordered.length}
           title={chatCard?.agent.title ?? displayNameForProjectName(chat.project, projects)}
           onStep={step}
           onClose={closeChat}

@@ -3,6 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import type { CardView } from "../../boardCardLayout";
+import type { BoardLane } from "../../boardLanes";
 import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
 import { PINNED_QUIET } from "../../sidebarAgents";
@@ -18,6 +19,7 @@ import { BoardCardLines } from "./BoardCardLines";
 import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
 import { BoardCardReply } from "./BoardCardReply";
 import { BoardCardTitleText } from "./BoardCardTitleText";
+import { BoardLaneActions } from "./BoardLaneActions";
 
 const BORDER: Partial<Record<Card["group"], string>> = {
   "needs-you": "border-[var(--accent-amber)]/60",
@@ -42,13 +44,16 @@ interface BoardCardProps {
   view: CardView;
   /** The board's scrolling area: a card reads its chat only near view. */
   scroller: HTMLElement | null;
+  /** The lane the card stands in, when the board shows lanes: it then offers
+   *  that lane's next step. */
+  lane?: BoardLane;
 }
 
 /** One agent on the board: named by its project or its task, the task in the
  *  colour of its state as the sidebar shows it, the lines the Board cards
  *  layout gives it, its chat or its terminal's last lines and a way to answer
  *  it. A click opens its chat over the board. */
-export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scroller }: BoardCardProps) {
+export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scroller, lane }: BoardCardProps) {
   const { agent, group } = card;
   const ref = useRef<HTMLDivElement>(null);
   const visible = useNearView(ref, scroller);
@@ -145,6 +150,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
       {agent.state === "needs-you" && agent.terminalId && (
         <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
       )}
+      {lane && <BoardLaneActions lane={lane} project={card.project} projectLabel={projectLabel} />}
     </div>
   );
 });

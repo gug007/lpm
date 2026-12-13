@@ -62,10 +62,12 @@ export function Modal({
   // A blocking modal owns Escape globally; a non-blocking one must not hijack
   // it from the rest of the app, so it handles Escape only when focused (below).
   // An Esc that closes a word's choices while it's being typed isn't for it.
+  // The key is marked spent, so a page that also leaves on Escape stays put.
   useEventListener(
     "keydown",
     (e) => {
       if (e.key !== "Escape" || isImeComposing(e) || coveredByLayer(contentRef.current)) return;
+      e.preventDefault();
       onClose();
     },
     document,

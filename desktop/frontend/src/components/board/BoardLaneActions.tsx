@@ -1,0 +1,27 @@
+import type { SyntheticEvent } from "react";
+import type { BoardLane } from "../../boardLanes";
+import type { ProjectInfo } from "../../types";
+import { BoardLaneCleanUp } from "./BoardLaneCleanUp";
+import { BoardLaneCommit } from "./BoardLaneCommit";
+import { BoardLaneMerge } from "./BoardLaneMerge";
+
+// A press here, or in a dialog it opens, doesn't open the card's chat.
+const keep = (e: SyntheticEvent) => e.stopPropagation();
+
+interface BoardLaneActionsProps {
+  lane: BoardLane;
+  project: ProjectInfo;
+  projectLabel: string;
+}
+
+/** The next step a card's lane asks for. An agent that needs the user has the
+ *  card's own reply box, and one at work has nothing to do yet. */
+export function BoardLaneActions({ lane, project, projectLabel }: BoardLaneActionsProps) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 pb-2.5 pt-0.5 empty:hidden" onClick={keep}>
+      {lane === "review" && <BoardLaneCommit project={project} projectLabel={projectLabel} />}
+      {lane === "pr" && <BoardLaneMerge project={project} />}
+      {lane === "merged" && <BoardLaneCleanUp project={project} />}
+    </div>
+  );
+}

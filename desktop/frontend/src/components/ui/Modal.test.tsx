@@ -126,4 +126,21 @@ describe("a blocking modal", () => {
     esc({});
     expect(closes).toBe(1);
   });
+
+  it("marks the Esc it closes on spent, so a page behind that leaves on Esc stays", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => root.render(<Modal open onClose={() => {}}><p>Body</p></Modal>));
+    done.push(() => {
+      act(() => root.unmount());
+      el.remove();
+    });
+
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(esc);
+    });
+    expect(esc.defaultPrevented).toBe(true);
+  });
 });
