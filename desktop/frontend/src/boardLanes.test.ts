@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { boardLaneOf, boardLanes, withLaneDetails } from "./boardLanes";
+import { boardLaneOf, boardLanes, shipStep, withLaneDetails, type LaneGit } from "./boardLanes";
 import type { BoardCard, BoardGroup } from "./boardModel";
+import type { OriginStatus } from "./originStatus";
 import { normalizeRowLayout } from "./sidebarRowLayout";
 import type { ProjectInfo, PullRequestInfo } from "./types";
 
@@ -9,37 +10,99 @@ const pr = (state: PullRequestInfo["state"]): PullRequestInfo => ({ number: 42, 
 const card = (key: string, group: BoardGroup): BoardCard =>
   ({ key, group, project: { name: key, root: `/p/${key}` } as ProjectInfo, agent: { key } }) as BoardCard;
 
+const origin = (o: Partial<OriginStatus> = {}): OriginStatus => ({
+  branch: "main",
+  hasUpstream: true,
+  ahead: 0,
+  behind: 0,
+  base: "",
+  baseBehind: 0,
+  conflicted: false,
+  changes: 0,
+  fetched: true,
+  ...o,
+});
+
+const git = (g: Partial<LaneGit> = {}): LaneGit => ({ pr: null, files: 0, origin: origin(), ...g });
+
 describe("boardLaneOf", () => {
   it("puts an agent that asks or failed in Needs you, whatever its branch holds", () => {
-    expect(boardLaneOf("needs-you", pr("MERGED"))).toBe("needs-you");
-    expect(boardLaneOf("error", pr("OPEN"))).toBe("needs-you");
+    expect(boardLaneOf("needs-you", git({ pr: pr("MERGED") }), true)).toBe("needs-you");
+    expect(boardLaneOf("error", git({ pr: pr("OPEN") }), false)).toBe("needs-you");
   });
 
-  it("keeps an agent at work in Working, even with its pull request open", () => {
-    expect(boardLaneOf("working", pr("OPEN"))).toBe("working");
+  it("keeps an agent at work in Working, even with its pull request open or a conflict", () => {
+    expect(boardLaneOf("working", git({ pr: pr("OPEN") }), false)).toBe("working");
+    expect(boardLaneOf("working", git({ origin: origin({ conflicted: true }) }), false)).toBe("working");
   });
 
-  it("places a finished agent by its branch's pull request", () => {
+  it("asks for the user once a finished agent leaves a conflict", () => {
+    expect(boardLaneOf("done", git({ files: 2, origin: origin({ conflicted: true }) }), false)).toBe("needs-you");
+  });
+
+  it("places a finished agent with a pull request by it, changes or not", () => {
     for (const group of ["done", "seen", "idle"] as const) {
-      expect(boardLaneOf(group, null)).toBe("review");
-      expect(boardLaneOf(group, pr("CLOSED"))).toBe("review");
-      expect(boardLaneOf(group, pr("OPEN"))).toBe("pr");
-      expect(boardLaneOf(group, pr("MERGED"))).toBe("merged");
+      expect(boardLaneOf(group, git({ pr: pr("OPEN"), files: 3 }), false)).toBe("ship");
+      expect(boardLaneOf(group, git({ pr: pr("MERGED") }), false)).toBe("done");
     }
+  });
+
+  it("walks a branch with no pull request from its changes to the user's word", () => {
+    expect(boardLaneOf("done", git({ files: 1 }), true)).toBe("review");
+    expect(boardLaneOf("done", git({ pr: pr("CLOSED"), files: 1 }), false)).toBe("review");
+    expect(boardLaneOf("done", git({ origin: origin({ ahead: 2 }) }), true)).toBe("ship");
+    expect(boardLaneOf("done", git(), false)).toBe("ship");
+    expect(boardLaneOf("done", git(), true)).toBe("done");
+  });
+
+  it("goes by the user's word alone where origin was never checked", () => {
+    expect(boardLaneOf("idle", git({ origin: undefined }), false)).toBe("ship");
+    expect(boardLaneOf("idle", git({ origin: undefined }), true)).toBe("done");
+  });
+});
+
+describe("shipStep", () => {
+  it("pushes commits origin lacks, pulling first when origin moved on", () => {
+    expect(shipStep(origin({ ahead: 1 }))).toBe("push");
+    expect(shipStep(origin({ ahead: 1, behind: 3 }))).toBe("pull-push");
+    expect(shipStep(origin({ hasUpstream: false, base: "main", branch: "feat" }))).toBe("push");
+  });
+
+  it("leaves only the user's word once nothing is left to push", () => {
+    expect(shipStep(origin())).toBe("done");
+    expect(shipStep(origin({ behind: 4 }))).toBe("done");
+    expect(shipStep(origin({ hasUpstream: false, base: "" }))).toBe("done");
+    expect(shipStep(origin({ branch: "" }))).toBe("done");
+    expect(shipStep(undefined)).toBe("done");
   });
 });
 
 describe("boardLanes", () => {
   it("gives every lane in order, each with its cards in the board's order", () => {
-    const cards = [card("a", "done"), card("b", "needs-you"), card("c", "seen"), card("d", "working"), card("e", "idle")];
-    const prs: Record<string, PullRequestInfo> = { "/p/c": pr("OPEN"), "/p/e": pr("MERGED") };
-    const lanes = boardLanes(cards, (p) => prs[p.root] ?? null);
+    const cards = [
+      card("a", "done"),
+      card("b", "needs-you"),
+      card("c", "seen"),
+      card("d", "working"),
+      card("e", "idle"),
+      card("f", "idle"),
+    ];
+    const gits: Record<string, LaneGit> = {
+      "/p/a": git({ files: 2 }),
+      "/p/c": git({ pr: pr("OPEN") }),
+      "/p/e": git({ pr: pr("MERGED") }),
+    };
+    const lanes = boardLanes(
+      cards,
+      (p) => gits[p.root] ?? git(),
+      (c) => c.key === "f",
+    );
     expect(lanes.map((l) => [l.lane, l.cards.map((c) => c.key)])).toEqual([
       ["needs-you", ["b"]],
       ["working", ["d"]],
       ["review", ["a"]],
-      ["pr", ["c"]],
-      ["merged", ["e"]],
+      ["ship", ["c"]],
+      ["done", ["e", "f"]],
     ]);
   });
 });

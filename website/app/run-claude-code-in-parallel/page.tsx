@@ -24,6 +24,7 @@ import Faq from "./_components/faq";
 import { FAQ_ITEMS } from "./_components/faq-data";
 import Hero from "./_components/hero";
 import KeepTrack from "./_components/keep-track";
+import LanesLesson from "./_components/lanes-lesson";
 import Lesson from "./_components/lesson";
 import Limits from "./_components/limits";
 import ParallelVisual from "./_components/parallel-visual";
@@ -89,6 +90,7 @@ const structuredData = [
   faqJsonLd(FAQ_ITEMS),
   youtubeLessonJsonLd("parallel-agents"),
   youtubeLessonJsonLd("lpm-board-every-agent"),
+  youtubeLessonJsonLd("lpm-agent-kanban"),
 ];
 
 export default function RunClaudeCodeInParallelPage() {
@@ -106,6 +108,7 @@ export default function RunClaudeCodeInParallelPage() {
       <KeepTrack />
       <BoardLesson />
       <ReviewShip />
+      <LanesLesson />
       <Cli />
       <Limits />
       <Faq />

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { OG_FONTS } from "./og-fonts";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
@@ -10,10 +11,10 @@ const WINDOW_WIDTH = 760;
 const WINDOW_GAP = 48;
 // public/og/lpm-app-window.jpg is 1100 × 700.
 const WINDOW_HEIGHT = Math.round((WINDOW_WIDTH * 700) / 1100);
-// The bundled face averages about 0.48em per character; the margin covers lines
-// heavy with wide letters, so a headline line is sized to fit rather than left
-// to wrap mid-phrase.
-const CHAR_WIDTH = 0.52;
+// Geist Bold at this tracking runs up to about 0.53em per character on every
+// headline the site has, so a line is sized to fit rather than left to wrap
+// mid-phrase.
+const CHAR_WIDTH = 0.53;
 
 type OgImageInput = {
   // Each entry is one line; a line is never wrapped, so the size follows the
@@ -45,7 +46,7 @@ export function ogImage({
   // A third line leaves the subline too little room at full size.
   const largest = lines.length > 2 ? 76 : 84;
   const fontSize = Math.max(
-    56,
+    50,
     Math.min(largest, Math.floor(textWidth / (longest * CHAR_WIDTH))),
   );
 
@@ -59,8 +60,7 @@ export function ogImage({
         background:
           "linear-gradient(135deg, #0a0a0a 0%, #111111 60%, #1a1a1a 100%)",
         color: "#ffffff",
-        fontFamily:
-          "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
+        fontFamily: "Geist",
       }}
     >
       <div
@@ -86,7 +86,7 @@ export function ogImage({
               justifyContent: "center",
               color: "#0a0a0a",
               fontSize: 30,
-              fontWeight: 800,
+              fontWeight: 700,
               letterSpacing: -1,
             }}
           >
@@ -95,7 +95,7 @@ export function ogImage({
           <div
             style={{
               fontSize: 20,
-              fontWeight: 500,
+              fontWeight: 400,
               color: "#9ca3af",
               letterSpacing: 4,
               textTransform: "uppercase",
@@ -111,7 +111,7 @@ export function ogImage({
               display: "flex",
               flexDirection: "column",
               fontSize,
-              fontWeight: 800,
+              fontWeight: 700,
               lineHeight: 1.05,
               letterSpacing: -2,
               backgroundImage:
@@ -209,6 +209,6 @@ export function ogImage({
         </div>
       )}
     </div>,
-    OG_SIZE,
+    { ...OG_SIZE, fonts: OG_FONTS },
   );
 }

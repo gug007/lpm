@@ -120,6 +120,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   "claude-code-cost-per-answer": { topic: "agents", title: "See tokens and cost per answer" },
   "claude-code-website-login": { topic: "agents", title: "Let agents sign in to websites" },
   "lpm-board-every-agent": { topic: "agents", title: "See every agent on one board" },
+  "lpm-agent-kanban": { topic: "agents", title: "Take agent work from review to done" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };
