@@ -1,0 +1,509 @@
+{
+  "angular": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "angular.json",
+      "src/main.ts"
+    ],
+    "project": "admin",
+    "services": [
+      {
+        "cmd": "npm start",
+        "name": "web",
+        "port": 4200
+      }
+    ],
+    "yaml": "name: admin\nroot: ~/Projects/admin\nservices:\n  web:\n    cmd: npm start\n    port: 4200\n"
+  },
+  "astro": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "astro.config.mjs",
+      "src/pages/index.astro"
+    ],
+    "project": "site",
+    "services": [
+      {
+        "cmd": "npm run dev",
+        "name": "web",
+        "port": 4321
+      }
+    ],
+    "yaml": "name: site\nroot: ~/Projects/site\nservices:\n  web:\n    cmd: npm run dev\n    port: 4321\n"
+  },
+  "django": {
+    "files": [
+      "manage.py",
+      "pyproject.toml",
+      "uv.lock",
+      "shop/settings.py",
+      "shop/celery.py",
+      "compose.yml"
+    ],
+    "project": "shop",
+    "services": [
+      {
+        "cmd": "uv run python manage.py runserver",
+        "name": "web",
+        "port": 8000
+      },
+      {
+        "cmd": "uv run celery -A shop worker -l info",
+        "name": "worker",
+        "port": null
+      },
+      {
+        "cmd": "docker compose up",
+        "name": "compose",
+        "port": null
+      }
+    ],
+    "yaml": "name: shop\nroot: ~/Projects/shop\nservices:\n  web:\n    cmd: uv run python manage.py runserver\n    port: 8000\n  worker:\n    cmd: uv run celery -A shop worker -l info\n  compose:\n    cmd: docker compose up\n"
+  },
+  "docker-compose": {
+    "files": [
+      "compose.yml"
+    ],
+    "project": "platform",
+    "services": [
+      {
+        "cmd": "docker compose up",
+        "name": "compose",
+        "port": null
+      }
+    ],
+    "yaml": "name: platform\nroot: ~/Projects/platform\nservices:\n  compose:\n    cmd: docker compose up\n"
+  },
+  "dotnet": {
+    "files": [
+      "Shop.csproj",
+      "Program.cs",
+      "Properties/launchSettings.json"
+    ],
+    "project": "Shop",
+    "services": [
+      {
+        "cmd": "dotnet watch run",
+        "name": "web",
+        "port": 5154
+      }
+    ],
+    "yaml": "name: Shop\nroot: ~/Projects/Shop\nservices:\n  web:\n    cmd: dotnet watch run\n    port: 5154\n"
+  },
+  "expo": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "app.json",
+      "app/index.tsx"
+    ],
+    "project": "mobile",
+    "services": [
+      {
+        "cmd": "npm start",
+        "name": "app",
+        "port": 8081
+      }
+    ],
+    "yaml": "name: mobile\nroot: ~/Projects/mobile\nservices:\n  app:\n    cmd: npm start\n    port: 8081\n"
+  },
+  "express": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "src/index.js"
+    ],
+    "project": "api",
+    "services": [
+      {
+        "cmd": "npm run dev",
+        "name": "api",
+        "port": null
+      }
+    ],
+    "yaml": "name: api\nroot: ~/Projects/api\nservices:\n  api:\n    cmd: npm run dev\n"
+  },
+  "fastapi": {
+    "files": [
+      "pyproject.toml",
+      "uv.lock",
+      "app/main.py"
+    ],
+    "project": "inventory",
+    "services": [
+      {
+        "cmd": "uv run uvicorn app.main:app --reload",
+        "name": "api",
+        "port": 8000
+      }
+    ],
+    "yaml": "name: inventory\nroot: ~/Projects/inventory\nservices:\n  api:\n    cmd: uv run uvicorn app.main:app --reload\n    port: 8000\n"
+  },
+  "flask": {
+    "files": [
+      "pyproject.toml",
+      "poetry.lock",
+      "app.py"
+    ],
+    "project": "wiki",
+    "services": [
+      {
+        "cmd": "poetry run flask run --debug",
+        "name": "web",
+        "port": 5000
+      }
+    ],
+    "yaml": "name: wiki\nroot: ~/Projects/wiki\nservices:\n  web:\n    cmd: poetry run flask run --debug\n    port: 5000\n"
+  },
+  "flutter": {
+    "files": [
+      "pubspec.yaml",
+      "lib/main.dart"
+    ],
+    "project": "field_app",
+    "services": [
+      {
+        "cmd": "flutter run",
+        "name": "app",
+        "port": null
+      }
+    ],
+    "yaml": "name: field_app\nroot: ~/Projects/field_app\nservices:\n  app:\n    cmd: flutter run\n"
+  },
+  "go": {
+    "files": [
+      "go.mod",
+      "cmd/api/main.go",
+      "cmd/worker/main.go",
+      "internal/store/store.go"
+    ],
+    "project": "tracker",
+    "services": [
+      {
+        "cmd": "go run ./cmd/api",
+        "name": "api",
+        "port": null
+      },
+      {
+        "cmd": "go run ./cmd/worker",
+        "name": "worker",
+        "port": null
+      }
+    ],
+    "yaml": "name: tracker\nroot: ~/Projects/tracker\nservices:\n  api:\n    cmd: go run ./cmd/api\n  worker:\n    cmd: go run ./cmd/worker\n"
+  },
+  "hugo": {
+    "files": [
+      "hugo.toml",
+      "content/_index.md",
+      "layouts/index.html"
+    ],
+    "project": "docs",
+    "services": [
+      {
+        "cmd": "hugo server -D",
+        "name": "web",
+        "port": 1313
+      }
+    ],
+    "yaml": "name: docs\nroot: ~/Projects/docs\nservices:\n  web:\n    cmd: hugo server -D\n    port: 1313\n"
+  },
+  "laravel": {
+    "files": [
+      "artisan",
+      "composer.json",
+      "package.json",
+      "package-lock.json",
+      "routes/web.php"
+    ],
+    "project": "crm",
+    "services": [
+      {
+        "cmd": "npm run dev",
+        "name": "vite",
+        "port": 5173
+      },
+      {
+        "cmd": "php artisan serve",
+        "name": "web",
+        "port": 8000
+      }
+    ],
+    "yaml": "name: crm\nroot: ~/Projects/crm\nservices:\n  vite:\n    cmd: npm run dev\n    port: 5173\n  web:\n    cmd: php artisan serve\n    port: 8000\n"
+  },
+  "nestjs": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "nest-cli.json",
+      "src/main.ts"
+    ],
+    "project": "orders",
+    "services": [
+      {
+        "cmd": "npm run start:dev",
+        "name": "api",
+        "port": 3000
+      }
+    ],
+    "yaml": "name: orders\nroot: ~/Projects/orders\nservices:\n  api:\n    cmd: npm run start:dev\n    port: 3000\n"
+  },
+  "nextjs": {
+    "files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "next.config.ts",
+      "app/page.tsx"
+    ],
+    "project": "shop",
+    "services": [
+      {
+        "cmd": "pnpm dev",
+        "name": "web",
+        "port": 3000
+      }
+    ],
+    "yaml": "name: shop\nroot: ~/Projects/shop\nservices:\n  web:\n    cmd: pnpm dev\n    port: 3000\n"
+  },
+  "nuxt": {
+    "files": [
+      "package.json",
+      "bun.lock",
+      "nuxt.config.ts",
+      "app/app.vue"
+    ],
+    "project": "store",
+    "services": [
+      {
+        "cmd": "bun run dev",
+        "name": "web",
+        "port": 3000
+      }
+    ],
+    "yaml": "name: store\nroot: ~/Projects/store\nservices:\n  web:\n    cmd: bun run dev\n    port: 3000\n"
+  },
+  "phoenix": {
+    "files": [
+      "mix.exs",
+      "mix.lock",
+      "lib/chat_web/endpoint.ex"
+    ],
+    "project": "chat",
+    "services": [
+      {
+        "cmd": "mix phx.server",
+        "name": "web",
+        "port": 4000
+      }
+    ],
+    "yaml": "name: chat\nroot: ~/Projects/chat\nservices:\n  web:\n    cmd: mix phx.server\n    port: 4000\n"
+  },
+  "rails": {
+    "files": [
+      "Gemfile",
+      "Gemfile.lock",
+      "bin/rails",
+      "bin/dev",
+      "Procfile.dev",
+      "compose.yml"
+    ],
+    "project": "shop",
+    "services": [
+      {
+        "cmd": "bin/rails server",
+        "name": "web",
+        "port": 3000
+      },
+      {
+        "cmd": "bin/rails tailwindcss:watch",
+        "name": "css",
+        "port": null
+      },
+      {
+        "cmd": "bundle exec sidekiq",
+        "name": "worker",
+        "port": null
+      },
+      {
+        "cmd": "docker compose up",
+        "name": "compose",
+        "port": null
+      }
+    ],
+    "yaml": "name: shop\nroot: ~/Projects/shop\nservices:\n  web:\n    cmd: bin/rails server\n    port: 3000\n  css:\n    cmd: bin/rails tailwindcss:watch\n  worker:\n    cmd: bundle exec sidekiq\n  compose:\n    cmd: docker compose up\n"
+  },
+  "react-router": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "react-router.config.ts",
+      "app/root.tsx"
+    ],
+    "project": "notes",
+    "services": [
+      {
+        "cmd": "npm run dev",
+        "name": "web",
+        "port": 5173
+      }
+    ],
+    "yaml": "name: notes\nroot: ~/Projects/notes\nservices:\n  web:\n    cmd: npm run dev\n    port: 5173\n"
+  },
+  "rust": {
+    "files": [
+      "Cargo.toml",
+      "crates/server/Cargo.toml",
+      "crates/server/src/main.rs",
+      "crates/core/Cargo.toml",
+      "crates/core/src/lib.rs"
+    ],
+    "project": "relay",
+    "services": [
+      {
+        "cmd": "cargo run -p server",
+        "name": "server",
+        "port": null
+      }
+    ],
+    "yaml": "name: relay\nroot: ~/Projects/relay\nservices:\n  server:\n    cmd: cargo run -p server\n"
+  },
+  "spring-boot": {
+    "files": [
+      "pom.xml",
+      "mvnw",
+      "src/main/java/com/acme/PaymentsApplication.java"
+    ],
+    "project": "payments",
+    "services": [
+      {
+        "cmd": "./mvnw spring-boot:run",
+        "name": "web",
+        "port": 8080
+      }
+    ],
+    "yaml": "name: payments\nroot: ~/Projects/payments\nservices:\n  web:\n    cmd: ./mvnw spring-boot:run\n    port: 8080\n"
+  },
+  "streamlit": {
+    "files": [
+      "requirements.txt",
+      "streamlit_app.py"
+    ],
+    "project": "metrics",
+    "services": [
+      {
+        "cmd": "streamlit run streamlit_app.py",
+        "name": "web",
+        "port": 8501
+      }
+    ],
+    "yaml": "name: metrics\nroot: ~/Projects/metrics\nservices:\n  web:\n    cmd: streamlit run streamlit_app.py\n    port: 8501\n"
+  },
+  "sveltekit": {
+    "files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "svelte.config.js",
+      "src/routes/+page.svelte"
+    ],
+    "project": "blog",
+    "services": [
+      {
+        "cmd": "pnpm dev",
+        "name": "web",
+        "port": 5173
+      }
+    ],
+    "yaml": "name: blog\nroot: ~/Projects/blog\nservices:\n  web:\n    cmd: pnpm dev\n    port: 5173\n"
+  },
+  "symfony": {
+    "files": [
+      "composer.json",
+      "bin/console",
+      "public/index.php",
+      "compose.yaml"
+    ],
+    "project": "billing",
+    "services": [
+      {
+        "cmd": "php -S localhost:8000 -t public",
+        "name": "web",
+        "port": 8000
+      },
+      {
+        "cmd": "docker compose up",
+        "name": "compose",
+        "port": null
+      }
+    ],
+    "yaml": "name: billing\nroot: ~/Projects/billing\nservices:\n  web:\n    cmd: php -S localhost:8000 -t public\n    port: 8000\n  compose:\n    cmd: docker compose up\n"
+  },
+  "tauri": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "src-tauri/Cargo.toml",
+      "src-tauri/tauri.conf.json",
+      "src/main.ts"
+    ],
+    "project": "notes-app",
+    "services": [
+      {
+        "cmd": "npm run tauri dev",
+        "name": "app",
+        "port": null
+      }
+    ],
+    "yaml": "name: notes-app\nroot: ~/Projects/notes-app\nservices:\n  app:\n    cmd: npm run tauri dev\n"
+  },
+  "turborepo": {
+    "files": [
+      "package.json",
+      "pnpm-workspace.yaml",
+      "pnpm-lock.yaml",
+      "turbo.json",
+      "apps/web/package.json",
+      "apps/docs/package.json",
+      "apps/api/package.json",
+      "packages/ui/package.json"
+    ],
+    "project": "acme",
+    "services": [
+      {
+        "cmd": "pnpm dev",
+        "name": "api",
+        "port": null
+      },
+      {
+        "cmd": "pnpm dev",
+        "name": "docs",
+        "port": 3001
+      },
+      {
+        "cmd": "pnpm dev",
+        "name": "web",
+        "port": 3000
+      }
+    ],
+    "yaml": "name: acme\nroot: ~/Projects/acme\nservices:\n  api:\n    cmd: pnpm dev\n    cwd: apps/api\n  docs:\n    cmd: pnpm dev\n    cwd: apps/docs\n    port: 3001\n  web:\n    cmd: pnpm dev\n    cwd: apps/web\n    port: 3000\n"
+  },
+  "vite": {
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "vite.config.ts",
+      "index.html",
+      "src/main.tsx"
+    ],
+    "project": "dashboard",
+    "services": [
+      {
+        "cmd": "npm run dev",
+        "name": "web",
+        "port": 5173
+      }
+    ],
+    "yaml": "name: dashboard\nroot: ~/Projects/dashboard\nservices:\n  web:\n    cmd: npm run dev\n    port: 5173\n"
+  }
+}

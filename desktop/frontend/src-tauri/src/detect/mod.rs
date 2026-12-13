@@ -9,7 +9,13 @@
 
 pub(crate) mod node;
 pub(crate) mod other_tools;
+mod php;
 mod python;
+mod ruby;
+#[cfg(test)]
+mod stack_pages;
+#[cfg(test)]
+mod stack_tests;
 mod stacks;
 #[cfg(test)]
 mod tests;
@@ -44,6 +50,9 @@ pub(crate) struct Candidate {
     pub cmd: String,
     pub port: Option<u16>,
     pub stack: &'static str,
+    /// What to call it instead when another stack in the folder claims the
+    /// same name, like `vite` beside a Django `web`.
+    pub aka: Option<&'static str>,
 }
 
 impl Candidate {
@@ -53,13 +62,19 @@ impl Candidate {
         stack: &'static str,
     ) -> Self {
         let cmd = cmd.into();
-        let port = port_in_command(&cmd);
+        let port = port_in_command(&cmd).or_else(|| usual_port(&cmd));
         Self {
             name: name.into(),
             cmd,
             port,
             stack,
+            aka: None,
         }
+    }
+
+    pub(crate) fn aka(mut self, name: &'static str) -> Self {
+        self.aka = Some(name);
+        self
     }
 
     /// A port to fall back on when the command itself names none.
@@ -115,13 +130,16 @@ fn scan_dir(dir: &Path, root: &Path) -> Vec<Candidate> {
         let pm = node::package_manager(dir, root);
         found.extend(node::scan(dir, pm).or_else(|| node::scan_deno(dir)));
         found.extend(python::scan(dir));
-        found.extend(stacks::rails(dir));
-        found.extend(stacks::laravel(dir));
+        found.extend(ruby::scan(dir));
+        found.extend(php::scan(dir));
         found.extend(stacks::phoenix(dir));
-        found.extend(stacks::spring(dir));
+        found.extend(stacks::jvm(dir));
         found.extend(stacks::dotnet(dir));
         found.extend(stacks::go(dir));
         found.extend(stacks::cargo(dir));
+        found.extend(stacks::vapor(dir));
+        found.extend(stacks::flutter(dir));
+        found.extend(stacks::hugo(dir));
     }
     found.extend(stacks::compose(dir));
     if found.is_empty() {
@@ -226,16 +244,24 @@ fn place(
         .collect()
 }
 
-/// Two stacks in one folder claiming the same role (a Django app with a Node
-/// asset server, say) are told apart by their stack.
+/// Two stacks in one folder claiming the same role (a Django app with a Vite
+/// asset server, say) are told apart by the name a stack offers instead, else
+/// by the stack itself.
 fn disambiguate(found: &mut [Candidate]) {
+    rename_clashes(found, |c| c.aka.map(str::to_string));
+    rename_clashes(found, |c| Some(format!("{}-{}", c.name, c.stack)));
+}
+
+fn rename_clashes(found: &mut [Candidate], rename: impl Fn(&Candidate) -> Option<String>) {
     let mut counts: HashMap<String, usize> = HashMap::new();
     for c in found.iter() {
         *counts.entry(c.name.clone()).or_default() += 1;
     }
     for c in found.iter_mut() {
         if counts[&c.name] > 1 {
-            c.name = format!("{}-{}", c.name, c.stack);
+            if let Some(name) = rename(c) {
+                c.name = name;
+            }
         }
     }
 }
@@ -270,6 +296,41 @@ pub(crate) fn sanitize(name: &str) -> String {
     } else {
         trimmed.to_string()
     }
+}
+
+pub(crate) fn read(dir: &Path, file: &str) -> Option<String> {
+    std::fs::read_to_string(dir.join(file)).ok()
+}
+
+pub(crate) fn has(dir: &Path, file: &str) -> bool {
+    dir.join(file).exists()
+}
+
+#[cfg(test)]
+fn write(root: &Path, rel: &str, contents: &str) {
+    let path = root.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, contents).unwrap();
+}
+
+/// The port a framework's own server binds when its command names none.
+fn usual_port(cmd: &str) -> Option<u16> {
+    let tokens: Vec<&str> = cmd.split_whitespace().collect();
+    tokens.iter().enumerate().find_map(|(i, token)| {
+        let program = token.rsplit('/').next().unwrap_or(token);
+        match (program, tokens.get(i + 1).copied().unwrap_or("")) {
+            ("rails", "s" | "server") => Some(3000),
+            ("manage.py", "runserver") | ("artisan", "serve") | ("mkdocs", "serve") => Some(8000),
+            ("uvicorn", _) => Some(8000),
+            ("flask", "run") => Some(5000),
+            ("streamlit", "run") => Some(8501),
+            ("mix", "phx.server") | ("jekyll", "serve") => Some(4000),
+            ("hanami", "dev" | "server") => Some(2300),
+            ("rackup", _) => Some(9292),
+            ("hugo", "server") => Some(1313),
+            _ => None,
+        }
+    })
 }
 
 /// The port a command pins explicitly: `--port 3001`, `--port=3001`, `-p 3001`,

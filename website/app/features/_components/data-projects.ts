@@ -11,7 +11,7 @@ export const PROJECTS_AREA: FeatureArea = {
     {
       icon: ScanSearch,
       title: "Automatic service detection",
-      body: "Add a folder or clone a repo and lpm reads its files to set up start commands, working folders, and ports. It knows Node, Python, Rails, Laravel, Phoenix, Spring, .NET, Go, Rust, Docker Compose, Procfiles, and Make or just tasks, monorepo workspaces included.",
+      body: "Add a folder or clone a repo and lpm reads its files to set up start commands, working folders, and ports. It knows Node, Python, Ruby, PHP, Phoenix, Spring Boot, .NET, Go, Rust, Flutter, Hugo, Docker Compose, Procfiles, and Make or just tasks, monorepo workspaces included.",
       note: "Rule-based and offline. Runs when you add or clone a local project.",
     },
     {

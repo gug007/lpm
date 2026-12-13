@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { trackDownload, type DownloadSource } from "@/lib/analytics";
 import {
@@ -15,6 +14,7 @@ import {
   type DownloadPlatform,
   type ReleaseSummary,
 } from "@/lib/downloads";
+import { useSplitMenu } from "@/lib/use-split-menu";
 import { BetaTag } from "./beta-tag";
 import { OsIcon } from "./os-icon";
 import { PrimaryDownload } from "./primary-download";
@@ -34,28 +34,7 @@ export function DownloadSplitButton({
   source,
   className,
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      toggleRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, setOpen, menuId, rootRef, toggleRef, onBlur } = useSplitMenu();
 
   const released = release && formatReleaseDate(release.publishedAt);
 
@@ -63,11 +42,7 @@ export function DownloadSplitButton({
     <div
       ref={rootRef}
       className="relative inline-flex rounded-full shadow-sm"
-      onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node)) {
-          setOpen(false);
-        }
-      }}
+      onBlur={onBlur}
     >
       <PrimaryDownload
         entry={primary}

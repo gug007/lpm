@@ -5,6 +5,11 @@ const BOLD = "font-semibold text-gray-100";
 const TEXT = "text-gray-200";
 const DIM = "text-gray-500";
 
+export const AGENT_FILE = "~/.lpm/projects/shop.yml";
+
+export const AGENT_SUMMARY =
+  "Claude Code loads the lpm-config skill, reads the shop project's config, writes the change, and applies it. lpm answers applied: true.";
+
 const AGENT_PROMPT =
   "add postgres before the api, and a deploy button that asks first";
 

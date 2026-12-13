@@ -1,19 +1,11 @@
-//! Everything that is neither Node nor Python: Procfiles, Rails, Laravel,
-//! Phoenix, Spring Boot, .NET, Go, Cargo, Docker Compose, and the make/just
-//! fallback for folders that declare nothing else.
+//! Procfiles, Phoenix, the JVM frameworks, .NET, Go, Cargo, Vapor, Flutter,
+//! Hugo, Docker Compose, and the make/just fallback for folders that declare
+//! nothing else.
 
-use super::{expand, Candidate};
+use super::{expand, has, read, Candidate};
 use std::path::Path;
 
 const TASKS: &[&str] = &["dev", "serve", "run", "start"];
-
-fn read(dir: &Path, file: &str) -> Option<String> {
-    std::fs::read_to_string(dir.join(file)).ok()
-}
-
-fn has(dir: &Path, file: &str) -> bool {
-    dir.join(file).exists()
-}
 
 /// Every process a Procfile declares, one service each. `Procfile.dev` wins
 /// over `Procfile`, whose lines are usually production commands; `release` is
@@ -38,67 +30,88 @@ pub(crate) fn procfile(dir: &Path) -> Vec<Candidate> {
         .collect()
 }
 
-pub(crate) fn rails(dir: &Path) -> Option<Candidate> {
-    let gemfile = read(dir, "Gemfile")?;
-    if !gem_listed(&gemfile, "rails") || !has(dir, "bin/rails") {
-        return None;
-    }
-    let cmd = if has(dir, "bin/dev") {
-        "bin/dev"
-    } else {
-        "bin/rails server"
-    };
-    Some(Candidate::new("web", cmd, "rails").or_port(Some(3000)))
-}
-
-fn gem_listed(gemfile: &str, gem: &str) -> bool {
-    gemfile.lines().any(|line| {
-        let line = line.trim();
-        line.starts_with("gem ")
-            && (line.contains(&format!("'{gem}'")) || line.contains(&format!("\"{gem}\"")))
-    })
-}
-
-pub(crate) fn laravel(dir: &Path) -> Option<Candidate> {
-    has(dir, "artisan")
-        .then(|| Candidate::new("web", "php artisan serve", "laravel").or_port(Some(8000)))
-}
-
 pub(crate) fn phoenix(dir: &Path) -> Option<Candidate> {
     read(dir, "mix.exs")?
         .contains(":phoenix")
-        .then(|| Candidate::new("web", "mix phx.server", "phoenix").or_port(Some(4000)))
+        .then(|| Candidate::new("web", "mix phx.server", "phoenix"))
 }
 
-pub(crate) fn spring(dir: &Path) -> Option<Candidate> {
-    let cmd = if read(dir, "pom.xml").is_some_and(|pom| pom.contains("spring-boot")) {
-        if has(dir, "mvnw") {
-            "./mvnw spring-boot:run"
-        } else {
-            "mvn spring-boot:run"
-        }
-    } else if ["build.gradle", "build.gradle.kts"]
+/// Spring Boot, Quarkus and Micronaut: what the pom or Gradle build pulls in,
+/// run through the build's wrapper when the repo carries one.
+pub(crate) fn jvm(dir: &Path) -> Option<Candidate> {
+    const FRAMEWORKS: &[(&str, &str, &str, &str, &str)] = &[
+        (
+            "spring",
+            "spring-boot",
+            "org.springframework.boot",
+            "spring-boot:run",
+            "bootRun",
+        ),
+        (
+            "quarkus",
+            "io.quarkus",
+            "io.quarkus",
+            "quarkus:dev",
+            "quarkusDev",
+        ),
+        ("micronaut", "io.micronaut", "io.micronaut", "mn:run", "run"),
+    ];
+    let pom = read(dir, "pom.xml");
+    let gradle = read(dir, "build.gradle").or_else(|| read(dir, "build.gradle.kts"));
+    let (stack, cmd) = FRAMEWORKS
         .iter()
-        .any(|f| read(dir, f).is_some_and(|b| b.contains("org.springframework.boot")))
-    {
-        if has(dir, "gradlew") {
-            "./gradlew bootRun"
-        } else {
-            "gradle bootRun"
-        }
+        .find_map(|&(stack, in_pom, in_gradle, goal, task)| {
+            if pom.as_deref().is_some_and(|p| p.contains(in_pom)) {
+                Some((stack, format!("{} {goal}", wrapper(dir, "mvnw", "mvn"))))
+            } else if gradle.as_deref().is_some_and(|g| g.contains(in_gradle)) {
+                Some((
+                    stack,
+                    format!("{} {task}", wrapper(dir, "gradlew", "gradle")),
+                ))
+            } else {
+                None
+            }
+        })?;
+    Some(Candidate::new("web", cmd, stack).or_port(Some(8080)))
+}
+
+/// The build tool's wrapper script when the repo carries one.
+fn wrapper(dir: &Path, script: &str, tool: &str) -> String {
+    if has(dir, script) {
+        format!("./{script}")
     } else {
-        return None;
-    };
-    Some(Candidate::new("web", cmd, "spring").or_port(Some(8080)))
+        tool.to_string()
+    }
 }
 
 pub(crate) fn dotnet(dir: &Path) -> Option<Candidate> {
-    let projects = std::fs::read_dir(dir)
+    let projects: Vec<_> = std::fs::read_dir(dir)
         .ok()?
         .filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|ext| ext == "csproj"))
-        .count();
-    (projects == 1).then(|| Candidate::new("app", "dotnet watch run", "dotnet"))
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|ext| ext == "csproj"))
+        .collect();
+    let [project] = projects.as_slice() else {
+        return None;
+    };
+    let web = std::fs::read_to_string(project).is_ok_and(|p| p.contains("Microsoft.NET.Sdk.Web"));
+    let name = if web { "web" } else { "app" };
+    Some(Candidate::new(name, "dotnet watch run", "dotnet").or_port(launch_port(dir)))
+}
+
+/// The http URL a launch profile serves, which is where `dotnet watch run`
+/// listens.
+fn launch_port(dir: &Path) -> Option<u16> {
+    let settings = super::node::read_json(&dir.join("Properties/launchSettings.json"))?;
+    settings
+        .get("profiles")?
+        .as_object()?
+        .values()
+        .filter(|p| p.get("commandName").and_then(|c| c.as_str()) == Some("Project"))
+        .filter_map(|p| p.get("applicationUrl")?.as_str())
+        .flat_map(|urls| urls.split(';'))
+        .find(|url| url.starts_with("http://"))
+        .and_then(super::port_in_command)
 }
 
 pub(crate) fn go(dir: &Path) -> Vec<Candidate> {
@@ -164,6 +177,28 @@ pub(crate) fn cargo(dir: &Path) -> Vec<Candidate> {
 
 fn cargo_manifest(dir: &Path) -> Option<toml_edit::DocumentMut> {
     read(dir, "Cargo.toml")?.parse().ok()
+}
+
+pub(crate) fn vapor(dir: &Path) -> Option<Candidate> {
+    read(dir, "Package.swift")?
+        .contains("vapor/vapor")
+        .then(|| Candidate::new("web", "swift run", "vapor").or_port(Some(8080)))
+}
+
+pub(crate) fn flutter(dir: &Path) -> Option<Candidate> {
+    read(dir, "pubspec.yaml")?
+        .contains("sdk: flutter")
+        .then(|| Candidate::new("app", "flutter run", "flutter"))
+}
+
+/// A Hugo site: its `hugo.*` config, or the older `config.toml` beside the
+/// `archetypes/` folder every new site starts with.
+pub(crate) fn hugo(dir: &Path) -> Option<Candidate> {
+    let config = ["hugo.toml", "hugo.yaml", "hugo.json"]
+        .iter()
+        .any(|f| has(dir, f));
+    let older = has(dir, "config.toml") && has(dir, "archetypes");
+    (config || older).then(|| Candidate::new("web", "hugo server -D", "hugo"))
 }
 
 pub(crate) fn compose(dir: &Path) -> Option<Candidate> {

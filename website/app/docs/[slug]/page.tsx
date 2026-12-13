@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { DOCS_CONTENT } from "@/components/docs/docs-content";
 import { DocsPager } from "@/components/docs/docs-pager";
 import { DocsShell } from "@/components/docs/docs-shell";
-import { DOCS_PAGES, docsPath, findDocsPage } from "@/lib/docs-pages";
+import {
+  DOCS_PAGES,
+  docsPath,
+  findDocsPage,
+  markdownPathOf,
+} from "@/lib/docs-pages";
 import { DOCS_PATH } from "@/lib/links";
 import {
   breadcrumbJsonLd,
@@ -27,7 +32,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: title },
     description: page.description,
-    alternates: { canonical: path },
+    alternates: {
+      canonical: path,
+      types: { "text/markdown": markdownPathOf(path) },
+    },
     openGraph: {
       title,
       description: page.description,

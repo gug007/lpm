@@ -60,8 +60,24 @@ fn services_for(root: &Path) -> (Option<Yaml>, Vec<String>) {
     if found.is_empty() {
         return (Some(dev_services()), vec![]);
     }
+    let svcs = detected_services_yaml(&found);
+    let names = found.into_iter().map(|s| s.name).collect();
+    (Some(svcs), names)
+}
+
+/// What adding a folder writes: its name, its root, and the services found
+/// in it.
+pub(crate) fn adopted_project(m: &mut Mapping, name: &str, root: &str, services: Option<Yaml>) {
+    yset(m, "name", name);
+    yset(m, "root", config::collapse_home(root).as_str());
+    if let Some(services) = services {
+        m.insert(Yaml::from("services"), services);
+    }
+}
+
+pub(crate) fn detected_services_yaml(found: &[crate::detect::DetectedService]) -> Yaml {
     let mut svcs = Mapping::new();
-    for service in &found {
+    for service in found {
         let mut m = Mapping::new();
         yset(&mut m, "cmd", service.cmd.as_str());
         if !service.cwd.is_empty() {
@@ -72,8 +88,7 @@ fn services_for(root: &Path) -> (Option<Yaml>, Vec<String>) {
         }
         svcs.insert(Yaml::from(service.name.as_str()), Yaml::Mapping(m));
     }
-    let names = found.into_iter().map(|s| s.name).collect();
-    (Some(Yaml::Mapping(svcs)), names)
+    Yaml::Mapping(svcs)
 }
 
 // ---- create -----------------------------------------------------------------
@@ -101,13 +116,7 @@ pub fn create_project(
     let name = adopt::available_name(&name, config::project_exists);
     std::fs::create_dir_all(&abs_root).map_err(|e| e.to_string())?;
     let (services, detected) = services_for(Path::new(&abs_root));
-    write_project_yaml(&name, |m| {
-        yset(m, "name", name.as_str());
-        yset(m, "root", config::collapse_home(&root).as_str());
-        if let Some(services) = services {
-            m.insert(Yaml::from("services"), services);
-        }
-    })?;
+    write_project_yaml(&name, |m| adopted_project(m, &name, &root, services))?;
     crate::dailyping::step(crate::dailyping::Step::Project);
     let _ = app.emit("projects-changed", ());
     Ok(AdoptedProject {

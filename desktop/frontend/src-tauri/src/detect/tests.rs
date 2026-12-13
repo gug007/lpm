@@ -1,11 +1,4 @@
 use super::*;
-use std::path::Path;
-
-fn write(root: &Path, rel: &str, contents: &str) {
-    let path = root.join(rel);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, contents).unwrap();
-}
 
 fn names(services: &[DetectedService]) -> Vec<&str> {
     services.iter().map(|s| s.name.as_str()).collect()
@@ -396,9 +389,19 @@ fn two_stacks_sharing_a_role_in_one_folder_are_told_apart() {
         "package.json",
         r#"{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}"#,
     );
+    assert_eq!(names(&detect_services(tmp.path())), vec!["vite", "web"]);
+
+    let tmp = tempfile::tempdir().unwrap();
+    write(tmp.path(), "manage.py", "");
+    write(
+        tmp.path(),
+        "package.json",
+        r#"{"scripts":{"dev":"node assets.js"}}"#,
+    );
+    write(tmp.path(), "hugo.toml", "");
     assert_eq!(
         names(&detect_services(tmp.path())),
-        vec!["web-node", "web-django"]
+        vec!["app", "web-django", "web-hugo"]
     );
 }
 

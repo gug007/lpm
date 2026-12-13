@@ -6,43 +6,63 @@ use super::{expand, port_in_command, Candidate};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-const DEV_SCRIPTS: &[&str] = &["dev", "start", "serve"];
+const DEV_SCRIPTS: &[&str] = &["dev", "develop", "start:dev", "start", "serve"];
 
-/// Frameworks that identify a frontend, first match wins, with the port their
-/// dev server binds unless the script says otherwise. `vite` stays last: the
-/// meta-frameworks above it run on vite but own the port.
-const FRONTEND: &[(&str, Option<u16>)] = &[
-    ("next", Some(3000)),
-    ("nuxt", Some(3000)),
-    ("astro", Some(4321)),
-    ("@sveltejs/kit", Some(5173)),
-    ("@angular/core", Some(4200)),
-    ("gatsby", Some(8000)),
-    ("@docusaurus/core", Some(3000)),
-    ("react-scripts", Some(3000)),
-    ("@vue/cli-service", Some(8080)),
-    ("@remix-run/dev", None),
-    ("parcel", Some(1234)),
-    ("webpack-dev-server", None),
-    ("@11ty/eleventy", Some(8080)),
-    ("vite", Some(5173)),
+/// A dependency that names what the app is: the port its dev server binds
+/// unless the script says otherwise, and a name to tell it apart from another
+/// stack's service in the same folder.
+type Framework = (&'static str, Option<u16>, &'static str);
+
+/// Native and desktop apps, checked first: they bundle web frameworks too, but
+/// they aren't a website.
+const NATIVE: &[Framework] = &[
+    ("expo", Some(8081), "expo"),
+    ("react-native", Some(8081), "metro"),
+    ("electron", None, "electron"),
 ];
 
-const BACKEND: &[(&str, Option<u16>)] = &[
-    ("@nestjs/core", Some(3000)),
-    ("@adonisjs/core", Some(3333)),
-    ("@strapi/strapi", Some(1337)),
-    ("@keystone-6/core", Some(3000)),
-    ("directus", Some(8055)),
-    ("sails", Some(1337)),
-    ("express", None),
-    ("fastify", None),
-    ("koa", None),
-    ("hono", None),
-    ("@hapi/hapi", None),
-    ("@apollo/server", None),
-    ("apollo-server", None),
-    ("restify", None),
+/// Frameworks that identify a frontend, first match wins. `vite` stays last:
+/// the meta-frameworks above it run on vite but own the port.
+const FRONTEND: &[Framework] = &[
+    ("next", Some(3000), "next"),
+    ("nuxt", Some(3000), "nuxt"),
+    ("astro", Some(4321), "astro"),
+    ("@sveltejs/kit", Some(5173), "sveltekit"),
+    ("@react-router/dev", Some(5173), "react-router"),
+    ("@remix-run/dev", None, "remix"),
+    ("@tanstack/react-start", Some(3000), "tanstack"),
+    ("@solidjs/start", Some(3000), "solid"),
+    ("@builder.io/qwik-city", Some(5173), "qwik"),
+    ("@angular/core", Some(4200), "angular"),
+    ("ember-source", Some(4200), "ember"),
+    ("gatsby", Some(8000), "gatsby"),
+    ("@docusaurus/core", Some(3000), "docusaurus"),
+    ("vitepress", Some(5173), "vitepress"),
+    ("react-scripts", Some(3000), "react"),
+    ("@vue/cli-service", Some(8080), "vue"),
+    ("parcel", Some(1234), "parcel"),
+    ("webpack-dev-server", None, "webpack"),
+    ("@11ty/eleventy", Some(8080), "eleventy"),
+    ("vite", Some(5173), "vite"),
+];
+
+const BACKEND: &[Framework] = &[
+    ("@nestjs/core", Some(3000), "nest"),
+    ("@adonisjs/core", Some(3333), "adonis"),
+    ("@strapi/strapi", Some(1337), "strapi"),
+    ("@keystone-6/core", Some(3000), "keystone"),
+    ("directus", Some(8055), "directus"),
+    ("sails", Some(1337), "sails"),
+    ("@feathersjs/feathers", Some(3030), "feathers"),
+    ("elysia", Some(3000), "elysia"),
+    ("express", None, "express"),
+    ("fastify", None, "fastify"),
+    ("koa", None, "koa"),
+    ("hono", None, "hono"),
+    ("@hapi/hapi", None, "hapi"),
+    ("@apollo/server", None, "apollo"),
+    ("apollo-server", None, "apollo"),
+    ("restify", None, "restify"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +197,11 @@ pub(crate) fn workspace(root: &Path) -> Workspace {
 pub(crate) fn scan(dir: &Path, pm: PackageManager) -> Option<Candidate> {
     let pkg = read_json(&dir.join("package.json"))?;
     let scripts = pkg.get("scripts")?.as_object()?;
+    let deps = dependency_names(&pkg);
+    if scripts.contains_key("tauri") && deps.contains("@tauri-apps/cli") {
+        let cmd = format!("{} dev", pm.run("tauri"));
+        return Some(Candidate::new("app", cmd, "node").aka("tauri"));
+    }
     let (script, body) = DEV_SCRIPTS.iter().find_map(|name| {
         scripts
             .get(*name)
@@ -184,12 +209,13 @@ pub(crate) fn scan(dir: &Path, pm: PackageManager) -> Option<Candidate> {
             .filter(|body| !body.trim().is_empty())
             .map(|body| (*name, body))
     })?;
-    let (role, default_port) = classify(&dependency_names(&pkg));
-    Some(
-        Candidate::new(role, pm.run(script), "node")
-            .or_port(port_in_command(body))
-            .or_port(default_port),
-    )
+    let framework = classify(&deps);
+    let role = framework.map_or("app", |(role, _)| role);
+    let candidate = Candidate::new(role, pm.run(script), "node").or_port(port_in_command(body));
+    Some(match framework {
+        Some((_, &(_, port, label))) => candidate.or_port(port).aka(label),
+        None => candidate,
+    })
 }
 
 pub(crate) fn scan_deno(dir: &Path) -> Option<Candidate> {
@@ -212,12 +238,12 @@ fn dependency_names(pkg: &serde_json::Value) -> HashSet<String> {
         .collect()
 }
 
-fn classify(deps: &HashSet<String>) -> (&'static str, Option<u16>) {
-    if let Some((_, port)) = FRONTEND.iter().find(|(dep, _)| deps.contains(*dep)) {
-        return ("web", *port);
-    }
-    if let Some((_, port)) = BACKEND.iter().find(|(dep, _)| deps.contains(*dep)) {
-        return ("api", *port);
-    }
-    ("app", None)
+fn classify(deps: &HashSet<String>) -> Option<(&'static str, &'static Framework)> {
+    [("app", NATIVE), ("web", FRONTEND), ("api", BACKEND)]
+        .into_iter()
+        .find_map(|(role, list)| {
+            list.iter()
+                .find(|(dep, _, _)| deps.contains(*dep))
+                .map(|framework| (role, framework))
+        })
 }

@@ -249,6 +249,11 @@ export const DOCS_PAGES: readonly DocsPage[] = DOCS_GROUPS.flatMap((group) => gr
 
 export const docsPath = (slug: DocsSlug): string => `${DOCS_PATH}/${slug}`;
 
+// Every docs page is served as Markdown too: /docs/services at
+// /docs/services.md, and /docs at /docs.md.
+export const markdownPathOf = (path: string): string =>
+  `${path.replace(/\/+$/, "")}.md`;
+
 export function findDocsPage(slug: string): DocsPage | undefined {
   return DOCS_PAGES.find((page) => page.slug === slug);
 }

@@ -14,6 +14,8 @@ export const DOCS_PATH = "/docs";
 export const DOCS_SEARCH_INDEX_PATH = `${DOCS_PATH}/search.json`;
 export const DOWNLOAD_PATH = "/download";
 export const PROCFILE_PATH = "/procfile";
+export const STACKS_PATH = "/stacks";
+export const stackPath = (slug: string): string => `${STACKS_PATH}/${slug}`;
 export const SECURITY_PATH = "/security";
 export const CODE_SIGNING_PATH = "/code-signing";
 export const PRIVACY_PATH = "/privacy";

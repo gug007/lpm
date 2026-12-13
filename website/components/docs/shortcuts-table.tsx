@@ -7,6 +7,7 @@ import { DOWNLOAD_OS_ORDER, OS_NAMES, type DesktopOs } from "@/lib/downloads";
 import { detectedOs, usePlatform } from "@/lib/use-platform";
 import { DocsHeading } from "./docs-heading";
 import { ShortcutRows, type ShortcutEntry } from "./shortcut-rows";
+import { CHANGEABLE_SHORTCUTS } from "./shortcuts-copy";
 
 // Opens on the visitor's own system, and any other is one click away for
 // someone writing instructions for a teammate.
@@ -38,9 +39,11 @@ export function ShortcutsTable() {
         </section>
       ))}
 
-      <DocsHeading id="changeable">Ones you can change</DocsHeading>
+      <DocsHeading id={CHANGEABLE_SHORTCUTS.id}>
+        {CHANGEABLE_SHORTCUTS.title}
+      </DocsHeading>
       <p className="mb-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-        Set these in Settings &rarr; Shortcuts. The keys below are the defaults.
+        {CHANGEABLE_SHORTCUTS.note}
       </p>
       <ShortcutRows entries={shortcuts.changeable as ShortcutEntry[]} os={os} />
     </div>

@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
       { source: STORE_LINK_PATH, destination: APP_STORE_URL, permanent: false },
     ];
   },
+  // Each docs page's Markdown, which a route can't serve from beside the
+  // page's own [slug] segment.
+  async rewrites() {
+    return [{ source: "/docs/:slug.md", destination: "/docs/:slug/markdown" }];
+  },
   // Vite names these after their contents, so a repeat visit can skip asking.
   async headers() {
     return [

@@ -6,7 +6,7 @@ import { DocLink } from "../doc-link";
 import { Lede } from "../lede";
 import { Section } from "../section";
 import { docsPath } from "@/lib/docs-pages";
-import { PROCFILE_PATH } from "@/lib/links";
+import { PROCFILE_PATH, STACKS_PATH } from "@/lib/links";
 
 export function DetectionSection() {
   return (
@@ -45,7 +45,9 @@ export function DetectionSection() {
         <code className="font-mono">.venv</code>{" "}(or{" "}
         <code className="font-mono">venv</code>), uv, Poetry, or Pipenv when it
         has one. Coming from Foreman, Overmind or PM2? See{" "}
-        <DocLink href={PROCFILE_PATH}>your commands in lpm</DocLink>.
+        <DocLink href={PROCFILE_PATH}>your commands in lpm</DocLink>. To see
+        the file lpm writes for a typical repo of your stack, pick it from{" "}
+        <DocLink href={STACKS_PATH}>supported stacks</DocLink>.
       </Lede>
       <DetectionTable />
 

@@ -51,6 +51,14 @@ const isContent = (name) =>
 const SHARED = [
   { prefix: "/vs/", paths: [join(websiteDir, "components", "vs")] },
   {
+    prefix: "/stacks",
+    paths: [
+      join(appDir, "stacks", "[stack]"),
+      join(websiteDir, "lib", "stacks"),
+      join(websiteDir, "lib", "stacks-detected.json"),
+    ],
+  },
+  {
     prefix: "/terminal-for-",
     paths: [join(websiteDir, "components", "os-terminal")],
   },

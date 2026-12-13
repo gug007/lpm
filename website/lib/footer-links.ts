@@ -31,6 +31,7 @@ import {
   SHARE_TERMINAL_PATH,
   SKILLS_PATH,
   SSH_TERMINAL_MAC_PATH,
+  STACKS_PATH,
   STATS_PATH,
   STATUSLINE_GENERATOR_PATH,
   STATUSLINE_PATH,
@@ -123,6 +124,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     links: [
       { href: DOWNLOAD_PATH, label: "Download" },
       { href: FEATURES_PATH, label: "All features" },
+      { href: STACKS_PATH, label: "Supported stacks" },
       { href: DOCS_PATH, label: "Docs" },
       { href: LESSONS_PATH, label: "Lessons" },
       { href: MOBILE_PATH, label: PHONE_APP_LABEL },

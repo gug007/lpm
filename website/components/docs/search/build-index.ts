@@ -11,6 +11,7 @@ import type { DocsEntry } from "./docs-entry";
 import { EXTRA_WORDS } from "./extra-words";
 import { GUIDE_NOTES } from "./guide-notes";
 import { pageSections } from "./page-sections";
+import { CHANGEABLE_SHORTCUTS } from "../shortcuts-copy";
 
 async function docsEntries(page: DocsPage): Promise<DocsEntry[]> {
   const href = docsPath(page.slug);
@@ -45,7 +46,7 @@ function shortcutText({ macos, windows }: ShortcutEntry): string {
 function shortcutEntries(): DocsEntry[] {
   const groups = [
     ...shortcuts.groups,
-    { id: "changeable", title: "Ones you can change", shortcuts: shortcuts.changeable },
+    { ...CHANGEABLE_SHORTCUTS, shortcuts: shortcuts.changeable },
   ];
   return groups.map((group) => ({
     href: `${docsPath("shortcuts")}#${group.id}`,

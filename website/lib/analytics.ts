@@ -100,7 +100,11 @@ export type DownloadSource =
   | "vs-compose-hero"
   | "vs-compose-cta"
   | "procfile-hero"
-  | "procfile-cta";
+  | "procfile-cta"
+  | "stacks-hero"
+  | "stacks-cta"
+  | "stack-hero"
+  | "stack-cta";
 
 type TrackDownloadParams = {
   source: DownloadSource;
@@ -289,4 +293,13 @@ export function trackSendLink(target: SendTarget, result: SendLinkResult): void 
 export function trackSeeEverything(): void {
   if (typeof window === "undefined" || !window.gtag) return;
   window.gtag("event", "see_everything");
+}
+
+// A docs page's Markdown copied, opened in an assistant, or viewed. Fixed
+// values only: never the page's text.
+export type DocsMarkdownAction = "copy" | "claude" | "chatgpt" | "view";
+
+export function trackDocsMarkdown(action: DocsMarkdownAction): void {
+  if (typeof window === "undefined" || !window.gtag) return;
+  window.gtag("event", "docs_markdown", { action });
 }

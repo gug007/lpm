@@ -8,12 +8,15 @@ import {
   lessonPath,
   PRIVACY_PATH,
   SITE_URL,
+  STACKS_PATH,
+  stackPath,
   STATS_PATH,
   TERMS_PATH,
   VS_BASE_PATH,
 } from "@/lib/links";
 // Per-route git content dates; regenerate with `pnpm sitemap:dates`.
 import sitemapDates from "@/lib/sitemap-dates.json";
+import { STACKS } from "@/lib/stacks";
 import { youtubeLesson } from "@/lib/youtube-lessons";
 import { LESSON_IDS } from "./lessons/_components/lesson-topics";
 
@@ -41,12 +44,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docsDates = Object.fromEntries(
     DOCS_PAGES.map(({ slug }) => [docsPath(slug), sitemapDates[DOCS_PATH]]),
   );
+  const stackDates = Object.fromEntries(
+    STACKS.map((stack) => [stackPath(stack.slug), sitemapDates[STACKS_PATH]]),
+  );
   const lessonDates = Object.fromEntries(
     LESSON_IDS.map((id) => [lessonPath(id), youtubeLesson(id).uploadDate]),
   );
   const dates: Record<string, string> = {
     ...sitemapDates,
     ...docsDates,
+    ...stackDates,
     ...lessonDates,
     [CHANGELOG_PATH]: releases[0].date,
   };

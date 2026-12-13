@@ -1,5 +1,10 @@
 import { TerminalLine } from "@/components/terminal-line";
-import { AGENT_DIFF, AGENT_LINES } from "./agent-transcript-data";
+import {
+  AGENT_DIFF,
+  AGENT_FILE,
+  AGENT_LINES,
+  AGENT_SUMMARY,
+} from "./agent-transcript-data";
 
 const ADDED = AGENT_DIFF.filter((l) => l.added).length;
 
@@ -22,7 +27,7 @@ export function AgentTranscript() {
       </div>
       <div
         role="img"
-        aria-label="Claude Code loads the lpm-config skill, reads the shop project's config, writes the change, and applies it. lpm answers applied: true."
+        aria-label={AGENT_SUMMARY}
         className="overflow-hidden px-3 py-3 font-mono leading-[1.35rem] [mask-image:linear-gradient(to_right,#000_88%,transparent)]"
       >
         {AGENT_LINES.map((l, i) => (
@@ -37,7 +42,7 @@ export function AgentTranscript() {
       </div>
       <figcaption className="border-t border-[#2d2d2d] bg-[#161616]">
         <span className="flex items-center justify-between px-3 py-2 font-mono text-[10.5px] text-gray-400">
-          ~/.lpm/projects/shop.yml
+          {AGENT_FILE}
           <span className="text-[#4eba65]">+{ADDED}</span>
         </span>
         <pre className="overflow-x-auto pb-3 font-mono text-[10.5px] leading-[1.15rem] sm:text-[11px]">

@@ -1,8 +1,8 @@
-//! Django, FastAPI and Flask, run through the environment the folder carries
-//! (a `.venv`, uv, poetry, pipenv) so the command works without activating
-//! anything first.
+//! Django (and its Celery worker), FastAPI, Flask, Streamlit, Gradio and
+//! MkDocs, run through the environment the folder carries (a `.venv`, uv,
+//! poetry, pipenv) so the command works without activating anything first.
 
-use super::Candidate;
+use super::{has, read, Candidate};
 use std::path::Path;
 
 enum Runner {
@@ -16,15 +16,15 @@ enum Runner {
 impl Runner {
     fn detect(dir: &Path) -> Self {
         for venv in [".venv", "venv"] {
-            if dir.join(venv).join("bin/python").exists() {
+            if has(&dir.join(venv), "bin/python") {
                 return Self::Venv(venv);
             }
         }
-        if dir.join("uv.lock").exists() {
+        if has(dir, "uv.lock") {
             Self::Uv
-        } else if dir.join("poetry.lock").exists() {
+        } else if has(dir, "poetry.lock") {
             Self::Poetry
-        } else if dir.join("Pipfile").exists() {
+        } else if has(dir, "Pipfile") {
             Self::Pipenv
         } else {
             Self::Plain
@@ -43,24 +43,73 @@ impl Runner {
     }
 }
 
-pub(crate) fn scan(dir: &Path) -> Option<Candidate> {
+pub(crate) fn scan(dir: &Path) -> Vec<Candidate> {
     let runner = Runner::detect(dir);
-    if dir.join("manage.py").exists() {
-        let cmd = runner.wrap("python", "manage.py runserver");
-        return Some(Candidate::new("web", cmd, "django").or_port(Some(8000)));
-    }
     let deps = declared_deps(dir);
+    if has(dir, "manage.py") {
+        let cmd = runner.wrap("python", "manage.py runserver");
+        let mut out = vec![Candidate::new("web", cmd, "django")];
+        if let Some(app) = celery_app(dir, &deps) {
+            let cmd = runner.wrap("celery", &format!("-A {app} worker -l info"));
+            out.push(Candidate::new("worker", cmd, "django"));
+        }
+        return out;
+    }
+    app(dir, &runner, &deps).into_iter().collect()
+}
+
+fn app(dir: &Path, runner: &Runner, deps: &str) -> Option<Candidate> {
+    let entry = |files: &[&'static str]| files.iter().copied().find(|f| has(dir, f));
     if deps.contains("fastapi") {
         if let Some(module) = asgi_module(dir) {
             let cmd = runner.wrap("uvicorn", &format!("{module} --reload"));
-            return Some(Candidate::new("api", cmd, "fastapi").or_port(Some(8000)));
+            return Some(Candidate::new("api", cmd, "fastapi"));
         }
     }
-    if deps.contains("flask") && ["app.py", "wsgi.py"].iter().any(|f| dir.join(f).exists()) {
+    if deps.contains("flask") && entry(&["app.py", "wsgi.py"]).is_some() {
         let cmd = runner.wrap("flask", "run --debug");
-        return Some(Candidate::new("web", cmd, "flask").or_port(Some(5000)));
+        return Some(Candidate::new("web", cmd, "flask"));
+    }
+    if deps.contains("streamlit") {
+        if let Some(file) = entry(&["streamlit_app.py", "app.py", "main.py"]) {
+            let cmd = runner.wrap("streamlit", &format!("run {file}"));
+            return Some(Candidate::new("web", cmd, "streamlit"));
+        }
+    }
+    if deps.contains("gradio") {
+        if let Some(file) = entry(&["app.py", "main.py"]) {
+            let cmd = runner.wrap("python", file);
+            return Some(Candidate::new("web", cmd, "gradio").or_port(Some(7860)));
+        }
+    }
+    if has(dir, "mkdocs.yml") {
+        let cmd = runner.wrap("mkdocs", "serve");
+        return Some(Candidate::new("docs", cmd, "mkdocs"));
     }
     None
+}
+
+/// The Celery app beside a Django project's settings: `proj/celery.py`, or
+/// cookiecutter-django's `config/celery_app.py`.
+fn celery_app(dir: &Path, deps: &str) -> Option<String> {
+    if !deps.contains("celery") {
+        return None;
+    }
+    let manage = read(dir, "manage.py")?;
+    let line = manage
+        .lines()
+        .find(|l| l.contains("DJANGO_SETTINGS_MODULE"))?;
+    let module = line
+        .split(['"', '\''])
+        .find(|part| part.ends_with(".settings") || part.contains(".settings."))?;
+    let project = module.split('.').next()?;
+    if has(&dir.join(project), "celery.py") {
+        Some(project.to_string())
+    } else if has(&dir.join(project), "celery_app.py") {
+        Some(format!("{project}.celery_app"))
+    } else {
+        None
+    }
 }
 
 fn declared_deps(dir: &Path) -> String {
@@ -71,7 +120,7 @@ fn declared_deps(dir: &Path) -> String {
         "Pipfile",
     ]
     .iter()
-    .filter_map(|file| std::fs::read_to_string(dir.join(file)).ok())
+    .filter_map(|file| read(dir, file))
     .collect::<Vec<_>>()
     .join("\n")
     .to_lowercase()
@@ -85,6 +134,6 @@ fn asgi_module(dir: &Path) -> Option<&'static str> {
         ("src/main.py", "src.main:app"),
     ]
     .iter()
-    .find(|(file, _)| dir.join(file).exists())
+    .find(|(file, _)| has(dir, file))
     .map(|(_, module)| *module)
 }

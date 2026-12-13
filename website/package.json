@@ -8,7 +8,8 @@
     "demo-app": "node scripts/build-demo-app.mjs",
     "start": "next start",
     "lint": "eslint",
-    "sitemap:dates": "node scripts/generate-sitemap-dates.mjs"
+    "sitemap:dates": "node scripts/generate-sitemap-dates.mjs",
+    "stacks:detected": "cd ../desktop/frontend/src-tauri && UPDATE_STACKS=1 cargo test --lib detect::stack_pages"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

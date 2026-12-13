@@ -11,7 +11,7 @@ type Path = {
   recommended?: boolean;
 };
 
-const PATHS: Path[] = [
+export const CONFIG_PATHS: Path[] = [
   {
     href: docsPath("ask-your-agent"),
     icon: Sparkles,
@@ -32,7 +32,7 @@ const PATHS: Path[] = [
 export function ConfigPaths() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {PATHS.map(({ href, icon: Icon, title, body, link, recommended }) => (
+      {CONFIG_PATHS.map(({ href, icon: Icon, title, body, link, recommended }) => (
         <Link
           key={href}
           href={href}
