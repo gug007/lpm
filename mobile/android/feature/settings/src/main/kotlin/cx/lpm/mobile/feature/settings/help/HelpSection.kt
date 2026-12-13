@@ -90,14 +90,14 @@ internal fun Context.open(url: String) {
     }
 }
 
-private fun Context.share(text: String) {
+internal fun Context.share(text: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, text)
     startActivity(Intent.createChooser(send, null))
 }
 
-private const val LESSONS_URL = "https://lpm.cx/lessons"
+internal const val LESSONS_URL = "https://lpm.cx/lessons"
 private const val CHANGELOG_URL = "https://lpm.cx/changelog"
 private const val PLAY_LISTING_URL = "https://play.google.com/store/apps/details?id=cx.lpm.mobile"
-private const val TELL_FRIEND_URL = "https://lpm.cx"
+internal const val TELL_FRIEND_URL = "https://lpm.cx"

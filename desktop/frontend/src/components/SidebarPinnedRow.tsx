@@ -18,7 +18,9 @@ import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { SidebarNotifyMark } from "./SidebarNotifyMark";
-import { COPY_NAME_CLASS, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { COPY_NAME_CLASS, ON_ROW_HOVER_CLASS, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { SidebarReadingControls } from "./SidebarReadingControls";
+import { SidebarReadingDot } from "./SidebarReadingDot";
 
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 
@@ -32,6 +34,8 @@ interface SidebarPinnedRowProps {
   // Whether it has agents to list under it, and whether they're listed.
   canExpand: boolean;
   expanded: boolean;
+  /** The tab being read aloud, when it's folded away under this row. */
+  reading: string | null;
   selected: boolean;
   menuOpen: boolean;
   onSelect: () => void;
@@ -49,6 +53,7 @@ export function SidebarPinnedRow({
   opensIn,
   canExpand,
   expanded,
+  reading,
   selected,
   menuOpen,
   onSelect,
@@ -85,7 +90,7 @@ export function SidebarPinnedRow({
   };
   const twoLine = lines.length > 1;
   const controlTop = twoLine ? "top-[14px]" : "top-1/2";
-  const trailing = rowTrailing(canExpand, false);
+  const trailing = rowTrailing(canExpand, false, reading !== null);
 
   const identity = (
     <>
@@ -132,7 +137,7 @@ export function SidebarPinnedRow({
         }`}
       >
         <span className="flex h-5 shrink-0 items-center">
-          <ProjectStatusLight project={project} />
+          {reading ? <SidebarReadingDot terminalId={reading} /> : <ProjectStatusLight project={project} />}
         </span>
         {twoLine ? (
           <span className="flex min-w-0 flex-1 flex-col">
@@ -145,10 +150,11 @@ export function SidebarPinnedRow({
       </button>
       {canExpand && (
         <span
-          className={`absolute ${controlTop} -translate-y-1/2 transition-[right] ${
+          className={`absolute ${controlTop} -translate-y-1/2 transition-[right] ${reading ? "flex items-center gap-1" : ""} ${
             menuOpen ? "right-9" : "right-2 group-hover:right-9"
           }`}
         >
+          {reading && <SidebarReadingControls className={menuOpen ? "" : ON_ROW_HOVER_CLASS} />}
           <SidebarAgentChevron expanded={expanded} label={displayName} onToggle={onToggleAgents} />
         </span>
       )}

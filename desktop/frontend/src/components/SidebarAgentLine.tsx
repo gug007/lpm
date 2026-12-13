@@ -1,14 +1,18 @@
 import { Archive, Pin, PinOff, Settings2 } from "lucide-react";
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
 import { PAUSED_TONE, pauseTooltip } from "../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../agentStatus";
 import { chordLabel } from "../keys";
 import { PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
+import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { AgentShellChip } from "./AgentShellChip";
 import { AgentStateIcon, MARK_SLOT } from "./AgentStateIcon";
 import { SidebarAgentElapsed } from "./SidebarAgentElapsed";
+import { SidebarReadingControls } from "./SidebarReadingControls";
+import { SidebarReadingLead } from "./SidebarReadingLead";
+import { END_BUTTON_CLASS, stopPointer } from "./sidebarRowClass";
 import type { EdgeAgents } from "../sidebarAgentEdges";
 
 // Where the user is, in the only currency the row has left: a wash under it and
@@ -31,13 +35,13 @@ const OPEN_CLASS = "bg-[var(--bg-hover)] text-[var(--text-primary)]";
 // focused or has its settings open, so the name never shifts to make room.
 const END_CLASS =
   "pointer-events-none absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-px opacity-0 transition-opacity group-hover/agent:pointer-events-auto group-hover/agent:opacity-100 group-focus-within/agent:pointer-events-auto group-focus-within/agent:opacity-100 group-data-[open=true]/agent:pointer-events-auto group-data-[open=true]/agent:opacity-100";
-const END_BUTTON_CLASS =
-  "flex h-5 w-5 items-center justify-center rounded-md text-[var(--text-secondary)] outline-none hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--text-secondary)]";
 const END_BUTTON_OPEN = "bg-[var(--bg-active)] text-[var(--text-primary)]";
 const GIVES_WAY =
   "group-hover/agent:invisible group-focus-within/agent:invisible group-data-[open=true]/agent:invisible";
-
-const stopPointer = (e: PointerEvent) => e.stopPropagation();
+// Pause and Stop come in ahead of the row's own buttons, so a row being read
+// gives up more of its name while they show.
+const READING_NAME_CLASS =
+  "group-hover/agent:pr-11 group-focus-within/agent:pr-11 group-data-[open=true]/agent:pr-11";
 
 interface SidebarAgentLineProps {
   agent: SidebarAgentRow;
@@ -83,7 +87,9 @@ export function SidebarAgentLine({
   // A pinned tab with nothing to say stays listed, and its pin, where a mark
   // and a clock would be, is what says why.
   const quiet = agent.quiet && PINNED_QUIET[agent.quiet];
-  const givesWay = showsArchive ? GIVES_WAY : undefined;
+  const reading = useIsReading(agent.terminalId);
+  const hasEnd = showsArchive || reading;
+  const givesWay = hasEnd ? GIVES_WAY : undefined;
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   const title = agent.pause
     ? pauseTooltip(agent.pause, agent.since, `${agent.provider} in ${where}`, agent.provider)
@@ -122,7 +128,7 @@ export function SidebarAgentLine({
             project name above leaves the working state to it. Paused, it holds
             still. Once seen, it reads as the rest of the list does. */}
         <span
-          className={`min-w-0 flex-1 truncate ${
+          className={`min-w-0 flex-1 truncate ${reading ? READING_NAME_CLASS : ""} ${
             seen || agent.state === "idle" ? "" : agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state]
           }`}
         >
@@ -164,8 +170,10 @@ export function SidebarAgentLine({
           </>
         )}
       </button>
-      {showsArchive && (
+      {reading && agent.terminalId && <SidebarReadingLead terminalId={agent.terminalId} lead={lead} />}
+      {hasEnd && (
         <div className={END_CLASS}>
+          {reading && <SidebarReadingControls />}
           {onSettings && (
             <button
               type="button"
@@ -184,23 +192,25 @@ export function SidebarAgentLine({
               <Settings2 size={12} />
             </button>
           )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onUnpin) onUnpin({ x: e.clientX, y: e.clientY });
-              else onArchive?.(false);
-            }}
-            onPointerDown={stopPointer}
-            className={END_BUTTON_CLASS}
-            aria-disabled={onUnpin || onArchive ? undefined : true}
-            aria-label={`${onUnpin ? "Unpin" : "Archive"} ${agent.title}`}
-            title={
-              onUnpin ? "Unpin tab" : onArchive ? `Archive (${chordLabel(ARCHIVE_AGENT_CHORD)})` : archiveBlocked(agent)
-            }
-          >
-            {onUnpin ? <PinOff size={12} /> : <Archive size={12} />}
-          </button>
+          {showsArchive && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (onUnpin) onUnpin({ x: e.clientX, y: e.clientY });
+                else onArchive?.(false);
+              }}
+              onPointerDown={stopPointer}
+              className={END_BUTTON_CLASS}
+              aria-disabled={onUnpin || onArchive ? undefined : true}
+              aria-label={`${onUnpin ? "Unpin" : "Archive"} ${agent.title}`}
+              title={
+                onUnpin ? "Unpin tab" : onArchive ? `Archive (${chordLabel(ARCHIVE_AGENT_CHORD)})` : archiveBlocked(agent)
+              }
+            >
+              {onUnpin ? <PinOff size={12} /> : <Archive size={12} />}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -24,6 +24,15 @@ enum FeedbackKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Where the post goes, as the reply's card names it.
+    var target: String {
+        switch self {
+        case .bug: "GitHub issue"
+        case .suggestion: "GitHub discussion in Ideas"
+        case .question: "GitHub discussion in Q&A"
+        }
+    }
+
     var hint: String {
         switch self {
         case .bug: "Bugs open a GitHub issue, where the fix is tracked."
