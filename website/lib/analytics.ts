@@ -72,6 +72,7 @@ export type DownloadSource =
   | "token-usage-mid"
   | "token-usage-cta"
   | "limit-calculator-cta"
+  | "statusline-generator-cta"
   | "features-hero"
   | "features-cta"
   | "automations-hero"

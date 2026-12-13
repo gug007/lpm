@@ -20,6 +20,7 @@ import {
   SHARE_TERMINAL_PATH,
   SKILLS_PATH,
   SSH_TERMINAL_MAC_PATH,
+  STATUSLINE_GENERATOR_PATH,
   STATUSLINE_PATH,
   TOKEN_USAGE_PATH,
   WATCH_PATH,
@@ -79,6 +80,8 @@ export const GUIDE_NOTES: Record<string, string> = {
     "Enter your 5-hour or weekly usage and see whether you will run out before it resets.",
   [STATUSLINE_PATH]:
     "Set up the Claude Code or Codex statusline, by hand or in lpm's visual editor.",
+  [STATUSLINE_GENERATOR_PATH]:
+    "Pick statusline items, preview them and copy a Claude Code script or Codex config.",
   [LINUX_HOST_PATH]:
     "Keep Claude Code and Codex running on a remote Linux server after SSH drops.",
   [MAC_MINI_PATH]:

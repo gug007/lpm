@@ -10,6 +10,7 @@
   "/claude-code-codex-token-usage": "2026-12-10",
   "/claude-code-limit-calculator": "2026-12-10",
   "/claude-code-multiple-accounts": "2026-12-10",
+  "/claude-code-statusline-generator": "2026-12-13",
   "/claude-code-terminal-ui": "2026-12-06",
   "/connect-ai-agents": "2026-12-11",
   "/copy-text-from-claude-code-and-codex": "2026-12-07",

@@ -17,8 +17,8 @@ import {
   AI_AGENTS_PATH,
   CLAUDE_ACCOUNTS_PATH,
   CONNECT_AGENTS_PATH,
-  FEATURES_PATH,
   SKILLS_PATH,
+  STATUSLINE_GENERATOR_PATH,
   STATUSLINE_PATH,
   TOKEN_USAGE_PATH,
 } from "@/lib/links";
@@ -307,6 +307,12 @@ export default function ClaudeCodeCodexStatuslinePage() {
       <RelatedPages
         links={[
           {
+            href: STATUSLINE_GENERATOR_PATH,
+            title: "Claude Code statusline generator",
+            description:
+              "No lpm? Pick items in your browser and copy a ready Claude Code script or Codex config.",
+          },
+          {
             href: TOKEN_USAGE_PATH,
             title: "Claude Code & Codex usage and limits",
             description:
@@ -335,12 +341,6 @@ export default function ClaudeCodeCodexStatuslinePage() {
             title: "Connect agents to your dev environment",
             description:
               "Let an agent start services, tail their logs and make project copies through the lpm CLI.",
-          },
-          {
-            href: FEATURES_PATH,
-            title: "Everything lpm does",
-            description:
-              "The full feature list, statusline editor included.",
           },
         ]}
       />
