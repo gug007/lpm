@@ -96,3 +96,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude logged in without my password
 - GPT-6.3 Astra xhigh vs Fable 5.2 xhigh: the giraffe test
 - Five Claudes at once, one screen
+- Claude got it wrong? Point at the line
