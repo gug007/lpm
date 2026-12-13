@@ -22,7 +22,10 @@ struct FeedbackSheet: View {
                         .lineLimit(5...12)
                         .focused($focused)
                 } header: {
-                    Text("What's on your mind?")
+                    VStack(alignment: .leading, spacing: 12) {
+                        FixedWithinADay()
+                        Text("What's on your mind?")
+                    }
                 } footer: {
                     if !title.isEmpty { Text("Title: \(title)") }
                 }
@@ -63,5 +66,27 @@ struct FeedbackSheet: View {
         guard let url = FeedbackDraft.url(kind: kind, title: title, body: body) else { return }
         openURL(url)
         dismiss()
+    }
+}
+
+/// The desktop's green pill beside Send feedback's title.
+private struct FixedWithinADay: View {
+    private static let tint = ActionTint("green")
+    private static var accent: Color { tint?.accent ?? .green }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(Self.accent)
+                .frame(width: 6, height: 6)
+            Text("Most bugs are fixed within a day")
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(Self.tint?.text ?? .green)
+        .textCase(nil)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Self.accent.opacity(0.1), in: Capsule())
+        .overlay(Capsule().strokeBorder(Self.accent.opacity(0.25)))
     }
 }

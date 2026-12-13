@@ -1,9 +1,16 @@
 package cx.lpm.mobile.feature.settings.help
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,12 +18,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +35,8 @@ import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.settings.R
 import cx.lpm.mobile.feature.settings.SettingsPage
@@ -54,7 +66,16 @@ fun FeedbackPage(
         Box(Modifier.weight(1f)) {
             SettingsPage(stringResource(R.string.settings_send_feedback), onBack) {
                 ListSection(
-                    header = stringResource(R.string.feedback_header),
+                    headerContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FixedWithinADay()
+                            Text(
+                                stringResource(R.string.feedback_header).uppercase(),
+                                style = LpmTheme.typography.footnote,
+                                color = LpmTheme.colors.secondaryLabel
+                            )
+                        }
+                    },
                     footer = if (title.isEmpty()) {
                         null
                     } else {
@@ -96,6 +117,35 @@ fun FeedbackPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}
+
+private val FixedTint = checkNotNull(ActionTint.of("green"))
+
+/** The desktop's green pill beside Send feedback's title (iOS `FixedWithinADay`). */
+@Composable
+private fun FixedWithinADay() {
+    val isDark = LpmTheme.colors.isDark
+    val accent = FixedTint.accent(isDark)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.1f))
+            .border(1.dp, accent.copy(alpha = 0.25f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .background(accent, CircleShape)
+        )
+        Text(
+            stringResource(R.string.feedback_fixed_fast),
+            style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.Medium),
+            color = FixedTint.text(isDark)
         )
     }
 }

@@ -24,6 +24,7 @@ tags: [demo, settings]
 - extendedWaitUntil:
     visible: "What's on your mind\\?"
     timeout: 5000
+- assertVisible: "Most bugs are fixed within a day"
 - inputText: "The terminal crashes when I rotate the phone. Steps below"
 - extendedWaitUntil:
     visible: "Open GitHub Issue"

@@ -70,6 +70,12 @@ describe("FeedbackModal", () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it("says most bugs are fixed within a day beside the title", () => {
+    expect(document.querySelector("header")?.textContent).toContain(
+      "Most bugs are fixed within a day",
+    );
+  });
+
   it("guesses the type from the text and shows the title", () => {
     type("The terminal crashes when I paste a long line. It happens every time.");
     expect(pressed()).toEqual(["Bug"]);

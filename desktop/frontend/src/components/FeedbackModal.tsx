@@ -98,9 +98,18 @@ export function FeedbackModal() {
       <div className="flex max-h-[min(720px,calc(100vh-48px))] flex-col">
         <header className="flex shrink-0 items-start gap-4 border-b border-[var(--border)] py-4 pl-6 pr-4">
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
-              Send feedback
-            </h2>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+                Send feedback
+              </h2>
+              <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[var(--accent-green)]/25 bg-[var(--accent-green)]/10 px-2.5 text-[11.5px] font-medium text-[var(--accent-green-text)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--accent-green)] ring-[3px] ring-[var(--accent-green)]/20"
+                />
+                Most bugs are fixed within a day
+              </span>
+            </div>
             <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
               Share a bug, idea, or question with the lpm team. It opens on GitHub, ready to post.
             </p>
