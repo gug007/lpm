@@ -6,9 +6,10 @@ use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_status_target, RunError};
 use crate::statussock::hex_encode;
+use crate::tabreply::{self, Tab};
 use crate::util::print_json;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
 pub struct Args<'a> {
     pub tab: Option<&'a str>,
@@ -28,13 +29,6 @@ struct Reply {
     name: String,
     project: String,
     tabs: Vec<Tab>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Tab {
-    tab: String,
-    name: String,
 }
 
 pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
@@ -76,16 +70,9 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
     }
     let error = refusal(&said, wanted, args);
     if args.json {
-        print_json(&with_error(reply, error.message()));
+        print_json(&tabreply::with_error(reply, error.message()));
     }
     Err(error)
-}
-
-fn with_error(mut reply: Value, error: &str) -> Value {
-    if reply.is_object() {
-        reply["error"] = json!(error);
-    }
-    reply
 }
 
 fn done_text(said: &Reply, own: bool) -> String {
@@ -100,37 +87,19 @@ fn done_text(said: &Reply, own: bool) -> String {
 /// Why nothing closed. A tab that can't be told is a usage error (exit 2), as
 /// for every command that takes a name; a tab the app won't close is exit 1.
 fn refusal(said: &Reply, wanted: &str, args: &Args) -> RunError {
-    let place = config::status_group_label(&said.project);
     match said.result.as_str() {
         "refused" => RunError::Internal(format!("not closed: {}", why(said, args))),
-        "noProject" => RunError::NotFound(if wanted.is_empty() {
-            "`lpm close --when-done` without a tab closes the one it's run from, and this isn't an lpm tab".into()
-        } else {
-            format!("no open tab has the id {wanted:?}; to find one by name, pass -p <project>")
-        }),
-        "notOpen" => RunError::NotFound(format!(
-            "no tab matches {wanted:?}: {place} hasn't been opened since lpm started"
-        )),
-        "ambiguous" => RunError::NotFound(format!(
-            "{wanted:?} is ambiguous — close one by its id:\n{}",
-            listed(&said.tabs)
-        )),
-        _ => RunError::NotFound(if said.tabs.is_empty() {
-            format!("no tab matches {wanted:?}: {place} has no open terminal tabs")
-        } else {
-            format!(
-                "no tab matches {wanted:?}\nopen in {place}:\n{}",
-                listed(&said.tabs)
-            )
-        }),
+        "noProject" if wanted.is_empty() => RunError::NotFound(
+            "`lpm close --when-done` without a tab closes the one it's run from, and this isn't an lpm tab".into(),
+        ),
+        result => tabreply::unknown_tab(
+            result,
+            wanted,
+            config::status_group_label(&said.project),
+            &said.tabs,
+            "close",
+        ),
     }
-}
-
-fn listed(tabs: &[Tab]) -> String {
-    tabs.iter()
-        .map(|t| format!("  {}  {}", t.tab, t.name))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn why(said: &Reply, args: &Args) -> String {
@@ -164,6 +133,7 @@ fn why(said: &Reply, args: &Args) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn said(reply: Value) -> Reply {
         serde_json::from_value(reply).unwrap()

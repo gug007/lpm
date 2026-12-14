@@ -40,6 +40,24 @@ pub fn ask(app: &AppHandle, event: &str, mut payload: Value) -> Option<Value> {
     given
 }
 
+/// Where the tab a command names is, and whether `id` — `wanted` as a live
+/// terminal's id would be now — is one. A live tab's id says which project it is
+/// in, so it needs no project unless one was asked for; anything else is looked
+/// for in `project`.
+pub fn tab_target(
+    wanted: &str,
+    id: String,
+    project: &str,
+    named: bool,
+    home: impl Fn(&str) -> Option<String>,
+) -> Option<(String, String, bool)> {
+    match home(&id) {
+        Some(found) if !named || found == project => Some((found, id, true)),
+        _ if project.is_empty() || wanted.is_empty() => None,
+        _ => Some((project.to_string(), wanted.to_string(), false)),
+    }
+}
+
 #[tauri::command]
 pub fn answer_tab_request(request: u64, answer: Value) {
     if let Some(tx) = waiting().lock().unwrap().remove(&request) {
@@ -67,5 +85,24 @@ mod tests {
     #[test]
     fn an_answer_nobody_waits_for_is_dropped() {
         answer_tab_request(u64::MAX, json!(null));
+    }
+
+    #[test]
+    fn says_whether_the_tab_is_a_live_terminal() {
+        let home = |id: &str| (id == "api-2").then(|| "api".to_string());
+        let found = |project: &str, tab: &str, live| Some((project.into(), tab.into(), live));
+        assert_eq!(
+            tab_target("api-1", "api-2".into(), "web", false, home),
+            found("api", "api-2", true)
+        );
+        assert_eq!(
+            tab_target("api-1", "api-2".into(), "web", true, home),
+            found("web", "api-1", false)
+        );
+        assert_eq!(
+            tab_target("Docs", "Docs".into(), "web", false, home),
+            found("web", "Docs", false)
+        );
+        assert_eq!(tab_target("Docs", "Docs".into(), "", false, home), None);
     }
 }

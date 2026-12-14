@@ -70,8 +70,8 @@ pub fn cmd_close_tab(args: &[String], store: &StatusStore, app: &AppHandle) -> S
     }
 }
 
-/// The project to look in and the id or name to look for. A live tab's id says
-/// where it is, so it needs no project unless one was asked for.
+/// The project to look in and the id or name to look for: with no tab named,
+/// the one the command runs in.
 fn target(
     ask: &Ask,
     own: &str,
@@ -79,23 +79,13 @@ fn target(
     home: impl Fn(&str) -> Option<String>,
 ) -> Option<(String, String)> {
     let wanted = ask.tab.trim();
-    let id = if wanted.is_empty() {
-        own.to_string()
+    let (wanted, id) = if wanted.is_empty() {
+        (own, own.to_string())
     } else {
-        current(wanted)
+        (wanted, current(wanted))
     };
-    match home(&id) {
-        Some(project) if !ask.named || project == ask.project => Some((project, id)),
-        _ if ask.project.is_empty() || (wanted.is_empty() && id.is_empty()) => None,
-        _ => Some((
-            ask.project.clone(),
-            if wanted.is_empty() {
-                id
-            } else {
-                wanted.to_string()
-            },
-        )),
-    }
+    crate::tab_requests::tab_target(wanted, id, &ask.project, ask.named, home)
+        .map(|(project, tab, _)| (project, tab))
 }
 
 /// What the window can't see of a live terminal (request.ts's TabFacts).

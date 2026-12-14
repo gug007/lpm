@@ -20,6 +20,7 @@ import { useCloseWhenDone } from "./terminals/useCloseWhenDone";
 import { useCloseGuardedTabs } from "./terminals/useCloseGuardedTabs";
 import { useRemoteTabControls } from "./terminals/useRemoteTabControls";
 import { useTabCloseRequests } from "./terminals/useTabCloseRequests";
+import { useTabNameListing } from "./terminals/useTabNameListing";
 import { useTabMoveOut } from "./terminals/useTabMoveOut";
 import { useMirrorOwner } from "./terminals/useMirrorOwner";
 import { useAgentSessionTitles } from "./terminals/useAgentSessionTitles";
@@ -325,6 +326,7 @@ export function useTerminals(
   });
 
   useTabCloseRequests({ projectName, treeRef, restoreSettled, closeTerminal, closeTabWhenDone });
+  useTabNameListing(projectName, treeRef, restoreSettled);
 
   const moveTerminalOut = useTabMoveOut({ projectName, treeRef, restoreSettled, applyTree });
 
