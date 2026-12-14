@@ -145,6 +145,7 @@ mod tests {
 
     #[test]
     fn a_local_http_server_answers() {
+        let _ports = crate::service::hold_test_ports();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {

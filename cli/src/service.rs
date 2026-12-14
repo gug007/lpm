@@ -59,6 +59,15 @@ pub fn service_status(port: i64, session_running: bool) -> ServiceStatus {
     }
 }
 
+/// Tests that bind loopback ports take turns, so the port
+/// `closed_port_is_not_listening` frees can't go to another test's listener
+/// before it's probed.
+#[cfg(test)]
+pub(crate) fn hold_test_ports() -> std::sync::MutexGuard<'static, ()> {
+    static PORTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    PORTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,6 +81,7 @@ mod tests {
 
     #[test]
     fn listener_on_ipv6_wildcard_counts_as_listening() {
+        let _ports = hold_test_ports();
         let Ok(listener) = TcpListener::bind((Ipv6Addr::UNSPECIFIED, 0)) else {
             return; // no IPv6 on this machine
         };
@@ -84,6 +94,7 @@ mod tests {
 
     #[test]
     fn a_port_held_without_the_session_is_not_this_service() {
+        let _ports = hold_test_ports();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port() as i64;
         let status = service_status(port, false);
@@ -94,6 +105,7 @@ mod tests {
 
     #[test]
     fn listener_on_ipv4_loopback_counts_as_listening() {
+        let _ports = hold_test_ports();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port() as i64;
         assert_eq!(port_listening(port), Some(true));
@@ -101,6 +113,7 @@ mod tests {
 
     #[test]
     fn closed_port_is_not_listening() {
+        let _ports = hold_test_ports();
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port() as i64;
         assert_eq!(port_listening(port), Some(false));
     }
