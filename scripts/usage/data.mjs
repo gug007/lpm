@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { buttonSvg } from "./button.mjs";
 import { firstWeek, firstWeekQueries } from "./firstweek.mjs";
+import { hourly } from "./hourly.mjs";
 import { build } from "./model.mjs";
 import { queries, todayQuery } from "./queries.mjs";
 
@@ -72,4 +73,5 @@ const weekSql = firstWeekQueries(today);
 const all = query([...Object.values(sql), ...Object.values(weekSql)], true);
 const read = named(sql, all ?? query(Object.values(sql)));
 const week = named(weekSql, all?.slice(Object.keys(sql).length));
-console.log(JSON.stringify({ ...build({ today, now, releases: releases(), ...read }), firstWeek: firstWeek(week, today) }));
+const hours = where === "--remote" ? await hourly({ wrangler, ping, today }) : null;
+console.log(JSON.stringify({ ...build({ today, now, releases: releases(), hourly: hours, ...read }), firstWeek: firstWeek(week, today) }));

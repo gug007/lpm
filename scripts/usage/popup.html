@@ -83,6 +83,8 @@
   .tick small { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; }
   .ghost { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: calc(100% - max(2px, 22%)); max-width: 34px; border: 1.5px dashed color-mix(in srgb, var(--text) 38%, transparent); border-bottom: 0; border-radius: 5px 5px 0 0; }
   .ghost span { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .guess { position: absolute; left: 50%; bottom: var(--g); transform: translateX(-50%); padding-bottom: 2px; font-size: 11.5px; font-weight: 600; line-height: 16px; color: var(--muted); white-space: nowrap; }
+  .guess.lifted, .pointing .plot .on > .guess { bottom: max(var(--g), calc(var(--s) + 18px)); } .pointing .plot :not(.on) > .guess { display: none; }
   .plot .live .stack i { background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.3) 0 3px, transparent 3px 7px); } .plot .first .stack { opacity: 0.4; }
   .on .tick, .on .cap { color: var(--text); } .on .tick { font-weight: 600; } .on .tick small { font-weight: 400; color: var(--muted); }
   .future { opacity: 0.7; }
@@ -145,6 +147,7 @@
   .popup .had { background: var(--macos); } .popup .stack { max-width: 24px; opacity: 0.76; } .popup .on .stack { opacity: 1; } .popup .pointing .plot > .cols > :not(.on) .stack { opacity: 0.5; }
   .popup .cap { font-size: 11.5px; padding-bottom: 2px; line-height: 16px; }
   .popup .thin-cols .cols > :nth-child(-n + 2) .cap { left: 0; transform: none; } .popup .thin-cols .cols > :nth-last-child(-n + 2) .cap { left: auto; right: 0; transform: none; }
+  .popup .ghost { max-width: 24px; border-radius: var(--round, 4px) var(--round, 4px) 0 0; } .popup .cols > :last-child > .guess { left: auto; right: 0; transform: none; }
   html:not(.popup) body { min-width: 300px; }
   @media (max-width: 350px) { .tabs button { padding: 0 6px; font-size: 11px; } }
   @media (max-width: 1140px) { .hero { grid-template-columns: 1fr; } .stat:first-child { padding-left: 0; border: 0; } }
@@ -221,12 +224,15 @@
   // under them. Each column is one button from the top of the chart to its foot.
   // With `point`, the column under the pointer is handed to it instead of a tip.
   // On the page (`axis`), the running period is hatched over a dashed outline
-  // of the one before, and the first period counted is faded.
-  function chart(list, { split, at, pick, point, ahead = [], strips = [], axis, days }) {
+  // of the one before, and the first period counted is faded. `expected`
+  // outlines where the running period is likely to end.
+  function chart(list, { split, at, pick, point, ahead = [], strips = [], axis, days, expected = 0 }) {
     const n = list.length + ahead.length, wide = plotWidth / n, many = wide < 34;
     const size = (p) => sum(parts(p, split), (part) => part[2]);
     const ghost = axis && list.length > 1 && list.at(-1).current ? size(list.at(-2)) : 0;
-    const max = Math.max(...list.map(size)), top = Math.max(1, max, ghost);
+    const guess = list.at(-1)?.current && expected > size(list.at(-1)) ? expected : 0;
+    // Room over the tallest column for the guess and the count under it.
+    const max = Math.max(...list.map(size)), top = Math.max(1, max, ghost, guess > max ? guess * 1.1 : 0);
     const last = list.length - 1, peak = list.findIndex((p) => size(p) === max);
     const terse = days && wide >= 34 && wide < 46, every = terse ? 1 : (days ? [1, 2, 7, 14, 28, 56] : [1, 2, 3, 4, 6]).find((k) => k * wide >= (many ? 52 : 46));
     const brief = (name) => (terse ? name.split(" ")[0] : name);
@@ -236,7 +242,9 @@
       const live = parts(p, split).filter((part) => part[2] > 0);
       const cap = "cap" + (wide >= 26 ? "" : i === peak ? " peak" : " spare");
       const outline = ghost > 0 && i === last && h("span", { class: "ghost", style: `height:${(ghost / top) * 100}%` }, !many && size(p) < ghost * 0.85 && h("span", "", fmt(ghost)));
-      return col(p, outline, h("div", { class: "stack", style: `height:${(size(p) / top) * 100}%` },
+      const guessed = guess > 0 && i === last && [h("span", { class: "ghost", style: `height:${(guess / top) * 100}%` }),
+        h("span", { class: "guess" + (cap === "cap" || i === peak ? " lifted" : ""), style: `--g:${(guess / top) * 100}%;--s:${(size(p) / top) * 100}%` }, "~" + fmt(guess))];
+      return col(p, outline, guessed, h("div", { class: "stack", style: `height:${(size(p) / top) * 100}%` },
         live.map(([kind, , count]) => h("i", { class: kind, style: `flex-grow:${count}` })), h("span", cap, fmt(size(p)))));
     });
     const ticks = list.map((p, i) => col(p, (last - i) % every === 0 && i * wide + wide / 2 >= (i ? 12 : 0) && h("div", "tick", every < 7 || i === last ? brief(p.tick) : p.day,
@@ -255,7 +263,7 @@
     const hits = h("div", { class: "cols hits", role: "group", "aria-label": "Pick a period", onpointerleave: hide },
       list.map((p, i) => h("button", {
         type: "button", tabindex: p === at ? 0 : -1, "aria-pressed": axis ? String(p === at) : null,
-        "aria-label": `${p.title}${p.note ? ", " + p.note : ""}: ${split === "installs" ? newInstalls(p.installs) : fmt(p.total) + " " + computers(p.total)}`,
+        "aria-label": `${p.title}${p.note ? ", " + p.note : ""}: ${split === "installs" ? newInstalls(p.installs) : fmt(p.total) + " " + computers(p.total)}${guess && i === last ? `, about ${fmt(guess)} by midnight UTC` : ""}`,
         onclick: () => (point ? mark(p) : pick(p)), onpointerenter: (event) => event.pointerType === "mouse" && (point ? mark(p) : show(p, i)),
         onfocus: point && (() => mark(p)), onblur: point && (() => mark()),
       })), empty());
@@ -300,7 +308,7 @@
       h("i", { style: `width:${Math.min(100, (t.n / Math.max(1, y.n)) * 100)}%` }), h("em", { style: `left:${gone}%` })),
       h("div", "paced", h("span", "", "Yesterday: ", h("b", "", fmt(y.n)), y.note && ", " + y.note), h("span", "", `UTC day ${gone}% gone`))];
     return h("section", { class: "hero", "aria-label": "Headline numbers" },
-      h("div", "head", h("div", "lead", h("span", "big", fmt(t.n)), h("div", "about", h("b", "", computers(t.n) + (y ? " so far today" : " today")), !y && h("span", "", t.note), h("span", "", fresh))), pace),
+      h("div", "head", h("div", "lead", h("span", "big", fmt(t.n)), h("div", "about", h("b", "", computers(t.n) + (y ? " so far today" : " today")), !y && h("span", "", t.note), h("span", "", fresh), t.expected && h("span", "", `~${fmt(t.expected)} expected by midnight UTC`))), pace),
       h("div", "stats", stat("This week", fmt(f.week.n), f.week.note, f.week.change), last ? stat(last.name, fmt(last.n), [last.note, h("span", "line", last.now)]) : stat("This month", fmt(f.month.n), f.month.note, f.month.change),
         stat("New installs, 7 days", fmt(f.installs.n), f.installs.note, f.installs.change),
         c ? stat("On the last two releases", pct(c.share, 1), [`v${c.before} or newer`, c.behind > 0 && h("span", "line warn", `${fmt(c.behind)} a week or more behind`)]) : stat("On the newest release", share(f.newest), f.newest.note)));
@@ -418,7 +426,8 @@
       h("div", { class: "tabs", role: "group", "aria-label": "What the chart counts" }, TABS.map(([id, name, figure]) =>
         h("button", { type: "button", "aria-pressed": String(id === tab), onclick: pick(id) }, name, h("b", "", fmt(data.figures[figure].n))))),
       h("div", "said", line, h("span", "key", h("i", "sw new"), "new")),
-      chart(list, { split: fresh ? "installs" : "fresh", at: list.at(-1), point: say, ahead: data.ahead[range].slice(0, Math.max(0, data.slots[range] - list.length)), days: range === "days" }));
+      chart(list, { split: fresh ? "installs" : "fresh", at: list.at(-1), point: say, ahead: data.ahead[range].slice(0, Math.max(0, data.slots[range] - list.length)), days: range === "days",
+        expected: tab === "days" ? data.figures.today.expected : 0 }));
   }
 
   function tab() {
