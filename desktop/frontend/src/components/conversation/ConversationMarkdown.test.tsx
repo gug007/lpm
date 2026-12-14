@@ -115,6 +115,30 @@ describe("ConversationMarkdown", () => {
     expect(links()).toEqual(["~/Library/Application Support/Code/settings.json"]);
   });
 
+  it("opens a path in a code block", async () => {
+    await show("Run:\n\n```text\n! git commit -F /private/tmp/s/pr200-commit.txt\n! git push\n```");
+    expect(links()).toEqual(["/private/tmp/s/pr200-commit.txt"]);
+    expect(container.querySelector("pre a")?.className).not.toContain("accent-blue");
+    click("/private/tmp/s/pr200-commit.txt");
+    expect(openPath).toHaveBeenCalledWith({ raw: "/private/tmp/s/pr200-commit.txt", line: 0, col: 0, bare: false });
+    expect(container.querySelector("pre")?.textContent).toBe(
+      "! git commit -F /private/tmp/s/pr200-commit.txt\n! git push",
+    );
+  });
+
+  it("links a bare name in a shell block once it's a file, but not in code", async () => {
+    files.add("package.json");
+    await show("```sh\ncat package.json\n```\n\n```js\nconst pkg = require('package.json');\n```");
+    expect(links()).toEqual(["package.json"]);
+    expect(container.querySelectorAll("pre")[0].contains(container.querySelector("a"))).toBe(true);
+  });
+
+  it("keeps a URL in a code block a web link", async () => {
+    await show("```\ncurl https://example.com/a/b.json -o out/b.json\n```");
+    expect(links()).toEqual(["https://example.com/a/b.json", "out/b.json"]);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a/b.json");
+  });
+
   it("keeps a URL in a code span a web link", async () => {
     await show("`https://example.com/a/b.js`");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a/b.js");

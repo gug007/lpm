@@ -1,3 +1,4 @@
+import { HostRelay } from "@/components/host-relay/host-relay";
 import { SectionHeader } from "@/components/section-header";
 
 const STEPS = [
@@ -21,13 +22,16 @@ const STEPS = [
 
 export default function ComeBack() {
   return (
-    <section id="come-back" className="scroll-mt-20 py-20 sm:py-24">
-      <div className="max-w-3xl mx-auto px-6">
+    <section id="come-back" className="scroll-mt-20 overflow-x-clip py-20 sm:py-24">
+      <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="Leaving and coming back"
           title="Close the laptop. Claude Code and Codex keep working."
           description="The sessions run on the Mac mini, so your laptop leaving ends a connection, not a run."
         />
+        <HostRelay host="macmini" />
+      </div>
+      <div className="mt-16 max-w-3xl mx-auto px-6">
         <ol className="relative space-y-8 border-l border-gray-200 pl-8 dark:border-gray-800">
           {STEPS.map(({ when, body }) => (
             <li key={when} className="relative">

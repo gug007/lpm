@@ -4,24 +4,27 @@ import type { ProjectInfo } from "../../types";
 import { BoardLaneCleanUp } from "./BoardLaneCleanUp";
 import { BoardLaneCommit } from "./BoardLaneCommit";
 import { BoardLaneMerge } from "./BoardLaneMerge";
+import { BoardLaneShip } from "./BoardLaneShip";
 
 // A press here, or in a dialog it opens, doesn't open the card's chat.
 const keep = (e: SyntheticEvent) => e.stopPropagation();
 
 interface BoardLaneActionsProps {
   lane: BoardLane;
+  cardKey: string;
   project: ProjectInfo;
   projectLabel: string;
 }
 
 /** The next step a card's lane asks for. An agent that needs the user has the
  *  card's own reply box, and one at work has nothing to do yet. */
-export function BoardLaneActions({ lane, project, projectLabel }: BoardLaneActionsProps) {
+export function BoardLaneActions({ lane, cardKey, project, projectLabel }: BoardLaneActionsProps) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 pb-2.5 pt-0.5 empty:hidden" onClick={keep}>
       {lane === "review" && <BoardLaneCommit project={project} projectLabel={projectLabel} />}
-      {lane === "pr" && <BoardLaneMerge project={project} />}
-      {lane === "merged" && <BoardLaneCleanUp project={project} />}
+      {lane === "ship" && <BoardLaneMerge project={project} />}
+      {lane === "ship" && <BoardLaneShip cardKey={cardKey} project={project} projectLabel={projectLabel} />}
+      {lane === "done" && <BoardLaneCleanUp project={project} />}
     </div>
   );
 }

@@ -35,7 +35,6 @@ tags: [demo, projects, talk]
 - assertVisible: "Claude Code, in the copy"
 - assertVisible: "Send"
 - assertVisible: "Fix the cart badge in a separate duplicate in storefront"
-- assertVisible: "Nothing runs until you approve"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 4-plan

@@ -58,7 +58,11 @@ enum AppVersions {
     }
 
     /// What a report carries about where it came from, and nothing about who.
+    static func meta(macVersion: String?, demo: Bool, noun: String = "Mac") -> String {
+        "\(line(macVersion: macVersion, demo: demo, noun: noun)) · \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)"
+    }
+
     static func footer(macVersion: String?, demo: Bool, noun: String = "Mac") -> String {
-        "\n\n---\n\(line(macVersion: macVersion, demo: demo, noun: noun)) · \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)"
+        "\n\n---\n" + meta(macVersion: macVersion, demo: demo, noun: noun)
     }
 }

@@ -104,6 +104,8 @@ export interface Settings {
   terminalFontFamily?: string;
   terminalLineHeight?: number;
   terminalOpenInDefaultApp?: boolean;
+  // ⌘← ⌘→ ⌘⌫ send ^A ^E ^U on macOS; unset is on.
+  terminalCmdLineKeys?: boolean;
   // The shell new plain terminals open in (shells.rs); unset is the login shell.
   terminalShell?: string;
   // Terminals run in the terminal host and outlive lpm (termkeep.rs); unset is on.
@@ -323,6 +325,7 @@ function normalize(s: main.Settings): Settings {
     terminalFontFamily: s.terminalFontFamily || undefined,
     terminalLineHeight: s.terminalLineHeight,
     terminalOpenInDefaultApp: s.terminalOpenInDefaultApp,
+    terminalCmdLineKeys: s.terminalCmdLineKeys,
     terminalShell: s.terminalShell || undefined,
     keepTerminalsRunning: s.keepTerminalsRunning,
     editorFontSize: s.editorFontSize,

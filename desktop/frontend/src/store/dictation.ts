@@ -9,6 +9,7 @@ import {
   VoiceToTextToggle,
 } from "../../bridge/commands";
 import { DICTATION_DELIVERED, insertDictation, type DictationTarget } from "../dictation/insert";
+import type { TalkProjectOption } from "../talk/plan";
 
 // lpm's own recorder over VoiceToText's app API. VoiceToText records and
 // transcribes; the events it sends (relayed as `voice-to-text`) drive this
@@ -21,6 +22,12 @@ export type DictationPhase =
   | "recording"
   | "transcribing"
   | "error";
+
+// What a take is likely to hear: a Talk sentence's projects, whose names,
+// agent tabs, actions and services VoiceToText hints to the model.
+export interface DictationHint {
+  projects: TalkProjectOption[];
+}
 
 export interface DictationError {
   code: string;
@@ -38,7 +45,7 @@ interface DictationState {
   partial: string;
   error: DictationError | null;
   target: DictationTarget | null;
-  start: (target: DictationTarget | null) => Promise<void>;
+  start: (target: DictationTarget | null, hint?: DictationHint) => Promise<void>;
   stop: () => void;
   cancel: () => void;
   dismiss: () => void;
@@ -197,7 +204,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
   return {
     ...RESTING,
 
-    start: async (target) => {
+    start: async (target, hint) => {
       const { phase } = get();
       if (starting || (phase !== "idle" && phase !== "error")) return;
       starting = true;
@@ -205,7 +212,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
       set({ phase: "connecting", target });
       try {
         await ensureListening();
-        const mode = await VoiceToTextStart();
+        const mode = await VoiceToTextStart(hint?.projects);
         if (get().phase === "idle") {
           // Cancelled while VoiceToText was starting up: the start went out
           // regardless, so take it back.

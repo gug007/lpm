@@ -21,12 +21,18 @@ class DictationEngines @Inject constructor(
 ) {
     val needsMicrophone: Boolean get() = !sessions.live.state.value.demoMode
 
-    fun make(session: SessionKey): DictationEngine {
+    fun make(take: DictationTake): DictationEngine {
         if (!needsMicrophone) return DemoDictationEngine()
-        return sessions[session]?.store<DictationLink>()?.newTake()
+        return sessions[take.session]?.store<DictationLink>()?.newTake(take.hint)
             ?: SpeechDictationEngine(context)
     }
 }
+
+/**
+ * Where a take goes: [session]'s Mac, told [hint] ("talk" for the Talk sheet's
+ * sentence) when that Mac transcribes it.
+ */
+data class DictationTake(val session: SessionKey, val hint: String? = null)
 
 /**
  * The app's one recorder. It belongs to the field that started a take, and outlives
@@ -35,7 +41,7 @@ class DictationEngines @Inject constructor(
  */
 @Singleton
 class DictationStore(
-    private val makeEngine: (SessionKey) -> DictationEngine,
+    private val makeEngine: (DictationTake) -> DictationEngine,
     private val microphoneNeeded: () -> Boolean = { false },
     private val now: () -> Long = ::dictationNow
 ) {
@@ -62,13 +68,14 @@ class DictationStore(
         get() = state.value.phase == DictationPhase.Recording || state.value.isTranscribing
 
     /**
-     * Start a take for [owner], on [session]'s Mac; [insert] receives its words, and
-     * [failed] why there are none.
+     * Start a take for [owner], on [session]'s Mac with [hint]; [insert] receives its
+     * words, and [failed] why there are none.
      */
     fun start(
         owner: String,
         session: SessionKey,
         failed: ((DictationFailure) -> Unit)? = null,
+        hint: String? = null,
         insert: (String) -> Unit
     ) {
         if (now() < holdOffUntil || busy) return
@@ -76,7 +83,7 @@ class DictationStore(
         val current = take
         this.insert = insert
         this.failed = failed
-        val engine = makeEngine(session)
+        val engine = makeEngine(DictationTake(session, hint))
         this.engine = engine
         val failure = engine.start(
             meter,

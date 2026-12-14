@@ -1,6 +1,6 @@
 import { AgentMark, type Agent } from "./agent-mark";
 
-const AGENTS: {
+export const AGENTS: {
   agent: Agent;
   label: string;
   short: string;

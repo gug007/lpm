@@ -499,4 +499,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [73, "View"],
     ],
   },
+  "lpm-agent-kanban": {
+    seconds: 123,
+    chapters: [
+      [0, "The board"],
+      [30, "Needs you"],
+      [45, "To review"],
+      [68, "To ship"],
+      [103, "Done"],
+    ],
+  },
 };

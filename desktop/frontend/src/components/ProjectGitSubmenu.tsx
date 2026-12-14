@@ -22,7 +22,6 @@ import { DiffStatText } from "./DiffStatText";
 import {
   GitDiffStat,
   GitFetchAll,
-  GitPush,
   GitStatus as ApiGitStatus,
   PullBranch,
   SetClipboardText,
@@ -32,18 +31,16 @@ import type { DiffStat } from "../hooks/useGitStatus";
 import { getSettings } from "../store/settings";
 import {
   DEFAULT_PULL_CONFIG,
-  DEFAULT_PUSH_CONFIG,
   DEFAULT_FETCH_CONFIG,
   pullFlags,
-  pushFlags,
   fetchFlags,
   type GitPullConfig,
 } from "../gitOptions";
 import { toastPullError } from "../gitPullErrors";
-import { pullAndPush, toastPushError } from "../gitPushErrors";
+import { pushBranch } from "../gitPushErrors";
 import { useAppStore } from "../store/app";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
-import { pulledText, pushedText } from "../gitToastText";
+import { pulledText } from "../gitToastText";
 import type { AutoPullMode } from "../autoPull";
 import { useAutoPullMode } from "../hooks/useAutoPullMode";
 
@@ -190,20 +187,7 @@ function GitSubmenuItems({
     );
   };
 
-  const push = () => {
-    const name = label();
-    const id = toast.loading(`Pushing ${name}`, { description: status.branch });
-    const cfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
-    GitPush(projectPath, pushFlags(cfg)).then(
-      () => toast.success(pushedText(status.ahead, status.branch), { id }),
-      (err) =>
-        toastPushError(err, `Couldn't push ${name}: ${err}`, {
-          id,
-          retry: push,
-          pullAndPush: () => void pullAndPush(projectPath, status.branch),
-        }),
-    );
-  };
+  const push = () => void pushBranch(projectPath, label(), status.branch, status.ahead);
 
   const copyBranch = async () => {
     onClose();

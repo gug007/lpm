@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.AgentAnswers
@@ -14,12 +15,14 @@ import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkRequests
+import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.push.AlertExtras
 import cx.lpm.mobile.core.push.AnswerHandler
 import cx.lpm.mobile.core.push.AnswerNotices
 import cx.lpm.mobile.core.push.alertNotification
 import cx.lpm.mobile.core.testing.TestSession
+import cx.lpm.mobile.core.watch.WatchAnswer
 import cx.lpm.mobile.core.watch.WatchReply
 import cx.lpm.mobile.core.watch.WatchRequest
 import cx.lpm.mobile.core.watch.WatchWire
@@ -70,7 +73,14 @@ class WatchLinkTest {
     }
 
     private suspend fun TestScope.link(): Pair<TestSession, WatchLink> {
-        val t = TestSession(this, setOf(SessionStore.Factory(::AutomationsStore)))
+        val t = TestSession(
+            this,
+            setOf(
+                SessionStore.Factory(::AutomationsStore),
+                SessionStore.Factory(::TalkStore),
+                SessionStore.Factory(::AgentLaunchStore)
+            )
+        )
         t.credentials.load()
         t.prefs.load()
         t.savedMac(name = "MacBook Pro")
@@ -166,6 +176,25 @@ class WatchLinkTest {
         assertNull(answered.error)
         assertEquals(listOf("c1"), answered.items!!.map { it.id })
         assertEquals(listOf("c1"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aQuestionSaidOnTheWatchComesBackAnswered() = runTest {
+        val (t, link) = link()
+        t.enterDemo()
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        val reply = async { link.ask(WatchRequest.TalkPlan("what's running?")) }
+        testScheduler.advanceTimeBy(5_000)
+        testScheduler.runCurrent()
+
+        val answered = reply.await()
+        assertNull(answered.error)
+        assertNull(answered.plan)
+        assertEquals(
+            WatchAnswer("1 running.", listOf("storefront: web, api.")),
+            answered.answer
+        )
     }
 
     @Test

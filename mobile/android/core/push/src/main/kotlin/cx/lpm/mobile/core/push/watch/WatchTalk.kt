@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.TalkKind
 import cx.lpm.mobile.core.model.TalkPlan
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.core.push.R
+import cx.lpm.mobile.core.watch.WatchAnswer
 import cx.lpm.mobile.core.watch.WatchOption
 import cx.lpm.mobile.core.watch.WatchPick
 import cx.lpm.mobile.core.watch.WatchPlan
@@ -19,7 +20,7 @@ import javax.inject.Singleton
 
 /**
  * Talk for lpm Link on the watch (iOS `WatchTalk`): the sentence goes to the Mac the phone
- * works with and the plan comes back in rows. A project or agent the sentence didn't
+ * works with and the plan comes back in rows, or a question its answer. A project or agent the sentence didn't
  * name can be chosen on the watch; approving runs exactly the plan the watch showed,
  * kept here by its id.
  */
@@ -48,6 +49,7 @@ class WatchTalk @Inject constructor(
             is TalkPlanned.Unreachable -> return failed(R.string.watch_unreachable, planned.macName)
             is TalkPlanned.TooOld -> return failed(R.string.watch_talk_update_mac, planned.macName)
         }
+        reply.answer?.let { return WatchReply(answer = WatchAnswer(it.title, it.lines)) }
         val plan = reply.plan ?: return if (reply.unsupported) {
             failed(R.string.watch_talk_update_your_mac)
         } else {

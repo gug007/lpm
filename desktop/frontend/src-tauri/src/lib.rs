@@ -262,6 +262,7 @@ mod jobcal;
 mod jobcron;
 mod jobmemory;
 mod jobopen;
+mod terminalreveal;
 mod jsonsplice;
 mod jobs;
 mod jobsocket;

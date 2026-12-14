@@ -16,13 +16,14 @@ private const val ANSWER_TIMEOUT_MS = 300_000L
  * A take in the Mac's own VoiceToText: the phone streams what it hears and the model
  * picked there turns it into text, as it does for the desktop's mic. [post] runs a
  * block later on the main thread, never inline, which is what keeps Stop behind the
- * audio already on its way there.
+ * audio already on its way there. [hint] tells the Mac what the take is for.
  */
 internal class ComputerDictationEngine(
     private val send: (String) -> Unit,
     private val post: (() -> Unit) -> Unit,
     private val scope: CoroutineScope,
-    private val microphone: DictationMicrophone
+    private val microphone: DictationMicrophone,
+    private val hint: String? = null
 ) : DictationEngine {
     private val id = UUID.randomUUID().toString()
     private var words = ""
@@ -36,7 +37,7 @@ internal class ComputerDictationEngine(
         heard: (String) -> Unit,
         finished: (DictationResult) -> Unit
     ): DictationFailure? {
-        send(Wire.dictateStart(id))
+        send(Wire.dictateStart(id, hint))
         val opened = microphone.open(meter) { pcm -> post { sendAudio(pcm) } }
         if (!opened) {
             send(Wire.dictateCancel(id))

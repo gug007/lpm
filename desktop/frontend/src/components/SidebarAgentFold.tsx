@@ -1,8 +1,6 @@
 import { ChevronRight } from "lucide-react";
-import type { PointerEvent } from "react";
 import { MARK_SLOT } from "./AgentStateIcon";
-
-const stopPointer = (e: PointerEvent) => e.stopPropagation();
+import { stopPointer } from "./sidebarRowClass";
 
 interface SidebarAgentFoldProps {
   count: number;

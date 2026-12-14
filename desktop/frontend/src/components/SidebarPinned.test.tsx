@@ -67,6 +67,7 @@ function renderPinned(onOpenAgent = vi.fn()) {
         byName={new Map(projects.map((p) => [p.name, p]))}
         agentsByProject={new Map([["lpm", [agent]]])}
         focusedTerminals={{}}
+        readingTerminal={null}
         selected={null}
         menuFor={null}
         width={240}

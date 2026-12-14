@@ -59,6 +59,9 @@ class WatchWireTest {
         )
         val reply = WatchReply(items = listOf(item), plan = plan, error = "x")
         assertEquals(reply, WatchWire.reply(WatchWire.encode(reply)))
+        val answered =
+            WatchReply(answer = WatchAnswer("1 running.", listOf("storefront: web, api.")))
+        assertEquals(answered, WatchWire.reply(WatchWire.encode(answered)))
         val glance = WatchGlance(listOf(item), updated = 5)
         assertEquals(glance, WatchWire.glance(WatchWire.encode(glance)))
     }

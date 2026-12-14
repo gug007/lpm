@@ -3,7 +3,7 @@ import { toast } from "../notifications/toast";
 import { VoiceToTextAvailable } from "../../bridge/commands";
 import { isMac } from "../platform";
 import { captureDictationTarget, focusDictationField, type DictationTarget } from "../dictation/insert";
-import { ACTIVE_PHASES, useDictationStore } from "../store/dictation";
+import { ACTIVE_PHASES, useDictationStore, type DictationHint } from "../store/dictation";
 
 // VoiceToText is a macOS app; elsewhere the composer offers no dictation.
 export const DICTATION_AVAILABLE = isMac;
@@ -14,13 +14,14 @@ export const DICTATION_AVAILABLE = isMac;
 // isn't there.
 export function useVoiceDictation() {
   const [installOpen, setInstallOpen] = useState(false);
-  const pending = useRef<DictationTarget | null>(null);
+  const pending = useRef<{ target: DictationTarget | null; hint?: DictationHint } | null>(null);
   const phase = useDictationStore((s) => s.phase);
   const active = ACTIVE_PHASES.has(phase);
 
   // `into` is the field the mic belongs to, and so where the words go;
-  // without it, whichever field has focus.
-  const toggle = useCallback(async (into?: HTMLElement | null) => {
+  // without it, whichever field has focus. `hint` says what the take is likely
+  // to hear.
+  const toggle = useCallback(async (into?: HTMLElement | null, hint?: DictationHint) => {
     const { phase, start, stop, cancel } = useDictationStore.getState();
     if (phase === "recording") return stop();
     if (phase === "transcribing") return;
@@ -29,11 +30,11 @@ export function useVoiceDictation() {
     const target = captureDictationTarget(into ?? document.activeElement);
     try {
       if (!(await VoiceToTextAvailable())) {
-        pending.current = target;
+        pending.current = { target, hint };
         setInstallOpen(true);
         return;
       }
-      await start(target);
+      await start(target, hint);
     } catch (err) {
       toast.error(`Voice dictation failed: ${err}`);
     }
@@ -43,11 +44,11 @@ export function useVoiceDictation() {
   // first press was meant for.
   const startAfterInstall = useCallback(async () => {
     setInstallOpen(false);
-    const target = pending.current;
+    const { target = null, hint } = pending.current ?? {};
     pending.current = null;
     if (target) focusDictationField(target.element);
     try {
-      await useDictationStore.getState().start(target);
+      await useDictationStore.getState().start(target, hint);
     } catch (err) {
       toast.error(`Voice dictation failed: ${err}`);
     }

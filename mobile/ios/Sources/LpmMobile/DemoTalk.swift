@@ -9,7 +9,9 @@ extension DemoServer {
         register("talkPlan") { [weak self] o in
             guard let self else { return }
             let text = (o["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            var reply = self.demoTalkPlan(text)
+            let focus = (o["focus"] as? [String: Any])?["project"] as? String ?? ""
+            var reply = self.demoTalkReply(text, can: Set(o["can"] as? [String] ?? []), focus: focus,
+                                           current: o["current"] as? [String: Any])
             reply["t"] = "talkPlan"
             reply["reqId"] = o["reqId"] ?? NSNull()
             self.pushAfter(1.2, reply)
@@ -17,8 +19,9 @@ extension DemoServer {
         register("talkRun") { [weak self] o in
             guard let self else { return }
             let plan = o["plan"] as? [String: Any] ?? [:]
+            let parts = plan["kind"] as? String == "parts" ? plan["parts"] as? [[String: Any]] ?? [] : [plan]
             var reply: [String: Any] = ["t": "talkRun", "reqId": o["reqId"] ?? NSNull()]
-            if let refusal = self.talkRefusal(plan) {
+            if let refusal = parts.lazy.compactMap(self.talkRefusal).first {
                 reply["ok"] = false
                 reply["error"] = refusal
                 self.push(reply)
@@ -26,24 +29,30 @@ extension DemoServer {
             }
             reply["ok"] = true
             self.push(reply)
-            switch plan["kind"] as? String ?? "agent" {
-            case "steps": self.runTalkSteps(plan["steps"] as? [[String: Any]] ?? [])
-            case "send": self.sendTalkPrompt(plan)
-            default:
-                if plan["when"] as? String == "at" { self.saveTalkAutomation(plan) } else { self.startTalkAgent(plan) }
-            }
+            parts.forEach(self.runTalkPart)
+        }
+    }
+
+    private func runTalkPart(_ plan: [String: Any]) {
+        switch plan["kind"] as? String ?? "agent" {
+        case "steps": runTalkSteps(plan["steps"] as? [[String: Any]] ?? [])
+        case "send": sendTalkPrompt(plan)
+        default:
+            if plan["when"] as? String == "at" { saveTalkAutomation(plan) } else { startTalkAgent(plan) }
         }
     }
 
     // MARK: the plan
 
-    private var demoTalkTabs: [[String: Any]] {
+    var demoTalkTabs: [[String: Any]] {
         world.terminals.keys.sorted().flatMap { world.terminals[$0] ?? [] }.filter { !$0.cli.isEmpty }.map {
             ["key": $0.tabKey ?? $0.id, "project": $0.project, "label": $0.label, "agent": $0.cli]
         }
     }
 
-    private func demoTalkPlan(_ text: String) -> [String: Any] {
+    /// One sentence, one plan. "here" and "this project" mean the project the
+    /// phone has open when the sentence names none.
+    func demoTalkPlan(_ text: String, focus: String = "") -> [String: Any] {
         let words = text.lowercased()
         var reply: [String: Any] = ["ok": false, "unsupported": false]
         if text.isEmpty {
@@ -55,10 +64,12 @@ extension DemoServer {
             reply["error"] = "A plan can't delete projects."
             return reply
         }
-        let named = world.projects.first { words.contains($0.name.lowercased()) }
+        let here = Self.demoTalkHasWord(words, "here") || words.contains("this project")
+            ? world.projects.first { $0.name == focus } : nil
+        let named = world.projects.first { words.contains($0.name.lowercased()) } ?? here
         let tabs = demoTalkTabs
-        var plan: [String: Any] = ["kind": "agent", "project": "", "where": "here", "agent": "", "prompt": text,
-                                   "label": "", "tab": "", "when": "now", "at": 0, "repeat": "", "steps": []]
+        var plan = Self.demoTalkBlankPlan
+        plan["prompt"] = text
         if let named, let steps = demoTalkSteps(words, project: named) {
             plan["kind"] = "steps"
             plan["prompt"] = ""
@@ -85,6 +96,11 @@ extension DemoServer {
         return ["ok": true, "plan": plan, "tabs": tabs,
                 "candidates": plan["kind"] as? String == "agent" && named == nil ? Array(originals.prefix(2)) : []]
     }
+
+    static let demoTalkBlankPlan: [String: Any] = [
+        "kind": "agent", "project": "", "where": "here", "agent": "", "prompt": "", "label": "", "tab": "",
+        "when": "now", "at": 0, "repeat": "", "steps": [[String: Any]](),
+    ]
 
     /// "start web in saas-app", "run Deploy preview in saas-app".
     private func demoTalkSteps(_ words: String, project: DemoWorld.Project) -> [[String: Any]]? {

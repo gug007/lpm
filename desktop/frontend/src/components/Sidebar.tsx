@@ -44,10 +44,21 @@ import { ChevronRightIcon } from "./icons";
 import { SidebarDeckRun } from "./SidebarDeckRun";
 import { SidebarDeckPullRow } from "./SidebarDeckPullRow";
 import { SidebarDuplicateSkeletonRow } from "./SidebarDuplicateSkeletonRow";
-import { COPY_NAME_CLASS, ROW_BASE_CLASS, ROW_INDENT_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import {
+  COPY_NAME_CLASS,
+  ON_ROW_HOVER_CLASS,
+  ROW_BASE_CLASS,
+  ROW_INDENT_CLASS,
+  ROW_TWO_LINE_CLASS,
+  rowTrailing,
+} from "./sidebarRowClass";
 import { peerSectionRows, visiblePeerRowNames, type PeerRowItem } from "./peerSectionRows";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
+import { SidebarReadingControls } from "./SidebarReadingControls";
+import { SidebarReadingDot } from "./SidebarReadingDot";
+import { foldedReading } from "../sidebarReading";
+import { useReadingTerminal } from "../tts/readingTab";
 import { SidebarAgentSummary } from "./SidebarAgentSummary";
 import { SidebarAgentEdges } from "./SidebarAgentEdges";
 import { SidebarRollupLine } from "./SidebarRollupLine";
@@ -330,6 +341,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const [activeId, setActiveId] = useState<string | null>(null);
   const collapsedAgents = useCollapsedAgents((s) => s.collapsed);
   const toggleExpanded = useCollapsedAgents((s) => s.toggle);
+  const readingTerminal = useReadingTerminal();
   const collapsedDecks = useCollapsedDecks((s) => s.collapsed);
   const toggleDeck = useCollapsedDecks((s) => s.toggle);
   const { width, handleResizeStart } = useSidebarResize();
@@ -1134,8 +1146,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     const muted = Boolean(project.configError) || merged;
     const nameClass = rowNameClass(status, showsAll, muted);
     const mark = peerRow?.mark;
-    const trailing = rowTrailing(canExpand, Boolean(mark));
-    const trailingPad = isContextTarget ? trailing.menu : trailing.rest;
 
     const indentClass = indented ? ROW_INDENT_CLASS : "";
 
@@ -1160,6 +1170,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     const controlTop = twoLine ? "top-[14px]" : "top-1/2";
     const foldedAway = [...(isExpanded ? [] : [project]), ...(deckCollapsed ? deckChildren : [])];
     const edgeAgents = unpinnedEdgeAgents(foldedAway);
+    const reading =
+      readingTerminal === null || selecting
+        ? null
+        : foldedReading(readingTerminal, foldedAway.flatMap((p) => agentsByProject.get(p.name) ?? []), listedAgents);
+    const trailing = rowTrailing(canExpand, Boolean(mark), reading !== null);
+    const trailingPad = isContextTarget ? trailing.menu : trailing.rest;
 
     const rowShape = twoLine ? ROW_TWO_LINE_CLASS : ROW_BASE_CLASS;
 
@@ -1295,6 +1311,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
                   <span className="text-[var(--text-muted)]">
                     <SpinnerIcon />
                   </span>
+                ) : reading ? (
+                  <SidebarReadingDot terminalId={reading} />
                 ) : (
                   <ProjectStatusLight project={project} />
                 )}
@@ -1334,12 +1352,13 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               </span>
             </button>
           )}
-          {(canExpand || mark) && (
+          {(canExpand || mark || reading) && (
             <span
               className={`absolute ${controlTop} -translate-y-1/2 transition-[right] ${
-                mark ? "flex items-center gap-1" : ""
+                mark || reading ? "flex items-center gap-1" : ""
               } ${isContextTarget ? "right-9" : "right-2 group-hover:right-9"}`}
             >
+              {reading && <SidebarReadingControls className={isContextTarget ? "" : ON_ROW_HOVER_CLASS} />}
               {mark}
               {canExpand && (
                 <SidebarAgentChevron
@@ -1824,6 +1843,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           onReorder={reorderPinned}
           onOpenAgent={openAgent}
           onAgentAction={agentAction}
+          readingTerminal={readingTerminal}
         />
       )}
       <div

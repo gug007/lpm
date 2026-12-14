@@ -4,13 +4,16 @@
 //! names the kinds of plan it shows besides an agent started now.
 use super::RemoteHub;
 use crate::sys::MACHINE;
-use crate::talkplan::{TalkCan, TalkContext};
+use crate::talkplan::{TalkCan, TalkContext, TalkFocus, TalkPlan};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use tauri::{AppHandle, Manager};
 
 /// The phone may send `talkPlan` and `talkRun`.
 pub const FEATURE: &str = "talk";
+/// `talkPlan` may carry `current`: the plan on screen, which `text` changes.
+pub const CHANGE_FEATURE: &str = "talkChange";
 
 fn stamped(verb: &str, mut reply: Value, v: &Value) -> Value {
     reply["t"] = json!(verb);
@@ -33,7 +36,8 @@ fn can_of(v: &Value) -> TalkCan {
 }
 
 pub(super) fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
-    let (projects, agents) = crate::talkplan::local_projects(app);
+    let projects = crate::talkplan::local_projects(app);
+    let agents = crate::talkplan::offered_agents();
     let tabs = crate::talkplan::open_tabs(app, &projects);
     let todos = crate::talkplan::saved_todos(app, can);
     TalkContext {
@@ -42,13 +46,21 @@ pub(super) fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
         tabs,
         todos,
         can,
+        ..TalkContext::default()
     }
+}
+
+/// What the phone had open when it asked, and the plan it is changing.
+fn asked(v: &Value, ctx: &mut TalkContext) {
+    ctx.focus = TalkFocus::deserialize(&v["focus"]).unwrap_or_default();
+    ctx.current = TalkPlan::deserialize(&v["current"]).ok();
 }
 
 pub(super) fn plan(out: &SyncSender<String>, app: &AppHandle, v: &Value) {
     let (out, app, v) = (out.clone(), app.clone(), v.clone());
     std::thread::spawn(move || {
-        let ctx = context(&app, can_of(&v));
+        let mut ctx = context(&app, can_of(&v));
+        asked(&v, &mut ctx);
         let text = v["text"].as_str().unwrap_or_default();
         let reply = crate::talkplan::plan(&app, text, &ctx, "");
         let _ = out.try_send(stamped("talkPlan", reply, &v).to_string());
@@ -78,7 +90,9 @@ mod tests {
     #[test]
     fn an_older_phone_can_only_start_agents_now() {
         assert_eq!(can_of(&json!({ "text": "x" })), TalkCan::default());
-        let all = can_of(&json!({ "can": ["send", "steps", "when", "todo", "later"] }));
+        let all = can_of(&json!({
+            "can": ["send", "steps", "when", "todo", "parts", "answer", "model", "day", "later"]
+        }));
         assert_eq!(all, TalkCan::ALL);
     }
 
@@ -89,5 +103,20 @@ mod tests {
         assert!(stamped("talkPlan", json!({}), &json!({}))
             .get("reqId")
             .is_none());
+    }
+
+    #[test]
+    fn a_phone_says_what_it_has_open_and_what_it_changes() {
+        let mut ctx = TalkContext::default();
+        asked(
+            &json!({ "focus": { "project": "saas-app", "tab": "k1" }, "current": { "kind": "todo", "label": "x" } }),
+            &mut ctx,
+        );
+        assert_eq!(ctx.focus.project, "saas-app");
+        assert_eq!(ctx.focus.tab, "k1");
+        assert_eq!(ctx.current.map(|p| p.label), Some("x".to_string()));
+        let mut bare = TalkContext::default();
+        asked(&json!({ "text": "x" }), &mut bare);
+        assert!(bare.current.is_none());
     }
 }

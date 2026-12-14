@@ -17,8 +17,8 @@ class DictationLink(private val session: MacSession) : SessionStore {
 
     override fun onConnectionReset() = endTake()
 
-    /** A take for this session's Mac, or null if it can't transcribe one. */
-    internal fun newTake(): DictationEngine? {
+    /** A take for this session's Mac, told [hint], or null if it can't transcribe one. */
+    internal fun newTake(hint: String? = null): DictationEngine? {
         val client = session.client ?: return null
         val offered = LpmClient.DICTATION_FEATURE in client.hostFeatures
         if (!session.state.value.isReady || !offered) return null
@@ -26,7 +26,8 @@ class DictationLink(private val session: MacSession) : SessionStore {
             send = client::sendLive,
             post = client::post,
             scope = session.scope,
-            microphone = AudioRecordMicrophone()
+            microphone = AudioRecordMicrophone(),
+            hint = hint
         ).also { take = it }
     }
 

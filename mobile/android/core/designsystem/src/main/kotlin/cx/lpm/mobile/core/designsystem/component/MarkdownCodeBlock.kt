@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,12 +47,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationFileLinks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -59,7 +65,8 @@ import kotlinx.coroutines.launch
  * A fenced block of markdown under its header, always in sight (iOS `MarkdownCodeBlock`):
  * what it's written in and the [file] it shows, then Wrap for code with a long line, Run
  * in Terminal for a shell block where [run] is given, Open for a file that [link] names a
- * place for (opened through [onLink]), and Copy. A long one folds to its first lines
+ * place for (opened through [onLink]), and Copy. The paths its lines name that [link]
+ * names a place for take a tap, and look as they did. A long one folds to its first lines
  * behind a fade that says how many it has. A diagram's code is drawn, with a button for
  * the code. As the desktop's code blocks have them. Code keeps its lines and scrolls
  * sideways unless the reader picked Wrap ([LocalCodeWrap]); a block of words ([wraps])
@@ -122,17 +129,39 @@ fun MarkdownCodeBlock(
         if (draws && !showsCode) {
             MarkdownDiagram(drawing, lines)
         } else {
-            CodeLines(code, lines, wraps || wrap?.on == true)
+            CodeLines(code, lines, wraps || wrap?.on == true, link, onLink)
         }
     }
 }
 
-/** The block's own lines, a long one's folded. */
+/** The block's own lines, a long one's folded, the files they name that [link] places links. */
 @Composable
-private fun ColumnScope.CodeLines(code: String, lines: Int, wraps: Boolean) {
+private fun ColumnScope.CodeLines(
+    code: String,
+    lines: Int,
+    wraps: Boolean,
+    link: ((String) -> String?)?,
+    onLink: (String) -> Unit
+) {
     val folds = lines > FOLD_LINES
     var whole by rememberSaveable { mutableStateOf(false) }
     val folded = folds && !whole
+    val open by rememberUpdatedState(onLink)
+    val text = remember(code, link) {
+        if (link == null) return@remember AnnotatedString(code)
+        buildAnnotatedString {
+            var at = 0
+            for (range in ConversationFileLinks.writtenInCode(code)) {
+                val to = link(code.substring(range)) ?: continue
+                append(code, at, range.first)
+                withLink(LinkAnnotation.Clickable(to) { open(to) }) {
+                    append(code.substring(range))
+                }
+                at = range.last + 1
+            }
+            append(code, at, code.length)
+        }
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -141,7 +170,7 @@ private fun ColumnScope.CodeLines(code: String, lines: Int, wraps: Boolean) {
             .clipToBounds()
     ) {
         Text(
-            text = code,
+            text = text,
             style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
             softWrap = wraps,
             modifier = Modifier

@@ -35,12 +35,15 @@ data class TalkActions(
     val makePlan: (String) -> Unit = {},
     val pick: () -> Unit = {},
     val run: () -> Unit = {},
-    val sayItDifferently: () -> Unit = {}
+    val sayItDifferently: () -> Unit = {},
+    /** Done, under an answer: back to the list. */
+    val done: () -> Unit = {}
 )
 
 /**
  * Talk on the watch (iOS `TalkView`): the words field and your recent sentences, then
- * the plan with its run button, and "Say it differently" to start over.
+ * the plan with its run button, and "Say it differently" to start over; or the answer
+ * to a question, and Done.
  */
 @Composable
 fun TalkScreen(state: TalkUiState, actions: TalkActions, modifier: Modifier = Modifier) {
@@ -49,7 +52,15 @@ fun TalkScreen(state: TalkUiState, actions: TalkActions, modifier: Modifier = Mo
     ScreenScaffold(scrollState = list, modifier = modifier) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding) {
             item { ListHeader { Text(stringResource(R.string.wear_talk)) } }
-            if (plan != null) {
+            val answer = state.answer
+            if (answer != null) {
+                item { TalkAnswerCard(answer) }
+                item {
+                    FilledTonalButton(onClick = actions.done, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.wear_talk_done))
+                    }
+                }
+            } else if (plan != null) {
                 item { TalkPlanCard(plan, onPick = actions.pick) }
                 item {
                     Button(

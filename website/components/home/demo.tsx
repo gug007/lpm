@@ -223,6 +223,10 @@ const LESSON_CAPTION: Record<
     heading: "See every agent on one board",
     blurb: "A short video: sixteen agents across projects and copies as cards, the ones that need you first, answered right on the board.",
   },
+  "lpm-agent-kanban": {
+    heading: "Take agent work from review to done",
+    blurb: "A short video: answer an agent on its card, commit its work with an AI message, push it or merge its pull request, and mark it done.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting
@@ -298,7 +302,7 @@ function DemoStage({
   );
 
   return (
-    <div ref={ref} className="demo-stage mx-auto max-w-[1040px]">
+    <div ref={ref} className="demo-stage mx-auto max-w-(--demo-stage-w)">
       {isDesktop !== true && (
         <div className={isDesktop === null ? "md:hidden" : undefined}>
           <DesktopOnlyPrompt

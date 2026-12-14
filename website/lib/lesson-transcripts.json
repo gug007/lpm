@@ -7276,5 +7276,135 @@
    87.1,
    "and one look tells you which one needs you next."
   ]
+ ],
+ "lpm-agent-kanban": [
+  [
+   0.5,
+   "Running several AI coding agents at once?"
+  ],
+  [
+   3.7,
+   "It's hard to tell which one needs you."
+  ],
+  [
+   6.2,
+   "lpm's Board shows you at a glance."
+  ],
+  [
+   9,
+   "Press Command Shift B to open the Board."
+  ],
+  [
+   12.4,
+   "Each card is one agent, from any of your projects."
+  ],
+  [
+   15.9,
+   "Now click Lanes, and the cards line up in five lanes, from left to right."
+  ],
+  [
+   21.8,
+   "Each lane says what's left before the work is done:"
+  ],
+  [
+   26,
+   "from an agent that needs you, all the way to Done."
+  ],
+  [
+   30.1,
+   "The first lane is Needs you."
+  ],
+  [
+   32.9,
+   "This agent stopped to ask you a question."
+  ],
+  [
+   35.7,
+   "Type your answer right on the card, and press Enter."
+  ],
+  [
+   39.5,
+   "The card jumps to Working while Codex gets back to it, then moves on once it's done."
+  ],
+  [
+   45.3,
+   "To review holds finished work you haven't committed yet."
+  ],
+  [
+   50.2,
+   "Click Review to see exactly what it changed."
+  ],
+  [
+   53.7,
+   "Looks right? Close it, then click Commit."
+  ],
+  [
+   57.4,
+   "No need to type a message: click Generate with AI,"
+  ],
+  [
+   61.1,
+   "and Claude reads the changes and writes it for you."
+  ],
+  [
+   64.2,
+   "Then click Commit, and the card moves on to To ship."
+  ],
+  [
+   69.4,
+   "To ship is what's left to get out."
+  ],
+  [
+   72.4,
+   "docs-site has no pull request, so click Push."
+  ],
+  [
+   76.9,
+   "Pushing doesn't mean the task is finished,"
+  ],
+  [
+   79.6,
+   "so lpm leaves that to you. When it is, click Done."
+  ],
+  [
+   83.8,
+   "saas-app has a pull request instead, and its tests are still running."
+  ],
+  [
+   89.4,
+   "Click Merge when green."
+  ],
+  [
+   92,
+   "Its pull request opens right here. Choose Merge when checks pass."
+  ],
+  [
+   97,
+   "Now you can walk away."
+  ],
+  [
+   99.5,
+   "lpm merges it the moment the tests pass."
+  ],
+  [
+   103,
+   "There it goes: a merged pull request moves to Done by itself."
+  ],
+  [
+   107.6,
+   "So at a glance, you see who needs you,"
+  ],
+  [
+   110.2,
+   "who's working, what's left to review,"
+  ],
+  [
+   112.6,
+   "what's left to ship, and what's done."
+  ],
+  [
+   114.9,
+   "Press Command Shift B in lpm to try it."
+  ]
  ]
 }

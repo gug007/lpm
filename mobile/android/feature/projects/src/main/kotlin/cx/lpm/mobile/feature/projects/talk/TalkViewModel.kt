@@ -10,10 +10,12 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.talk.TalkState
 import cx.lpm.mobile.core.data.talk.TalkStore
+import cx.lpm.mobile.core.model.AgentModelOption
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TalkStep
 import cx.lpm.mobile.core.model.TalkVerb
 import cx.lpm.mobile.core.model.TalkWhenChoice
+import cx.lpm.mobile.core.model.part
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,13 +33,23 @@ data class TalkUiState(
      */
     val offered: Boolean = false,
     val talk: TalkState = TalkState(),
-    /** The Change menu's projects: the ones the sentence could mean, then the rest. */
+    /** Every project on the Mac, named as its list names them. */
     val projects: List<TalkChoice> = emptyList(),
-    val agents: List<TalkChoice> = emptyList()
+    val agents: List<TalkChoice> = emptyList(),
+    /** The models each agent offers, by agent id; none for an agent without a choice. */
+    val models: Map<String, List<AgentModelOption>> = emptyMap(),
+    /** Every service each project has, by project name, for a step's services menu. */
+    val services: Map<String, List<String>> = emptyMap()
 ) {
     val open: Boolean get() = talk.open
 
     fun projectTitle(name: String): String = projects.firstOrNull { it.id == name }?.title ?: name
+
+    /** Every project, the ones a part's sentence could mean first. */
+    fun projectChoices(candidates: List<String>): List<TalkChoice> {
+        val meant = candidates.mapNotNull { name -> projects.firstOrNull { it.id == name } }
+        return (meant + projects).distinctBy { it.id }
+    }
 
     fun agentLabel(id: String): String = agents.firstOrNull { it.id == id }?.title ?: id
 
@@ -84,14 +96,16 @@ class TalkViewModel @Inject constructor(
         session.link.views
     ) { t, p, agents, s, link ->
         val listed = p.projects
-        val meant = t.candidates.mapNotNull { name -> listed.firstOrNull { it.name == name } }
         TalkUiState(
             offered = t.offered(listed.isNotEmpty(), s.isReady, link.quietReconnect),
             talk = t,
-            projects = (meant + listed).distinctBy { it.name }.map {
-                TalkChoice(it.name, it.label.ifEmpty { it.name })
-            },
-            agents = agents.options.orEmpty().map { TalkChoice(it.id, it.label) }
+            projects = listed.map { TalkChoice(it.name, it.label.ifEmpty { it.name }) },
+            agents = agents.options.orEmpty().map { TalkChoice(it.id, it.label) },
+            models = agents.options.orEmpty().associate { it.id to it.models.orEmpty() },
+            services = listed.associate { project ->
+                project.name to
+                    project.allServices.map { it.name }
+            }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TalkUiState())
 
@@ -103,32 +117,69 @@ class TalkViewModel @Inject constructor(
         abandonDictation()
     }
 
+    /** Cancel: back to the plan a change was being said to, or the sheet shut. */
+    fun cancel() {
+        abandonDictation()
+        talk.cancel()
+    }
+
     fun tryAgain() = talk.tryAgain()
+
+    fun startChange() = talk.startChange()
+
+    /** After an answer, an empty field; true when the question was spoken, for a new take. */
+    fun askAgain(): Boolean {
+        val again = talk.state.value.spoken
+        talk.askAgain()
+        return again
+    }
 
     fun setText(text: String) = talk.setText(text)
 
     fun makePlan() = talk.makePlan()
 
-    fun setProject(name: String) = talk.setProject(name)
+    fun setProject(name: String, part: Int?) = talk.setProject(name, part)
 
-    fun setAgent(id: String) = talk.setAgent(id)
+    fun setAgent(id: String, part: Int?) = talk.setAgent(id, part)
 
-    fun setPrompt(prompt: String) = talk.setPrompt(prompt)
+    fun setModel(value: String, part: Int?) = talk.setModel(value, part)
 
-    fun setTab(key: String) = talk.setTab(key)
+    fun setEffort(value: String, part: Int?) = talk.setEffort(value, part)
 
-    fun setWhen(choice: TalkWhenChoice) = talk.setWhen(choice)
+    fun setLabel(label: String, part: Int?) = talk.setLabel(label, part)
 
-    fun setAt(at: Long) = talk.setAt(at)
+    fun setPrompt(prompt: String, part: Int?) = talk.setPrompt(prompt, part)
 
-    fun setStepVerb(index: Int, verb: TalkVerb) = talk.setStepVerb(index, verb)
+    fun setTab(key: String, part: Int?) = talk.setTab(key, part)
 
-    fun removeStep(index: Int) = talk.removeStep(index)
+    fun setWhen(choice: TalkWhenChoice, part: Int?) = talk.setWhen(choice, part)
+
+    fun setAt(at: Long, part: Int?) = talk.setAt(at, part)
+
+    fun setStepVerb(index: Int, verb: TalkVerb, part: Int?) = talk.setStepVerb(index, verb, part)
+
+    /** A service ticked or cleared in a step's list; `null` picks every service. */
+    fun toggleStepService(index: Int, name: String?, part: Int?) {
+        val step = talk.state.value.plan?.part(part)?.steps?.getOrNull(index) ?: return
+        talk.toggleStepService(index, name, uiState.value.services[step.project].orEmpty(), part)
+    }
+
+    fun moveStep(from: Int, to: Int, part: Int?) = talk.moveStep(from, to, part)
+
+    fun addStep(part: Int?) = talk.addStep(part)
+
+    fun removeStep(index: Int, part: Int?) = talk.removeStep(index, part)
+
+    fun dropPart(index: Int) = talk.dropPart(index)
 
     fun approve() = talk.approve()
 
-    fun startDictation() =
-        dictation.start(DICTATION_OWNER, SessionKey.Live, insert = talk::insertDictated)
+    fun startDictation() = dictation.start(
+        DICTATION_OWNER,
+        SessionKey.Live,
+        hint = DICTATION_HINT,
+        insert = talk::insertDictated
+    )
 
     fun stopDictation() = dictation.stop()
 
@@ -140,5 +191,8 @@ class TalkViewModel @Inject constructor(
 
     companion object {
         const val DICTATION_OWNER = "talk"
+
+        /** Asks the Mac's take to listen for the names a Talk sentence holds. */
+        const val DICTATION_HINT = "talk"
     }
 }

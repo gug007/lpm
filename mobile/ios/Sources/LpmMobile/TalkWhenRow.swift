@@ -5,6 +5,7 @@ import SwiftUI
 struct TalkWhenRow: View {
     @Environment(AppModel.self) private var model
     let plan: TalkPlan
+    let part: Int?
 
     private var talk: TalkStore { model.talk }
 
@@ -15,7 +16,7 @@ struct TalkWhenRow: View {
                 if plan.when == .at {
                     DatePicker(
                         "Time",
-                        selection: Binding(get: { plan.atDate }, set: { talk.plan?.atDate = $0 }),
+                        selection: Binding(get: { plan.atDate }, set: { date in talk.edit(part) { $0.atDate = date } }),
                         displayedComponents: plan.whenTakesDate ? [.date, .hourAndMinute] : [.hourAndMinute]
                     )
                     .labelsHidden()
@@ -24,7 +25,7 @@ struct TalkWhenRow: View {
             }
         } change: {
             Menu {
-                Picker("When", selection: Binding(get: { plan.whenChoice }, set: { talk.plan?.pickWhen($0) })) {
+                Picker("When", selection: Binding(get: { plan.whenChoice }, set: { choice in talk.edit(part) { $0.pickWhen(choice) } })) {
                     ForEach(TalkWhenChoice.choices(for: plan.kind)) { Text($0.title(for: plan.kind)).tag($0) }
                 }
             } label: {

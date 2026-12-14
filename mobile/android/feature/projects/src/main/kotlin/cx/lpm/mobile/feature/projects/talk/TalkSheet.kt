@@ -53,13 +53,17 @@ internal class TalkSheetActions(
     val makePlan: () -> Unit = {},
     val tryAgain: () -> Unit = {},
     val close: () -> Unit = {},
+    /** Cancel: back to the plan a change was being said to, or the sheet shut. */
+    val cancel: () -> Unit = close,
+    val askAgain: () -> Unit = {},
     val abandonDictation: () -> Unit = {},
     val plan: TalkPlanActions = TalkPlanActions()
 )
 
 /**
- * The Talk button's sheet (iOS `TalkSheet`): ask, wait for the plan, then approve it or
- * read why there isn't one. It stands as tall as what it shows.
+ * The Talk button's sheet (iOS `TalkSheet`): ask, wait for the plan, then approve it,
+ * read the answer to a question, or read why there's neither. It stands as tall as what
+ * it shows.
  */
 @Composable
 internal fun TalkSheet(
@@ -103,14 +107,18 @@ internal fun TalkSheetContent(
                 dictation = dictation,
                 onTextChange = actions.setText,
                 onMakePlan = actions.makePlan,
-                onClose = actions.close,
+                onCancel = actions.cancel,
                 onAbandonDictation = actions.abandonDictation
             )
 
-            TalkPhase.Planning -> Waiting(talk.text.trimmingWhitespace(), actions.close)
+            TalkPhase.Planning -> Waiting(talk.text.trimmingWhitespace(), actions.cancel)
 
             TalkPhase.Plan -> talk.plan?.let {
                 TalkPlanView(it, state, actions.plan, onClose = actions.close)
+            }
+
+            TalkPhase.Answer -> talk.answer?.let {
+                TalkAnswerView(it, talk, onAskAgain = actions.askAgain, onClose = actions.close)
             }
 
             is TalkPhase.Failed -> Failed(
@@ -122,8 +130,11 @@ internal fun TalkSheetContent(
                     }
                 ),
                 message = phase.message,
+                way = stringResource(
+                    if (talk.changing) R.string.talk_back_to_plan else R.string.cancel
+                ),
                 onTryAgain = actions.tryAgain,
-                onClose = actions.close
+                onCancel = actions.cancel
             )
         }
     }
@@ -160,7 +171,13 @@ private fun Waiting(sentence: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Failed(title: String, message: String, onTryAgain: () -> Unit, onClose: () -> Unit) {
+private fun Failed(
+    title: String,
+    message: String,
+    way: String,
+    onTryAgain: () -> Unit,
+    onCancel: () -> Unit
+) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -178,7 +195,7 @@ private fun Failed(title: String, message: String, onTryAgain: () -> Unit, onClo
                 onClick = onTryAgain,
                 prominent = true
             )
-            TalkSheetButton(text = stringResource(R.string.cancel), onClick = onClose)
+            TalkSheetButton(text = way, onClick = onCancel)
         }
     }
 }

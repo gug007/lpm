@@ -30,21 +30,23 @@ final class ComputerDictationEngine: DictationEngine {
     private let microphone = DictationMicrophone()
     private let encoder = DictationPCMEncoder()
     private weak var client: LpmClient?
+    private let hint: String?
     private var words = ""
     private var heard: (@MainActor (String) -> Void)?
     private var finished: (@MainActor (Result<String, DictationFailure>) -> Void)?
     private var watchdog: Task<Void, Never>?
     private var stopping: Bool { watchdog != nil }
 
-    init(client: LpmClient) {
+    init(client: LpmClient, hint: String? = nil) {
         self.client = client
+        self.hint = hint
     }
 
     func start(meter: DictationMeter,
                heard: @escaping @MainActor (String) -> Void,
                finished: @escaping @MainActor (Result<String, DictationFailure>) -> Void) async -> DictationFailure? {
         guard await AVAudioApplication.requestRecordPermission() else { return .denied }
-        client?.dictateStart(id)
+        client?.dictateStart(id, hint: hint)
         let opened = microphone.open(meter: meter, deliver: { [weak self, encoder] buffer in
             for piece in encoder.encode(buffer) {
                 DispatchQueue.main.async {

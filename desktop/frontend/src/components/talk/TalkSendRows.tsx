@@ -2,28 +2,34 @@ import { Send, SquareTerminal } from "lucide-react";
 import { useTalkStore } from "../../store/talk";
 import { talkTabLabel, type TalkPlan } from "../../talk/plan";
 import { TalkPickMenu } from "./TalkPickMenu";
-import { TalkPlanRow, type TalkRowStatus } from "./TalkPlanRow";
+import { TalkPlanRow } from "./TalkPlanRow";
 import { TalkPromptField } from "./TalkPromptField";
 import { TalkShown } from "./TalkShown";
 import { TalkShownPrompt } from "./TalkShownPrompt";
 import { TalkWhenRow } from "./TalkWhenRow";
 import { TALK_VALUE_MENU } from "./talkStyles";
+import { useTalkUnit } from "./useTalkRowStatus";
 
 // A message for an agent already open: which tab gets it, when, and what it says.
-export function TalkSendRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () => void }) {
+export function TalkSendRows({ plan, part, onPicked }: { plan: TalkPlan; part?: number; onPicked: () => void }) {
   const tabs = useTalkStore((s) => s.tabs);
   const projects = useTalkStore((s) => s.projects);
   const running = useTalkStore((s) => s.phase === "running");
-  const done = useTalkStore((s) => s.done);
+  const { status: first, rest, error } = useTalkUnit(part);
   const { edit, approve } = useTalkStore.getState();
 
-  const statusOf = (first: boolean): TalkRowStatus => (done ? "done" : running && first ? "running" : "idle");
   const tabText = talkTabLabel(plan.tab, tabs, projects);
   const picks = tabs.map((t) => ({ id: t.key, label: talkTabLabel(t.key, tabs, projects) }));
 
   return (
     <ol className="flex flex-col">
-      <TalkPlanRow icon={<SquareTerminal size={14} />} status={statusOf(true)} last={false} title="Send to">
+      <TalkPlanRow
+        icon={<SquareTerminal size={14} />}
+        status={first}
+        last={false}
+        note={first === "failed" ? error : undefined}
+        title="Send to"
+      >
         {running ? (
           <TalkShown>{tabText}</TalkShown>
         ) : (
@@ -33,7 +39,7 @@ export function TalkSendRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () 
             picked={plan.tab}
             onPick={(key) => {
               const tab = tabs.find((t) => t.key === key);
-              if (tab) edit({ tab: key, project: tab.project, agent: tab.agent });
+              if (tab) edit({ tab: key, project: tab.project, agent: tab.agent }, part);
               onPicked();
             }}
             className={TALK_VALUE_MENU}
@@ -42,12 +48,12 @@ export function TalkSendRows({ plan, onPicked }: { plan: TalkPlan; onPicked: () 
           </TalkPickMenu>
         )}
       </TalkPlanRow>
-      <TalkWhenRow plan={plan} status={statusOf(false)} onPicked={onPicked} />
-      <TalkPlanRow icon={<Send size={14} />} status={statusOf(false)} last title="Send">
+      <TalkWhenRow plan={plan} part={part} status={rest} onPicked={onPicked} />
+      <TalkPlanRow icon={<Send size={14} />} status={rest} last title="Send">
         {running ? (
           <TalkShownPrompt text={plan.prompt} />
         ) : (
-          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt })} onSubmit={() => void approve()} />
+          <TalkPromptField value={plan.prompt} onChange={(prompt) => edit({ prompt }, part)} onSubmit={() => void approve()} />
         )}
       </TalkPlanRow>
     </ol>

@@ -142,5 +142,7 @@ export function talkJobDraft(plan: TalkPlan): JobDraft {
   draft.runMode = "prompt";
   draft.prompt = textToPrompt(plan.prompt.trim());
   draft.agent = plan.agent;
+  draft.model = plan.model;
+  draft.effort = plan.effort;
   return draft;
 }

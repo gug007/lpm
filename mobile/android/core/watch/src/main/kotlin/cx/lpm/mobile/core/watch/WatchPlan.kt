@@ -20,6 +20,10 @@ data class WatchPlan(
     val pick: WatchPick? = null
 )
 
+/** What the Mac answered a Talk question with ("is the agent done?"): a sentence and its lines. */
+@Serializable
+data class WatchAnswer(val title: String, val lines: List<String> = emptyList())
+
 /** One row of a plan: a symbol (an SF Symbol's name, as iOS sends it) and a line. */
 @Serializable
 data class WatchStep(

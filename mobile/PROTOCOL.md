@@ -889,13 +889,17 @@ to. Without the feature (Linux, Windows, no VoiceToText, an older copy of it, an
 lpm) the phone uses its own recognizer and sends nothing.
 
 ```json
-{ "t": "dictateStart", "id": "<uuid>" }
+{ "t": "dictateStart", "id": "<uuid>", "hint": "talk" }
 { "t": "dictateAudio", "id": "<uuid>", "pcm": "<base64>" }
 { "t": "dictateStop", "id": "<uuid>" }
 { "t": "dictateCancel", "id": "<uuid>" }
 ```
 
-`id` names the take and is minted by the phone. `pcm` is base64 of 16-bit little-endian
+`id` names the take and is minted by the phone. `hint` is optional: `"talk"` on a take for
+the [Talk](#talk) sheet, which has the machine tell VoiceToText the names that sentence is
+likely to hold (its projects, open agent tabs, actions and services) so a model that takes a
+hint spells them right; leave it out anywhere else. A machine that predates it ignores it.
+`pcm` is base64 of 16-bit little-endian
 mono samples at 16 kHz, a tenth of a second to a frame. The phone starts sending as soon
 as the mic opens: the machine holds the audio while it launches VoiceToText and loads
 its model, which can take a minute or more the first time. All four are live-only,
@@ -928,22 +932,62 @@ approved, the machine runs it. The phone records with its own dictation (the
 [Dictation](#dictation) requests where the machine has VoiceToText, its own recognizer
 where not) or takes typed text; either way `talkPlan` gets the words as text.
 
-A plan is one of three kinds: a new agent with a task (`"agent"`), a prompt for an agent
-already open in a tab (`"send"`), or services started, stopped or restarted and actions
-run, in order (`"steps"`). An agent plan or a send plan may also run later: a new agent
-later or on a schedule is saved as an automation of its project, and a send plan waits
-in the tab's Send later list. `can` on `talkPlan` names what the phone shows besides an
-agent started now — `"send"`, `"steps"` and `"when"` — and the machine plans nothing
-else for it: a phone that predates `can` gets only agent plans that run at once, and a
-sentence asking for more is answered `unsupported`. A machine that predates `can`
-ignores it and plans that one kind.
+A plan is one of these kinds: a new agent with a task (`"agent"`), a prompt for an agent
+already open in a tab (`"send"`), services started, stopped or restarted and actions
+run, in order (`"steps"`), a to-do saved for later (`"todo"`), or two to four of those
+from one sentence, run in order (`"parts"`). An agent plan or a send plan may also run
+later: a new agent later or on a schedule is saved as an automation of its project, and
+a send plan waits in the tab's Send later list. A sentence that asks what's going on
+("what's running?", "is the checkout agent done?") is answered instead, with nothing to
+approve. `can` on `talkPlan` names what the phone shows besides an agent started now —
+`"send"`, `"steps"`, `"when"`, `"todo"`, `"parts"` (plans of several), `"answer"`
+(answers), `"model"` (a new agent's model and effort level) and `"day"` (the day a to-do
+comes up) — and the machine plans nothing else for it: a phone that predates `can` gets
+only agent plans that run at once, and a sentence asking for more is answered
+`unsupported`. A machine that predates `can` ignores it and plans that one kind; one
+that predates a name ignores that name.
+
+`focus` on `talkPlan` says what the phone has open: the project's `name` and, when it
+shows an agent's tab, that tab's `tabKey`. "Here", "this project" and "this agent" in the
+sentence mean those. Both may be `""`, and a machine that predates `focus` ignores it.
+
+Only when `features` has `"talkChange"`: `current` on `talkPlan` is the plan the phone
+shows (whole, as the phone would send it to `talkRun`), and `text` is a change to it
+("make it a worktree", "use Codex", "and restart the api too"). The reply is the whole
+plan as changed — a plan of several when the change asks for something more and `can`
+has `"parts"` — and the phone shows it in place of the old one, which it keeps until the
+reply comes, so a failed change leaves the old plan to approve. Without the feature,
+don't offer to change a plan by saying so.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "talkPlan", "reqId": "<id>", "text": "<the sentence>", "can": ["send", "steps", "when"] }` | `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "plan": TalkPlan, "candidates": ["<project>"…], "tabs": [TalkTab…] }` / `{ "t": "talkPlan", "reqId": "<id>", "ok": false, "error": "…", "unsupported": bool }` — asks the machine's AI CLI (the one set in Settings, with its small model) to sort the sentence into a plan; nothing runs. It takes several seconds, so the phone shows that it is working and may wait up to two minutes. `unsupported: true` means the sentence asks for something a plan can't do, and `error` says so in a sentence to show as is; without it `error` is a failure to show and offer again. `tabs` (only when `can` has `"send"`) lists the agents' tabs open on the machine, which a send plan's tab may be changed to. Async (worker) |
+| `{ "t": "talkPlan", "reqId": "<id>", "text": "<the sentence>", "can": ["send", "steps", "when", "todo", "parts", "answer", "model", "day"], "focus"?: { "project": "<name>", "tab": "<tab key>" }, "current"?: TalkPlan }` | `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "plan": TalkPlan, "candidates": ["<project>"…], "tabs": [TalkTab…] }` / `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "answer": TalkAnswer }` (only when `can` has `"answer"`) / `{ "t": "talkPlan", "reqId": "<id>", "ok": false, "error": "…", "unsupported": bool }` — asks the machine's AI CLI (the one set in Settings, with its small model) to sort the sentence into a plan; nothing runs. It takes several seconds, so the phone shows that it is working and may wait up to two minutes. `unsupported: true` means the sentence asks for something a plan can't do, and `error` says so in a sentence to show as is; without it `error` is a failure to show and offer again. `tabs` (only when `can` has `"send"`) lists the agents' tabs open on the machine, which a send plan's tab may be changed to. Async (worker) |
 | `{ "t": "talkRun", "reqId": "<id>", "plan": TalkPlan }` | `{ "t": "talkRun", "reqId": "<id>", "ok": true }` / `{ "t": "talkRun", "reqId": "<id>", "ok": false, "error": "…" }` — relay; the machine's main window runs the plan exactly as its own Approve does. An agent plan with `where` `"copy"` or `"worktree"` makes one copy of `project` (a worktree for `"worktree"`) with the desktop's duplicate defaults and `label` as its name, then opens `agent` in a new tab there with `prompt`; with `"here"` it opens that tab in `project` itself; with `when` `"at"` it saves an automation of `project` instead, which runs `agent` with `prompt` at `at` (once, or on `repeat`'s days at that time), in a fresh copy or worktree each time when `where` asks for one. A send plan puts `prompt` in Send later for `tab`: sent at once, once the agent finishes its turn (`"done"`) or at `at`, never typed into a question the agent is asking. A steps plan runs each step in order, as the project's own buttons do. `ok: true` means it has started: a copy arrives on the projects list, a tab on `terminals`, an automation on the automations list. Refused when the window is closed, `project`, `tab`, a service or an action isn't there, `agent` isn't one the machine offers, `prompt` is blank or a one-time `at` has passed |
 
-**TalkPlan**: `{ "kind": "agent" | "send" | "steps", "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>", "tab": "<tab key>", "when": "now" | "done" | "at", "at": <epoch ms>, "repeat": "" | "daily" | "weekdays" | "weekly", "steps": [TalkStep…] }`. A machine that predates the kinds sends only the first six fields; read a missing `kind` as `"agent"` and a missing `when` as `"now"`. A phone whose `can` has `"todo"` may also get `"kind": "todo"`, a to-do saved for later in `project` ("" for the Inbox) with `label` as its title and `prompt` as the rest, and an agent plan whose `"todo": "<to-do id>"` runs that saved to-do (it shows Running until its agent finishes); a phone that doesn't name `"todo"` never gets either. lpm Link doesn't name it yet; it lists and runs saved to-dos through [To-dos](#to-dos).
+**TalkPlan**: `{ "kind": "agent" | "send" | "steps" | "todo" | "parts", "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>", "tab": "<tab key>", "when": "now" | "done" | "at", "at": <epoch ms>, "repeat": "" | "daily" | "weekdays" | "weekly", "steps": [TalkStep…], "todo"?: "<to-do id>", "model"?: "<model>", "effort"?: "<level>", "nextOn"?: "YYYY-MM-DD", "parts"?: [TalkPlan…], "candidates"?: ["<project>"…] }`; the optional fields are left out when empty. A machine that predates the kinds sends only the first six fields; read a missing `kind` as `"agent"` and a missing `when` as `"now"`. A phone whose `can` has `"todo"` may also get `"kind": "todo"`, a to-do saved for later in `project` ("" for the Inbox) with `label` as its title and `prompt` as the rest, and an agent plan whose `"todo": "<to-do id>"` runs that saved to-do (it shows Running until its agent finishes); a phone that doesn't name `"todo"` never gets either. lpm Link doesn't name it yet; it lists and runs saved to-dos through [To-dos](#to-dos).
+
+A plan of several (`"kind": "parts"`, only when `can` has `"parts"`) holds two to four
+plans in `parts`, each a TalkPlan of any other kind, run in order on Approve; its other
+fields keep their defaults. An agent part that names no project carries the projects it
+could mean in its own `candidates` (the reply's `candidates` stay `[]`), and the phone
+asks which before it lets the plan run. The phone may change each part as it may change
+a plan of that kind, and drop a part; a plan left with one part is sent as that part.
+`talkRun` checks every part and runs them in order, a steps part one step at a time; a
+part that fails stops the run there, and the Mac shows why.
+
+With `"model"` in `can`, an agent plan may carry `model` (a `value` from the agent's
+`models` in `agentOptions`, `""` for its default) and `effort` (one of that model's
+`efforts`, `""` for its default), when the sentence named them; the phone shows and may
+change them, and `talkRun` refuses ones the agent doesn't offer. A timed agent plan's
+automation keeps them. With `"day"`, a to-do plan may carry `nextOn` (`YYYY-MM-DD`, a day
+after today) — saved as the to-do's `nextOn` (see [To-dos](#to-dos)); `talkRun` refuses one
+that isn't a day. A phone that doesn't name these never gets the fields.
+
+**TalkAnswer**: `{ "title": "<one sentence>", "lines": ["<detail>"…], "say": "<the words to read aloud>" }`
+— made on the Mac from what it knows right now: services running (a project's, or every
+project's), what its open agents are doing (working, waiting for you, done), and the
+to-do list (needs review, running, up next). Show `title` with `lines` under it and
+offer to ask something else; read `say` aloud when the question was spoken.
 
 **TalkStep**: `{ "do": "start" | "stop" | "restart" | "action", "project": "<name>", "services": ["<service>"…], "action": "<action name>", "label": "<the action's button label>" }`. Empty `services` means every service the project has.
 

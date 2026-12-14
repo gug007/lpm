@@ -49,7 +49,8 @@ import java.time.format.FormatStyle
  * pickers for it. A daily or weekday plan picks its clock alone.
  */
 @Composable
-internal fun TalkWhenRow(plan: TalkPlan, running: Boolean, actions: TalkPlanActions) {
+internal fun TalkWhenRow(plan: TalkPlan, part: Int?, running: Boolean, actions: TalkPlanActions) {
+    val setAt = { at: Long -> actions.setAt(at, part) }
     val choices = TalkWhenChoice.choices(plan.kind).map { TalkChoice(it.name, it.title(plan.kind)) }
     TalkPlanRow(
         icon = painterResource(DesignR.drawable.ic_schedule),
@@ -60,7 +61,7 @@ internal fun TalkWhenRow(plan: TalkPlan, running: Boolean, actions: TalkPlanActi
                 choices = choices,
                 picked = plan.whenChoice.name,
                 enabled = !running,
-                onPick = { name -> actions.setWhen(TalkWhenChoice.valueOf(name)) }
+                onPick = { name -> actions.setWhen(TalkWhenChoice.valueOf(name), part) }
             )
         }
     ) {
@@ -72,8 +73,8 @@ internal fun TalkWhenRow(plan: TalkPlan, running: Boolean, actions: TalkPlanActi
             )
             if (plan.whenRun == TalkWhen.At && !running) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (plan.whenTakesDate) DateCapsule(plan.at, actions.setAt)
-                    TimeCapsule(plan.at, actions.setAt)
+                    if (plan.whenTakesDate) DateCapsule(plan.at, setAt)
+                    TimeCapsule(plan.at, setAt)
                 }
             }
         }

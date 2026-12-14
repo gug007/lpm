@@ -65,6 +65,15 @@ describe("dictation store", () => {
     expect(dictationLevel()).toBe(0.6);
   });
 
+  it("asks VoiceToText to listen for a Talk take's projects, and for nothing otherwise", async () => {
+    const projects = [{ name: "glimpse2", label: "glimpse2", parent: "", services: ["api"], actions: [] }];
+    await store().start(null, { projects });
+    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(projects);
+    store().cancel();
+    await store().start(null);
+    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(undefined);
+  });
+
   it("inserts the transcript into the field that had focus, and tells it", async () => {
     const area = field("Please");
     const told = vi.fn(() => area.value);

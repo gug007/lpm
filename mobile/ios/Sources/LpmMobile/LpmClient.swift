@@ -428,6 +428,8 @@ final class LpmClient: NSObject {
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
     static let talkFeature = "talk"
+    /// `current` on `talkPlan`: a plan changed by saying what to change.
+    static let talkChangeFeature = "talkChange"
     // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
     // `runAfter` frames.
     static let runAfterFeature = "runAfter"
@@ -704,7 +706,7 @@ final class LpmClient: NSObject {
                              Self.actionAppFeature,
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
-                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
+                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature,
                              Self.queuedPromptsFeature, Self.projectAboutFeature,
@@ -1151,7 +1153,7 @@ final class LpmClient: NSObject {
         send(Wire.uploadAbort(id: id, uploadId: uploadId))
     }
     // A take ends with the link it ran on, so none of it is worth replaying.
-    func dictateStart(_ id: String) { sendLive(Wire.dictateStart(id: id)) }
+    func dictateStart(_ id: String, hint: String? = nil) { sendLive(Wire.dictateStart(id: id, hint: hint)) }
     func dictateAudio(_ id: String, pcm: String) { sendLive(Wire.dictateAudio(id: id, pcm: pcm)) }
     func dictateStop(_ id: String) { sendLive(Wire.dictateStop(id: id)) }
     func dictateCancel(_ id: String) { sendLive(Wire.dictateCancel(id: id)) }
@@ -1487,7 +1489,10 @@ final class LpmClient: NSObject {
     func requestIssue(project: String, number: Int, reqId: String) {
         send(Wire.gitIssue(project: project, number: number, reqId: reqId))
     }
-    func talkPlan(reqId: String, text: String) { send(Wire.talkPlan(reqId: reqId, text: text)) }
+    func talkPlan(reqId: String, text: String, can: [String] = Wire.talkCan, focus: TalkFocus? = nil,
+                  current: TalkPlan? = nil) {
+        send(Wire.talkPlan(reqId: reqId, text: text, can: can, focus: focus, current: current))
+    }
     /// Live only: a plan approved before the link dropped must not run by itself
     /// once the link is back.
     func talkRun(reqId: String, plan: TalkPlan) { sendLive(Wire.talkRun(reqId: reqId, plan: plan)) }

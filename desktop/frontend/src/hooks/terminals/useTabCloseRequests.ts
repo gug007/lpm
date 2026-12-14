@@ -5,7 +5,6 @@ import {
   collectTerminals,
   findTerminalLocation,
   isTerminalTab,
-  terminalDisplayLabel,
   type PaneNode,
   type TerminalInstance,
 } from "../../paneTree";
@@ -13,9 +12,9 @@ import { onStatusEntriesChange, projectStatusEntries, refreshStatusEntries } fro
 import { hasComposerText } from "../../store/composerDrafts";
 import { useSendLater } from "../../store/sendLater";
 import { useTerminalCommands } from "../../store/terminalCommands";
-import { terminalStripLabel } from "../../tabCommand";
 import { decideClose, matchingTabs, namedTab, type ClosableTab } from "../../tabClose/decide";
 import { answerTabCloses, type CloseTabAnswer, type CloseTabRequest } from "../../tabClose/request";
+import { tabNames } from "../../tabNames";
 
 // How long a tab that closes after its agent's first turn waits for that turn.
 const FIRST_TURN_MS = 10 * 60_000;
@@ -42,7 +41,7 @@ function closableTabs(projectName: string, tree: PaneNode | null, request: Close
     .filter(isTerminalTab)
     .map((t) => ({
       id: t.id,
-      names: [terminalStripLabel(t, byId[t.id]), terminalDisplayLabel(t)],
+      names: tabNames(t),
       pinned: t.pinned === true,
       facts: request.facts[t.id] ?? {},
       command: byId[t.id]?.running?.command ?? null,

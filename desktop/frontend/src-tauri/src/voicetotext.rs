@@ -2,6 +2,7 @@
 // A copy that speaks its local app API records for lpm, which draws its own
 // recorder (voicetotext_api.rs); an older copy is toggled through its URL
 // scheme and pastes into the focused field itself.
+use crate::talkplan::TalkProject;
 #[cfg(target_os = "macos")]
 use crate::voicetotext_api::{self as api, Unavailable};
 #[cfg(target_os = "macos")]
@@ -49,12 +50,19 @@ pub fn voice_to_text_toggle() -> Result<(), String> {
 /// Starts recording through the API: "api" once the request is on its way —
 /// progress, levels and the transcript arrive as `voice-to-text` events — or
 /// "legacy" when only a copy without the API is there, for the caller to fall
-/// back to `voice_to_text_toggle`.
+/// back to `voice_to_text_toggle`. A Talk take passes its `projects`, whose
+/// names, open agent tabs, actions and services are hinted to the model.
 #[tauri::command(async)]
-pub fn voice_to_text_start(app: AppHandle) -> Result<&'static str, String> {
+pub fn voice_to_text_start(
+    app: AppHandle,
+    projects: Option<Vec<TalkProject>>,
+) -> Result<&'static str, String> {
     #[cfg(target_os = "macos")]
     {
-        match api::send(&app, "start") {
+        let vocabulary = projects
+            .map(|projects| crate::talkplan::vocabulary_for(&app, &projects))
+            .unwrap_or_default();
+        match api::start(&app, &vocabulary) {
             Ok(()) => Ok("api"),
             Err(Unavailable::Legacy) => Ok("legacy"),
             Err(Unavailable::NotInstalled) => Err("VoiceToText is not installed".into()),
@@ -63,7 +71,7 @@ pub fn voice_to_text_start(app: AppHandle) -> Result<&'static str, String> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = app;
+        let _ = (app, projects);
         Err("Voice dictation is not available on this platform".into())
     }
 }

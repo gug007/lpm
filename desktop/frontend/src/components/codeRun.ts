@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, type ReactNode } from "react";
 import type { CodeFile } from "./codeBlockInfo";
 
 // What a shell block's Run in terminal does where a project is at hand: with
@@ -8,6 +8,18 @@ export const CodeRunContext = createContext<((command: string) => void) | null>(
 // Where a block that names a file can open it at its line: with none, the
 // block only says the file's name.
 export const CodeOpenContext = createContext<((file: CodeFile) => void) | null>(null);
+
+// A file a block's line names, by its place in the line, and the link that
+// opens it around the words that name it.
+export interface CodePath {
+  start: number;
+  end: number;
+  link: (words: ReactNode) => ReactNode;
+}
+
+// Where the files a block's lines name can open, read from a line as the
+// block's language allows: with none, they stay words.
+export const CodePathsContext = createContext<((line: string, lang: string) => CodePath[]) | null>(null);
 
 // Find is looking through the words: a folded block shows every line, so no
 // match is folded away.

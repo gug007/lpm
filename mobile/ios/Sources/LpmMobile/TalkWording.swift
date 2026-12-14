@@ -57,6 +57,8 @@ struct TalkWording {
                     when]
         case .steps:
             return plan.steps.map { WatchStep(icon: $0.verb.icon, text: "\($0.verb.title) \(stepLine($0))", missing: false) }
+        case .parts:
+            return plan.parts.flatMap(steps)
         }
     }
 
@@ -66,6 +68,7 @@ struct TalkWording {
         case .agent: return "sparkle"
         case .send: return "paperplane"
         case .steps: return plan.steps.first?.verb.icon ?? "bolt"
+        case .parts: return plan.parts.first.map(icon) ?? "bolt"
         }
     }
 }

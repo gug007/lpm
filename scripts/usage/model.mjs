@@ -130,7 +130,7 @@ function ahead(id, today) {
   return out;
 }
 
-export function build({ today, now, since, releases, versions, ...rows }) {
+export function build({ today, now, since, releases, versions, hourly, ...rows }) {
   const from = since[0]?.day;
   if (!from) return { today, since: "" };
   const context = {
@@ -139,6 +139,7 @@ export function build({ today, now, since, releases, versions, ...rows }) {
     since: from,
     releases: releaseList(releases, versions),
     versionsOn: grouped(versions, "day"),
+    hourly,
   };
   const out = Object.fromEntries(Object.keys(RANGES).map((id) => [id, periods(id, rows[id], context)]));
   const headlines = figures(out, context);

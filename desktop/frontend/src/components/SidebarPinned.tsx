@@ -1,6 +1,7 @@
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
 import { useCollapsedPinnedAgents } from "../sidebarCollapsed";
 import { foldAgentRows } from "../sidebarPinnedAgents";
+import { foldedReading } from "../sidebarReading";
 import type { ProjectInfo } from "../types";
 import type { ProjectWindow } from "../windowFocus";
 import { chordLabel } from "../keys";
@@ -26,6 +27,8 @@ interface SidebarPinnedProps {
   onAgentAction: SidebarAgentRowsProps["onAgentAction"];
   /** The setting that keeps pinned tabs listed while a project is folded. */
   keepPinned: boolean;
+  /** The tab being read aloud, if any. */
+  readingTerminal: string | null;
 }
 
 /** The projects pinned above the list, in an order of their own that ⌘1–⌘9
@@ -46,6 +49,7 @@ export function SidebarPinned({
   onOpenAgent,
   onAgentAction,
   keepPinned,
+  readingTerminal,
 }: SidebarPinnedProps) {
   const collapsed = useCollapsedPinnedAgents((s) => s.collapsed);
   const toggle = useCollapsedPinnedAgents((s) => s.toggle);
@@ -74,6 +78,7 @@ export function SidebarPinned({
                   // Its chevron only shows while there's something to fold, and
                   // then every row is listed exactly when it's open.
                   expanded={showsAll}
+                  reading={foldedReading(readingTerminal, agents, listed)}
                   selected={isSelected && !agentOnScreen(listed, focusedTerminals[project.name])}
                   menuOpen={menuFor === project.name}
                   onSelect={() => onSelect(project.name)}

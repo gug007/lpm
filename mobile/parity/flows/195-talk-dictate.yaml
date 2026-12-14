@@ -35,9 +35,7 @@ tags: [demo, projects, talk]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-which-project
-- tapOn:
-    text: "Change"
-    index: 0
+- tapOn: "Other…"
 - extendedWaitUntil:
     visible: "design-system"
     timeout: 5000

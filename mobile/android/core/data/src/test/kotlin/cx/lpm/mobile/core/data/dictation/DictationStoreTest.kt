@@ -35,10 +35,12 @@ class DictationStoreTest {
     private var clock = 1_000L
     private val engines = mutableListOf<FakeEngine>()
     private val sessions = mutableListOf<SessionKey>()
+    private val hints = mutableListOf<String?>()
     private var refuse: DictationFailure? = null
     private val store = DictationStore(
-        makeEngine = { session ->
-            sessions += session
+        makeEngine = { take ->
+            sessions += take.session
+            hints += take.hint
             FakeEngine(refuse).also { engines += it }
         },
         now = { clock }
@@ -53,6 +55,14 @@ class DictationStoreTest {
         val visit = SessionKey.Visit("other-mac")
         start(session = visit)
         assertEquals(listOf<SessionKey>(visit), sessions)
+    }
+
+    @Test
+    fun `only a take that asks for a hint carries one`() {
+        start()
+        store.cancel()
+        store.start("talk", SessionKey.Live, hint = "talk") { inserted += it }
+        assertEquals(listOf(null, "talk"), hints)
     }
 
     @Test

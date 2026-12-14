@@ -41,5 +41,6 @@ fun stepIcon(symbol: String): Int = when (symbol) {
     "play" -> R.drawable.ic_play_arrow_fill
     "stop" -> R.drawable.ic_stop_fill
     "arrow.clockwise" -> R.drawable.ic_refresh
+    "questionmark.bubble" -> R.drawable.ic_contact_support
     else -> R.drawable.ic_bolt
 }

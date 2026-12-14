@@ -1,6 +1,7 @@
 // The numbers at the top of the Usage page, each compared only with time that
 // was counted too, and only through yesterday: today is still running.
 import { add, apart, dayName, monday, weekday, when } from "./dates.mjs";
+import { forecast } from "./forecast.mjs";
 import { BEHIND, compareVersions, daysOut, newestOn, releaseBefore } from "./versions.mjs";
 
 const EARLY_DAYS = 14;
@@ -93,6 +94,7 @@ export function figures({ days, weeks, months }, context) {
     today: {
       n: now.total, installs: now.installs, note: todayNote(now, yesterday),
       yesterday: yesterdayNote(days, since), gone: Math.min(1, Math.max(0, (context.now - Date.parse(today)) / 86400000)),
+      expected: forecast(days, context.hourly, context.now),
     },
     week: {
       n: weeks.at(-1).total, change: weekBefore,

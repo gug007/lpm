@@ -1,6 +1,7 @@
 import { toast } from "../notifications/toast";
-import { AgentLastAnswer, SetClipboardText } from "../../bridge/commands";
+import { SetClipboardText } from "../../bridge/commands";
 import type { AgentSessionRef } from "../agentSession";
+import { fetchLastAnswer } from "../lastAnswer";
 import { useConfirmFlash } from "./useConfirmFlash";
 
 /** Copies the agent's last answer — read from its own session transcript, so
@@ -19,12 +20,9 @@ export function useCopyLastAnswer(projectName: string, session: AgentSessionRef)
 }
 
 export async function copyLastAnswer(projectName: string, session: AgentSessionRef | null): Promise<boolean> {
+  const text = await fetchLastAnswer(projectName, session, "No answer to copy yet");
+  if (text === null) return false;
   try {
-    const text = session && (await AgentLastAnswer(projectName, session.provider, session.sessionId));
-    if (!text?.trim()) {
-      toast.info("No answer to copy yet");
-      return false;
-    }
     await SetClipboardText(text);
     return true;
   } catch (err) {

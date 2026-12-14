@@ -1,0 +1,44 @@
+# Talk answers a question: "what's running?" comes back as a sentence and its lines
+# with nothing to approve, and Ask something else goes back to an empty field.
+appId: cx.lpm.mobile
+name: 225-talk-answer
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: "what's running?"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "1 running\\."
+    timeout: 10000
+- assertVisible: "storefront: web, api\\."
+- assertVisible: "“what.s running\\?”"
+- assertVisible: "Ask something else"
+- assertVisible: "Close"
+- assertNotVisible: "Approve"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-answer
+- tapOn: "Ask something else"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- assertVisible:
+    text: "Make a plan"
+    enabled: false
+- takeScreenshot: 2-ask-again
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "What should I do\\?"
+    timeout: 5000

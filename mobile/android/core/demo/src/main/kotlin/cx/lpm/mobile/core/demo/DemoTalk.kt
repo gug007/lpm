@@ -13,36 +13,42 @@ import java.time.ZoneId
 internal fun DemoServer.registerTalkHandlers() {
     register("talkPlan") { o ->
         val text = o.string("text").orEmpty().trimmingWhitespacesAndNewlines()
-        pushAfter(1.2, demoTalkPlan(text) + mapOf("t" to "talkPlan", "reqId" to o["reqId"]))
+        val focus = o.dict("focus")?.string("project").orEmpty()
+        val reply =
+            demoTalkReply(text, o.strings("can").orEmpty().toSet(), focus, o.dict("current"))
+        pushAfter(1.2, reply + mapOf("t" to "talkPlan", "reqId" to o["reqId"]))
     }
     register("talkRun") { o ->
         val plan = o.dict("plan") ?: emptyMap()
+        val parts = if (plan.string("kind") ==
+            "parts"
+        ) {
+            plan.dicts("parts").orEmpty()
+        } else {
+            listOf(plan)
+        }
         val reply = mapOf("t" to "talkRun", "reqId" to o["reqId"])
-        val refusal = talkRefusal(plan)
+        val refusal = parts.firstNotNullOfOrNull { talkRefusal(it) }
         if (refusal != null) {
             push(reply + mapOf("ok" to false, "error" to refusal))
             return@register
         }
         push(reply + ("ok" to true))
-        when (plan.string("kind") ?: "agent") {
-            "steps" -> runTalkSteps(plan.dicts("steps").orEmpty())
+        parts.forEach { runTalkPart(it) }
+    }
+}
 
-            "send" -> sendTalkPrompt(plan)
-
-            else -> if (plan.string("when") ==
-                "at"
-            ) {
-                saveTalkAutomation(plan)
-            } else {
-                startTalkAgent(plan)
-            }
-        }
+private fun DemoServer.runTalkPart(plan: Dict) {
+    when (plan.string("kind") ?: "agent") {
+        "steps" -> runTalkSteps(plan.dicts("steps").orEmpty())
+        "send" -> sendTalkPrompt(plan)
+        else -> if (plan.string("when") == "at") saveTalkAutomation(plan) else startTalkAgent(plan)
     }
 }
 
 // MARK: the plan
 
-private val DemoServer.demoTalkTabs: List<Dict>
+internal val DemoServer.demoTalkTabs: List<Dict>
     get() = world.terminals.keys.sorted().flatMap {
         world.terminals[it].orEmpty()
     }.filter { it.cli.isNotEmpty() }.map {
@@ -54,7 +60,11 @@ private val DemoServer.demoTalkTabs: List<Dict>
         )
     }
 
-private fun DemoServer.demoTalkPlan(text: String): Dict {
+/**
+ * One sentence, one plan. "here" and "this project" mean the project the phone has open
+ * when the sentence names none.
+ */
+internal fun DemoServer.demoTalkPlan(text: String, focus: String = ""): Dict {
     val words = text.lowercase()
     if (text.isEmpty()) {
         return mapOf(
@@ -70,13 +80,15 @@ private fun DemoServer.demoTalkPlan(text: String): Dict {
             "error" to "A plan can't delete projects."
         )
     }
-    val named = world.projects.firstOrNull { words.contains(it.name.lowercase()) }
+    val here = if (demoTalkHasWord(words, "here") || words.contains("this project")) {
+        world.projects.firstOrNull { it.name == focus }
+    } else {
+        null
+    }
+    val named = world.projects.firstOrNull { words.contains(it.name.lowercase()) } ?: here
     val tabs = demoTalkTabs
-    val plan = mutableMapOf<String, Any?>(
-        "kind" to "agent", "project" to "", "where" to "here", "agent" to "", "prompt" to text,
-        "label" to "", "tab" to "", "when" to "now", "at" to 0L, "repeat" to "",
-        "steps" to emptyList<Dict>()
-    )
+    val plan = demoTalkBlankPlan.toMutableMap()
+    plan["prompt"] = text
     val steps = named?.let { demoTalkSteps(words, it) }
     val tab = named?.let { n -> tabs.firstOrNull { it["project"] == n.name } }
     if (named != null && steps != null) {
@@ -121,6 +133,12 @@ private fun DemoServer.demoTalkPlan(text: String): Dict {
     }
     return mapOf("ok" to true, "plan" to plan, "tabs" to tabs, "candidates" to candidates)
 }
+
+internal val demoTalkBlankPlan: Dict = mapOf(
+    "kind" to "agent", "project" to "", "where" to "here", "agent" to "", "prompt" to "",
+    "label" to "", "tab" to "", "when" to "now", "at" to 0L, "repeat" to "",
+    "steps" to emptyList<Dict>()
+)
 
 /** "start web in saas-app", "run Deploy preview in saas-app". */
 private fun demoTalkSteps(words: String, project: DemoWorld.Project): List<Dict>? {

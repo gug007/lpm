@@ -37,8 +37,9 @@ import cx.lpm.mobile.core.ui.dictation.FieldDictation
 import cx.lpm.mobile.feature.projects.R
 
 /**
- * The sheet's first state (iOS `TalkAskView`): one sentence, typed or dictated. A take
- * that ends with words sends them by itself; typed text waits for Make a plan.
+ * The sheet's first state (iOS `TalkAskView`): one sentence, typed or dictated, or a
+ * change to the plan on screen. A take that ends with words sends them by itself; typed
+ * text waits for Make a plan.
  */
 @Composable
 internal fun TalkAskView(
@@ -46,7 +47,7 @@ internal fun TalkAskView(
     dictation: FieldDictation,
     onTextChange: (String) -> Unit,
     onMakePlan: () -> Unit,
-    onClose: () -> Unit,
+    onCancel: () -> Unit,
     onAbandonDictation: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -63,7 +64,9 @@ internal fun TalkAskView(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
-            text = stringResource(R.string.talk_ask_title),
+            text = stringResource(
+                if (talk.changing) R.string.talk_change_title else R.string.talk_ask_title
+            ),
             style = type.title3.copy(fontWeight = FontWeight.Bold),
             color = colors.label
         )
@@ -77,7 +80,13 @@ internal fun TalkAskView(
             PlainTextField(
                 value = talk.text,
                 onValueChange = onTextChange,
-                placeholder = stringResource(R.string.talk_ask_placeholder),
+                placeholder = stringResource(
+                    if (talk.changing) {
+                        R.string.talk_change_placeholder
+                    } else {
+                        R.string.talk_ask_placeholder
+                    }
+                ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences
                 ),
@@ -136,7 +145,9 @@ internal fun TalkAskView(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TalkSheetButton(
-                text = stringResource(R.string.talk_make_plan),
+                text = stringResource(
+                    if (talk.changing) R.string.talk_change_plan else R.string.talk_make_plan
+                ),
                 onClick = {
                     focus.clearFocus()
                     onMakePlan()
@@ -144,7 +155,7 @@ internal fun TalkAskView(
                 prominent = true,
                 enabled = talk.hasText && !dictation.active
             )
-            TalkSheetButton(text = stringResource(R.string.cancel), onClick = onClose)
+            TalkSheetButton(text = stringResource(R.string.cancel), onClick = onCancel)
         }
     }
 }

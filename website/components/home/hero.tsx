@@ -1,5 +1,6 @@
 import { HeroAgents } from "./hero-agents";
 import { HeroCta } from "./hero-cta";
+import { HeroDrift } from "./hero-drift";
 
 // The interactive demo sits directly below and has to reach the first
 // viewport, so the hero's vertical rhythm tracks viewport height rather than
@@ -14,8 +15,13 @@ export function Hero() {
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-grid"
       />
+      <HeroDrift />
       <div className="relative mx-auto max-w-5xl px-6">
-        <HeroAgents />
+        {/* Where the gutters carry the marks, the row stays for screen
+            readers only. */}
+        <div className="gutters:sr-only">
+          <HeroAgents />
+        </div>
         <h1 className="text-balance bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 bg-clip-text text-[clamp(1.6rem,8.2vw,2.25rem)] font-extrabold leading-[1.06] tracking-tight text-transparent sm:text-[2.625rem] md:text-[clamp(2.75rem,min(6.2vh,6.6vw),3.75rem)] dark:from-white dark:via-gray-100 dark:to-gray-400">
           Run AI coding agents in parallel, next to your dev servers
         </h1>

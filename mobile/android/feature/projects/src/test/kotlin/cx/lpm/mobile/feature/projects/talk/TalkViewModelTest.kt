@@ -49,9 +49,16 @@ class TalkViewModelTest {
     }
 
     private val engine = FakeEngine()
+    private val hints = mutableListOf<String?>()
 
     private fun TestScope.subscribed(t: TestSession): TalkViewModel {
-        val vm = TalkViewModel(t.session, DictationStore(makeEngine = { engine }))
+        val vm = TalkViewModel(
+            t.session,
+            DictationStore(makeEngine = { take ->
+                hints += take.hint
+                engine
+            })
+        )
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         return vm
@@ -99,7 +106,7 @@ class TalkViewModelTest {
         assertFalse(state.talk.plan!!.canRun)
         assertEquals(
             listOf("storefront", "api-gateway", "mobile-app", "blog", "design-system"),
-            state.projects.map { it.id }
+            state.projectChoices(state.talk.candidates).map { it.id }
         )
         assertEquals(
             listOf("Claude Code", "Codex", "Gemini", "OpenCode"),
@@ -116,9 +123,9 @@ class TalkViewModelTest {
         val t = demoSession()
         val vm = subscribed(t)
         vm.plan(t, "Run the tests and fix anything that fails.")
-        vm.setProject("design-system")
-        vm.setAgent("codex")
-        vm.setPrompt("Run the tests. Then commit.")
+        vm.setProject("design-system", null)
+        vm.setAgent("codex", null)
+        vm.setPrompt("Run the tests. Then commit.", null)
         assertTrue(vm.uiState.value.talk.plan!!.canRun)
 
         vm.approve()
@@ -156,6 +163,94 @@ class TalkViewModelTest {
         assertFalse(vm.dictationState.value.isActive(TalkViewModel.DICTATION_OWNER))
         assertFalse(vm.uiState.value.open)
     }
+
+    @Test
+    fun `a Talk take asks the Mac to listen for names`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        vm.begin()
+        vm.startDictation()
+        assertEquals(listOf<String?>("talk"), hints)
+    }
+
+    @Test
+    fun `a spoken question is answered, and asking again starts another take`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        vm.begin()
+        vm.startDictation()
+        engine.finished?.invoke(DictationResult.Words("what's running?"))
+        t.settle(PLAN_MS)
+
+        val talk = vm.uiState.value.talk
+        assertEquals(TalkPhase.Answer, talk.phase)
+        assertTrue(talk.spoken)
+        assertEquals("what's running?", talk.sentence)
+        assertTrue(talk.answer!!.title.endsWith("running."))
+
+        assertTrue(vm.askAgain())
+        assertEquals(TalkPhase.Ask, vm.uiState.value.talk.phase)
+        assertEquals("", vm.uiState.value.talk.text)
+
+        vm.setText("which agents are open?")
+        vm.makePlan()
+        t.settle(PLAN_MS)
+        assertEquals(TalkPhase.Answer, vm.uiState.value.talk.phase)
+        assertFalse(vm.askAgain())
+    }
+
+    @Test
+    fun `a change said to the plan comes back on it, and Cancel keeps the plan`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        vm.plan(t, "Fix the cart badge in a copy of storefront")
+        val before = vm.uiState.value.talk.plan!!
+        assertTrue(vm.uiState.value.talk.changeable)
+
+        vm.startChange()
+        assertTrue(vm.uiState.value.talk.changing)
+        vm.cancel()
+        assertEquals(TalkPhase.Plan, vm.uiState.value.talk.phase)
+        assertEquals(before, vm.uiState.value.talk.plan)
+
+        vm.startChange()
+        vm.setText("use codex in a worktree")
+        vm.makePlan()
+        t.settle(PLAN_MS)
+        val talk = vm.uiState.value.talk
+        assertEquals(TalkPhase.Plan, talk.phase)
+        assertEquals("codex", talk.plan?.agent)
+        assertEquals(TalkPlace.Worktree, talk.plan?.place)
+        assertEquals(listOf("use codex in a worktree"), talk.changes)
+        assertEquals("Fix the cart badge in a copy of storefront", talk.sentence)
+    }
+
+    @Test
+    fun `a step's services come from its project, and picking each of them is every service`() =
+        runTest {
+            val t = demoSession()
+            val vm = subscribed(t)
+            vm.plan(t, "restart storefront")
+            val services = vm.uiState.value.services["storefront"].orEmpty()
+            assertTrue(services.size > 1)
+
+            vm.toggleStepService(0, services[0], null)
+            assertEquals(listOf(services[0]), vm.uiState.value.talk.plan?.steps?.single()?.services)
+            services.drop(1).forEach { vm.toggleStepService(0, it, null) }
+            assertEquals(emptyList<String>(), vm.uiState.value.talk.plan?.steps?.single()?.services)
+            vm.toggleStepService(0, services[1], null)
+            vm.toggleStepService(0, null, null)
+            assertEquals(emptyList<String>(), vm.uiState.value.talk.plan?.steps?.single()?.services)
+
+            vm.addStep(null)
+            vm.moveStep(1, 0, null)
+            assertEquals(
+                listOf("start", "restart"),
+                vm.uiState.value.talk.plan?.steps?.map {
+                    it.verb.wire
+                }
+            )
+        }
 
     private companion object {
         const val PLAN_MS = 1_500L

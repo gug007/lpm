@@ -20,7 +20,7 @@ import { BoardLanes } from "./BoardLanes";
 
 const card = { key: "api:1", project: { name: "api" } } as unknown as Card;
 const lanesWith = (at: BoardLane): LaneCards[] =>
-  (["needs-you", "working", "review", "pr", "merged"] as const).map((lane) => ({ lane, cards: lane === at ? [card] : [] }));
+  (["needs-you", "working", "review", "ship", "done"] as const).map((lane) => ({ lane, cards: lane === at ? [card] : [] }));
 
 describe("BoardLanes", () => {
   it("keeps a card that moves lane the same card, so its chat doesn't start over", () => {

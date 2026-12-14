@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Talk button's sheet: ask, wait for the plan, then approve it or read why
-/// there isn't one. It stands as tall as what it shows.
+/// The Talk button's sheet: ask, wait for the plan, then approve it, read the
+/// answer to a question, or read why there's neither. It stands as tall as what
+/// it shows.
 struct TalkSheet: View {
     @Environment(AppModel.self) private var model
     @State private var contentHeight: CGFloat = 0
@@ -29,6 +30,8 @@ struct TalkSheet: View {
             waiting
         case .plan:
             if let plan = talk.plan { TalkPlanView(plan: plan) }
+        case .answer:
+            if let answer = talk.answer { TalkAnswerView(answer: answer) }
         case .failed(let unsupported, let message):
             failed(title: unsupported ? "I can't do that from here" : "Couldn't make the plan", message: message)
         }
@@ -45,7 +48,7 @@ struct TalkSheet: View {
                 Text("Making the plan…").foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
-            TalkSheetButton("Cancel") { talk.close() }
+            TalkSheetButton("Cancel") { talk.cancel() }
         }
     }
 
@@ -60,7 +63,7 @@ struct TalkSheet: View {
             }
             VStack(spacing: 4) {
                 TalkSheetButton("Try again", prominent: true) { talk.tryAgain() }
-                TalkSheetButton("Cancel") { talk.close() }
+                TalkSheetButton(talk.changing ? "Back to the plan" : "Cancel") { talk.cancel() }
             }
         }
     }

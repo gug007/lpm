@@ -13,10 +13,12 @@ import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
+import { CARD_BUTTON_CLASS, ON_CARD_HOVER_CLASS } from "./boardCardClass";
 import { BoardCardChat } from "./BoardCardChat";
 import { BoardCardFailure } from "./BoardCardFailure";
 import { BoardCardLines } from "./BoardCardLines";
 import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
+import { BoardCardRead } from "./BoardCardRead";
 import { BoardCardReply } from "./BoardCardReply";
 import { BoardCardTitleText } from "./BoardCardTitleText";
 import { BoardLaneActions } from "./BoardLaneActions";
@@ -33,9 +35,7 @@ const TITLE_TONE: typeof AGENT_STATE_TONE = {
   "needs-you": "text-[var(--accent-amber-text)]",
 };
 
-// Its room stays taken while it's hidden, so nothing moves when it shows.
-const EYE_BUTTON =
-  "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] opacity-0 outline-none transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] group-hover/card:opacity-100";
+const EYE_BUTTON = `flex h-5 w-5 shrink-0 items-center justify-center text-[var(--text-muted)] ${CARD_BUTTON_CLASS} ${ON_CARD_HOVER_CLASS}`;
 
 interface BoardCardProps {
   card: Card;
@@ -113,10 +113,12 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
         {agent.pause ? (
           <AgentShellChip pause={agent.pause} />
         ) : (
-          <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
-            <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
-            <SidebarAgentElapsed agent={agent} />
-          </span>
+          <BoardCardRead projectName={card.project.name} agent={agent} session={chat}>
+            <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
+              <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
+              <SidebarAgentElapsed agent={agent} />
+            </span>
+          </BoardCardRead>
         )}
       </div>
       <BoardCardLines
@@ -150,7 +152,9 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
       {agent.state === "needs-you" && agent.terminalId && (
         <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
       )}
-      {lane && <BoardLaneActions lane={lane} project={card.project} projectLabel={projectLabel} />}
+      {lane && (
+        <BoardLaneActions lane={lane} cardKey={card.key} project={card.project} projectLabel={projectLabel} />
+      )}
     </div>
   );
 });

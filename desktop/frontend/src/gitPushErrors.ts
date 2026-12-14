@@ -1,7 +1,7 @@
 import { GitPush, PullBranch } from "../bridge/commands";
 import { DEFAULT_PULL_CONFIG, DEFAULT_PUSH_CONFIG, pullFlags, pushFlags } from "./gitOptions";
 import { toastPullError } from "./gitPullErrors";
-import { pulledAndPushedText } from "./gitToastText";
+import { pulledAndPushedText, pushedText } from "./gitToastText";
 import { toast } from "./notifications/toast";
 import type { ToastOptions } from "./notifications/types";
 import { getSettings } from "./store/settings";
@@ -46,4 +46,20 @@ export async function pullAndPush(projectPath: string, branch = "", autostash = 
     return;
   }
   toast.success(pulledAndPushedText(branch), { id });
+}
+
+/** Push the branch with the push settings, saying how it went. */
+export async function pushBranch(projectPath: string, name: string, branch: string, ahead: number): Promise<void> {
+  const id = toast.loading(`Pushing ${name}`, { description: branch });
+  try {
+    await GitPush(projectPath, pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG));
+  } catch (err) {
+    toastPushError(err, `Couldn't push ${name}: ${err}`, {
+      id,
+      retry: () => void pushBranch(projectPath, name, branch, ahead),
+      pullAndPush: () => void pullAndPush(projectPath, branch),
+    });
+    return;
+  }
+  toast.success(pushedText(ahead, branch), { id });
 }

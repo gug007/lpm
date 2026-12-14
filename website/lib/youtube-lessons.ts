@@ -331,6 +331,13 @@ const LESSONS = {
       "Run Claude Code, Codex, Gemini, OpenCode and other AI coding agents in parallel, and see all of them on a single board: who needs you, who's working, who's done. Here, sixteen at once.",
     uploadDate: "2026-12-10T09:00:00+00:00",
   },
+  "lpm-agent-kanban": {
+    id: "5ywd3YtNf8A",
+    name: "A Kanban Board for Your AI Coding Agents (Claude Code, Codex) | lpm",
+    description:
+      "A kanban board for your AI coding agents: see which agent needs you, which is still working, what's left to review and to ship, and what's done.",
+    uploadDate: "2026-12-13T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

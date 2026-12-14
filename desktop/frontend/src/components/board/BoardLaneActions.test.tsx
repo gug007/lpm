@@ -24,16 +24,23 @@ vi.mock("../../store/app", async () => {
   const { create } = await import("zustand");
   return { useAppStore: create(() => ({ projects: [], removingNames: new Set<string>(), removeProjectsBatch: async () => [] })) };
 });
+vi.mock("../../gitPushErrors", () => ({ pushBranch: vi.fn(async () => {}), pullAndPush: vi.fn(async () => {}) }));
+vi.mock("../../notifications/toast", () => ({ toast: { success: vi.fn() } }));
 vi.mock("../../hooks/useArmedMerge", async () => {
   const { usePrMergeWatch } = await import("../../store/prMergeWatch");
   return { useArmedMerge: (path: string) => usePrMergeWatch((s) => s.watches[path]) };
 });
 
 import type { BoardLane } from "../../boardLanes";
+import { pullAndPush, pushBranch } from "../../gitPushErrors";
 import { checkRowStats } from "../../hooks/useRowStatsPoller";
+import { toast } from "../../notifications/toast";
+import type { OriginStatus } from "../../originStatus";
 import { useAppStore } from "../../store/app";
+import { useBoardDone } from "../../store/boardDone";
 import { useBranchPr } from "../../store/branchPr";
 import { useMergedCopies } from "../../store/mergedCopies";
+import { useOriginStatus } from "../../store/originStatus";
 import { usePrMergeWatch } from "../../store/prMergeWatch";
 import { useRowStats } from "../../store/rowStats";
 import type { PrCheck, ProjectInfo } from "../../types";
@@ -42,6 +49,17 @@ import { BoardLaneActions } from "./BoardLaneActions";
 const copy = { name: "api-2", root: "/p/api-2", parentName: "api", statusEntries: [] } as unknown as ProjectInfo;
 const stats = { branch: "fix", defaultBranch: "main", insertions: 25, deletions: 2, files: 5, lastCommitAt: 0, version: "" };
 const check = (state: PrCheck["state"]) => ({ name: state, state, url: "" }) as PrCheck;
+const origin = (ahead: number, behind = 0): OriginStatus => ({
+  branch: "main",
+  hasUpstream: true,
+  ahead,
+  behind,
+  base: "",
+  baseBehind: 0,
+  conflicted: false,
+  changes: 0,
+  fetched: true,
+});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -57,6 +75,11 @@ beforeEach(() => {
   useBranchPr.setState({ entries: {} });
   useMergedCopies.setState({ entries: {} });
   usePrMergeWatch.setState({ watches: {} });
+  useOriginStatus.setState({ entries: {} });
+  useBoardDone.setState({ marks: {} });
+  vi.mocked(pushBranch).mockClear();
+  vi.mocked(pullAndPush).mockClear();
+  vi.mocked(toast.success).mockClear();
   useAppStore.setState({ removingNames: new Set() });
   vi.mocked(checkRowStats).mockClear();
 });
@@ -70,7 +93,7 @@ function show(lane: BoardLane) {
   act(() =>
     root.render(
       <div onClick={() => opened++}>
-        <BoardLaneActions lane={lane} project={copy} projectLabel="api copy" />
+        <BoardLaneActions lane={lane} cardKey="api-2:1" project={copy} projectLabel="api copy" />
       </div>,
     ),
   );
@@ -112,7 +135,7 @@ describe("BoardLaneActions", () => {
   it("says how an open pull request's checks stand, and merges it once they pass", () => {
     const pr = { number: 42, url: "", state: "OPEN" as const, title: "Fix", isDraft: false, checks: [check("pass"), check("pending")] };
     act(() => useBranchPr.getState().setEntry(copy.root, { branch: "fix", pr, checkedAt: 0 }));
-    show("pr");
+    show("ship");
     expect(host.textContent).toContain("PR #42 · 1 running");
     expect(buttons()).toEqual(["Merge when green"]);
     act(() => usePrMergeWatch.setState({ watches: { [copy.root]: { number: 42 } as never } }));
@@ -122,8 +145,41 @@ describe("BoardLaneActions", () => {
     expect(opened).toBe(0);
   });
 
+  it("pushes a branch with no pull request, pulling first when another copy pushed", async () => {
+    act(() => useOriginStatus.getState().setStatus(copy.root, origin(2)));
+    show("ship");
+    expect(host.textContent).toContain("2 commits to push");
+    await act(async () => press("Push"));
+    expect(pushBranch).toHaveBeenCalledWith(copy.root, "api copy", "main", 2);
+    act(() => useOriginStatus.getState().setStatus(copy.root, origin(1, 3)));
+    expect(host.textContent).toContain("1 commit to push, 3 new on origin first");
+    press("Pull and push");
+    expect(pullAndPush).toHaveBeenCalledWith(copy.root, "main");
+    expect(opened).toBe(0);
+  });
+
+  it("takes the user's word that a pushed branch is done, and takes it back", () => {
+    act(() => useOriginStatus.getState().setStatus(copy.root, origin(0)));
+    show("ship");
+    expect(host.textContent).toContain("Everything is pushed to main");
+    press("Done");
+    expect(useBoardDone.getState().marks["api-2:1"]).toBeTypeOf("number");
+    const undo = vi.mocked(toast.success).mock.calls[0][1]?.action;
+    act(() => undo?.onClick());
+    expect(useBoardDone.getState().marks).toEqual({});
+    expect(opened).toBe(0);
+  });
+
+  it("leaves an open pull request's branch to its merge", () => {
+    const pr = { number: 42, url: "", state: "OPEN" as const, title: "Fix", isDraft: false, checks: [] };
+    act(() => useBranchPr.getState().setEntry(copy.root, { branch: "main", pr, checkedAt: 0 }));
+    act(() => useOriginStatus.getState().setStatus(copy.root, origin(0)));
+    show("ship");
+    expect(buttons()).toEqual(["Merge"]);
+  });
+
   it("offers to clean up a merged copy only once nothing in it would be lost", () => {
-    show("merged");
+    show("done");
     expect(buttons()).toEqual([]);
     act(() => useMergedCopies.getState().setEntry(copy.root, { number: 42, title: "Fix", clean: false }));
     expect(buttons()).toEqual([]);
@@ -136,7 +192,7 @@ describe("BoardLaneActions", () => {
 
   it("stops offering to clean up a copy while it is being removed", () => {
     act(() => useMergedCopies.getState().setEntry(copy.root, { number: 42, title: "Fix", clean: true }));
-    show("merged");
+    show("done");
     expect(buttons()).toEqual(["Clean up copy"]);
     act(() => useAppStore.setState({ removingNames: new Set([copy.name]) }));
     expect(buttons()).toEqual([]);

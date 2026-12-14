@@ -93,8 +93,7 @@ export function matchesShortcut(
 }
 
 // Modifier chords of every live useKeyboardShortcut, so a focused terminal can
-// hand them to the app instead of the shell (off macOS, where they share Ctrl
-// with the shell's own keys).
+// tell which chords the app has bound right now.
 const liveChords = new Set<{ current: KeyboardShortcut[] }>();
 
 export function isBoundChord(event: KeyEventLike, mac: boolean = isMac): boolean {
@@ -121,7 +120,7 @@ export function useKeyboardShortcut(
   shortcutsRef.current = Array.isArray(shortcut) ? shortcut : [shortcut];
 
   useEffect(() => {
-    if (isMac || !enabled) return;
+    if (!enabled) return;
     liveChords.add(shortcutsRef);
     return () => {
       liveChords.delete(shortcutsRef);

@@ -308,7 +308,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Notes → `:feature:notes` | NotesScreen, NotesChatView, NotesComposer, NotesMessageRow, NotesAttachmentView, NotesSearchStore, NotesStore, NotesTypes, NoteAttachmentStore | 1,736 |
 | Memory → `:feature:memory` | MemoryScreen, MemorySessionView, MemoryCreateSheet, MemoryEditorSheet, MemoryStore, MemoryTypes, ComposerMemorySheet | 1,167 |
 | lpm commands → `:feature:commands`, `:core:data` (`LpmCommandsStore`), `:feature:terminal` (`/` menu, runs), `:core:demo` | CommandsScreen, CommandFolderScreen, CommandFolderRow, CommandRow, CommandEditorSheet, CommandVariablesHint, ComposerLpmCommands, SlashMenu, LpmCommandTypes, LpmCommandsStore, AppModel+LpmCommands, DemoCommands | 1,378 |
-| Talk → `:feature:projects` (`talk/`), `:core:data` (`TalkStore`), `:core:model` (`TalkPlan`), `:core:demo` | TalkPlan, TalkStore, TalkButton, TalkSheet, TalkAskView, TalkPlanView, TalkPlanRow, DemoTalk | 718 |
+| Talk → `:feature:projects` (`talk/`), `:core:data` (`TalkStore`, `TalkState`), `:core:model` (`TalkPlan`, `TalkPlanEdits`, `TalkPlanChange`, `TalkAnswer`), `:core:demo` (`DemoTalk`, `DemoTalkReply`) | TalkPlan, TalkStore(+Plan), TalkChange, TalkButton, TalkSheet, TalkAskView, TalkPlanView, TalkPlanRow, TalkHeard, TalkAnswerView, TalkPartRows, TalkCandidates, TalkModelMenus, DemoTalk, DemoTalkReply | 1,740 |
 | To-dos → `:feature:todos`, `:core:data` (`TodosStore`), `:core:model` (`Todo`), `:core:demo` | TodoTypes, TodosStore, TodosScreen, TodoRowView, TodoSheet, DemoTodos | 843 |
 | Files / preview → `:feature:files`, `:core:web` | FileFetch, FilePreviewContent, FilePreviewKind, FilePreviewPlatformViews, FilePreviewSheet, MarkdownWebView, MarkdownImageLoader, MarkdownLink | 854 |
 | Usage / stats, Usage and Token activity widgets → `:feature:usage` | Usage*, StatsFormat, StatsScreen, TokenActivityFeed, Shared/TokenActivityStore, Shared/UsageNumbers, Shared/UsageWindows, Shared/UsageWidgetStore, Widgets/TokenActivityWidget, Widgets/TokenActivityView, Widgets/UsageWidget, Widgets/UsageWidgetView | 3,090 |
@@ -318,7 +318,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Catch up → `:feature:speech` (`catchup/`), `:feature:projects` (`replies/CatchUpButton`) | CatchUpStore, CatchUpItem, CatchUpTake, SpeechRun, CatchUpButton, CatchUpSheet, CatchUpHeading, CatchUpText, CatchUpControls, CatchUpReply, CatchUpNext, BackgroundHold | 935 |
 | Settings → `:feature:settings` | SettingsSheet, AppearanceMode | 112 |
 | Push → `:core:push` | AppDelegate, PushRegistrar, NotificationSettingsSheet, Shared/PushKey, Shared/PushPayload, NotificationService | 661 |
-| lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
+| lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkAnswerCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
 | Built-in Tailscale → `:core:tailnet` | BuiltInTailscale, TailnetSettingsView (+ Go `tailnet/`) | 452 |
 | Widgets, app icon shortcuts → `:feature:widgets`, `:core:data` (`AgentWidgetStore`, `ProjectOpens`), `:core:model` (`AgentWidget`, `AgentWidgetAsk`), `:app` (`WidgetAnswerOpener`) | Widgets/AgentListWidget, Widgets/AgentListView, Widgets/AgentListLarge, Widgets/AgentWidgetAskCard, Shared/AgentWidgetStore, Shared/AgentWidgetAsk, Shared/AgentWidgetAnswer, Shared/AgentWidgetLock, Shared/WidgetAnswerIntent, AppModel+Widget, AppModel+WidgetAsk, AppDelegate+WidgetAnswer, AppShortcuts | 1,168 |
 | Send to lpm → `:feature:share`, `:core:data` (`share/`: directory, inbox, choices, delivery), `:core:model` (`Share.kt`) | ShareKit/ShareDirectory, ShareKit/PendingShare, ShareKit/ShareMacLink, ShareKit/ShareDelivery, ShareExtension/SharedItems, ShareExtension/ShareModel, ShareExtension/ShareView, ShareExtension/ShareViewController, AppModel+ShareInbox | 879 |
@@ -480,9 +480,11 @@ Needs an account:
   Then in `~/.gradle/gradle.properties`: `lpmUploadStoreFile`, `lpmUploadStorePassword`,
   `lpmUploadKeyAlias`, `lpmUploadKeyPassword` (CI: `ORG_GRADLE_PROJECT_lpmUpload…`).
 - **Watch app**: `./gradlew :wear:bundleRelease` → `wear/build/outputs/bundle/release/wear-release.aab`,
-  uploaded to the Wear OS track of the same Play listing. It shares the phone's package
-  and upload key; its `versionCode` is the phone's with `1_000_000` added, so the two
-  never collide. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
+  uploaded to the Wear OS track of the same Play listing (`wear:production`). It shares
+  the phone's package and upload key; its `versionCode` is the phone's with `1_000_000`
+  added, so the two never collide. `deploy.sh` sets both versions and ships both apps;
+  `APPS=wear VERSION_CODE=<phone's code>` sends the watch alone, and `TRACK=internal`
+  sends it to `wear:internal`. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
   adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
   `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.

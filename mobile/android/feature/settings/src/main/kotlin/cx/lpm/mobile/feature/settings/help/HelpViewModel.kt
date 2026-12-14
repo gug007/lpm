@@ -34,9 +34,6 @@ class HelpViewModel @Inject constructor(sessions: MacSessions, private val devic
     }.joinToString(" · ")
 
     /** What a report carries about where it came from, and nothing about who. */
-    fun footer(macVersion: String?, demo: Boolean, noun: String = "Mac"): String = "\n\n---\n${line(
-        macVersion,
-        demo,
-        noun
-    )} · ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+    fun meta(macVersion: String?, demo: Boolean, noun: String = "Mac"): String =
+        "${line(macVersion, demo, noun)} · ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
 }

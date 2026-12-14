@@ -537,7 +537,6 @@
     <string name="talk_prompt">Prompt</string>
     <string name="talk_edit">Edit</string>
     <string name="talk_done">Done</string>
-    <string name="talk_nothing_runs">Nothing runs until you approve</string>
     <string name="talk_approve">Approve</string>
     <string name="talk_schedule">Schedule</string>
     <string name="talk_when">When</string>
@@ -549,4 +548,32 @@
     <string name="talk_saves_automation_in">Saves an automation in %1$s</string>
     <string name="talk_waits_turn">Waits for the agent to finish its turn</string>
     <string name="talk_waits_send_later">Waits in Send later until then</string>
+    <plurals name="talk_parts_title">
+        <item quantity="one">Run this %1$d thing?</item>
+        <item quantity="other">Run these %1$d things?</item>
+    </plurals>
+    <string name="talk_change_title">What should change?</string>
+    <string name="talk_change_placeholder">Say what to change, like “use Codex” or “in a worktree”</string>
+    <string name="talk_change_plan">Change the plan</string>
+    <string name="talk_back_to_plan">Back to the plan</string>
+    <string name="talk_heard">“%1$s”</string>
+    <string name="talk_changed_line">Changed: “%1$s”</string>
+    <string name="talk_say_change">Say what to change</string>
+    <string name="talk_ask_again">Ask something else</string>
+    <string name="talk_close">Close</string>
+    <string name="talk_then_part">Then · %1$s</string>
+    <string name="talk_drop_part">Drop part %1$d</string>
+    <string name="talk_other">Other…</string>
+    <string name="talk_name">Name</string>
+    <string name="talk_name_placeholder">Empty uses the default name</string>
+    <string name="talk_default_model">Default model</string>
+    <string name="talk_default_effort">Default effort</string>
+    <string name="talk_services">Services</string>
+    <string name="talk_every_service">Every service</string>
+    <string name="talk_every_service_short">every service</string>
+    <string name="talk_move_up">Move up</string>
+    <string name="talk_move_down">Move down</string>
+    <string name="talk_step">Step</string>
+    <string name="talk_add_step">Add a step</string>
+    <string name="talk_answer_reader">Talk</string>
 </resources>

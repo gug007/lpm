@@ -1,7 +1,7 @@
 # Settings' Help: feedback to the lpm team, the video guides, what's new, a rating and
 # telling a friend.
-# Send Feedback reads the text's kind and its title, and opens a filled-in GitHub
-# issue or discussion (not tapped here).
+# Send Feedback is a chat: the message is sent first, then lpm says what it reads as
+# and shows the filled-in GitHub issue or discussion it opens (not tapped here).
 appId: cx.lpm.mobile
 name: 186-help-feedback
 tags: [demo, settings]
@@ -12,22 +12,38 @@ tags: [demo, settings]
 - scrollUntilVisible:
     element: "Send Feedback"
     direction: DOWN
-    timeout: 10000
+    timeout: 25000
 - scrollUntilVisible:
     element: "lpm Link .*Demo Mode"
     direction: DOWN
-    timeout: 10000
+    timeout: 25000
 - assertVisible: "Rate lpm Link"
 - assertVisible: "Tell a Friend"
 - takeScreenshot: 1-help
 - tapOn: "Send Feedback"
 - extendedWaitUntil:
-    visible: "What's on your mind\\?"
+    visible: "Hi! What's on your mind\\?.*"
     timeout: 5000
+- assertVisible: "Send feedback to the lpm team"
 - assertVisible: "Most bugs are fixed within a day"
 - inputText: "The terminal crashes when I rotate the phone. Steps below"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-feedback
+- tapOn: "Send"
 - extendedWaitUntil:
     visible: "Open GitHub Issue"
     timeout: 5000
-- assertVisible: "Title: The terminal crashes when I rotate the phone"
-- takeScreenshot: 2-feedback
+- assertVisible: "Sounds like a bug\\. Most bugs are fixed within a day\\..*"
+- assertVisible: "Opens as a GitHub issue"
+- assertVisible: "The terminal crashes when I rotate the phone"
+- takeScreenshot: 3-reply
+- tapOn: "Idea"
+- extendedWaitUntil:
+    visible: "Start GitHub Discussion"
+    timeout: 5000
+- assertVisible: "An idea, then\\..*"
+- tapOn: "Edit Message"
+- extendedWaitUntil:
+    visible: "Nothing is posted until you open it on GitHub"
+    timeout: 5000

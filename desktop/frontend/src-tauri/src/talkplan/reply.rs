@@ -1,17 +1,17 @@
-//! The AI CLI's answer read into a plan, and a plan a phone approved checked
-//! again before it runs. Both are pure, so they are tested without a CLI.
+//! The AI CLI's answer read into a plan, or into a question to answer. Pure,
+//! so it is tested without a CLI.
+use super::check::PARTS_MAX;
+use super::steps::steps_plan;
 use super::{
-    failed, TalkContext, TalkKind, TalkPlace, TalkPlan, TalkProject, TalkRepeat, TalkStep, TalkTab,
-    TalkVerb, TalkWhen,
+    failed, TalkAgent, TalkContext, TalkKind, TalkPlace, TalkPlan, TalkProject, TalkRepeat,
+    TalkTab, TalkWhen,
 };
 use chrono::{NaiveDateTime, TimeZone};
 use serde_json::{json, Value};
 
 const LABEL_MAX: usize = 40;
-/// A time just passed while the plan sat on screen still runs.
-const LATE_GRACE_MS: i64 = 60_000;
 
-fn text_of(v: &Value, key: &str) -> String {
+pub(super) fn text_of(v: &Value, key: &str) -> String {
     v.get(key)
         .and_then(Value::as_str)
         .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -26,7 +26,7 @@ fn prompt_of(v: &Value) -> &str {
         .unwrap_or_default()
 }
 
-fn match_project(said: &str, projects: &[TalkProject]) -> Option<String> {
+pub(super) fn match_project(said: &str, projects: &[TalkProject]) -> Option<String> {
     if said.is_empty() {
         return None;
     }
@@ -42,7 +42,7 @@ fn match_project(said: &str, projects: &[TalkProject]) -> Option<String> {
     exact.or_else(loose).map(|p| p.name.clone())
 }
 
-fn match_tab<'a>(said: &str, tabs: &'a [TalkTab]) -> Option<&'a TalkTab> {
+pub(super) fn match_tab<'a>(said: &str, tabs: &'a [TalkTab]) -> Option<&'a TalkTab> {
     if said.is_empty() {
         return None;
     }
@@ -103,6 +103,34 @@ pub(crate) fn place_of(word: &str) -> TalkPlace {
     }
 }
 
+/// The model and level a sentence named, among those `agent` offers; "" for
+/// either it didn't name or the agent doesn't have.
+fn model_of(v: &Value, agent: Option<&TalkAgent>) -> (String, String) {
+    let Some(agent) = agent else {
+        return (String::new(), String::new());
+    };
+    let said_model = text_of(v, "model").to_lowercase();
+    let said_effort = text_of(v, "effort").to_lowercase();
+    let same = |value: &str, label: &str, said: &str| {
+        !said.is_empty() && (value.to_lowercase() == said || label.to_lowercase() == said)
+    };
+    let model = agent
+        .models
+        .iter()
+        .find(|m| same(&m.value, &m.label, &said_model))
+        .or_else(|| agent.models.iter().find(|m| m.value.is_empty()));
+    let Some(model) = model else {
+        return (String::new(), String::new());
+    };
+    let effort = model
+        .efforts
+        .iter()
+        .find(|e| same(&e.value, &e.label, &said_effort))
+        .map(|e| e.value.clone())
+        .unwrap_or_default();
+    (model.value.clone(), effort)
+}
+
 fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), String> {
     let saved = ctx
         .todos
@@ -128,13 +156,19 @@ fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), S
     }
     let place = place_of(&text_of(v, "where"));
     let said_agent = text_of(v, "agent").to_lowercase();
-    let agent = ctx
+    let picked = ctx
         .agents
         .iter()
         .find(|a| a.id.to_lowercase() == said_agent)
-        .or(ctx.agents.first())
+        .or(ctx.agents.first());
+    let agent = picked
         .map(|a| a.id.clone())
         .unwrap_or_else(|| "claude".into());
+    let (model, effort) = if ctx.can.model {
+        model_of(v, picked)
+    } else {
+        (String::new(), String::new())
+    };
     let label = if place == TalkPlace::Here {
         String::new()
     } else {
@@ -153,6 +187,8 @@ fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), S
         prompt,
         label,
         todo,
+        model,
+        effort,
         ..TalkPlan::default()
     };
     Ok((plan, candidates))
@@ -160,7 +196,16 @@ fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), S
 
 const TITLE_MAX: usize = 80;
 
-fn todo_plan(v: &Value, ctx: &TalkContext) -> Result<TalkPlan, String> {
+/// The day a to-do should come up, when the sentence says a later one.
+fn day_of(v: &Value, now: NaiveDateTime) -> String {
+    chrono::NaiveDate::parse_from_str(&text_of(v, "day"), "%Y-%m-%d")
+        .ok()
+        .filter(|day| *day > now.date())
+        .map(|day| day.format("%Y-%m-%d").to_string())
+        .unwrap_or_default()
+}
+
+fn todo_plan(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<TalkPlan, String> {
     let title: String = text_of(v, "title")
         .chars()
         .take(TITLE_MAX)
@@ -177,11 +222,17 @@ fn todo_plan(v: &Value, ctx: &TalkContext) -> Result<TalkPlan, String> {
     } else {
         title
     };
+    let next_on = if ctx.can.day {
+        day_of(v, now)
+    } else {
+        String::new()
+    };
     Ok(TalkPlan {
         kind: TalkKind::Todo,
         project,
         label,
         prompt,
+        next_on,
         ..TalkPlan::default()
     })
 }
@@ -204,104 +255,72 @@ fn send_plan(v: &Value, ctx: &TalkContext) -> Result<TalkPlan, String> {
     })
 }
 
-fn match_name(said: &str, names: &[String]) -> Option<String> {
-    let lower = said.to_lowercase();
-    names.iter().find(|n| n.to_lowercase() == lower).cloned()
+const UPDATE_LINK: &str = "Update lpm Link to do that from your phone.";
+
+/// One plan of the answer, with the projects it could mean while it names
+/// none; Err is the failure to reply with.
+fn read_one(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkPlan, Vec<String>), Value> {
+    let kind = match text_of(v, "kind").as_str() {
+        "send" if ctx.can.send => TalkKind::Send,
+        "steps" if ctx.can.steps => TalkKind::Steps,
+        "todo" if ctx.can.todo => TalkKind::Todo,
+        "send" | "steps" | "todo" => return Err(failed(UPDATE_LINK, true)),
+        _ => TalkKind::Agent,
+    };
+    let made = match kind {
+        TalkKind::Send => send_plan(v, ctx).map(|p| (p, Vec::new())),
+        TalkKind::Steps => steps_plan(v, &ctx.projects).map(|p| (p, Vec::new())),
+        TalkKind::Todo => todo_plan(v, ctx, now).map(|p| (p, Vec::new())),
+        _ => agent_plan(v, ctx),
+    };
+    let (mut plan, candidates) = made.map_err(|error| failed(error, false))?;
+    if ctx.can.when && matches!(kind, TalkKind::Agent | TalkKind::Send) {
+        let (when, at, repeat) = timing(v, kind, now).map_err(|error| failed(error, false))?;
+        plan.when = when;
+        plan.at = at;
+        plan.repeat = repeat;
+    }
+    Ok((plan, candidates))
 }
 
-fn read_step(s: &Value, projects: &[TalkProject]) -> Result<TalkStep, String> {
-    let verb = match text_of(s, "do").as_str() {
-        "start" => TalkVerb::Start,
-        "stop" => TalkVerb::Stop,
-        "restart" => TalkVerb::Restart,
-        "action" | "run" => TalkVerb::Action,
-        _ => return Err("I didn't catch what to start, stop or run.".into()),
-    };
-    let said = text_of(s, "project");
-    let name = match_project(&said, projects)
-        .ok_or_else(|| format!("I couldn't tell which project “{said}” is."))?;
-    let project = projects
-        .iter()
-        .find(|p| p.name == name)
-        .expect("matched above");
-    let shown = if project.label.is_empty() {
-        crate::config::project_display_name(&project.name)
-    } else {
-        project.label.clone()
-    };
-    if verb == TalkVerb::Action {
-        let said = text_of(s, "action");
-        let lower = said.to_lowercase();
-        let action = project
-            .actions
-            .iter()
-            .find(|a| a.name.to_lowercase() == lower || a.label.to_lowercase() == lower)
-            .ok_or_else(|| format!("{shown} has no action called “{said}”."))?;
-        let label = if action.label.is_empty() {
-            action.name.clone()
-        } else {
-            action.label.clone()
-        };
-        return Ok(TalkStep {
-            verb,
-            project: name,
-            services: Vec::new(),
-            action: action.name.clone(),
-            label,
-        });
+/// Several plans from one sentence, each read as a plan of its own.
+fn read_parts(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkPlan, Vec<String>), Value> {
+    let said: Vec<&Value> = v["parts"].as_array().into_iter().flatten().collect();
+    if said.len() > PARTS_MAX {
+        return Err(failed(
+            format!("That's more than I can do at once. Say up to {PARTS_MAX} things."),
+            true,
+        ));
     }
-    let mut services = Vec::new();
-    for said in s["services"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-    {
-        let service = match_name(said, &project.services)
-            .ok_or_else(|| format!("{shown} has no service called “{said}”."))?;
-        if !services.contains(&service) {
-            services.push(service);
+    if said.iter().any(|p| matches!(text_of(p, "kind").as_str(), "parts" | "question")) {
+        return Err(failed("Ask that on its own.", true));
+    }
+    let mut parts = Vec::new();
+    for part in &said {
+        let (mut plan, candidates) = read_one(part, ctx, now)?;
+        plan.candidates = candidates;
+        parts.push(plan);
+    }
+    match parts.len() {
+        0 => Err(failed("I didn't catch what to do.", false)),
+        1 => {
+            let mut plan = parts.remove(0);
+            let candidates = std::mem::take(&mut plan.candidates);
+            Ok((plan, candidates))
         }
-    }
-    if project.services.is_empty() {
-        return Err(format!("{shown} has no services to {}.", verb_word(verb)));
-    }
-    Ok(TalkStep {
-        verb,
-        project: name,
-        services,
-        action: String::new(),
-        label: String::new(),
-    })
-}
-
-fn verb_word(verb: TalkVerb) -> &'static str {
-    match verb {
-        TalkVerb::Start => "start",
-        TalkVerb::Stop => "stop",
-        TalkVerb::Restart => "restart",
-        TalkVerb::Action => "run",
+        _ => Ok((
+            TalkPlan {
+                kind: TalkKind::Parts,
+                parts,
+                ..TalkPlan::default()
+            },
+            Vec::new(),
+        )),
     }
 }
 
-fn steps_plan(v: &Value, projects: &[TalkProject]) -> Result<TalkPlan, String> {
-    let steps = v["steps"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|s| read_step(s, projects))
-        .collect::<Result<Vec<_>, _>>()?;
-    if steps.is_empty() {
-        return Err("I didn't catch what to start, stop or run.".into());
-    }
-    Ok(TalkPlan {
-        kind: TalkKind::Steps,
-        steps,
-        ..TalkPlan::default()
-    })
-}
-
-/// The CLI's reply as a plan, or why there is none.
+/// The CLI's reply as a plan, a question to answer (`question`, which the
+/// planner answers from what's going on), or why there is neither.
 pub(crate) fn read_reply(raw: &str, ctx: &TalkContext, now: NaiveDateTime) -> Value {
     let answer =
         crate::aigen_split::json_object(raw).and_then(|s| serde_json::from_str::<Value>(s).ok());
@@ -312,129 +331,19 @@ pub(crate) fn read_reply(raw: &str, ctx: &TalkContext, now: NaiveDateTime) -> Va
     if !unsupported.is_empty() {
         return failed(unsupported, true);
     }
-    let kind = match text_of(&v, "kind").as_str() {
-        "send" if ctx.can.send => TalkKind::Send,
-        "steps" if ctx.can.steps => TalkKind::Steps,
-        "todo" if ctx.can.todo => TalkKind::Todo,
-        "send" | "steps" | "todo" => {
-            return failed("Update lpm Link to do that from your phone.", true)
-        }
-        _ => TalkKind::Agent,
+    let read = match text_of(&v, "kind").as_str() {
+        "question" if ctx.can.answer => return super::answer::question(&v, ctx),
+        "parts" if ctx.can.parts => read_parts(&v, ctx, now),
+        "question" | "parts" => return failed(UPDATE_LINK, true),
+        _ => read_one(&v, ctx, now),
     };
-    let made = match kind {
-        TalkKind::Agent => agent_plan(&v, ctx),
-        TalkKind::Send => send_plan(&v, ctx).map(|p| (p, Vec::new())),
-        TalkKind::Steps => steps_plan(&v, &ctx.projects).map(|p| (p, Vec::new())),
-        TalkKind::Todo => todo_plan(&v, ctx).map(|p| (p, Vec::new())),
+    let (plan, candidates) = match read {
+        Ok(read) => read,
+        Err(failure) => return failure,
     };
-    let (mut plan, candidates) = match made {
-        Ok(made) => made,
-        Err(error) => return failed(error, false),
-    };
-    if ctx.can.when && matches!(kind, TalkKind::Agent | TalkKind::Send) {
-        match timing(&v, kind, now) {
-            Ok((when, at, repeat)) => {
-                plan.when = when;
-                plan.at = at;
-                plan.repeat = repeat;
-            }
-            Err(error) => return failed(error, false),
-        }
-    }
     let mut reply = json!({ "ok": true, "plan": plan, "candidates": candidates });
     if ctx.can.send {
         reply["tabs"] = json!(ctx.tabs);
     }
     reply
-}
-
-fn check_when(plan: &TalkPlan, now_ms: i64) -> Result<(), String> {
-    match plan.when {
-        TalkWhen::Done if plan.kind != TalkKind::Send => {
-            Err("Only a message to an open agent waits for its turn.".into())
-        }
-        TalkWhen::At if plan.kind == TalkKind::Todo => {
-            Err("A to-do waits until you run it.".into())
-        }
-        TalkWhen::At if plan.at <= 0 => Err("Pick a time for the plan first.".into()),
-        TalkWhen::At if plan.repeat == TalkRepeat::Once && plan.at < now_ms - LATE_GRACE_MS => {
-            Err("That time has already passed. Pick another.".into())
-        }
-        _ if plan.repeat != TalkRepeat::Once
-            && (plan.kind != TalkKind::Agent || plan.when != TalkWhen::At) =>
-        {
-            Err("Only a new agent's task repeats.".into())
-        }
-        _ => Ok(()),
-    }
-}
-
-fn check_step(step: &TalkStep, projects: &[TalkProject]) -> Result<(), String> {
-    let project = projects
-        .iter()
-        .find(|p| p.name == step.project)
-        .ok_or_else(|| "A step names a project that isn't listed.".to_string())?;
-    if step.verb == TalkVerb::Action {
-        return match project.actions.iter().any(|a| a.name == step.action) {
-            true => Ok(()),
-            false => Err(format!(
-                "{} has no action called “{}”.",
-                step.project, step.action
-            )),
-        };
-    }
-    match step.services.iter().find(|s| !project.services.contains(s)) {
-        Some(missing) => Err(format!(
-            "{} has no service called “{missing}”.",
-            step.project
-        )),
-        None => Ok(()),
-    }
-}
-
-/// A plan a phone approved, checked again before the window runs it.
-pub(crate) fn checked(v: &Value, ctx: &TalkContext, now_ms: i64) -> Result<TalkPlan, String> {
-    let plan: TalkPlan =
-        serde_json::from_value(v.clone()).map_err(|_| "That plan can't be read.".to_string())?;
-    check_when(&plan, now_ms)?;
-    match plan.kind {
-        TalkKind::Agent => {
-            if !ctx.projects.iter().any(|p| p.name == plan.project) {
-                return Err("Pick a project for the plan first.".into());
-            }
-            if !ctx.agents.is_empty() && !ctx.agents.iter().any(|a| a.id == plan.agent) {
-                return Err(format!(
-                    "This {} doesn't offer that agent.",
-                    crate::sys::MACHINE
-                ));
-            }
-        }
-        TalkKind::Send => {
-            if !ctx.tabs.iter().any(|t| t.key == plan.tab) {
-                return Err("That agent's tab isn't open anymore.".into());
-            }
-        }
-        TalkKind::Steps => {
-            if plan.steps.is_empty() {
-                return Err("The plan has no steps to run.".into());
-            }
-            for step in &plan.steps {
-                check_step(step, &ctx.projects)?;
-            }
-            return Ok(plan);
-        }
-        TalkKind::Todo => {
-            if !plan.project.is_empty() && !ctx.projects.iter().any(|p| p.name == plan.project) {
-                return Err("That to-do names a project that isn't listed.".into());
-            }
-            if plan.label.trim().is_empty() && plan.prompt.trim().is_empty() {
-                return Err("The to-do has nothing in it.".into());
-            }
-            return Ok(plan);
-        }
-    }
-    if plan.prompt.trim().is_empty() {
-        return Err("The plan has no prompt to send.".into());
-    }
-    Ok(plan)
 }

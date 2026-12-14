@@ -48,4 +48,15 @@ enum MarkdownCodeInfo {
         let line = Int(match.line ?? match.anchor ?? "") ?? 0
         return CodeFile(raw: raw, line: line, col: Int(match.col ?? "") ?? 0)
     }
+
+    /// A file in a folder by the terminal's rules (pathtap.js): `/abs/a.ts`, `~/a.md`,
+    /// `./a.ts` or `src/a.ts`, ending in an extension.
+    static let pathShape = #/(~\/|\.{1,2}\/|\/|[\w.\-][\w.@+\-]*\/)[\w.@+\-\/]*\.[A-Za-z]\w{0,9}/#
+    private static let address = #/https?:\/\/\S+/#
+
+    /// Where a block's code writes paths, outside its web addresses.
+    static func paths(in code: Substring) -> [Range<Substring.Index>] {
+        let addresses = code.matches(of: address).map(\.range)
+        return code.matches(of: pathShape).map(\.range).filter { path in !addresses.contains { $0.overlaps(path) } }
+    }
 }

@@ -44,7 +44,11 @@ afterEach(() => {
   useAppStore.setState({ feedbackOpen: false });
 });
 
-const box = () => document.querySelector<HTMLTextAreaElement>("#feedback-text")!;
+const box = () => document.querySelector<HTMLTextAreaElement>("#feedback-text");
+const button = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent === name || b.getAttribute("aria-label") === name,
+  );
 const chip = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find(
     (b) => b.textContent === name,
@@ -53,51 +57,61 @@ const pressed = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed='true']")].map(
     (b) => b.textContent,
   );
-const submit = () => document.querySelector<HTMLButtonElement>("button[type='submit']")!;
+const submit = () => document.querySelector<HTMLButtonElement>("button[type='submit']");
+const page = () => document.body.textContent ?? "";
 
 function type(value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   act(() => {
-    setter.call(box(), value);
-    box().dispatchEvent(new Event("input", { bubbles: true }));
+    setter.call(box()!, value);
+    box()!.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
-describe("FeedbackModal", () => {
-  it("opens on one empty box with nothing guessed", () => {
-    expect(box()).not.toBeNull();
-    expect(pressed()).toEqual([]);
-    expect(submit().disabled).toBe(true);
+function send(value: string) {
+  type(value);
+  act(() => button("Send")!.click());
+}
+
+const commandEnter = (target: Element) =>
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
   });
 
-  it("says most bugs are fixed within a day beside the title", () => {
+describe("FeedbackModal", () => {
+  it("opens on the greeting and an empty message box, with nothing to post yet", () => {
+    expect(page()).toContain("Hi! What's on your mind?");
+    expect(box()!.value).toBe("");
+    expect(button("Send")!.disabled).toBe(true);
+    expect(submit()).toBeNull();
+    expect(button("Start over")).toBeUndefined();
+  });
+
+  it("says most bugs are fixed within a day in the header", () => {
     expect(document.querySelector("header")?.textContent).toContain(
       "Most bugs are fixed within a day",
     );
   });
 
-  it("guesses the type from the text and shows the title", () => {
-    type("The terminal crashes when I paste a long line. It happens every time.");
+  it("answers a sent message with what it reads as and the post it opens", () => {
+    send("The terminal crashes when I paste a long line. It happens every time.");
+    expect(box()).toBeNull();
+    expect(page()).toContain("The terminal crashes when I paste a long line. It happens every time.");
+    expect(page()).toContain("Sounds like a bug. Most bugs are fixed within a day.");
+    expect(page()).toContain("Opens as a GitHub issue");
+    expect(page()).toContain("Your whole message, plus lpm 0.7.32 · darwin/arm64");
     expect(pressed()).toEqual(["Bug"]);
-    expect(document.body.textContent).toContain("Title: The terminal crashes when I paste a long line");
-    expect(submit().disabled).toBe(false);
-
-    type("How do I run two agents on one project?");
-    expect(pressed()).toEqual(["Question"]);
+    expect(submit()!.textContent).toBe("Open GitHub issue");
+    expect(bridge.open).not.toHaveBeenCalled();
   });
 
-  it("keeps the type the user picked as the text changes", () => {
-    type("The terminal crashes when I paste a long line");
-    act(() => chip("Idea").click());
-    type("The terminal crashes when I paste a long line. Could it warn first?");
-    expect(pressed()).toEqual(["Idea"]);
-  });
-
-  it("starts an idea discussion with the title and full text on ⌘Enter", () => {
+  it("sends the message on ⌘Enter, then opens it on GitHub on the next", () => {
     type("Pin a project to the top. I switch between twelve projects.");
-    act(() => {
-      box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-    });
+    commandEnter(box()!);
+    expect(bridge.open).not.toHaveBeenCalled();
+    expect(page()).toContain("Sounds like an idea.");
+
+    commandEnter(submit()!);
     expect(bridge.open).toHaveBeenCalledTimes(1);
     const url = new URL(bridge.open.mock.calls[0][0] as string);
     expect(url.pathname).toBe("/gug007/lpm/discussions/new");
@@ -106,67 +120,84 @@ describe("FeedbackModal", () => {
     expect(url.searchParams.get("body")).toBe(
       "Pin a project to the top. I switch between twelve projects.\n\n---\nlpm 0.7.32 · darwin/arm64",
     );
-    expect(useAppStore.getState().feedbackOpen).toBe(false);
+    expect(page()).toContain("It's open on GitHub in your browser. Thank you!");
+    expect(useAppStore.getState().feedbackOpen).toBe(true);
   });
 
-  it("says where each type goes before it is sent", () => {
-    const footer = () => submit().parentElement!.textContent;
-    expect(footer()).toContain("Write what's on your mind to continue.");
-    expect(submit().textContent).toBe("Open on GitHub");
-
-    type("The terminal crashes when I paste a long line");
-    expect(footer()).toContain("Bugs open a GitHub issue");
-    expect(submit().textContent).toBe("Open GitHub issue");
+  it("says where each type goes, and keeps the one picked", () => {
+    send("The terminal crashes when I paste a long line");
+    const hint = () => button("Edit message")!.parentElement!.textContent;
+    expect(hint()).toContain("Bugs open a GitHub issue");
 
     act(() => chip("Idea").click());
-    expect(footer()).toContain("Ideas start a GitHub discussion");
-    expect(submit().textContent).toBe("Start GitHub discussion");
+    expect(page()).toContain("An idea, then.");
+    expect(page()).toContain("Opens as a GitHub discussion in Ideas");
+    expect(hint()).toContain("Ideas start a GitHub discussion");
+    expect(submit()!.textContent).toBe("Start GitHub discussion");
 
     act(() => chip("Question").click());
-    expect(footer()).toContain("Questions start a Q&A discussion");
-    expect(submit().textContent).toBe("Start GitHub discussion");
+    expect(page()).toContain("A question, then.");
+    expect(hint()).toContain("Questions start a Q&A discussion");
+
+    act(() => button("Edit message")!.click());
+    type("The terminal crashes when I paste a long line. Could it warn first?");
+    act(() => button("Send")!.click());
+    expect(pressed()).toEqual(["Question"]);
   });
 
   it("files a bug as a labelled issue and a question in Q&A", () => {
-    type("The terminal crashes when I paste a long line");
-    act(() => submit().click());
+    send("The terminal crashes when I paste a long line");
+    act(() => submit()!.click());
     const issue = new URL(bridge.open.mock.calls[0][0] as string);
     expect(issue.pathname).toBe("/gug007/lpm/issues/new");
     expect(issue.searchParams.get("labels")).toBe("bug");
 
-    act(() => useAppStore.setState({ feedbackOpen: true }));
-    type("How do I run two agents on one project?");
-    act(() => submit().click());
+    act(() => button("Start over")!.click());
+    send("How do I run two agents on one project?");
+    act(() => submit()!.click());
     const question = new URL(bridge.open.mock.calls[1][0] as string);
     expect(question.pathname).toBe("/gug007/lpm/discussions/new");
     expect(question.searchParams.get("category")).toBe("q-a");
   });
 
-  it("lists the newest lessons and opens one on YouTube", () => {
-    const rail = document.querySelector("aside[aria-label='Lessons and news']")!;
-    const lessons = [...rail.querySelectorAll("li button")];
-    expect(lessons.map((b) => b.textContent)).toEqual(
-      LESSONS.slice(0, 3).map((l) => `${l.title}${lessonDate(l.published)}`),
-    );
+  it("goes back to the message with Edit message, and clears it all with Start over", () => {
+    send("The terminal crashes when I paste a long line");
+    act(() => button("Edit message")!.click());
+    expect(box()!.value).toBe("The terminal crashes when I paste a long line");
+    expect(page()).not.toContain("Sounds like a bug.");
 
-    act(() => (lessons[0] as HTMLButtonElement).click());
-    expect(bridge.open).toHaveBeenCalledWith(lessonUrl(LESSONS[0].id));
+    act(() => button("Start over")!.click());
+    expect(box()!.value).toBe("");
+    expect(button("Start over")).toBeUndefined();
+  });
+
+  it("starts fresh each time it opens", () => {
+    send("The terminal crashes when I paste a long line");
+    act(() => useAppStore.setState({ feedbackOpen: false }));
+    act(() => useAppStore.setState({ feedbackOpen: true }));
+    expect(box()!.value).toBe("");
+    expect(page()).not.toContain("Sounds like a bug.");
+  });
+
+  it("offers the newest lessons and opens one on YouTube", () => {
+    const lessons = [...document.querySelectorAll<HTMLButtonElement>("ul[aria-label='Lessons'] button")];
+    expect(lessons.map((b) => b.textContent)).toEqual(LESSONS.slice(0, 3).map((l) => l.title));
+    expect(lessons[0].title).toBe(`${LESSONS[0].title} · ${lessonDate(LESSONS[0].published)}`);
+
+    act(() => lessons[0].click());
+    act(() => button("All lessons on YouTube")!.click());
+    expect(bridge.open.mock.calls.map((call) => call[0])).toEqual([
+      lessonUrl(LESSONS[0].id),
+      TUTORIAL_PLAYLIST_URL,
+    ]);
     expect(useAppStore.getState().feedbackOpen).toBe(true);
   });
 
-  it("opens the playlist and the maker's X and LinkedIn", () => {
-    const button = (name: string) =>
-      [...document.querySelectorAll<HTMLButtonElement>("aside button")].find(
-        (b) => b.textContent === name || b.getAttribute("aria-label") === name,
-      )!;
-    act(() => button("All lessons on YouTube").click());
-    act(() => button("lpm's maker on X").click());
-    act(() => button("lpm's maker on LinkedIn").click());
-    expect(bridge.open.mock.calls.map((call) => call[0])).toEqual([
-      TUTORIAL_PLAYLIST_URL,
-      MAKER_X_URL,
-      MAKER_LINKEDIN_URL,
-    ]);
+  it("opens the maker's X and LinkedIn from the reply", () => {
+    send("The terminal crashes when I paste a long line");
+    act(() => button("lpm's maker on X")!.click());
+    act(() => button("lpm's maker on LinkedIn")!.click());
+    expect(bridge.open.mock.calls.map((call) => call[0])).toEqual([MAKER_X_URL, MAKER_LINKEDIN_URL]);
   });
 
   describe("Tell a friend", () => {
@@ -176,15 +207,16 @@ describe("FeedbackModal", () => {
       ),
     ];
 
-    it("copies the link, says so, and keeps what was typed", async () => {
-      type("The terminal crashes when I paste a long line");
+    beforeEach(() => send("The terminal crashes when I paste a long line"));
+
+    it("copies the link, says so, and keeps the message", async () => {
       const copy = buttons()[0];
       expect(copy.textContent).toBe("Copy link");
       await act(async () => copy.click());
       expect(bridge.copy).toHaveBeenCalledWith(TELL_FRIEND_URL);
       expect(copy.textContent).toBe("Copied");
       expect(bridge.open).not.toHaveBeenCalled();
-      expect(box().value).toBe("The terminal crashes when I paste a long line");
+      expect(page()).toContain("The terminal crashes when I paste a long line");
       expect(useAppStore.getState().feedbackOpen).toBe(true);
     });
 

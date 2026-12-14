@@ -28,7 +28,7 @@ import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { replayKeptTerminal } from "./terminal/keptReplay";
 import { handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
-import { terminalYieldsToApp } from "./terminal/terminalKeys";
+import { handleMacLineEdit, terminalYieldsToApp } from "./terminal/terminalKeys";
 import { readBackendImage, readPasteContent } from "./terminal/clipboardRead";
 import { isLinux, isMac, isWindows } from "../platform";
 import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
@@ -776,9 +776,8 @@ function createInteractiveSession(
       }
       return false;
     }
-    if (!isMac) return !terminalYieldsToApp(e);
-    if (!e.metaKey) return true;
-    return false;
+    if (handleMacLineEdit(e, term)) return false;
+    return !terminalYieldsToApp(e);
   });
 
   // The native Edit→Copy accelerator delivers ⌘C as a copy event on the

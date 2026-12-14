@@ -15,6 +15,7 @@ import { deliverInput, type DeliveryTarget } from "../terminal/deliverInput";
 import { bufferToPlainText } from "../terminal/consoleActions";
 import { screenDialog } from "../terminal/screenDialog";
 import { holdMouseModesWhileDragging } from "../terminal/holdMouseModesWhileDragging";
+import { handleMacLineEdit } from "../terminal/terminalKeys";
 
 export interface SharedTabTerminalHandle {
   // The composer's send: false when it can't be delivered (typing is off, the
@@ -141,6 +142,7 @@ export function SharedTabTerminal({
     };
     const onData = term.onData(input);
     const onBinary = term.onBinary(input);
+    term.attachCustomKeyEventHandler((e) => !handleMacLineEdit(e, term));
 
     const resize = new ResizeObserver(refit);
     resize.observe(outer);

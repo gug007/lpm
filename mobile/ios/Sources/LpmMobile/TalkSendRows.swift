@@ -5,6 +5,7 @@ import SwiftUI
 struct TalkSendRows: View {
     @Environment(AppModel.self) private var model
     let plan: TalkPlan
+    let part: Int?
 
     private var talk: TalkStore { model.talk }
 
@@ -15,7 +16,7 @@ struct TalkSendRows: View {
                     .foregroundStyle(plan.tab.isEmpty ? .orange : .primary)
             } change: {
                 Menu {
-                    Picker("Agent", selection: Binding(get: { plan.tab }, set: { talk.pickTab($0) })) {
+                    Picker("Agent", selection: Binding(get: { plan.tab }, set: { talk.pickTab($0, part: part) })) {
                         ForEach(talk.tabs) { Text(talk.tabTitle($0.key)).tag($0.key) }
                     }
                 } label: {
@@ -23,8 +24,8 @@ struct TalkSendRows: View {
                 }
                 .disabled(talk.tabs.isEmpty)
             }
-            TalkWhenRow(plan: plan)
-            TalkPromptRow(prompt: plan.prompt)
+            TalkWhenRow(plan: plan, part: part)
+            TalkPromptRow(prompt: plan.prompt, part: part)
         }
     }
 }

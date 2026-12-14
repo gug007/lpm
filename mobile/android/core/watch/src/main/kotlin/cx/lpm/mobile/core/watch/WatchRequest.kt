@@ -21,7 +21,7 @@ sealed interface WatchRequest {
     data class Answer(val item: String, val action: String, val text: String? = null) :
         WatchRequest
 
-    /** Talk: what the Mac would do for `text`. */
+    /** Talk: what the Mac would do for `text`, or its answer to it. */
     @Serializable
     @SerialName("talkPlan")
     data class TalkPlan(val text: String) : WatchRequest
@@ -41,6 +41,8 @@ sealed interface WatchRequest {
 data class WatchReply(
     val items: List<WatchItem>? = null,
     val plan: WatchPlan? = null,
+    /** Talk: what the Mac answered a question with. */
+    val answer: WatchAnswer? = null,
     /** What went wrong, in a sentence for the user; null when it went through. */
     val error: String? = null
 ) {
