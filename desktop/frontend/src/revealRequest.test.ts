@@ -9,8 +9,7 @@ vi.mock("./revealTerminal", () => ({
   }),
 }));
 
-import { useAppStore } from "./store/app";
-import { listTabNames } from "./tabClose/request";
+import { listTabNames } from "./tabNames";
 import { answerReveal, type RevealTabRequest } from "./revealRequest";
 
 const ask = (over: Partial<RevealTabRequest>): RevealTabRequest => ({
@@ -26,7 +25,6 @@ let stopListing: (() => void) | undefined;
 describe("lpm focus in the window", () => {
   beforeEach(() => {
     revealed.length = 0;
-    useAppStore.setState({ detached: new Set(["side"]) });
     stopListing?.();
     stopListing = listTabNames("lpm", async () => [
       { id: "t1", names: ["Docs", "Docs"] },
@@ -85,10 +83,17 @@ describe("lpm focus in the window", () => {
       ok: false,
       result: "notOpen",
     });
-    expect(await answerReveal(ask({ project: "side", tab: "Docs" }))).toEqual({
-      ok: false,
-      result: "ownWindow",
+  });
+
+  it("finds a tab by its name in a project open in its own window", async () => {
+    const stop = listTabNames("side", async () => [{ id: "s-1", names: ["Docs", "Docs"] }]);
+    expect(await answerReveal(ask({ project: "side", tab: "docs", raise: false }))).toMatchObject({
+      ok: true,
+      tab: "s-1",
+      window: "own",
     });
+    expect(revealed).toEqual([["side", "s-1", false]]);
+    stop();
   });
 
   it("shows a live tab its window doesn't list here by its id", async () => {

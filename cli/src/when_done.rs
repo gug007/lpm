@@ -6,9 +6,10 @@ use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_status_target, RunError};
 use crate::statussock::hex_encode;
+use crate::tabreply::{self, Tab};
 use crate::util::print_json;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
 pub struct Args<'a> {
     pub tab: &'a str,
@@ -26,13 +27,6 @@ struct Reply {
     project: String,
     error: String,
     tabs: Vec<Tab>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Tab {
-    tab: String,
-    name: String,
 }
 
 pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
@@ -73,19 +67,12 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
     }
     let error = refusal(&said, tab, &project);
     if args.json {
-        print_json(&with_error(reply, error.message()));
+        print_json(&tabreply::with_error(reply, error.message()));
     }
     Err(error)
 }
 
 const NOT_IN_TAB: &str = "`lpm when-done` queues the prompt for the tab it's run from, and this isn't an lpm tab";
-
-fn with_error(mut reply: Value, error: &str) -> Value {
-    if reply.is_object() {
-        reply["error"] = json!(error);
-    }
-    reply
-}
 
 fn done_text(said: &Reply) -> String {
     match said.result.as_str() {
@@ -120,30 +107,14 @@ fn refusal(said: &Reply, wanted: &str, project: &str) -> RunError {
         "notInTab" => RunError::NotFound(NOT_IN_TAB.into()),
         "empty" => RunError::NotFound("the prompt is empty".into()),
         "failed" => RunError::Internal(format!("not queued: {}", said.error)),
-        "ambiguous" => RunError::NotFound(format!(
-            "{wanted:?} is ambiguous — name one by its id:\n{}",
-            listed(&said.tabs)
-        )),
-        _ if said.tabs.is_empty() => RunError::NotFound(format!(
-            "no tab matches {wanted:?}: {place} has no open terminal tabs"
-        )),
-        _ => RunError::NotFound(format!(
-            "no tab matches {wanted:?}\nopen in {place}:\n{}",
-            listed(&said.tabs)
-        )),
+        result => tabreply::unknown_tab(result, wanted, place, &said.tabs, "name"),
     }
-}
-
-fn listed(tabs: &[Tab]) -> String {
-    tabs.iter()
-        .map(|t| format!("  {}  {}", t.tab, t.name))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn said(reply: Value) -> Reply {
         serde_json::from_value(reply).unwrap()

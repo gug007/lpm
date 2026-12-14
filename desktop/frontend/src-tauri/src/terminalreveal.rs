@@ -1,13 +1,14 @@
 //! `lpm focus`: puts one terminal tab on screen, as the phone's Show on
 //! <computer> does (remote/open_tab.rs). The window that owns the tabs finds it
 //! by id or by its name in the strip (revealRequest.ts) and says which window
-//! holds it; the main window comes forward after, unless asked not to.
+//! holds it; the main window comes forward after, unless asked not to. With no
+//! tab named, it is the agent that needs you most.
 //!
 //!   reveal_terminal --request-hex=JSON  → {ok, result, tab, name, window | tabs}
 //!
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
-use crate::status::StatusStore;
+use crate::status::{StatusEntry, StatusStore, STATUS_ERROR, STATUS_WAITING};
 use crate::sys::MACHINE;
 use serde::Deserialize;
 use serde_json::json;
@@ -31,17 +32,28 @@ pub fn cmd_reveal_terminal(args: &[String], store: &StatusStore, app: &AppHandle
     let Some(ask) = options
         .get("request")
         .and_then(|r| serde_json::from_str::<Ask>(r).ok())
-        .filter(|a| !a.tab.trim().is_empty())
     else {
         return "ERROR: usage: reveal_terminal --request-hex=<JSON>".into();
     };
     if crate::sys::headless() || app.get_webview_window("main").is_none() {
         return format!("ERROR: open the lpm app on your {MACHINE} to show a tab");
     }
+    let (wanted, project, named) = match ask.tab.trim() {
+        "" => match neediest(
+            store.agent_entries(),
+            ask.named.then_some(ask.project.as_str()),
+        ) {
+            Some((project, pane)) => (pane, project, false),
+            None => return json!({ "ok": false, "result": "noAgent" }).to_string(),
+        },
+        tab => (tab.to_string(), ask.project.clone(), ask.named),
+    };
     let ptys = app.state::<PtyState>();
-    let Some((project, tab, live)) = target(
-        &ask,
-        |id| store.current_pane(id),
+    let Some((project, tab, live)) = crate::tab_requests::tab_target(
+        &wanted,
+        store.current_pane(&wanted),
+        &project,
+        named,
         |id| crate::pty::project_of(&ptys, id),
     ) else {
         return json!({ "ok": false, "result": "noProject" }).to_string();
@@ -60,60 +72,62 @@ pub fn cmd_reveal_terminal(args: &[String], store: &StatusStore, app: &AppHandle
     }
 }
 
-/// The project to look in, the id or name to look for, and whether it is a
-/// live terminal's id. A live tab's id says where it is, so it needs no project
-/// unless one was asked for.
-fn target(
-    ask: &Ask,
-    current: impl Fn(&str) -> String,
-    home: impl Fn(&str) -> Option<String>,
-) -> Option<(String, String, bool)> {
-    let wanted = ask.tab.trim();
-    let id = current(wanted);
-    match home(&id) {
-        Some(project) if !ask.named || project == ask.project => Some((project, id, true)),
-        _ if ask.project.is_empty() => None,
-        _ => Some((ask.project.clone(), wanted.to_string(), false)),
-    }
+/// The agent that needs you most, in `within` or anywhere: the one waiting
+/// longest, then the one in error longest, then the latest to report.
+fn neediest(entries: Vec<(String, StatusEntry)>, within: Option<&str>) -> Option<(String, String)> {
+    entries
+        .into_iter()
+        .filter(|(project, _)| within.is_none_or(|p| p == project))
+        .min_by_key(|(_, e)| match e.value.as_str() {
+            STATUS_WAITING => (0, e.timestamp),
+            STATUS_ERROR => (1, e.timestamp),
+            _ => (2, -e.timestamp),
+        })
+        .map(|(project, e)| (project, e.pane_id))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{target, Ask};
+    use super::neediest;
+    use crate::status::StatusEntry;
 
-    fn ask(tab: &str, project: &str, named: bool) -> Ask {
-        Ask {
-            tab: tab.into(),
-            project: project.into(),
-            named,
-            no_raise: false,
-        }
+    fn at(project: &str, value: &str, pane: &str, timestamp: i64) -> (String, StatusEntry) {
+        let entry = StatusEntry {
+            value: value.into(),
+            pane_id: pane.into(),
+            timestamp,
+            ..Default::default()
+        };
+        (project.into(), entry)
     }
 
-    fn home(id: &str) -> Option<String> {
-        (id == "api-2").then(|| "api".to_string())
-    }
-
-    fn moved(id: &str) -> String {
-        if id == "api-1" { "api-2" } else { id }.to_string()
-    }
-
-    #[test]
-    fn a_live_id_is_found_wherever_it_is() {
-        let got = target(&ask("api-1", "web", false), moved, home);
-        assert_eq!(got, Some(("api".into(), "api-2".into(), true)));
+    fn picked(project: &str, pane: &str) -> Option<(String, String)> {
+        Some((project.into(), pane.into()))
     }
 
     #[test]
-    fn a_named_project_must_hold_the_id() {
-        let got = target(&ask("api-1", "web", true), moved, home);
-        assert_eq!(got, Some(("web".into(), "api-1".into(), false)));
+    fn the_agent_waiting_longest_comes_first() {
+        let entries = vec![
+            at("api", "Running", "a", 50),
+            at("api", "Waiting", "b", 30),
+            at("web", "Waiting", "c", 10),
+            at("web", "Error", "d", 1),
+        ];
+        assert_eq!(neediest(entries, None), picked("web", "c"));
     }
 
     #[test]
-    fn a_name_is_looked_for_in_the_project() {
-        let got = target(&ask("Docs", "web", false), moved, home);
-        assert_eq!(got, Some(("web".into(), "Docs".into(), false)));
-        assert_eq!(target(&ask("Docs", "", false), moved, home), None);
+    fn then_an_error_then_the_latest_report() {
+        let error = vec![at("api", "Running", "a", 50), at("api", "Error", "d", 1)];
+        assert_eq!(neediest(error, None), picked("api", "d"));
+        let latest = vec![at("api", "Running", "a", 50), at("api", "Done", "b", 70)];
+        assert_eq!(neediest(latest, None), picked("api", "b"));
+    }
+
+    #[test]
+    fn a_project_asked_for_is_the_only_one_searched() {
+        let entries = vec![at("api", "Running", "a", 5), at("web", "Waiting", "b", 9)];
+        assert_eq!(neediest(entries.clone(), Some("api")), picked("api", "a"));
+        assert_eq!(neediest(entries, Some("docs")), None);
     }
 }

@@ -4,9 +4,9 @@
 import { AnswerTabRequest } from "../bridge/commands";
 import { EventsOn } from "../bridge/runtime";
 import { revealTerminal } from "./revealTerminal";
-import { useAppStore } from "./store/app";
-import { matchingTabs } from "./tabClose/decide";
-import { tabNamesOf, type TabNames } from "./tabClose/request";
+import { matchingTabs, namedTab } from "./tabClose/decide";
+import type { NamedTab } from "./tabClose/request";
+import { tabNamesOf } from "./tabNames";
 
 export interface RevealTabRequest {
   project: string;
@@ -17,35 +17,26 @@ export interface RevealTabRequest {
   raise: boolean;
 }
 
-interface NamedTab {
-  tab: string;
-  name: string;
-}
-
 export type RevealTabAnswer =
   | ({ ok: true; result: "shown"; window: "main" | "own" } & NamedTab)
   | { ok: false; result: "notFound" | "ambiguous"; tabs: NamedTab[] }
-  | { ok: false; result: "notOpen" | "ownWindow" };
+  | { ok: false; result: "notOpen" };
 
 export async function answerReveal(request: RevealTabRequest): Promise<RevealTabAnswer> {
   const { project, tab, live, raise } = request;
   const tabs = await tabNamesOf(project);
   const found = tabs ? matchingTabs(tabs, tab) : [];
-  const named = (t: TabNames): NamedTab => ({ tab: t.id, name: t.names[0] });
-  const shown = async (id: string, name: string): Promise<RevealTabAnswer> => ({
+  const shown = async (named: NamedTab): Promise<RevealTabAnswer> => ({
     ok: true,
     result: "shown",
-    tab: id,
-    name,
-    window: await revealTerminal(project, id, raise),
+    ...named,
+    window: await revealTerminal(project, named.tab, raise),
   });
-  if (found.length === 1) return shown(found[0].id, found[0].names[0]);
-  if (found.length > 1) return { ok: false, result: "ambiguous", tabs: found.map(named) };
-  // A detached project's tabs are listed in its own window, not here.
-  if (live) return shown(tab, tab);
-  if (useAppStore.getState().detached.has(project)) return { ok: false, result: "ownWindow" };
+  if (found.length === 1) return shown(namedTab(found[0]));
+  if (found.length > 1) return { ok: false, result: "ambiguous", tabs: found.map(namedTab) };
+  if (live) return shown({ tab, name: tab });
   if (!tabs) return { ok: false, result: "notOpen" };
-  return { ok: false, result: "notFound", tabs: tabs.map(named) };
+  return { ok: false, result: "notFound", tabs: tabs.map(namedTab) };
 }
 
 export function startRevealRequests(): () => void {

@@ -59,6 +59,7 @@ mod status;
 mod statussock;
 mod stop;
 mod style;
+mod tabreply;
 mod terminals;
 mod todo;
 mod todo_args;

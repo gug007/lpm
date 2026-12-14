@@ -1,5 +1,6 @@
 import { detectAICLI } from "../slashCommands";
 import { commandName } from "../tabCommand";
+import type { TabNames } from "../tabNames";
 import type { CloseRefusal, CloseTabRequest, NamedTab, TabFacts } from "./request";
 
 /** A terminal tab a close may be asked of. */
@@ -21,11 +22,11 @@ export type CloseVerdict =
   | { do: "close" | "wait" | "waitForFirstTurn" }
   | { refuse: CloseRefusal; detail?: string };
 
-export const namedTab = (tab: ClosableTab): NamedTab => ({ tab: tab.id, name: tab.names[0] });
+export const namedTab = (tab: TabNames): NamedTab => ({ tab: tab.id, name: tab.names[0] });
 
 /** The tabs `wanted` stands for: the one with that id, else those with that
  *  name, exactly before ignoring case. */
-export function matchingTabs<T extends { id: string; names: string[] }>(tabs: T[], wanted: string): T[] {
+export function matchingTabs<T extends TabNames>(tabs: T[], wanted: string): T[] {
   const byId = tabs.filter((t) => t.id === wanted);
   if (byId.length > 0) return byId;
   const exact = tabs.filter((t) => t.names.includes(wanted));
