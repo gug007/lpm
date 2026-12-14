@@ -31,8 +31,8 @@ android {
         applicationId = "cx.lpm.mobile"
         minSdk = 30
         // Its own Play track: a watch build's code is the phone's with 1 in front.
-        versionCode = 1_000_010
-        versionName = "1.98"
+        versionCode = 1_000_012
+        versionName = "1.101"
     }
 
     buildTypes {
@@ -42,6 +42,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+    }
+}
+
+val hasUploadKey = uploadKey != null
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    val signed = hasUploadKey
+    doFirst {
+        check(signed) { "The Play upload key isn't set: see app/build.gradle.kts" }
     }
 }
 

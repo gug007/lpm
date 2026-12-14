@@ -26,8 +26,10 @@ import cx.lpm.mobile.wear.MainActivity
 import cx.lpm.mobile.wear.R
 import cx.lpm.mobile.wear.data.GlanceStore
 import cx.lpm.mobile.wear.ui.GlanceWords
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -35,10 +37,14 @@ import kotlin.time.Duration.Companion.milliseconds
  * from the last list the watch saved; a tap opens the list. Once the list is 15 minutes
  * old it dims and says when it came, until the phone sends a newer one.
  */
-@AndroidEntryPoint
 class NeedsYouTileService : Material3TileService() {
-    @Inject
-    lateinit var store: GlanceStore
+    // Not @AndroidEntryPoint: Kotlin calls Material3TileService's default-argument
+    // constructor, which Hilt's generated superclass lacks, so its fields stay unset
+    // and the service crashes on create.
+    private val store by lazy {
+        EntryPointAccessors.fromApplication<NeedsYouTileEntryPoint>(applicationContext)
+            .glanceStore()
+    }
 
     override suspend fun MaterialScope.tileResponse(requestParams: TileRequest): Tile {
         val glance = store.glance.value
@@ -105,4 +111,10 @@ class NeedsYouTileService : Material3TileService() {
         /** An old list's tint at 45 percent, as the iOS widget dims it. */
         const val DIM = 0x73000000
     }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NeedsYouTileEntryPoint {
+    fun glanceStore(): GlanceStore
 }

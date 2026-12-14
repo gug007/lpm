@@ -478,9 +478,11 @@ Needs an account:
   Then in `~/.gradle/gradle.properties`: `lpmUploadStoreFile`, `lpmUploadStorePassword`,
   `lpmUploadKeyAlias`, `lpmUploadKeyPassword` (CI: `ORG_GRADLE_PROJECT_lpmUpload…`).
 - **Watch app**: `./gradlew :wear:bundleRelease` → `wear/build/outputs/bundle/release/wear-release.aab`,
-  uploaded to the Wear OS track of the same Play listing. It shares the phone's package
-  and upload key; its `versionCode` is the phone's with `1_000_000` added, so the two
-  never collide. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
+  uploaded to the Wear OS track of the same Play listing (`wear:production`). It shares
+  the phone's package and upload key; its `versionCode` is the phone's with `1_000_000`
+  added, so the two never collide. `deploy.sh` sets both versions and ships both apps;
+  `APPS=wear VERSION_CODE=<phone's code>` sends the watch alone, and `TRACK=internal`
+  sends it to `wear:internal`. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
   adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
   `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.

@@ -3,8 +3,11 @@ package cx.lpm.mobile.wear.answer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -36,9 +39,22 @@ fun AnswerScreen(
     ScreenScaffold(scrollState = list, modifier = modifier) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding) {
             item {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ItemLabel(item)
-                    Text(item.headline, style = MaterialTheme.typography.titleSmall)
+                // Centered: the top of a round screen is too narrow for text from the left edge.
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ItemLabel(
+                        item,
+                        Modifier.padding(horizontal = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        item.headline,
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center
+                    )
                     if (item.details.isNotEmpty()) ItemDetails(item)
                 }
             }
