@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.feature.terminal.R
@@ -76,23 +77,27 @@ internal fun ConversationMark(tone: MarkTone) {
     }
 }
 
-/** The desktop's turning arc; it holds still when animations are off. */
+/** The desktop's turning arc; it holds still when animations are off or in Battery Saver. */
 @Composable
 private fun ConversationSpinner(color: Color) {
-    val turn = rememberInfiniteTransition(label = "spinner").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            tween(SPIN_MS, easing = LinearEasing),
-            RepeatMode.Restart
-        ),
-        label = "turn"
-    )
+    val turn = if (LocalStillMotion.current) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "spinner").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                tween(SPIN_MS, easing = LinearEasing),
+                RepeatMode.Restart
+            ),
+            label = "turn"
+        )
+    }
     Canvas(
         Modifier
             .size(12.dp)
             .padding(1.dp)
-            .graphicsLayer { rotationZ = turn.value }
+            .graphicsLayer { rotationZ = turn?.value ?: 0f }
     ) {
         drawArc(
             color = color,

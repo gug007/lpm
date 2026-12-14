@@ -5,7 +5,7 @@
 // DEFERRED with remote-SSH (the Ports popover is gated on project.isRemote, so
 // none of that renders for local projects yet).
 use crate::config;
-use crate::portsprobe::{listening_ports, lookup_holders, Holder};
+use crate::portsprobe::{lookup_holders, Holder};
 use crate::services::ServiceState;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -61,7 +61,7 @@ pub(crate) fn can_bind(port: i64) -> bool {
     // Windows grants a 127.0.0.1 bind while another process holds 0.0.0.0:port,
     // so the listener table has the final say there.
     #[cfg(windows)]
-    if listening_ports().iter().any(|&(_, p)| p == port) {
+    if crate::portsprobe::listening_ports().iter().any(|&(_, p)| p == port) {
         return false;
     }
     TcpListener::bind(("127.0.0.1", port as u16)).is_ok()
@@ -391,11 +391,8 @@ pub fn detect_service_ports(
             .filter(|pane| !pane.service.is_empty())
             .map(|pane| (pane.pid, pane.service))
             .collect();
-        let parents = process_parents();
-        for (pid, port) in listening_ports() {
-            if let Some(svc) = walk_to_owner(pid, &pane_map, &parents) {
-                by_service.entry(svc).or_default().push(port);
-            }
+        for (svc, port) in crate::portowners::owned_listeners(&pane_map) {
+            by_service.entry(svc).or_default().push(port);
         }
     }
 

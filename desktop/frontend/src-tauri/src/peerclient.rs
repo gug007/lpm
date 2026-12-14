@@ -11,6 +11,7 @@
 //
 // Style matches the rest of the codebase: std::thread + blocking tungstenite, one
 // thread per connection, no tokio in the connection path.
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::peer::{self, PeerEntry, SharedConfig};
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -18,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{self, SyncSender, TryRecvError};
+use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -42,6 +43,9 @@ pub(crate) use share::{
 pub(crate) use wake::peer_wake;
 
 const POLL: Duration = Duration::from_millis(25);
+/// How long the host stays quiet before the loop stops reading the socket
+/// itself (see `connect_session`): longer than the gaps in a stream.
+const LINGER: Duration = Duration::from_millis(250);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3); // per-candidate dial cap when pairing
 const FORGET_GRACE: Duration = Duration::from_millis(300); // for a last frame to leave before disconnecting
@@ -272,6 +276,14 @@ impl PeerConn {
                 .map_err(|_| "peer send queue full".to_string()),
             None => Err(PEER_NOT_CONNECTED.to_string()),
         }
+    }
+
+    /// Wake the connection's loop. False once it has no queue: the link
+    /// dropped or was retired.
+    fn wake(&self) -> bool {
+        self.out.lock().unwrap().as_ref().is_some_and(|tx| {
+            !matches!(tx.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+        })
     }
 
     /// Queue a frame, waiting for room rather than dropping it: a tunnelled byte
@@ -608,6 +620,9 @@ impl PeerClientHub {
             .clone();
         conn.enabled.store(true, Ordering::SeqCst);
         let generation = conn.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        // A retired loop asleep on an idle link has to leave before the new
+        // session takes `out`, or its cleanup would drop that session too.
+        conn.wake();
         drop(conns);
         let hub = self.clone();
         let conn2 = conn.clone();
@@ -2539,7 +2554,9 @@ fn connect_session(
     conn.connected.store(true, Ordering::Relaxed);
     hub.wake_over(&conn.slug);
     conn.last_error.lock().unwrap().clear();
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
+    let woken = conn.clone();
+    let watch =
+        InboundWatch::start(ws.get_ref().tcp(), move || woken.wake()).map_err(|e| e.to_string())?;
     // Re-subscribe every terminal the frontend currently has open, so a reconnect
     // transparently resumes them: each `sub` carries the offset already applied,
     // so a pane whose screen survived the drop gets only the bytes it missed.
@@ -2596,8 +2613,18 @@ fn connect_session(
     conn.health.reset();
     let mut last_ping = Instant::now();
     let mut last_heard = Instant::now();
-    let mut quick_until: Option<Instant> = None;
-    let mut quick = false;
+    // While the host sends something here (a terminal's output, a file's
+    // blocks), the loop reads the socket itself, waiting up to POLL for the
+    // next burst and sending what was queued in between, as it always did.
+    // Once the host is quiet for LINGER it hands the socket to `watch` and
+    // sleeps until a frame is queued for the host, the host sends again, or a
+    // second passes: an idle link wakes about once a second, and a busy one
+    // once per burst. A request of a run goes out at once (`write_out`), so the
+    // next one doesn't wait out POLL behind the ones before.
+    let mut pace = Pace::new(POLL);
+    let mut reading = true;
+    let mut woke = false;
+    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
     'main: loop {
         if !conn.enabled.load(Ordering::SeqCst)
             || conn.generation.load(Ordering::SeqCst) != generation
@@ -2606,13 +2633,15 @@ fn connect_session(
             let _ = ws.flush();
             return Ok(());
         }
+        if !reading && watch.arrived() {
+            reading = true;
+            let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
+        }
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
-                    if conn.in_run.swap(false, Ordering::Relaxed) {
-                        quick_until = Some(Instant::now() + crate::peer::QUICK_FOR);
-                    }
-                    if ws.write(Message::text(s)).is_err() {
+                    if write_out(&mut ws, conn, &mut pace, s).is_err() {
                         break 'main;
                     }
                 }
@@ -2624,10 +2653,7 @@ fn connect_session(
             break;
         }
         if last_ping.elapsed() >= PING_INTERVAL {
-            if ws
-                .write(Message::text(json!({ "t": "ping" }).to_string()))
-                .is_err()
-            {
+            if write_out(&mut ws, conn, &mut pace, json!({ "t": "ping" }).to_string()).is_err() {
                 break;
             }
             conn.health.pinged();
@@ -2636,37 +2662,101 @@ fn connect_session(
         if conn.health.changed() {
             emit_state_changed(hub);
         }
-        let _ = ws.flush();
-        // Quick for a moment after a request of a run goes out, so the next one
-        // goes out without waiting on POLL; a reply wakes the read by itself.
-        let want_quick = quick_until.is_some_and(|t| Instant::now() < t);
-        if want_quick != quick {
-            quick = want_quick;
-            let poll = if quick { crate::peer::QUICK_POLL } else { POLL };
-            let _ = ws.get_ref().tcp().set_read_timeout(Some(poll));
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
         }
-        match ws.read() {
-            Ok(msg) => {
-                last_heard = Instant::now();
-                if msg.is_close() {
-                    break;
-                }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        if is_revoked(txt) {
-                            return Err(peer::REVOKED.to_string());
-                        }
-                        handle_frame(conn, app.as_ref(), txt);
+        if reading && !pace.hurrying(Instant::now()) {
+            match ws.read() {
+                Ok(msg) => {
+                    last_heard = Instant::now();
+                    if !heard(conn, app.as_ref(), msg)? {
+                        break;
                     }
                 }
+                Err(WsError::Io(ref e))
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    if last_heard.elapsed() >= LINGER {
+                        reading = false;
+                        let _ = ws.flush();
+                        watch.resume();
+                    }
+                }
+                Err(_) => break,
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut => {}
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            continue;
+        }
+        if reading {
+            // In a hurry: only what is here already, so the queue isn't kept
+            // waiting on the next burst.
+            let _ = ws.get_ref().tcp().set_nonblocking(true);
+            let open = loop {
+                match ws.read() {
+                    Ok(msg) => {
+                        last_heard = Instant::now();
+                        match heard(conn, app.as_ref(), msg) {
+                            Ok(true) => {}
+                            other => break other,
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break Ok(true)
+                    }
+                    Err(_) => break Ok(false),
+                }
+            };
+            let _ = ws.get_ref().tcp().set_nonblocking(false);
+            if !open? {
+                break;
+            }
+            reading = false;
+            let _ = ws.flush();
+            watch.resume();
+        }
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if write_out(&mut ws, conn, &mut pace, s).is_err() {
+                    break;
+                }
+            }
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
+    Ok(())
+}
+
+/// Handle one message from the host: false once it closed the link, an error
+/// when it removed this machine.
+fn heard(conn: &Arc<PeerConn>, app: Option<&AppHandle>, msg: Message) -> Result<bool, String> {
+    if msg.is_close() {
+        return Ok(false);
+    }
+    if msg.is_text() {
+        if let Ok(txt) = msg.to_text() {
+            if is_revoked(txt) {
+                return Err(peer::REVOKED.to_string());
+            }
+            handle_frame(conn, app, txt);
+        }
+    }
+    Ok(true)
+}
+
+fn write_out(ws: &mut ClientWs, conn: &PeerConn, pace: &mut Pace, frame: String) -> Result<(), ()> {
+    if conn.in_run.swap(false, Ordering::Relaxed) {
+        pace.hurry(Instant::now(), crate::peer::QUICK_FOR);
+    }
+    ws.write(Message::text(frame)).map_err(|_| ())?;
+    pace.wrote();
     Ok(())
 }
 

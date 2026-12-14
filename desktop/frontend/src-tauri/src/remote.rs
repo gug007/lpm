@@ -31,6 +31,7 @@
 // sniffing the first byte; that branch can be dropped once the pinned app ships.
 // When enabled the server binds every interface (0.0.0.0) so a paired phone can
 // reach it over the LAN or tailnet.
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::remotepresence::Route;
 use crate::remotestore::{
     config_status, is_dev_instance, load_config, refresh_devices, try_refresh_devices, update,
@@ -48,7 +49,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{self, SyncSender, TryRecvError};
+use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
@@ -1118,6 +1119,7 @@ fn apply(hub: &RemoteHub, app: &AppHandle) {
         farewell(hub, "off");
     }
     let generation = hub.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    wake_clients(hub, None);
     hub.inner.enabled.store(cfg.enabled, Ordering::Relaxed);
     sync_keep_awake(hub);
     crate::tailnet::set_forward(crate::tailnet::Service::Phone, None);
@@ -1216,8 +1218,20 @@ pub fn stop(hub: &RemoteHub) {
     hub.inner.generation.fetch_add(1, Ordering::SeqCst);
     hub.inner.enabled.store(false, Ordering::Relaxed);
     hub.inner.running.store(false, Ordering::Relaxed);
+    wake_clients(hub, None);
     hub.inner.clients.lock().unwrap().clear();
     crate::mdns::withdraw();
+}
+
+/// Wake the connection loops of `device`, or of every phone, so a retirement
+/// or a revocation reaches them now rather than on their next idle tick.
+/// Relayed phones are skipped: their queue goes to a peer link, not a loop.
+fn wake_clients(hub: &RemoteHub, device: Option<&str>) {
+    for c in hub.inner.clients.lock().unwrap().values() {
+        if !c.relayed && device.is_none_or(|d| c.device_id == d) {
+            let _ = c.tx.try_send(WAKE);
+        }
+    }
 }
 
 /// `through_tailnet` marks the listener the built-in Tailscale node hands its
@@ -1366,6 +1380,14 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     // A clone of this client's outbound queue for slow handlers (network/AI git
     // ops) to reply through from a worker thread, so they never block this loop.
     let out = tx.clone();
+    let waker = tx.clone();
+    let Ok(watch) = InboundWatch::start(ws.get_ref().tcp(), move || {
+        !matches!(waker.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+    }) else {
+        let _ = ws.close(None);
+        let _ = ws.flush();
+        return;
+    };
     let subs = Arc::new(Mutex::new(HashSet::new()));
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
     hub.inner.clients.lock().unwrap().insert(
@@ -1381,7 +1403,6 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     // A fresh connection counts as on screen until the app says otherwise.
     hub.inner.away.lock().unwrap().remove(&device_id);
     note_presence(&hub, &app, &device_id, route);
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
     let _ = ws.get_ref().tcp().set_write_timeout(Some(WRITE_TIMEOUT));
 
     // Per-connection watchers: working trees (keyed by project) and live service
@@ -1395,6 +1416,13 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     let mut last_read = Instant::now();
     let mut last_ping: Option<Instant> = None;
     let phone_id = hub.device_phone_id(&device_id);
+    // The loop sleeps until a frame is queued for the phone, the phone sends
+    // something (`watch`), or a second passes. What auth left buffered is read
+    // first.
+    let mut pace = Pace::new(POLL);
+    let mut inbound = true;
+    let mut woke = false;
+    let mut awake = None;
 
     'main: loop {
         // A revoke in the other instance has to reach a phone that is connected
@@ -1413,66 +1441,104 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             }
             break;
         }
-        // Flush any queued output/broadcasts to the socket.
+        if inbound || watch.arrived() {
+            inbound = false;
+            // Everything the phone sent so far, read with the socket non-blocking
+            // so the last read comes back at once instead of waiting for more.
+            loop {
+                let _ = ws.get_ref().tcp().set_nonblocking(true);
+                let read = ws.read();
+                let _ = ws.get_ref().tcp().set_nonblocking(false);
+                match read {
+                    Ok(msg) => {
+                        last_read = Instant::now();
+                        last_ping = None;
+                        pace.hurry(last_read, crate::peer::QUICK_FOR);
+                        if msg.is_close() {
+                            break 'main;
+                        }
+                        if msg.is_text() {
+                            if let Ok(txt) = msg.to_text() {
+                                let txt = txt.to_string();
+                                if handle_msg(
+                                    &mut ws,
+                                    &txt,
+                                    &hub,
+                                    &app,
+                                    &subs,
+                                    &device_id,
+                                    &out,
+                                    &mut watches,
+                                )
+                                .is_err()
+                                {
+                                    break 'main;
+                                }
+                            }
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break;
+                    }
+                    Err(_) => break 'main,
+                }
+            }
+            // Answers to the phone's Pings, and replies handlers wrote directly.
+            let _ = ws.flush();
+            watch.resume();
+            // Napped, this Mac would hand an open terminal or chat its output in
+            // clumps seconds apart, so it stays awake while the phone shows one.
+            let live = !hub.inner.away.lock().unwrap().contains(&device_id)
+                && (!watches.is_empty() || !subs.lock().unwrap().is_empty());
+            if live != awake.is_some() {
+                awake = live.then(crate::appnap::hold);
+            }
+        }
+        // Queued output and broadcasts.
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
                     if ws.write(Message::text(s)).is_err() {
                         break 'main;
                     }
+                    pace.wrote();
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => break 'main,
             }
         }
-        let _ = ws.flush();
-        // Read one inbound message (bounded by the POLL read timeout).
-        match ws.read() {
-            Ok(msg) => {
-                last_read = Instant::now();
-                last_ping = None;
-                if msg.is_close() {
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
+        }
+        let silent = last_read.elapsed();
+        if silent >= READ_SILENCE_DEAD {
+            break;
+        }
+        if silent >= READ_SILENCE_PING
+            && last_ping.map_or(true, |t| t.elapsed() >= READ_SILENCE_PING)
+        {
+            if ws.send(Message::Ping(tungstenite::Bytes::new())).is_err() {
+                break;
+            }
+            last_ping = Some(Instant::now());
+        }
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if ws.write(Message::text(s)).is_err() {
                     break;
                 }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        let txt = txt.to_string();
-                        if handle_msg(
-                            &mut ws,
-                            &txt,
-                            &hub,
-                            &app,
-                            &subs,
-                            &device_id,
-                            &out,
-                            &mut watches,
-                        )
-                        .is_err()
-                        {
-                            break;
-                        }
-                    }
-                }
+                pace.wrote();
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut =>
-            {
-                let silent = last_read.elapsed();
-                if silent >= READ_SILENCE_DEAD {
-                    break;
-                }
-                if silent >= READ_SILENCE_PING
-                    && last_ping.map_or(true, |t| t.elapsed() >= READ_SILENCE_PING)
-                {
-                    if ws.send(Message::Ping(tungstenite::Bytes::new())).is_err() {
-                        break;
-                    }
-                    last_ping = Some(Instant::now());
-                }
-            }
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
 
@@ -7255,8 +7321,9 @@ pub(crate) fn revoke_device(hub: &RemoteHub, id: &str, block: bool) -> Result<()
         }
         cfg.devices.retain(|d| d.id != id);
     })?;
-    // Drop any live connection for the revoked device (the poll loop also self-
-    // exits on its next tick via device_exists).
+    // Drop any live connection for the revoked device: woken, its loop finds
+    // the device gone.
+    wake_clients(hub, Some(id));
     hub.inner
         .clients
         .lock()

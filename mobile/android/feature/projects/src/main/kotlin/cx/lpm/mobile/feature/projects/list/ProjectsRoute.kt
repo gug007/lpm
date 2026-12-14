@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.projects.list
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -59,6 +60,11 @@ fun ProjectsRoute(
 
     // Whatever was opened on another machine is off screen once the list is back.
     LaunchedEffect(Unit) { viewModel.leaveVisit() }
+    // The other machines' links stay up while a list is on screen.
+    DisposableEffect(viewModel) {
+        viewModel.listAppeared(true)
+        onDispose { viewModel.listAppeared(false) }
+    }
     // With several machines saved, keep the switcher's "is it there?" fresh.
     val manyMacs = state.macs.size > 1
     LaunchedEffect(manyMacs) {

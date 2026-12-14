@@ -122,7 +122,9 @@ a commit's line under its subject (hash ·
   microphone type in its foreground service from the moment it starts, since Android
   grants it only to an app on screen, and Read aloud and Catch up play a moment of silence
   of their own as they start, because headset buttons go to the app that last played audio
-  and the voice plays as the text-to-speech app.
+  and the voice plays as the text-to-speech app; the animations that run while an agent
+  works (the Working line's wave, its mark, the sweep, the pulse), the connecting dot and
+  the loading placeholders' shimmer hold still in Battery Saver, where iOS holds them in Low Power Mode or with Reduce Motion.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
 - Desktop changes that touch the phone now update both apps (AGENTS.md).

@@ -217,6 +217,7 @@ impl PeerClientHub {
         });
         if let Some(conn) = self.inner.conns.lock().unwrap().get(slug) {
             conn.enabled.store(false, Ordering::SeqCst);
+            conn.wake();
         }
     }
 

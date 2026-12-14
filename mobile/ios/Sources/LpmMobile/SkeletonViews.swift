@@ -25,14 +25,14 @@ private struct WaitIn: ViewModifier {
     }
 }
 
-/// Still under Reduce Motion.
+/// Still under Reduce Motion and in Low Power Mode.
 private struct Shimmer: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
     @State private var phase: CGFloat = -0.6
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion {
+        if stillMotion {
             content
         } else {
             content

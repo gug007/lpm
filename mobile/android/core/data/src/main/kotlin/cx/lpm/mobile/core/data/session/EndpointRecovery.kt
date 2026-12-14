@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
  * answering, browse the local network for it — a Mac whose LAN address changed
  * reappears under the same identity — and reconnect on the fresh address. Each slow
  * retry extends a short window, so the browse spans the wait between retries but
- * never outlives them.
+ * never outlives them. It runs only while the app is on screen.
  */
 internal class EndpointRecovery(private val s: MacSession) {
     private var browser: MacBrowser? = null
@@ -25,7 +25,7 @@ internal class EndpointRecovery(private val s: MacSession) {
 
     fun startIfStale(state: LpmClient.State, c: LpmClient) {
         if (state !is LpmClient.State.Failed || !LpmClient.isOfflineHint(state.message)) return
-        if (c !== s.client || s.isVisit) return
+        if (c !== s.client || s.isVisit || !s.foreground.value) return
         if (s.state.value.linkRecord?.serverId.isNullOrEmpty()) return
         if (!recovering) {
             recovering = true

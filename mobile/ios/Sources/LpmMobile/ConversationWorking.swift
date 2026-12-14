@@ -82,13 +82,13 @@ struct ConversationWorkingLine: View {
 /// The desktop's wave on the Working line: each letter of the verb brightens in
 /// turn, in the text's own grays, one wave per breath of the mark beside it.
 private struct ConversationWave: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
     @State private var start = Date.now
     let verb: String
 
     var body: some View {
         let label = Text(verbatim: verb).fontWeight(.semibold)
-        if reduceMotion {
+        if stillMotion {
             label.foregroundStyle(.secondary)
         } else {
             label

@@ -12,10 +12,11 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+#[derive(Clone)]
 pub(crate) struct Candidate {
     key: String,
     written: i64,
-    event: UsageEvent,
+    pub(crate) event: UsageEvent,
 }
 
 pub(crate) fn claude_project_dirs() -> Vec<PathBuf> {
@@ -48,7 +49,11 @@ pub(crate) fn collect_claude_events(
         collect_jsonl_files(&dir, cutoff, &mut files);
     }
     let file_count = files.len();
-    let events = parse_files_parallel(files, |path| parse_claude_file(path, matcher, cutoff));
+    let events = if crate::agent_usage_claude_kept::keeps(cutoff) {
+        crate::agent_usage_claude_kept::parse_files(files, matcher, cutoff)
+    } else {
+        parse_files_parallel(files, |path| parse_claude_file(path, matcher, cutoff))
+    };
     (dedupe_messages(events), file_count)
 }
 
@@ -175,84 +180,133 @@ pub(crate) fn parse_claude_file(
         return Vec::new();
     };
     let written = written_at(&file);
+    let mut messages = HashMap::new();
+    parse_claude_lines(
+        path,
+        written,
+        BufReader::new(file),
+        matcher,
+        cutoff,
+        &mut messages,
+    );
+    messages.into_values().collect()
+}
+
+/// Read `reader`'s lines into `messages`, returning how many bytes it read
+/// through its last complete line. A line still being written is read too, and
+/// read again in full by a later pass from that offset, which `keep_latest`
+/// makes harmless.
+pub(crate) fn parse_claude_lines(
+    path: &Path,
+    written: i64,
+    mut reader: impl BufRead,
+    matcher: &ProjectMatcher,
+    cutoff: Option<i64>,
+    messages: &mut HashMap<String, Candidate>,
+) -> u64 {
     let fallback_session = path
         .file_stem()
         .and_then(|name| name.to_str())
         .unwrap_or("unknown")
         .to_string();
-    let mut messages: HashMap<String, Candidate> = HashMap::new();
-    for line in BufReader::new(file).lines().map_while(Result::ok) {
-        if !line.contains("\"usage\"") {
-            continue;
-        }
-        let Ok(record) = serde_json::from_str::<Value>(&line) else {
-            continue;
+    let mut complete = 0;
+    let mut bytes = Vec::new();
+    loop {
+        bytes.clear();
+        let Ok(read @ 1..) = reader.read_until(b'\n', &mut bytes) else {
+            break;
         };
-        let Some(timestamp) = timestamp_millis(&record) else {
-            continue;
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            break;
         };
-        if cutoff.is_some_and(|cutoff| timestamp < cutoff) {
-            continue;
-        }
-        let Some(message) = record.get("message") else {
-            continue;
+        let Some(line) = text.strip_suffix('\n') else {
+            parse_claude_line(text, &fallback_session, written, matcher, cutoff, messages);
+            break;
         };
-        let Some(usage) = message.get("usage") else {
-            continue;
-        };
-        let Some(project) = record
-            .get("cwd")
-            .and_then(Value::as_str)
-            .and_then(|cwd| matcher.project_for(cwd))
-        else {
-            continue;
-        };
-        let session = record
-            .get("sessionId")
-            .and_then(Value::as_str)
-            .unwrap_or(&fallback_session);
-        let agent = record.get("agentId").and_then(Value::as_str).unwrap_or("");
-        let session_id = if agent.is_empty() {
-            session.to_string()
-        } else {
-            format!("{session}:{agent}")
-        };
-        let message_id = message
-            .get("id")
-            .and_then(Value::as_str)
-            .or_else(|| record.get("uuid").and_then(Value::as_str))
-            .unwrap_or(&line);
-        let model = message
-            .get("model")
-            .and_then(Value::as_str)
-            .unwrap_or("Unknown model");
-        let fast = usage.get("speed").and_then(Value::as_str) == Some("fast");
-        for ((id, long_context), tokens) in usage_by_model(usage, model) {
-            if tokens.is_empty() {
-                continue;
-            }
-            let event = UsageEvent {
-                provider: "claude",
-                project: project.clone(),
-                session_id: session_id.clone(),
-                model: id.to_string(),
-                timestamp,
-                tokens,
-                fast: fast && id == model,
-                long_context,
-            };
-            let key = format!("{message_id}\0{id}\0{long_context}");
-            keep_latest(
-                &mut messages,
-                Candidate {
-                    key,
-                    written,
-                    event,
-                },
-            );
-        }
+        complete += read as u64;
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        parse_claude_line(line, &fallback_session, written, matcher, cutoff, messages);
     }
-    messages.into_values().collect()
+    complete
+}
+
+fn parse_claude_line(
+    line: &str,
+    fallback_session: &str,
+    written: i64,
+    matcher: &ProjectMatcher,
+    cutoff: Option<i64>,
+    messages: &mut HashMap<String, Candidate>,
+) {
+    if !line.contains("\"usage\"") {
+        return;
+    }
+    let Ok(record) = serde_json::from_str::<Value>(line) else {
+        return;
+    };
+    let Some(timestamp) = timestamp_millis(&record) else {
+        return;
+    };
+    if cutoff.is_some_and(|cutoff| timestamp < cutoff) {
+        return;
+    }
+    let Some(message) = record.get("message") else {
+        return;
+    };
+    let Some(usage) = message.get("usage") else {
+        return;
+    };
+    let Some(project) = record
+        .get("cwd")
+        .and_then(Value::as_str)
+        .and_then(|cwd| matcher.project_for(cwd))
+    else {
+        return;
+    };
+    let session = record
+        .get("sessionId")
+        .and_then(Value::as_str)
+        .unwrap_or(fallback_session);
+    let agent = record.get("agentId").and_then(Value::as_str).unwrap_or("");
+    let session_id = if agent.is_empty() {
+        session.to_string()
+    } else {
+        format!("{session}:{agent}")
+    };
+    let message_id = message
+        .get("id")
+        .and_then(Value::as_str)
+        .or_else(|| record.get("uuid").and_then(Value::as_str))
+        .unwrap_or(line);
+    let model = message
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or("Unknown model");
+    let fast = usage.get("speed").and_then(Value::as_str) == Some("fast");
+    for ((id, long_context), tokens) in usage_by_model(usage, model) {
+        if tokens.is_empty() {
+            continue;
+        }
+        let event = UsageEvent {
+            provider: "claude",
+            project: project.clone(),
+            session_id: session_id.clone(),
+            model: id.to_string(),
+            timestamp,
+            tokens,
+            fast: fast && id == model,
+            long_context,
+        };
+        let key = format!("{message_id}\0{id}\0{long_context}");
+        keep_latest(
+            messages,
+            Candidate {
+                key,
+                written,
+                event,
+            },
+        );
+    }
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@ import type { TabFork } from "../../paneTree";
 import type { TerminalCommandState } from "../../store/terminalCommands";
 import { actionAccentColor, actionTextColor } from "../../actionColors";
 import { chordLabel } from "../../keys";
+import { ShimmerIcon } from "../ShimmerIcon";
 
 export function HeaderTab({
   label,
@@ -158,10 +159,10 @@ export function HeaderTab({
       {icon && (
         <span className="flex shrink-0 items-center">
           <span
-            className={`flex items-center transition-opacity ${running ? "sidebar-shimmer-icon opacity-100" : active ? "opacity-90" : "opacity-60 group-hover:opacity-80"} [&>svg]:h-3.5 [&>svg]:w-3.5 ${hasHoverIcon ? "group-hover:hidden" : ""}`}
+            className={`flex items-center transition-opacity ${running ? "opacity-100" : active ? "opacity-90" : "opacity-60 group-hover:opacity-80"} [&>svg]:h-3.5 [&>svg]:w-3.5 ${hasHoverIcon ? "group-hover:hidden" : ""}`}
             style={statusStyle}
           >
-            {icon}
+            {running ? <ShimmerIcon className="[&_svg]:h-3.5 [&_svg]:w-3.5">{icon}</ShimmerIcon> : icon}
           </span>
           {pinned ? (
             <Tooltip content="Pinned (right-click to unpin)" side="bottom" triggerClassName="hidden group-hover:inline-flex">

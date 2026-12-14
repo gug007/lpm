@@ -33,6 +33,8 @@ import cx.lpm.mobile.core.designsystem.component.DiagramDrawer
 import cx.lpm.mobile.core.designsystem.component.LocalCodeWrap
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.LocalDiagramDrawer
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
+import cx.lpm.mobile.core.designsystem.component.batterySaverOn
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.push.PushNotifier
@@ -142,7 +144,8 @@ class MainActivity : FragmentActivity() {
                             LocalDiagramDrawer provides diagrams,
                             LocalCodeWrap provides codeWrap,
                             LocalMachineNoun provides noun,
-                            LocalAgentReminders provides reminders
+                            LocalAgentReminders provides reminders,
+                            LocalStillMotion provides batterySaverOn()
                         ) {
                             LpmApp(session, tailscale.state, opens, projectOpens)
                         }

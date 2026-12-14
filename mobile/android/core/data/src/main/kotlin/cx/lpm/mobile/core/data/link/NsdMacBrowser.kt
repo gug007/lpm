@@ -38,11 +38,15 @@ class NsdMacBrowser(private val context: Context, private val scope: CoroutineSc
     private var listener: NsdManager.DiscoveryListener? = null
     private var lock: WifiManager.MulticastLock? = null
     private var patience: Job? = null
+    private var retry: Job? = null
+    private var failures = 0
     private val resolved = mutableMapOf<String, Pair<DiscoveredMac, Resolved?>>()
     private val queue = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
 
     override fun start() {
+        retry?.cancel()
+        retry = null
         if (listener != null || nsd == null) return
         // Browsing without it would only bring up the system's one-Mac picker.
         if (!LocalNetwork.granted(context)) {
@@ -55,12 +59,14 @@ class NsdMacBrowser(private val context: Context, private val scope: CoroutineSc
             acquire()
         }
         val l = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onDiscoveryStarted(serviceType: String) {
+                scope.launch { failures = 0 }
+            }
 
             override fun onDiscoveryStopped(serviceType: String) = Unit
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                scope.launch { restart() }
+                scope.launch { retryLater() }
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
@@ -83,6 +89,8 @@ class NsdMacBrowser(private val context: Context, private val scope: CoroutineSc
     }
 
     override fun stop() {
+        retry?.cancel()
+        retry = null
         listener?.let { runCatching { nsd?.stopServiceDiscovery(it) } }
         listener = null
         lock?.release()
@@ -106,9 +114,19 @@ class NsdMacBrowser(private val context: Context, private val scope: CoroutineSc
         return fresh?.let(::address) ?: known
     }
 
-    private fun restart() {
+    /**
+     * A browse the system wouldn't start (Wi-Fi off, too many at once) tries again
+     * after a wait that grows, holding no multicast lock meanwhile.
+     */
+    private fun retryLater() {
         stop()
-        start()
+        val wait = minOf(RESTART_MAX_MS, RESTART_FIRST_MS shl minOf(failures, 5))
+        failures += 1
+        retry = scope.launch {
+            delay(wait)
+            retry = null
+            start()
+        }
     }
 
     private fun enqueue(info: NsdServiceInfo) {
@@ -190,6 +208,8 @@ class NsdMacBrowser(private val context: Context, private val scope: CoroutineSc
     private companion object {
         const val SERVICE_TYPE = "_lpm._tcp"
         const val PATIENCE_MS = 5_000L
+        const val RESTART_FIRST_MS = 1_000L
+        const val RESTART_MAX_MS = 30_000L
         const val RESOLVE_TIMEOUT_MS = 5_000L
     }
 }

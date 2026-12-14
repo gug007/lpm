@@ -9,6 +9,24 @@ pub(crate) enum Incoming {
     Closed,
 }
 
+/// What tells a guest's loop that the guest sent something.
+pub(crate) trait Arrivals {
+    /// Whether the guest sent something since the last call.
+    fn arrived(&self) -> bool;
+    /// Watch again, once the loop has read all there was.
+    fn resume(&self);
+}
+
+impl Arrivals for InboundWatch {
+    fn arrived(&self) -> bool {
+        InboundWatch::arrived(self)
+    }
+
+    fn resume(&self) {
+        InboundWatch::resume(self)
+    }
+}
+
 pub(crate) trait GuestLink {
     /// Whether nobody between the guest and this machine can read the connection.
     fn private(&self) -> bool;
@@ -21,6 +39,11 @@ pub(crate) trait GuestLink {
     /// How long `recv` waits for a frame.
     fn set_wait(&mut self, wait: Duration);
     fn recv(&mut self) -> Incoming;
+    /// A frame the guest already sent, without waiting for one.
+    fn recv_now(&mut self) -> Incoming;
+    /// Call `wake` whenever the guest sends something, for as long as the
+    /// returned watch lives. `wake` says false once nobody listens.
+    fn watch(&mut self, wake: impl Fn() -> bool + Send + 'static) -> Option<Box<dyn Arrivals>>;
     fn queue_text(&mut self, text: String) -> Result<(), ()>;
     fn flush_out(&mut self) -> Result<(), ()>;
     fn close_link(&mut self);
@@ -41,19 +64,23 @@ impl GuestLink for ConnWs {
     }
 
     fn recv(&mut self) -> Incoming {
-        match self.read() {
-            Ok(m) if m.is_close() => Incoming::Closed,
-            Ok(m) => match m.to_text() {
-                Ok(t) => Incoming::Text(t.to_string()),
-                Err(_) => Incoming::Idle,
-            },
-            Err(WsError::Io(ref e))
-                if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut =>
-            {
-                Incoming::Idle
+        incoming(self.read()).unwrap_or(Incoming::Idle)
+    }
+
+    fn recv_now(&mut self) -> Incoming {
+        loop {
+            let _ = self.get_ref().tcp().set_nonblocking(true);
+            let read = self.read();
+            let _ = self.get_ref().tcp().set_nonblocking(false);
+            if let Some(got) = incoming(read) {
+                return got;
             }
-            Err(_) => Incoming::Closed,
         }
+    }
+
+    fn watch(&mut self, wake: impl Fn() -> bool + Send + 'static) -> Option<Box<dyn Arrivals>> {
+        let watch = InboundWatch::start(self.get_ref().tcp(), wake).ok()?;
+        Some(Box::new(watch))
     }
 
     fn queue_text(&mut self, text: String) -> Result<(), ()> {
@@ -67,6 +94,20 @@ impl GuestLink for ConnWs {
     fn close_link(&mut self) {
         let _ = self.close(None);
         let _ = self.flush();
+    }
+}
+
+/// What one read brought; `None` for a frame that isn't text.
+fn incoming(read: tungstenite::Result<Message>) -> Option<Incoming> {
+    match read {
+        Ok(m) if m.is_close() => Some(Incoming::Closed),
+        Ok(m) => m.to_text().ok().map(|t| Incoming::Text(t.to_string())),
+        Err(WsError::Io(ref e))
+            if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut =>
+        {
+            Some(Incoming::Idle)
+        }
+        Err(_) => Some(Incoming::Closed),
     }
 }
 

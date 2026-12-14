@@ -60,18 +60,18 @@ struct ConversationMark: View {
     }
 }
 
-/// The desktop's turning arc, held still when motion is reduced.
+/// The desktop's turning arc, held still when motion is reduced or in Low Power Mode.
 private struct ConversationSpinner: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: stillMotion)) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.75, lineCap: .round))
                 .padding(1)
-                .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
+                .rotationEffect(.degrees(stillMotion ? 0 : turn * 360))
         }
     }
 }

@@ -77,6 +77,7 @@ enum BarTitleLine {
 
 /// Why the Mac isn't connected, on a bar title's top line.
 struct BarConnectionLine: View {
+    @Environment(\.lowPowerMode) private var lowPowerMode
     let line: LinkStatusLine
 
     private var symbol: String {
@@ -87,7 +88,7 @@ struct BarConnectionLine: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: symbol)
-                .symbolEffect(.pulse, isActive: line.pulse)
+                .symbolEffect(.pulse, isActive: line.pulse && !lowPowerMode)
                 .accessibilityHidden(true)
             Text(line.text)
         }

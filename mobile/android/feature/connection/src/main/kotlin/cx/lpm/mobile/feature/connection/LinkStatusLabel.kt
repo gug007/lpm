@@ -9,14 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.link.LinkStatusLine
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
@@ -29,12 +29,16 @@ fun LinkStatusLabel(line: LinkStatusLine, modifier: Modifier = Modifier, detail:
         LinkStatusLine.Tone.Waiting -> colors.orange
         LinkStatusLine.Tone.Problem -> colors.red
     }
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "dot"
-    )
+    val pulse = if (line.pulse && !LocalStillMotion.current) {
+        rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "dot"
+        )
+    } else {
+        null
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -43,7 +47,7 @@ fun LinkStatusLabel(line: LinkStatusLine, modifier: Modifier = Modifier, detail:
         StatusDot(
             color = tint,
             size = 6.dp,
-            modifier = Modifier.alpha(if (line.pulse) pulse else 1f)
+            modifier = Modifier.graphicsLayer { alpha = pulse?.value ?: 1f }
         )
         Text(
             text = detail?.let { "${line.text} · $it" } ?: line.text,

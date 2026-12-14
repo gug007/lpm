@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* In the components layer, so utilities on a toast's buttons can size them. */
 @import "../notifications/toastCard.css" layer(components);
+@import "./agentWorking.css";
 
 /* Linux and Windows keep the OS title bar, so nothing in the React chrome makes
    room for macOS traffic lights there. */
@@ -267,122 +268,6 @@ body {
 
 .app-drag {
   --app-draggable: drag;
-}
-
-.sidebar-shimmer,
-.sidebar-edge-working::before {
-  background: linear-gradient(
-    90deg,
-    var(--accent-blue),
-    #8b5cf6,
-    #ec4899,
-    #06b6d4,
-    #6366f1,
-    var(--accent-blue)
-  );
-}
-
-.sidebar-shimmer {
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation:
-    shimmer 4s ease-in-out infinite,
-    shimmer-glow 2s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 150% 50%;
-  }
-  100% {
-    background-position: 300% 50%;
-  }
-}
-
-@keyframes shimmer-glow {
-  0%,
-  100% {
-    filter: brightness(1);
-  }
-  50% {
-    filter: brightness(1.3);
-  }
-}
-
-/* The chat's Working line: each letter of the verb brightens in turn, one wave
-   per breath of the agent's mark (same 1.8s clock), in the text's own grays. */
-.conversation-wave {
-  color: var(--text-secondary);
-  animation: conversation-wave 1.8s ease-in-out infinite;
-}
-
-@keyframes conversation-wave {
-  0%,
-  40%,
-  100% {
-    color: var(--text-secondary);
-  }
-  14% {
-    color: var(--text-primary);
-  }
-}
-
-/* What the chat shows while it reads: something read at once never shows it,
-   where it would only flash. */
-.conversation-wait-in {
-  animation: terminal-drop-fade-in 160ms ease-out 200ms both;
-}
-
-@keyframes conversation-breathe {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(0.84);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .conversation-wave {
-    animation: none;
-  }
-}
-
-/* Icon companion to .sidebar-shimmer: SVG strokes can't take background-clip:
-   text, so cycle currentColor through the same palette on the same 4s clock,
-   phase-advanced slightly so hues appear at the icon before sweeping the label. */
-.sidebar-shimmer-icon {
-  color: var(--accent-blue);
-  animation:
-    shimmer-icon 4s ease-in-out -0.3s infinite,
-    shimmer-glow 2s ease-in-out infinite;
-}
-
-@keyframes shimmer-icon {
-  0%,
-  100% {
-    color: var(--accent-blue);
-  }
-  20% {
-    color: #8b5cf6;
-  }
-  40% {
-    color: #ec4899;
-  }
-  60% {
-    color: #06b6d4;
-  }
-  80% {
-    color: #6366f1;
-  }
 }
 
 .sidebar-waiting {
