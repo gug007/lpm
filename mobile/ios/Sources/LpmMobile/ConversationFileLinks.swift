@@ -9,9 +9,7 @@ struct ConversationFileLinks: Equatable {
     private static let scheme = "lpm-file"
     /// A line, and a column, after a name: `:12:3` or `#L12C3`.
     private static let position = #/(:\d+(:\d+)?|#L\d+(C\d+)?(-L?\d+)?)$/#
-    /// A file in a folder by the terminal's rules (pathtap.js): `/abs/a.ts`, `~/a.md`,
-    /// `./a.ts` or `src/a.ts`, ending in an extension.
-    private static let pathShape = #/(~\/|\.{1,2}\/|\/|[\w.\-][\w.@+\-]*\/)[\w.@+\-\/]*\.[A-Za-z]\w{0,9}/#
+    private static let pathShape = MarkdownCodeInfo.pathShape
 
     init(_ items: [ConversationItem]) {
         self.init(files: Self.files(items))

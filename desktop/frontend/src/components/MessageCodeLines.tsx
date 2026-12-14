@@ -1,22 +1,24 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { ensureLang, tokenizeLines, tokenStyle, type Token } from "../highlight";
+import { ensureLang, tokenizeLines, type Token } from "../highlight";
 import { isPlainTextLang, isProseLang } from "./codeBlockInfo";
-import { CodeRevealContext } from "./codeRun";
+import { CodePathsContext, CodeRevealContext } from "./codeRun";
 import { useCodeWrap } from "./codeWrap";
-import { renderWithLinks } from "./messageLinks";
+import { MessageCodeLine } from "./MessageCodeLine";
+import { blankLinks, renderWithLinks } from "./messageLinks";
 
 // Past this many lines a block folds to its first fifteen or so.
 const FOLD_LINES = 25;
 
-// A code block's lines, coloured once their language loads. A long one folds
-// behind a fade that says how many lines it has, and shows them all while Find
-// looks through the words. Long lines scroll sideways unless the reader picked
-// Wrap.
+// A code block's lines, coloured once their language loads, with the files they
+// name opening where the view offers that. A long one folds behind a fade that
+// says how many lines it has, and shows them all while Find looks through the
+// words. Long lines scroll sideways unless the reader picked Wrap.
 export function MessageCodeLines({ code, lang }: { code: string; lang: string }) {
   const [lines, setLines] = useState<Token[][] | null>(null);
   const revealed = useContext(CodeRevealContext);
   const wrapped = useCodeWrap();
+  const findPaths = useContext(CodePathsContext);
   const [whole, setWhole] = useState(false);
 
   useEffect(() => {
@@ -40,6 +42,12 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
     };
   }, [code, lang]);
 
+  const found = useMemo(() => {
+    if (!findPaths) return null;
+    const texts = lines ? lines.map((tokens) => tokens.map((t) => t.content).join("")) : code.split("\n");
+    return texts.map((text) => ({ text, paths: findPaths(blankLinks(text), lang) }));
+  }, [findPaths, lines, code, lang]);
+
   const count = useMemo(() => {
     let n = 1;
     for (let i = code.indexOf("\n"); i !== -1; i = code.indexOf("\n", i + 1)) n++;
@@ -62,15 +70,18 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
                     {tokens.length === 0 ? (
                       <span>&nbsp;</span>
                     ) : (
-                      tokens.map((t, j) => (
-                        <span key={j} className="code-token" style={tokenStyle(t)}>
-                          {renderWithLinks(t.content)}
-                        </span>
-                      ))
+                      <MessageCodeLine tokens={tokens} paths={found?.[i]?.paths} />
                     )}
                   </div>
                 ))
-              : renderWithLinks(code)}
+              : found
+                ? found.map(({ text, paths }, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && "\n"}
+                      <MessageCodeLine tokens={text} paths={paths} />
+                    </Fragment>
+                  ))
+                : renderWithLinks(code)}
           </code>
         </pre>
         {folded && (

@@ -2,6 +2,13 @@ import XCTest
 @testable import LpmMobile
 
 final class CodeBlockRunTests: XCTestCase {
+    /// The desktop's "opens a path in a code block" in ConversationMarkdown.test.tsx.
+    func testABlockLinksThePathsItsLinesNameButNotAWebAddress() {
+        let code = "! git commit -F /private/tmp/s/pr200-commit.txt\ncurl https://example.com/a/b.json -o out/b.json"
+        let found = MarkdownCodeInfo.paths(in: code[...]).map { String(code[$0]) }
+        XCTAssertEqual(found, ["/private/tmp/s/pr200-commit.txt", "out/b.json"])
+    }
+
     func testAFenceKeepsTheLanguageItNames() {
         let blocks = MarkdownBlock.parse("Run:\n\n```console\n$ npm test\n```\n\n```\nThanks!\n```")
         guard case .code(let wraps, let language, let file) = blocks[1].kind else { return XCTFail("not code") }

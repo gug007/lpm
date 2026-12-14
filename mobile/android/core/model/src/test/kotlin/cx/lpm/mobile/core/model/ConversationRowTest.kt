@@ -279,6 +279,16 @@ class ConversationRowTest {
     }
 
     @Test
+    fun `a code block's lines name paths, but not inside a web address`() {
+        val code = "! git commit -F /private/tmp/s/pr200-commit.txt\n" +
+            "curl https://example.com/a/b.json -o out/b.json"
+        assertEquals(
+            listOf("/private/tmp/s/pr200-commit.txt", "out/b.json"),
+            ConversationFileLinks.writtenInCode(code).map { code.substring(it) }
+        )
+    }
+
+    @Test
     fun `the view is the conversation unless the terminal was picked`() {
         assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of(null))
         assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of("other"))

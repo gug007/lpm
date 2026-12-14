@@ -4,6 +4,7 @@ import UIKit
 /// A fenced block of Markdown under its header, always in sight: what it's written
 /// in and the file it shows, then Wrap for code with a long line, Run in Terminal for
 /// a shell block where `run` is given, Open for a file that `link` can open, and Copy.
+/// The paths its lines name that `link` can open take a tap, and look as they did.
 /// A long one folds to its first lines behind a fade that says how many it has. A
 /// diagram's code is drawn, with a button for the code. As the desktop's code blocks
 /// have them.
@@ -185,14 +186,33 @@ struct MarkdownCodeBlock: View {
 
     @ViewBuilder
     private var content: some View {
-        let text = Text(code)
+        let text = Text(linked)
             .font(.system(.footnote, design: .monospaced))
+            .tint(Color.primary)
             .padding(10)
         if wraps || wrapsLines {
             text
         } else {
             ScrollView(.horizontal, showsIndicators: false) { text }
         }
+    }
+
+    /// The code, with the files it names that `link` can open as links.
+    private var linked: AttributedString {
+        guard let link else { return AttributedString(code) }
+        let text = code[...]
+        var out = AttributedString()
+        var at = text.startIndex
+        for range in MarkdownCodeInfo.paths(in: text) {
+            guard let url = link(String(text[range])) else { continue }
+            out += AttributedString(text[at..<range.lowerBound])
+            var path = AttributedString(text[range])
+            path.link = url
+            out += path
+            at = range.upperBound
+        }
+        out += AttributedString(text[at...])
+        return out
     }
 
     private var copyButton: some View {

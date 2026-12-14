@@ -52,5 +52,15 @@ class ConversationFileLinks(items: List<ConversationItem>) {
         /** Where paths are written in [text]. */
         fun written(text: String): List<IntRange> =
             PATH_SHAPE.findAll(text).map { it.range }.toList()
+
+        private val ADDRESS = Regex("""https?://\S+""")
+
+        /** Where paths are written in a block of code, outside its web addresses. */
+        fun writtenInCode(text: String): List<IntRange> {
+            val addresses = ADDRESS.findAll(text).map { it.range }.toList()
+            return written(text).filter { path ->
+                addresses.none { it.first <= path.last && path.first <= it.last }
+            }
+        }
     }
 }

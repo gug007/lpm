@@ -4,10 +4,11 @@ import remarkGfm from "remark-gfm";
 import { typeInNewTerminal } from "../../sendToNewTab";
 import { CalloutHangContext } from "../calloutLooks";
 import type { CodeFile } from "../codeBlockInfo";
-import { CodeOpenContext, CodeRevealContext, CodeRunContext } from "../codeRun";
+import { CodeOpenContext, CodePathsContext, CodeRevealContext, CodeRunContext } from "../codeRun";
 import { MessageMarkdown, markdownComponents } from "../MessageMarkdown";
 import { remarkCallouts } from "../remarkCallouts";
 import { markedPath, remarkPaths } from "./answerPaths";
+import { codeBlockPaths } from "./codeBlockPaths";
 import { ConversationCode } from "./ConversationCode";
 import { ConversationFollowUp } from "./ConversationFollowUp";
 import { ConversationHeading } from "./ConversationHeading";
@@ -62,8 +63,8 @@ const COMPONENTS: Components = {
   },
 };
 
-// What the agent wrote, as Markdown, with the files it names opening as they
-// would from the terminal, its shell blocks ready to run in a new one, and the
+// What the agent wrote, as Markdown, with the files it names, in its blocks too,
+// opening as they would from the terminal, its shell blocks ready to run in a new one, and the
 // files its blocks show opening at their line. An `answer` is the agent's own
 // words in the column: a paragraph that opens "Warning:" is a callout there,
 // its icon in the margin where there's room. `followUps` offers to ask for each next step the
@@ -94,11 +95,13 @@ export function ConversationMarkdown({
   return (
     <CodeRunContext.Provider value={run}>
       <CodeOpenContext.Provider value={open}>
-        <CodeRevealContext.Provider value={revealed}>
-          <CalloutHangContext.Provider value={!!answer && room}>
-            <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={plugins} />
-          </CalloutHangContext.Provider>
-        </CodeRevealContext.Provider>
+        <CodePathsContext.Provider value={openPath ? codeBlockPaths : null}>
+          <CodeRevealContext.Provider value={revealed}>
+            <CalloutHangContext.Provider value={!!answer && room}>
+              <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={plugins} />
+            </CalloutHangContext.Provider>
+          </CodeRevealContext.Provider>
+        </CodePathsContext.Provider>
       </CodeOpenContext.Provider>
     </CodeRunContext.Provider>
   );

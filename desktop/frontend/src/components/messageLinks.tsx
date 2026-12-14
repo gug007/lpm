@@ -17,6 +17,10 @@ export function openLink(e: MouseEvent<HTMLAnchorElement>, url: string) {
   e.currentTarget.closest(".markdown-body")?.querySelector(place)?.scrollIntoView({ block: "center" });
 }
 
+// `text` with its web addresses blanked out, every other character in its place.
+export const blankLinks = (text: string): string =>
+  text.includes("http") ? text.replace(URL_RE, (url) => " ".repeat(url.length)) : text;
+
 // `text` with the web addresses in it as links that open in the browser.
 export function renderWithLinks(text: string, plain: (text: string) => ReactNode = (t) => t): ReactNode {
   if (!text.includes("http")) return plain(text);
