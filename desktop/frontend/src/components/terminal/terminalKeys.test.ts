@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readOnlyTerminalYields, terminalYieldsToApp } from "./terminalKeys";
+import { macLineEditBytes, readOnlyTerminalYields, terminalYieldsToApp } from "./terminalKeys";
 
 type Mods = Partial<Record<"ctrl" | "meta" | "shift" | "alt" | "altGraph", boolean>>;
 
@@ -55,5 +55,26 @@ describe("readOnlyTerminalYields", () => {
     expect(readOnlyTerminalYields(press("t", { ctrl: true }), true)).toBe(false);
     expect(readOnlyTerminalYields(press("t", { ctrl: true }), false)).toBe(true);
     expect(readOnlyTerminalYields(press("t"), false)).toBe(false);
+  });
+});
+
+describe("macLineEditBytes", () => {
+  it("sends ⌘← ⌘→ ⌘⌫ as the shell's line keys on macOS", () => {
+    expect(macLineEditBytes(press("ArrowLeft", { meta: true }), unbound, true)).toBe("\x01");
+    expect(macLineEditBytes(press("ArrowRight", { meta: true }), unbound, true)).toBe("\x05");
+    expect(macLineEditBytes(press("Backspace", { meta: true }), unbound, true)).toBe("\x15");
+  });
+
+  it("takes ⌘ alone, so tab switching, selection and project delete keep their keys", () => {
+    for (const mods of [{ alt: true }, { shift: true }, { ctrl: true }]) {
+      expect(macLineEditBytes(press("ArrowLeft", { meta: true, ...mods }), unbound, true)).toBeNull();
+    }
+    expect(macLineEditBytes(press("ArrowLeft"), unbound, true)).toBeNull();
+    expect(macLineEditBytes(press("ArrowUp", { meta: true }), unbound, true)).toBeNull();
+  });
+
+  it("leaves the key alone off macOS and while lpm has it bound", () => {
+    expect(macLineEditBytes(press("ArrowLeft", { meta: true }), unbound, false)).toBeNull();
+    expect(macLineEditBytes(press("ArrowLeft", { meta: true }), bound, true)).toBeNull();
   });
 });

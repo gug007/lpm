@@ -438,6 +438,15 @@ export const ROWS = {
     description: "For plain terminals. Services, actions and agents keep the login shell",
     keywords: ["shell", "zsh", "bash", "fish", "nushell", "powershell", "pwsh", "cmd", "command prompt", "git bash", "wsl", "default shell"],
   },
+  "terminal.cmdLineKeys": {
+    kind: "row",
+    tab: "terminal",
+    id: "terminal.cmdLineKeys",
+    label: "Edit the line with ⌘ keys",
+    description: "⌘← and ⌘→ jump to the start and end, ⌘⌫ deletes to the start. Turn off if tmux uses Control-A",
+    keywords: ["cmd", "command", "arrow", "home", "end", "beginning of line", "ctrl-a", "readline", "natural text editing", "ghostty", "tmux", "vim"],
+    macOnly: true,
+  },
   "terminal.openInDefaultApp": {
     kind: "row",
     tab: "terminal",

@@ -20,13 +20,14 @@ import {
   themePickPatch,
 } from "../../terminalThemeChoice";
 import { useAppearanceOf } from "../../theme";
+import { isMac } from "../../platform";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsSelect } from "../SettingsSelect";
 import { TerminalFontSelect } from "../TerminalFontSelect";
 import { terminalFontStack } from "../terminal-utils";
 import { Toggle } from "../ui/Toggle";
-import { useSettingsTarget } from "./settingsTarget";
+import { useRowReach, useSettingsTarget } from "./settingsTarget";
 import { StepperControl } from "./StepperControl";
 import { TerminalThemeGrid } from "./TerminalThemeGrid";
 import { TerminalThemeModeControl } from "./TerminalThemeModeControl";
@@ -37,6 +38,7 @@ import { useMachineList } from "./useMachineList";
 
 export function TerminalPane() {
   const { settings, update, commands, machine } = useSettingsTarget();
+  const shows = useRowReach();
   const fontSize = terminalFontSizeOf(settings.terminalFontSize);
   const font = terminalFontOf(settings);
   const showing = useAppearanceOf(settings.theme);
@@ -135,6 +137,17 @@ export function TerminalPane() {
           />
         </SettingsRow>
       </SettingsSection>
+
+      {isMac && shows("terminal.cmdLineKeys") && (
+        <SettingsSection title="Keyboard">
+          <SettingsRow {...rowProps("terminal.cmdLineKeys")}>
+            <Toggle
+              enabled={settings.terminalCmdLineKeys ?? true}
+              onChange={(v) => void update({ terminalCmdLineKeys: v })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      )}
 
       <SettingsSection title="Files">
         <SettingsRow {...rowProps("terminal.openInDefaultApp")}>
