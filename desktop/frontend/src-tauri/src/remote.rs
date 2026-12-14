@@ -77,7 +77,7 @@ mod paused;
 mod power;
 mod push_detail;
 mod push_fit;
-mod queued;
+pub(crate) mod queued;
 mod recap_push;
 mod relay;
 pub(crate) mod relayed;

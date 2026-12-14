@@ -4,7 +4,6 @@
 //! (sendLater/whenDoneRequest.ts) and says what it did.
 use crate::pty::PtyState;
 use crate::status::StatusStore;
-use crate::sys::MACHINE;
 use serde::Deserialize;
 use serde_json::json;
 use tauri::{AppHandle, Manager};
@@ -32,8 +31,8 @@ pub fn cmd_when_done(args: &[String], store: &StatusStore, app: &AppHandle) -> S
     else {
         return "ERROR: usage: when_done --request-hex=<JSON>".into();
     };
-    if app.get_webview_window("main").is_none() {
-        return format!("ERROR: open the lpm app on your {MACHINE} to queue prompts");
+    if let Some(error) = crate::tab_requests::no_window(app, "queue prompts") {
+        return error;
     }
     let own = store.current_pane(&ask.pane);
     if own.is_empty() {

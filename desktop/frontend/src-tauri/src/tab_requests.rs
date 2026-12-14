@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Long enough for a project not shown since lpm started to bring its saved tabs
 /// back first.
@@ -38,6 +38,22 @@ pub fn ask(app: &AppHandle, event: &str, mut payload: Value) -> Option<Value> {
         .flatten();
     waiting().lock().unwrap().remove(&request);
     given
+}
+
+/// The error for a request no window here could answer, so the command stops
+/// at once instead of waiting out `ask`: a headless host never opens one, and
+/// the app may run with its main window closed.
+pub fn no_window(app: &AppHandle, to: &str) -> Option<String> {
+    windowless(
+        crate::sys::headless(),
+        app.get_webview_window("main").is_some(),
+        to,
+    )
+}
+
+fn windowless(headless: bool, main_open: bool, to: &str) -> Option<String> {
+    let machine = crate::sys::MACHINE;
+    (headless || !main_open).then(|| format!("ERROR: open the lpm app on your {machine} to {to}"))
 }
 
 /// Where the tab a command names is, and whether `id` — `wanted` as a live
@@ -85,6 +101,17 @@ mod tests {
     #[test]
     fn an_answer_nobody_waits_for_is_dropped() {
         answer_tab_request(u64::MAX, json!(null));
+    }
+
+    #[test]
+    fn a_host_with_no_window_says_so_instead_of_waiting() {
+        let machine = crate::sys::MACHINE;
+        let want = Some(format!(
+            "ERROR: open the lpm app on your {machine} to send to a tab"
+        ));
+        assert_eq!(windowless(true, true, "send to a tab"), want);
+        assert_eq!(windowless(false, false, "send to a tab"), want);
+        assert_eq!(windowless(false, true, "send to a tab"), None);
     }
 
     #[test]
