@@ -302,7 +302,7 @@ function DemoStage({
   );
 
   return (
-    <div ref={ref} className="demo-stage mx-auto max-w-[1040px]">
+    <div ref={ref} className="demo-stage mx-auto max-w-(--demo-stage-w)">
       {isDesktop !== true && (
         <div className={isDesktop === null ? "md:hidden" : undefined}>
           <DesktopOnlyPrompt

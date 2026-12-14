@@ -25,6 +25,7 @@ import Hero from "./_components/hero";
 import HowItWorks from "./_components/how-it-works";
 import InstallOnLinux from "./_components/install-on-linux";
 import Lesson from "./_components/lesson";
+import LidRelay from "./_components/lid-relay";
 import Lifetimes from "./_components/lifetimes";
 import Problem from "./_components/problem";
 import QuickAnswer from "./_components/quick-answer";
@@ -119,6 +120,7 @@ export default function RunOnRemoteServerPage() {
       />
       <Hero />
       <QuickAnswer />
+      <LidRelay />
       <AddHostDemo />
       <InstallOnLinux />
       <Problem />

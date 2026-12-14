@@ -38,6 +38,12 @@
   --focus-ring: #60a5fa;
 }
 
+/* From here up the home hero's margins are wide enough for the floating
+   marks beside the demo stage. */
+@theme {
+  --breakpoint-gutters: 85rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -366,10 +372,32 @@ html {
   animation: none;
 }
 
+/* The home hero's gutter tiles. Transform only, so they stay on the
+   compositor, and they hold still while the hero is off screen. */
+@keyframes drift-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0) rotate(2deg);
+  }
+}
+.drift-bob {
+  animation: drift-bob 11s ease-in-out infinite;
+}
+[data-drift-paused] .drift-bob {
+  animation-play-state: paused;
+}
+/* The lid relay's sidebar loops hold still off screen and under a shut lid. */
+[data-relay-still] :is(.sidebar-shimmer, .sidebar-waiting) {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  .drift-bob,
   .animate-caret-blink,
   .sidebar-shimmer,
   .sidebar-shimmer-icon,
@@ -397,6 +425,9 @@ html {
    a 1040px stage keeps that 3:2. */
 .demo-stage {
   --demo-stage-h: min(694px, 76vh);
+}
+:root {
+  --demo-stage-w: 1040px;
 }
 
 /* The demo's loading line while the app starts, and a name arriving in the
