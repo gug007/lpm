@@ -68,7 +68,7 @@ actions:
       html: scripts/usage/popup.html
       data: $(node scripts/usage/data.mjs)
       title: Usage
-      size: 380x210
+      size: 500x400
       cache: 10m
     app: true
 

@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { back, backQueries } from "./back.mjs";
 import { buttonSvg } from "./button.mjs";
 import { firstWeek, firstWeekQueries } from "./firstweek.mjs";
 import { hourly } from "./hourly.mjs";
@@ -69,9 +70,12 @@ if (process.argv.includes("--svg")) {
 const named = (sql, results) => results && Object.fromEntries(Object.keys(sql).map((name, i) => [name, results[i]]));
 const sql = queries(today);
 const weekSql = firstWeekQueries(today);
-// One wrangler run for both, and the main board alone until ping/ has the tables.
-const all = query([...Object.values(sql), ...Object.values(weekSql)], true);
+const backSql = backQueries(today);
+// One wrangler run for all three, and the main board alone until ping/ has the tables.
+const all = query([...Object.values(sql), ...Object.values(weekSql), ...Object.values(backSql)], true);
 const read = named(sql, all ?? query(Object.values(sql)));
 const week = named(weekSql, all?.slice(Object.keys(sql).length));
+const ages = named(backSql, all?.slice(Object.keys(sql).length + Object.keys(weekSql).length));
 const hours = where === "--remote" ? await hourly({ wrangler, ping, today }) : null;
-console.log(JSON.stringify({ ...build({ today, now, releases: releases(), hourly: hours, ...read }), firstWeek: firstWeek(week, today) }));
+const model = build({ today, now, releases: releases(), hourly: hours, ...read });
+console.log(JSON.stringify({ ...model, firstWeek: firstWeek(week, today), back: back(ages, model) }));
