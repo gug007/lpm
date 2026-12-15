@@ -107,6 +107,11 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSUserNotification", "NSGeometry"] }
 # Completion handler for the browser tab snapshot (browser_snapshot.rs).
 block2 = "0.6"
+# The view that holds the pages, and the mask that cuts its holes
+# (page_holes/macos.rs).
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGAffineTransform", "CGPath"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "CATransaction", "objc2-core-foundation", "objc2-core-graphics"] }
 # iTerm2's preferences, for Settings › Terminal's look import (termlook/iterm.rs).
 plist = "1"
 # macOS Keychain (legacy login keychain, generic password), used only by
@@ -149,6 +154,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_Media_Audio",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_Com",
   "Win32_System_DataExchange",

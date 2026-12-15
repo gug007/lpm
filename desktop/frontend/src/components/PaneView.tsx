@@ -1112,6 +1112,7 @@ function PaneViewImpl(props: PaneViewProps) {
               ) : t.kind === "app" ? (
                 <ErrorBoundary resetKey={t.id} scope="app">
                   <AppTabView
+                    tabId={t.id}
                     project={projectName}
                     actionName={t.actionName ?? ""}
                     action={t.actionName ? findActionByPath(newTabProject.actions, t.actionName) : null}

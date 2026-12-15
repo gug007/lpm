@@ -2,15 +2,16 @@ import { useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
 import type { ActionInfo } from "../types";
 import { stripMarker } from "../peer/markers";
-import { useOverlayStore } from "../store/overlay";
 import { PopupAge } from "./PopupAge";
 import { PopupFrame } from "./PopupFrame";
 import { PopupNote } from "./PopupNote";
 import { usePopupTheme } from "./popupTheme";
 import { useActionPopup } from "./useActionPopup";
 import { SHOWN_FORMATS, type PopupPayload } from "./popupTypes";
+import { tabContent, useKeptTabContent } from "./tabPages";
 
 interface AppTabViewProps {
+  tabId: string;
   project: string;
   actionName: string;
   // The action as the project has it now; null once the config dropped it.
@@ -21,13 +22,19 @@ interface AppTabViewProps {
 
 // An action's app: its page filling a tab, under a bar with its title, how old
 // its data is and a refresh. The page keeps running while another tab is in
-// front, and steps aside for anything the app draws over it.
-export function AppTabView({ project, actionName, action, label, active }: AppTabViewProps) {
+// front, and keeps clear of anything the app draws over it.
+export function AppTabView({ tabId, project, actionName, action, label, active }: AppTabViewProps) {
   const page = action?.app ?? action?.popup;
   const drawn = !page || (SHOWN_FORMATS.has(page.format) && !page.problem);
-  const { content, loading, failure, refresh } = useActionPopup(project, actionName, active && drawn, "tab");
+  const { content, loading, failure, refresh } = useActionPopup(
+    project,
+    actionName,
+    active && drawn,
+    "tab",
+    tabContent(tabId),
+  );
+  useKeptTabContent(tabId, content);
   const theme = usePopupTheme();
-  const overlayOpen = useOverlayStore((s) => s.count > 0);
   const [frameFailure, setFrameFailure] = useState<string | null>(null);
 
   const payload = useMemo<PopupPayload | null>(
@@ -93,12 +100,13 @@ export function AppTabView({ project, actionName, action, label, active }: AppTa
             <div className="absolute inset-0">
               <PopupFrame
                 key={theme.mode}
+                tabId={tabId}
                 html={content.html}
                 file={content.file}
                 payload={payload}
                 width="100%"
                 height="100%"
-                shown={active && !overlayOpen}
+                shown={active}
                 onFailure={setFrameFailure}
                 onRefresh={refresh}
               />

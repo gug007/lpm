@@ -74,7 +74,7 @@ export function Modal({
     open && closeOnEscape && dimmed,
   );
 
-  useOverlay(open && !passive); // park the in-pane browser webview while open (it floats above the DOM)
+  useOverlay(open && !passive, { floating: !dimmed });
 
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
@@ -176,12 +176,14 @@ export function Modal({
     >
       {dimmed && (
         <div
+          data-modal-backdrop
           className={`absolute inset-0 ${backdropClassName}`}
           onClick={closeOnBackdrop ? onClose : undefined}
         />
       )}
       <div
         ref={setContentRef}
+        data-modal-box
         role="dialog"
         aria-modal={dimmed}
         tabIndex={-1}

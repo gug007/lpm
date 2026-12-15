@@ -1767,6 +1767,15 @@ export function TakeOpenLink() {
 export function HideBrowser(id) {
   return invoke("hide_browser", { id });
 }
+export function CutPages(cut) {
+  return invoke("cut_pages", { cut });
+}
+export function CanCutPages() {
+  return invoke("can_cut_pages");
+}
+export function PageStill(id) {
+  return invoke("page_still", { id });
+}
 export function KeepBrowsers(ids) {
   return invoke("keep_browsers", { ids });
 }

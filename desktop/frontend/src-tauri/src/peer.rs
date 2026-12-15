@@ -2546,6 +2546,8 @@ fn is_denied(cmd: &str) -> bool {
             | "open_browser"
             | "close_browser"
             | "hide_browser"
+            | "cut_pages"
+            | "page_still"
             | "keep_browsers"
             | "navigate_browser"
             | "set_browser_bounds"

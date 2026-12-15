@@ -21,7 +21,7 @@ const NULL: string[] = [
   "git_abort_merge", "git_auto_pull", "git_auto_pull_last", "git_auto_pull_undo", "git_continue_merge",
   "git_mark_conflict_resolved", "git_stop_conflict_ai", "git_take_conflict_side",
   "git_discard_all", "git_discard_files", "git_restore_discarded", "git_fetch_all",
-  "git_file_diff_staged", "git_merge", "git_prune_remotes", "hide_browser", "hold_pane_status", "html_preview_root",
+  "git_file_diff_staged", "git_merge", "git_prune_remotes", "hide_browser", "cut_pages", "page_still", "hold_pane_status", "html_preview_root",
   "import_config", "install_kokoro", "install_update", "job_live_output",
   "list_agent_capabilities", "list_agent_sessions", "list_dirs", "list_project_terminals",
   "load_claude_accounts", "load_composer_actions", "load_generators", "load_groups",
@@ -89,6 +89,7 @@ const EMPTY_LIST: string[] = [
 ];
 
 const FALSE: string[] = [
+  "can_cut_pages",
   "cancel_ai_generate", "cancel_scheduled_update", "cancel_update", "check_ghcli", "check_kokoro_installed", "claude_conversation_unsaved",
   "crash_reports_allowed", "daily_ping_available", "focus_detached_window", "git_push_rebasing", "github_starred", "has_openai_key", "is_terminal_remote",
   "peer_cancel_mac_update", "save_text_file", "voice_to_text_available",

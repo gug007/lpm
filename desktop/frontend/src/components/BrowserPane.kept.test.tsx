@@ -102,6 +102,7 @@ describe("a browser tab whose page outlived a reload", () => {
     expect(called("CloseBrowser")).toEqual([]);
 
     act(() => root.render(null));
+    await tick();
     expect(called("CloseBrowser")).toEqual([["browser-1"]]);
     expect(useBrowserUrls.getState().urls["browser-1"]).toBeUndefined();
   });
@@ -130,8 +131,9 @@ describe("a browser tab whose page outlived a reload", () => {
     await findKeptPages();
     expect(h.listeners.size).toBe(before + 1);
     await mount("browser-1");
-    expect(keptPageUrl("browser-1")).toBeUndefined();
     act(() => root.render(null));
+    await tick();
+    expect(keptPageUrl("browser-1")).toBeUndefined();
     expect(h.listeners.size).toBe(before);
     await mount("browser-1");
     expect(container.textContent).toContain("Search the web");
@@ -152,5 +154,60 @@ describe("a browser tab whose page outlived a reload", () => {
     expect(called("CloseBrowser")).toEqual([["browser-1"]]);
     expect(keptPageUrl("browser-1")).toBeUndefined();
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe("a browser tab drawn anew in another pane", () => {
+  const pane = (active = true) => <BrowserPane id="browser-1" projectName="shop" projectLabel="Shop" active={active} />;
+  const draw = async (ui: React.ReactNode) => {
+    await act(async () => root.render(<StrictMode>{ui}</StrictMode>));
+    await tick();
+  };
+  const visit = async (url: string) => {
+    const input = container.querySelector("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, url);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => container.querySelector("form")!.requestSubmit());
+    await tick();
+  };
+
+  it("keeps its page through a split and back", async () => {
+    await draw(pane());
+    await visit("http://localhost:5191/cart");
+    act(() => navigated("browser-1", "http://localhost:5191/signin"));
+    h.calls.length = 0;
+
+    await draw(<section>{pane()}</section>);
+    expect(container.querySelector("input")?.value).toBe("http://localhost:5191/signin");
+    expect(container.textContent).not.toContain("Search the web");
+    expect(called("SetBrowserBounds").map(([id]) => id)).toContain("browser-1");
+
+    await draw(pane());
+    expect(container.querySelector("input")?.value).toBe("http://localhost:5191/signin");
+    expect(called("OpenBrowser")).toEqual([]);
+    expect(called("NavigateBrowser")).toEqual([]);
+    expect(called("CloseBrowser")).toEqual([]);
+  });
+
+  it("stays out of sight when another tab is in front there", async () => {
+    await draw(pane());
+    await visit("http://localhost:5191/");
+    h.calls.length = 0;
+    await draw(<section>{pane(false)}</section>);
+    expect(called("HideBrowser")).toContainEqual(["browser-1"]);
+    expect(called("SetBrowserBounds")).toEqual([]);
+    expect(called("CloseBrowser")).toEqual([]);
+  });
+
+  it("closes its page once when the tab itself closes after", async () => {
+    await draw(pane());
+    await visit("http://localhost:5191/");
+    await draw(<section>{pane()}</section>);
+    h.calls.length = 0;
+    await draw(null);
+    expect(called("CloseBrowser")).toEqual([["browser-1"]]);
+    expect(useBrowserUrls.getState().urls["browser-1"]).toBeUndefined();
   });
 });

@@ -9,11 +9,8 @@ use std::collections::HashMap;
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{AppHandle, Manager, State, Webview};
 
-use crate::browser::{self, BrowserState};
+use crate::browser::{self, BrowserState, LABEL_PREFIX};
 use crate::popup_view::{self, is_popup_label};
-
-// The frontend labels a browser tab's page with the tab's id (useTabCreation.ts).
-const BROWSER_PREFIX: &str = "browser-";
 
 #[derive(Debug, PartialEq)]
 enum Leftover {
@@ -22,7 +19,7 @@ enum Leftover {
 }
 
 fn leftover(label: &str) -> Option<Leftover> {
-    if label.starts_with(BROWSER_PREFIX) {
+    if label.starts_with(LABEL_PREFIX) {
         Some(Leftover::Browser)
     } else if is_popup_label(label) {
         Some(Leftover::Popup)
@@ -46,6 +43,7 @@ pub fn clear_on_reload(webview: &Webview, payload: &PageLoadPayload<'_>) {
     }
     // Off the main thread, which this callback runs on and these hop to.
     std::thread::spawn(move || {
+        crate::page_holes::clear(&app);
         for (label, kind) in left {
             let cleared = match kind {
                 Leftover::Browser => {

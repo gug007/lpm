@@ -41,6 +41,9 @@ impl BrowserState {
     }
 }
 
+// The frontend labels a browser tab's page with the tab's id (useTabCreation.ts).
+pub(crate) const LABEL_PREFIX: &str = "browser-";
+
 pub(crate) const OFFSCREEN: f64 = -32000.0; // park here to hide without destroying page state
 
 pub(crate) const EMBEDDED: bool = !cfg!(target_os = "linux");
@@ -68,6 +71,7 @@ pub(crate) fn place(
         .map_err(|e| e.to_string())?;
     wv.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)))
         .map_err(|e| e.to_string())?;
+    crate::page_holes::moved(wv);
     Ok(())
 }
 
@@ -162,6 +166,7 @@ pub fn open_browser(
         )
         .map_err(|e| format!("add_child: {e}"))?;
     allow_inspector(&wv, false);
+    crate::page_holes::opened(&wv);
     Ok(())
 }
 

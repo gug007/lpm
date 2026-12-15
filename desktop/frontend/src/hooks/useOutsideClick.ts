@@ -9,9 +9,9 @@ export function useOutsideClick<T extends HTMLElement = HTMLElement>(
   const handlerRef = useRef(handler);
   handlerRef.current = handler;
 
-  // An open dropdown/popover parks the in-pane browser webview so it can't
-  // cover it (the webview floats above the React DOM).
-  useOverlay(enabled);
+  // An open dropdown or popover is drawn inside this box, where a page laid
+  // over the app keeps clear of it.
+  useOverlay(enabled, { box: ref });
 
   useEffect(() => {
     if (!enabled) return;

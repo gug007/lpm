@@ -345,6 +345,7 @@ mod openlink;
 mod originwatch;
 mod osproc;
 mod palette_chat_search;
+mod page_holes;
 mod paneexit;
 mod panehook;
 #[cfg(any(windows, test))]
@@ -763,6 +764,7 @@ use notes_cmds::*;
 use openin::*;
 use openlink::take_open_link;
 use originwatch::watch_origin_refs;
+use page_holes::*;
 use palette_chat_search::palette_chat_search;
 use pausedturn::finish_paused_agent;
 use peer::{
