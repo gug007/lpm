@@ -29,6 +29,7 @@ import { useTerminalMemory } from "./terminals/useTerminalMemory";
 import { useOpenUtilityTab } from "./terminals/useOpenUtilityTab";
 import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
 import { useOpenAppTab } from "./terminals/useOpenAppTab";
+import { useOpenPullTab } from "./terminals/useOpenPullTab";
 import { useApplyLayout } from "./terminals/useApplyLayout";
 import { useDefaultLayout } from "./terminals/useDefaultLayout";
 import { forgetPageTabs } from "../pageTabs";
@@ -163,6 +164,7 @@ export function useTerminals(
     addCommandsToPane,
     addTodosToPane,
     addPullsToPane,
+    addPullToPane,
   } = useTabCreation({
     projectName,
     treeRef,
@@ -243,6 +245,7 @@ export function useTerminals(
     addBrowserToPane,
   );
   const openAppTab = useOpenAppTab(treeRef, restoreSettled, focusTerminal, addAppToPane);
+  const openPullTab = useOpenPullTab(treeRef, focusTerminal, addPullToPane);
 
   const {
     closeTerminal,
@@ -355,6 +358,7 @@ export function useTerminals(
     addCommandsToPane,
     addTodosToPane,
     addPullsToPane,
+    addPullToPane,
     closeTerminalById,
     closeOthersById,
     focusTerminal,
@@ -453,6 +457,7 @@ export function useTerminals(
     openTodosTab,
     openBrowserTab,
     openAppTab,
+    openPullTab,
     closeTerminal: requestCloseTab,
     closeOtherTerminals: requestCloseOthers,
     keepOpen,

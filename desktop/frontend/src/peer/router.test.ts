@@ -181,6 +181,7 @@ describe("translateResult", () => {
       ],
     });
     expect(translateResult("start_check_out_pull_request", A, "app-pr57")).toBe(prefixName(A, "app-pr57"));
+    expect(translateResult("start_duplicate_onto_pull_request", A, "app-pr57")).toBe(prefixName(A, "app-pr57"));
   });
 
   it("prefixes the names a batch removal couldn't remove", () => {

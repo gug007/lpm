@@ -133,6 +133,7 @@ export interface SeedOpenPull {
   ageMs: number;
   checks: { failed: number; pending: number; passed: number };
   openComments: number;
+  files: SeedChange[];
   isDraft?: boolean;
   fromFork?: boolean;
   reviewRequested?: boolean;

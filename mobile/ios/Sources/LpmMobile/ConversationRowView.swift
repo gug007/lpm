@@ -62,6 +62,8 @@ struct ConversationRowView: View, Equatable {
     var open = false
     /// It's the last entry and the agent is idle, so a notice offers the next step.
     var next = false
+    /// It's the reply the session ends on, whose line offers Mark as Read.
+    var last = false
     /// How long a stopped turn ran, in seconds, for its notice.
     var stoppedAfter: Int?
     /// The edit whose diff shows under its line: the newest in the turn the agent is on.
@@ -69,7 +71,7 @@ struct ConversationRowView: View, Equatable {
     let actions: ConversationRowActions
 
     static func == (a: Self, b: Self) -> Bool {
-        a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next
+        a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next && a.last == b.last
             && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
             && a.actions.agentName == b.actions.agentName && a.actions.projectLabel == b.actions.projectLabel
             && a.actions.provider == b.actions.provider && a.meter == b.meter
@@ -158,7 +160,7 @@ struct ConversationRowView: View, Equatable {
                                                                 title: actions.agentName,
                                                                 subtitle: actions.projectLabel.isEmpty
                                                                     ? actions.source.project : actions.projectLabel) : nil,
-                           meta: meta, undoHeld: live, provider: actions.provider,
+                           meta: meta, undoHeld: live, provider: actions.provider, last: last,
                            filesOpen: reply && open, onFiles: { toggleOpen() }, onReview: actions.onReview,
                            onOpenPath: actions.onOpenPath,
                            onCompose: actions.onCompose, onFork: actions.onFork.map { fork in { fork(at) } },

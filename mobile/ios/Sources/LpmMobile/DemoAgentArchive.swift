@@ -1,8 +1,8 @@
 import Foundation
 
 /// Demo handlers for seen and archived agents (`agentArchive`), with the Mac's
-/// Keep finished agents until archived on: opening a finished agent marks it seen,
-/// and it stays listed until it's archived.
+/// Keep finished agents until archived on: a finished agent marked read stays
+/// listed until it's archived.
 extension DemoServer {
     func registerAgentArchiveHandlers() {
         register("clearStatus") { [weak self] o in
@@ -113,20 +113,27 @@ extension DemoWorld {
             ["id": "\(stopped.id)/2", "kind": "notice", "notice": "error",
              "text": "You've hit your weekly limit", "at": stoppedAt],
         ]
-        agentAnswers["demo-mobile-app-claude"] = [AgentAnswer(
-            text: "Settings now follows the system appearance, with its own override.\n\n"
-                + "- An **Appearance** row with System, Light and Dark\n"
-                + "- Colors come from the theme tokens, so nothing is hard-coded\n"
-                + "- Snapshot tests cover both themes\n\n"
-                + "Want me to add the same override to onboarding?",
-            at: nowMs - 9 * minute)]
-        agentAnswers["demo-mobile-app-codex"] = [AgentAnswer(
-            text: "Removed 4 unused packages from package.json.\n\n"
-                + "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n"
-                + "- The lockfile is 1,200 lines shorter\n"
-                + "- Build and tests pass\n\n"
-                + "Nothing imports them any more, so this is safe to merge.",
-            at: nowMs - 41 * minute)]
+        func answered(_ pane: String, _ prompt: String, endedAgo: Int, took: Int, _ reply: String) {
+            let ended = nowMs - endedAgo
+            conversations[pane] = [
+                ["id": "\(pane)/0", "kind": "prompt", "text": prompt, "at": ended - took],
+                ["id": "\(pane)/1", "kind": "text", "text": reply, "at": ended],
+            ]
+            agentAnswers[pane] = [AgentAnswer(text: reply, at: ended)]
+        }
+        answered("demo-mobile-app-claude", "Add dark mode to the settings screen",
+                 endedAgo: 9 * minute, took: 12 * minute + 11_000,
+                 "Settings now follows the system appearance, with its own override.\n\n"
+                    + "- An **Appearance** row with System, Light and Dark\n"
+                    + "- Colors come from the theme tokens, so nothing is hard-coded\n"
+                    + "- Snapshot tests cover both themes\n\n"
+                    + "Want me to add the same override to onboarding?")
+        answered("demo-mobile-app-codex", "Remove dependencies nothing imports", endedAgo: 41 * minute, took: 95_000,
+                 "Removed 4 unused packages from package.json.\n\n"
+                    + "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n"
+                    + "- The lockfile is 1,200 lines shorter\n"
+                    + "- Build and tests pass\n\n"
+                    + "Nothing imports them any more, so this is safe to merge.")
         if let idx = projectIndex("mobile-app") {
             projects[idx].seen = [
                 seen("claude_code_demo-mobile-app-claude", "Done", pane: "demo-mobile-app-claude",

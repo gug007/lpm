@@ -1,8 +1,9 @@
 import { summarizeChecks } from "../../prChecks";
 import { dirname, joinPath } from "../../path";
-import type { ProjectPull, ProjectPulls } from "../../pulls";
+import type { ProjectPull, ProjectPulls, PullChanges } from "../../pulls";
 import type { CommandMap } from "../backend";
 import type { SeedOpenPull } from "../seed/types";
+import { diff, lineCounts } from "./changeText";
 import { giveSlot } from "./copyPorts";
 import { atHead, copyOf } from "./copies";
 import { branchPull } from "./pullRequest";
@@ -28,7 +29,8 @@ function asListed(seed: SeedOpenPull, all: Project[]): ProjectPull | null {
   const live = holder && branchPull(holder.root);
   if (live?.number === seed.number && live.state === "MERGED") return null;
   const checks = live?.number === seed.number ? summarizeChecks(live.checks ?? []) : null;
-  const { ageMs, isDraft = false, fromFork = false, reviewRequested = false, mine = false, ...rest } = seed;
+  const { ageMs, isDraft = false, fromFork = false, reviewRequested = false, mine = false, files, ...rest } = seed;
+  const counts = files.map(lineCounts);
   return {
     ...rest,
     isDraft,
@@ -36,6 +38,9 @@ function asListed(seed: SeedOpenPull, all: Project[]): ProjectPull | null {
     reviewRequested,
     mine,
     checks: checks ?? seed.checks,
+    changedFiles: files.length,
+    additions: counts.reduce((n, c) => n + c.added, 0),
+    deletions: counts.reduce((n, c) => n + c.removed, 0),
     url: urlOf(seed.number),
     createdAt: Math.floor((Date.now() - ageMs) / 1000),
     checkedOutIn: holder?.name ?? null,
@@ -49,17 +54,34 @@ function list({ cwd }: Record<string, unknown>): ProjectPulls {
   return { problem: null, pulls, total: pulls.length, canCheckOut: true };
 }
 
-async function checkOut({ name: source, number }: Record<string, unknown>): Promise<string> {
+function pullOf(from: Project | undefined, number: unknown): SeedOpenPull {
+  const pull = from?.git.pulls?.find((p) => p.number === Number(number));
+  if (!pull) throw new Error(`There's no pull request #${number} in this repository`);
+  return pull;
+}
+
+function changes({ cwd, number }: Record<string, unknown>): PullChanges {
+  const { files } = pullOf(projectAt(String(cwd)), number);
+  return { base: "main", head: `pull-${number}`, files: files.map(({ path, status }) => ({ path, status })) };
+}
+
+/** Both sides of each file, for the `head` that `changes` named. */
+export function pullFileDiffs(cwd: unknown, head: string) {
+  const { files } = pullOf(projectAt(String(cwd)), head.replace("pull-", ""));
+  return Object.fromEntries(files.map((f) => [f.path, diff(f)]));
+}
+
+async function copyOnto({ name: source, number }: Record<string, unknown>, worktree: boolean): Promise<string> {
   const src = project(String(source));
-  const pull = src?.git.pulls?.find((p) => p.number === Number(number));
-  if (!src || !pull) throw new Error(`There's no pull request #${number} in this repository`);
+  if (!src) throw new Error(`project "${source}" not found`);
+  const pull = pullOf(src, number);
   await new Promise((done) => setTimeout(done, CHECKOUT_MS));
   const name = freeName(`${src.parentName ?? src.name}-pr${pull.number}`);
   const copy = copyOf(src, name, joinPath(dirname(src.root), name));
   const { branch, title, isDraft } = pull;
   copy.about = `${title} ${urlOf(pull.number)}`;
-  copy.worktree = true;
-  copy.worktreeBranch = branch;
+  copy.worktree = worktree;
+  copy.worktreeBranch = worktree ? branch : undefined;
   atHead(copy);
   copy.git = {
     ...copy.git,
@@ -77,8 +99,14 @@ async function checkOut({ name: source, number }: Record<string, unknown>): Prom
   return name;
 }
 
+const checkOut = (args: Record<string, unknown>) => copyOnto(args, true);
+const duplicateOnto = (args: Record<string, unknown>) => copyOnto(args, false);
+
 export const pullsCommands: CommandMap = {
   project_pull_requests: list,
+  pull_request_changes: changes,
+  duplicate_onto_pull_request: duplicateOnto,
+  start_duplicate_onto_pull_request: duplicateOnto,
   check_out_pull_request: checkOut,
   start_check_out_pull_request: checkOut,
 };

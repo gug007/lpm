@@ -44,7 +44,6 @@ import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
-import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
@@ -90,11 +89,11 @@ class ProjectsViewModel @Inject constructor(
 
     val linkIcons: StateFlow<Map<String, SiteIcon>> = icons.icons
 
-    /** The replies not read yet, for the strip over the list and the More menu's count. */
-    val unreadReplies: StateFlow<List<AgentReply>> = session.store<AgentRepliesStore>().replies
-        .map { replies -> replies.filter { it.unread } }
+    /** How many replies aren't read yet, for the More menu's count. */
+    val unreadReplies: StateFlow<Int> = session.store<AgentRepliesStore>().replies
+        .map { replies -> replies.count { it.unread } }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val link: Flow<Pair<LinkState, LinkView>> =
         combine(session.link.state, session.link.views, ::Pair)

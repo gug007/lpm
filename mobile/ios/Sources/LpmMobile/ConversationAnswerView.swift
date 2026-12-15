@@ -31,6 +31,8 @@ struct ConversationAnswer: View, Equatable {
     /// The tab's agent is at work, so the turn's undo waits.
     var undoHeld = false
     var provider = "claude"
+    /// It's the session's last, whose line offers Mark as Read.
+    var last = false
     /// The files the turn changed show under the reply.
     var filesOpen = false
     var onFiles: () -> Void = {}
@@ -44,6 +46,7 @@ struct ConversationAnswer: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
             && a.meta == b.meta && a.undoHeld == b.undoHeld && a.provider == b.provider && a.filesOpen == b.filesOpen
+            && a.last == b.last
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
@@ -75,20 +78,10 @@ struct ConversationAnswer: View, Equatable {
                     .padding(.top, 8)
             }
             if reply {
-                if meta != nil {
-                    // Beside the actions where the row has room for both, else under them.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 4) {
-                            actions(read, samples)
-                            metaLine(shown).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            actions(read, samples)
-                            metaLine(shown)
-                        }
-                    }
-                } else {
+                ConversationReplyLine(marks: last ? source : nil, hasMeta: meta != nil) {
                     actions(read, samples)
+                } meta: {
+                    metaLine(shown)
                 }
                 if filesOpen, footer.shows(.files), let changes = meta?.changes, let source {
                     ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath,

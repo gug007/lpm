@@ -1,5 +1,6 @@
 import { DAY, HOUR, MINUTE } from "./clock";
 import type { SeedOpenPull } from "../types";
+import { SAAS_APP_PULL_FILES } from "./saas-app-pull-files";
 
 export const SAAS_APP_PULLS: SeedOpenPull[] = [
   {
@@ -10,6 +11,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 5 * HOUR,
     checks: { failed: 0, pending: 0, passed: 2 },
     openComments: 0,
+    files: SAAS_APP_PULL_FILES[64],
     fromFork: true,
   },
   {
@@ -20,6 +22,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 40 * MINUTE,
     checks: { failed: 0, pending: 2, passed: 1 },
     openComments: 0,
+    files: SAAS_APP_PULL_FILES[61],
     reviewRequested: true,
   },
   {
@@ -30,6 +33,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 3 * HOUR,
     checks: { failed: 0, pending: 0, passed: 3 },
     openComments: 2,
+    files: SAAS_APP_PULL_FILES[57],
     reviewRequested: true,
   },
   {
@@ -40,6 +44,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 4 * DAY,
     checks: { failed: 3, pending: 0, passed: 1 },
     openComments: 0,
+    files: SAAS_APP_PULL_FILES[49],
     isDraft: true,
   },
   {
@@ -50,6 +55,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 2 * HOUR,
     checks: { failed: 0, pending: 2, passed: 1 },
     openComments: 2,
+    files: SAAS_APP_PULL_FILES[42],
     mine: true,
   },
   {
@@ -60,6 +66,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: DAY,
     checks: { failed: 1, pending: 0, passed: 2 },
     openComments: 1,
+    files: SAAS_APP_PULL_FILES[38],
     mine: true,
   },
   {
@@ -70,5 +77,6 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     ageMs: 6 * DAY,
     checks: { failed: 0, pending: 0, passed: 3 },
     openComments: 1,
+    files: SAAS_APP_PULL_FILES[33],
   },
 ];

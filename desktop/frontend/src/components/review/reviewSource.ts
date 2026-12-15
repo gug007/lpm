@@ -5,7 +5,6 @@ import {
   GitChangedFilesStaged,
   GitFileDiff,
   GitFileDiffs,
-  GitFileDiffRef,
   GitFileDiffStaged,
 } from "../../../bridge/commands";
 import { main } from "../../../bridge/models";
@@ -23,7 +22,7 @@ export type FileDiffResult = {
   tooLarge?: boolean;
 };
 
-export type FileDiffRequest = { path: string; status?: string };
+export type FileDiffRequest = { path: string; status?: string; oldPath?: string };
 
 // One descriptor per review source owns its label, whether it is editable, and
 // how to list its changed files / fetch one file's diff. Threading the mode as
@@ -32,11 +31,12 @@ export interface ReviewSource {
   label: string;
   editable: boolean;
   listChanged: (root: string, base: string) => Promise<ChangedFile[]>;
+  // `head` is the commit "base" reads up to, in place of HEAD.
   fetchDiff: (
     root: string,
-    path: string,
+    file: FileDiffRequest,
     base: string,
-    status?: string,
+    head?: string,
   ) => Promise<FileDiffResult>;
   // Batch of `fetchDiff`: one backend call resolves every requested file's diff,
   // keyed by path. Used by the all-files pool to avoid one command per file.
@@ -44,6 +44,7 @@ export interface ReviewSource {
     root: string,
     files: FileDiffRequest[],
     base: string,
+    head?: string,
   ) => Promise<Record<string, FileDiffResult>>;
 }
 
@@ -52,7 +53,7 @@ export const REVIEW_SOURCES: Record<ReviewMode, ReviewSource> = {
     label: "Working tree",
     editable: true,
     listChanged: (root) => GitChangedFiles(root),
-    fetchDiff: (root, path, _base, status) => GitFileDiff(root, path, status),
+    fetchDiff: (root, { path, status }) => GitFileDiff(root, path, status),
     fetchDiffs: (root, files, base) => GitFileDiffs(root, files, "working", base),
   },
   base: {
@@ -60,14 +61,15 @@ export const REVIEW_SOURCES: Record<ReviewMode, ReviewSource> = {
     editable: false,
     listChanged: (root, base) =>
       base ? GitChangedFilesRef(root, base) : Promise.resolve([]),
-    fetchDiff: (root, path, base) => GitFileDiffRef(root, path, base),
-    fetchDiffs: (root, files, base) => GitFileDiffs(root, files, "base", base),
+    fetchDiff: async (root, file, base, head) =>
+      (await GitFileDiffs(root, [file], "base", base, head))[file.path],
+    fetchDiffs: (root, files, base, head) => GitFileDiffs(root, files, "base", base, head),
   },
   staged: {
     label: "Staged",
     editable: false,
     listChanged: (root) => GitChangedFilesStaged(root),
-    fetchDiff: (root, path) => GitFileDiffStaged(root, path),
+    fetchDiff: (root, { path }) => GitFileDiffStaged(root, path),
     fetchDiffs: (root, files, base) => GitFileDiffs(root, files, "staged", base),
   },
 };

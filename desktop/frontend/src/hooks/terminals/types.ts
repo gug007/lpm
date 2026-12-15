@@ -1,5 +1,5 @@
 import { type RefObject } from "react";
-import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type SplitDirection, type TerminalInstance } from "../../paneTree";
+import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
 import type { ModelPick } from "../../agentModelSwitch";
@@ -83,6 +83,8 @@ export interface UseTerminalsResult {
   openBrowserTab: (url: string, label?: string, paneId?: string) => Promise<void>;
   // Show an action's app, in the tab already on it or a new one.
   openAppTab: (seed: AppTabSeed, paneId?: string) => Promise<void>;
+  // Show a pull request's changes, in the tab already on it or a new one.
+  openPullTab: (seed: PullTabSeed, paneId: string) => void;
   closeTerminal: (paneId: string, tabIdx: number) => void;
   // Start a terminal whose process has ended again in its own tab.
   restartTerminal: (terminalId: string) => Promise<void>;

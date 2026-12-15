@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import { ProjectPullRequests } from "../../bridge/commands";
-import { isPeerName } from "../peer/markers";
-import { MACHINE } from "../machineWords";
-import type { ProjectPull, ProjectPulls } from "../pulls";
+import { displayNameForProjectName } from "../components/ProjectNameDisplay";
+import { pullError, type ProjectPull, type ProjectPulls } from "../pulls";
+import { loadPullWay, savePullWay, type PullCopyWay, type PullWay } from "../pullWays";
 import { useAppStore } from "./app";
 import { useSettingsStore } from "./settings";
 
-export type PullCheckout = { state: "busy" } | { state: "failed"; error: string };
+export type PullCheckout = { way: PullCopyWay } & ({ state: "busy" } | { state: "failed"; error: string });
 
 interface ProjectEntry {
   list?: ProjectPulls;
@@ -16,23 +16,27 @@ interface ProjectEntry {
   readAt: number;
   /** By pull request number. */
   checkouts: Record<number, PullCheckout>;
+  /** What was last done with one of them, said on its row. */
+  note?: { number: number; text: string };
 }
 
 interface PullsStore {
   projects: Record<string, ProjectEntry>;
+  /** What every row's button leads with. */
+  way: PullWay;
+  setWay: (way: PullWay) => void;
+  /** Says what was done with a pull request, in place of what went wrong. */
+  setNote: (project: string, number: number, text: string) => void;
   /** `fresh` asks GitHub again however recent the list is. */
   load: (project: string, root: string, fresh?: boolean) => Promise<void>;
-  checkOut: (project: string, pull: ProjectPull) => Promise<void>;
+  /** Makes a copy of the project on the pull request's branch. */
+  checkOut: (project: string, pull: ProjectPull, way: PullCopyWay) => Promise<void>;
 }
 
 const EMPTY: ProjectEntry = { loading: false, readAt: 0, checkouts: {} };
 
-function readError(project: string, err: unknown): string {
-  const text = String(err);
-  return isPeerName(project) && text.includes("project_pull_requests") && /not found/i.test(text)
-    ? `Update lpm on ${MACHINE.otherMachine} to see this project's pull requests.`
-    : text;
-}
+const readError = (project: string, err: unknown) =>
+  pullError(project, String(err), "project_pull_requests", "see this project's pull requests");
 
 export const usePulls = create<PullsStore>((set, get) => {
   const entry = (project: string) => get().projects[project] ?? EMPTY;
@@ -45,10 +49,21 @@ export const usePulls = create<PullsStore>((set, get) => {
 
   return {
     projects: {},
+    way: loadPullWay(),
+
+    setWay: (way) => {
+      savePullWay(way);
+      set({ way });
+    },
+
+    setNote: (project, number, text) => {
+      setCheckout(project, number, undefined);
+      patch(project, { note: text ? { number, text } : undefined });
+    },
 
     load: async (project, root, fresh = false) => {
       if (entry(project).loading) return;
-      patch(project, { loading: true });
+      patch(project, fresh ? { loading: true, note: undefined } : { loading: true });
       try {
         const list = await ProjectPullRequests(project, root, fresh);
         patch(project, { list, error: undefined, loading: false, readAt: Date.now() });
@@ -57,13 +72,14 @@ export const usePulls = create<PullsStore>((set, get) => {
       }
     },
 
-    checkOut: async (project, pull) => {
+    checkOut: async (project, pull, way) => {
       if (entry(project).checkouts[pull.number]?.state === "busy") return;
-      setCheckout(project, pull.number, { state: "busy" });
+      setCheckout(project, pull.number, { way, state: "busy" });
+      patch(project, { note: undefined });
       let copy = "";
       let error = "";
       await useAppStore.getState().bulkDuplicate(project, 1, {
-        mode: "worktree",
+        mode: way === "duplicate" ? "copy" : "worktree",
         pull,
         reinstallDeps: useSettingsStore.getState().duplicateReinstallDeps ?? false,
         keepSelection: true,
@@ -74,11 +90,17 @@ export const usePulls = create<PullsStore>((set, get) => {
           error = message;
         },
       });
-      setCheckout(project, pull.number, copy ? undefined : { state: "failed", error });
+      setCheckout(project, pull.number, copy ? undefined : { way, state: "failed", error });
+      if (!copy) return;
+      const copyLabel = displayNameForProjectName(copy, useAppStore.getState().projects);
       const { list } = entry(project);
-      if (!copy || !list) return;
-      const pulls = list.pulls.map((p) => (p.number === pull.number ? { ...p, checkedOutIn: copy } : p));
-      patch(project, { list: { ...list, pulls } });
+      patch(project, {
+        note: { number: pull.number, text: `Made the ${way} ${copyLabel} on this branch.` },
+        list: list && {
+          ...list,
+          pulls: list.pulls.map((p) => (p.number === pull.number ? { ...p, checkedOutIn: copy } : p)),
+        },
+      });
     },
   };
 });

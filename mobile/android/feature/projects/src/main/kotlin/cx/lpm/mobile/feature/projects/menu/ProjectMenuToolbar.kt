@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
@@ -37,6 +38,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.finishedAgent
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.CommandsKey
 import cx.lpm.mobile.core.navigation.GitAutoKey
@@ -67,9 +69,10 @@ import kotlinx.coroutines.launch
  * for its actions when it has some, and the "…" menu (green while it runs, a
  * spinner while a Start/Stop is out), plus everything that menu opens. On a
  * terminal's screen ([terminal]) its Rename names that tab, [view] leads the menu on
- * an agent's, and [onFind] follows it while that tab is live here, then Mark as finished while
- * its agent is paused, then [onUndoTurns] where its agent shows no chat. [onSpawnedTerminal]
- * is told about a terminal an action run spawns.
+ * an agent's, then come Mark as Read or Mark as Unread once that agent finished, [onFind]
+ * while the tab is live here, Mark as finished while its agent is paused and [onUndoTurns]
+ * where its agent shows no chat. [onSpawnedTerminal] is told about a terminal an action run
+ * spawns.
  */
 @Composable
 fun ProjectMenuToolbar(
@@ -110,6 +113,12 @@ fun ProjectMenuToolbar(
     val paused = terminal?.takeIf { state.canFinishPaused }
         ?.let { agentRow(live, it.id, System.currentTimeMillis()) }
         ?.takeIf { it.pause != null }
+    val finished = terminal?.let { finishedAgent(live, it.id, System.currentTimeMillis()) }
+    val markRead = { read: Boolean ->
+        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        terminal?.id?.let { if (read) viewModel.markRead(it) else viewModel.markUnread(it) }
+        Unit
+    }
     val actions = ProjectMenuActions(
         view = view,
         find = onFind,
@@ -119,6 +128,16 @@ fun ProjectMenuToolbar(
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.finishPausedAgent(it)
             }
+        },
+        markRead = if (finished != null && !finished.seen) {
+            { markRead(true) }
+        } else {
+            null
+        },
+        markUnread = if (finished != null && canMarkAgentUnread(finished, state.canMarkUnread)) {
+            { markRead(false) }
+        } else {
+            null
         },
         start = viewModel::start,
         stop = { confirmRisky.stopProject(live.label) { viewModel.stop() } },

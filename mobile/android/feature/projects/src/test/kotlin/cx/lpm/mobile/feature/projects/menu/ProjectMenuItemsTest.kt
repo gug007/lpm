@@ -1,6 +1,9 @@
 package cx.lpm.mobile.feature.projects.menu
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -152,6 +155,33 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("Find in Terminal").assertExists()
         compose.onNodeWithText("Mark as finished").performClick()
         assertEquals(listOf("finish"), events)
+    }
+
+    @Test
+    fun aFinishedAgentsTabMarksItReadOrUnread() {
+        var read by mutableStateOf(false)
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(
+                                markRead = { events += "read" }.takeIf { !read },
+                                markUnread = { events += "unread" }.takeIf { read }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Mark as Unread").assertDoesNotExist()
+        compose.onNodeWithText("Mark as Read").performClick()
+        read = true
+        compose.onNodeWithText("Mark as Read").assertDoesNotExist()
+        compose.onNodeWithText("Mark as Unread").performClick()
+        assertEquals(listOf("read", "unread"), events)
     }
 
     @Test

@@ -17,9 +17,12 @@ import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
+import cx.lpm.mobile.core.data.projects.markSessionRead
+import cx.lpm.mobile.core.data.projects.markSessionUnread
 import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -78,6 +81,8 @@ data class ProjectMenuUiState(
     val canManageCommands: Boolean = false,
     /** The Mac marks a paused agent finished (a terminal's Mark as finished). */
     val canFinishPaused: Boolean = false,
+    /** The Mac lists read agents, so one can go back to unread (a terminal's Mark as Unread). */
+    val canMarkUnread: Boolean = false,
     /** The Mac keeps a project's About (About…). */
     val canEditAbout: Boolean = false,
     /** The Mac reviews pull requests through `gh` (Waiting for Your Review). */
@@ -148,6 +153,7 @@ class ProjectMenuViewModel @AssistedInject constructor(
             canShowHistory = live != null && s.store<GitHistoryStore>().canShowHistory(live),
             canManageCommands = s.store<LpmCommandsStore>().available,
             canFinishPaused = s.store<ProjectsStore>().canFinishPausedAgents,
+            canMarkUnread = s.store<ProjectsStore>().canArchiveAgents,
             canEditAbout = s.store<ProjectsStore>().canEditAbout,
             canReviewPrs = reviews.canReview(snapshot),
             waitingReviews = review.waiting[project]?.size ?: 0,
@@ -208,6 +214,10 @@ class ProjectMenuViewModel @AssistedInject constructor(
     fun setWorkStatus(input: WorkStatusInput?) = projects?.setWorkStatus(project, input)
 
     fun finishPausedAgent(row: ProjectAgentRow) = projects?.finishPausedAgent(row, project)
+
+    fun markRead(terminal: String) = session?.markSessionRead(terminal, project)
+
+    fun markUnread(terminal: String) = session?.markSessionUnread(terminal, project)
 
     fun setAutoPull(value: Boolean?) {
         if (value == uiState.value.project?.autoPull) return

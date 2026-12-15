@@ -269,6 +269,12 @@ fun agentRowsByTerminal(rows: List<ProjectAgentRow>): Map<String, ProjectAgentRo
 fun agentRow(project: Project, terminal: String, now: Long): ProjectAgentRow? =
     agentRowsByTerminal(projectAgentRows(project, now, tabTitles = emptyMap()))[terminal]
 
+/** The agent of one terminal once its turn ended, read or not. */
+fun finishedAgent(project: Project, terminal: String, now: Long): ProjectAgentRow? =
+    projectAgentList(project, now, tabTitles = emptyMap())
+        .firstOrNull { it.terminalId == terminal }
+        ?.takeIf { it.state.isFinished }
+
 /** "45s", "4m 30s", "2m", "2h 5m", "2h": [secs] to the second while under an hour. */
 fun formatDuration(secs: Long): String {
     if (secs < 60) return "${maxOf(0, secs)}s"

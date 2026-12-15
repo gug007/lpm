@@ -285,6 +285,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     addCommandsToPane,
     addTodosToPane,
     addPullsToPane,
+    openPullTab,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
@@ -1371,6 +1372,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddCommands={openCommandsInPane}
             onAddTodos={openTodosInPane}
             onAddPulls={duplicateProject ? openPullsInPane : undefined}
+            onReadPull={openPullTab}
             onAddFiles={showFilesInPane}
             onResumeSession={onResumeSession}
             onOpenChat={sessionsReachable ? openChat : undefined}

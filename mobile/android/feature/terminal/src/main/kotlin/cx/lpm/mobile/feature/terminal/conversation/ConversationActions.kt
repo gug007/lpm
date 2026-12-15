@@ -124,6 +124,8 @@ internal class ConversationActions(
      * Mac can't read it.
      */
     val onOpenAgent: ((String) -> Unit)? = null,
+    /** Marks the session's agent read, or unread again. */
+    val onMarkRead: (read: Boolean) -> Unit = {},
     /** Puts another of the project's tabs on screen, by its terminal id; null where it can't. */
     val onOpenTab: ((String) -> Unit)? = null,
     /** What a chat with nothing in it yet can start from; null for none. */

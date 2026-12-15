@@ -10,6 +10,9 @@ fn node(number: u64, extra: Value) -> Value {
         "createdAt": "2026-04-14T09:00:00Z",
         "headRefName": format!("feat/{number}"),
         "isCrossRepository": false,
+        "changedFiles": 17,
+        "additions": 354,
+        "deletions": 182,
         "author": { "login": "maria" },
         "reviewThreads": { "nodes": [] },
         "commits": { "nodes": [{ "commit": { "statusCheckRollup": null } }] },
@@ -84,6 +87,10 @@ fn reads_a_draft_from_a_fork_and_its_open_conversations() {
     assert!(pull.is_draft && pull.from_fork);
     assert_eq!(pull.open_comments, 2);
     assert_eq!(pull.created_at, 1_776_157_200);
+    assert_eq!(
+        (pull.changed_files, pull.additions, pull.deletions),
+        (17, 354, 182)
+    );
 }
 
 #[test]

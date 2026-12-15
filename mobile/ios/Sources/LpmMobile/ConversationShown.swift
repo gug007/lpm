@@ -5,6 +5,8 @@ struct ConversationShown {
     var rows: [ConversationRow] = []
     /// The row the "New" divider goes above.
     var newRow: String?
+    /// The reply the session ends on; nil when its last turn left none.
+    var reply: String?
     /// The live turn's to-do list.
     var plan: [ConversationTodo]?
     var links = ConversationFileLinks(files: [])
@@ -51,6 +53,7 @@ final class ConversationShownCache {
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }
         shown.rows = rows
         shown.newRow = firstNew.flatMap { id in rows.first { $0.holds(id) }?.id }
+        shown.reply = ConversationRow.lastReply(rows)
         shown.plan = working ? livePlan(items) : nil
         shown.working = working
         shown.entries = items.map(\.id)

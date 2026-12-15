@@ -386,7 +386,7 @@ final class AppModel {
     @ObservationIgnored var pendingAgentPrompt: [String: String] = [:]
     // The finish each tab's answer was last asked for, by when it ended.
     @ObservationIgnored var keepingAnswers: [String: Int] = [:]
-    // This Mac's kept answers by terminal id, for Replies and Messages.
+    // This Mac's kept answers by terminal id, for Messages.
     var replyAnswers: [String: AgentAnswerStore.Answer] = [:]
     @ObservationIgnored var replyAnswersLoaded = false
 
@@ -2011,9 +2011,8 @@ final class AppModel {
         }
     }
 
-    /// Retire the finish or problem a terminal shows once the user is looking at
-    /// it, as clicking its tab does on the desktop. A wait stays: the agent is
-    /// still asking for something.
+    /// Retire the finish or problem a terminal shows, as clicking its tab does on the
+    /// desktop. A wait stays: the agent is still asking for something.
     func markTerminalSeen(project: String, paneId: String) {
         let entries = projects.first(where: { $0.name == project })?.statusEntries ?? []
         let seen = Set(entries.filter { $0.paneID == paneId && ($0.value == "Done" || $0.value == "Error") }

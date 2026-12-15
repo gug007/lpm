@@ -133,7 +133,8 @@ struct AgentConversationView: View {
                             // Only the row with the previewed edit is given it, so a new
                             // one leaves the others as they are.
                             ConversationRowView(row: row, live: shown.live, open: opened.contains(row.id),
-                                                next: row.id == last, stoppedAfter: shown.stopped[row.id],
+                                                next: row.id == last, last: row.id == shown.reply,
+                                                stoppedAfter: shown.stopped[row.id],
                                                 preview: preview.flatMap { row.holds($0) ? $0 : nil },
                                                 actions: actions)
                                 .equatable()
@@ -151,6 +152,9 @@ struct AgentConversationView: View {
                     }
                 }
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
+                if shown.reply == nil, !shown.working, !shown.live, !ahead, !list.items.isEmpty, list.sending.isEmpty {
+                    ConversationReadMarkLine(source: source)
+                }
                 ForEach(list.sending) { prompt in
                     ConversationPendingPrompt(prompt: prompt, agent: actions.agent, links: actions.promptLinks(nil),
                                               onRetry: {

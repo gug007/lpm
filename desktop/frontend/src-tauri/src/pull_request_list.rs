@@ -15,6 +15,7 @@ const FRESH: Duration = Duration::from_secs(30);
 
 const QUERY: &str = "\
 fragment Pull on PullRequest{number title url isDraft createdAt headRefName isCrossRepository \
+changedFiles additions deletions \
 author{login} reviewThreads(first:100){nodes{isResolved}} \
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename \
 ...on CheckRun{name status conclusion startedAt checkSuite{workflowRun{workflow{name}}}} \
@@ -56,6 +57,9 @@ pub struct ProjectPull {
     pub checks: PullChecks,
     /// Review conversations nobody has resolved.
     pub open_comments: usize,
+    pub changed_files: u64,
+    pub additions: u64,
+    pub deletions: u64,
     pub review_requested: bool,
     pub mine: bool,
     /// The project, this one or a copy of it, that has its branch checked out.
@@ -205,6 +209,7 @@ fn pull_of(node: &Value) -> Option<ProjectPull> {
             .unwrap_or_default()
     };
     let flag = |path: &str| node.pointer(path) == Some(&Value::Bool(true));
+    let count = |key: &str| node.get(key).and_then(Value::as_u64).unwrap_or(0);
     let number = node.get("number").and_then(Value::as_u64)?;
     Some(ProjectPull {
         number,
@@ -226,6 +231,9 @@ fn pull_of(node: &Value) -> Option<ProjectPull> {
             .iter()
             .filter(|thread| thread.get("isResolved") == Some(&Value::Bool(false)))
             .count(),
+        changed_files: count("changedFiles"),
+        additions: count("additions"),
+        deletions: count("deletions"),
         review_requested: false,
         mine: false,
         checked_out_in: None,

@@ -12,14 +12,19 @@ interface PullRowProps {
   pull: ProjectPull;
   projectName: string;
   canCheckOut: boolean;
+  onRead: (pull: ProjectPull) => void;
 }
 
 const FACT = "inline-flex shrink-0 items-center gap-1 whitespace-nowrap";
 
-export function PullRow({ pull, projectName, canCheckOut }: PullRowProps) {
+export function PullRow({ pull, projectName, canCheckOut, onRead }: PullRowProps) {
   const failed = usePulls((s) => {
     const checkout = s.projects[projectName]?.checkouts[pull.number];
     return checkout?.state === "failed" ? checkout.error : "";
+  });
+  const note = usePulls((s) => {
+    const last = s.projects[projectName]?.note;
+    return last?.number === pull.number ? last.text : "";
   });
   const { Icon, color, label } = prLook({ state: "OPEN", isDraft: pull.isDraft });
   const checks = pullChecks(pull);
@@ -45,7 +50,7 @@ export function PullRow({ pull, projectName, canCheckOut }: PullRowProps) {
           )}
           {pull.fromFork && (
             <span
-              title="From a fork. When you check it out, lpm installs and trusts nothing in it for you."
+              title="From a fork. In a copy on its branch, lpm installs and trusts nothing in it for you."
               className="inline-flex shrink-0 items-center gap-1 self-center text-[11px] text-[var(--accent-purple)]"
             >
               <GitFork size={11} />
@@ -80,8 +85,13 @@ export function PullRow({ pull, projectName, canCheckOut }: PullRowProps) {
             {failed}
           </p>
         )}
+        {note && (
+          <p role="status" className="text-[12px] leading-snug text-[var(--accent-blue-text)]">
+            {note}
+          </p>
+        )}
       </div>
-      <PullAction pull={pull} projectName={projectName} canCheckOut={canCheckOut} />
+      <PullAction pull={pull} projectName={projectName} canCheckOut={canCheckOut} onRead={onRead} />
     </li>
   );
 }

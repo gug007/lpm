@@ -885,17 +885,33 @@ pub(crate) fn run_duplicate(
     reinstall_deps: bool,
     pull_latest: bool,
 ) -> Result<(), String> {
-    let new_root = &plan.new_root;
-    let source_root = Path::new(&plan.src_root);
+    copy_folder(plan, exclude_uncommitted, reinstall_deps)?;
+    if pull_latest {
+        let _ = pull_latest_branch(&plan.new_root);
+    }
+    settle_copy(app, plan, marks, true, reinstall_deps)
+}
 
-    if source_root.join(".git").is_file() {
+fn is_linked_checkout(root: &Path) -> bool {
+    root.join(".git").is_file()
+}
+
+/// Copies the source's folder to the plan's, leaving nothing behind when it
+/// can't. `skip_node_modules` is for a copy that installs its own.
+pub(crate) fn copy_folder(
+    plan: &DuplicatePlan,
+    exclude_uncommitted: bool,
+    skip_node_modules: bool,
+) -> Result<(), String> {
+    let new_root = &plan.new_root;
+    if is_linked_checkout(plan.source_root()) {
         return Err(
             "This project is a linked Git checkout. Choose Git worktree mode to duplicate it."
                 .into(),
         );
     }
 
-    if let Err(e) = cp_clone(source_root, new_root, reinstall_deps) {
+    if let Err(e) = cp_clone(plan.source_root(), new_root, skip_node_modules) {
         let _ = std::fs::remove_dir_all(new_root);
         return Err(e);
     }
@@ -908,11 +924,41 @@ pub(crate) fn run_duplicate(
             return Err(e);
         }
     }
+    Ok(())
+}
 
-    if pull_latest {
-        let _ = pull_latest_branch(new_root);
+/// Gets a copy whose config is written ready to work in. Claude Code's trust in
+/// the source carries over only when `trusted`.
+fn open_copy(
+    app: &AppHandle,
+    plan: &DuplicatePlan,
+    trusted: bool,
+    reinstall_deps: bool,
+) -> Result<(), String> {
+    let new_root = &plan.new_root;
+    if trusted {
+        crate::claude_trust::carry_trust(plan.source_root(), new_root);
     }
+    crate::lpm_commands_shared::refresh(&plan.new_name);
+    let _ = app.emit("projects-changed", ());
 
+    if reinstall_deps {
+        if let Some(pm) = crate::detect::package_manager_of(new_root) {
+            run_install(new_root, pm)?;
+        }
+    }
+    Ok(())
+}
+
+/// Lists a copied folder as a project and opens it as `open_copy` does.
+pub(crate) fn settle_copy(
+    app: &AppHandle,
+    plan: &DuplicatePlan,
+    marks: CopyMarks,
+    trusted: bool,
+    reinstall_deps: bool,
+) -> Result<(), String> {
+    let new_root = &plan.new_root;
     let write = with_free_slot(&plan.original, |slot| {
         write_project_yaml(&plan.new_name, |m| {
             yset(m, "name", plan.new_name.as_str());
@@ -930,16 +976,7 @@ pub(crate) fn run_duplicate(
         let _ = std::fs::remove_dir_all(new_root);
         return Err(e);
     }
-    crate::claude_trust::carry_trust(source_root, new_root);
-    crate::lpm_commands_shared::refresh(&plan.new_name);
-    let _ = app.emit("projects-changed", ());
-
-    if reinstall_deps {
-        if let Some(pm) = crate::detect::package_manager_of(new_root) {
-            run_install(new_root, pm)?;
-        }
-    }
-    Ok(())
+    open_copy(app, plan, trusted, reinstall_deps)
 }
 
 fn prepare_worktree_duplicate(
@@ -951,15 +988,29 @@ fn prepare_worktree_duplicate(
     Ok(plan)
 }
 
-/// A worktree's plan under `<project>-<suffix>`, numbered while that is taken.
-pub(crate) fn prepare_named_worktree(name: &str, suffix: &str) -> Result<DuplicatePlan, String> {
-    let plan = plan_duplicate(name, |original, parent_dir| {
+/// A copy's plan under `<project>-<suffix>`, numbered while that is taken.
+fn plan_named(name: &str, suffix: &str) -> Result<DuplicatePlan, String> {
+    plan_duplicate(name, |original, parent_dir| {
         let taken = |name: &str| config::project_exists(name) || parent_dir.join(name).exists();
         let name = adopt::available_name(&format!("{original}-{suffix}"), taken);
         let root = parent_dir.join(&name);
         Ok((name, root))
-    })?;
+    })
+}
+
+pub(crate) fn prepare_named_worktree(name: &str, suffix: &str) -> Result<DuplicatePlan, String> {
+    let plan = plan_named(name, suffix)?;
     ensure_worktree_source(plan.source_root())?;
+    Ok(plan)
+}
+
+/// A plan for a full copy that starts on a branch of its own, so a worktree,
+/// whose folder can't be copied whole, gives way to the project it came from.
+pub(crate) fn prepare_named_copy(name: &str, suffix: &str) -> Result<DuplicatePlan, String> {
+    let plan = plan_named(name, suffix)?;
+    if is_linked_checkout(plan.source_root()) && plan.original != name {
+        return plan_named(&plan.original, suffix);
+    }
     Ok(plan)
 }
 
@@ -988,8 +1039,8 @@ pub(crate) fn write_worktree_config(
     })
 }
 
-/// Makes a worktree whose config is written ready to work in. Claude Code's
-/// trust in the source carries over only when `trusted`.
+/// Brings over the files Git leaves out of a worktree whose config is written,
+/// then opens it as `open_copy` does.
 pub(crate) fn settle_worktree(
     app: &AppHandle,
     plan: &DuplicatePlan,
@@ -1000,18 +1051,7 @@ pub(crate) fn settle_worktree(
     for failure in crate::worktree_files::bring(&plan.original, source_root, &plan.new_root) {
         eprintln!("worktree {}: couldn't bring {failure}", plan.new_name);
     }
-    if trusted {
-        crate::claude_trust::carry_trust(source_root, &plan.new_root);
-    }
-    crate::lpm_commands_shared::refresh(&plan.new_name);
-    let _ = app.emit("projects-changed", ());
-
-    if reinstall_deps {
-        if let Some(pm) = crate::detect::package_manager_of(&plan.new_root) {
-            run_install(&plan.new_root, pm)?;
-        }
-    }
-    Ok(())
+    open_copy(app, plan, trusted, reinstall_deps)
 }
 
 fn run_worktree_duplicate(

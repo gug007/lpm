@@ -21,7 +21,6 @@ enum NotificationRoute: Hashable {
     case stats
     case todos
     case messages
-    case reply(project: String, terminal: String)
 }
 
 // Root view: show pairing until at least one Mac is saved, then the projects list.
@@ -450,14 +449,15 @@ struct ProjectsView: View {
         .tracksListRow(ListEdgeRow.pinnedID(project.name))
     }
 
+    private var messagesTitle: String {
+        let unread = model.agentReplies().count(where: \.unread)
+        return unread == 0 ? "Messages" : "Messages (\(unread))"
+    }
+
     var body: some View {
         let pinned = model.pinnedProjects
-        let unreadReplies = model.agentReplies().filter(\.unread)
         projectList {
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
-            if !unreadReplies.isEmpty {
-                RepliesStrip(replies: unreadReplies)
-            }
             if !pinned.isEmpty {
                 Section("Pinned") {
                     ForEach(pinned) { pinnedLink($0) }
@@ -551,7 +551,7 @@ struct ProjectsView: View {
                     menuLink(model.automationsUnread > 0
                              ? "Automations (\(model.automationsUnread))" : "Automations",
                              systemImage: "clock.arrow.circlepath", .automations)
-                    menuLink(unreadReplies.isEmpty ? "Messages" : "Messages (\(unreadReplies.count))",
+                    menuLink(messagesTitle,
                              systemImage: "bubble.left.and.text.bubble.right", .messages)
                     if model.todos.available {
                         menuLink(model.todos.openCount > 0 ? "To-dos (\(model.todos.openCount))" : "To-dos",

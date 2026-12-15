@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type { PullGroup } from "../../pulls";
+import type { ProjectPull, PullGroup } from "../../pulls";
 import { PullRow } from "./PullRow";
 
 interface PullGroupSectionProps {
   group: PullGroup;
   projectName: string;
   canCheckOut: boolean;
+  onRead: (pull: ProjectPull) => void;
 }
 
-export function PullGroupSection({ group, projectName, canCheckOut }: PullGroupSectionProps) {
+export function PullGroupSection({ group, projectName, canCheckOut, onRead }: PullGroupSectionProps) {
   const [open, setOpen] = useState(true);
   return (
     <section>
@@ -26,7 +27,13 @@ export function PullGroupSection({ group, projectName, canCheckOut }: PullGroupS
       {open && (
         <ul>
           {group.pulls.map((pull) => (
-            <PullRow key={pull.number} pull={pull} projectName={projectName} canCheckOut={canCheckOut} />
+            <PullRow
+              key={pull.number}
+              pull={pull}
+              projectName={projectName}
+              canCheckOut={canCheckOut}
+              onRead={onRead}
+            />
           ))}
         </ul>
       )}

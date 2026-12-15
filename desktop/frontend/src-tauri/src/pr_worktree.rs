@@ -102,13 +102,24 @@ pub(crate) fn can_drop_branch(cwd: &str, branch: &str) -> bool {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Pull {
+pub(crate) struct Pull {
     title: String,
     url: String,
     is_cross_repository: bool,
 }
 
-fn read(cwd: &str, number: u64) -> Result<Pull, String> {
+impl Pull {
+    pub(crate) fn about(&self) -> String {
+        format!("{} {}", self.title, self.url)
+    }
+
+    /// False for a fork's, whose code is anyone's.
+    pub(crate) fn ours(&self) -> bool {
+        !self.is_cross_repository
+    }
+}
+
+pub(crate) fn read(cwd: &str, number: u64) -> Result<Pull, String> {
     let json = gh_out(
         cwd,
         &[
@@ -133,8 +144,8 @@ fn local_branches(cwd: &str) -> Vec<String> {
     .collect()
 }
 
-/// Puts the worktree at `root` on the pull request's branch, and names it.
-fn switch_to(root: &str, number: u64, from_fork: bool) -> Result<String, String> {
+/// Puts the checkout at `root` on the pull request's branch, and names it.
+pub(crate) fn switch_to(root: &str, number: u64, from_fork: bool) -> Result<String, String> {
     let number = number.to_string();
     let mut envs = GH_QUIET.to_vec();
     if from_fork {
@@ -196,9 +207,10 @@ fn run(
         Err(cleanup) => format!("{error}; cleanup failed: {cleanup}"),
     };
 
-    let branch = switch_to(&root, number, pull.is_cross_repository).map_err(|e| undo(e, None))?;
+    let ours = pull.ours();
+    let branch = switch_to(&root, number, !ours).map_err(|e| undo(e, None))?;
     let made = (!had.contains(&branch)).then_some(branch.as_str());
-    let about = format!("{} {}", pull.title, pull.url);
+    let about = pull.about();
     let marks = CopyMarks {
         label: None,
         about: Some(&about),
@@ -206,11 +218,10 @@ fn run(
     remember(&root, &branch, number, made.is_some())
         .and_then(|()| projects_crud::write_worktree_config(plan, marks, Some(&branch)))
         .map_err(|e| undo(e, made))?;
-    let ours = !pull.is_cross_repository;
     projects_crud::settle_worktree(app, plan, ours, ours && reinstall_deps)
 }
 
-fn remember(root: &str, branch: &str, number: u64, made: bool) -> Result<(), String> {
+pub(crate) fn remember(root: &str, branch: &str, number: u64, made: bool) -> Result<(), String> {
     link(root, branch, PULL_KEY, &number.to_string())?;
     if made {
         let head = git_out(root, &["rev-parse", "HEAD"])?;

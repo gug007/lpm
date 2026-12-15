@@ -5,29 +5,13 @@ import { decorate } from "./gitDecorations";
 import type { ReviewScope } from "./ReviewScopeSwitch";
 import { useBranchChanges } from "./useBranchChanges";
 import { useChangedFiles, type ChangedFile } from "./useChangedFiles";
+import { useDiffLayout } from "./useDiffLayout";
 import { useDiffView } from "./useDiffView";
 import { useFileDiscard } from "./useFileDiscard";
 
 const CHANGES_ONLY_KEY = "lpm:filesChangesOnly";
-const SIDE_BY_SIDE_KEY = "lpm:filesDiffSplit";
-const WORD_WRAP_KEY = "lpm:filesDiffWrap";
 const NO_DECORATIONS: ReadonlyMap<string, string> = new Map();
 const NO_FILES: ChangedFile[] = [];
-
-function useStoredFlag(key: string, fallback: boolean) {
-  const [on, setOn] = useState(() => {
-    const stored = localStorage.getItem(key);
-    return stored === null ? fallback : stored === "1";
-  });
-  const set = useCallback(
-    (next: boolean) => {
-      localStorage.setItem(key, next ? "1" : "0");
-      setOn(next);
-    },
-    [key],
-  );
-  return [on, set] as const;
-}
 
 // The git side of the Files tab: what changed, how the tree marks it, and
 // which git view the editor shows — the open file against HEAD, or every
@@ -64,8 +48,7 @@ export function useChangesView(
   useEffect(() => {
     if (holdKey) holdStack(holdKey, { shown: allWanted });
   }, [holdKey, allWanted]);
-  const [sideBySide, showSideBySide] = useStoredFlag(SIDE_BY_SIDE_KEY, true);
-  const [wordWrap, showWordWrap] = useStoredFlag(WORD_WRAP_KEY, false);
+  const layout = useDiffLayout();
   // The open file's diff is always against HEAD, so its own changes decide.
   const status = selectedPath ? workingDecorations.get(selectedPath) : undefined;
   const diff = useDiffView(root, selectedPath, status, active);
@@ -117,9 +100,6 @@ export function useChangesView(
     allChanges,
     stackMounted: allChanges || (stackShown && changesOnly && files.length > 0),
     showAllChanges: setAllWanted,
-    sideBySide,
-    showSideBySide,
-    wordWrap,
-    showWordWrap,
+    ...layout,
   };
 }

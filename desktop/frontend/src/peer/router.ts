@@ -320,6 +320,18 @@ function markPaths(slug: string, list: unknown): unknown {
   return Array.isArray(list) ? list.map((entry) => markPath(slug, entry)) : list;
 }
 
+// Every call that makes a copy of a project and answers with its name.
+const COPY_CMDS = new Set([
+  "duplicate_project",
+  "start_duplicate_project",
+  "duplicate_worktree_project",
+  "start_duplicate_worktree_project",
+  "check_out_pull_request",
+  "start_check_out_pull_request",
+  "duplicate_onto_pull_request",
+  "start_duplicate_onto_pull_request",
+]);
+
 // Every skills call that answers with both lists.
 const SKILL_LIST_CMDS = new Set([
   "list_lpm_commands",
@@ -461,17 +473,8 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
   }
   if (cmd === "create_agent_skill" && typeof result === "string") return prefixRoot(slug, result);
   if (MCP_LIST_CMDS.has(cmd)) return markMcpPaths(slug, result);
-  // Duplicate commands return freshly created host project name(s); prefix them
-  // so the client selects / marks / spawns against the id it can actually see.
-  if (
-    (cmd === "duplicate_project" ||
-      cmd === "start_duplicate_project" ||
-      cmd === "duplicate_worktree_project" ||
-      cmd === "start_duplicate_worktree_project" ||
-      cmd === "check_out_pull_request" ||
-      cmd === "start_check_out_pull_request") &&
-    typeof result === "string"
-  ) {
+  // Prefix the new host project's name so the client selects / marks / spawns against the id it can actually see.
+  if (COPY_CMDS.has(cmd) && typeof result === "string") {
     return prefixName(slug, result);
   }
   // Each pull request names the host project that has it checked out.

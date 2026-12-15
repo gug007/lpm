@@ -498,11 +498,6 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.claimControl(terminal.id)
     }
 
-    /** Someone is looking at the terminal: retire the finish or problem it shows. */
-    fun markSeen() {
-        projects?.markTerminalSeen(key.project, currentId)
-    }
-
     /** Whether [id] is on screen, where its agent starting to wait needs no banner. */
     fun onScreen(id: String, shown: Boolean) {
         val headsUp = session?.store<WaitingHeadsUp>() ?: return

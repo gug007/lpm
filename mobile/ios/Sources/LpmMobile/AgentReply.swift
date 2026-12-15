@@ -2,8 +2,8 @@ import Foundation
 
 /// What an agent tab left for you: the answer a finished turn ended on. A
 /// question waiting on you isn't one: it shows, and is answered, under its project.
-/// Unread until its agent is seen, by opening its tab or marking it read, which is
-/// the projects list's own seen state.
+/// Unread until it's marked read, here, in its session or on the Mac, which is the
+/// projects list's own seen state.
 struct AgentReply: Identifiable, Equatable {
     let project: String
     let row: ProjectAgentRow
@@ -14,7 +14,7 @@ struct AgentReply: Identifiable, Equatable {
 
     var projectTitle: String { projectLabel.isEmpty ? project : projectLabel }
 
-    /// One line of it for the strip and the list: its closing paragraph, which most
+    /// One line of it for the list: its closing paragraph, which most
     /// often is what the agent asks next, as the Mac's notification says it.
     var preview: String { text.flatMap(Self.closingParagraph) ?? Self.fallback(row.state) }
 
@@ -24,7 +24,8 @@ struct AgentReply: Identifiable, Equatable {
     /// Millis: when it finished.
     var at: Int { row.until ?? row.since ?? 0 }
 
-    var route: NotificationRoute { .reply(project: project, terminal: terminal) }
+    /// Its session, which opening doesn't mark read.
+    var route: NotificationRoute { .terminal(project: project, id: terminal) }
 
     /// "now", "6m", "3h": how long ago it finished, for a row with little room.
     func age(now: Date) -> String { todoAge(Double(at), now: now) }
@@ -66,44 +67,6 @@ struct AgentReply: Identifiable, Equatable {
     }
 }
 
-/// What a reply's screen shows. The reply being read stays there while its agent takes
-/// up something new, and until the reader asks for the next one.
-enum ReplyShown: Equatable {
-    case reply(AgentReply, since: Since)
-    /// Nothing to read yet: its agent is at work.
-    case waiting(AgentReply)
-    case gone
-
-    /// What came after the reply.
-    enum Since: Equatable {
-        case nothing
-        /// Its agent works on something new.
-        case working
-        /// Its agent asks something.
-        case asked
-        case newer(AgentReply)
-    }
-
-    /// `current` is the tab's agent as it is now, which may not be done.
-    init(_ current: AgentReply?, kept: AgentReply?) {
-        guard let current else {
-            self = .gone
-            return
-        }
-        if current.row.state.isFinished {
-            guard let kept, kept.at != current.at else {
-                self = .reply(current, since: .nothing)
-                return
-            }
-            self = .reply(kept, since: .newer(current))
-        } else if let kept {
-            self = .reply(kept, since: current.row.state == .needsYou ? .asked : .working)
-        } else {
-            self = .waiting(current)
-        }
-    }
-}
-
 extension AppModel {
     /// This Mac's replies, newest first: one per agent tab whose turn finished, read
     /// or not.
@@ -114,15 +77,6 @@ extension AppModel {
             replies += self.replies(project, now: now, titles: titles[project.name] ?? [:])
         }
         return replies.sorted { a, b in a.at == b.at ? a.id < b.id : a.at > b.at }
-    }
-
-    /// What a reply's screen shows, with `kept` the reply it has been showing.
-    func replyShown(project: String, terminal: String, kept: AgentReply?) -> ReplyShown {
-        guard let listed = projects.first(where: { $0.name == project }) else { return .gone }
-        let now = Int(Date().timeIntervalSince1970 * 1000)
-        let row = listedAgentRows(listed, now: now, tabTitles: agentTabTitles[project] ?? [:])
-            .first { $0.terminalId == terminal }
-        return ReplyShown(row.map { AgentReply(project: project, row: $0, text: replyText($0)) }, kept: kept)
     }
 
     /// Mark every reply read at once, one request a project.

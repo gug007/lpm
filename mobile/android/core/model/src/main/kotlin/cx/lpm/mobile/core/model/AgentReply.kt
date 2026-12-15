@@ -2,8 +2,8 @@ package cx.lpm.mobile.core.model
 
 /**
  * What an agent tab left for you: the answer a finished turn ended on (iOS
- * `AgentReply`). Unread until its agent is seen, by opening its tab or marking it read,
- * which is the projects list's own seen state.
+ * `AgentReply`). Unread until it's marked read, here, in its session or on the Mac, which
+ * is the projects list's own seen state.
  */
 data class AgentReply(
     val project: String,
@@ -16,7 +16,7 @@ data class AgentReply(
     val projectTitle: String get() = projectLabel.ifEmpty { project }
 
     /**
-     * One line of it for the strip and the list: its closing paragraph, which most
+     * One line of it for the list: its closing paragraph, which most
      * often is what the agent asks next, as the Mac's notification says it.
      */
     val preview: String by lazy { text?.let(::closingParagraph) ?: fallback(row.state) }
@@ -66,52 +66,5 @@ data class AgentReply(
 
         private val Whitespace = Regex("\\s+")
         private val Link = Regex("""!?\[([^\]]*)]\([^)]*\)""")
-    }
-}
-
-/**
- * What a reply's screen shows (iOS `ReplyShown`). The reply being read stays there while
- * its agent takes up something new, and until the reader asks for the next one.
- */
-sealed interface ReplyShown {
-    data class Reply(val reply: AgentReply, val since: Since = Since.Nothing) : ReplyShown
-
-    /** Nothing to read yet: its agent is at work. */
-    data class Waiting(val reply: AgentReply) : ReplyShown
-
-    data object Gone : ReplyShown
-
-    /** What came after the reply. */
-    sealed interface Since {
-        data object Nothing : Since
-
-        /** Its agent works on something new. */
-        data object Working : Since
-
-        /** Its agent asks something. */
-        data object Asked : Since
-
-        data class Newer(val reply: AgentReply) : Since
-    }
-
-    companion object {
-        /** [current] is the tab's agent as it is now, which may not be done. */
-        fun of(current: AgentReply?, kept: AgentReply?): ReplyShown = when {
-            current == null -> Gone
-
-            current.row.state.isFinished ->
-                if (kept == null || kept.at == current.at) {
-                    Reply(current)
-                } else {
-                    Reply(kept, Since.Newer(current))
-                }
-
-            kept != null -> Reply(
-                kept,
-                if (current.row.state == AgentState.NeedsYou) Since.Asked else Since.Working
-            )
-
-            else -> Waiting(current)
-        }
     }
 }

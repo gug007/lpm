@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Every reply this Mac's agents left, unread first, each opening to read. Marking
-/// one read is the agent's seen state, the same as opening its tab: it goes gray
-/// in its project and on the Mac too.
+/// Every reply this Mac's agents left, unread first, each opening its session.
+/// Marking one read is the agent's seen state: it goes gray in its project and on
+/// the Mac too.
 struct MessagesScreen: View {
     @Environment(AppModel.self) private var model
 

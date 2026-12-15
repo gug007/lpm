@@ -23,7 +23,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (nav back) | `arrow_back_ios_new` | 24 dp | `GlassIconButton` back | |
 | `chevron.down` | `keyboard_arrow_down` | 18 dp folder rows, 22 dp Mac switcher and submenu header | folder rows, Mac switcher, submenu header | |
 | `chevron.up.chevron.down` | `unfold_more` | 18 dp | `PickerRow` | |
-| `ellipsis` | `more_horiz` | 28 dp, 56 dp | "…" toolbar button; a reply's screen, "… Is Working" | "More" |
+| `ellipsis` | `more_horiz` | 28 dp | "…" toolbar button | "More" |
 | `plus` | `add` | 30 dp toolbar, 24 dp in rows, 22 dp stepper | "+", "New tab", stepper | "Add" |
 | `minus` | `remove` | 22 dp | stepper | |
 | `magnifyingglass` | `search` | 22 dp | `SearchField` | |
@@ -124,7 +124,6 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |
 | `return` (⏎ cap) | `keyboard_return` | 17 dp | terminal key bar ⏎ (the platform font's ⏎ is thin) | "⏎" |
 | `terminal` / `text.bubble` (key bar) | `terminal` / `chat_bubble` | 15 dp | an agent tab's key bar, beside "Terminal" / "Chat" | |
-| `questionmark.bubble` | `contact_support` | 56 dp | a reply's screen, "… Has a Question" | |
 | `doc.on.clipboard` | `content_paste` | 22 dp | "Paste Image" | |
 | `keyboard.chevron.compact.down` | `keyboard_hide` | 22 dp | key bar, closes the keyboard | "Hide keyboard" |
 | `wand.and.stars` | `auto_fix_high` | 15–22 dp | "Rewrite", default rewrite action | |
@@ -316,10 +315,8 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `clock` / `plus.square.on.square` / `sparkle` / `terminal` / `paperplane` / `play` / `stop` / `arrow.clockwise` / `bolt` (watch plan steps) | `schedule` / `library_add` / `auto_awesome` (fill) / `terminal` / `send` / `play_arrow` (fill) / `stop` (fill) / `refresh` / `bolt` | 16 dp in a plan, 18 dp in Recent | a Talk plan's rows and recent sentences | |
 | `bubble.left.and.text.bubble.right` (replies) | `forum` | 22 dp, 48 dp | the projects "…" menu's Messages, and Messages with no replies | |
 | `envelope.open` / `envelope.badge` (replies) | `drafts` / `mark_email_unread` | 22 dp | a reply's swipe and long-press Mark as Read / Mark as Unread | |
-| `speaker.wave.2.fill` (reply) | `volume_up` (fill) | 18 dp | a reply's Listen (a reply being read shows the "Reading" pill) | |
-| `checkmark` / `exclamationmark.triangle.fill` (reply state) | `check` / `warning` (fill) | 14 dp | a reply's "Done in 12m" or "Problem" chip | |
-| `checkmark.circle` (reply) | `check_circle` | 26 dp, 22 dp | a reply's Mark as Read, and "Read" once it is | |
-| `tray` (reply) | `inbox` | 48 dp | "Reply Gone" | |
+| `checkmark` (read mark) | `check` | 14 dp | Mark as Read on a finished session's last reply, and "Read" once it is | |
+| `envelope.open` / `envelope.badge` (terminal) | `drafts` / `mark_email_unread` | 22 dp | a terminal's "…" menu: Mark as Read / Mark as Unread | |
 | `person.crop.circle.badge.clock` | `pending_actions` | 22 dp | Git section and Git menu "Waiting for your review" | |
 | `doc.text.magnifyingglass` | `find_in_page` | 22 dp | a pull request's "Files changed" row | |
 | `text.bubble.fill` | `chat_bubble` (fill) | 13 dp | how many notes you left on a pull request's file | |

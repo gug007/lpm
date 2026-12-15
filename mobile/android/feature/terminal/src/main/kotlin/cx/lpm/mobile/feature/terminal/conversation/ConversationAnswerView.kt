@@ -2,13 +2,12 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.ConversationFileLinks
@@ -46,7 +45,9 @@ internal fun ConversationAnswer(
     filesOpen: Boolean = false,
     onFiles: () -> Unit = {},
     /** The agent is at work, so the turn's undo waits. */
-    undoHeld: Boolean = false
+    undoHeld: Boolean = false,
+    /** On the reply the session ends on: marking it read, at the end of its line. */
+    readMark: SessionReadMark? = null
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MarkdownText(
@@ -72,9 +73,23 @@ internal fun ConversationAnswer(
             val parts = remember(meta, actions.provider, actions.agentOptions, time) {
                 meta?.tagged(actions.provider, actions.agentOptions) { time.orEmpty() }.orEmpty()
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically
+            ConversationReplyLine(
+                meta = {
+                    if (meta != null) {
+                        ConversationReplyMetaLine(
+                            meta = meta,
+                            // The work line over the reply says how long the turn took.
+                            parts = parts.filter {
+                                footer.shows(it.item) &&
+                                    !(it.item == ReplyFooterItem.WORKED && meta.workLine)
+                            },
+                            details = parts,
+                            filesOpen = filesOpen,
+                            onFiles = onFiles
+                        )
+                    }
+                },
+                mark = readMark?.let { { ConversationReadMark(it, actions.onMarkRead) } }
             ) {
                 ConversationAnswerActions(
                     text,
@@ -88,19 +103,6 @@ internal fun ConversationAnswer(
                     onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } }
                 )
                 meta?.undo?.let { ConversationUndoTurnButton(it, actions, undoHeld, inline = true) }
-                if (meta != null) {
-                    ConversationReplyMetaLine(
-                        meta = meta,
-                        // The work line over the reply says how long the turn took.
-                        parts = parts.filter {
-                            footer.shows(it.item) &&
-                                !(it.item == ReplyFooterItem.WORKED && meta.workLine)
-                        },
-                        details = parts,
-                        filesOpen = filesOpen,
-                        onFiles = onFiles
-                    )
-                }
             }
             val changes = meta?.changes
             if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {

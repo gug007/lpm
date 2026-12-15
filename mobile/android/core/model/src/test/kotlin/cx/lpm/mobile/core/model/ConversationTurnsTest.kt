@@ -571,6 +571,16 @@ class ConversationTurnsTest {
     }
 
     @Test
+    fun `the session ends on its last turn's reply`() {
+        val turn = listOf(prompt("p1", 0), text("t1", 1))
+        assertEquals("t1", ConversationRow.lastReply(rows(turn)))
+        assertNull(ConversationRow.lastReply(rows(turn + prompt("p2", 2))))
+        assertNull(ConversationRow.lastReply(rows(turn + prompt("p2", 2) + edit("e1", 3))))
+        assertEquals("t1", ConversationRow.lastReply(rows(turn + notice("n"))))
+        assertNull(ConversationRow.lastReply(emptyList()))
+    }
+
+    @Test
     fun `an entry coming in keeps the rows it didn't change`() {
         val drawn = ConversationDrawnRows()
         val before = listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 2), tool("e1", "edit"))

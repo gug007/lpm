@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState } from "react";
-import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, WrapText } from "lucide-react";
+import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose } from "lucide-react";
 import type { ContentZoom } from "../../hooks/useContentZoom";
 import { basename } from "../../path";
 import type { FilesTreeSide } from "../../store/settings";
@@ -14,7 +14,7 @@ import { ZoomControl } from "../ui/ZoomControl";
 import { decorationOf } from "./gitDecorations";
 import { ancestorsOf } from "./treeModel";
 import type { FileView, FileViewOption } from "./useFileView";
-import { LAYOUT_OPTIONS, NARROW_LAYOUT_OPTIONS } from "../review/diffSplit";
+import { DiffStackControls } from "../review/DiffStackControls";
 
 interface FilesHeaderProps {
   rootName: string;
@@ -174,30 +174,13 @@ export function FilesHeader({
         />
       )}
       {allChanges ? (
-        <>
-          <SegmentedControl
-            value={sideBySide && canSplit ? "split" : "unified"}
-            options={canSplit ? LAYOUT_OPTIONS : NARROW_LAYOUT_OPTIONS}
-            onChange={(layout) => onSideBySide(layout === "split")}
-            variant="subtle"
-            ariaLabel="Diff layout"
-          />
-          <Tooltip content="Wrap long lines" side="bottom">
-            <button
-              type="button"
-              onClick={() => onWordWrap(!wordWrap)}
-              aria-pressed={wordWrap}
-              className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors hover:text-[var(--text-primary)] ${
-                wordWrap
-                  ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-              }`}
-            >
-              <WrapText size={13} strokeWidth={1.9} />
-              Wrap
-            </button>
-          </Tooltip>
-        </>
+        <DiffStackControls
+          sideBySide={sideBySide}
+          canSplit={canSplit}
+          onSideBySide={onSideBySide}
+          wordWrap={wordWrap}
+          onWordWrap={onWordWrap}
+        />
       ) : (
         viewOptions && (
           <SegmentedControl

@@ -16,6 +16,10 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.firstNew
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.SessionReadMark
+import cx.lpm.mobile.core.data.projects.canArchiveAgents
+import cx.lpm.mobile.core.data.projects.markSessionRead
+import cx.lpm.mobile.core.data.projects.markSessionUnread
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
@@ -48,6 +52,8 @@ import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.finishedAgent
+import cx.lpm.mobile.core.model.lastReply
 import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
@@ -354,6 +360,8 @@ class ConversationViewModel @AssistedInject constructor(
             showsImages = conversations?.showsImages == true,
             links = shown.links,
             newRow = newRow,
+            reply = ConversationRow.lastReply(rows),
+            readMark = readMark(shown, status.projects),
             plan = if (working) shown.plan else null,
             stopped = shown.stopped,
             compacted = shown.compacted,
@@ -390,6 +398,24 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun foldAgents(folded: Boolean) {
         conversations?.foldTray(target.terminal, folded)
+    }
+
+    private fun readMark(shown: Shown, projects: ProjectsState): SessionReadMark? =
+        SessionReadMark.of(
+            agent = projects.project(target.project)
+                ?.let { finishedAgent(it, target.terminal, clock.millis()) },
+            visit = shown.visit,
+            list = shown.list,
+            archives = this.projects?.canArchiveAgents == true
+        )
+
+    /** Marks the session's agent read, which reading it doesn't, or unread again. */
+    fun markRead(read: Boolean) {
+        if (read) {
+            session?.markSessionRead(target.terminal, target.project)
+        } else {
+            session?.markSessionUnread(target.terminal, target.project)
+        }
     }
 
     private fun agent(projects: ProjectsState): ProjectAgentRow? =

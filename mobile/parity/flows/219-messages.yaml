@@ -1,6 +1,6 @@
-# Messages lists what each agent tab said, read or not, and opens each to read.
-# Marking one unread brings it to the Replies strip above the projects; Mark as
-# Read on the reply clears it there, as opening its tab would.
+# Messages lists what each agent tab said, read or not, and opens its session. Reading
+# the session leaves an unread one unread: Mark as Read, at the end of its last reply's
+# line, clears it, with Undo in its place.
 appId: cx.lpm.mobile
 name: 219-messages
 tags: [demo, projects]
@@ -9,7 +9,6 @@ tags: [demo, projects]
 - extendedWaitUntil:
     visible: "Remove unused deps.*"
     timeout: 5000
-- assertNotVisible: "Replies"
 - runFlow: subflows/open-more-menu.yaml
 - tapOn: "Messages"
 # The answers arrive once the transcripts settle, a couple of seconds after the list.
@@ -21,40 +20,57 @@ tags: [demo, projects]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-messages
-- tapOn: "Dark mode for settings"
-- extendedWaitUntil:
-    visible: "Mark as Unread"
-    timeout: 5000
-- assertVisible: ".*Appearance.*"
-- assertVisible: "Open Tab in mobile-app"
-- takeScreenshot: 2-reply-read
+- longPressOn: "Dark mode for settings"
 - tapOn: "Mark as Unread"
 - extendedWaitUntil:
-    visible: "Mark as Read"
+    visible: "Unread · 1"
     timeout: 5000
-- takeScreenshot: 3-reply-unread
+- tapOn: "Dark mode for settings"
+- extendedWaitUntil:
+    visible: "Mark as Read"
+    timeout: 8000
+- assertVisible: ".*Want me to add the same override.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-session-unread
 - runFlow: subflows/back.yaml
 - extendedWaitUntil:
     visible: "Unread · 1"
     timeout: 5000
-- runFlow: subflows/back.yaml
+- tapOn: "Dark mode for settings"
 - extendedWaitUntil:
-    visible: "Replies"
+    visible: "Mark as Read"
+    timeout: 8000
+- tapOn: "Mark as Read"
+- extendedWaitUntil:
+    visible: "Undo"
     timeout: 5000
-- assertVisible: "See All"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 4-replies-strip
-- tapOn: ".*Want me to add the same override.*"
+- assertVisible: "Read"
+- assertNotVisible: "Mark as Read"
+- takeScreenshot: 3-session-read
+- tapOn: "Undo"
 - extendedWaitUntil:
     visible: "Mark as Read"
     timeout: 5000
 - tapOn: "Mark as Read"
 - extendedWaitUntil:
+    visible: "Undo"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
     visible: "Mark as Unread"
+    timeout: 5000
+- takeScreenshot: 4-menu
+- tapOn: "Mark as Unread"
+- extendedWaitUntil:
+    visible: "Mark as Read"
+    timeout: 5000
+- tapOn: "Mark as Read"
+- extendedWaitUntil:
+    visible: "Undo"
     timeout: 5000
 - runFlow: subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Remove unused deps.*"
+    visible: "Dark mode for settings"
     timeout: 5000
-- assertNotVisible: "Replies"
+- assertNotVisible: "Unread · 1"

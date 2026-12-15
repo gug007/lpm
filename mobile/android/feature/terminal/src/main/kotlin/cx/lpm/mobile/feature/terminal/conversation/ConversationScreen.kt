@@ -279,6 +279,13 @@ private fun Rows(
                     onDismiss = { actions.onDismissSending(prompt.id) }
                 )
             }
+            if (state.marksReadAlone) {
+                item(key = "read") {
+                    Box(Modifier.readable(), contentAlignment = Alignment.CenterEnd) {
+                        state.readMark?.let { ConversationReadMark(it, actions.onMarkRead) }
+                    }
+                }
+            }
             state.plan?.let { todos ->
                 item(key = "plan") { ConversationPlanCard(todos, Modifier.readable()) }
             }
@@ -305,7 +312,8 @@ private fun Rows(
                         next = !state.paced && row.id == state.items.lastOrNull()?.id,
                         stoppedAfter = state.stopped[row.id],
                         meter = meter.takeIf { row.id == state.compacted },
-                        preview = state.preview?.takeIf { row.holds(it) }
+                        preview = state.preview?.takeIf { row.holds(it) },
+                        readMark = state.readMark.takeIf { row.id == state.reply }
                     )
                 }
             }
@@ -356,11 +364,12 @@ private fun atWork(state: ConversationUiState) = state.agent?.takeIf { state.wor
 
 /**
  * The list index of the newest row: after the end, the status, the lines awaiting an
- * answer, what's sending and the plan pinned above it.
+ * answer, what's sending, Mark as Read on its own and the plan pinned above it.
  */
 private fun firstRowIndex(state: ConversationUiState): Int =
     1 + (if (atWork(state) != null) 1 else 0) +
-        (if (state.awaiting) 1 else 0) + state.sending.size + (if (state.plan != null) 1 else 0)
+        (if (state.awaiting) 1 else 0) + state.sending.size +
+        (if (state.marksReadAlone) 1 else 0) + (if (state.plan != null) 1 else 0)
 
 /** The list index of row [id], the list running newest first; null while it isn't loaded. */
 private fun listIndexOf(state: ConversationUiState, id: String): Int? =

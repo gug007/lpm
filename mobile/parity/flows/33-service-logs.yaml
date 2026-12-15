@@ -8,8 +8,11 @@ tags: [demo, projects, services]
     visible: "Tabs"
     timeout: 5000
 - scrollUntilVisible:
-    element: "Tap a service for its logs."
+    element: "worker"
     direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
 # The service's name opens its logs; the switch beside it doesn't.
 - tapOn: "web"
 - extendedWaitUntil:

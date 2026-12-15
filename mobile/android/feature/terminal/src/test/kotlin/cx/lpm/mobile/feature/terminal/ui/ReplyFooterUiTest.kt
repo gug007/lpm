@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationReplyMeta
@@ -37,6 +38,8 @@ class ReplyFooterUiTest {
     val compose = createComposeRule()
 
     private var footer by mutableStateOf(ReplyFooter())
+    private var readMark by mutableStateOf<SessionReadMark?>(null)
+    private val marked = mutableListOf<Boolean>()
 
     private val meta = ConversationReplyMeta(
         ConversationTurnStats.parse(
@@ -54,10 +57,12 @@ class ReplyFooterUiTest {
                 onCompose = {},
                 actions = ConversationActions(
                     replyFooter = { footer },
-                    onReplyFooter = { footer = it }
+                    onReplyFooter = { footer = it },
+                    onMarkRead = { marked += it }
                 ),
                 reply = true,
-                meta = meta
+                meta = meta,
+                readMark = readMark
             )
         }
     }
@@ -97,5 +102,21 @@ class ReplyFooterUiTest {
             "Reset to Default"
         ).assertIsEnabled().performScrollTo().performClick()
         assertEquals("", footer.raw)
+    }
+
+    @Test
+    fun `an unread session is marked read on its reply's line, with undo in its place`() {
+        readMark = SessionReadMark.Unread
+        show()
+        compose.onNodeWithContentDescription("Copy").assertExists()
+        compose.onNodeWithText("Opus 5.5 · Extra High").assertExists()
+        compose.onNodeWithText("Mark as Read").performClick()
+        readMark = SessionReadMark.Read(undo = true)
+        compose.onNodeWithText("Mark as Read").assertDoesNotExist()
+        compose.onNodeWithText("Read").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf(true, false), marked)
+        readMark = SessionReadMark.Read(undo = false)
+        compose.onNodeWithText("Undo").assertDoesNotExist()
     }
 }

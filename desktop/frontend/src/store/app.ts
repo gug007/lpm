@@ -15,7 +15,7 @@ import {
 } from "../types";
 import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
 import type { IssueStart } from "../issues";
-import type { ProjectPull } from "../pulls";
+import { pullError, type ProjectPull } from "../pulls";
 import {
   AttachProject,
   BrowseFolder,
@@ -27,6 +27,7 @@ import {
   DuplicateProject,
   DuplicateStatus,
   CheckOutPullRequest,
+  DuplicateOntoPullRequest,
   DuplicateWorktreeProject,
   FocusDetachedWindow,
   ListDetachedProjects,
@@ -44,6 +45,7 @@ import {
   StartCloneProject,
   StartDuplicateProject,
   StartCheckOutPullRequest,
+  StartDuplicateOntoPullRequest,
   StartDuplicateWorktreeProject,
   StartProject,
   StartProjectWithServices,
@@ -455,7 +457,7 @@ interface AppState {
       groupName?: string;
       // The issue new worktrees start from.
       issue?: IssueStart;
-      // The pull request a single new worktree checks out instead.
+      // The pull request a single new copy starts on instead.
       pull?: Pick<ProjectPull, "number" | "title" | "fromFork">;
       // Why nothing could be made.
       onFailed?: (error: string) => void;
@@ -1674,8 +1676,14 @@ export const useAppStore = create<AppState>((set, get) => ({
           : "copies";
     const label = displayNameForProjectName(name, get().projects);
     const { pull } = opts;
-    const failedText = pull ? `Couldn't check out #${pull.number}` : worktree ? `Couldn't create a worktree of ${label}` : `Failed to duplicate ${label}`;
-    const title = pull ? `Checking out #${pull.number}` : `Creating ${count} ${noun(count)} of ${label}`;
+    const failedText = pull
+      ? `Couldn't ${worktree ? "check out" : "duplicate onto"} #${pull.number}`
+      : worktree
+        ? `Couldn't create a worktree of ${label}`
+        : `Failed to duplicate ${label}`;
+    const title = pull
+      ? `${worktree ? "Checking out" : "Duplicating onto"} #${pull.number}`
+      : `Creating ${count} ${noun(count)} of ${label}`;
     // The copy being made finishes; the ones not started yet are skipped.
     let stopRest = false;
     const stopRestAction =
@@ -1703,28 +1711,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     const sourceAt = (i: number) => opts.targetsPerCopy?.[i] || name;
     const folderIdAt = (i: number) => opts.folderIds?.[i] || undefined;
     const aboutAt = (i: number) => (opts.abouts?.[i] ?? "").trim() || undefined;
-    const copyArgs = (i: number) =>
-      [
-        (opts.labels?.[i] ?? "").trim(),
+    const labelAt = (i: number) => (opts.labels?.[i] ?? "").trim();
+    const reinstallDeps = opts.reinstallDeps ?? false;
+    const makeCopy = (i: number, source: string, async: boolean): Promise<string> => {
+      if (pull) {
+        const [make, start] = worktree
+          ? [CheckOutPullRequest, StartCheckOutPullRequest]
+          : [DuplicateOntoPullRequest, StartDuplicateOntoPullRequest];
+        return (async ? start : make)(source, pull.number, reinstallDeps);
+      }
+      if (worktree) {
+        const make = async ? StartDuplicateWorktreeProject : DuplicateWorktreeProject;
+        return make(source, labelAt(i), aboutAt(i), reinstallDeps, folderIdAt(i), opts.issue);
+      }
+      const make = async ? StartDuplicateProject : DuplicateProject;
+      return make(
+        source,
+        labelAt(i),
         aboutAt(i),
         opts.excludeUncommitted ?? false,
-        opts.reinstallDeps ?? false,
+        reinstallDeps,
         opts.pullLatest ?? true,
         folderIdAt(i),
-      ] as const;
-    const worktreeArgs = (i: number) =>
-      [(opts.labels?.[i] ?? "").trim(), aboutAt(i), opts.reinstallDeps ?? false, folderIdAt(i), opts.issue] as const;
-    const worktreeFrom = (i: number, source: string, async: boolean) => {
-      if (pull) {
-        const checkOut = async ? StartCheckOutPullRequest : CheckOutPullRequest;
-        return checkOut(source, pull.number, opts.reinstallDeps ?? false);
-      }
-      return (async ? StartDuplicateWorktreeProject : DuplicateWorktreeProject)(source, ...worktreeArgs(i));
+      );
     };
     const pending: PendingDuplicate[] = Array.from({ length: count }, (_, i) => ({
       id: ++pendingDuplicateNonce,
       parent: sourceAt(i),
-      label: pull ? `#${pull.number}` : copyArgs(i)[0],
+      label: pull ? `#${pull.number}` : labelAt(i),
       worktree,
     }));
     set((s) => ({ pendingDuplicates: [...s.pendingDuplicates, ...pending] }));
@@ -1765,20 +1779,16 @@ export const useAppStore = create<AppState>((set, get) => ({
         try {
           if (slug && !legacyPeerDuplicate) {
             try {
-              const prefixed = worktree
-                ? await worktreeFrom(i, source, true)
-                : await StartDuplicateProject(source, ...copyArgs(i));
+              const prefixed = await makeCopy(i, source, true);
               await collectors.get(slug)!.wait(prefixed);
               newName = prefixed;
             } catch (err) {
               if (worktree || !isMissingStartCommand(err)) throw err;
               legacyPeerDuplicate = true;
-              newName = await DuplicateProject(source, ...copyArgs(i));
+              newName = await makeCopy(i, source, false);
             }
           } else {
-            newName = worktree
-              ? await worktreeFrom(i, source, false)
-              : await DuplicateProject(source, ...copyArgs(i));
+            newName = await makeCopy(i, source, false);
           }
         } catch (err) {
           if (created.length === 0) throw err;
@@ -1846,8 +1856,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         );
       }
     } catch (err) {
-      toast.error(`${failedText}: ${err}`, { id: toastId });
-      opts.onFailed?.(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      const reason = pull
+        ? pullError(name, message, "duplicate_onto_pull_request", "continue in a duplicate")
+        : message;
+      toast.error(`${failedText}: ${reason}`, { id: toastId });
+      opts.onFailed?.(reason);
     } finally {
       for (const collector of collectors.values()) collector.dispose();
       settlePending(new Set(pending.map((p) => p.id)));

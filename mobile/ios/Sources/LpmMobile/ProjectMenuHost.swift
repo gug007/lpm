@@ -62,6 +62,20 @@ struct ProjectMenuHost: ViewModifier {
         return { model.finishPausedAgent(agent, project: project.name) }
     }
 
+    private var finished: ProjectAgentRow? {
+        terminal.flatMap { model.finishedAgent(terminal: $0.id, project: project.name) }
+    }
+
+    private var markRead: (() -> Void)? {
+        guard let terminal, let finished, !finished.seen else { return nil }
+        return { model.markSessionRead(terminal: terminal.id, project: project.name) }
+    }
+
+    private var markUnread: (() -> Void)? {
+        guard let terminal, let finished, model.canMarkAgentUnread(finished) else { return nil }
+        return { model.markSessionUnread(terminal: terminal.id, project: project.name) }
+    }
+
     func body(content: Content) -> some View {
         @Bindable var git = sharedGit ?? ownGit
         content
@@ -189,6 +203,8 @@ struct ProjectMenuHost: ViewModifier {
                                       onFind: onFind,
                                       onFinishPaused: finishPaused,
                                       onUndoTurns: onUndoTurns,
+                                      onMarkRead: markRead,
+                                      onMarkUnread: markUnread,
                                       viewMode: viewMode,
                                       renamesTab: terminal != nil,
                                       onRename: rename,

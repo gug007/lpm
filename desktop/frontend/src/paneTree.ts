@@ -83,7 +83,15 @@ export interface TerminalInstance {
   // the agent's conversation title, which the fork shares, takes over the label.
   forkOf?: TabFork;
   // Absent == terminal; the other kinds render in-pane views without a PTY.
-  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls" | "app";
+  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls" | "pull" | "app";
+  // The pull request a "pull" tab shows the changes of.
+  pull?: PullTabSeed;
+}
+
+export interface PullTabSeed {
+  number: number;
+  title: string;
+  url: string;
 }
 
 // What an app tab takes from the action it shows.
@@ -283,6 +291,11 @@ export function makeTodos(id: string, label = "To-dos"): TerminalInstance {
 
 export function makePulls(id: string, label = "Pull requests"): TerminalInstance {
   return { id, label, kind: "pulls" };
+}
+
+// The changes of one pull request, read without checking it out.
+export function makePull(id: string, { number, title, url }: PullTabSeed): TerminalInstance {
+  return { id, label: `#${number} changes`, kind: "pull", pull: { number, title, url } };
 }
 
 // The tab of an action's app, which finds its page again by the action's name.

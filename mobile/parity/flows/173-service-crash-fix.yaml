@@ -13,8 +13,11 @@ tags: [demo, projects, services]
     visible: "Tabs"
     timeout: 5000
 - scrollUntilVisible:
-    element: "Tap a service for its logs."
+    element: "worker"
     direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "worker"
 - extendedWaitUntil:
     visible: "Start"

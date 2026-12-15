@@ -388,6 +388,7 @@ mod portsprobe;
 #[cfg(any(windows, test))]
 mod portsprobe_windows;
 mod porttunnel;
+mod pr_duplicate;
 mod pr_inbox;
 mod pr_merge_watch;
 mod pr_review_submit;
@@ -416,6 +417,7 @@ mod ptymodes;
 mod ptyring;
 mod pull_request;
 mod pull_request_approval;
+mod pull_request_changes;
 mod pull_request_list;
 mod pull_request_merge;
 mod pull_request_review;
@@ -787,6 +789,7 @@ use portforward::*;
 use ports::*;
 use portsall::{kill_port_holder, list_ports_overview};
 use porttunnel::peer_port_forward;
+use pr_duplicate::{duplicate_onto_pull_request, start_duplicate_onto_pull_request};
 use pr_merge_watch::{
     cancel_pull_request_merge, merge_pull_request_when_ready, pull_request_merge_watch,
 };
@@ -801,6 +804,7 @@ use projects_crud::*;
 use prompt_origin::note_prompt_origin;
 use pty::*;
 use pull_request::*;
+use pull_request_changes::pull_request_changes;
 use pull_request_list::project_pull_requests;
 use pull_request_merge::{merge_pull_request, pull_request_merge_offer};
 use pull_request_review::pull_request_discussion;

@@ -7,7 +7,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { useContentZoom } from "../../hooks/useContentZoom";
-import { useResizableWidth } from "../../hooks/useResizableWidth";
 import { useHostFile } from "../useHostFile";
 import { basename, joinAbs } from "../../path";
 import { stripMarker } from "../../peer/markers";
@@ -23,6 +22,7 @@ import { FilesAllChanges } from "./FilesAllChanges";
 import { FilesDiscardDialog } from "./FilesDiscardDialog";
 import { FilesEditor, type FileJump } from "./FilesEditor";
 import { FilesHeader } from "./FilesHeader";
+import { FilesRail } from "./FilesRail";
 import type { RowTarget } from "./FilesRow";
 import { FilesRowMenu } from "./FilesRowMenu";
 import { underIgnored } from "./gitDecorations";
@@ -52,6 +52,7 @@ import { useFileIndex } from "./useFileIndex";
 import { useFileView } from "./useFileView";
 import { useFilesPaneRequests } from "./useFilesPaneRequests";
 import { useFilesChords } from "./useFilesChords";
+import { CHANGES_ZOOM_KEY } from "./useDiffLayout";
 import { useFilesSearch } from "./useFilesSearch";
 import { useTreeEdits } from "./useTreeEdits";
 import { useTreeExpansion } from "./useTreeExpansion";
@@ -60,16 +61,11 @@ import { FilesStart } from "./FilesStart";
 import { useSelectedLineCounts } from "../../hooks/useSelectedLineCounts";
 import type { ChangedFile } from "./useChangedFiles";
 
-const TREE_WIDTH_KEY = "lpm:filesTreeWidth";
-const CHANGES_ZOOM_KEY = "lpm:filesChangesZoom";
 const NO_ITEMS: IndexEntry[] = [];
 const NO_CHANGES: ChangedFile[] = [];
 const NO_SELECTION: ReadonlySet<string> = new Set();
 // The Branch scope always shows its stack.
 const KEEP_STACK = () => {};
-const TREE_WIDTH_MIN = 180;
-const TREE_WIDTH_MAX = 480;
-const TREE_WIDTH_DEFAULT = 260;
 
 interface FilesPaneProps {
   tabId: string;
@@ -172,14 +168,6 @@ export function FilesPane({
     cursorRef.current = item;
   }, []);
   const editorFocusPending = useRef(false);
-  const { width: treeWidth, handleResizeStart } = useResizableWidth({
-    initial: TREE_WIDTH_DEFAULT,
-    min: TREE_WIDTH_MIN,
-    max: TREE_WIDTH_MAX,
-    // The handle sits on the edge that faces the editor.
-    edge: treeSide === "left" ? "right" : "left",
-    storageKey: TREE_WIDTH_KEY,
-  });
 
   // A file opened from the git view opens as its diff; one opened at a
   // search hit, as its source.
@@ -339,13 +327,7 @@ export function FilesPane({
   }, rootRef);
 
   const rail = treeOpen && (
-    <div
-      className={`relative flex shrink-0 flex-col border-[var(--border)] ${
-        treeSide === "left" ? "border-r" : "border-l"
-      }`}
-      // A narrow (split) pane still leaves the editor most of the width.
-      style={{ width: treeWidth, maxWidth: "45%" }}
-    >
+    <FilesRail side={treeSide}>
       {!review && (
         <FilesViewSwitch
           view={railView}
@@ -404,14 +386,7 @@ export function FilesPane({
           edits={review ? undefined : edits}
         />
       )}
-      <div
-        onMouseDown={handleResizeStart}
-        aria-hidden
-        className={`absolute inset-y-0 z-10 w-3 cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 hover:before:bg-[var(--accent-cyan)]/30 active:before:bg-[var(--accent-cyan)]/50 ${
-          treeSide === "left" ? "-right-1.5" : "-left-1.5"
-        }`}
-      />
-    </div>
+    </FilesRail>
   );
 
   return (

@@ -51,4 +51,4 @@ jobs:
       # Also validates the Gradle wrapper jar's checksum.
       - uses: gradle/actions/setup-gradle@v6
       - name: Check and build release
-        run: ./gradlew check assembleRelease -PwarningsAsErrors=true
+        run: ./gradlew check assembleRelease -PwarningsAsErrors=true --stacktrace

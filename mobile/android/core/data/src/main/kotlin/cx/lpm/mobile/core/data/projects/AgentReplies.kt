@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * Replies (iOS `AgentReply.swift`): what each agent tab's finished turn ended on, read
  * or not, from the listed agents and the answers the phone kept. Built once a session
- * for the strip over the projects and Messages, while something reads them.
+ * for Messages and its count, while something reads them.
  */
 class AgentRepliesStore(private val session: MacSession) : SessionStore {
     private val store: ProjectsStore get() = session.store()
@@ -40,22 +40,6 @@ class AgentRepliesStore(private val session: MacSession) : SessionStore {
                 .sortedWith(compareByDescending<AgentReply> { it.at }.thenBy { it.id })
         }.stateIn(session.scope, SharingStarted.WhileSubscribed(5_000), emptyList())
     }
-
-    /**
-     * The agent of [project]'s [terminal] tab as it is now, done or not, from that project's
-     * agents alone.
-     */
-    fun current(project: String, terminal: String): Flow<AgentReply?> = combine(
-        store.state.distinctUntilChangedBy {
-            it.project(project) to it.archivingAgentKeys(project)
-        },
-        titles.map { it[project].orEmpty() }.distinctUntilChanged(),
-        answers.map { it[terminal] }.distinctUntilChanged()
-    ) { state, titles, answer ->
-        state.project(project)
-            ?.let { state.agentsOf(it, titles, answer?.let { mapOf(terminal to it) }.orEmpty()) }
-            ?.firstOrNull { it.terminal == terminal }
-    }.distinctUntilChanged()
 
     override fun wire(client: LpmClient) = Unit
 

@@ -191,6 +191,15 @@ fun ConversationRow.Companion.livePlan(items: List<ConversationItem>): List<Conv
     return null
 }
 
+/** The row of the reply the last turn ended on; null when it left none. */
+fun ConversationRow.Companion.lastReply(rows: List<ConversationRow>): String? {
+    for (row in rows.asReversed()) {
+        if (row is ConversationRow.Reply) return row.id
+        if (row is ConversationRow.Entry && row.item.startsTurn) return null
+    }
+    return null
+}
+
 private fun localDay(at: Long, zone: ZoneId): LocalDate =
     Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
 

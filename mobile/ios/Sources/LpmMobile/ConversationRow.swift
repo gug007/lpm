@@ -47,6 +47,18 @@ enum ConversationRow: Identifiable, Equatable {
         }
     }
 
+    /// The row of the reply the last turn ended on.
+    static func lastReply(_ rows: [ConversationRow]) -> String? {
+        for row in rows.reversed() {
+            switch row {
+            case .reply: return row.id
+            case .item(let item) where item.startsTurn: return nil
+            default: continue
+            }
+        }
+        return nil
+    }
+
     /// Whether entry `id` is in this row, folded away or not.
     func holds(_ id: String) -> Bool {
         switch self {

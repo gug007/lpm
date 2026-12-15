@@ -8,22 +8,23 @@ class ConversationMediaTest {
     private val shot = ConversationMedia("/p/a.png", ConversationMedia.Kind.Image)
     private val card = ConversationMedia("/p/card.png", ConversationMedia.Kind.Image, made = true)
 
+    private fun text(id: String, vararg media: ConversationMedia) =
+        ConversationItem(id, ConversationItem.Kind.Text(id), media = media.toList())
+
     @Test
     fun placesWhatLpmMadeLargeAndTheRestSmallEachFileOnce() {
-        val placed = ConversationMedia.placed(listOf(shot, video, shot.copy(width = 6), card))
+        val placed = ConversationMedia.placed(
+            listOf(text("a", shot, video, shot.copy(width = 6), card))
+        )
         assertEquals(listOf(video, card), placed.made)
         assertEquals(listOf(shot), placed.named)
     }
 
     @Test
     fun anAnswerInPiecesIsPlacedAsOne() {
-        val items = listOf(
-            ConversationItem("a", ConversationItem.Kind.Text("one"), media = listOf(shot)),
-            ConversationItem("b", ConversationItem.Kind.Text("two"), media = listOf(video, shot))
-        )
         assertEquals(
             ConversationMedia.Placed(listOf(video), listOf(shot)),
-            ConversationMedia.placed(items)
+            ConversationMedia.placed(listOf(text("a", shot), text("b", video, shot)))
         )
     }
 }

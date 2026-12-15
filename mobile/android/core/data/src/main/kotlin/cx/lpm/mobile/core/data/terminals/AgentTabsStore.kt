@@ -102,23 +102,6 @@ class AgentTabsStore(private val session: MacSession) : SessionStore {
         return SavedAgentTab(screen, answer).takeIf { screen != null || answer != null }
     }
 
-    /**
-     * The newest answer of [project]'s [terminal] tab with the pictures and videos it
-     * names, from a Mac that reads its transcript (iOS `replySource`); null where it can't
-     * be asked for or none came.
-     */
-    suspend fun newestAnswer(terminal: String, project: String): RecentAnswer? {
-        val known = session.store<ProjectsStore>().state.value.project(project)
-        if (!session.state.value.isReady || !servesAnswers || known == null ||
-            known.isRemote
-        ) {
-            return null
-        }
-        return requests.request {
-            session.client?.requestAnswers(terminal, project, limit = 1, reqId = it)
-        }?.answers?.firstOrNull()
-    }
-
     private val servesAnswers: Boolean
         get() = session.client?.hostFeatures?.contains(LpmClient.AGENT_ANSWERS_FEATURE) == true
 

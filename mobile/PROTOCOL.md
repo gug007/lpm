@@ -436,7 +436,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "deleteJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "deleteCopies": bool }` | `{ "t": "deleteJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — remove the job from `source`'s layer file and forget its saved state (run history, pause override); `deleteCopies` also tears down the duplicates its runs left behind. Writes off the read loop; refreshes desktop + pushes `jobs-changed` like `saveJob` |
 | `{ "t": "terminals", "project": "<name>" }` | `{ "t": "terminals", "project": "<name>", "terminals": [Terminal…] }` — a project the Mac hasn't shown since lpm started has its saved tabs restored first (off screen), so the reply can take a few seconds |
 | `{ "t": "slash", "id": "<termId>", "project": "<name>" }` | `{ "t": "slash", "id": "<termId>", "commands": [SlashCommand…] }` — slash-command autocomplete; empty unless the terminal runs a known AI CLI (the frontend registers each terminal's CLI, detected from its launch command). When `features` has `"lpmCommands"`, the list holds the user's [lpm commands](#lpm-commands) too (`source: "lpm"`, with `folder` and `scope`), and an agent command whose name one of them takes is left out. Any row may carry `recentRuns` and `lastRunAt`, and a skill not made in lpm its `folder`; the phone [puts the rows in order](#lpm-commands) |
-| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's, for the phone's reply screen to show them as the conversation does; left out when it names none, and by a Mac that predates it. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
+| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's; left out when it names none, and by a Mac that predates it. The phone doesn't show them. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
 | `{ "t": "upload", "id": "<termId>", "data": "<base64 blob>", "mime": "image/jpeg", "name": "<original filename>"?, "reqId": <any>? }` | `{ "t": "upload", "id": "<termId>", "ok": true, "path": "<on-Mac path>", "reqId": <any>? }` / `{ "ok": false, "error": "…", "reqId": <any>? }` — saves the blob to a temp file on the Mac (scp'd first for a remote pane); the phone drops the path into the composer, which pastes it so an agent loads it. With `name` the file is saved under its **original basename** (uniquified in a fresh temp subdir) and **any** `mime` is accepted — arbitrary files, not just images. Without `name` (image-only callers, unchanged) the file is keyed by `mime` (default `image/png`) like before. Runs on a worker thread (base64 decode + fs write + possible scp), so a large upload never stalls this connection's keystrokes/resizes — replies may therefore arrive **out of order**. Pass `reqId` (string or number) and it is echoed verbatim so the phone correlates each reply to its request by id rather than FIFO (FIFO desyncs permanently if a reply is lost on a socket drop). Omit `reqId` (older phones) → the reply omits it too, unchanged |
 | `{ "t": "uploadBegin", "id": "<termId>", "name": "<original filename>", "bytes": N, "reqId": <any> }` | `{ "t": "uploadBegin", "id": "<termId>", "ok": true, "uploadId": "<id>", "chunk": 1048576, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — starts the **chunked attach**, for a file too big for one `upload` frame (the phone uses it for every video and Files pick when `features` has `"fileUpload"`). The Mac opens an empty file under the name's basename in a fresh temp folder; over 1 GiB is refused here, before any bytes. `chunk` is the piece size to send. The same state machine takes a file from another Mac (`peeruploadhost.rs`) |
 | `{ "t": "uploadChunk", "id": "<termId>", "uploadId": "<id>", "offset": N, "b64": "<base64 piece>", "reqId": <any> }` | `{ "t": "uploadChunk", "id": "<termId>", "ok": true, "received": N, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — appends one piece. Pieces must arrive **in order** (`offset` = bytes received so far) and the Mac answers each on its own thread, so send the next only after this reply. A piece out of order or past `bytes` is refused and nothing is written. An upload untouched for 10 minutes is deleted |
@@ -1586,19 +1586,22 @@ Only when `features` has `"agentArchive"`. A finished agent (`Done` or `Error`) 
 three states, the desktop sidebar's and the phone's alike:
 
 - **New** — in `statusEntries`, as before: drawn in its state's color, notifies.
-- **Seen** — in `seenEntries`, with `seenAt`: opened at least once. Drawn muted (gray
-  name, gray mark, time kept) in its place among the project's agents. It notifies
+- **Seen** — in `seenEntries`, with `seenAt`: opened on the Mac or marked read. Drawn muted
+  (gray name, gray mark, time kept) in its place among the project's agents. It notifies
   nothing and counts for nothing; only the agent list shows it.
 - **Archived** — in neither list. The tab stays open and the agent keeps running.
 
-Opening an agent's terminal sends `clearStatus` as before; the Mac turns that into
-*seen* while its **Keep finished agents until archived** setting is on
+Opening an agent's terminal on the phone sends nothing, so it stays *new* here and on
+the Mac for whoever carries on there. While the agent is *new*, its last reply's line
+and the terminal's "…" menu offer **Mark as Read**, which sends `clearStatus`; the Mac
+turns that into *seen* while its **Keep finished agents until archived** setting is on
 (`keepFinishedAgents` in `projects`, on by default; read as off when a Mac too old to
-send it leaves it out). While it's off, opening a
-finished agent removes it as before, `markStatusSeen` archives, and the phone offers
-no Mark as Seen. The agent's
-next report on that tab (a new turn) drops its seen entry, so a tab never holds both.
-Closing the tab drops it too. The Mac archives a seen entry by itself once it has
+send it leaves it out). While it's off, `clearStatus` removes a finished agent as
+before, `markStatusSeen` archives, and the phone offers no Mark as Seen. Once marked,
+the line reads "Read" with an Undo, which is `markStatusUnread` and left out where the
+Mac didn't keep the agent, until the screen closes or the conversation goes on. The
+agent's next report on that tab (a new turn) drops its seen entry, so a tab never holds
+both. Closing the tab drops it too. The Mac archives a seen entry by itself once it has
 been seen longer than its **Archive seen agents automatically** setting, and archives
 every seen entry when the setting is switched off.
 
@@ -1610,17 +1613,16 @@ listed). When a project has more seen rows than `seenAgentsShown` (from `project
 
 A row that is `Done` or `Error`, new or seen, can be archived (`archiveStatus`, with
 every key the row stands for); a `Running` or `Waiting` row can't. A new row can be
-marked seen without opening it (`markStatusSeen`) and a seen one marked unread
+marked seen from the list (`markStatusSeen`) and a seen one marked unread
 (`markStatusUnread`). The phone holds an archive back for 5 seconds behind an Undo,
 hiding the row meanwhile, and sends `archiveStatus` only once that passes.
 
-The phone's **Replies** (a strip above the projects, while any is unread) and
-**Messages** (More → Messages) read each finished agent's answer without opening its
-tab: the answer comes from `answers` (`limit: 1`, the same ask that keeps a tab's last
-answer for while the Mac is away) or a finish's push. Unread there is *new* here and
-read is *seen*: reading an answer changes nothing, its Mark as Read is
-`markStatusSeen` and its Mark as Unread `markStatusUnread`, with the row's keys, so
-the Mac and the project show the same. A `Waiting` agent isn't listed: its question
+The phone's **Messages** (More → Messages) lists each finished agent with what it
+said, and opens its terminal: the answer comes from `answers` (`limit: 1`, the same ask
+that keeps a tab's last answer for while the Mac is away) or a finish's push. Unread
+there is *new* here and read is *seen*: its Mark as Read is `markStatusSeen` and its
+Mark as Unread `markStatusUnread`, with the row's keys, so the Mac and the project show
+the same. A `Waiting` agent isn't listed: its question
 shows, and is answered, under its project.
 
 ### Session memory

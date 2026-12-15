@@ -14,6 +14,7 @@ fn changed(path: &str, status: &str) -> ChangedFile {
         path: path.into(),
         status: status.into(),
         staged: false,
+        old_path: None,
     }
 }
 

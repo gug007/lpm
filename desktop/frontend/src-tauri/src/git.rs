@@ -220,10 +220,14 @@ pub struct GitStatus {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChangedFile {
     pub path: String,
     pub status: String,
     pub staged: bool,
+    /// Where a renamed file was, when git's answer says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old_path: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -389,6 +393,7 @@ pub fn git_changed_files(cwd: String) -> Vec<ChangedFile> {
                 path,
                 status: "untracked".into(),
                 staged: false,
+                old_path: None,
             });
         } else {
             let mut status = "modified";
@@ -405,6 +410,7 @@ pub fn git_changed_files(cwd: String) -> Vec<ChangedFile> {
                 path,
                 status: status.into(),
                 staged,
+                old_path: None,
             });
         }
         if consumes_two {
@@ -454,6 +460,7 @@ fn parse_status_and_files(raw: &str, cwd: &str) -> (GitStatus, Vec<ChangedFile>)
                 path,
                 status: "untracked".into(),
                 staged: false,
+                old_path: None,
             });
         } else {
             if x != b' ' {
@@ -476,6 +483,7 @@ fn parse_status_and_files(raw: &str, cwd: &str) -> (GitStatus, Vec<ChangedFile>)
                 path,
                 status: status.into(),
                 staged: staged_f,
+                old_path: None,
             });
         }
         if consumes_two {
@@ -832,10 +840,11 @@ pub(crate) fn name_status_entries_z(raw: &str) -> Vec<(u8, Option<&str>, &str)> 
 fn parse_name_status_z(raw: &str, staged: bool) -> Vec<ChangedFile> {
     name_status_entries_z(raw)
         .into_iter()
-        .map(|(code, _, path)| ChangedFile {
+        .map(|(code, old, path)| ChangedFile {
             path: path.to_string(),
             status: status_label(code).into(),
             staged,
+            old_path: old.map(str::to_string),
         })
         .collect()
 }
@@ -916,6 +925,15 @@ pub fn git_changed_files_ref(cwd: String, base: String) -> Result<Vec<ChangedFil
     Ok(parse_name_status_z(&raw, false))
 }
 
+pub(crate) fn changed_files_between(
+    cwd: &str,
+    from: &str,
+    to: &str,
+) -> Result<Vec<ChangedFile>, String> {
+    let raw = git_out(cwd, &["diff", "--name-status", "-z", "-M", from, to])?;
+    Ok(parse_name_status_z(&raw, false))
+}
+
 /// Files staged in the index (`git diff --cached`), for a read-only staged review.
 #[tauri::command(async)]
 pub fn git_changed_files_staged(cwd: String) -> Vec<ChangedFile> {
@@ -940,12 +958,14 @@ pub fn git_file_diff_staged(cwd: String, path: String) -> Result<FileDiff, Strin
     Ok(file_diff_from_blobs(orig, modi))
 }
 
-/// One file's blob specs for a batch diff. `status` mirrors the changed-file
-/// status so a renamed file's original side can fall back to its old path.
+/// One file's blob specs for a batch diff, as its changed-file entry has them, so
+/// a renamed file's original side can come from its old path.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileDiffRequest {
     pub path: String,
     pub status: Option<String>,
+    pub old_path: Option<String>,
 }
 
 /// The `<size>` from a `cat-file --batch` header (`<oid> <type> <size>`); None on
@@ -997,23 +1017,28 @@ fn cat_file_blob(
 
 /// Batch of `git_file_diff` for the all-files review: one `cat-file --batch`
 /// process fetches every original-side blob (and index-side for staged) instead
-/// of spawning `git show` per file. `source` is the ReviewMode; `base` (resolved
-/// once) is only used for `"base"`.
+/// of spawning `git show` per file. `source` is the ReviewMode; `base` is the
+/// branch to compare with for `"base"` (resolved once). With `head`, both are
+/// commits, and neither has to be checked out.
 #[tauri::command(async)]
 pub fn git_file_diffs(
     cwd: String,
     files: Vec<FileDiffRequest>,
     source: String,
     base: String,
+    head: Option<String>,
 ) -> Result<HashMap<String, FileDiff>, String> {
     let mut out = HashMap::new();
     if files.is_empty() {
         return Ok(out);
     }
-    let resolved_base = if source == "base" {
-        Some(resolve_base(&cwd, &base)?)
-    } else {
-        None
+    // What each side is read from, unless one is the working tree. An empty
+    // revision is the index.
+    let sides = match (source.as_str(), head) {
+        ("staged", _) => Some(("HEAD".to_string(), String::new())),
+        ("base", Some(head)) => Some((base, head)),
+        ("base", None) => Some((resolve_base(&cwd, &base)?, "HEAD".to_string())),
+        _ => None,
     };
 
     let mut child = git_command(&cwd, &["cat-file", "--batch"], &[])
@@ -1028,19 +1053,15 @@ pub fn git_file_diffs(
 
     for f in &files {
         let path = &f.path;
-        let (orig, modi) = match source.as_str() {
-            "staged" => (
-                cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{path}")),
-                cat_file_blob(&mut stdin, &mut stdout, &format!(":{path}")),
-            ),
-            "base" => {
-                let base_ref = resolved_base.as_deref().unwrap_or_default();
+        let (orig, modi) = match &sides {
+            Some((from, to)) => {
+                let was = f.old_path.as_ref().unwrap_or(path);
                 (
-                    cat_file_blob(&mut stdin, &mut stdout, &format!("{base_ref}:{path}")),
-                    cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{path}")),
+                    cat_file_blob(&mut stdin, &mut stdout, &format!("{from}:{was}")),
+                    cat_file_blob(&mut stdin, &mut stdout, &format!("{to}:{path}")),
                 )
             }
-            _ => {
+            None => {
                 let work = std::path::Path::new(&cwd).join(path);
                 let modi = std::fs::read(&work).unwrap_or_default();
                 let mut orig = cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{path}"));

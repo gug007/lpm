@@ -1,26 +1,15 @@
 import type { CommandMap } from "../backend";
-import type { SeedChange } from "../seed/types";
 import { emitEvent } from "../ipc";
 import { projectAt, record, type Project } from "./state";
+import { diff, lineCounts } from "./changeText";
 import { branchFileDiffs } from "./history";
+import { pullFileDiffs } from "./pulls";
 import type { BranchLinksInfo } from "../../branchWeb";
 
 const now = () => Date.now();
 
 function repo(cwd: unknown): Project | undefined {
   return projectAt(String(cwd));
-}
-
-function lineCounts(c: SeedChange) {
-  const before = c.original ? c.original.split("\n") : [];
-  const after = c.modified ? c.modified.split("\n") : [];
-  const had = new Set(before);
-  const has = new Set(after);
-  return { added: after.filter((l) => !had.has(l)).length, removed: before.filter((l) => !has.has(l)).length };
-}
-
-function diff(c: SeedChange | undefined) {
-  return { original: c?.original ?? "", modified: c?.modified ?? "", binary: false, tooLarge: false };
 }
 
 function gitChanged(p: Project): void {
@@ -148,7 +137,8 @@ export const gitCommands: CommandMap = {
   git_file_line_counts: ({ cwd }) =>
     (repo(cwd)?.git.changes ?? []).map((c) => ({ path: c.path, ...lineCounts(c) })),
   git_file_diff: ({ cwd, path }) => diff(repo(cwd)?.git.changes.find((c) => c.path === path)),
-  git_file_diffs: ({ cwd, files, source }) => {
+  git_file_diffs: ({ cwd, files, source, head }) => {
+    if (head) return pullFileDiffs(cwd, String(head));
     if (source === "base") return branchFileDiffs(cwd, ((files as { path: string }[]) ?? []).map((f) => f.path));
     const p = repo(cwd);
     if (p) record("review", p.name, "changes");

@@ -247,6 +247,7 @@ internal fun ConversationRoute(
             },
             onDismissSending = viewModel::dismissSending,
             onOpenAgent = if (showsAgents) openAgent else null,
+            onMarkRead = viewModel::markRead,
             onOpenTab = onOpenTerminal?.let { open ->
                 { id -> viewModel.terminal(id)?.let(open) }
             },

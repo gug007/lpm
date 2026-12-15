@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectPull, ProjectPulls } from "../../pulls";
 import type { ProjectInfo } from "../../types";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), read: vi.fn(), run: vi.fn(), duplicate: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  open: vi.fn(),
+  read: vi.fn(),
+  run: vi.fn(),
+  duplicate: vi.fn(),
+  start: vi.fn(),
+  changes: vi.fn(),
+}));
 vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: mocks.open, EventsOn: () => () => {} }));
 vi.mock("../../../bridge/commands", async (original) => ({
   ...(await original<typeof import("../../../bridge/commands")>()),
@@ -42,7 +49,7 @@ const listOf = (pulls: ProjectPull[], extra: Partial<ProjectPulls> = {}): Projec
 const projectsNamed = (...names: string[]) =>
   useAppStore.setState({ projects: names.map((name) => ({ name }) as ProjectInfo) });
 
-type Duplicate = ReturnType<typeof useAppStore.getState>["bulkDuplicate"];
+type App = ReturnType<typeof useAppStore.getState>;
 let container: HTMLDivElement;
 let root: Root;
 
@@ -51,8 +58,12 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   projectsNamed("app");
-  useAppStore.setState({ bulkDuplicate: mocks.duplicate as unknown as Duplicate });
-  usePulls.setState({ projects: {} });
+  useAppStore.setState({
+    bulkDuplicate: mocks.duplicate as unknown as App["bulkDuplicate"],
+    triggerRemoteAction: mocks.start as unknown as App["triggerRemoteAction"],
+  });
+  usePulls.setState({ projects: {}, way: "ask" });
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -63,11 +74,26 @@ afterEach(() => {
 
 const show = (visible = true) =>
   act(async () =>
-    root.render(<ProjectPullsTab projectName="app" projectRoot="/app" visible={visible} onRunCommand={mocks.run} />),
+    root.render(
+      <ProjectPullsTab
+        projectName="app"
+        projectRoot="/app"
+        visible={visible}
+        onRunCommand={mocks.run}
+        onRead={mocks.changes}
+      />,
+    ),
   );
 const button = (name: string) =>
   [...container.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const click = (name: string) => act(async () => button(name)!.click());
+const menu = () => container.querySelector("[data-context-menu]");
+const ways = () => [...(menu()?.querySelectorAll("button") ?? [])].map((b) => b.querySelector("span > span")!.textContent);
+const pick = async (number: number, way: string) => {
+  await click(`More ways to open #${number}`);
+  await act(async () => menu()!.querySelectorAll("button")[ways().indexOf(way)].click());
+};
+const note = () => container.querySelector('li [role="status"]')?.textContent;
 
 describe("ProjectPullsTab", () => {
   it("reads nothing until it's shown, then groups what's open", async () => {
@@ -94,7 +120,53 @@ describe("ProjectPullsTab", () => {
     expect(button("Change 57")).toBeUndefined();
   });
 
-  it("checks one out, then opens the copy until it's removed", async () => {
+  it("asks about one in a new tab, without making anything", async () => {
+    mocks.read.mockResolvedValue(listOf([pull(57)]));
+    await show();
+    await click("Ask #57");
+    expect(mocks.duplicate).not.toHaveBeenCalled();
+    const [project, , , , opts] = mocks.start.mock.calls[0];
+    expect(project).toBe("app");
+    expect(opts).toMatchObject({ focus: true, agent: { prompt: expect.stringContaining("gh pr diff 57") } });
+    expect(note()).toBe("Opened a chat about #57 in a new tab. Nothing was created.");
+  });
+
+  it("doesn't say a chat opened when its action asks something first", async () => {
+    mocks.read.mockResolvedValue(listOf([pull(57)]));
+    projectsNamed("app");
+    useAppStore.setState((s) => ({
+      projects: s.projects.map((p) => ({ ...p, actions: [{ name: "claude", label: "Claude", cmd: "claude", type: "terminal", confirm: true }] })),
+    }) as never);
+    await show();
+    await click("Ask #57");
+    expect(mocks.start).toHaveBeenCalledWith("app", "claude", undefined, false, expect.anything());
+    expect(note()).toBeUndefined();
+  });
+
+  it("lists every way, and leads each row with the last one picked", async () => {
+    mocks.read.mockResolvedValue(listOf([pull(57, { changedFiles: 17, additions: 354, deletions: 182 }), pull(42)]));
+    await show();
+    await click("More ways to open #57");
+    expect(ways()).toEqual([
+      "Ask about it",
+      "Review it",
+      "Read the changes",
+      "Continue in a worktree",
+      "Continue in a duplicate",
+    ]);
+    expect(menu()!.textContent).toContain("17 files, +354 −182");
+    await click("More ways to open #57");
+    expect(menu()).toBeNull();
+
+    await pick(57, "Read the changes");
+    expect(menu()).toBeNull();
+    expect(mocks.changes).toHaveBeenCalledWith(expect.objectContaining({ number: 57 }));
+    expect(button("Read #42")).toBeDefined();
+    await click("Read #42");
+    expect(mocks.changes).toHaveBeenLastCalledWith(expect.objectContaining({ number: 42 }));
+  });
+
+  it("continues in a worktree, then opens the copy until it's removed", async () => {
     mocks.read.mockResolvedValue(listOf([pull(57)]));
     let finish = () => {};
     mocks.duplicate.mockImplementation((_name, _count, opts) => {
@@ -108,31 +180,46 @@ describe("ProjectPullsTab", () => {
       });
     });
     await show();
-    await click("Check out #57");
+    await pick(57, "Continue in a worktree");
     expect(container.textContent).toContain("Checking out…");
     await act(async () => finish());
+    expect(note()).toBe("Made the worktree app-pr57 on this branch.");
+    await click("More ways to open #57");
+    expect(ways()).toEqual(["Ask about it", "Review it", "Read the changes", "Open app-pr57"]);
     await click("Open #57");
     expect(useAppStore.getState().selected).toBe("app-pr57");
 
     act(() => projectsNamed("app"));
-    expect(button("Check out #57")).toBeDefined();
+    expect(button("Worktree #57")).toBeDefined();
   });
 
-  it("says in the row why a checkout failed, and tries again", async () => {
+  it("says in the row why a duplicate failed, and tries that again", async () => {
     mocks.read.mockResolvedValue(listOf([pull(38)]));
-    mocks.duplicate.mockImplementation(async (_name, _count, opts) => opts.onFailed("feat/38 is already checked out"));
+    mocks.duplicate.mockImplementation(async (_name, _count, opts) => {
+      expect(opts.mode).toBe("copy");
+      opts.onFailed("no space left on device");
+    });
     await show();
-    await click("Check out #38");
-    expect(container.querySelector('[role="alert"]')!.textContent).toBe("feat/38 is already checked out");
-    await click("Try again to check out #38");
+    await pick(38, "Continue in a duplicate");
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe("no space left on device");
+    await click("Try again: Duplicate #38");
     expect(mocks.duplicate).toHaveBeenCalledTimes(2);
+    await pick(38, "Review it");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(note()).toBe("Reviewing #38 in a new tab. Nothing was created.");
   });
 
-  it("says when the project itself is on the branch, and offers no checkout where there can't be one", async () => {
+  it("offers no copy of a branch the project is on, or where there can't be one", async () => {
+    usePulls.setState({ way: "worktree" });
     mocks.read.mockResolvedValue(listOf([pull(57), pull(42, { checkedOutIn: "app" })], { canCheckOut: false }));
     await show();
     expect(container.textContent).toContain("You're on it");
-    expect(button("Check out #57")).toBeUndefined();
+    for (const number of [57, 42]) {
+      expect(button(`Ask #${number}`)).toBeDefined();
+      await click(`More ways to open #${number}`);
+      expect(ways()).toEqual(["Ask about it", "Review it", "Read the changes"]);
+      await click(`More ways to open #${number}`);
+    }
   });
 
   it("keeps the list it has when a refresh fails", async () => {

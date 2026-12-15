@@ -4,7 +4,7 @@ import { BrowserOpenURL } from "../../../bridge/runtime";
 import { useEventListener } from "../../hooks/useEventListener";
 import { useGitChanged } from "../../hooks/useGitChanged";
 import { useNow } from "../../hooks/useNow";
-import { groupPulls, type ProjectPulls } from "../../pulls";
+import { groupPulls, type ProjectPull, type ProjectPulls } from "../../pulls";
 import { relativeAgo } from "../../relativeTime";
 import { usePulls } from "../../store/pulls";
 import { BTN_SECONDARY_SM, ICON_ACTION, TEXT_ACTION } from "../ui/buttons";
@@ -18,6 +18,7 @@ interface ProjectPullsTabProps {
   projectRoot: string;
   visible: boolean;
   onRunCommand: (command: string) => void;
+  onRead: (pull: ProjectPull) => void;
 }
 
 const MINUTE = 60_000;
@@ -29,7 +30,7 @@ function allPullsUrl({ pulls }: ProjectPulls): string {
 
 // A project's open pull requests in a tab of its own, read when it's shown or
 // come back to and never behind it.
-export function ProjectPullsTab({ projectName, projectRoot, visible, onRunCommand }: ProjectPullsTabProps) {
+export function ProjectPullsTab({ projectName, projectRoot, visible, onRunCommand, onRead }: ProjectPullsTabProps) {
   const entry = usePulls((s) => s.projects[projectName]);
   const load = usePulls((s) => s.load);
   const { list, error, loading = false, readAt = 0 } = entry ?? {};
@@ -101,6 +102,7 @@ export function ProjectPullsTab({ projectName, projectRoot, visible, onRunComman
               group={group}
               projectName={projectName}
               canCheckOut={list.canCheckOut}
+              onRead={onRead}
             />
           ))}
         {listed && list.total > list.pulls.length && (

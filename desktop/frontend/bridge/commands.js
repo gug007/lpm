@@ -377,8 +377,17 @@ export function StartCheckOutPullRequest(name, number, reinstallDeps) {
 export function CheckOutPullRequest(name, number, reinstallDeps) {
   return invoke("check_out_pull_request", { name, number, reinstallDeps });
 }
+export function DuplicateOntoPullRequest(name, number, reinstallDeps) {
+  return invoke("duplicate_onto_pull_request", { name, number, reinstallDeps });
+}
+export function StartDuplicateOntoPullRequest(name, number, reinstallDeps) {
+  return invoke("start_duplicate_onto_pull_request", { name, number, reinstallDeps });
+}
 export function ProjectPullRequests(project, cwd, fresh) {
   return invoke("project_pull_requests", { project, cwd, fresh });
+}
+export function PullRequestChanges(cwd, number) {
+  return invoke("pull_request_changes", { cwd, number });
 }
 export function DuplicateStatus(name) {
   return invoke("duplicate_status", { name });
@@ -672,8 +681,8 @@ export function GitDiffBranch(cwd, base) {
 export function GitFileDiff(cwd, path, status) {
   return invoke("git_file_diff", { cwd, path, status });
 }
-export function GitFileDiffs(cwd, files, source, base) {
-  return invoke("git_file_diffs", { cwd, files, source, base });
+export function GitFileDiffs(cwd, files, source, base, head) {
+  return invoke("git_file_diffs", { cwd, files, source, base, head });
 }
 export function GitFileDiffRef(cwd, path, base) {
   return invoke("git_file_diff_ref", { cwd, path, base });

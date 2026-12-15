@@ -52,8 +52,6 @@ struct ProjectRoutes: ViewModifier {
                     TodosScreen()
                 case .messages:
                     MessagesScreen()
-                case .reply(let project, let terminal):
-                    ReplyScreen(project: project, terminal: terminal)
                 }
             }
     }

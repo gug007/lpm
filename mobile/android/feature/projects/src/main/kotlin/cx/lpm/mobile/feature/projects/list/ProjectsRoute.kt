@@ -19,7 +19,6 @@ import cx.lpm.mobile.core.navigation.AddProjectKey
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.MessagesKey
 import cx.lpm.mobile.core.navigation.ProjectKey
-import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.navigation.SettingsKey
 import cx.lpm.mobile.core.navigation.StatsKey
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -28,7 +27,6 @@ import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
-import cx.lpm.mobile.feature.projects.replies.RepliesStripActions
 import cx.lpm.mobile.feature.projects.talk.TalkButton
 import cx.lpm.mobile.feature.projects.talk.TalkSheetHost
 import cx.lpm.mobile.feature.projects.talk.TalkViewModel
@@ -200,11 +198,7 @@ fun ProjectsRoute(
                 null
             },
             slots = slots,
-            unreadReplies = unreadReplies,
-            repliesActions = RepliesStripActions(
-                open = { onNavigate(ReplyKey(it.project, it.terminal)) },
-                seeAll = { onNavigate(MessagesKey()) }
-            )
+            unreadReplies = unreadReplies
         )
         TalkSheetHost(reading = slots.messageReading)
 

@@ -17,9 +17,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -102,7 +100,6 @@ internal fun TerminalRoute(
         val undoModel = undoTurnViewModel(undoTarget)
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
         val openSpawned = { spawned: TerminalInfo ->
             viewModel.claimSpawned(spawned)
             navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
@@ -114,16 +111,6 @@ internal fun TerminalRoute(
         DisposableEffect(terminal.id) {
             viewModel.onScreen(terminal.id, shown = true)
             onDispose { viewModel.onScreen(terminal.id, shown = false) }
-        }
-        // Opening the terminal is the touch that sees it; a finish landing while it's
-        // open waits for the next touch, as on the desktop.
-        LaunchedEffect(Unit) { viewModel.markSeen() }
-        // Only while this screen is on top: a touch on a screen pushed over it isn't
-        // a look at it.
-        val seenOnTouch = remember(viewModel, lifecycle) {
-            {
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.markSeen()
-            }
         }
         val openPaths = { paths: List<String>, line: Int ->
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -192,7 +179,7 @@ internal fun TerminalRoute(
                         TerminalKey(agent.project, agent.terminalId)
                     )
                 },
-                modifier = modifier.observeTouches(seenOnTouch),
+                modifier = modifier,
                 trailing = {
                     val onFind = { findOpen = true }
                     val onUndoTurns = { pickingTurn = true }

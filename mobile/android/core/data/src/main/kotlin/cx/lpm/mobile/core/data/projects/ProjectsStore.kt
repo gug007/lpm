@@ -409,8 +409,8 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     }
 
     /**
-     * Retire the finish or problem a terminal shows once the user looks at it, as
-     * clicking its tab does on the desktop. A wait stays: the agent still asks.
+     * Retire the finish or problem a terminal shows, as clicking its tab does on the
+     * desktop. A wait stays: the agent still asks.
      */
     fun markTerminalSeen(project: String, paneId: String) {
         val entries = state.value.project(project)?.statusEntries.orEmpty()

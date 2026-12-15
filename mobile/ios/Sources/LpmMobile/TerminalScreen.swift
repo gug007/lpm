@@ -22,9 +22,6 @@ struct TerminalScreen: View {
     @State private var preview: FilePreviewTarget?
     /// A file a conversation's turn changed, opened in the project's review.
     @State private var reviewing: ReviewFocus?
-    // Top of the navigation stack, so a touch on a screen pushed over it isn't
-    // taken as looking at this terminal.
-    @State private var onScreen = false
     // The tab lpm reopened in this one's place after restarting, or ran again
     // when asked to; the screen carries on with it.
     @State private var successor: TerminalInfo?
@@ -257,22 +254,12 @@ struct TerminalScreen: View {
                 } : nil)
                 .environment(model)
             }
-            // Opening the terminal is the tap that sees it; a finish that lands while
-            // it is already open waits for the next touch, as on the desktop.
-            .background(WindowTouchObserver {
-                if onScreen { model.markTerminalSeen(project: term.project, paneId: term.id) }
-            })
             .task(id: "\(term.id)|\(model.macAway)") {
                 let kept = model.macAway ? await model.savedAgentTab(term.id) : nil
                 if !Task.isCancelled { saved = kept }
             }
-            .onAppear {
-                onScreen = true
-                model.headsUp.terminalOnScreen = term.id
-                model.markTerminalSeen(project: term.project, paneId: term.id)
-            }
+            .onAppear { model.headsUp.terminalOnScreen = term.id }
             .onDisappear {
-                onScreen = false
                 if model.headsUp.terminalOnScreen == term.id { model.headsUp.terminalOnScreen = nil }
             }
             .onChange(of: restored) { _, next in

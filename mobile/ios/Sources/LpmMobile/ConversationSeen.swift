@@ -13,6 +13,7 @@ final class ConversationSeen {
     private struct Visit {
         let seen: String?
         var newest: String?
+        var markedRead: String?
         var screens = 1
     }
 
@@ -54,6 +55,17 @@ final class ConversationSeen {
         seen.append((terminal, entry))
         if seen.count > Self.kept { seen.removeFirst(seen.count - Self.kept) }
         UserDefaults.standard.set(seen.map { [$0.terminal, $0.entry] }, forKey: Self.key)
+    }
+
+    /// The reader marked the session read when `entry` was its last; nil once they took it back.
+    func markRead(_ terminal: String, at entry: String?) {
+        visits[terminal]?.markedRead = entry
+    }
+
+    /// The session's last entry is the one it was marked read at, since the screen opened.
+    func wasMarkedRead(_ terminal: String, at entry: String?) -> Bool {
+        guard let entry else { return false }
+        return visits[terminal]?.markedRead == entry
     }
 
     /// The first entry that came in since the reader last looked, of those the screen

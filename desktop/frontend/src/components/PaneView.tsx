@@ -1,6 +1,7 @@
 import { CommandsTab } from "./commands/CommandsTab";
 import { ProjectTodosTab } from "./todos/ProjectTodosTab";
 import { ProjectPullsTab } from "./pulls/ProjectPullsTab";
+import { PullChangesTab } from "./pulls/PullChangesTab";
 import { reviewsWaiting } from "../pulls";
 import { usePulls } from "../store/pulls";
 import { CountBadge } from "./ui/CountBadge";
@@ -75,7 +76,7 @@ import type { UtilityTabKind } from "./terminal/utilityTabToggle";
 import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { XIcon, GlobeIcon, TerminalIcon, ZapIcon, BrainIcon, LayersIcon, FolderIcon, SourceControlIcon, ClockIcon } from "./icons";
-import { AppWindow, Columns2, GitPullRequest, ListChecks, SquareSlash } from "lucide-react";
+import { AppWindow, Columns2, FileDiff, GitPullRequest, ListChecks, SquareSlash } from "lucide-react";
 import { Tooltip } from "./ui/Tooltip";
 import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
@@ -96,6 +97,7 @@ import {
   otherClosableTabs,
   terminalOriginLabel,
   type PaneLeaf,
+  type PullTabSeed,
   type SplitDirection,
   type TerminalInstance,
 } from "../paneTree";
@@ -197,6 +199,7 @@ function TabIcon({ tab }: { tab: TerminalInstance }) {
   if (tab.kind === "commands") return <SquareSlash size={14} strokeWidth={1.75} />;
   if (tab.kind === "todos") return <ListChecks size={14} strokeWidth={1.75} />;
   if (tab.kind === "pulls") return <GitPullRequest size={14} strokeWidth={1.75} />;
+  if (tab.kind === "pull") return <FileDiff size={14} strokeWidth={1.75} />;
   if (tab.kind === "app" && !tab.emoji) return <AppWindow size={14} strokeWidth={1.75} />;
   if (tab.emoji)
     return (
@@ -278,6 +281,8 @@ export interface PaneViewProps {
   onAddTodos: (paneId: string) => void;
   // Absent outside a project.
   onAddPulls?: (paneId: string) => void;
+  // Shows one pull request's changes in a tab of their own.
+  onReadPull: (pull: PullTabSeed, paneId: string) => void;
   onResumeSession?: () => void;
   // Opens another of the project's conversations, found by a search across them.
   onOpenChat?: (session: AgentSessionSummary, query: string) => void;
@@ -396,6 +401,7 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddCommands,
     onAddTodos,
     onAddPulls,
+    onReadPull,
     onResumeSession,
     onOpenChat,
     forkMarksOf,
@@ -1090,6 +1096,17 @@ function PaneViewImpl(props: PaneViewProps) {
                     projectRoot={interactiveCwd}
                     visible={visible && isActive}
                     onRunCommand={(command) => onRunCommand(pane.id, command)}
+                    onRead={(pull) => onReadPull(pull, pane.id)}
+                  />
+                </ErrorBoundary>
+              ) : t.kind === "pull" && t.pull ? (
+                <ErrorBoundary resetKey={t.id} scope="pull">
+                  <PullChangesTab
+                    projectName={projectName}
+                    projectRoot={interactiveCwd}
+                    pull={t.pull}
+                    visible={visible && isActive}
+                    focused={visible && focused && isActive}
                   />
                 </ErrorBoundary>
               ) : t.kind === "app" ? (

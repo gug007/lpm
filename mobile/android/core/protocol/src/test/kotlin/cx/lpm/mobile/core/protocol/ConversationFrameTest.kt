@@ -3,7 +3,6 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
-import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
@@ -203,22 +202,8 @@ class ConversationFrameTest {
                 {"text":"Older.","at":null}]}"""
         )
         assertEquals("r-6", reply.reqId)
-        val video = ConversationMedia(
-            "/m/x/x.mp4",
-            ConversationMedia.Kind.Video,
-            made = true,
-            width = 1920,
-            height = 1080,
-            duration = 42.5,
-            poster = "/m/x/x.jpg"
-        )
-        val shot =
-            ConversationMedia("/p/a.png", ConversationMedia.Kind.Image, width = 6, height = 8)
         assertEquals(
-            listOf(
-                RecentAnswer("Made it.\n\n/m/x/x.mp4", 20, listOf(video, shot)),
-                RecentAnswer("Older.")
-            ),
+            listOf(RecentAnswer("Made it.\n\n/m/x/x.mp4", 20), RecentAnswer("Older.")),
             reply.answers
         )
         assertEquals("Made it.\n\n/m/x/x.mp4", reply.newest)
