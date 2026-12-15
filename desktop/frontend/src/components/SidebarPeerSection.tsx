@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { moveAllAgents } from "../agentMoves";
 import { toast } from "../notifications/toast";
 import { ServerIcon } from "./icons";
 import { LaptopIcon } from "./connections/LaptopIcon";
@@ -295,6 +296,7 @@ export function SidebarPeerSection({
           onWake={status.wake && status.wake !== "waking" ? () => wakePeer(slug, alias) : undefined}
           onConnectionSettings={openConnections}
           onAddProject={() => addProjectForPeer(slug, alias)}
+          onMoveAgents={() => void moveAllAgents(slug, alias)}
           onPairPhone={() => void pairPhone()}
           onSettings={() => openMachineSettings(slug)}
           updateLabel={

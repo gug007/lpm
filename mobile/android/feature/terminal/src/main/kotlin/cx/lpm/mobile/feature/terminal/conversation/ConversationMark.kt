@@ -32,7 +32,8 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * How a call went, told by its shape as well as its colour, as on the desktop: a spinner
  * while it runs, then a check, a cross, a turning arrow for a failure a later run of the
- * same step put right, or a dash for one its agent stopped before it came back.
+ * same step put right, or a dash for one its agent stopped before it came back. On a plain
+ * line only what's running or failed has a colour.
  */
 internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: Int?) {
     Running(R.string.conversation_mark_running, null),
@@ -56,7 +57,7 @@ internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: In
 }
 
 @Composable
-internal fun ConversationMark(tone: MarkTone) {
+internal fun ConversationMark(tone: MarkTone, plain: Boolean = LocalStepLines.current) {
     val colors = LpmTheme.colors
     Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
         val icon = tone.icon
@@ -67,7 +68,7 @@ internal fun ConversationMark(tone: MarkTone) {
                 painter = painterResource(icon),
                 contentDescription = null,
                 tint = when (tone) {
-                    MarkTone.Done -> colors.green
+                    MarkTone.Done -> if (plain) colors.secondaryLabel else colors.green
                     MarkTone.Failed -> colors.red
                     else -> colors.secondaryLabel
                 },

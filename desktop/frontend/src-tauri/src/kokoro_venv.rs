@@ -119,7 +119,11 @@ mod tests {
 
     #[test]
     fn no_python_says_what_to_install() {
-        let want = if cfg!(target_os = "macos") { "python@3.12" } else { "python3-venv" };
+        let want = if cfg!(target_os = "macos") {
+            "python@3.12"
+        } else {
+            "python3-venv"
+        };
         assert!(no_python().contains(want));
     }
 
@@ -150,12 +154,18 @@ mod tests {
             py("/usr/local/bin/python3.12", Some((3, 12))),
             py("/usr/bin/python3", Some((3, 9))),
         ];
-        assert_eq!(pick_base(&with_312), Some("/opt/homebrew/bin/python3.12".into()));
+        assert_eq!(
+            pick_base(&with_312),
+            Some("/opt/homebrew/bin/python3.12".into())
+        );
     }
 
     #[test]
     fn with_no_supported_python_the_first_one_is_tried() {
-        let pythons = [py("/usr/bin/python3", Some((3, 13))), py("/broken/python3", None)];
+        let pythons = [
+            py("/usr/bin/python3", Some((3, 13))),
+            py("/broken/python3", None),
+        ];
         assert_eq!(pick_base(&pythons), Some("/usr/bin/python3".into()));
         assert_eq!(pick_base(&[]), None);
     }

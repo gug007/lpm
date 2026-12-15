@@ -51,7 +51,7 @@ fun parseDiffLines(diff: String): List<DiffLine> {
         while (j < raw.size) {
             val l = raw[j]
             if (l.startsWith("@@")) break
-            if (!isFileHeader(l) && !l.startsWith("\\")) codes += classify(l)
+            if (!isFileHeader(raw, j) && !l.startsWith("\\")) codes += classify(l)
             j += 1
         }
         val indent = commonIndent(codes.map { it.second }.filterNot(::isBlank))
@@ -84,9 +84,11 @@ fun parseDiffLines(diff: String): List<DiffLine> {
  * The diff reduced to hunk headers and their +/- lines (file-header metadata
  * dropped), for pasting into an agent prompt as a ```diff block.
  */
-fun promptDiff(diff: String): String = diff.replace("\r\n", "\n").split("\n").filterNot {
-    isFileHeader(it) || it.startsWith("\\")
-}.joinToString("\n")
+fun promptDiff(diff: String): String {
+    val raw = diff.replace("\r\n", "\n").split("\n")
+    return raw.filterIndexed { i, line -> !isFileHeader(raw, i) && !line.startsWith("\\") }
+        .joinToString("\n")
+}
 
 private fun classify(line: String): Pair<DiffLineKind, String> = when {
     line.startsWith("+") -> DiffLineKind.Added to line.substring(1)
@@ -116,11 +118,22 @@ private fun stripIndent(content: String, indent: String): String = when {
 }
 
 private val fileHeaderPrefixes = listOf(
-    "diff --git", "index ", "--- ", "+++ ", "new file", "deleted file", "rename ", "copy ",
+    "diff --git", "index ", "new file", "deleted file", "rename ", "copy ",
     "similarity ", "dissimilarity ", "old mode", "new mode"
 )
 
-private fun isFileHeader(line: String) = fileHeaderPrefixes.any(line::startsWith)
+/**
+ * A removed `-- comment` reads `--- comment`, so `---` and `+++` name files only as the
+ * pair above a hunk.
+ */
+private fun isFileHeader(raw: List<String>, i: Int): Boolean {
+    fun at(i: Int, prefix: String) = raw.getOrNull(i)?.startsWith(prefix) == true
+    return when {
+        at(i, "--- ") -> at(i + 1, "+++ ") && at(i + 2, "@@")
+        at(i, "+++ ") -> at(i - 1, "--- ") && at(i + 1, "@@")
+        else -> fileHeaderPrefixes.any(raw[i]::startsWith)
+    }
+}
 
 private class HunkHeader(val oldStart: Int, val newStart: Int, val context: String)
 

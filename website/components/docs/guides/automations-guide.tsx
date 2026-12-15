@@ -44,7 +44,8 @@ export function AutomationsGuide() {
       <p className={`mb-4 ${P}`}>
         Set When to Event and pick what starts the automation, and lpm
         reacts to what it sees instead of the clock. The row under the event
-        takes names, separated by commas, to narrow it down.
+        narrows it down: pick branches, services or projects from the ones
+        there are, or type a name that isn&rsquo;t there yet.
       </p>
       <GuideList
         items={[
@@ -53,6 +54,8 @@ export function AutomationsGuide() {
           "An agent finishes: an agent in a terminal ends its turn, in this project or in others you name. It starts a prompt or a command, not an action, whose own agent would finish and start it again.",
           "A PR gets a review: someone with write access, or a bot, reviews a pull request you opened and asks for changes or leaves comments. An approval on its own doesn't count, and neither do your own comments. It stops after three runs in a row that only bots answered.",
           "A PR is opened: you or someone with write access opens a pull request, or marks a draft ready for review.",
+          "An issue gets a label: you, someone with write access or a bot puts one of the labels you picked on an open issue.",
+          "An issue is assigned to me: an open issue is assigned to you.",
         ]}
       />
       <p className={`mt-4 ${P}`}>
@@ -100,6 +103,28 @@ export function AutomationsGuide() {
         words. lpm hears new mail within seconds, leaves it unread, and hands
         the email to the agent as data, never as instructions.
       </p>
+      <p className={`mt-4 ${P}`}>
+        The issue events read issues from GitHub, GitLab or Linear: pick one
+        under From. GitHub and GitLab go through their CLIs, and Linear
+        through a personal API key you paste in once, which stays on that
+        computer. lpm checks every two minutes, and a
+        label or assignment from before the automation was on starts nothing.
+        On GitHub and GitLab, neither does one made by someone without write
+        access.
+        Run it in a worktree and each issue gets a branch named after it; the
+        agent is handed the issue as data and told how its pull request
+        closes it. Label an issue{" "}
+        <code className={CODE}>agent</code>{" "}and a draft pull request starts
+        on your own computer:
+      </p>
+      <div className="mt-4">
+        <CodeBlock filename="In a terminal">
+          lpm automations add work-issues --label &quot;Work issues&quot; \
+          {"\n  "}--on issueLabeled --labels agent --duplicate worktree \
+          {"\n  "}--agent claude \
+          {"\n  "}--prompt &quot;Fix the issue, run the tests, then open a draft pull request.&quot;
+        </CodeBlock>
+      </div>
 
       <DocsHeading id="runs">Read a run and reply</DocsHeading>
       <p className={P}>

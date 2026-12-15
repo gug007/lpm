@@ -547,6 +547,7 @@ export function JobEditorModal({
                 patch={patch}
                 problem={scheduleProblem}
                 ai={{ project: contextProject, cwd: aiCwd ?? "" }}
+                event={{ project: runProject, host: machine.host, canDuplicate }}
               />
             </div>
           )}

@@ -11,10 +11,10 @@ pub struct JobEventFields {
     #[arg(
         long,
         value_name = "EVENT",
-        value_parser = ["ciFailed", "serviceCrashed", "agentFinished", "prReviewed", "prOpened", "mailReceived"],
+        value_parser = ["ciFailed", "serviceCrashed", "agentFinished", "prReviewed", "prOpened", "mailReceived", "issueLabeled", "issueAssigned"],
         help_heading = SCHEDULE,
         conflicts_with_all = ["manual", "every", "at", "until", "times", "days", "pick_days", "short_months", "cron"],
-        help = "Run when this happens instead of on a clock: CI fails on a push from this computer, a service exits with an error, an agent finishes its turn, a pull request you opened gets a review, a pull request is opened, or an email arrives in a Gmail account connected in lpm (Settings › Mail accounts)"
+        help = "Run when this happens instead of on a clock: CI fails on a push from this computer, a service exits with an error, an agent finishes its turn, a pull request you opened gets a review, a pull request is opened, an email arrives in a Gmail account connected in lpm (Settings › Mail accounts), an issue gets a label, or an issue is assigned to you"
     )]
     pub on: Option<String>,
     #[arg(
@@ -62,11 +62,37 @@ pub struct JobEventFields {
     pub account: Option<String>,
     #[arg(
         long,
+        value_name = "LABELS",
+        value_delimiter = ',',
+        requires = "on",
+        help_heading = SCHEDULE,
+        help = "With --on issueLabeled: the labels that start it, an issue getting any one of them (required)"
+    )]
+    pub labels: Vec<String>,
+    #[arg(
+        long,
+        value_name = "github|gitlab|linear",
+        value_parser = ["github", "gitlab", "linear"],
+        requires = "on",
+        help_heading = SCHEDULE,
+        help = "With --on issueLabeled or issueAssigned: where the issues are; default: the repository's own GitHub or GitLab. linear needs a Linear API key connected in the app's automation editor"
+    )]
+    pub tracker: Option<String>,
+    #[arg(
+        long,
+        value_name = "KEY",
+        requires = "tracker",
+        help_heading = SCHEDULE,
+        help = "With --tracker linear: only issues of the team with this key (ENG); default: any team"
+    )]
+    pub team: Option<String>,
+    #[arg(
+        long,
         value_name = "commit|day",
         value_parser = ["commit", "day"],
         requires = "on",
         help_heading = SCHEDULE,
-        help = "With --on: run once for each commit, review, pull request or email the event is about (default) or once a day"
+        help = "With --on: run once for each commit, review, pull request, email or issue the event is about (default) or once a day"
     )]
     pub at_most: Option<String>,
 }
@@ -84,6 +110,7 @@ impl JobEventFields {
             ("branches", &self.branches),
             ("services", &self.services),
             ("from", &self.from),
+            ("labels", &self.labels),
         ] {
             let names: Vec<Value> = list
                 .iter()
@@ -100,6 +127,12 @@ impl JobEventFields {
             if let Some(text) = text.filter(|t| !t.is_empty()) {
                 schedule.insert(key.into(), Value::String(text));
             }
+        }
+        if let Some(tracker) = &self.tracker {
+            schedule.insert("tracker".into(), Value::String(tracker.clone()));
+        }
+        if let Some(team) = self.team.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            schedule.insert("team".into(), Value::String(team.to_ascii_uppercase()));
         }
         if let Some(at_most) = self.at_most.as_deref().filter(|v| *v != "commit") {
             schedule.insert("atMost".into(), Value::String(at_most.to_string()));

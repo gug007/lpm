@@ -83,7 +83,7 @@ struct ConversationToolRow: View, Equatable {
 
     private var words: Text {
         stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed,
-                  retried: tool.retried)
+                  retried: tool.retried, plain: plain)
     }
 
     private var spoken: String {
@@ -153,13 +153,14 @@ struct ConversationCalls: View, Equatable {
 
 /// A step line's words: what was done in the secondary color, what on, and how it
 /// went, in red when that's a failure. A `retried` one, a failure a later run of the
-/// same step put right, recedes: its subject secondary, the rest tertiary.
+/// same step put right, recedes: its subject secondary, the rest tertiary. A `plain`
+/// line sits right among the agent's words, so all of it is quieter than they are.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       failed: Bool, retried: Bool = false) -> Text {
+                       failed: Bool, retried: Bool = false, plain: Bool = false) -> Text {
     var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
     if !subject.isEmpty {
         let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
-        text = text + Text(" ") + (retried ? words.foregroundStyle(.secondary) : words)
+        text = text + Text(" ") + (retried || plain ? words.foregroundStyle(.secondary) : words)
     }
     if !note.isEmpty {
         let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)

@@ -128,7 +128,11 @@ fn reads_the_account_question_from_the_panel_edge_down_each_line_about_it_apart(
     );
     assert_eq!(
         labels(&dialog),
-        ["Exit Claude Code", "Change login", "Copy to dev@example.com and continue"]
+        [
+            "Exit Claude Code",
+            "Change login",
+            "Copy to dev@example.com and continue"
+        ]
     );
     assert!(dialog.unnumbered && dialog.options[0].selected);
     assert_eq!(answer_keys(&dialog, &dialog.options[2]), "\x1b[B\x1b[B\r");

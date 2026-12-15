@@ -172,7 +172,9 @@ fn values(
         let val = if let Some(var) = &e.from_shell {
             let var = var.trim();
             if !super::def::is_var_name(var) {
-                return Err(format!("{var:?} isn't a variable name; use letters, digits and _."));
+                return Err(format!(
+                    "{var:?} isn't a variable name; use letters, digits and _."
+                ));
             }
             Val::Shell(var.to_string())
         } else if let Some(text) = &e.value {
@@ -208,13 +210,20 @@ pub fn build(input: &ServerInput, old: Option<&Def>) -> Result<Def, String> {
                 command: command.to_string(),
                 args: input.args.clone(),
                 url: String::new(),
-                env: values(&input.env, old_env, "an environment variable", super::def::is_var_name)?,
+                env: values(
+                    &input.env,
+                    old_env,
+                    "an environment variable",
+                    super::def::is_var_name,
+                )?,
                 headers: Vec::new(),
             }
         }
         transport => {
             let url = input.url.trim();
-            if !(url.starts_with("https://") || url.starts_with("http://")) || url.contains(char::is_whitespace) {
+            if !(url.starts_with("https://") || url.starts_with("http://"))
+                || url.contains(char::is_whitespace)
+            {
                 return Err("Type the server's address, starting with https://.".into());
             }
             Def {

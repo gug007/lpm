@@ -52,7 +52,9 @@ internal class CiMergeActions(
         { _, _, _ -> },
     val cancelWhenReady: () -> Unit = {},
     val pickMethod: (GitMergeMethod) -> Unit = {},
-    val reload: () -> Unit = {}
+    val reload: () -> Unit = {},
+    /** Brings the base branch's new commits into the pull request. */
+    val updateBranch: () -> Unit = {}
 )
 
 /**
@@ -80,9 +82,13 @@ internal fun GitMergeSection(state: GitChecksUiState, checks: GitChecks, actions
     val bypassable = state.canMergeWhenReady && offer.bypassable &&
         (status is GitMergeStatus.Blocked || status == GitMergeStatus.WaitingForChecks)
     val armed = checks.mergeWatch?.takeIf { it.waiting && it.number == pr.number }
-    val error = state.mergeError
+    // GitHub holds the pull request back until its branch has the base branch's new
+    // commits, and the Mac can bring them in.
+    val behind = offer.state == "BEHIND" && !pr.isGitLab && state.canUpdateBranch
+    val error = state.mergeError ?: state.updateError?.takeIf { behind }
     val footer = when {
         error != null -> error
+        state.updated != null -> state.updated
         armed != null -> null
         ready && offer.deletesBranch -> stringResource(R.string.ci_merge_deletes_branch)
         waits -> checks.waitText(bypass = offer.bypassable)
@@ -99,6 +105,7 @@ internal fun GitMergeSection(state: GitChecksUiState, checks: GitChecks, actions
             return@ListSection
         }
         MergeStatusRow(status)
+        if (behind) UpdateBranchButton(busy = state.updatingBranch, onClick = actions.updateBranch)
         if (!ready && !waits && !bypassable) return@ListSection
         val methods = offer.methods
         val method = state.selectedMethod
@@ -177,6 +184,26 @@ private fun CancelMergeButton(busy: Boolean, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     ProminentButton(
         text = stringResource(R.string.ci_merge_cancel),
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        modifier = ButtonPadding,
+        busy = busy,
+        enabled = !busy,
+        containerColor = colors.secondarySystemFill,
+        contentColor = colors.tint,
+        spinnerColor = colors.gray
+    )
+}
+
+/** Update Branch: the base branch's new commits, brought in on GitHub (`.bordered`). */
+@Composable
+private fun UpdateBranchButton(busy: Boolean, onClick: () -> Unit) {
+    val colors = LpmTheme.colors
+    val haptics = LocalHapticFeedback.current
+    ProminentButton(
+        text = stringResource(R.string.git_update_branch),
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             onClick()

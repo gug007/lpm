@@ -323,7 +323,10 @@ fn teammate(transcript: &Path, dir: &Path, call: &str) -> Option<PathBuf> {
             .iter()
             .any(|block| str_of(block, "tool_use_id") == call);
         let id = str_of(result, "agentId");
-        let named = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        let named = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
         (answers && named).then(|| id.to_string())
     })?;
     let path = dir.join(format!("agent-{id}.jsonl"));

@@ -306,9 +306,16 @@ fn a_command_said_in_words_carries_the_command_while_it_runs() {
 
 #[test]
 fn a_proposed_plan_carries_its_markdown() {
-    let call = started("ExitPlanMode", &json!({"plan": "  # Ship it\n\n1. Build\n2. Test\n"})).unwrap();
+    let call = started(
+        "ExitPlanMode",
+        &json!({"plan": "  # Ship it\n\n1. Build\n2. Test\n"}),
+    )
+    .unwrap();
     assert_eq!(call.plan, "# Ship it\n\n1. Build\n2. Test");
-    assert_eq!(serde_json::to_value(&call).unwrap()["plan"], "# Ship it\n\n1. Build\n2. Test");
+    assert_eq!(
+        serde_json::to_value(&call).unwrap()["plan"],
+        "# Ship it\n\n1. Build\n2. Test"
+    );
     let read = started("Read", &json!({"file_path": "a.rs"})).unwrap();
     assert!(serde_json::to_value(&read).unwrap().get("plan").is_none());
 }

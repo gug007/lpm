@@ -74,7 +74,8 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
         }
         "EnterPlanMode" => ToolCall::new(What::Other, "Planning", "").then("Started planning"),
         "ExitPlanMode" => {
-            let mut call = ToolCall::new(What::Other, "Proposing a plan", "").then("Proposed a plan");
+            let mut call =
+                ToolCall::new(What::Other, "Proposing a plan", "").then("Proposed a plan");
             call.plan = capped(field("plan").trim(), PLAN_CHARS);
             call
         }
@@ -85,7 +86,9 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
         "SendMessage" => {
             ToolCall::new(What::Other, "Messaging", one_line(field("to"))).then("Messaged")
         }
-        "ListAgents" => ToolCall::new(What::Other, "Checking on agents", "").then("Checked on agents"),
+        "ListAgents" => {
+            ToolCall::new(What::Other, "Checking on agents", "").then("Checked on agents")
+        }
         "TaskStop" | "KillShell" | "KillBash" => {
             let call = ToolCall::new(What::Other, "Stopping a background task", "");
             call.then("Stopped a background task")
@@ -310,7 +313,11 @@ fn counts(patch: &[Value]) -> (usize, usize) {
 /// What the person said as they refused a call, when it's one they did.
 pub(crate) fn refused_with(text: &str) -> Option<&str> {
     let refusal = text.strip_prefix(DENIED)?;
-    Some(refusal.split_once(REFUSED_WITH).map_or("", |(_, said)| said.trim()))
+    Some(
+        refusal
+            .split_once(REFUSED_WITH)
+            .map_or("", |(_, said)| said.trim()),
+    )
 }
 
 fn failure(text: &str) -> String {
@@ -360,7 +367,8 @@ const ERROR_WORDS: &[&str] = &[
 /// file that merely has "error" in its name doesn't read as one.
 fn error_line(text: &str) -> Option<String> {
     last_line_where(text, |line| {
-        line.split_once(": ").is_some_and(|(name, _)| !name.is_empty())
+        line.split_once(": ")
+            .is_some_and(|(name, _)| !name.is_empty())
             && ERROR_WORDS.iter().any(|word| says(line, word))
     })
 }

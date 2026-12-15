@@ -44,7 +44,8 @@ fn fit_within(payload: &mut Value, budget: usize) {
 }
 
 fn slim_dialog(fields: &mut Map<String, Value>, budget: usize) {
-    if let Some(Value::Array(choices)) = fields.get_mut("dialog").and_then(|d| d.get_mut("choices")) {
+    if let Some(Value::Array(choices)) = fields.get_mut("dialog").and_then(|d| d.get_mut("choices"))
+    {
         for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
             choice.remove("description");
         }
@@ -237,13 +238,22 @@ mod tests {
         let full = v.to_string().len();
         fit_within(&mut v, full - 20);
         assert!(v["dialog"]["choices"][0].get("description").is_none());
-        assert_eq!(v["dialog"]["details"][0], "The job runs every five minutes.");
+        assert_eq!(
+            v["dialog"]["details"][0],
+            "The job runs every five minutes."
+        );
 
         let mut v = waiting(&"Postgres ".repeat(40));
         let bare = {
             let mut b = v.clone();
-            b["dialog"]["choices"][0].as_object_mut().unwrap().remove("description");
-            b["dialog"]["choices"][1].as_object_mut().unwrap().remove("description");
+            b["dialog"]["choices"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("description");
+            b["dialog"]["choices"][1]
+                .as_object_mut()
+                .unwrap()
+                .remove("description");
             b["dialog"]["details"] = json!([]);
             b.to_string().len()
         };

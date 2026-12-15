@@ -60,6 +60,8 @@ interface ServiceFormProps {
   // When set, the form runs in edit mode: prefill from this service and patch
   // its YAML key in place. Renames are applied first when the name changes.
   editing?: ServiceInfo | null;
+  // The placeholder a new service is saved over, so its name is free to take.
+  replaces?: string;
   onClose: () => void;
   onSaved: () => void;
   onDelete?: () => void;
@@ -185,6 +187,7 @@ export function ServiceForm({
   services,
   profiles,
   editing,
+  replaces,
   onClose,
   onSaved,
   onDelete,
@@ -197,7 +200,7 @@ export function ServiceForm({
 
   const schema = useMemo(() => {
     const otherKeys = services
-      .filter((s) => !editing || s.name !== editing.name)
+      .filter((s) => s.name !== (editing?.name ?? replaces))
       .map((s) => s.name);
     return z.object({
       name: slugifiedNameSchema({
@@ -226,7 +229,7 @@ export function ServiceForm({
       const error = readyDraftError(values.ready, port.valid ? port.value : 0);
       if (error) ctx.addIssue({ code: "custom", path: ["ready"], message: error });
     });
-  }, [services, editing]);
+  }, [services, editing, replaces]);
 
   const {
     control,
@@ -303,8 +306,8 @@ export function ServiceForm({
   const watchedRestart = watch("restart");
 
   const otherServiceNames = useMemo(
-    () => services.filter((s) => !editing || s.name !== editing.name).map((s) => s.name),
-    [services, editing],
+    () => services.filter((s) => s.name !== (editing?.name ?? replaces)).map((s) => s.name),
+    [services, editing, replaces],
   );
 
   const dependents = useMemo(
@@ -325,10 +328,10 @@ export function ServiceForm({
       computeDesiredKey({
         rawName: trimmedName,
         editingName: editing?.name ?? null,
-        existingNames: services.map((s) => s.name),
+        existingNames: otherServiceNames,
         fallback: FALLBACK_KEY,
       }),
-    [editing, services, trimmedName],
+    [editing, otherServiceNames, trimmedName],
   );
 
   const draft = useMemo<ServiceDraft>(
@@ -346,7 +349,7 @@ export function ServiceForm({
   );
 
   const previewServiceEntries = useMemo(() => {
-    const others = services.filter((s) => !editing || s.name !== editing.name);
+    const others = services.filter((s) => s.name !== (editing?.name ?? replaces));
     const draftService: ServiceInfo = {
       name: desiredKey,
       cmd: draft.trimmedCmd,
@@ -356,7 +359,7 @@ export function ServiceForm({
     const list = [...others, draftService];
     list.sort((a, b) => a.name.localeCompare(b.name));
     return list.map((s) => ({ service: s, isDraft: s === draftService }));
-  }, [services, editing, desiredKey, draft]);
+  }, [services, editing, replaces, desiredKey, draft]);
 
   const previewProfileEntries = useMemo(
     () => profiles.map((p) => ({ profile: p, isDraft: false })),
@@ -391,7 +394,7 @@ export function ServiceForm({
       const targetKey = computeDesiredKey({
         rawName: submitDraft.trimmedName,
         editingName: editing?.name ?? null,
-        existingNames: services.map((s) => s.name),
+        existingNames: otherServiceNames,
         fallback: FALLBACK_KEY,
       });
       const payload = buildPayload(submitDraft);
@@ -401,7 +404,12 @@ export function ServiceForm({
         await replaceService(projectName, targetKey, buildPatch(payload, keepReady));
         toast.success("Service updated");
       } else {
-        await appendService(projectName, targetKey, payload);
+        if (replaces) {
+          await renameService(projectName, replaces, targetKey);
+          await replaceService(projectName, targetKey, buildPatch(payload, false));
+        } else {
+          await appendService(projectName, targetKey, payload);
+        }
         toast.success("Service created");
       }
       onSaved();

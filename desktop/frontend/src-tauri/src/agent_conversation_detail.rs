@@ -175,8 +175,8 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
     // What a file holds is a tap away in the file itself. A subagent started
     // in the background or as a teammate answers its call at once, in words
     // meant for Claude: what it reports comes later.
-    let started = detail
-        .is_some_and(|d| flag(d, "isAsync") || teammate_started(d) || workflow::launched(d));
+    let started =
+        detail.is_some_and(|d| flag(d, "isAsync") || teammate_started(d) || workflow::launched(d));
     if (name == "Read" || started) && !failed {
         return;
     }

@@ -25,6 +25,9 @@ data class NotificationOpenTarget(
         Generate,
         SignIn,
 
+        /** Someone asking to join a shared tab, or to type in one: their card shows itself. */
+        Share,
+
         /** Siri's or a Quick Settings tile's Talk: its sheet, on the projects list. */
         Talk
     }
@@ -58,6 +61,7 @@ data class NotificationOpenTarget(
                 PushMacNotice.KEEP_AWAKE -> Kind.KeepAwake
                 PushMacNotice.GENERATE -> Kind.Generate
                 PushMacNotice.SIGNIN -> Kind.SignIn
+                PushMacNotice.SHARE -> Kind.Share
                 TALK -> Kind.Talk
                 else -> null
             }

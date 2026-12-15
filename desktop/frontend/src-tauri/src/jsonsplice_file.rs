@@ -59,7 +59,10 @@ pub(crate) fn write_if_unchanged(
 pub(crate) enum Missing {
     Skip,
     /// Starts it from `empty` (`{}` for JSON), with these mode bits.
-    Create { mode: u32, empty: &'static str },
+    Create {
+        mode: u32,
+        empty: &'static str,
+    },
 }
 
 /// Applies `change` to the file's current text and writes the result if the

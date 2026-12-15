@@ -26,6 +26,7 @@ import { Settings } from "./components/Settings";
 import { SettingsSubpage, settingsSubpageParent } from "./components/settings/SettingsSubpage";
 import { EmptyState, EmptyStateNoProjects } from "./components/EmptyState";
 import { ProjectsLoadFailed } from "./components/ProjectsLoadFailed";
+import { ProjectsLoadingSkeleton } from "./components/ProjectsLoadingSkeleton";
 import { FeedbackModal } from "./components/FeedbackModal";
 import { WeeklyRecapModal } from "./components/recap/WeeklyRecapModal";
 import { useWeeklyRecapToast } from "./components/recap/useWeeklyRecapToast";
@@ -105,6 +106,7 @@ import { PeerDisconnectedBanner } from "./components/PeerDisconnectedBanner";
 import { startSendLaterRunner } from "./sendLater/runner";
 import { openTab, startOpenLinks } from "./openLinks";
 import { startRevealRequests } from "./revealRequest";
+import { startSendRequests } from "./sendRequest";
 import { startTabHistory } from "./tabHistoryRecorder";
 import { ClaudePoolConsentDialog } from "./components/ClaudePoolConsentDialog";
 import { ClaudeTabAccountQuestion } from "./components/ClaudeTabAccountQuestion";
@@ -212,6 +214,7 @@ export default function App() {
   useEffect(() => startRunAfterRunner(), []);
   useEffect(() => startOpenLinks(), []);
   useEffect(() => startRevealRequests(), []);
+  useEffect(() => startSendRequests(), []);
   useEffect(() => startTabHistory(), []);
   usePeerDispatcher();
   const { state: peerState, loaded: peersLoaded } = usePeerState();
@@ -453,7 +456,7 @@ export default function App() {
             />
           )}
           {view === "projects" && !selectedProject && !selectedPeerGone && projects.length === 0 && (
-            projectsLoad === "loaded" ? <EmptyStateNoProjects /> : projectsLoad === "failed" ? <ProjectsLoadFailed /> : null
+            projectsLoad === "loaded" ? <EmptyStateNoProjects /> : projectsLoad === "failed" ? <ProjectsLoadFailed /> : <ProjectsLoadingSkeleton />
           )}
           {view === "projects" && !selectedProject && !selectedPeerGone && projects.length > 0 && (
             <EmptyState />

@@ -205,7 +205,8 @@ private func automationDateRulePhrase(_ job: AutomationJob) -> String? {
 
 /// "When CI fails on main", "When api crashes", "When an agent finishes in
 /// docs-site, once a day", "When a PR into main gets a review", "When an email
-/// arrives in Personal matching from:billing": what starts an event's job,
+/// arrives in Personal matching from:billing", "When an issue gets the agent
+/// label in Linear": what starts an event's job,
 /// worded as the desktop words it (jobsEvents.ts).
 private func automationEventText(_ job: AutomationJob) -> String {
     let text: String
@@ -222,8 +223,16 @@ private func automationEventText(_ job: AutomationJob) -> String {
         text = "When an email arrives"
             + (job.eventAccount.isEmpty ? "" : " in \(job.eventAccount)")
             + (job.eventSearch.isEmpty ? "" : " matching \(job.eventSearch)")
-    default:
+    case "issueLabeled", "issueAssigned":
+        text = (job.eventOn == "issueAssigned"
+            ? "When an issue is assigned to me"
+            : "When an issue gets the \(orWords(job.eventLabels)) label")
+            + linearWords(job)
+    case "agentFinished":
         text = job.eventFrom.isEmpty ? "When an agent finishes" : "When an agent finishes in \(orWords(job.eventFrom))"
+    // One a newer Mac knows.
+    default:
+        text = "On an event"
     }
     return job.eventAtMost == "day" ? "\(text), once a day" : text
 }
@@ -231,6 +240,13 @@ private func automationEventText(_ job: AutomationJob) -> String {
 /// "a PR", or "a PR into main or release": the branches name what it merges into.
 private func pullRequestWords(_ job: AutomationJob) -> String {
     job.eventBranches.isEmpty ? "a PR" : "a PR into \(orWords(job.eventBranches))"
+}
+
+/// " in Linear", or " in Linear's ENG team": where an issue event's issues are,
+/// when that isn't the repository itself.
+private func linearWords(_ job: AutomationJob) -> String {
+    guard job.eventTracker == "linear" else { return "" }
+    return job.eventTeam.isEmpty ? " in Linear" : " in Linear's \(job.eventTeam) team"
 }
 
 /// "a, b or c".

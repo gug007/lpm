@@ -99,4 +99,32 @@ describe("ConversationSteps", () => {
     expect(mark()).toBe("Done");
     expect(container.textContent).toContain("Read 2 files· 1 failed");
   });
+
+  const tonesOf = (text: string) =>
+    [...container.querySelectorAll("span")].find((span) => span.textContent === text)?.className ?? "";
+  const markTone = (label: string) => container.querySelector(`[aria-label="${label}"]`)?.getAttribute("class") ?? "";
+
+  it("draws finished steps quieter than the agent's words when compact, with no green", () => {
+    useSettingsStore.setState({ chatDensity: "compact" });
+    show([{ kind: "tool", id: "r", item: run }]);
+    expect(tonesOf("Ran")).toContain("--text-faint");
+    expect(tonesOf("npm test")).toContain("--text-muted");
+    expect(markTone("Done")).toContain("--text-faint");
+  });
+
+  it("keeps a failed step's mark and note red when compact", () => {
+    useSettingsStore.setState({ chatDensity: "compact" });
+    show([{ kind: "tool", id: "f", item: item("f", { subject: "npm test", state: "failed", note: "exit 1" }) }]);
+    expect(markTone("Failed")).toContain("--accent-red");
+    expect(tonesOf("· exit 1")).toContain("--accent-red-text");
+    expect(tonesOf("Ran")).toContain("--text-muted");
+  });
+
+  it("leaves the comfortable chat's cards as they were", () => {
+    useSettingsStore.setState({ chatDensity: "comfortable" });
+    show([{ kind: "tool", id: "r", item: run }]);
+    expect(tonesOf("Ran")).toContain("--text-secondary");
+    expect(tonesOf("npm test")).toContain("--text-primary");
+    expect(markTone("Done")).toContain("--accent-green");
+  });
 });

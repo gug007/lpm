@@ -11,10 +11,11 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"(?i)^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$")
+    re(
+        r"(?i)^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$",
+    )
 });
-static SOMETHING_ELSE: LazyLock<Regex> =
-    LazyLock::new(|| re(r"(?i)^type something else\.?$"));
+static SOMETHING_ELSE: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^type something else\.?$"));
 static CHAT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^chat about this$"));
 static APPROVE_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^\s*shift\+tab to approve with this feedback\s*$"));
@@ -100,7 +101,11 @@ pub(super) fn with_inputs<S: AsRef<str>>(
             } else {
                 let name = if approves { PLAN_CHANGE } else { OWN_ANSWER };
                 let mut text = std::mem::replace(&mut option.label, name.into());
-                let rest = if own { std::mem::take(&mut option.description) } else { String::new() };
+                let rest = if own {
+                    std::mem::take(&mut option.description)
+                } else {
+                    String::new()
+                };
                 if placeholder {
                     text.clear();
                 } else if !rest.is_empty() {

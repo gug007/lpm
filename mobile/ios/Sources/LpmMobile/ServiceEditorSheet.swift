@@ -59,10 +59,16 @@ struct ServiceEditorSheet: View {
 
     private var editingKey: String? { context.editingKey }
 
+    /// The placeholder adding the folder wrote: a new service is saved over it, so its
+    /// name is free to take and nothing can depend on it.
+    private var placeholderKey: String? {
+        context.isEditing ? nil : project.placeholderService?.name
+    }
+
     // Other services in the project — for the uniqueness check and the
     // "depends on" toggles (a service can't depend on itself).
     private var otherServiceNames: [String] {
-        project.allServices.map(\.name).filter { $0 != editingKey }
+        project.allServices.map(\.name).filter { $0 != editingKey && $0 != placeholderKey }
     }
 
     private var loading: Bool {
@@ -397,7 +403,7 @@ struct ServiceEditorSheet: View {
         pendingToken = model.configMutationDoneToken
         let key = draft.name.trimmed
         model.saveService(project: project.name, key: key, payload: buildPayload(),
-                          previousKey: editingKey)
+                          previousKey: editingKey ?? placeholderKey)
     }
 
     private func remove() {

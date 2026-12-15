@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.config.ProjectConfigState
+import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -78,6 +81,22 @@ class ProjectDetailViewModel @AssistedInject constructor(
         .flatMapLatest { s -> s?.let(::detailState) ?: flowOf(ProjectDetailUiState()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectDetailUiState())
 
+    /** The config writes this screen starts (Just Terminals), and why one failed. */
+    val configWrites: StateFlow<ProjectConfigState> = sessions.session(key.session)
+        .flatMapLatest { s ->
+            s?.store<ProjectConfigStore>()?.state ?: flowOf(ProjectConfigState())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectConfigState())
+
+    /** Just Terminals: the placeholder goes, and the project keeps only its tabs. */
+    fun removeService(name: String) {
+        session?.store<ProjectConfigStore>()?.deleteService(key.project, name)
+    }
+
+    fun dismissConfigError() {
+        session?.store<ProjectConfigStore>()?.dismissMutationError()
+    }
+
     /** A project the app icon's New Tab asked to open with its New Tab sheet up. */
     val pendingNewTab: StateFlow<String?> = opens.pendingNewTab
 
@@ -93,16 +112,19 @@ class ProjectDetailViewModel @AssistedInject constructor(
             combine(
                 s.store<GitChecksStore>().state,
                 s.store<GitExtrasStore>().state.map {
-                    it.discussions[key.project]
+                    it.discussions[key.project] to it.issues[key.project]
                 }.distinctUntilChanged(),
-                ::Pair
+                s.store<PrReviewStore>().state.map { it.waiting[key.project] }
+                    .distinctUntilChanged(),
+                ::Triple
             ),
             ::Triple
         ),
         s.store<ActionsStore>().state,
         combine(sessions.listedProject(key, feeds), tips.closed, savedTabs(s), ::Triple)
     ) { (session, view, link), p, (t, g, git), a, (listed, closedTips, saved) ->
-        val (ci, discussion) = git
+        val (ci, extras, waiting) = git
+        val (discussion, issues) = extras
         val inputs = DetailInputs(
             terminals = t.terminals[key.project],
             saved = saved.takeIf { it.isNotEmpty() }
@@ -115,6 +137,8 @@ class ProjectDetailViewModel @AssistedInject constructor(
             gitLoading = key.project in g.loading,
             checks = ci.results[key.project]?.takeIf { s.store<GitChecksStore>().available },
             discussion = discussion,
+            issues = issues?.takeIf { s.store<GitExtrasStore>().canStartFromIssue },
+            waiting = waiting?.takeIf { s.store<PrReviewStore>().available },
             queued = link.queued(key.project),
             canStopServices = s.store<ProjectsStore>().canRestartServices,
             canLaunchAgents = s.store<AgentLaunchStore>().canLaunchAgents,
@@ -141,6 +165,17 @@ class ProjectDetailViewModel @AssistedInject constructor(
     /** The branch has a pull request: what its reviewers wrote, at most once a minute. */
     fun loadReview() {
         session?.store<GitExtrasStore>()?.loadDiscussion(key.project)
+    }
+
+    /** The Git section's Issues row: the repository's open issues, at most once a minute. */
+    fun loadIssues() {
+        val extras = session?.store<GitExtrasStore>() ?: return
+        if (extras.canStartFromIssue) extras.loadIssues(key.project)
+    }
+
+    /** The Git section's "Waiting for your review" row, at most once a minute. */
+    fun loadWaiting() {
+        session?.store<PrReviewStore>()?.loadWaiting(key.project)
     }
 
     /** The screen came up: ask for its tabs again (a switch or reconnect clears them). */

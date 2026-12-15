@@ -1,10 +1,10 @@
 // Telling you when CI fails on a commit you pushed from this computer, whatever
 // pushed it: a terminal, an agent or a button. A push writes "update by push"
 // to the reflog of the remote branch it moved, which is read here every
-// minute, and each push is then followed on GitHub until its checks finish. A
-// failure, and the push that makes that branch pass again, is a toast, a banner
-// when nobody is at the app, and a notification on the phones. A connected
-// computer's shows here too.
+// minute, and each push is then followed on GitHub or GitLab until its checks
+// finish. A failure, and the push that makes that branch pass again, is a
+// toast, a banner when nobody is at the app, and a notification on the phones.
+// A connected computer's shows here too.
 use crate::ci_checks::{commit_checks, short_sha, CommitChecksInfo};
 use crate::notifychannels::NotificationEvent;
 use crate::pull_request::PrCheck;
@@ -235,7 +235,7 @@ impl CiWatch {
     fn tick(&mut self, app: &AppHandle, now: Instant) {
         if self.next_scan.is_none_or(|at| at <= now) {
             self.next_scan = Some(now + SCAN_EVERY);
-            if crate::git::check_ghcli() {
+            if crate::git::check_ghcli() || crate::githost::glab_installed() {
                 self.scan(now);
             }
         }
@@ -464,7 +464,11 @@ fn summary(passed: bool, failed: &[FailedCheck]) -> String {
 
 /// `project` is the result's project as this machine's sidebar names it.
 fn banner(app: &AppHandle, result: &CiResult, project: &str, machine: Option<&str>) {
-    if should_notify(app, NotificationEvent::Ci, crate::projectnotify::About::Project(project)) {
+    if should_notify(
+        app,
+        NotificationEvent::Ci,
+        crate::projectnotify::About::Project(project),
+    ) {
         notify(app, &result.headline(machine), &result.body());
     }
 }

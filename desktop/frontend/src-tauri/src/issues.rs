@@ -93,24 +93,64 @@ fn read_open(cwd: &str) -> Result<Vec<OpenIssue>, String> {
 /// One issue and its discussion.
 #[tauri::command(async)]
 pub fn read_issue(cwd: String, number: u64) -> Result<IssueText, String> {
-    let discussion = match crate::githost::gitlab(&cwd) {
-        Some(repo) => crate::gitlab_issues::discussion(&cwd, &repo, number)?,
-        None => {
-            let json = gh_out(
-                &cwd,
-                &[
-                    "issue",
-                    "view",
-                    &number.to_string(),
-                    "--json",
-                    "number,title,url,body,comments",
-                ],
-            )
-            .map_err(|e| missing(e, number))?;
-            parse_view(&json)?
+    Ok(text_of(&discussion(&cwd, number)?))
+}
+
+pub(crate) fn discussion(cwd: &str, number: u64) -> Result<Discussion, String> {
+    if let Some(repo) = crate::githost::gitlab(cwd) {
+        return crate::gitlab_issues::discussion(cwd, &repo, number);
+    }
+    let json = gh_out(
+        cwd,
+        &[
+            "issue",
+            "view",
+            &number.to_string(),
+            "--json",
+            "number,title,url,body,comments",
+        ],
+    )
+    .map_err(|e| missing(e, number))?;
+    parse_view(&json)
+}
+
+/// The labels an issue can get, for an automation's editor: the repository's
+/// own, or Linear's.
+#[tauri::command(async)]
+pub fn issue_labels(
+    project: Option<String>,
+    tracker: Option<String>,
+) -> Result<Vec<String>, String> {
+    let mut names = if tracker.as_deref() == Some("linear") {
+        crate::linear::labels()?
+    } else {
+        let project = project
+            .filter(|p| !p.is_empty())
+            .ok_or("Pick a project to see its labels.")?;
+        let (cwd, _) = crate::config::project_root(&project)?;
+        match crate::githost::gitlab(&cwd) {
+            Some(repo) => crate::gitlab_issues::labels(&cwd, &repo)?,
+            None => {
+                let json = gh_out(
+                    &cwd,
+                    &["label", "list", "--limit", "2000", "--json", "name"],
+                )?;
+                let listed: Vec<GhLabel> =
+                    serde_json::from_str(&json).map_err(|e| e.to_string())?;
+                listed.into_iter().map(|l| l.name).collect()
+            }
         }
     };
-    Ok(text_of(&discussion))
+    names.retain(|n| !n.is_empty());
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
+    Ok(names)
+}
+
+/// What an automation's agent is told the issue says.
+pub(crate) fn event_text(name: &str, d: &Discussion) -> String {
+    let thread = thread(d);
+    cap_prompt(&format!("{name} {}\n{}{thread}", d.title, d.url), &d.reader)
 }
 
 fn missing(error: String, number: u64) -> String {
@@ -207,6 +247,7 @@ pub(crate) fn open_issue(
     }
 }
 
+/// The description and comments, each after a blank line.
 fn thread(d: &Discussion) -> String {
     let mut out: Vec<String> = Vec::new();
     if !d.body.is_empty() {
@@ -221,22 +262,20 @@ fn thread(d: &Discussion) -> String {
     if !said.is_empty() {
         out.push(format!("Comments:\n{}", said.join("\n")));
     }
-    out.join("\n\n")
+    out.iter().map(|part| format!("\n\n{part}")).collect()
 }
 
 fn text_of(d: &Discussion) -> IssueText {
     let thread = thread(d);
-    let rest = if thread.is_empty() {
-        String::new()
-    } else {
-        format!("\n\n{thread}")
-    };
-    let block = cap_lines(&format!("#{} {}\n{}{rest}", d.number, d.title, d.url));
+    let block = cap_lines(&format!("#{} {}\n{}{thread}", d.number, d.title, d.url));
     IssueText {
         number: d.number,
         mention: format!("Issue #{}:\n{}\n", d.number, fenced(&block)),
         prompt: cap_prompt(
-            &format!("Work on issue #{}: {}\n{}{rest}", d.number, d.title, d.url),
+            &format!(
+                "Work on issue #{}: {}\n{}{thread}",
+                d.number, d.title, d.url
+            ),
             &d.reader,
         ),
         title: d.title.clone(),

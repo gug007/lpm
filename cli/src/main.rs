@@ -48,6 +48,7 @@ mod restart;
 mod remove;
 mod archive;
 mod run;
+mod send;
 mod service;
 mod service_cmd;
 mod pair;
@@ -446,6 +447,26 @@ or type one yourself."
         /// Switch the tab without bringing the window forward or taking focus.
         #[arg(long)]
         no_raise: bool,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Send a prompt to an open agent tab (via the running app).
+    ///
+    /// As the phone's queue does: it goes in at once if the agent is free, or
+    /// when its turn ends. Exit codes: 0 sent, 2 no such tab, several, not an
+    /// agent's tab, blank text, or the app isn't running; 1 the app wouldn't
+    /// hold it.
+    Send {
+        /// The tab's id, as `run` and `status` print it, or its name in the tab
+        /// strip.
+        tab: String,
+        /// The prompt. Quote it; several lines go in as one prompt.
+        text: String,
+        /// Project to look in; omit to infer from the environment / cwd. A tab's
+        /// id is found wherever it is.
+        #[arg(long, short = 'p')]
+        project: Option<String>,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -893,6 +914,20 @@ fn main() -> ExitCode {
                 tab: tab.as_deref(),
                 project: project.as_deref(),
                 no_raise,
+                json,
+            },
+        ),
+        Commands::Send {
+            tab,
+            text,
+            project,
+            json,
+        } => send::run(
+            &ctx,
+            &send::Args {
+                tab: &tab,
+                text: &text,
+                project: project.as_deref(),
                 json,
             },
         ),

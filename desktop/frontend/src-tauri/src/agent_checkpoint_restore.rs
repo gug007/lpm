@@ -107,7 +107,10 @@ pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, Strin
             .filter(since)
             .filter(|r| !r.undone && r.files != Some(0))
             .count();
-        (later, records.iter().filter(since).any(|r| r.pane != turn.pane))
+        (
+            later,
+            records.iter().filter(since).any(|r| r.pane != turn.pane),
+        )
     });
     let (applies, files) = with_worktree(&repo.top, |_| -> Result<(bool, usize), String> {
         let from = match end_of(&turn) {

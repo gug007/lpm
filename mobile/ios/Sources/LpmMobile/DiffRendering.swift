@@ -103,7 +103,6 @@ struct ParsedDiff {
         let n = raw.count
         while i < n {
             let line = raw[i]
-            if isFileHeader(line) || line.hasPrefix("\\") { i += 1; continue }
             guard line.hasPrefix("@@") else { i += 1; continue }
 
             let header = parseHunkHeader(line)
@@ -112,7 +111,7 @@ struct ParsedDiff {
             while j < n {
                 let l = raw[j]
                 if l.hasPrefix("@@") { break }
-                if isFileHeader(l) || l.hasPrefix("\\") { j += 1; continue }
+                if isFileHeader(raw, j) || l.hasPrefix("\\") { j += 1; continue }
                 codes.append(classify(l))
                 j += 1
             }
@@ -176,9 +175,14 @@ struct ParsedDiff {
         return isBlank(content) ? "" : content
     }
 
-    private static func isFileHeader(_ line: String) -> Bool {
-        line.hasPrefix("diff --git") || line.hasPrefix("index ")
-            || line.hasPrefix("--- ") || line.hasPrefix("+++ ")
+    /// A removed `-- comment` reads `--- comment`, so `---` and `+++` name files only
+    /// as the pair above a hunk.
+    private static func isFileHeader(_ raw: [String], _ i: Int) -> Bool {
+        func at(_ i: Int, _ prefix: String) -> Bool { raw.indices.contains(i) && raw[i].hasPrefix(prefix) }
+        let line = raw[i]
+        if line.hasPrefix("--- ") { return at(i + 1, "+++ ") && at(i + 2, "@@") }
+        if line.hasPrefix("+++ ") { return at(i - 1, "--- ") && at(i + 1, "@@") }
+        return line.hasPrefix("diff --git") || line.hasPrefix("index ")
             || line.hasPrefix("new file") || line.hasPrefix("deleted file")
             || line.hasPrefix("rename ") || line.hasPrefix("copy ")
             || line.hasPrefix("similarity ") || line.hasPrefix("dissimilarity ")
@@ -188,10 +192,11 @@ struct ParsedDiff {
     /// The diff reduced to hunk headers and their +/- lines (file-header metadata
     /// dropped), for pasting into an agent prompt as a ```diff block.
     static func promptDiff(_ diff: String) -> String {
-        diff.replacingOccurrences(of: "\r\n", with: "\n")
+        let raw = diff.replacingOccurrences(of: "\r\n", with: "\n")
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map(String.init)
-            .filter { !isFileHeader($0) && !$0.hasPrefix("\\") }
+        return raw.indices.filter { !isFileHeader(raw, $0) && !raw[$0].hasPrefix("\\") }
+            .map { raw[$0] }
             .joined(separator: "\n")
     }
 

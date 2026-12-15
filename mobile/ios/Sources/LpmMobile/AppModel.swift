@@ -424,6 +424,8 @@ final class AppModel {
     var generate = GenerateStore()
     // The `lpm signin` requests waiting on the live Mac (`model.signin`), same split.
     var signin = SignInStore()
+    // The tabs the live Mac shares with other people (`model.tabShares`).
+    var tabShares = TabShareStore()
     // The Talk button's request and its plan (`model.talk`), same split.
     var talk = TalkStore()
     // The weekly recap card (`model.weeklyRecap`), same split.
@@ -441,6 +443,8 @@ final class AppModel {
     var gitChecks = GitChecksStore()
     // The review's extras: secrets, branch scope, PR review, check logs, saves.
     var gitExtras = GitExtrasStore()
+    // Reviewing pull requests from the phone (`model.prReview`), same split.
+    var prReview = PrReviewStore()
     // The dialogs waiting agents show (`model.agentDialogs`), same split.
     var agentDialogs = AgentDialogStore()
     // The banner for another agent starting to wait while the app is open.
@@ -555,6 +559,7 @@ final class AppModel {
         power.model = self
         generate.model = self
         signin.model = self
+        tabShares.model = self
         talk.model = self
         weeklyRecap.model = self
         startCheck.model = self
@@ -563,6 +568,7 @@ final class AppModel {
         gitHistory.model = self
         gitChecks.model = self
         gitExtras.model = self
+        prReview.model = self
         agentDialogs.model = self
         headsUp.model = self
         conversations.model = self
@@ -1541,6 +1547,8 @@ final class AppModel {
         generate.model = self
         signin = SignInStore()
         signin.model = self
+        tabShares = TabShareStore()
+        tabShares.model = self
         talk.handleConnectionReset()
         talk = TalkStore()
         talk.model = self
@@ -1559,6 +1567,9 @@ final class AppModel {
         gitExtras.handleConnectionReset()
         gitExtras = GitExtrasStore()
         gitExtras.model = self
+        prReview.handleConnectionReset()
+        prReview = PrReviewStore()
+        prReview.model = self
         agentDialogs = AgentDialogStore()
         agentDialogs.model = self
         headsUp.handleConnectionReset()
@@ -2635,12 +2646,14 @@ final class AppModel {
         keepAwake.handleConnectionReset()
         generate.handleConnectionReset()
         signin.handleConnectionReset()
+        tabShares.handleConnectionReset()
         talk.handleConnectionReset()
         agentLaunch.handleConnectionReset()
         projectFiles.handleConnectionReset()
         gitHistory.handleConnectionReset()
         gitChecks.handleConnectionReset()
         gitExtras.handleConnectionReset()
+        prReview.handleConnectionReset()
         fileFetches.handleConnectionReset()
         agentDialogs.handleConnectionReset()
         headsUp.handleConnectionReset()
@@ -2865,6 +2878,7 @@ final class AppModel {
         wirePower(c)
         wireGenerate(c)
         wireSignIn(c)
+        wireTabShares(c)
         wireTalk(c)
         wireAutoPull(c)
         wireAgentArchive(c)
@@ -2876,6 +2890,7 @@ final class AppModel {
         wireGitHistory(c)
         wireGitChecks(c)
         wireGitExtras(c)
+        wirePrReview(c)
         wireAgentDialogs(c)
         wireGitDiscardFiles(c)
         wireGitConflicts(c)
@@ -2942,6 +2957,7 @@ final class AppModel {
                 self.power.noteReady(features: c.hostFeatures)
                 self.generate.noteReady(features: c.hostFeatures)
                 self.signin.noteReady(features: c.hostFeatures)
+                self.tabShares.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)

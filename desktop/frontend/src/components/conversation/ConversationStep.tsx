@@ -12,6 +12,7 @@ import { ConversationStepLink } from "./ConversationStepLink";
 import { ConversationStepTail } from "./ConversationStepTail";
 import { FAILED_TINT, MONO, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
+import { useStepLine, useStepTones } from "./stepLine";
 import { stepKey, useKept } from "./useKept";
 
 function stepText(item: ToolItem): string {
@@ -31,6 +32,12 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
   const [open, setOpen] = useKept(stepKey(item.id));
+  const line = useStepLine();
+  const tones = useStepTones();
+  // A failure put right recedes. One still open keeps the muted gray, as the faint
+  // one is hard to read on its red.
+  const lead = retried ? tones.note : line && failed ? tones.subject : tones.lead;
+  const subject = retried ? tones.lead : tones.subject;
   const { onContextMenu, menu } = useConversationMenu();
 
   const copy = (text: string) => void copyToClipboard(text);
@@ -53,17 +60,13 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
     <div className={failed ? FAILED_TINT : undefined}>
       <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={ends}>
         <ConversationMark tone={tone} />
-        <span className={`shrink-0 ${retried ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`}>{verb}</span>
+        <span className={`shrink-0 ${lead}`}>{verb}</span>
         {item.subject && (
-          <span
-            className={`min-w-0 truncate ${retried ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]"} ${item.code ? MONO : ""}`}
-          >
-            {item.subject}
-          </span>
+          <span className={`min-w-0 truncate ${subject} ${item.code ? MONO : ""}`}>{item.subject}</span>
         )}
         {note && (
           <span
-            className={`max-w-max shrink-0 grow basis-[35%] truncate ${failed ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}
+            className={`max-w-max shrink-0 grow basis-[35%] truncate ${failed ? "text-[var(--accent-red-text)]" : tones.note}`}
           >
             · {note}
           </span>

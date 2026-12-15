@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="issues_title">Issues</string>
+    <string name="issues_search">Search issues</string>
+    <string name="issues_empty">No Open Issues</string>
+    <string name="issues_empty_description">Issues opened on this repository show here.</string>
+    <string name="issues_no_results">No Results for “%1$s”</string>
+    <string name="issues_no_results_description">Check the spelling or try a new search.</string>
+    <string name="issues_load_failed">Couldn\'t Read the Issues</string>
+    <string name="issues_opened_by">opened by %1$s</string>
+    <string name="issue_start_title">Start on #%1$d</string>
+    <string name="issue_start_agent_section">Agent</string>
+    <string name="issue_start_agent">Agent</string>
+    <string name="issue_start_model">Model</string>
+    <string name="issue_start_effort">Effort</string>
+    <string name="issue_start_no_agents">No agents to start on %1$s.</string>
+    <string name="issue_start_where">Where</string>
+    <string name="issue_start_worktree">New worktree</string>
+    <string name="issue_start_here">This checkout</string>
+    <string name="issue_start_branch">Branch</string>
+    <string name="issue_start_close" tools:ignore="PluralsCandidate">Close #%1$d when the PR merges</string>
+    <string name="issue_start_prompt">First prompt</string>
+    <string name="issue_start_prompt_footer">The issue\'s title and text become the agent\'s first prompt. You can edit it before it starts.</string>
+    <string name="issue_start_read_failed">Couldn\'t read the issue: %1$s</string>
+    <string name="issue_start_start">Start</string>
+    <string name="issue_start_starting">Starting…</string>
+</resources>

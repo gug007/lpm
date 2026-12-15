@@ -10,7 +10,7 @@ import { ConversationFoldRow, FIRST_LINE } from "./ConversationFoldRow";
 import { ConversationSteps } from "./ConversationSteps";
 import { ConversationWorkPart } from "./ConversationWorkPart";
 import { HAIRLINE, SURFACE, useFold } from "./conversationScope";
-import { StepLineContext } from "./stepLine";
+import { LINE_TONES, StepLineContext } from "./stepLine";
 
 // A finished turn's work behind one line, how long it took and what it came
 // to, a part a kind of step, wrapping onto more lines rather than cut short in
@@ -47,11 +47,11 @@ export function ConversationWork({
               <ConversationMark tone={allFailed ? "failed" : "done"} />
             </span>
             {!edits && (
-              <span className="shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
+              <span className={`shrink-0 whitespace-nowrap ${compact ? LINE_TONES.subject : "text-[var(--text-secondary)]"}`}>
                 {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
               </span>
             )}
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[var(--text-muted)]">
+            <span className={`flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 ${compact ? LINE_TONES.note : "text-[var(--text-muted)]"}`}>
               {workParts(work).map((part) => (
                 <ConversationWorkPart key={part.kind} part={part} lines={part.kind === "edited" ? edits : undefined} />
               ))}

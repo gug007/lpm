@@ -19,8 +19,8 @@ author{__typename login} authorAssociation state submittedAt body \
 comments(first:50){nodes{path line originalLine body}}}}}}}";
 
 #[derive(Deserialize)]
-struct Answer<T> {
-    data: T,
+pub(crate) struct Answer<T> {
+    pub(crate) data: T,
 }
 
 #[derive(Deserialize)]
@@ -38,8 +38,8 @@ struct OpenRepo {
 }
 
 #[derive(Deserialize)]
-struct Nodes<T> {
-    nodes: Vec<T>,
+pub(crate) struct Nodes<T> {
+    pub(crate) nodes: Vec<T>,
 }
 
 #[derive(Deserialize)]
@@ -107,7 +107,7 @@ struct GhComment {
     body: String,
 }
 
-fn ask(cwd: &str, query: &str, extra: &[&str]) -> Result<String, String> {
+pub(crate) fn ask(cwd: &str, query: &str, extra: &[&str]) -> Result<String, String> {
     let query = format!("query={query}");
     let mut args = vec!["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}"];
     args.extend_from_slice(extra);
@@ -123,12 +123,22 @@ pub(crate) fn reviews(cwd: &str, number: u64) -> Result<Vec<Review>, String> {
     parse_reviews(&ask(cwd, REVIEWS, &["-F", &format!("number={number}")])?)
 }
 
+/// Whether you can push, as a repository's `viewerPermission` says it.
+pub(crate) fn can_push(permission: Option<&str>) -> bool {
+    matches!(permission, Some("ADMIN" | "MAINTAIN" | "WRITE"))
+}
+
 /// Whether `login` can push. An organization's member may only read, and someone
 /// GitHub won't tell about can't be counted on to write.
 pub(crate) fn can_write(cwd: &str, login: &str) -> bool {
+    writes(cwd, login).unwrap_or(false)
+}
+
+/// `can_write`, or None when GitHub couldn't be asked just now.
+pub(crate) fn writes(cwd: &str, login: &str) -> Option<bool> {
     static WRITERS: TtlCache<(String, String), bool> = TtlCache::new(FRESH);
     if login.is_empty() || !login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        return false;
+        return Some(false);
     }
     let key = (cwd.to_string(), login.to_string());
     let mut asked = Ok(());
@@ -138,10 +148,14 @@ pub(crate) fn can_write(cwd: &str, login: &str) -> bool {
         asked = answer.as_ref().map(|_| ()).map_err(String::clone);
         answer.is_ok_and(|json| may_push(&json))
     });
-    if asked.is_err() {
-        WRITERS.forget(&key);
+    match asked {
+        Err(error) => {
+            WRITERS.forget(&key);
+            // Someone with no account any more.
+            error.contains("HTTP 404").then_some(false)
+        }
+        Ok(()) => Some(writes),
     }
-    writes
 }
 
 fn may_push(json: &str) -> bool {
@@ -174,10 +188,7 @@ fn parse_open(json: &str) -> Result<Listing, String> {
         .data
         .repository
         .ok_or("GitHub doesn't know this repository")?;
-    let can_push = matches!(
-        repo.viewer_permission.as_deref(),
-        Some("ADMIN" | "MAINTAIN" | "WRITE")
-    );
+    let can_push = can_push(repo.viewer_permission.as_deref());
     let pulls = repo
         .pull_requests
         .nodes

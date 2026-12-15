@@ -30,9 +30,17 @@ pub struct StatusSound {
     /// The project's own name on the machine it runs on, and the one it was
     /// duplicated from, so a Mac it is handed to can find its setting for the
     /// project (projectnotify.rs). Empty from a host from before them.
-    #[serde(rename = "projectId", default, skip_serializing_if = "String::is_empty")]
+    #[serde(
+        rename = "projectId",
+        default,
+        skip_serializing_if = "String::is_empty"
+    )]
     pub project_id: String,
-    #[serde(rename = "originalId", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "originalId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub original_id: Option<String>,
 }
 
@@ -324,7 +332,9 @@ fn is_safe_name(name: &str) -> bool {
 }
 
 fn chime_bytes(set: Option<&str>, event: &str) -> Option<&'static [u8]> {
-    let index = ["done", "waiting", "error"].iter().position(|e| *e == event)?;
+    let index = ["done", "waiting", "error"]
+        .iter()
+        .position(|e| *e == event)?;
     match set {
         None => Some([CHIME_DONE, CHIME_WAITING, CHIME_ERROR][index]),
         Some(set) => SOUND_SETS

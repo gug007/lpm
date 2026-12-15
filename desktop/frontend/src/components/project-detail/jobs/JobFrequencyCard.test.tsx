@@ -16,6 +16,8 @@ vi.mock("../../../../bridge/commands", () => ({
     Promise.resolve({ claude: true, codex: false, gemini: false, opencode: false }),
 }));
 
+vi.mock("../../../../bridge/runtime", () => ({ EventsOn: () => () => {}, BrowserOpenURL: vi.fn() }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let host: HTMLDivElement;
@@ -31,6 +33,7 @@ function Harness({ initial = defaultJobDraft() }: { initial?: JobDraft }) {
       patch={(values) => setDraft((d) => ({ ...d, ...values }))}
       problem={validateDraftSchedule(draft)}
       ai={{ project: "app", cwd: "/work/app" }}
+      event={{ canDuplicate: false }}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardLaneOf, boardLanes, shipStep, withLaneDetails, type LaneGit } from "./boardLanes";
+import { boardLaneOf, boardLanes, canOpenPr, shipStep, shownCards, withLaneDetails, type LaneGit } from "./boardLanes";
 import type { BoardCard, BoardGroup } from "./boardModel";
 import type { OriginStatus } from "./originStatus";
 import { normalizeRowLayout } from "./sidebarRowLayout";
@@ -77,6 +77,15 @@ describe("shipStep", () => {
   });
 });
 
+describe("canOpenPr", () => {
+  it("needs a remote, and takes a branch nobody has looked up yet to have one", () => {
+    expect(canOpenPr(origin())).toBe(true);
+    expect(canOpenPr(origin({ hasUpstream: false, base: "main", branch: "feat" }))).toBe(true);
+    expect(canOpenPr(undefined)).toBe(true);
+    expect(canOpenPr(origin({ hasUpstream: false, base: "" }))).toBe(false);
+  });
+});
+
 describe("boardLanes", () => {
   it("gives every lane in order, each with its cards in the board's order", () => {
     const cards = [
@@ -113,5 +122,21 @@ describe("withLaneDetails", () => {
     const fetched = withLaneDetails(row);
     expect(fetched.lines.slice(0, row.lines.length)).toEqual(row.lines);
     expect(fetched.lines.at(-1)).toEqual({ left: ["changes", "pr"], right: [] });
+  });
+});
+
+describe("shownCards", () => {
+  const waiting = card("waiting", "needs-you");
+  const busy = card("busy", "working");
+  const alsoBusy = card("also-busy", "working");
+  const lanes = boardLanes([busy, waiting, alsoBusy], () => git(), () => false);
+
+  it("goes lane by lane and leaves out a folded lane's cards", () => {
+    expect(shownCards(lanes, [], undefined)).toEqual([waiting, busy, alsoBusy]);
+    expect(shownCards(lanes, ["working"], undefined)).toEqual([waiting]);
+  });
+
+  it("keeps the card whose chat is open, even as it moves into a folded lane", () => {
+    expect(shownCards(lanes, ["working"], alsoBusy)).toEqual([waiting, alsoBusy]);
   });
 });

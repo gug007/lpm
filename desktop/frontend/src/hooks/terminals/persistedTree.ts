@@ -183,13 +183,20 @@ async function reifyTree(
     // A service-only pane (no interactive terminals, just an active service
     // tab) is allowed. A truly empty pane is dropped.
     if (persistedTabs.length === 0 && !node.activeServiceName) return null;
-    const results = await Promise.allSettled(persistedTabs.map((t) => reifyTab(t, projectName)));
+    const results = await Promise.allSettled(
+      persistedTabs.map((t) => (t.page ? null : reifyTab(t, projectName))),
+    );
     const tabs: TerminalInstance[] = [];
     // Persisted index -> index in the surviving tabs, so the active tab stays
     // selected when an earlier tab dropped out.
     const newIdx: number[] = [];
     results.forEach((result, i) => {
       const t = persistedTabs[i];
+      if (t.page) {
+        newIdx.push(tabs.length);
+        tabs.push(t.page);
+        return;
+      }
       if (result.status !== "fulfilled") {
         newIdx.push(-1);
         dropped.push(t);
@@ -299,7 +306,8 @@ export function treeToPersisted(node: PaneNode): PersistedPaneNode {
       activeTabIdx: node.activeTabIdx,
       ...(node.activeServiceName ? { activeServiceName: node.activeServiceName } : {}),
       // Only terminal tabs persist; non-PTY tabs (browser webviews, files,
-      // memory) are ephemeral and don't survive restart.
+      // memory) are ephemeral and don't survive restart, only a reload
+      // (pageTabs.ts).
       tabs: node.tabs
         .filter(isTerminalTab)
         .map((t) => ({

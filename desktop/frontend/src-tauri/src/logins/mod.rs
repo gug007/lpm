@@ -218,12 +218,11 @@ pub fn find(project: &str, host: &str) -> Option<Found> {
             owner,
         });
     }
-    best(shared().logins(), host, |l| shares_with(l, &owner))
-        .map(|login| Found {
-            login,
-            shared: true,
-            owner,
-        })
+    best(shared().logins(), host, |l| shares_with(l, &owner)).map(|login| Found {
+        login,
+        shared: true,
+        owner,
+    })
 }
 
 fn best(logins: Vec<Login>, host: &str, ok: impl Fn(&Login) -> bool) -> Option<Login> {

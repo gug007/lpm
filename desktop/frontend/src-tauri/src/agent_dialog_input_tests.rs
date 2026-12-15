@@ -270,8 +270,18 @@ fn a_permission_prompts_yes_and_no_take_words_with_tab() {
     let amends: Vec<_> = dialog.options.iter().map(|o| o.amends).collect();
     assert_eq!(amends, [true, false, false, true]);
     assert_eq!(
-        input_writes(&dialog, &dialog.options[3], "  Use printf\n instead ", false),
-        [format!("{DOWN}{DOWN}{DOWN}"), "\t".into(), "Use printf instead".into(), "\r".into()]
+        input_writes(
+            &dialog,
+            &dialog.options[3],
+            "  Use printf\n instead ",
+            false
+        ),
+        [
+            format!("{DOWN}{DOWN}{DOWN}"),
+            "\t".into(),
+            "Use printf instead".into(),
+            "\r".into()
+        ]
     );
     assert_eq!(
         input_writes(&dialog, &dialog.options[0], "then commit", false),

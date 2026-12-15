@@ -27,10 +27,12 @@ import { notesCommands } from "./commands/notes";
 import { projectCommands } from "./commands/projects";
 import { issueCommands } from "./commands/issues";
 import { pullRequestCommands } from "./commands/pullRequest";
+import { pullsCommands } from "./commands/pulls";
 import { repoSetupCommands } from "./commands/repoSetup";
 import { reminderCommands } from "./commands/reminders";
 import { runAfterCommands } from "./commands/runAfter";
 import { serviceCommands } from "./commands/services";
+import { serverSetupCommands } from "./commands/serverSetup";
 import { settingsCommands } from "./commands/settings";
 import { statusCommands } from "./commands/status";
 import { signinCommands } from "./commands/signin";
@@ -48,6 +50,7 @@ export const HANDLERS: CommandMap = {
   ...projectCommands,
   ...archiveCommands,
   ...cloneCommands,
+  ...serverSetupCommands,
   ...serviceCommands,
   ...terminalCommands,
   ...conversationCommands,
@@ -56,6 +59,7 @@ export const HANDLERS: CommandMap = {
   ...gitCommands,
   ...issueCommands,
   ...pullRequestCommands,
+  ...pullsCommands,
   ...repoSetupCommands,
   ...historyCommands,
   ...portCommands,

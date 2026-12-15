@@ -45,9 +45,10 @@ impl OpenCodeParser {
     }
 
     pub(crate) fn mark(&self) -> Mark {
-        let thought = self.items.last().filter(|item| {
-            matches!(&item.body, Body::Tool(call) if call.what == What::Think)
-        });
+        let thought = self
+            .items
+            .last()
+            .filter(|item| matches!(&item.body, Body::Tool(call) if call.what == What::Think));
         Mark {
             len: self.items.len(),
             thought: thought.cloned(),
@@ -211,7 +212,13 @@ impl OpenCodeParser {
 
     fn ends_on_error(&self) -> bool {
         let last = self.items.last().map(|item| &item.body);
-        matches!(last, Some(Body::Notice { notice: NoticeKind::Error, .. }))
+        matches!(
+            last,
+            Some(Body::Notice {
+                notice: NoticeKind::Error,
+                ..
+            })
+        )
     }
 
     fn notice(&mut self, row: &Row, notice: NoticeKind, text: &str) {

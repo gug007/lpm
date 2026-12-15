@@ -49,7 +49,10 @@ fn one_sentence_makes_several_plans_in_order() {
     assert_eq!(r["plan"]["kind"], "parts");
     assert_eq!(r["plan"]["parts"][0]["kind"], "steps");
     assert_eq!(r["plan"]["parts"][1]["where"], "worktree");
-    assert_eq!(r["plan"]["parts"][1]["candidates"], json!(["glimpse", "glimpse-api"]));
+    assert_eq!(
+        r["plan"]["parts"][1]["candidates"],
+        json!(["glimpse", "glimpse-api"])
+    );
     assert_eq!(r["candidates"], json!([]));
 }
 
@@ -63,7 +66,8 @@ fn a_plan_of_one_part_is_that_plan_and_too_many_are_refused() {
     let part = r#"{"kind": "todo", "title": "x", "prompt": "x"}"#;
     let five = format!(r#"{{"kind": "parts", "parts": [{part}, {part}, {part}, {part}, {part}]}}"#);
     assert_eq!(read_reply(&five, &full(), now())["unsupported"], true);
-    let nested = format!(r#"{{"kind": "parts", "parts": [{part}, {{"kind": "parts", "parts": []}}]}}"#);
+    let nested =
+        format!(r#"{{"kind": "parts", "parts": [{part}, {{"kind": "parts", "parts": []}}]}}"#);
     assert_eq!(read_reply(&nested, &full(), now())["unsupported"], true);
     let older = TalkContext {
         can: TalkCan {
@@ -85,7 +89,10 @@ fn a_named_model_and_level_are_kept_when_the_agent_offers_them() {
     let unknown = r#"{"project": "glimpse", "agent": "claude", "model": "gpt-9", "effort": "max", "prompt": "x"}"#;
     let r = read_reply(unknown, &full(), now());
     assert!(r["plan"].get("model").is_none());
-    assert!(r["plan"].get("effort").is_none(), "Default doesn't take max");
+    assert!(
+        r["plan"].get("effort").is_none(),
+        "Default doesn't take max"
+    );
     let older = TalkContext {
         can: TalkCan {
             model: false,
@@ -93,7 +100,9 @@ fn a_named_model_and_level_are_kept_when_the_agent_offers_them() {
         },
         ..full()
     };
-    assert!(read_reply(raw, &older, now())["plan"].get("model").is_none());
+    assert!(read_reply(raw, &older, now())["plan"]
+        .get("model")
+        .is_none());
 }
 
 #[test]
@@ -102,14 +111,19 @@ fn a_to_do_waits_for_a_later_day() {
     let r = read_reply(raw, &full(), now());
     assert_eq!(r["plan"]["nextOn"], "2026-11-30");
     let today = raw.replace("2026-11-30", "2026-11-29");
-    assert!(read_reply(&today, &full(), now())["plan"].get("nextOn").is_none());
+    assert!(read_reply(&today, &full(), now())["plan"]
+        .get("nextOn")
+        .is_none());
 }
 
 #[test]
 fn a_question_is_passed_on_to_be_answered() {
     let raw = r#"{"kind": "question", "about": "agents", "project": "saas-app", "tab": "k1"}"#;
     let r = read_reply(raw, &full(), now());
-    assert_eq!(r["question"], json!({ "about": "agents", "project": "saas-app", "tab": "k1" }));
+    assert_eq!(
+        r["question"],
+        json!({ "about": "agents", "project": "saas-app", "tab": "k1" })
+    );
     let older = TalkContext {
         can: TalkCan::default(),
         ..full()

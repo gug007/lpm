@@ -63,7 +63,10 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
         "list" => Ok(String::new()),
         "add" => {
             let day = day(ask.on.as_deref())?.unwrap_or_default();
-            let (project, text) = (ask.project.unwrap_or_default(), ask.text.unwrap_or_default());
+            let (project, text) = (
+                ask.project.unwrap_or_default(),
+                ask.text.unwrap_or_default(),
+            );
             Ok(store.add(app, &project, &text, &day)?.id)
         }
         "edit" => {
@@ -87,7 +90,9 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
         "move" => {
             let todo = store.find(&ask.id).ok_or(GONE)?;
             if todo.status != TodoStatus::Todo {
-                return Err("Only a to-do still waiting to be done has a place in the list.".into());
+                return Err(
+                    "Only a to-do still waiting to be done has a place in the list.".into(),
+                );
             }
             if held(&todo) {
                 return Err(format!(
@@ -113,7 +118,9 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
             let v = json!({ "id": ask.id, "agent": agent, "where": ask.place });
             crate::remote::run_todo(app, &v).map(|()| ask.id)
         }
-        other => Err(format!("\"{other}\" isn't something lpm can do with a to-do.")),
+        other => Err(format!(
+            "\"{other}\" isn't something lpm can do with a to-do."
+        )),
     }
 }
 

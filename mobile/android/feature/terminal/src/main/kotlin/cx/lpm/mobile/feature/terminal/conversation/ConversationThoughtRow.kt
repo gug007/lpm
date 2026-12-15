@@ -97,7 +97,7 @@ private fun RowScope.ThoughtWords(verb: String, gist: String?) {
             },
             modifier = Modifier.weight(1f, fill = false),
             style = LpmTheme.typography.subheadline,
-            color = colors.label,
+            color = if (LocalStepLines.current) colors.secondaryLabel else colors.label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

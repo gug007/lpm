@@ -124,6 +124,21 @@ export interface SeedPullRequest {
   threads?: ReviewThread[];
 }
 
+/** One of the repository's open pull requests, for the Pull requests tab. */
+export interface SeedOpenPull {
+  number: number;
+  title: string;
+  author: string;
+  branch: string;
+  ageMs: number;
+  checks: { failed: number; pending: number; passed: number };
+  openComments: number;
+  isDraft?: boolean;
+  fromFork?: boolean;
+  reviewRequested?: boolean;
+  mine?: boolean;
+}
+
 export type SeedProfile = ProfileInfo;
 
 export interface SeedBranch {
@@ -158,6 +173,8 @@ export interface SeedGit {
   branches: SeedBranch[];
   changes: SeedChange[];
   pr?: SeedPullRequest;
+  // The repository's open pull requests, this branch's own among them.
+  pulls?: SeedOpenPull[];
   // The repository's open issues, and the one this branch was started from.
   issues?: SeedIssue[];
   issue?: number;

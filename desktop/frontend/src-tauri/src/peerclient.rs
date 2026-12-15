@@ -107,7 +107,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 19] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 20] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -123,6 +123,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 19] = [
     ("supportsHostJobs", |c| &c.supports_host_jobs),
     ("supportsPortTunnel", |c| &c.supports_port_tunnel),
     ("supportsHandoff", |c| &c.supports_handoff),
+    ("supportsHandoffMemory", |c| &c.supports_handoff_memory),
     ("supportsTabShare", |c| &c.supports_tab_share),
     ("supportsAgentFiles", |c| &c.supports_agent_files),
     ("supportsAgentExec", |c| &c.supports_agent_exec),
@@ -171,12 +172,13 @@ struct PeerConn {
     supports_limits: AtomicBool,      // host trades Claude usage limits (agent_limits_share.rs)
     supports_tab_share: AtomicBool,   // this Mac may share the host's tabs (tabshare/machines.rs)
     supports_handoff: AtomicBool, // host takes a session from here and gives one back (handoffhost.rs)
+    supports_handoff_memory: AtomicBool, // ...a Codex or OpenCode one too, as its session memory
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
-    host_home: Mutex<String>, // its home folder as it writes paths; empty when it didn't say
+    host_home: Mutex<String>,  // its home folder as it writes paths; empty when it didn't say
     // The phones this Mac is relaying to the host, by channel: where the frames
     // the host sends each one go.
     phones: Mutex<HashMap<u64, SyncSender<String>>>,
@@ -255,6 +257,7 @@ impl PeerConn {
             supports_limits: AtomicBool::new(false),
             supports_tab_share: AtomicBool::new(false),
             supports_handoff: AtomicBool::new(false),
+            supports_handoff_memory: AtomicBool::new(false),
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
@@ -1203,6 +1206,15 @@ impl PeerClientHub {
             slug,
             |c| c.supports_handoff.load(Ordering::Relaxed),
             &format!("the other {MACHINE} needs to update lpm to continue a session there"),
+        )
+    }
+
+    /// Guard: the peer must also take a Codex or OpenCode session as its memory.
+    pub(crate) fn require_handoff_memory(&self, slug: &str) -> Result<(), String> {
+        self.require_feature(
+            slug,
+            |c| c.supports_handoff_memory.load(Ordering::Relaxed),
+            &format!("the other {MACHINE} needs to update lpm to continue this agent there"),
         )
     }
 
@@ -2552,6 +2564,10 @@ fn connect_session(
         has_feature(crate::handoffhost::HANDOFF_FEATURE),
         Ordering::Relaxed,
     );
+    conn.supports_handoff_memory.store(
+        has_feature(crate::handoffhost::HANDOFF_MEMORY_FEATURE),
+        Ordering::Relaxed,
+    );
     conn.supports_agent_exec
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
     conn.supports_wake
@@ -3071,8 +3087,14 @@ pub(crate) fn parse_prefixed(id: &str) -> Option<(String, String)> {
 ///
 /// This RESTARTS lpm on that machine, which ends every agent running on it. The
 /// caller is responsible for having said so.
+/// `Ok(null)` when done, or `{ "needs": … }` when the host's sudo wants a
+/// password, which the caller asks for and sends back as `sudo_password`.
 #[tauri::command]
-pub async fn peer_update_host(hub: State<'_, PeerClientHub>, slug: String) -> Result<(), String> {
+pub async fn peer_update_host(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+    sudo_password: Option<String>,
+) -> Result<Value, String> {
     let hub = hub.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = {
@@ -3090,7 +3112,11 @@ pub async fn peer_update_host(hub: State<'_, PeerClientHub>, slug: String) -> Re
         if !target.is_set() {
             return Err("lpm can only update a host it reaches over SSH".into());
         }
-        crate::hostautoupdate::exclusive(&hub, &slug, || crate::peerssh::update(&target))
+        let password = sudo_password.as_deref().filter(|p| !p.is_empty());
+        let result = crate::hostautoupdate::exclusive(&hub, &slug, || {
+            crate::peerssh::update_with(&target, password)
+        });
+        crate::peersshsetup::host_job(&target, password, result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -3112,10 +3138,11 @@ pub async fn peer_uninstall_host(
     hub: State<'_, PeerClientHub>,
     slug: String,
     purge_data: bool,
+    sudo_password: Option<String>,
 ) -> Result<Value, String> {
     let hub_state = hub.inner().clone();
     let removal_slug = slug.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
         let (target, was_enabled) = {
             let cfg = hub_state.inner.config.lock().unwrap();
             let p = cfg
@@ -3134,8 +3161,9 @@ pub async fn peer_uninstall_host(
         // Before the ssh: the supervised forward keeps redialling a machine whose
         // app is being stopped, and its retries would race the removal.
         hub_state.stop_conn(&removal_slug, "removing lpm from this host");
+        let password = sudo_password.as_deref().filter(|p| !p.is_empty());
         let removed = crate::hostautoupdate::exclusive(&hub_state, &removal_slug, || {
-            crate::peerssh::uninstall(&target, purge_data)
+            crate::peerssh::uninstall(&target, purge_data, password)
         });
         // A removal that failed leaves a host that is still there and still ours
         // to talk to. Without this it would sit disconnected with nothing saying
@@ -3143,27 +3171,40 @@ pub async fn peer_uninstall_host(
         if removed.is_err() && was_enabled {
             hub_state.start_conn(&removal_slug);
         }
-        removed
+        crate::peersshsetup::host_job(&target, password, removed)
     })
     .await
     .map_err(|e| e.to_string())??;
+    if !outcome.is_null() {
+        return Ok(outcome);
+    }
     hub.drop_peer(&slug, "peer removed", Tell::Nothing)?;
     Ok(hub.peers_state())
 }
 
 /// Add a Linux host: reach it over SSH, install lpm if it isn't there, and pair
 /// through a forward — the flow that replaces "download a tarball, run three
-/// commands, copy a secret out of a terminal".
+/// commands, copy a secret out of a terminal". Each step is reported on
+/// `server-setup-progress` under `setup_id`; `answers` carries what the user
+/// was asked on an earlier run (see `peersshsetup`).
 #[tauri::command]
 pub async fn peer_add_ssh_host(
+    app: AppHandle,
     hub: State<'_, PeerClientHub>,
     target: crate::peertunnel::SshTarget,
     alias: String,
     install: bool,
+    answers: crate::peersshsetup::Answers,
+    setup_id: String,
 ) -> Result<Value, String> {
     let hub = hub.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::peerssh::add_host(&hub, &target, &alias, install)
+        let report = |p: crate::peersshsetup::Progress| {
+            let mut payload = serde_json::to_value(p).unwrap_or(Value::Null);
+            payload["id"] = json!(setup_id);
+            let _ = app.emit(crate::peersshsetup::PROGRESS_EVENT, payload);
+        };
+        crate::peersshsetup::add_host(&hub, &target, &alias, install, &answers, &report)
     })
     .await
     .map_err(|e| e.to_string())?

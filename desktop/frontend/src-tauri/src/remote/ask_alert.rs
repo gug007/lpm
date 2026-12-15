@@ -35,7 +35,9 @@ pub(super) fn for_alert(ask: &Ask) -> Option<Value> {
             let fits = !q.multiple
                 && !q.options.is_empty()
                 && q.options.len() <= MAX_OPTIONS
-                && q.options.iter().all(|o| o.label.chars().count() <= MAX_LABEL_CHARS);
+                && q.options
+                    .iter()
+                    .all(|o| o.label.chars().count() <= MAX_LABEL_CHARS);
             if !fits {
                 return None;
             }

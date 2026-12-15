@@ -45,7 +45,10 @@ fn reads_a_form_whose_hints_are_in_lower_case() {
     );
     let read = form(&fresh);
     let labels: Vec<&str> = read.fields.iter().map(|f| f.label.as_str()).collect();
-    assert_eq!(labels, ["Project name", "Language", "Public repository", "Stars"]);
+    assert_eq!(
+        labels,
+        ["Project name", "Language", "Public repository", "Stars"]
+    );
     assert_eq!(read.fields[0].kind, Some(McpFieldKind::Text));
     let drawn = read_screen(&fresh.join("\r\n"), 96, fresh.len() as u16 + 1);
     assert_eq!(

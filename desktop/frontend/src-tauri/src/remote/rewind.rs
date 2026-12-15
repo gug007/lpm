@@ -73,7 +73,12 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         paths: v
             .get("paths")
             .and_then(Value::as_array)
-            .map(|list| list.iter().filter_map(Value::as_str).map(String::from).collect())
+            .map(|list| {
+                list.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
             .unwrap_or_default(),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);

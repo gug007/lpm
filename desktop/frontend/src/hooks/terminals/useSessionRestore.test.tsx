@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   unsaved: vi.fn(async (_project: string, _session: string) => false),
   unclaimed: vi.fn(async (_project: string): Promise<string[]> => []),
   saved: null as PersistedPaneNode | null,
+  persist: vi.fn(),
+  hold: vi.fn(),
 }));
 
 vi.mock("../../../bridge/commands", () => ({
@@ -33,7 +35,8 @@ vi.mock("./persistedTree", () => ({
   legacyEntriesToTree: () => null,
 }));
 
-import { makePaneLeaf, makeTerminal, type PaneNode, type TerminalInstance } from "../../paneTree";
+import { rememberPageTabs } from "../../pageTabs";
+import { makeBrowser, makePaneLeaf, makeTerminal, type PaneNode, type TerminalInstance } from "../../paneTree";
 import { takeRelaunchNotice } from "../../peer/relaunchNotices";
 import { useSessionRestore } from "./useSessionRestore";
 
@@ -75,8 +78,8 @@ function Harness({ projectName }: { projectName: string }) {
     setTree,
     setFocusedPaneId,
     applyTree: vi.fn(),
-    persist: vi.fn(),
-    holdPersistedPanes: vi.fn(),
+    persist: h.persist,
+    holdPersistedPanes: h.hold,
     scheduleCmdInject,
   });
   return null;
@@ -94,6 +97,9 @@ beforeEach(() => {
   h.inject.mockClear();
   h.unsaved.mockClear();
   h.unclaimed.mockReset().mockResolvedValue([]);
+  h.persist.mockClear();
+  h.hold.mockClear();
+  sessionStorage.clear();
   h.saved = { kind: "leaf", activeTabIdx: 0, tabs: [{ label: "Terminal" }] };
 });
 
@@ -259,6 +265,41 @@ describe("useSessionRestore kept terminals", () => {
     act(() => root.unmount());
 
     expect(h.stopTerminal.mock.calls.map(([id]) => id)).toEqual(["demo-9"]);
+  });
+});
+
+describe("useSessionRestore page tabs", () => {
+  const browser = makeBrowser("browser-1");
+
+  it("hands a reload's page tabs to the restore with the saved ones", async () => {
+    rememberPageTabs("demo", makePaneLeaf("pane-0", [makeTerminal("demo-1", "Terminal"), browser], 1));
+    restoresAs([makeTerminal("demo-1", "Terminal"), browser]);
+    await mountAndRestore("demo");
+    expect(h.reify.mock.calls[0][0].tabs).toEqual([{ label: "Terminal" }, { label: "Browser", page: browser }]);
+    act(() => root.unmount());
+  });
+
+  it("restores a project that had only page tabs and nothing saved", async () => {
+    h.saved = null;
+    rememberPageTabs("demo", makePaneLeaf("pane-0", [browser]));
+    h.reify.mockImplementation(async () => makePaneLeaf("pane-1", [browser]));
+    await mountAndRestore("demo");
+    expect(h.reify).toHaveBeenCalledTimes(1);
+    expect(h.persist).toHaveBeenCalledTimes(1);
+    expect(h.hold).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+
+  // The page tab alone makes a tree, and saving it would erase the terminals.
+  it("keeps the saved terminals on disk when only page tabs came back", async () => {
+    h.reify.mockImplementation(async (_n: unknown, _p: unknown, _s: string[], dropped: unknown[]) => {
+      dropped.push({ label: "Claude", resumeCmd: "claude --resume a" });
+      return makePaneLeaf("pane-1", [browser]);
+    });
+    await mountAndRestore("demo");
+    expect(h.hold).toHaveBeenCalledTimes(1);
+    expect(h.persist).not.toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });
 

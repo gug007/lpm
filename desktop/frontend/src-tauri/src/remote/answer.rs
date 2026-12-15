@@ -163,6 +163,44 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
     });
 }
 
+/// Picks `option` of the dialog `dialog` (its id) on `terminal`, the way a
+/// phone's `pick` does: only while the report `key` from `ts` still waits there
+/// and the screen still shows that dialog. Otherwise nothing is typed, and what
+/// moved on comes back in words.
+pub(super) fn pick(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    project: &str,
+    terminal: &str,
+    (key, ts): (&str, i64),
+    dialog: &str,
+    option: &str,
+) -> Result<Option<String>, String> {
+    let request = Request {
+        project: project.to_string(),
+        terminal: terminal.to_string(),
+        key: key.to_string(),
+        ts,
+        action: PICK.to_string(),
+        text: String::new(),
+        option: option.to_string(),
+        dialog: dialog.to_string(),
+        form: None,
+        mcp_form: None,
+        approve: false,
+        start: false,
+    };
+    let entries = app.state::<Arc<StatusStore>>().list(project);
+    let keys = prompt_still_open(&entries, &request)
+        .and_then(|()| super::dialog::still_shown(hub, terminal, dialog, option));
+    match keys {
+        Ok(keys) => crate::pty::remote_write(app, terminal, &keys)
+            .map(|_| None)
+            .map_err(|_| gone()),
+        Err(moved_on) => Ok(Some(moved_on)),
+    }
+}
+
 fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     if r.project.is_empty() || r.terminal.is_empty() {
         return Err("This notification doesn't name a terminal.".into());
@@ -196,8 +234,7 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
                 .mcp_form
                 .as_ref()
                 .ok_or("This answer isn't one lpm knows.")?;
-            let writes =
-                super::dialog::mcp_form_still_shown(hub, &r.terminal, &r.dialog, action)?;
+            let writes = super::dialog::mcp_form_still_shown(hub, &r.terminal, &r.dialog, action)?;
             write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
         }
         INPUT => {
@@ -355,8 +392,14 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
         .replace('\n', "\r");
     // OpenCode lists files for an "@" word its prompt ends in, and the list takes
     // the Enter meant to send. A space after the word shuts it.
-    let opencode = hub.agent_session(terminal).is_some_and(|s| s.provider == "opencode");
-    let shut = if opencode && ends_in_mention(&body) { " " } else { "" };
+    let opencode = hub
+        .agent_session(terminal)
+        .is_some_and(|s| s.provider == "opencode");
+    let shut = if opencode && ends_in_mention(&body) {
+        " "
+    } else {
+        ""
+    };
     write(&format!("\x1b[200~{body}{shut}\x1b[201~"))?;
     let session = crate::pty::session(&app.state::<crate::pty::PtyState>(), terminal);
     if let Some(s) = &session {
@@ -374,7 +417,9 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
 }
 
 fn ends_in_mention(body: &str) -> bool {
-    body.rsplit(char::is_whitespace).next().is_some_and(|word| word.starts_with('@'))
+    body.rsplit(char::is_whitespace)
+        .next()
+        .is_some_and(|word| word.starts_with('@'))
 }
 
 fn wait_quiet(last_output: impl Fn() -> i64) {

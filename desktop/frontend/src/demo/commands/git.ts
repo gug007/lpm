@@ -125,6 +125,15 @@ export const gitCommands: CommandMap = {
     gitChanged(p);
     return null;
   },
+  create_branch: ({ cwd, name }) => {
+    const p = repo(cwd);
+    if (!p) return null;
+    const branch = String(name);
+    p.git.branches.unshift({ name: branch, ageMs: 0 });
+    p.git = { ...p.git, branch, upstream: false, ahead: 0, behind: 0, pr: undefined };
+    gitChanged(p);
+    return null;
+  },
   git_changed_files: ({ cwd }) =>
     (repo(cwd)?.git.changes ?? []).map((c) => ({ path: c.path, status: c.status, staged: false })),
   git_diff_stat: ({ cwd }) => {

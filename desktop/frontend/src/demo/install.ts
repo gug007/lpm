@@ -5,6 +5,7 @@ import { seedTerminals } from "./commands/terminals";
 import { seedTools } from "./commands/tools";
 import { installIpc } from "./ipc";
 import { startConfigPreview } from "./preview";
+import { forgetAllPageTabs } from "../pageTabs";
 import { seedFor } from "./seed";
 import { connectTour } from "./tour/bridge";
 import { setInitialProject } from "./tour/done";
@@ -14,6 +15,8 @@ window.__LPM_PLATFORM__ = "macos";
 window.__LPM_INLINE_PAGES__ = true;
 
 const { seed, omit, selected, preview } = seedFor(new URLSearchParams(window.location.search));
+// Every demo on the site shares its storage, and each starts from its own seed.
+forgetAllPageTabs();
 loadSeed(seed, omit);
 seedSettings(selected);
 setInitialProject(selected);

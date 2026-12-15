@@ -100,12 +100,12 @@ pub struct AgentDialog {
     pub mcp_form: Option<McpForm>,
 }
 
-pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
 #[cfg(test)]
 pub use form::read_screen;
+pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
+pub use input::{input_writes, off_chat_row, off_own_answer};
 pub use mcp::{McpForm, McpFormAction, McpFormField};
 pub use mcp_keys::{plain_text, writes as mcp_form_writes};
-pub use input::{input_writes, off_chat_row, off_own_answer};
 
 /// The key a pick-many question's `submit` types.
 pub const SUBMIT_KEY: &str = "\t";
@@ -125,8 +125,7 @@ static TYPED: LazyLock<Regex> =
 static KEY_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\s\((?:[a-z]|esc|shift\+tab|tab)\)$"));
 // A pick-many question's box before each label: "[ ] Red", "[✔] Green".
 static CHECKBOX: LazyLock<Regex> = LazyLock::new(|| re(r"^\[(.)\]\s+"));
-static SUBMIT_ROW: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^\s*([❯›>▶]\s*)?(Submit|Next)\s*$"));
+static SUBMIT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([❯›>▶]\s*)?(Submit|Next)\s*$"));
 // A preview's box, drawn beside the options from option 1's row down.
 static PREVIEW_TOP: LazyLock<Regex> = LazyLock::new(|| re(r"\s┌─+┐\s*$"));
 static PREVIEW_BOTTOM: LazyLock<Regex> = LazyLock::new(|| re(r"\s└─+┘\s*$"));
@@ -166,7 +165,10 @@ fn width(line: &str) -> usize {
 }
 
 fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
-    let hint = lines.iter().map(AsRef::as_ref).rfind(|line| !is_blank(line));
+    let hint = lines
+        .iter()
+        .map(AsRef::as_ref)
+        .rfind(|line| !is_blank(line));
     let most = if hint.is_some_and(|hint| ASK_HINT.is_match(hint)) {
         MAX_BOX_LINES
     } else {
@@ -235,7 +237,9 @@ fn read_options<S: AsRef<str>>(
     let mut submit = None;
     let mut above = 0;
     let below = lines[last + 1..].iter();
-    let rest = below.take_while(|line| ask && !is_blank(line.as_ref())).count();
+    let rest = below
+        .take_while(|line| ask && !is_blank(line.as_ref()))
+        .count();
     for line in &lines[first..=last + rest] {
         let line = line.as_ref();
         if let Some(m) = OPTION.captures(line) {
@@ -289,7 +293,9 @@ fn read_options<S: AsRef<str>>(
     for option in &mut options {
         let (label, chosen) = form::chosen_label(&KEY_HINT.replace(&option.label, ""));
         option.chosen = chosen;
-        let boxed = CHECKBOX.captures(&label).map(|m| (&m[1] != " ", m[0].len()));
+        let boxed = CHECKBOX
+            .captures(&label)
+            .map(|m| (&m[1] != " ", m[0].len()));
         option.checked = boxed.map(|(checked, _)| checked);
         option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
     }
@@ -326,7 +332,9 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let tabs = match (tabs, &review) {
         (Some(mut tabs), Some(_)) => {
             let last = tabs.len() - 1;
-            tabs.iter_mut().enumerate().for_each(|(i, tab)| tab.current = i == last);
+            tabs.iter_mut()
+                .enumerate()
+                .for_each(|(i, tab)| tab.current = i == last);
             Some(tabs)
         }
         (tabs, _) => tabs,

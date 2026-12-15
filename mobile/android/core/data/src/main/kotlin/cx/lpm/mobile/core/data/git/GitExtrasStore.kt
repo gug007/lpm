@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.BranchScope
 import cx.lpm.mobile.core.model.CheckLog
 import cx.lpm.mobile.core.model.FileWriteResult
+import cx.lpm.mobile.core.model.IssueStartRequest
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ReviewThreadWork
@@ -22,6 +23,7 @@ import cx.lpm.mobile.core.protocol.BranchFilesReply
 import cx.lpm.mobile.core.protocol.CheckLogReply
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
+import cx.lpm.mobile.core.protocol.IssueStartReply
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
 import cx.lpm.mobile.core.protocol.RepoIssueReply
 import cx.lpm.mobile.core.protocol.RepoIssuesReply
@@ -55,8 +57,10 @@ data class GitExtrasState(
     /** Threads waiting on the Mac, and why a project's last answer didn't go through. */
     val threadsBusy: Map<String, ReviewThreadWork> = emptyMap(),
     val threadErrors: Map<String, String> = emptyMap(),
-    /** The repository's open issues, for the composer's @ menu. */
+    /** The repository's open issues, for the composer's @ menu and the Issues list. */
     val issues: Map<String, List<RepoIssue>> = emptyMap(),
+    /** Why the Issues list couldn't be read when it was last asked for, per project. */
+    val issueErrors: Map<String, String> = emptyMap(),
     /** Failed checks' logs and errors, by project and then by the check's URL. */
     val checkLogs: Map<String, Map<String, CheckLog>> = emptyMap(),
     val checkLogLoading: Set<String> = emptySet(),
@@ -162,6 +166,8 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
             is RepoIssuesReply -> issues.apply(frame)
 
             is RepoIssueReply -> issues.apply(frame)
+
+            is IssueStartReply -> issues.apply(frame)
 
             is CheckLogReply -> applyCheckLog(frame)
 
@@ -342,10 +348,19 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
     /** A reply to [thread] that didn't go through, to send again. */
     fun threadDraft(thread: String): String = threads.draft(thread)
 
+    /** The Mac lists the repository's issues and starts an agent on one. */
+    val canStartFromIssue: Boolean get() = issues.canStart
+
     fun loadIssues(project: String) = issues.load(project)
 
-    /** The issue as it goes in the message, its comments with it. */
+    /** The Issues list, read fresh; returns once the Mac answers. */
+    suspend fun refreshIssues(project: String) = issues.refresh(project)
+
+    /** The issue, its comments with it: as it goes in the message, and as an agent is told it. */
     suspend fun readIssue(project: String, number: Int): IssueRead = issues.read(project, number)
+
+    /** Starts an agent on an issue; answers with the project it works in. */
+    suspend fun startFromIssue(request: IssueStartRequest): IssueStart = issues.start(request)
 
     fun loadCheckLog(project: String, url: String) {
         val key = "$project\n$url"

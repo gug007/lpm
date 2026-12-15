@@ -137,7 +137,12 @@ fn commits_since_the_turn_and_uncovered_paths_are_said() {
     write(&root, "a.txt", "by the turn\n");
     let end = snapshot(&root, &repo, Some(&start)).unwrap();
     let id = turn(&root, &repo, 60_000, start, Some(end));
-    git_out_env(&root, &["commit", "-q", "-am", "agent commit"], &LPM_IDENTITY).unwrap();
+    git_out_env(
+        &root,
+        &["commit", "-q", "-am", "agent commit"],
+        &LPM_IDENTITY,
+    )
+    .unwrap();
     let outside = vec!["/elsewhere/notes.md".to_string()];
     let plan = plan(&id, &outside).unwrap();
     assert!(plan.head_moved);

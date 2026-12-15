@@ -162,7 +162,10 @@ impl ClaudeParser {
         if flag(record, "isMeta") || flag(record, "isCompactSummary") {
             return;
         }
-        if let Some(prompts) = content.filter(|_| self.sidechain).and_then(sidechain::prompts) {
+        if let Some(prompts) = content
+            .filter(|_| self.sidechain)
+            .and_then(sidechain::prompts)
+        {
             self.asked = true;
             for body in prompts {
                 self.take_prompt(record, body);

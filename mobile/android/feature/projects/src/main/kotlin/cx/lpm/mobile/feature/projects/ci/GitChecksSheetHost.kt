@@ -60,7 +60,8 @@ internal fun GitChecksSheetHost(
             mergeWhenReady = viewModel::mergeWhenReady,
             cancelWhenReady = viewModel::cancelMergeWhenReady,
             pickMethod = viewModel::pickMergeMethod,
-            reload = viewModel::load
+            reload = viewModel::load,
+            updateBranch = viewModel::updateBranch
         )
     )
 }

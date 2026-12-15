@@ -1,15 +1,10 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useImperativeHandle } from "react";
 import { toast } from "../notifications/toast";
-import { EventsOn } from "../../bridge/runtime";
-import { GetServiceLogs, StartLogStreaming, StopLogStreaming, FocusMainWindow, RemoteSetTerminalLabels } from "../../bridge/commands";
+import { FocusMainWindow, RemoteSetTerminalLabels } from "../../bridge/commands";
 import { IS_MIRROR_WINDOW, requestRunInDuplicates } from "../mirror";
 import { MINI_VIEWS_HERE, keepMiniView } from "../miniViewToggle";
 import { chordLabel } from "../keys";
 
-// Log streaming is refcounted per viewer in Rust; the two windows that can watch
-// one project's logs must identify themselves so pausing one doesn't stop the
-// shared poller for the other.
-const LOG_VIEWER = IS_MIRROR_WINDOW ? "mirror" : "main";
 import { disposePaneSession, serviceSessionKey, type PaneHandle } from "./Pane";
 import { disposeInteractivePaneSession, isInteractivePaneSessionDead, type InteractivePaneHandle } from "./InteractivePane";
 import {
@@ -74,6 +69,7 @@ import { useTerminalTitles } from "../store/terminalTitles";
 import { useTakeIns } from "../hooks/terminals/useTakeIns";
 import { titleLookupsEnabled } from "../hooks/terminals/useAgentSessionTitles";
 import { useContinueInAgent } from "../hooks/terminals/useContinueInAgent";
+import { useContinueOnRequest } from "../hooks/terminals/useContinueOnRequest";
 import { isClaudeTab } from "../claudeTab";
 import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
 import { usePublishProjectClaudeTabs } from "../store/projectClaudeTabs";
@@ -87,6 +83,7 @@ import { NewTerminalButton } from "./terminal/NewTerminalButton";
 import { TerminalCommandRuns } from "./terminal/TerminalCommandRuns";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { isPeerName } from "../peer/markers";
+import { useServiceLogs } from "../hooks/useServiceLogs";
 import { retainPeerSession } from "../peer/retainedSessions";
 import { useHostFollows } from "../peer/useHostFollows";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -163,6 +160,9 @@ export interface TerminalViewHandle {
   remoteForkIntoCopy(id: string, at?: string): void;
   // `agent` as the phone named it ("codex"); anything else does nothing.
   remoteContinueInAgent(id: string, agent: string): void;
+  // Moves the tab's session to the paired computer `slug`, or a paired
+  // computer's tab here (agentMoves.ts).
+  remoteContinueOn(id: string, slug: string): Promise<void>;
   remoteCloseOthers(id: string): void;
   remoteCloseWhenDone(id: string): void;
   remoteCloseOthersWhenDone(id: string): void;
@@ -214,7 +214,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // Jobs run where the project is, this Mac or a paired one — not for the
   // global terminals or an SSH project.
   const hasAutomations = sessionsReachable && duplicateProject !== null;
-  const [outputs, setOutputs] = useState<string[]>([]);
   const [fullscreenPaneId, setFullscreenPaneId] = useState<string | null>(null);
   const [searchPaneId, setSearchPaneId] = useState<string | null>(null);
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
@@ -234,7 +233,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
 
   const terminalHandles = useRef<Map<string, InteractivePaneHandle>>(new Map());
   const serviceHandles = useRef<Map<string, PaneHandle>>(new Map());
-  const visibleRef = useRef(visible);
 
   // Set from useTerminals below. submitPrompt is defined before that call (it is
   // an argument to it), so it reaches the marker through a ref.
@@ -265,10 +263,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     },
     [noteInputSent],
   );
-  // Skip the first visibility-effect run so we don't double-start log
-  // streaming (the log-streaming setup effect already starts it on mount).
-  const mountedRef = useRef(false);
-  visibleRef.current = visible;
 
   const {
     tree,
@@ -290,6 +284,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addPullsToPane,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
@@ -349,6 +344,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     [continueInAgent, sessionsReachable],
   );
 
+  const remoteContinueOn = useContinueOnRequest(tree, projectName, continueSessionOn);
+
   const newTab = useNewTabRequest({ tree, focusedPaneId, visible, onScreen, createTerminal });
   const paneLayouts = useMemo(
     () => ({ capture: captureLayout, open: applyLayout }),
@@ -389,6 +386,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
 
   const servicesKey = services.map((s) => s.name).join(",");
   const stableServices = useMemo(() => services, [servicesKey]);
+  const outputs = useServiceLogs(projectName, stableServices, visible);
   const serviceExitsKey = services
     .map((s) => (s.exited ? `${s.name}:${s.exitCode ?? ""}` : ""))
     .join(",");
@@ -702,6 +700,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     (paneId: string) => focusOrAddUtility(paneId, "todos", addTodosToPane),
     [focusOrAddUtility, addTodosToPane],
   );
+  const openPullsInPane = useCallback(
+    (paneId: string) => focusOrAddUtility(paneId, "pulls", addPullsToPane),
+    [focusOrAddUtility, addPullsToPane],
+  );
   // The Files tab has two views; ⌘⇧E asks for the tree and ⌘⇧R for the changes.
   const showFilesView = useCallback(
     (paneId: string, view: FilesView) => {
@@ -898,10 +900,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         automations: openAutomationsInPane,
         commands: openCommandsInPane,
         todos: openTodosInPane,
+        pulls: openPullsInPane,
       }[kind];
       toggleUtilityTab(kind, open, paneId);
     },
-    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane],
+    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane, openPullsInPane],
   );
 
   const findInPane = useCallback(
@@ -939,100 +942,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       return null;
     });
   }, [resolveActiveHandle]);
-
-  useEffect(() => {
-    setOutputs(new Array(stableServices.length).fill(""));
-
-    // Without services there's nothing to stream — skip the backend log poll.
-    if (stableServices.length === 0) return;
-
-    let eventCleanup: (() => void) | null = null;
-    let pollInterval: ReturnType<typeof setInterval> | null = null;
-    let streaming = false;
-    let prevPollOutputs: string[] = [];
-
-    // `log-update` stays on the Mac it's emitted on, so another Mac's project
-    // polls its logs instead — only the Mac looking at them pays for that.
-    if (!isPeerName(projectName)) {
-      try {
-        StartLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-        const cancel = EventsOn("log-update", (update: { project: string; pane: number; content: string }) => {
-          if (update?.project !== projectName) return;
-          setOutputs((prev) => {
-            if (update.pane < 0 || update.pane >= prev.length) return prev;
-            if (prev[update.pane] === update.content) return prev;
-            const next = [...prev];
-            next[update.pane] = update.content;
-            return next;
-          });
-        });
-        if (typeof cancel === "function") eventCleanup = cancel;
-        streaming = true;
-      } catch {
-        // fall through to polling
-      }
-    }
-
-    const poll = async () => {
-      try {
-        const results = await Promise.all(
-          stableServices.map((_, i) =>
-            GetServiceLogs(projectName, i, 1000).catch(() => "(no output)"),
-          ),
-        );
-        const changed = results.some((r, i) => r !== prevPollOutputs[i]);
-        if (changed) {
-          prevPollOutputs = results;
-          setOutputs(results);
-        }
-      } catch {}
-    };
-
-    if (!streaming) {
-      poll();
-      pollInterval = setInterval(poll, 1000);
-    }
-
-    const shouldPause = () => document.hidden || !visibleRef.current;
-
-    const onVisibility = () => {
-      if (shouldPause()) {
-        StopLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-        if (pollInterval) {
-          clearInterval(pollInterval);
-          pollInterval = null;
-        }
-      } else {
-        if (streaming) {
-          StartLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-        } else if (!pollInterval) {
-          poll();
-          pollInterval = setInterval(poll, 1000);
-        }
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      if (eventCleanup) eventCleanup();
-      if (pollInterval) clearInterval(pollInterval);
-      StopLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [projectName, stableServices]);
-
-  useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    if (stableServices.length === 0) return;
-    if (visible) {
-      StartLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-    } else {
-      StopLogStreaming(projectName, LOG_VIEWER).catch(() => {});
-    }
-  }, [visible, projectName, stableServices.length]);
 
   useKeyboardShortcut(
     [
@@ -1343,6 +1252,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteForkTerminal,
       remoteForkIntoCopy,
       remoteContinueInAgent,
+      remoteContinueOn,
       remoteCloseOthers,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
@@ -1379,6 +1289,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteForkTerminal,
       remoteForkIntoCopy,
       remoteContinueInAgent,
+      remoteContinueOn,
       remoteCloseOthers,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
@@ -1459,6 +1370,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddAutomations={hasAutomations ? openAutomationsInPane : undefined}
             onAddCommands={openCommandsInPane}
             onAddTodos={openTodosInPane}
+            onAddPulls={duplicateProject ? openPullsInPane : undefined}
             onAddFiles={showFilesInPane}
             onResumeSession={onResumeSession}
             onOpenChat={sessionsReachable ? openChat : undefined}

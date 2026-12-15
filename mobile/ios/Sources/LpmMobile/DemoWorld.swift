@@ -196,6 +196,9 @@ struct DemoWorld {
     }
 
     var terminals: [String: [Terminal]] = [:] // project -> terminals
+    /// The tabs the demo Mac shares (DemoTabShare.swift).
+    var tabShares: [DemoTabShare] = []
+    var tabShareSeq = 0
     // "<provider>:<sessionId>" -> the tab holding that conversation.
     var sessionTabs: [String: String] = ["claude:7c1e4f2a-tax": "demo-storefront-claude"]
 
@@ -274,6 +277,9 @@ struct DemoWorld {
     var ciRerunAt: [String: Date] = [:] // project -> when its failed CI jobs were run again
     var ciMerged: Set<String> = [] // projects whose pull request was merged from the phone
     var reviewThreads = DemoReviewThread.seed // storefront's open review comments, as Reply and Resolve leave them
+    var prWaiting = [418, 421] // storefront's pull requests still waiting on your review (DemoPrReview.swift)
+    var prReviewersAsked = ["samlee"] // who #42 asks to review it
+    var prBranchUpdated = false // #42 already has main's new commits
     var ciMergeWatch: [String: [String: Any]] = [:] // project -> its armed Merge When Checks Pass
     var ciFixLoops: [String: DemoFixLoop] = [:] // project -> its Keep fixing until green run
     var ciFixLoopNextId = 1
@@ -922,7 +928,7 @@ extension DemoWorld {
             "t": "git", "project": project, "ok": true,
             "isRepo": r.isRepo, "branch": r.branch, "detached": r.detached,
             "hasUpstream": r.hasUpstream, "ahead": r.ahead, "behind": r.behind,
-            "defaultBranch": r.defaultBranch, "ghCli": r.ghCli,
+            "defaultBranch": r.defaultBranch, "ghCli": r.ghCli, "canReviewPrs": r.ghCli,
             "files": r.files.map(gitFileDict),
         ]
         if let autoPulled = r.autoPulled { d["autoPulled"] = autoPulled }

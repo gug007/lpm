@@ -50,7 +50,9 @@ fn an_untracked_file_is_kept_and_an_ignored_one_is_not() {
     let snap = snapshot(&root, &repo, None).unwrap();
     let files = files_in(&root, &snap.commit);
     assert!(files.contains(&"c.txt".to_string()));
-    assert!(!files.iter().any(|f| f.starts_with("node_modules") || f == "app.log"));
+    assert!(!files
+        .iter()
+        .any(|f| f.starts_with("node_modules") || f == "app.log"));
 }
 
 #[test]
@@ -138,7 +140,10 @@ fn an_overlapping_change_refuses_and_the_whole_rewind_goes_back() {
     assert_eq!(read(&root, "made/by/turn.txt"), None);
     assert!(!Path::new(&root).join("made").exists());
     assert_eq!(read(&root, "e.txt"), None);
-    assert_eq!(read(&root, "node_modules/y.js").as_deref(), Some("ignored\n"));
+    assert_eq!(
+        read(&root, "node_modules/y.js").as_deref(),
+        Some("ignored\n")
+    );
     assert_eq!(read(&root, "b.txt").as_deref(), Some("b\n"));
 }
 
@@ -190,7 +195,10 @@ fn a_big_untracked_file_stays_out_and_stays_put() {
     write(&root, "huge.bin", &"x".repeat((BIG_UNTRACKED + 1) as usize));
     write(&root, "small.txt", "s\n");
     let (scratch, now) = working_tree(&root, &repo).unwrap();
-    assert_eq!(changed_files(&root, &start.tree, &now).unwrap(), vec!["small.txt"]);
+    assert_eq!(
+        changed_files(&root, &start.tree, &now).unwrap(),
+        vec!["small.txt"]
+    );
     rewind(&scratch, &now, &start.tree).unwrap();
     assert!(Path::new(&root).join("huge.bin").exists());
     assert_eq!(read(&root, "small.txt"), None);
@@ -204,5 +212,9 @@ fn ignored_or_outside_paths_are_not_covered() {
     assert!(!uncovered(&root, &repo, &["src/new.rs".to_string()]));
     assert!(uncovered(&root, &repo, &at("node_modules/x.js")));
     assert!(uncovered(&root, &repo, &at("debug.log")));
-    assert!(uncovered(&root, &repo, &["/somewhere/else.txt".to_string()]));
+    assert!(uncovered(
+        &root,
+        &repo,
+        &["/somewhere/else.txt".to_string()]
+    ));
 }

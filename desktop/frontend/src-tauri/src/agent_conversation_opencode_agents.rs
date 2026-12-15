@@ -77,7 +77,11 @@ fn step(answer: &Value) -> Option<String> {
         .rev()
         .filter(|part| str_of(part, "type") == "tool")
         .find_map(|part| calls(part, "").into_iter().next_back())?;
-    Some(format!("{} {}", call.verb, call.subject).trim_end().to_string())
+    Some(
+        format!("{} {}", call.verb, call.subject)
+            .trim_end()
+            .to_string(),
+    )
 }
 
 /// What the answer read and wrote, None while it's being written.

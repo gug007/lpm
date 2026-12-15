@@ -10,6 +10,7 @@ import { SidebarAgentAsk } from "./SidebarAgentAsk";
 import { SidebarAgentFold } from "./SidebarAgentFold";
 import { SidebarAgentLine } from "./SidebarAgentLine";
 import { SidebarAgentMenu, type AgentTabAction } from "./SidebarAgentMenu";
+import { SidebarPeerAgentAsk } from "./SidebarPeerAgentAsk";
 import { useAgentRowDrag } from "../hooks/useAgentRowDrag";
 
 // Loaded when first opened: the panel reaches into Settings and paired
@@ -74,8 +75,8 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
   const onScreen = activeTerminalId ?? null;
   const { shown, folded } = foldSeenRows(agents, limit, onScreen);
   const visible = expanded ? agents : shown;
-  // A paired machine's terminals take input over its own link, not this one.
-  const canAnswer = !isPeerName(projectName);
+  // A paired machine reads its own agents' screens and types their answers.
+  const onPeer = isPeerName(projectName);
   // Read from the rows as they are now, so the panel speaks for the row's
   // latest state and goes away with it.
   const settingsAgent = settings ? visible.find((a) => a.key === settings.key) : undefined;
@@ -145,9 +146,20 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
             }
             settingsOpen={settingsAgent?.key === agent.key}
           />
-          {canAnswer && agent.state === "needs-you" && agent.terminalId && agent.terminalId !== onScreen && (
-            <SidebarAgentAsk terminalId={agent.terminalId} lead={lead} onOpen={() => open(agent)} />
-          )}
+          {agent.state === "needs-you" &&
+            agent.terminalId &&
+            agent.terminalId !== onScreen &&
+            (onPeer ? (
+              <SidebarPeerAgentAsk
+                projectName={projectName}
+                terminalId={agent.terminalId}
+                since={agent.since}
+                lead={lead}
+                onOpen={() => open(agent)}
+              />
+            ) : (
+              <SidebarAgentAsk terminalId={agent.terminalId} lead={lead} onOpen={() => open(agent)} />
+            ))}
         </Fragment>
       ))}
       {folded.length > 0 && (

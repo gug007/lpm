@@ -56,7 +56,8 @@ class InboundCoverageTest {
         "actionApp",
         "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
         "gitReviewThreads", "gitReviewReply", "gitReviewResolve",
-        "gitIssues", "gitIssue", "writeFile", "generateRequests", "answerGenerate",
+        "gitIssues", "gitIssue", "startFromIssue", "writeFile", "generateRequests",
+        "answerGenerate",
         "signinRequests", "answerSignin", "stopSignins",
         "conversation", "conversationPage", "conversationDetail", "conversationImage",
         "gitMergeResolve", "gitMergeStop",
@@ -65,7 +66,9 @@ class InboundCoverageTest {
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
         "todos", "queued", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
-        "mcpServersChanged"
+        "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
+        "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers",
+        "prSetReviewers", "prUpdateBranch"
     )
 
     // Replies only Android asks for: iOS registers for push with `apnsToken`.
@@ -73,7 +76,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(240, iosTypes.size)
+        assertEquals(252, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -97,7 +100,9 @@ class InboundCoverageTest {
             todoParsers,
             queuedParsers,
             mcpParsers,
-            startCheckParsers
+            startCheckParsers,
+            tabShareParsers,
+            prReviewParsers
         )
         assertEquals(inboundParsers.size, tables.sumOf { it.size })
     }

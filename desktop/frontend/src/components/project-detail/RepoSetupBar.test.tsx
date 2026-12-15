@@ -82,4 +82,24 @@ describe("RepoSetupBar", () => {
     await show([]);
     expect(container.textContent).toBe("");
   });
+
+  it("shows what it was given instead only once the folder turns out to have no such file", async () => {
+    let answer: (offer: RepoSetup | null) => void = () => undefined;
+    mocks.offer.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await act(async () =>
+      root.render(<RepoSetupBar projectName="portal" services={WEB} otherwise={<p>No services found.</p>} />),
+    );
+    expect(container.textContent).toBe("");
+    await act(async () => answer(null));
+    expect(container.textContent).toBe("No services found.");
+  });
+
+  it("offers the other tool's file in place of what it was given", async () => {
+    mocks.offer.mockResolvedValue(OFFER);
+    await act(async () =>
+      root.render(<RepoSetupBar projectName="portal" services={WEB} otherwise={<p>No services found.</p>} />),
+    );
+    expect(container.textContent).not.toContain("No services found.");
+    expect(container.textContent).toContain("solo.yml");
+  });
 });

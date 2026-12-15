@@ -55,7 +55,11 @@ fn split_titled(body: &[String]) -> (String, Vec<String>, Vec<String>) {
         .flat_map(|row| {
             let text = GUTTER.replace(row, "").trim().to_string();
             if GAP.is_match(&text) {
-                vec![String::new(), GAP.replace_all(&text, " ").into_owned(), String::new()]
+                vec![
+                    String::new(),
+                    GAP.replace_all(&text, " ").into_owned(),
+                    String::new(),
+                ]
             } else {
                 vec![text]
             }
@@ -145,7 +149,12 @@ fn read_marked<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<A
             option.label.push_str(text);
         } else {
             let label = match mark {
-                Some(_) => line.chars().skip(column).collect::<String>().trim().to_string(),
+                Some(_) => line
+                    .chars()
+                    .skip(column)
+                    .collect::<String>()
+                    .trim()
+                    .to_string(),
                 None => text.to_string(),
             };
             options.push(AgentDialogOption {
@@ -214,7 +223,14 @@ fn read_ticks<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
         selected: go.get(1).is_some(),
         ..Default::default()
     };
-    if options.is_empty() || options.iter().chain([&submit]).filter(|o| o.selected).count() != 1 {
+    if options.is_empty()
+        || options
+            .iter()
+            .chain([&submit])
+            .filter(|o| o.selected)
+            .count()
+            != 1
+    {
         return None;
     }
     let (question, details, more) = split_titled(&read_body(lines, first));
@@ -247,7 +263,10 @@ fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
         .take_while(|line| !is_blank(line.as_ref()))
         .count();
     let start = hint - rows;
-    let says: Vec<&str> = lines[start..=hint].iter().map(|line| line.as_ref().trim()).collect();
+    let says: Vec<&str> = lines[start..=hint]
+        .iter()
+        .map(|line| line.as_ref().trim())
+        .collect();
     let says = says.join(" ");
     let options = says
         .split(" · ")

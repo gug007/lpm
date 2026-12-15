@@ -54,3 +54,7 @@ data class GitCommitFileKey(
     val file: CommitFile,
     val session: SessionKey = SessionKey.Live
 ) : NavKey
+
+/** "Issues": the repository's open issues, each one to start an agent on. */
+@Serializable
+data class GitIssuesKey(val project: String, val session: SessionKey = SessionKey.Live) : NavKey

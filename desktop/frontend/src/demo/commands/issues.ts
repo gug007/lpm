@@ -1,7 +1,7 @@
 import type { IssueText, OpenIssue } from "../../issues";
 import type { CommandMap } from "../backend";
 import type { SeedIssue } from "../seed/types";
-import { projectAt } from "./state";
+import { project, projectAt } from "./state";
 
 const url = (number: number) => `https://github.com/acme/saas-app/issues/${number}`;
 
@@ -35,4 +35,15 @@ export const issueCommands: CommandMap = {
     return read(issue);
   },
   branch_issue: ({ cwd }) => projectAt(String(cwd))?.git.issue ?? null,
+  // The labels its sample issues carry, plus the one an automation listens for.
+  issue_labels: ({ project: name, tracker }) => {
+    if (tracker === "linear") throw new Error("Connect Linear to see its labels.");
+    const issues = project(String(name ?? ""))?.git.issues ?? [];
+    return [...new Set(["agent", ...issues.flatMap((i) => i.labels)])].sort();
+  },
+  linear_status: () => ({ connected: false }),
+  linear_connect: () => {
+    throw new Error("The demo can't connect to Linear. Download lpm to use it.");
+  },
+  linear_disconnect: () => null,
 };

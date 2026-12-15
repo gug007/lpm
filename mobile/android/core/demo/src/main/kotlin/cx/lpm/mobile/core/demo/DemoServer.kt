@@ -60,6 +60,7 @@ class DemoServer(
         registerGitExtrasHandlers()
         registerGitIssueHandlers()
         registerReviewThreadHandlers()
+        registerPrReviewHandlers()
         registerGitAutoHandlers()
         registerAutoPullHandlers()
         registerClaudeAccountHandlers()
@@ -75,6 +76,7 @@ class DemoServer(
         registerKeepAwakeHandlers()
         registerPowerHandlers()
         registerSignInStopHandlers()
+        registerTabShareHandlers()
         registerUploadHandlers()
     }
 

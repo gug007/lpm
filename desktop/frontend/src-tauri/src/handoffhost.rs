@@ -24,6 +24,9 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 
 pub const HANDOFF_FEATURE: &str = "handoff";
+/// A Codex or OpenCode session moves as its session memory: `handoffLand` takes
+/// the memory with the work, and `handoffMemory` writes one here to take back.
+pub const HANDOFF_MEMORY_FEATURE: &str = "handoffMemory";
 
 pub(crate) const CHUNK_BYTES: u64 = 1024 * 1024;
 pub(crate) const MAX_PACK_BYTES: u64 = 1024 * 1024 * 1024;
@@ -56,6 +59,7 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
             "handoffSession" => session(&v),
             "handoffAnchor" => anchor(&v),
             "handoffClose" => close(&v),
+            "handoffMemory" => memory(&v),
             _ => Err(format!("unknown handoff request: {verb}")),
         };
         let frame = match res {
@@ -152,10 +156,33 @@ fn land(v: &Value) -> Result<Value, String> {
         if session.is_file() {
             handoffland::install_session(&name, &root, str_arg(v, "sessionId"), &session)?;
         }
-        Ok(branch)
+        let memory = match v.get("memory") {
+            Some(memory) => Some(crate::agent_handoff::install(
+                &name,
+                str_arg(memory, "name"),
+                str_arg(memory, "doc"),
+            )?),
+            None => None,
+        };
+        Ok((branch, memory))
     });
     release(id);
-    Ok(json!({ "branch": landed? }))
+    let (branch, memory) = landed?;
+    Ok(json!({ "branch": branch, "memory": memory }))
+}
+
+/// The session memory of a conversation leaving this computer for the asking
+/// one, written here where its transcript is, and sent back whole.
+fn memory(v: &Value) -> Result<Value, String> {
+    let (name, _) = project(v)?;
+    crate::agent_handoff::write_to_send(
+        &name,
+        str_arg(v, "provider"),
+        str_arg(v, "sessionId"),
+        opt_arg(v, "title").map(str::to_string),
+        opt_arg(v, "session").map(str::to_string),
+        opt_arg(v, "reason"),
+    )
 }
 
 /// Stop the terminal whose session is leaving, the way a move between

@@ -66,6 +66,7 @@ import {
   subscribeTerminalsChanged,
   type PersistedHistoryEntry,
 } from "../terminals";
+import { countPageTabs } from "../pageTabs";
 import { type SessionRow } from "../agentSessions";
 import { spawnPrompt } from "../spawnPrompt";
 import { reportOpenedTab, type OpenedTab } from "../tabClose/openedTab";
@@ -88,6 +89,8 @@ import { projectStartProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
 import { RepoSetupBar } from "./project-detail/RepoSetupBar";
+import { NoServicesBar } from "./project-detail/NoServicesBar";
+import { placeholderService } from "../placeholderService";
 import { StartCheckBar } from "./project-detail/StartCheckBar";
 import { CloseColumnButton } from "./project-detail/CloseColumnButton";
 import { useFollowState } from "../hooks/useFollowState";
@@ -172,6 +175,8 @@ export function ProjectDetail({
     deleteFn: deleteProfile,
     onChanged: onRefresh,
   });
+  const placeholder = placeholderService(project.allServices);
+  const [configDraft, setConfigDraft] = useState<string>();
 
   const [activeProfile, setActiveProfile] = useState(() => projectStartProfile(project));
   useEffect(() => {
@@ -182,7 +187,7 @@ export function ProjectDetail({
 
   const [terminalCount, setTerminalCount] = useState(() => {
     const saved = getProjectTerminals(project.name);
-    return countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0);
+    return (countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0)) + countPageTabs(project.name);
   });
 
   useEffect(() => {
@@ -852,6 +857,19 @@ export function ProjectDetail({
     />
   );
 
+  const noServicesBar = placeholder && (
+    <NoServicesBar
+      projectName={project.name}
+      placeholder={placeholder.name}
+      onAddService={serviceEditor.startCreate}
+      onEditDraft={(yaml) => {
+        setConfigDraft(yaml);
+        switchDetailView("config");
+      }}
+      onChanged={onRefresh}
+    />
+  );
+
   // Rules of Hooks: the configError branch must come after every hook so
   // a project flipping between error and ok renders the same hook count.
   if (project.configError) {
@@ -920,7 +938,9 @@ export function ProjectDetail({
             <HeldCommandsBar projectName={project.name} commands={project.heldCommands} />
           ) : null}
 
-          {!project.isRemote && <RepoSetupBar projectName={project.name} services={project.allServices} />}
+          {project.isRemote ? noServicesBar : (
+            <RepoSetupBar projectName={project.name} services={project.allServices} otherwise={noServicesBar} />
+          )}
 
           <StartCheckBar
             projectName={project.name}
@@ -976,6 +996,8 @@ export function ProjectDetail({
                 onSaved={onRefresh}
                 back={subpageBack}
                 isRemote={project.isRemote}
+                draft={configDraft}
+                onDraftTaken={() => setConfigDraft(undefined)}
               />
             </div>
           )}
@@ -1109,6 +1131,7 @@ export function ProjectDetail({
             services={project.allServices}
             profiles={project.profiles}
             editing={serviceEditor.editing}
+            replaces={placeholder?.name}
             onClose={serviceEditor.closeForm}
             onSaved={onRefresh}
             onDelete={

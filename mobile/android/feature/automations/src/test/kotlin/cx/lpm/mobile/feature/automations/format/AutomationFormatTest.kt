@@ -74,6 +74,29 @@ class AutomationFormatTest {
                 job(""""schedule":{"mode":"event","on":"mailReceived","atMost":"day"}""")
             )
         )
+        assertEquals(
+            "When an issue gets the agent or bug label",
+            automationScheduleText(
+                job(
+                    """"schedule":{"mode":"event","on":"issueLabeled","labels":["agent","bug"],"atMost":"commit"}"""
+                )
+            )
+        )
+        assertEquals(
+            "When an issue is assigned to me in Linear's ENG team, once a day",
+            automationScheduleText(
+                job(
+                    """"schedule":{"mode":"event","on":"issueAssigned","tracker":"linear","team":"ENG","atMost":"day"}"""
+                )
+            )
+        )
+        assertEquals(
+            "an event from a newer Mac isn't called something it's not",
+            "On an event, once a day",
+            automationScheduleText(
+                job(""""schedule":{"mode":"event","on":"moonRose","atMost":"day"}""")
+            )
+        )
         assertEquals("Skipped — only bots reviewed", automationResultLabel("skipped-review-rounds"))
         assertEquals(AutomationTone.Orange, automationResultTone("skipped-review-rounds"))
         assertEquals(

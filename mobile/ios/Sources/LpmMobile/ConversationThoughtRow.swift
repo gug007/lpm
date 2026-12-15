@@ -47,7 +47,7 @@ struct ConversationThoughtRow: View {
                 .lineLimit(1)
                 .layoutPriority(1)
             if let gist = thoughtGist(tool.thinking) {
-                (Text("· ").foregroundStyle(.tertiary) + Text(gist))
+                (Text("· ").foregroundStyle(.tertiary) + Text(gist).foregroundStyle(plain ? .secondary : .primary))
                     .font(.subheadline)
                     .lineLimit(1)
             }

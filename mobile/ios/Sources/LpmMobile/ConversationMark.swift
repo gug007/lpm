@@ -3,8 +3,10 @@ import SwiftUI
 /// How a call went, told by its shape as well as its colour, as on the desktop:
 /// a spinner while it runs, then a check, a cross, a turning arrow for a failure a
 /// later run of the same step put right, or a dash for one its agent stopped before
-/// it came back.
+/// it came back. On a plain line only what's running or failed has a colour.
 struct ConversationMark: View {
+    @Environment(\.plainSteps) private var plain
+
     enum Tone {
         case running, done, failed, retried, stopped
 
@@ -42,7 +44,7 @@ struct ConversationMark: View {
         Group {
             switch tone {
             case .running: ConversationSpinner()
-            case .done: symbol("checkmark", .green)
+            case .done: symbol("checkmark", plain ? .secondary : .green)
             case .failed: symbol("xmark", .red)
             case .retried: symbol("arrow.counterclockwise", .secondary)
             case .stopped: symbol("minus", .secondary)

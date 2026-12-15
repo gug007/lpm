@@ -12,12 +12,15 @@ import { firstWeek, firstWeekQueries } from "./firstweek.mjs";
 import { hourly } from "./hourly.mjs";
 import { build } from "./model.mjs";
 import { queries, todayQuery } from "./queries.mjs";
+import { signInProblem } from "./signin.mjs";
 
 const root = join(import.meta.dirname, "..", "..");
 const ping = join(root, "ping");
 const wrangler = join(ping, "node_modules", "wrangler", "bin", "wrangler.js");
 const where = process.argv.includes("--local") ? "--local" : "--remote";
 const now = Date.now();
+// lpm stops this command after 15 s.
+const until = performance.timeOrigin + 14000;
 const today = new Date(now).toISOString().slice(0, 10);
 
 function fail(message) {
@@ -27,16 +30,16 @@ function fail(message) {
 
 // `soft` returns null on failure, for reads of tables a deploy of ping/ adds.
 function query(sqls, soft = false) {
-  if (!existsSync(wrangler)) fail("wrangler isn't installed: run npm install in ping/.");
   try {
     const out = execFileSync(
       process.execPath,
       [wrangler, "d1", "execute", "lpm-ping", where, "--json", "--command", sqls.join(";\n")],
-      { cwd: ping, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 14000, maxBuffer: 32 * 1024 * 1024 },
+      { cwd: ping, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: Math.max(1, Math.round(until - Date.now())), maxBuffer: 32 * 1024 * 1024 },
     );
     return JSON.parse(out).map((result) => result.results);
   } catch (error) {
     if (soft) return null;
+    if (error.code === "ETIMEDOUT") fail("Cloudflare took too long to answer.");
     const said = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
     const line = said.split("\n").map((l) => l.replace(/^[✘▲\s]*(\[ERROR\]\s*)?/, "").trim()).find(Boolean);
     fail(/auth|login|token/i.test(said) ? "wrangler isn't signed in: run npx wrangler login in ping/." : line || String(error.message));
@@ -53,6 +56,12 @@ function releases() {
   } catch {
     return [];
   }
+}
+
+if (!existsSync(wrangler)) fail("wrangler isn't installed: run npm install in ping/.");
+if (where === "--remote") {
+  const problem = await signInProblem({ wrangler, ping, until });
+  if (problem) fail(problem);
 }
 
 if (process.argv.includes("--label")) {
@@ -76,6 +85,6 @@ const all = query([...Object.values(sql), ...Object.values(weekSql), ...Object.v
 const read = named(sql, all ?? query(Object.values(sql)));
 const week = named(weekSql, all?.slice(Object.keys(sql).length));
 const ages = named(backSql, all?.slice(Object.keys(sql).length + Object.keys(weekSql).length));
-const hours = where === "--remote" ? await hourly({ wrangler, ping, today }) : null;
+const hours = where === "--remote" ? await hourly({ wrangler, ping, today, until }) : null;
 const model = build({ today, now, releases: releases(), hourly: hours, ...read });
 console.log(JSON.stringify({ ...model, firstWeek: firstWeek(week, today), back: back(ages, model) }));

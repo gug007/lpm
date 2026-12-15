@@ -316,7 +316,12 @@ impl Session {
     }
 
     fn recheck_later(&mut self, uid: u32, search: &str, left: u8, now: SystemTime) {
-        if search.is_empty() || self.rechecks.iter().any(|r| r.uid == uid && r.search == search) {
+        if search.is_empty()
+            || self
+                .rechecks
+                .iter()
+                .any(|r| r.uid == uid && r.search == search)
+        {
             return;
         }
         if self.rechecks.len() >= MAX_RECHECKS {
@@ -330,7 +335,12 @@ impl Session {
         });
     }
 
-    fn offer(&self, imap: &mut Imap<Tls>, uid: u32, searches: Vec<String>) -> Result<(), mail_imap::Error> {
+    fn offer(
+        &self,
+        imap: &mut Imap<Tls>,
+        uid: u32,
+        searches: Vec<String>,
+    ) -> Result<(), mail_imap::Error> {
         let Some(raw) = imap.fetch(uid)? else {
             return Ok(());
         };

@@ -52,14 +52,13 @@ mod agent_last_answer;
 mod agent_last_answer_codex;
 mod agent_last_answer_opencode;
 mod agent_limits;
-mod agent_models;
 mod agent_limits_login;
 mod agent_limits_share;
+mod agent_models;
 mod agent_opencode_store;
 mod agent_rewind;
 mod agent_screen_held;
 mod agent_screen_tail;
-mod agent_status_screen;
 mod agent_session_titles;
 mod agent_sessions;
 mod agent_sessions_claude;
@@ -67,6 +66,7 @@ mod agent_sessions_codex;
 mod agent_sessions_cursor;
 mod agent_sessions_gemini;
 mod agent_sessions_opencode;
+mod agent_status_screen;
 mod agent_usage;
 mod agent_usage_claude;
 mod agent_usage_claude_kept;
@@ -112,11 +112,11 @@ mod ci_watch;
 mod claude_account_pin;
 mod claude_choice;
 mod claude_dirs;
+mod claude_fork_at;
 mod claude_limit_hits;
 mod claude_limit_stops;
 mod claude_live_model;
 mod claude_login_cmd;
-mod claude_fork_at;
 mod claude_pool;
 mod claude_pool_members;
 mod claude_pool_pick;
@@ -199,7 +199,6 @@ mod gitbringhost;
 mod gitbringrun;
 mod gitconflict;
 mod gitdiscards;
-mod gitscratch;
 mod gitfollow;
 mod gitfollowrun;
 mod gitfollowstore;
@@ -220,6 +219,7 @@ mod gitorigin;
 mod gitpush;
 mod gitresolve;
 mod gitresolve_run;
+mod gitscratch;
 mod gitsecrets;
 mod gitstage;
 mod gitsync;
@@ -230,6 +230,7 @@ mod gitworkstate;
 mod handoff;
 mod handoffhost;
 mod handoffland;
+mod handofftake;
 mod hookform;
 mod hooks;
 mod host_file;
@@ -257,15 +258,19 @@ mod interval;
 mod ipc;
 mod ipc_gate;
 mod issue_branch;
+mod issue_watch;
+mod issue_watch_github;
+mod issue_watch_gitlab;
+mod issue_watch_linear;
+mod issue_watch_state;
 mod issues;
 mod jobcal;
 mod jobcron;
 mod jobmemory;
 mod jobopen;
-mod terminalreveal;
-mod jsonsplice;
 mod jobs;
 mod jobsocket;
+mod jsonsplice;
 mod keepawake;
 mod keepawake_cmds;
 mod keepawake_headsup;
@@ -280,9 +285,11 @@ mod label_git;
 mod label_probes;
 mod label_template;
 mod label_watch;
+mod leftover_pages;
 mod lesson;
 mod lifecycle;
 mod limit_reminders;
+mod linear;
 mod link_icons;
 mod linkhelper;
 mod linkhelper_agent;
@@ -349,12 +356,17 @@ mod peercopy;
 mod peercopysync;
 mod peerdiscovery;
 mod peerhealth;
+mod peerlogwatch;
 mod peermacupdate;
 mod peeropen;
 mod peerread;
 mod peersettings;
 mod peerssh;
+mod peersshcheck;
+mod peersshexplain;
+mod peersshlogin;
 mod peersshrun;
+mod peersshsetup;
 mod peersync;
 mod peertls;
 mod peertunnel;
@@ -376,12 +388,15 @@ mod portsprobe;
 #[cfg(any(windows, test))]
 mod portsprobe_windows;
 mod porttunnel;
+mod pr_inbox;
 mod pr_merge_watch;
+mod pr_review_submit;
 mod pr_watch;
 mod pr_watch_github;
 mod pr_watch_gitlab;
 mod pr_watch_state;
 mod pr_watch_text;
+mod pr_worktree;
 mod procinfo;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod procpath;
@@ -401,10 +416,9 @@ mod ptymodes;
 mod ptyring;
 mod pull_request;
 mod pull_request_approval;
+mod pull_request_list;
 mod pull_request_merge;
 mod pull_request_review;
-mod restartspec;
-mod review_threads;
 mod quickterm;
 mod quicktermwin;
 mod readiness;
@@ -413,20 +427,19 @@ mod readyprobe;
 mod readyspec;
 mod recent_folders;
 mod releasenotes;
-mod repo_setup;
 mod releasesite;
 mod remote;
 mod remote_agents;
-mod remote_chat_search;
 mod remote_answers;
+mod remote_chat_search;
 mod remote_ci;
 mod remote_claude;
 mod remote_files;
 mod remote_git_auto;
 mod remote_history;
 mod remote_lpm_commands;
-mod remote_mcp_servers;
 mod remote_machines;
+mod remote_mcp_servers;
 mod remote_memory;
 mod remote_notes;
 mod remote_pins;
@@ -441,6 +454,10 @@ mod remoteshell;
 mod remotessh;
 mod remotestore;
 mod remotetls;
+mod repo_setup;
+mod repo_watch;
+mod restartspec;
+mod review_threads;
 mod rowstats;
 mod run_after;
 mod runguard;
@@ -481,10 +498,14 @@ mod sleepwatch;
 mod sockdeliver;
 mod socketsrv;
 mod sound;
+mod speech;
+mod sshaskpass;
 mod sshconfig;
 mod sshexec;
+mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
+mod sshkey;
 mod sshprobe;
 mod sshsync;
 #[cfg(any(windows, test))]
@@ -507,6 +528,7 @@ mod syspower;
 mod tab_close;
 mod tab_requests;
 mod tab_when_done;
+mod tabsend;
 mod tabshare;
 mod tailnet;
 mod tailnet_cmds;
@@ -527,6 +549,7 @@ mod termhost;
 mod termhosted;
 mod termhostterm;
 mod terminal_move;
+mod terminalreveal;
 mod termkeep;
 mod termlook;
 mod termproto;
@@ -543,7 +566,6 @@ mod trash;
 #[cfg(any(windows, test))]
 mod treecopy;
 mod ttl_cache;
-mod speech;
 mod tts;
 mod uninstall;
 mod untrusted;
@@ -601,15 +623,15 @@ use agent_caps::{
     create_agent_skill, delete_agent_skill, generate_agent_skill, list_agent_capabilities,
     preview_agent_skill_delete, read_agent_capability, update_agent_skill, write_agent_capability,
 };
+use agent_checkpoint_restore::{
+    agent_checkpoint_plan, agent_checkpoint_restore, agent_checkpoints,
+};
 use agent_conversation_commands::*;
 use agent_conversation_search::agent_conversation_search;
-use palette_chat_search::palette_chat_search;
-use copyports_app::set_copy_ports;
-use prompt_origin::note_prompt_origin;
-use agent_checkpoint_restore::{agent_checkpoint_plan, agent_checkpoint_restore, agent_checkpoints};
 use agent_handoff::write_handoff_memory;
 use agent_last_answer::*;
 use agent_limits::*;
+use agent_models::agent_models;
 use agent_session_titles::*;
 use agent_sessions::*;
 use agent_usage::*;
@@ -635,7 +657,6 @@ use claude_pool::{
 };
 use claude_session_move::*;
 use claude_session_state::*;
-use agent_models::agent_models;
 use claude_statusline::*;
 use claude_transcripts::*;
 use claude_usage_read::*;
@@ -648,6 +669,7 @@ use commands_real::*;
 use config_cmds::*;
 use control::*;
 use copy_space::{copy_space, free_copy_space};
+use copyports_app::set_copy_ports;
 use crashreport::{crash_report_config, crash_reports_allowed};
 use dailyping::daily_ping_available;
 use detached::*;
@@ -689,7 +711,8 @@ use gitsecrets::git_scan_secrets;
 use gitsync::{sync_project_cancel, sync_project_start};
 use gitundo::{git_amend_commit, git_redo_commit, git_undo_commit};
 use gitwatch::{start_watching_project, stop_watching_project};
-use handoff::{handoff_send, handoff_take};
+use handoff::handoff_send;
+use handofftake::handoff_take;
 use hooks::*;
 use host_file::read_host_file;
 use htmlproto::html_preview_root;
@@ -701,25 +724,33 @@ use ignoredsync::{
 use image_share::{copy_png_image, save_png_image, share_png_image};
 use interface_size::set_interface_size;
 use issue_branch::branch_issue;
-use issues::{open_issues, read_issue};
+use issues::{issue_labels, open_issues, read_issue};
 use jobs::ask::*;
 use jobs::*;
 use keepawake_cmds::{keep_awake_set, keep_awake_set_prefs, keep_awake_state};
 use keepawake_lid::keep_awake_lid;
 use label_probes::refresh_action_label;
+use leftover_pages::*;
 use lesson::*;
 use lifecycle::{quit_app, quit_request_heard};
 use limit_reminders::*;
+use linear::{linear_connect, linear_disconnect, linear_status};
 use link_icons::link_icon;
 use linkhelper_agent::remote_set_open_from_phone;
 use log_streaming::*;
 use loginitem::{login_item_set, login_item_state};
+use logins::chrome_import::{chrome_import_pick, chrome_import_save, chrome_password_settings};
+use logins::commands::{
+    agent_browser_act, login_add, login_edit, login_remove, signins_stop_everything, site_sign_in,
+    site_sign_out, site_signed_in, sites_check, sites_page,
+};
 use lpm_commands_cmds::{
     convert_skill, create_lpm_command_folder, delete_lpm_command, delete_lpm_command_folder,
     expand_lpm_command, import_lpm_commands, list_lpm_commands, load_skill_folds, move_other_skill,
     record_slash_command, rename_lpm_command_folder, save_lpm_command, set_skill_fold,
 };
 use lpm_skill_updates::{share_other_skill, skill_updates, update_skills};
+use mail_accounts::*;
 use mcp_servers::{
     get_mcp_server, list_mcp_servers, remove_mcp_server, save_mcp_server, set_mcp_server_enabled,
 };
@@ -730,6 +761,7 @@ use notes_cmds::*;
 use openin::*;
 use openlink::take_open_link;
 use originwatch::watch_origin_refs;
+use palette_chat_search::palette_chat_search;
 use pausedturn::finish_paused_agent;
 use peer::{
     peer_dispatch_reply, peer_host_cancel_pairing, peer_host_respond_pairing,
@@ -758,6 +790,7 @@ use porttunnel::peer_port_forward;
 use pr_merge_watch::{
     cancel_pull_request_merge, merge_pull_request_when_ready, pull_request_merge_watch,
 };
+use pr_worktree::{check_out_pull_request, start_check_out_pull_request};
 use project_about::set_project_about;
 use project_archive::{
     archive_preview, archive_project, list_archived_projects, unarchive_project,
@@ -765,28 +798,29 @@ use project_archive::{
 use project_paths::{files_exist, list_folder, locate_path};
 use project_size::{free_project_space, project_disk_size, project_size_breakdown};
 use projects_crud::*;
+use prompt_origin::note_prompt_origin;
 use pty::*;
 use pull_request::*;
+use pull_request_list::project_pull_requests;
 use pull_request_merge::{merge_pull_request, pull_request_merge_offer};
 use pull_request_review::pull_request_discussion;
-use review_threads::{pull_request_threads, reply_to_review_thread, resolve_review_thread};
-use remote::check_log::check_failed_log;
 use quickterm::{
     hide_quick_terminal, quick_terminal_cwd, quick_terminal_status, set_quick_terminal,
 };
 use recent_folders::recent_folders;
 use releasenotes::release_notes;
-use repo_setup::{add_repo_setup, repo_setup_offer};
+use remote::check_log::check_failed_log;
 use remote::tabs::{remote_take_restore_requests, terminal_tab_op};
 use remote::*;
 use remote_agents::remote_set_agent_options;
+use repo_setup::{add_repo_setup, repo_setup_offer};
+use review_threads::{pull_request_threads, reply_to_review_thread, resolve_review_thread};
 use rowstats::project_row_stats;
 use run_after::{
     background_action_runs, run_after_arm, run_after_list, run_after_take, run_after_update,
 };
 use send_later::*;
 use services::*;
-use startcheck::{check_start, fix_start_item};
 use servicesbuild::{restart_services, services_build};
 use session_memory_files::{
     delete_memory_session, read_memory_sessions, rename_memory_session, write_memory_session,
@@ -795,14 +829,11 @@ use sharelink::take_share_join_link;
 use shells::list_shells;
 use signin::approval::{signin_answer, signin_requests};
 use signin::offer::{signin_dismiss, signin_offers, signin_save};
-use logins::commands::{
-    agent_browser_act, login_add, login_edit, login_remove, signins_stop_everything, site_sign_in,
-    site_sign_out, site_signed_in, sites_check, sites_page,
-};
-use logins::chrome_import::{chrome_import_pick, chrome_import_save, chrome_password_settings};
 use skill_install::*;
 use sound::*;
+use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices};
 use sshconfig::*;
+use startcheck::{check_start, fix_start_item};
 use status::seen::*;
 use status::unread::mark_tab_unread;
 use status::*;
@@ -817,7 +848,6 @@ use tabshare::{
 use tailnet_cmds::{tailnet_set_enabled, tailnet_sign_in, tailnet_sign_out, tailnet_state};
 use talkplan::talk_plan;
 use tauri::Manager;
-use mail_accounts::*;
 use telegram::*;
 use templates::*;
 use terminal_move::*;
@@ -825,7 +855,6 @@ use termkeep::{adopt_terminal, show_terminal, terminals_survive_quit, unclaimed_
 use termlook::list_terminal_looks;
 use todos::*;
 use transfer::*;
-use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices};
 use tts::*;
 use uninstall::*;
 use updateidle::{cancel_scheduled_update, schedule_update, scheduled_update};
@@ -844,6 +873,10 @@ use wsl::{wsl_distros, wsl_home};
 /// The argument that turns this binary into the session daemon (sessiond.rs)
 /// rather than the app. main.rs checks for it before anything else starts.
 pub use crate::sessiond::DAEMON_ARG;
+
+/// When ssh started this binary to ask for a password (sshaskpass.rs), answer
+/// and exit. main.rs calls it before anything else.
+pub use crate::sshaskpass::answer_if_asked as answer_askpass_if_asked;
 
 /// Raise this process's open-file limit. main.rs calls it before choosing a
 /// mode: the session daemon holds service terminals just as the app holds tabs.
@@ -1014,6 +1047,7 @@ pub fn run() {
         .manage(peer_hub.clone())
         .manage(peer_client_hub)
         .on_menu_event(menu::handle_event)
+        .on_page_load(leftover_pages::clear_on_reload)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Focused(focused) = event {
                 statusroute::used_here();
@@ -1121,6 +1155,8 @@ pub fn run() {
             pr_watch::start(handle.clone());
             // Email arriving in the mail accounts those automations listen to.
             mail_watch::start(handle.clone());
+            // Issues getting a label or being assigned, for the automations that react.
+            issue_watch::start(handle.clone());
 
             // Peer host + client servers (Mac-to-Mac control). Load the shared
             // ~/.lpm/peer.json once into the lock both roles hold, then start the

@@ -91,7 +91,11 @@ fn an_email_is_narrowed_by_a_search_and_an_account() {
     .unwrap();
     assert_eq!(
         (spec.kind, spec.search.as_str(), spec.account.as_str()),
-        (EventKind::MailReceived, "from:northwind has:attachment", "Personal")
+        (
+            EventKind::MailReceived,
+            "from:northwind has:attachment",
+            "Personal"
+        )
     );
     assert_eq!(
         schedule_json(&spec),
@@ -108,7 +112,60 @@ fn an_email_is_narrowed_by_a_search_and_an_account() {
 fn a_global_email_automation_names_where_it_runs() {
     let mail = Schedule::Event(resolve(&sched("on: mailReceived")).unwrap());
     let ci = Schedule::Event(resolve(&sched("on: ciFailed")).unwrap());
-    assert!(once_everywhere(&mail, true).unwrap_err().contains("projects: []"));
+    assert!(once_everywhere(&mail, true)
+        .unwrap_err()
+        .contains("projects: []"));
     assert!(once_everywhere(&mail, false).is_ok());
     assert!(once_everywhere(&ci, true).is_ok());
+}
+
+#[test]
+fn an_issue_event_names_its_labels_tracker_and_team() {
+    let spec = resolve(&sched("on: issueLabeled\nlabels: [agent, ' agent ', bug]")).unwrap();
+    assert_eq!(spec.kind, EventKind::IssueLabeled);
+    assert_eq!(spec.labels, vec!["agent", "bug"]);
+    assert_eq!(spec.tracker, "");
+    let spec = resolve(&sched("on: issueAssigned\ntracker: Linear\nteam: eng")).unwrap();
+    assert!(spec.on_linear());
+    assert_eq!(spec.team, "ENG");
+    let json = schedule_json(&spec);
+    assert_eq!(json["tracker"], "linear");
+    assert_eq!(json["team"], "ENG");
+    assert!(json.get("labels").is_none());
+}
+
+#[test]
+fn an_issue_events_fields_go_with_it_alone() {
+    for (yaml, wanted) in [
+        ("on: issueLabeled", "Name the label"),
+        (
+            "on: issueAssigned\nlabels: agent",
+            "labels go with issueLabeled",
+        ),
+        ("on: ciFailed\ntracker: github", "tracker and team go with"),
+        (
+            "on: issueAssigned\ntracker: jira",
+            "tracker is github, gitlab or linear",
+        ),
+        (
+            "on: issueAssigned\nteam: ENG",
+            "team goes with tracker: linear",
+        ),
+        (
+            "on: issueLabeled\nlabels: agent\nbranches: main",
+            "Branches go with",
+        ),
+    ] {
+        let err = resolve(&sched(yaml)).unwrap_err();
+        assert!(err.contains(wanted), "{yaml}: {err}");
+    }
+}
+
+#[test]
+fn a_linear_issue_starts_one_run_so_a_global_job_names_its_projects() {
+    let linear = Schedule::Event(resolve(&sched("on: issueAssigned\ntracker: linear")).unwrap());
+    assert!(once_everywhere(&linear, true).is_err());
+    assert!(once_everywhere(&linear, false).is_ok());
+    let repo = Schedule::Event(resolve(&sched("on: issueAssigned")).unwrap());
+    assert!(once_everywhere(&repo, true).is_ok());
 }

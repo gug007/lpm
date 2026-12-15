@@ -11,8 +11,10 @@ import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
+import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.WaitingPr
 import cx.lpm.mobile.core.model.agentRowsByTerminal
 import cx.lpm.mobile.core.model.crashedServices
 import cx.lpm.mobile.core.model.endedServices
@@ -69,6 +71,10 @@ data class ProjectDetailUiState(
     val checks: GitChecks? = null,
     /** What reviewers wrote on the branch's pull request, once there's something. */
     val review: PrDiscussion? = null,
+    /** The repository's open issues, where the Mac can start an agent on one. */
+    val issues: List<RepoIssue>? = null,
+    /** The pull requests asking for your review, once there are some. */
+    val waiting: List<WaitingPr>? = null,
     /** The Mac answers (or it's the demo). */
     val live: Boolean = true,
     /** Starts, stops and runs tapped while the Mac was away, waiting for it. */
@@ -108,6 +114,9 @@ data class ProjectDetailUiState(
     /** Stop all, while the project runs. */
     val canStopAll: Boolean get() = project?.running == true
 
+    /** The placeholder adding the folder wrote, while it's the only service. */
+    val placeholder: Service? get() = project?.takeIf { it.configError == null }?.placeholderService
+
     /** Nothing to list at all: the screen offers a new terminal instead. */
     val isEmpty: Boolean
         get() = tabs != null && tabs.isEmpty() && !creating && services.isEmpty() &&
@@ -141,6 +150,8 @@ data class DetailInputs(
     val gitLoading: Boolean = false,
     val checks: GitChecks? = null,
     val discussion: PrDiscussion? = null,
+    val issues: List<RepoIssue>? = null,
+    val waiting: List<WaitingPr>? = null,
     val queued: List<QueuedAction> = emptyList(),
     val canStopServices: Boolean = false,
     val canLaunchAgents: Boolean = false,
@@ -199,6 +210,8 @@ fun ProjectsState.detail(
         review = inputs.discussion?.takeIf { d ->
             d.number == inputs.checks?.pr?.number && d.comments.isNotEmpty()
         },
+        issues = inputs.issues,
+        waiting = inputs.waiting?.takeIf { it.isNotEmpty() },
         subtitle = when {
             !inputs.live && inputs.statusLine != null -> DetailSubtitle.Link(inputs.statusLine)
             project.configError != null -> DetailSubtitle.InvalidConfiguration

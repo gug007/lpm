@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="issues_title">Issues</string>
+    <string name="issues_none">None</string>
+    <string name="issues_open" tools:ignore="PluralsCandidate">%1$d open</string>
+    <string name="issues_open_most">%1$d+ open</string>
+</resources>

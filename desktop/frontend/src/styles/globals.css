@@ -63,6 +63,7 @@
   --accent-stone-text: #44403c;
   --terminal-bg: #fafafa;
   --terminal-fg: #383a42;
+  --terminal-faint: color-mix(in srgb, var(--terminal-fg) 71%, var(--terminal-bg));
   --terminal-selection: rgba(0, 122, 204, 0.2);
   --terminal-cursor: #383a42;
   --terminal-header: #ececec;
@@ -140,6 +141,7 @@
   --accent-stone-text: #a8a29e;
   --terminal-bg: #1a1a1a;
   --terminal-fg: #cccccc;
+  --terminal-faint: color-mix(in srgb, var(--terminal-fg) 60%, var(--terminal-bg));
   --terminal-selection: #444444;
   --terminal-cursor: #cccccc;
   --terminal-header: #2d2d2d;
@@ -230,6 +232,7 @@
 .conversation-surface {
   --text-secondary: color-mix(in srgb, var(--terminal-fg) 88%, var(--terminal-bg));
   --text-muted: color-mix(in srgb, var(--terminal-fg) 76%, var(--terminal-bg));
+  --text-faint: var(--terminal-faint);
   --bg-secondary: color-mix(in srgb, var(--terminal-fg) 8%, var(--terminal-bg));
   --bg-active: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
   --accent-green-text: color-mix(in srgb, var(--accent-green) 70%, var(--terminal-fg));

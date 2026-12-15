@@ -23,7 +23,9 @@ const SWEEP_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Phase {
-    Start { queued: bool },
+    Start {
+        queued: bool,
+    },
     End,
     /// Stopped by a key: the agent says nothing of it.
     Stop,
@@ -84,7 +86,13 @@ pub(crate) fn queued_turn(app: &AppHandle, project: &str, done: &StatusEntry) {
     }
     let state = app.state::<crate::pty::PtyState>();
     let home = crate::pty::project_of(&state, &done.pane_id).unwrap_or_else(|| project.to_string());
-    spawn(app, &home, done, now_millis(), Phase::Start { queued: true });
+    spawn(
+        app,
+        &home,
+        done,
+        now_millis(),
+        Phase::Start { queued: true },
+    );
 }
 
 /// The person stopped the turn `entry` was on (agentturn.rs).

@@ -58,6 +58,12 @@ export function ClaudeLimitsAccount(project) {
 export function AgentSessionTitle(projectName, provider, sessionId) {
   return invoke("agent_session_title", { projectName, provider, sessionId });
 }
+export function AgentAskRead(projectName, terminalId) {
+  return invoke("agent_ask_read", { projectName, terminalId });
+}
+export function AgentAskPick(projectName, terminalId, key, ts, dialog, option) {
+  return invoke("agent_ask_pick", { projectName, terminalId, key, ts, dialog, option });
+}
 export function AgentLastAnswer(projectName, provider, sessionId) {
   return invoke("agent_last_answer", { projectName, provider, sessionId });
 }
@@ -365,6 +371,15 @@ export function StartDuplicateProject(name, label, about, excludeUncommitted, re
 export function StartDuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue) {
   return invoke("start_duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue });
 }
+export function StartCheckOutPullRequest(name, number, reinstallDeps) {
+  return invoke("start_check_out_pull_request", { name, number, reinstallDeps });
+}
+export function CheckOutPullRequest(name, number, reinstallDeps) {
+  return invoke("check_out_pull_request", { name, number, reinstallDeps });
+}
+export function ProjectPullRequests(project, cwd, fresh) {
+  return invoke("project_pull_requests", { project, cwd, fresh });
+}
 export function DuplicateStatus(name) {
   return invoke("duplicate_status", { name });
 }
@@ -422,6 +437,18 @@ export function OpenIssues(cwd, fresh) {
 }
 export function ReadIssue(cwd, number) {
   return invoke("read_issue", { cwd, number });
+}
+export function IssueLabels(project, tracker) {
+  return invoke("issue_labels", { project, tracker });
+}
+export function LinearStatus() {
+  return invoke("linear_status");
+}
+export function LinearConnect(key) {
+  return invoke("linear_connect", { key });
+}
+export function LinearDisconnect() {
+  return invoke("linear_disconnect");
 }
 export function BranchIssue(cwd) {
   return invoke("branch_issue", { cwd });
@@ -1626,6 +1653,12 @@ export function StopAll() {
 export function StopLogStreaming(projectName, viewer) {
   return invoke("stop_log_streaming", { projectName, viewer });
 }
+export function WatchServiceLogs(projectName, viewer) {
+  return invoke("watch_service_logs", { projectName, viewer });
+}
+export function UnwatchServiceLogs(projectName, viewer) {
+  return invoke("unwatch_service_logs", { projectName, viewer });
+}
 export function StopProject(name) {
   return invoke("stop_project", { name });
 }
@@ -1724,6 +1757,9 @@ export function TakeOpenLink() {
 }
 export function HideBrowser(id) {
   return invoke("hide_browser", { id });
+}
+export function KeepBrowsers(ids) {
+  return invoke("keep_browsers", { ids });
 }
 export function CloseBrowser(id) {
   return invoke("close_browser", { id });
@@ -1897,11 +1933,11 @@ export function PeerDispatchReply(reqId, ok, value) {
 export function PeerAdd(hosts, port, code, alias, fp) {
   return invoke("peer_add", { hosts, port, code, alias, fp });
 }
-export function PeerAddSshHost(target, alias, install) {
-  return invoke("peer_add_ssh_host", { target, alias, install });
+export function PeerAddSshHost(target, alias, install, answers, setupId) {
+  return invoke("peer_add_ssh_host", { target, alias, install, answers, setupId });
 }
-export function PeerUpdateHost(slug) {
-  return invoke("peer_update_host", { slug });
+export function PeerUpdateHost(slug, sudoPassword) {
+  return invoke("peer_update_host", { slug, sudoPassword });
 }
 export function PeerUpdateMac(slug) {
   return invoke("peer_update_mac", { slug });
@@ -1918,8 +1954,8 @@ export function PeerSettingsSet(slug, patch) {
 export function PeerPortForward(slug, port) {
   return invoke("peer_port_forward", { slug, port });
 }
-export function PeerUninstallHost(slug, purgeData) {
-  return invoke("peer_uninstall_host", { slug, purgeData });
+export function PeerUninstallHost(slug, purgeData, sudoPassword) {
+  return invoke("peer_uninstall_host", { slug, purgeData, sudoPassword });
 }
 export function PeerRemove(slug) {
   return invoke("peer_remove", { slug });
@@ -2018,11 +2054,11 @@ export function SyncProjectStart(slug, sourceRoot, remoteName) {
 export function SyncProjectCancel(id) {
   return invoke("sync_project_cancel", { id });
 }
-export function HandoffSend(projectName, terminalId, sessionId, slug, targetRoot) {
-  return invoke("handoff_send", { projectName, terminalId, sessionId, slug, targetRoot });
+export function HandoffSend(projectName, terminalId, sessionId, slug, targetRoot, byMemory) {
+  return invoke("handoff_send", { projectName, terminalId, sessionId, slug, targetRoot, byMemory });
 }
-export function HandoffTake(projectName, terminalId, sessionId, slug, sourceRoot) {
-  return invoke("handoff_take", { projectName, terminalId, sessionId, slug, sourceRoot });
+export function HandoffTake(projectName, terminalId, sessionId, slug, sourceRoot, byMemory) {
+  return invoke("handoff_take", { projectName, terminalId, sessionId, slug, sourceRoot, byMemory });
 }
 export function IgnoredSyncList(project, targets, dir) {
   return invoke("ignored_sync_list", { project, targets, dir });

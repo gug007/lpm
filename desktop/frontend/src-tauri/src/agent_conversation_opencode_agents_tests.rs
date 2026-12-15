@@ -21,7 +21,13 @@ fn sent_off() -> Db {
     let asked = json!({ "agent": "explore", "description": "Find the cart", "prompt": "Find it" });
     let sent = json!({ "status": "running", "input": asked, "metadata": {} });
     db.put(SESSION, "msg_1", "user", 1, &prompt("Go"));
-    db.put(SESSION, "msg_2", "assistant", 2, &answer(json!([tool("subagent", sent)])));
+    db.put(
+        SESSION,
+        "msg_2",
+        "assistant",
+        2,
+        &answer(json!([tool("subagent", sent)])),
+    );
     db.run(
         "INSERT INTO session_v2 (id, directory, title, parent_id, time_created) VALUES
            ('ses_old', '/repo', 'Find the cart', 'ses_1', 100),
@@ -45,7 +51,13 @@ fn an_agent_at_work_says_what_it_is_at() {
     assert_eq!(reader.poll(), Polled::Grown);
     assert_eq!(run(&reader), ("Reading cart.ts", None, false));
     let read = completed(json!({ "path": "src/cart.ts" }), "1: let a", json!({}));
-    db.put("ses_9", "msg_10", "assistant", 1, &answer(json!([tool("read", read)])));
+    db.put(
+        "ses_9",
+        "msg_10",
+        "assistant",
+        1,
+        &answer(json!([tool("read", read)])),
+    );
     assert_eq!(reader.poll(), Polled::Grown);
     assert_eq!(run(&reader), ("Read cart.ts", Some(1_025), false));
     db.put("ses_2", "msg_20", "user", 1, &prompt("Elsewhere"));
@@ -62,7 +74,17 @@ fn an_agents_own_conversation_is_found_at_work_and_back() {
     assert_eq!(find(&path, "msg_2:0"), Some(path.with_file_name("ses_9")));
     assert_eq!(find(&path, "msg_1:0"), None);
     let asked = json!({ "agent": "explore", "description": "Something else" });
-    let back = completed(asked, "", json!({ "sessionID": "ses_7", "status": "completed" }));
-    db.put(SESSION, "msg_2", "assistant", 2, &answer(json!([tool("subagent", back)])));
+    let back = completed(
+        asked,
+        "",
+        json!({ "sessionID": "ses_7", "status": "completed" }),
+    );
+    db.put(
+        SESSION,
+        "msg_2",
+        "assistant",
+        2,
+        &answer(json!([tool("subagent", back)])),
+    );
     assert_eq!(find(&path, "msg_2:0"), Some(path.with_file_name("ses_7")));
 }

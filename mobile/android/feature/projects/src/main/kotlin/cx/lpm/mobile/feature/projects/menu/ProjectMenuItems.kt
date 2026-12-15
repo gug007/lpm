@@ -241,6 +241,9 @@ class GitMenuActions(
     val switchBranch: () -> Unit = {},
     val createPullRequest: () -> Unit = {},
     val history: () -> Unit = {},
+    val waitingReview: () -> Unit = {},
+    val reviewers: () -> Unit = {},
+    val updateBranch: () -> Unit = {},
     val auto: (GitAutoKind) -> Unit = {},
     val copyBranch: () -> Unit = {},
     val discard: () -> Unit = {}

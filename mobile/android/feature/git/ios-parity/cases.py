@@ -51,6 +51,25 @@ cases = [
              func body() -> some View { Text("x") }
         \\ No newline at end of file
         """)},
+    {"name": "code-like-file-headers", "ext": "sql", "diff": d("""
+        diff --git a/schema.sql b/schema.sql
+        index 1111111..2222222 100644
+        --- a/schema.sql
+        +++ b/schema.sql
+        @@ -4,4 +4,4 @@
+         create table runs (
+        --- old comment
+        +++ counter
+           id integer
+         );
+        diff --git a/seed.sql b/seed.sql
+        --- a/seed.sql
+        +++ b/seed.sql
+        @@ -1,2 +1,2 @@
+        --- first
+        +-- second
+         select 1;
+        """)},
     {"name": "rust", "ext": "rs", "diff": d("""
         @@ -1,4 +1,4 @@
          use std::io;

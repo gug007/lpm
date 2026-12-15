@@ -1,7 +1,8 @@
 import Foundation
 
-/// Demo answers for the composer's @ menu: storefront's open issues, and one of
-/// them with its comments. Mirrored in the Android demo.
+/// Demo answers for the composer's @ menu and the Issues list: storefront's open
+/// issues, one of them with its comments, and an agent started on one. Mirrored in
+/// the Android demo.
 extension DemoServer {
     private struct DemoIssue {
         let number: Int
@@ -48,6 +49,41 @@ extension DemoServer {
             }
             self.pushAfter(0.5, reply)
         }
+        register("startFromIssue") { [weak self] o in
+            guard let self, let project = o["project"] as? String else { return }
+            let number = o["number"] as? Int ?? 0
+            var reply: [String: Any] = ["t": "startFromIssue", "number": number, "reqId": o["reqId"] ?? NSNull()]
+            guard project == "storefront", let issue = Self.demoIssues.first(where: { $0.number == number }) else {
+                reply["ok"] = false
+                reply["error"] = "There's no issue #\(number) in this repository."
+                self.pushAfter(0.5, reply)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self else { return }
+                let target = o["where"] as? String == "here"
+                    ? project : self.issueWorktree(of: project, issue: issue, closes: o["closeIssue"] as? Bool != false)
+                self.demoOpenTab(o, project: target)
+                self.push(self.world.terminalsPayload(target))
+                reply["ok"] = true
+                reply["project"] = target
+                self.push(reply)
+            }
+        }
+    }
+
+    /// A worktree of `project` on the issue's own branch, linked to the issue when
+    /// its pull request is to close it.
+    private func issueWorktree(of project: String, issue: DemoIssue, closes: Bool) -> String {
+        let copy = duplicateName(of: project, label: "")
+        createDuplicate(of: project, named: copy, label: "", excludeUncommitted: true,
+                        pullLatest: true, groupName: nil, runCmd: "")
+        if let index = world.projectIndex(copy) { world.projects[index].worktree = true }
+        world.git[copy]?.branch = issue.branch
+        world.git[copy]?.ahead = 0
+        if closes { world.git[copy]?.issueByBranch[issue.branch] = issue.number }
+        push(["t": "projects-changed"])
+        return copy
     }
 
     private static let demoIssues = [

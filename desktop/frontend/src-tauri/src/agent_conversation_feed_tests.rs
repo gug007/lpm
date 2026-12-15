@@ -177,7 +177,15 @@ fn prompts_handed_back_stay_away_once_the_conversation_goes_on_from_them() {
     };
     let long_ago = "2026-01-01T00:00:00Z";
     let later = "2099-01-01T00:00:00Z";
-    std::fs::write(&path, [prompt("a", None, long_ago), prompt("b", Some("a"), long_ago)].concat()).unwrap();
+    std::fs::write(
+        &path,
+        [
+            prompt("a", None, long_ago),
+            prompt("b", Some("a"), long_ago),
+        ]
+        .concat(),
+    )
+    .unwrap();
     let mut feed = Feed::new("t".into(), "app".into(), 9);
     feed.session = session("handed back");
     let transcript = crate::agent_conversation::Transcript {

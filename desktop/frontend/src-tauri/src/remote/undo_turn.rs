@@ -23,14 +23,21 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Val
     let paths: Vec<String> = v
         .get("paths")
         .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(Value::as_str).map(String::from).collect())
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default();
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (app, out, t) = (app.clone(), out.clone(), t.to_string());
     std::thread::spawn(move || {
         let mut reply = match t.as_str() {
             "undoTurns" => json!({ "ok": true, "turns": checkpoints::list(&app, &terminal) }),
-            "undoTurnPlan" => answer(checkpoints::plan(&checkpoint, &paths).map(|p| json!({ "plan": p }))),
+            "undoTurnPlan" => {
+                answer(checkpoints::plan(&checkpoint, &paths).map(|p| json!({ "plan": p })))
+            }
             "undoTurn" => answer(
                 checkpoints::restore(&app, &terminal, &checkpoint, whole)
                     .map(|done| json!({ "undo": done.undo })),

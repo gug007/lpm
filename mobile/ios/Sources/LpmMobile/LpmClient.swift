@@ -136,8 +136,10 @@ final class LpmClient: NSObject {
     var onGitPrDiscussion: ((PrDiscussionReply) -> Void)?
     var onGitReviewThreads: ((ReviewThreadsReply) -> Void)?
     var onGitReviewThread: ((ReviewThreadChange) -> Void)?
+    var onPrReview: ((PrReply) -> Void)?
     var onGitIssues: ((RepoIssuesReply) -> Void)?
     var onGitIssue: ((RepoIssueReply) -> Void)?
+    var onStartFromIssue: ((IssueStartReply) -> Void)?
     var onTalkPlan: ((TalkPlanReply) -> Void)?
     var onTalkRun: ((TalkRunReply) -> Void)?
     var onGitCheckLog: ((CheckLogReply) -> Void)?
@@ -208,6 +210,9 @@ final class LpmClient: NSObject {
     var onUndoTurnRedo: ((_ reqId: String, _ error: String?) -> Void)?
     var onMcpServersReply: ((_ reply: McpServersReply) -> Void)?
     var onMcpServersChanged: ((_ project: String) -> Void)?
+    var onTabShares: ((_ shares: [TabShare]) -> Void)?
+    var onShareChange: ((_ shares: [TabShare]?, _ error: String?) -> Void)?
+    var onShareTyped: ((_ guest: String) -> Void)?
     var onAgentStatus: ((_ reqId: String, _ reply: AgentStatusReply) -> Void)?
     var onLiveActivity: ((_ ok: Bool) -> Void)?
     // Composer parity replies.
@@ -380,6 +385,8 @@ final class LpmClient: NSObject {
     static let generateApprovalFeature = "generateApproval"
     static let signinApprovalFeature = "signinApproval"
     static let signinStopFeature = "signinStop"
+    /// The Mac shares a tab with someone: `tabShares`, `shareTab`, `shareEdit`.
+    static let tabShareFeature = "tabShare"
     static let wakeFeature = "wake"
     static let agentArchiveFeature = "agentArchive"
     static let finishPausedFeature = "finishPaused"
@@ -424,7 +431,13 @@ final class LpmClient: NSObject {
     /// `gitReviewThreads`, `gitReviewReply` and `gitReviewResolve`: the review comments
     /// still open on the pull request, answered and resolved from the phone.
     static let gitReviewThreadsFeature = "gitReviewThreads"
+    /// `prReviewRequests`, `prReview`, `prFiles`, `prSubmitReview`, `prReviewers`,
+    /// `prSetReviewers` and `prUpdateBranch`: other people's pull requests reviewed
+    /// from the phone, and your own given reviewers and its base branch's changes.
+    static let prReviewFeature = "prReview"
     static let gitIssuesFeature = "gitIssues"
+    /// `startFromIssue`: an agent started on an issue, in a worktree on its branch.
+    static let startFromIssueFeature = "startFromIssue"
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
     static let talkFeature = "talk"
@@ -705,13 +718,13 @@ final class LpmClient: NSObject {
                              Self.actionPopupFeature,
                              Self.actionAppFeature,
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
-                             Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
+                             Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature,
                              Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.undoTurnFeature,
-                             Self.mcpServersFeature, Self.startCheckFeature],
+                             Self.mcpServersFeature, Self.startCheckFeature, Self.tabShareFeature],
             ]))
         }
     }
@@ -1097,6 +1110,8 @@ final class LpmClient: NSObject {
         send(Wire.answerSignin(id: id, decision: decision, always: always, code: code))
     }
     func stopSignins() { send(Wire.stopSignins()) }
+    /// Any tab share request (built by the `Wire` share helpers).
+    func sendShareRequest(_ frame: String) { send(frame) }
     func setLimitReminder(limit: String, window: String, resetsAt: Int, name: String) {
         send(Wire.setLimitReminder(limit: limit, window: window, resetsAt: resetsAt, name: name))
     }
@@ -1485,7 +1500,21 @@ final class LpmClient: NSObject {
     func resolveReviewThread(project: String, number: Int, thread: String) {
         send(Wire.gitReviewResolve(project: project, number: number, thread: thread))
     }
-    func requestIssues(project: String) { send(Wire.gitIssues(project: project)) }
+    func requestPrReviewRequests(project: String) { send(Wire.prReviewRequests(project: project)) }
+    func requestPr(_ verb: String, project: String, number: Int) {
+        send(Wire.pr(verb, project: project, number: number))
+    }
+    /// Live only: a review or a change to a pull request must not go out by itself
+    /// after the link comes back, when the screen has long stopped waiting on it.
+    func actOnPr(_ verb: String, project: String, number: Int, _ extra: [String: Any] = [:]) {
+        sendLive(Wire.pr(verb, project: project, number: number, extra))
+    }
+    func requestIssues(project: String, fresh: Bool = false, reqId: String? = nil) {
+        send(Wire.gitIssues(project: project, fresh: fresh, reqId: reqId))
+    }
+    func startFromIssue(_ request: IssueStartRequest, reqId: String) {
+        send(Wire.startFromIssue(request, reqId: reqId))
+    }
     func requestIssue(project: String, number: Int, reqId: String) {
         send(Wire.gitIssue(project: project, number: number, reqId: reqId))
     }
@@ -2033,8 +2062,10 @@ final class LpmClient: NSObject {
             case .gitPrDiscussion(let reply): self.onGitPrDiscussion?(reply)
             case .gitReviewThreads(let reply): self.onGitReviewThreads?(reply)
             case .gitReviewThread(let change): self.onGitReviewThread?(change)
+            case .prReview(let reply): self.onPrReview?(reply)
             case .gitIssues(let reply): self.onGitIssues?(reply)
             case .gitIssue(let reply): self.onGitIssue?(reply)
+            case .startFromIssue(let reply): self.onStartFromIssue?(reply)
             case .talkPlan(let reply): self.onTalkPlan?(reply)
             case .talkRun(let reply): self.onTalkRun?(reply)
             case .gitCheckLog(let reply): self.onGitCheckLog?(reply)
@@ -2083,6 +2114,9 @@ final class LpmClient: NSObject {
             case .undoTurnRedo(let reqId, let error): self.onUndoTurnRedo?(reqId, error)
             case .mcpServersReply(let reply): self.onMcpServersReply?(reply)
             case .mcpServersChanged(let project): self.onMcpServersChanged?(project)
+            case .tabShares(let shares): self.onTabShares?(shares)
+            case .shareChange(let shares, let error): self.onShareChange?(shares, error)
+            case .shareTyped(let guest): self.onShareTyped?(guest)
             case .agentStatus(let reqId, let reply): self.onAgentStatus?(reqId, reply)
             case .liveActivity(let ok): self.onLiveActivity?(ok)
             case .composerActions(let actions): self.onComposerActions?(actions)

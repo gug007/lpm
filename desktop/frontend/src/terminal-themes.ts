@@ -1,5 +1,6 @@
 import type { ITheme } from "@xterm/xterm";
 import { DARK_HOVER, LIGHT_HOVER, ansiColors } from "./components/terminal-colors";
+import { faintShare } from "./faintText";
 import { importedThemeColors, isImportedTheme, type ImportedTerminalTheme } from "./importedTheme";
 
 export const terminalThemeNames = [
@@ -180,6 +181,7 @@ export function terminalThemeCssVars(colors: TerminalThemeColors): Record<string
   return {
     "--terminal-bg": colors.bg,
     "--terminal-fg": colors.fg,
+    "--terminal-faint": `color-mix(in srgb, ${colors.fg} ${faintShare(colors.fg, colors.bg)}%, ${colors.bg})`,
     "--terminal-selection": colors.selection,
     "--terminal-cursor": colors.cursor,
     "--terminal-header": colors.header,

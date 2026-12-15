@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.projects.detail.ProjectDetailRoute
 import cx.lpm.mobile.feature.projects.list.ProjectsRoute
+import cx.lpm.mobile.feature.projects.prreview.prReviewEntries
 import cx.lpm.mobile.feature.projects.replies.MessagesRoute
 import cx.lpm.mobile.feature.projects.replies.ReplyRoute
 import cx.lpm.mobile.feature.projects.visit.MachineVisitRoute
@@ -46,6 +47,7 @@ fun EntryProviderScope<NavKey>.projectsEntries(
             )
         }
     }
+    prReviewEntries(navigator)
     entry<MessagesKey> { key ->
         MessagesRoute(
             key = key,

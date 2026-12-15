@@ -79,7 +79,10 @@ mod tests {
         let text = read(raw.as_bytes()).text;
         assert_eq!(
             text,
-            format!("{}\n[The rest of the email is cut.]", "a".repeat(MAX_TEXT_CHARS))
+            format!(
+                "{}\n[The rest of the email is cut.]",
+                "a".repeat(MAX_TEXT_CHARS)
+            )
         );
     }
 }

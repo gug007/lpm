@@ -28,6 +28,12 @@ struct ProjectRunControl: View {
     let onAuto: (_ kind: GitAutoKind) -> Void
     let onDiscard: () -> Void
     let onChecks: () -> Void
+    /// The pull requests waiting on your review; nil leaves the item out.
+    var onWaitingReview: (() -> Void)? = nil
+    /// Who reviews the branch's pull request, and bringing its base branch in; nil
+    /// leaves them out.
+    var onReviewers: (() -> Void)? = nil
+    var onUpdateBranch: (() -> Void)? = nil
     /// Find in the terminal this menu sits over; nil leaves the row out.
     let onFind: (() -> Void)?
     /// Mark that terminal's paused agent finished; nil leaves the row out.
@@ -209,6 +215,26 @@ struct ProjectRunControl: View {
                     Label("Create Pull Request…", systemImage: "arrow.triangle.pull")
                 }
             }
+            if let onWaitingReview {
+                Button(action: onWaitingReview) {
+                    Label("Waiting for Your Review", systemImage: "person.crop.circle.badge.clock")
+                    if let count = model.prReview.waiting[name]?.count, count > 0 {
+                        Text(count == 1 ? "1 pull request" : "\(count) pull requests")
+                    }
+                }
+            }
+            if let onReviewers {
+                Button(action: onReviewers) {
+                    Label("Reviewers…", systemImage: "person.2")
+                }
+            }
+            if let onUpdateBranch {
+                Button(action: onUpdateBranch) {
+                    Label("Update Branch", systemImage: "arrow.triangle.merge")
+                    Text(updateBranchDetail)
+                }
+                .disabled(model.prReview.updating.contains { $0.project == name })
+            }
             if let onHistory {
                 Button(action: onHistory) {
                     Label("History", systemImage: "clock")
@@ -236,6 +262,11 @@ struct ProjectRunControl: View {
         } label: {
             Label("Git", systemImage: "arrow.trianglehead.branch")
         }
+    }
+
+    private var updateBranchDetail: String {
+        if model.prReview.updating.contains(where: { $0.project == name }) { return "Updating…" }
+        return "Bring in \(checks?.pr?.merge?.baseName ?? "the base branch")'s new commits"
     }
 
     /// While a run is going every item reopens its progress sheet, so the one

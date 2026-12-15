@@ -57,7 +57,9 @@ pub fn on_path() -> Vec<PathBuf> {
     }
     let mut seen = HashSet::new();
     found.retain(|p| {
-        p.is_file() && usable(p) && seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+        p.is_file()
+            && usable(p)
+            && seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
     });
     found
 }
@@ -135,7 +137,14 @@ mod tests {
         for name in ["python3", "python3.9", "python3.12", "python3.15"] {
             assert!(is_python(name), "{name}");
         }
-        for name in ["python", "python3.", "python3.15t", "python3.13-config", "python3-config", "pip3"] {
+        for name in [
+            "python",
+            "python3.",
+            "python3.15t",
+            "python3.13-config",
+            "python3-config",
+            "pip3",
+        ] {
             assert!(!is_python(name), "{name}");
         }
     }

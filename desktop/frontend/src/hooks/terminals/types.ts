@@ -74,6 +74,7 @@ export interface UseTerminalsResult {
   addAutomationsToPane: (paneId?: string) => void;
   addCommandsToPane: (paneId?: string) => void;
   addTodosToPane: (paneId?: string) => void;
+  addPullsToPane: (paneId?: string) => void;
   openAutomationsTab: () => Promise<void>;
   openCommandsTab: () => Promise<void>;
   openToolkitTab: () => Promise<void>;
@@ -88,7 +89,7 @@ export interface UseTerminalsResult {
   // Continue a Claude tab's conversation on another Claude account.
   switchClaudeAccount: (terminalId: string, account: string, accountLabel?: string) => Promise<void>;
   // Continue a Claude tab's session on another computer, or bring one here.
-  continueSessionOn: (terminalId: string, target: HandoffTarget) => Promise<void>;
+  continueSessionOn: (terminalId: string, target: HandoffTarget) => Promise<boolean>;
   closeOtherTerminals: (paneId: string, tabIdx: number) => void;
   // Takes back a close that waits for the tab's agent to finish.
   keepOpen: (termId: string) => void;

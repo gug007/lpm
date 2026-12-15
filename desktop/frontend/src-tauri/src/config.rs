@@ -2693,7 +2693,12 @@ fn to_project_info(
     // no services -> no Start button.
     let parent_step = merge_parent_services_profiles(file_name, &mut services, &mut yaml.profiles);
     merge_repo_services_profiles(&root, is_remote, &mut services, &mut yaml.profiles);
-    let shift = project_shift(&yaml.parent_name, &yaml.copy_ports, &yaml.copy_slot, parent_step);
+    let shift = project_shift(
+        &yaml.parent_name,
+        &yaml.copy_ports,
+        &yaml.copy_slot,
+        parent_step,
+    );
     let moved = crate::copyports_app::move_services(shift, &mut services, &pinned);
     let all_names: Vec<String> = services.keys().cloned().collect();
     let recovered_state = if running {

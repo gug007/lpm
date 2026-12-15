@@ -202,6 +202,9 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "statusline-gen-progress",
   "ai-generate-output",
   "skill-gen-progress",
+  // A service pane's output, pushed only to the Mac whose window watches that
+  // project's logs (peerlogwatch.rs): { project, pane, content }.
+  "log-update",
 ]);
 
 // Scan a command's arguments (top level + one array level deep) for peer
@@ -464,10 +467,25 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
     (cmd === "duplicate_project" ||
       cmd === "start_duplicate_project" ||
       cmd === "duplicate_worktree_project" ||
-      cmd === "start_duplicate_worktree_project") &&
+      cmd === "start_duplicate_worktree_project" ||
+      cmd === "check_out_pull_request" ||
+      cmd === "start_check_out_pull_request") &&
     typeof result === "string"
   ) {
     return prefixName(slug, result);
+  }
+  // Each pull request names the host project that has it checked out.
+  if (cmd === "project_pull_requests" && result && typeof result === "object") {
+    const { pulls } = result as { pulls?: unknown };
+    if (!Array.isArray(pulls)) return result;
+    return {
+      ...result,
+      pulls: pulls.map((pull: { checkedOutIn?: unknown }) =>
+        typeof pull.checkedOutIn === "string"
+          ? { ...pull, checkedOutIn: prefixName(slug, pull.checkedOutIn) }
+          : pull,
+      ),
+    };
   }
   // A batch duplicate answers with the copies' names, a batch removal with the
   // names it couldn't remove.
@@ -520,6 +538,7 @@ export function translatePeerEventPayload(
       }
       return payload;
     case "ci-fix-loop":
+    case "log-update":
       if (payload && typeof payload === "object") {
         const p = payload as { project?: unknown };
         if (typeof p.project === "string") {

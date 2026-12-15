@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { TerminalInstance } from "./paneTree";
 import type { PeerClient } from "./peer/usePeerState";
-import { handoffHome, handoffPhaseText, handoffSessionId, handoffTargets } from "./sessionHandoff";
+import {
+  freshAgentCommand,
+  handoffHome,
+  handoffPhaseText,
+  handoffSessionOf,
+  handoffTargets,
+  movedSessionPrompt,
+} from "./sessionHandoff";
 
 const peer = (over: Partial<PeerClient> = {}): PeerClient => ({
   slug: "abcd1234",
@@ -33,6 +40,17 @@ describe("handoffTargets", () => {
     expect(reasonFor(peer(), [local])).toBe("saas-app isn't there");
   });
 
+  it("needs a computer that takes a conversation as memory for a Codex or OpenCode tab", () => {
+    expect(handoffTargets(local, [local, remote], [peer()], true)[0].reason).toBe("Needs a newer lpm");
+    expect(handoffTargets(local, [local, remote], [peer({ supportsHandoffMemory: true })], true)[0]).toEqual({
+      slug: "abcd1234",
+      label: "Mac Studio",
+      project: remote.name,
+      root: "/Users/studio/saas-app",
+    });
+    expect(handoffHome(remote, [local, remote], [peer()], true)?.reason).toBe("Needs a newer lpm");
+  });
+
   it("offers nothing for a paired computer's own project, an SSH project or a turned-off pairing", () => {
     expect(handoffTargets(remote, [local, remote], [peer()])).toEqual([]);
     expect(handoffTargets({ ...local, isRemote: true }, [local, remote], [peer()])).toEqual([]);
@@ -60,18 +78,53 @@ describe("handoffHome", () => {
   });
 });
 
-describe("handoffSessionId", () => {
+describe("handoffSessionOf", () => {
   const tab = (over: Partial<TerminalInstance>): TerminalInstance =>
     ({ id: "t1", label: "Claude", ...over }) as TerminalInstance;
 
-  it("is the Claude conversation the tab resumes", () => {
-    expect(handoffSessionId(tab({ resumeCmd: "claude --resume 1b2c-3d" }))).toBe("1b2c-3d");
+  it("is the Claude conversation the tab resumes, carried as it is", () => {
+    expect(handoffSessionOf(tab({ resumeCmd: "claude --resume 1b2c-3d" }))).toEqual({
+      provider: "claude",
+      sessionId: "1b2c-3d",
+      byMemory: false,
+    });
   });
 
-  it("is absent for a shell, a Codex tab and a Claude tab with nothing to resume", () => {
-    expect(handoffSessionId(tab({}))).toBeNull();
-    expect(handoffSessionId(tab({ resumeCmd: "codex resume 1b2c-3d" }))).toBeNull();
-    expect(handoffSessionId(tab({ startCmd: "claude" }))).toBeNull();
+  it("is a Codex or OpenCode conversation, carried as its memory", () => {
+    expect(handoffSessionOf(tab({ label: "Codex", resumeCmd: "codex resume 1b2c-3d" }))).toEqual({
+      provider: "codex",
+      sessionId: "1b2c-3d",
+      byMemory: true,
+    });
+    expect(
+      handoffSessionOf(tab({ label: "OpenCode", agentSession: { provider: "opencode", sessionId: "ses_9f" } })),
+    ).toEqual({ provider: "opencode", sessionId: "ses_9f", byMemory: true });
+  });
+
+  it("is absent for a shell and a Claude tab with nothing to resume", () => {
+    expect(handoffSessionOf(tab({}))).toBeNull();
+    expect(handoffSessionOf(tab({ startCmd: "claude" }))).toBeNull();
+  });
+});
+
+describe("a conversation moved as memory", () => {
+  const codex = { provider: "codex" as const, sessionId: "1b2c-3d", byMemory: true };
+  const tab = (over: Partial<TerminalInstance>): TerminalInstance =>
+    ({ id: "t1", label: "Codex", ...over }) as TerminalInstance;
+
+  it("starts the agent anew with the tab's own launch command", () => {
+    expect(freshAgentCommand(tab({ startCmd: "codex --model gpt-6" }), codex)).toBe("codex --model gpt-6");
+  });
+
+  it("starts the bare agent where the tab resumed that conversation or has no command", () => {
+    expect(freshAgentCommand(tab({ startCmd: "codex resume 1b2c-3d" }), codex)).toBe("codex");
+    expect(freshAgentCommand(tab({}), codex)).toBe("codex");
+  });
+
+  it("asks the agent there to continue from the memory it landed as", () => {
+    const prompt = movedSessionPrompt("codex", { name: "csv-export", path: "/m/csv-export.md" });
+    expect(prompt.startsWith("$lpm-memory csv-export This work moved here from another ")).toBe(true);
+    expect(prompt).toContain("/m/csv-export.md");
   });
 });
 

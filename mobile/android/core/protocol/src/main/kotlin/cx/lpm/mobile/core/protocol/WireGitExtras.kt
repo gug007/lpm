@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.IssueStartRequest
 import kotlinx.serialization.json.put
 
 /**
@@ -45,8 +46,24 @@ sealed interface WireGitExtras {
             put("thread", thread)
         }
 
-    fun gitIssues(project: String): String = frame("gitIssues") {
-        put("project", project)
+    fun gitIssues(project: String, fresh: Boolean = false, reqId: String? = null): String =
+        frame("gitIssues") {
+            put("project", project)
+            if (fresh) put("fresh", true)
+            if (reqId != null) put("reqId", reqId)
+        }
+
+    fun startFromIssue(r: IssueStartRequest, reqId: String): String = frame("startFromIssue") {
+        put("project", r.project)
+        put("number", r.issue.number)
+        put("title", r.issue.title)
+        put("agent", r.launch.agent)
+        put("model", r.launch.model)
+        put("effort", r.launch.effort)
+        put("prompt", r.launch.prompt)
+        put("where", r.place.wire)
+        put("closeIssue", r.closesIssue)
+        put("reqId", reqId)
     }
 
     fun gitIssue(project: String, number: Int, reqId: String): String = frame("gitIssue") {

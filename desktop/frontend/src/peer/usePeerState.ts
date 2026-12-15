@@ -99,6 +99,8 @@ export interface PeerClient {
   supportsHostJobs?: boolean;
   // ...and take a Claude session handed to it, and give one back.
   supportsHandoff?: boolean;
+  // ...a Codex or OpenCode one too, as its session memory.
+  supportsHandoffMemory?: boolean;
   // ...and opens its web servers on this Mac's localhost (porttunnel.rs).
   supportsPortTunnel?: boolean;
   // ...and lets this Mac share its tabs and let their guests in (tabshare/machines.rs).

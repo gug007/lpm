@@ -55,12 +55,13 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tungstenite::{accept, Error as WsError, Message, WebSocket};
 
+mod agent_screen;
+mod agent_status;
 pub(crate) mod answer;
 mod ask_alert;
 pub(crate) mod away;
-pub(crate) mod check_log;
-mod pr_threads;
 mod chat_size;
+pub(crate) mod check_log;
 mod ci_push;
 mod conflicts;
 mod conversation;
@@ -68,6 +69,7 @@ mod dialog;
 mod dictation;
 mod file_write;
 mod generate;
+mod issue_start;
 mod issues;
 mod live;
 mod mac_alert;
@@ -76,23 +78,26 @@ mod mentions;
 mod notify_levels;
 mod open_tab;
 mod paused;
+pub(crate) mod peer_ask;
+mod phone_jobs;
 mod power;
+mod pr_review;
+mod pr_threads;
 mod push_detail;
 mod push_fit;
-mod queued;
+pub(crate) mod queued;
 mod recap_push;
 mod relay;
 pub(crate) mod relayed;
 mod reminders;
 mod review;
-mod agent_screen;
-mod screen;
-mod agent_status;
 mod rewind;
+mod screen;
 mod signin;
 mod stop_agent;
 mod tab_account;
 mod tab_menu;
+mod tab_share;
 pub(crate) mod tabs;
 mod talk;
 mod todos;
@@ -108,6 +113,7 @@ pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
 pub(crate) use reminders::push_limit_reminder;
 pub(crate) use signin::{push_signin_done, push_signin_request};
+pub(crate) use tab_share::{phones_answer as phones_answer_shares, push_knock as push_share_knock};
 
 // One phone connection's transport. The acceptor handles both this build's
 // TLS-wrapped clients (remotetls.rs) and, transitionally, the plaintext clients
@@ -238,6 +244,7 @@ const PHONE_FEATURES: &[&str] = &[
     generate::FEATURE,
     signin::FEATURE,
     signin::STOP_FEATURE,
+    tab_share::FEATURE,
     crate::wakeonlan::FEATURE,
     crate::keepawake_cmds::PHONE_FEATURE,
     power::FEATURE,
@@ -261,6 +268,8 @@ const PHONE_FEATURES: &[&str] = &[
     issues::FEATURE,
     check_log::FEATURE,
     pr_threads::FEATURE,
+    pr_review::FEATURE,
+    issue_start::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
     talk::CHANGE_FEATURE,
@@ -321,6 +330,7 @@ struct PushPreferences {
     ci: bool,
     generate: bool,
     signin: bool,
+    share: bool,
 }
 
 impl PushPreferences {
@@ -344,6 +354,7 @@ impl PushPreferences {
             ci: pref("ci", false),
             generate: pref("generate", false),
             signin: pref("signin", false),
+            share: pref("share", false),
         }
     }
 }
@@ -2878,7 +2889,7 @@ fn handle_msg(
         "jobs" => match crate::jobs::list_all_jobs() {
             Ok(jobs) => send(
                 ws,
-                json!({ "t": "jobs", "ok": true, "jobs": jobs,
+                json!({ "t": "jobs", "ok": true, "jobs": phone_jobs::for_phone(jobs, &v),
                 "machines": crate::jobs::machines::known_machines() }),
             )?,
             Err(e) => send(ws, json!({ "t": "jobs", "ok": false, "error": e }))?,
@@ -3940,11 +3951,13 @@ fn handle_msg(
                             let default_branch = crate::git::git_default_branch(cwd.clone());
                             let (lines_added, lines_removed) =
                                 crate::gitlines::line_totals(&cwd, &changed);
+                            let gh = crate::git::check_ghcli();
                             let mut reply = json!({ "t": "git", "project": project, "ok": true, "isRepo": true,
                             "branch": st.branch, "detached": st.detached, "hasUpstream": st.has_upstream,
                             "ahead": st.ahead, "behind": st.behind,
                             "defaultBranch": default_branch,
-                            "ghCli": crate::git::check_ghcli(), "files": files,
+                            "ghCli": gh, "canReviewPrs": gh && crate::githost::on_github(&cwd),
+                            "files": files,
                             "linesAdded": lines_added, "linesRemoved": lines_removed });
                             // The issue the branch was started from, which its pull
                             // request closes.
@@ -5159,9 +5172,7 @@ fn handle_msg(
         | "notesMessages" | "notesAddMessage" | "notesEditMessage" | "notesDeleteMessage"
         | "notesSearch" | "notesAttachment" => crate::remote_notes::handle(app, out, t, &v),
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"
-        | "updateUnschedule" => {
-            crate::remote_update::handle(app, out, t, &v)
-        }
+        | "updateUnschedule" => crate::remote_update::handle(app, out, t, &v),
         "power" | "lockScreen" | "sleepNow" | "sleepWhenIdle" => power::handle(app, out, t, &v),
         "keepAwake" | "keepAwakeSet" => {
             let reply = crate::keepawake_cmds::answer_phone(t, &v);
@@ -5186,6 +5197,7 @@ fn handle_msg(
             review::handle(out, t, &v)
         }
         "gitIssues" | "gitIssue" => issues::handle(out, t, &v),
+        "startFromIssue" => issue_start::handle(hub, app, out, &v),
         "talkPlan" => talk::plan(out, app, &v),
         "talkRun" => send(ws, talk::run(hub, app, &v))?,
         "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
@@ -5195,7 +5207,10 @@ fn handle_msg(
             send(ws, queued::handle(hub, app, t, &v))?;
         }
         "gitCheckLog" => check_log::handle(out, &v),
-        "gitReviewThreads" | "gitReviewReply" | "gitReviewResolve" => pr_threads::handle(out, t, &v),
+        "gitReviewThreads" | "gitReviewReply" | "gitReviewResolve" => {
+            pr_threads::handle(out, t, &v)
+        }
+        t if pr_review::VERBS.contains(&t) => pr_review::handle(out, t, &v),
         "gitMergeResolve"
         | "gitMergeStop"
         | "gitMergeAbort"
@@ -5250,6 +5265,8 @@ fn handle_msg(
         "signinRequests" => send(ws, signin::frame())?,
         "answerSignin" => signin::answer(app, out, &v),
         "stopSignins" => signin::stop(app, out),
+        "tabShares" => send(ws, tab_share::frame(app))?,
+        "shareTab" | "shareEdit" => tab_share::handle(app, out, t, &v),
         "wake" => send(ws, crate::wakeonlan::handle(&v))?,
         "liveActivity" => {
             let ok = live::register(hub, app, device_id, &v);
@@ -5836,6 +5853,7 @@ fn apply_push_token(devices: &mut [Device], device_id: &str, reg: &PushRegistrat
             d.push_ci = reg.prefs.ci;
             d.push_generate = reg.prefs.generate;
             d.push_signin = reg.prefs.signin;
+            d.push_share = reg.prefs.share;
             d.push_projects = reg.projects.clone();
         } else if d.apns_token == reg.token && d.push_platform == reg.platform {
             d.apns_token.clear();
@@ -5940,6 +5958,7 @@ struct PushDevice {
     push_ci: bool,
     push_generate: bool,
     push_signin: bool,
+    push_share: bool,
     projects: notify_levels::ProjectLevels,
 }
 
@@ -5964,6 +5983,12 @@ impl PushDevice {
         self.push_waiting
             && self.push_signin
             && notify_levels::allows(&self.projects, project, true)
+    }
+
+    /// Someone asks to join a shared tab, or to type in one: a person waits on
+    /// the user as a waiting agent does; only a phone that can show it is told.
+    fn wants_share(&self) -> bool {
+        self.push_waiting && self.push_share
     }
 
     fn wants_automation_in(&self, project: &str, result: &str) -> bool {
@@ -6105,6 +6130,7 @@ fn make_push_device(d: &Device) -> Option<PushDevice> {
         push_ci: d.push_ci,
         push_generate: d.push_generate,
         push_signin: d.push_signin,
+        push_share: d.push_share,
         projects: d.push_projects.clone(),
     })
 }
@@ -6719,6 +6745,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     queued::install(hub, app);
     generate::install(hub, app);
     signin::install(hub, app);
+    tab_share::install(hub, app);
     conflicts::install(hub, app);
     let h = hub.clone();
     app.listen("projects-changed", move |_| {
@@ -6758,7 +6785,10 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     let h = hub.clone();
     app.listen(crate::mcp_servers::CHANGED_EVENT, move |e| {
         let project = serde_json::from_str::<String>(e.payload()).unwrap_or_default();
-        broadcast(&h, json!({ "t": crate::remote_mcp_servers::CHANGED_PUSH, "project": project }));
+        broadcast(
+            &h,
+            json!({ "t": crate::remote_mcp_servers::CHANGED_PUSH, "project": project }),
+        );
     });
     let a = app.clone();
     app.listen("peer-state-changed", move |_| {
@@ -6767,7 +6797,10 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     let h = hub.clone();
     app.listen(crate::updateidle::SCHEDULED_EVENT, move |e| {
         let scheduled = serde_json::from_str::<Value>(e.payload()).unwrap_or(Value::Null);
-        broadcast(&h, json!({ "t": "updateScheduled", "scheduled": scheduled }));
+        broadcast(
+            &h,
+            json!({ "t": "updateScheduled", "scheduled": scheduled }),
+        );
     });
     let h = hub.clone();
     app.listen("job-seen", move |_| {
@@ -8624,6 +8657,7 @@ mod tests {
             ci: true,
             generate: true,
             signin: true,
+            share: true,
         };
         let reg = |token: &str| PushRegistration {
             platform: "",
@@ -8758,6 +8792,7 @@ mod tests {
                 push_ci: true,
                 push_generate: true,
                 push_signin: true,
+                push_share: true,
                 push_projects: [("blog".to_string(), "off".to_string())].into(),
                 live_updates: true,
                 live_token: String::new(),
@@ -9318,6 +9353,7 @@ mod tests {
             push_ci: false,
             push_generate: generate,
             push_signin: false,
+            push_share: false,
             projects: [("blog".to_string(), "off".to_string())].into(),
         };
         assert!(dev(true, true).wants_generate_in("web"));
@@ -9344,6 +9380,7 @@ mod tests {
             push_ci: false,
             push_generate: false,
             push_signin: signin,
+            push_share: false,
             projects: [("blog".to_string(), "off".to_string())].into(),
         };
         assert!(dev(true, true).wants_signin_in("web"));
@@ -9370,6 +9407,7 @@ mod tests {
             push_ci: false,
             push_generate: false,
             push_signin: false,
+            push_share: false,
             projects: Default::default(),
         };
         let jobs = [STATUS_WAITING, STATUS_DONE, STATUS_ERROR];
@@ -9407,6 +9445,7 @@ mod tests {
             push_ci: false,
             push_generate: false,
             push_signin: false,
+            push_share: false,
             projects: Default::default(),
         };
 

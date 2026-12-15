@@ -53,17 +53,23 @@ fn pairs(t: &dyn TableLike, k: &str) -> Vec<(String, String)> {
 /// What Codex runs for a `[mcp_servers.<name>]` table.
 pub fn from_codex(t: &dyn TableLike) -> Result<Def, String> {
     let url = string_of(t, "url");
-    let transport = if url.is_empty() { Transport::Stdio } else { Transport::Http };
+    let transport = if url.is_empty() {
+        Transport::Stdio
+    } else {
+        Transport::Http
+    };
     let mut env: Vec<(String, Val)> = pairs(t, "env")
         .into_iter()
         .map(|(k, v)| (k, Val::Literal(v)))
         .collect();
     if let Some(vars) = t.get("env_vars").and_then(Item::as_array) {
         for var in vars {
-            let name = var
-                .as_str()
-                .map(str::to_string)
-                .or_else(|| var.as_inline_table()?.get("name")?.as_str().map(str::to_string));
+            let name = var.as_str().map(str::to_string).or_else(|| {
+                var.as_inline_table()?
+                    .get("name")?
+                    .as_str()
+                    .map(str::to_string)
+            });
             if let Some(name) = name {
                 env.push((name.clone(), Val::Shell(name)));
             }
@@ -72,17 +78,32 @@ pub fn from_codex(t: &dyn TableLike) -> Result<Def, String> {
     let mut headers: Vec<(String, Val)> = Vec::new();
     let bearer = string_of(t, "bearer_token_env_var");
     if !bearer.is_empty() {
-        headers.push(("Authorization".into(), Val::Literal(format!("Bearer ${{{bearer}}}"))));
+        headers.push((
+            "Authorization".into(),
+            Val::Literal(format!("Bearer ${{{bearer}}}")),
+        ));
     }
-    headers.extend(pairs(t, "http_headers").into_iter().map(|(k, v)| (k, Val::Literal(v))));
-    headers.extend(pairs(t, "env_http_headers").into_iter().map(|(k, v)| (k, Val::Shell(v))));
+    headers.extend(
+        pairs(t, "http_headers")
+            .into_iter()
+            .map(|(k, v)| (k, Val::Literal(v))),
+    );
+    headers.extend(
+        pairs(t, "env_http_headers")
+            .into_iter()
+            .map(|(k, v)| (k, Val::Shell(v))),
+    );
     Ok(Def {
         transport,
         command: string_of(t, "command"),
         args: t
             .get("args")
             .and_then(Item::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default(),
         url,
         env,
@@ -135,7 +156,9 @@ pub fn unsupported(def: &Def) -> Option<String> {
     for (k, v) in &def.headers {
         if let Val::Literal(text) = v {
             if text.contains("${") && bearer_var(k, text).is_none() {
-                return Some(format!("Codex can't fill in part of the {k} header from your shell."));
+                return Some(format!(
+                    "Codex can't fill in part of the {k} header from your shell."
+                ));
             }
         }
     }
@@ -162,7 +185,12 @@ pub fn fill(t: &mut dyn TableLike, def: &Def) {
     };
     match def.transport {
         Transport::Stdio => {
-            for k in ["url", "bearer_token_env_var", "http_headers", "env_http_headers"] {
+            for k in [
+                "url",
+                "bearer_token_env_var",
+                "http_headers",
+                "env_http_headers",
+            ] {
                 t.remove(k);
             }
             t.insert("command", toml_edit::value(def.command.as_str()));
@@ -189,13 +217,10 @@ pub fn fill(t: &mut dyn TableLike, def: &Def) {
                 t.remove(k);
             }
             t.insert("url", toml_edit::value(def.url.as_str()));
-            let bearer = def
-                .headers
-                .iter()
-                .find_map(|(k, v)| match v {
-                    Val::Literal(text) => bearer_var(k, text),
-                    Val::Shell(_) => None,
-                });
+            let bearer = def.headers.iter().find_map(|(k, v)| match v {
+                Val::Literal(text) => bearer_var(k, text),
+                Val::Shell(_) => None,
+            });
             match &bearer {
                 Some(var) => {
                     t.insert("bearer_token_env_var", toml_edit::value(var.as_str()));

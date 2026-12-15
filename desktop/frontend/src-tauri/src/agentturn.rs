@@ -85,7 +85,10 @@ enum Key {
 }
 
 fn past_arrows(mut input: &[u8]) -> &[u8] {
-    while let Some(rest) = [b"\x1b[A", b"\x1b[B"].iter().find_map(|key| input.strip_prefix(*key)) {
+    while let Some(rest) = [b"\x1b[A", b"\x1b[B"]
+        .iter()
+        .find_map(|key| input.strip_prefix(*key))
+    {
         input = rest;
     }
     input

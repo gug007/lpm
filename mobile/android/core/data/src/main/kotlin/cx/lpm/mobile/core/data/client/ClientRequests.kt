@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.McpServerInput
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
+import kotlinx.serialization.json.JsonObjectBuilder
 
 // Requests for the projects list, terminals, the composer and the Mac itself. Reliable
 // requests queue while the link is down; live traffic (`sendLive`) is dropped instead.
@@ -344,6 +345,14 @@ fun LpmClient.undoTurnRedo(terminalId: String, undo: String, reqId: String) =
     send(Wire.undoTurnRedo(terminalId, undo, reqId))
 
 fun LpmClient.mcpServers(project: String, reqId: String) = send(Wire.mcpServers(project, reqId))
+
+fun LpmClient.tabShares() = send(Wire.tabShares())
+
+fun LpmClient.shareTab(project: String, id: String, label: String) =
+    send(Wire.shareTab(project, id, label))
+
+fun LpmClient.shareEdit(share: String, op: String, fields: JsonObjectBuilder.() -> Unit = {}) =
+    send(Wire.shareEdit(share, op, fields))
 
 fun LpmClient.mcpServer(project: String, key: String, reqId: String) =
     send(Wire.mcpServer(project, key, reqId))

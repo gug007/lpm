@@ -23,6 +23,22 @@ use tauri::{
 #[derive(Default)]
 pub struct BrowserState {
     theme: Mutex<HashMap<String, bool>>,
+    /// The address each tab last asked for. A page that never got there (its
+    /// server was down) has none of its own.
+    asked: Mutex<HashMap<String, String>>,
+}
+
+impl BrowserState {
+    fn ask(&self, id: &str, url: &str) {
+        self.asked
+            .lock()
+            .unwrap()
+            .insert(id.to_string(), url.trim().to_string());
+    }
+
+    pub(crate) fn asked(&self, id: &str) -> Option<String> {
+        self.asked.lock().unwrap().get(id).cloned()
+    }
 }
 
 pub(crate) const OFFSCREEN: f64 = -32000.0; // park here to hide without destroying page state
@@ -90,6 +106,7 @@ pub fn open_browser(
     if !EMBEDDED {
         return open_externally(&app, &url);
     }
+    app.state::<BrowserState>().ask(&id, &url);
     if let Some(wv) = app.get_webview(&id) {
         if !url.trim().is_empty() {
             wv.navigate(parse_url(&url)?).map_err(|e| e.to_string())?;
@@ -241,6 +258,7 @@ pub fn navigate_browser(app: AppHandle, id: String, url: String) -> Result<(), S
     if !EMBEDDED {
         return open_externally(&app, &url);
     }
+    app.state::<BrowserState>().ask(&id, &url);
     match app.get_webview(&id) {
         Some(wv) => wv.navigate(parse_url(&url)?).map_err(|e| e.to_string()),
         None => Err("browser is not open".into()),
@@ -276,6 +294,7 @@ pub fn close_browser(
     id: String,
 ) -> Result<(), String> {
     state.theme.lock().unwrap().remove(&id);
+    state.asked.lock().unwrap().remove(&id);
     crate::browser_pick::cancel_pick(&id);
     if let Some(wv) = app.get_webview(&id) {
         wv.close().map_err(|e| e.to_string())?;

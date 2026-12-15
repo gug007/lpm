@@ -2,9 +2,7 @@
 //! its line is opened.
 use crate::agent_conversation::{first_of, list, str_of};
 use crate::agent_conversation_codex::absolute;
-use crate::agent_conversation_detail::{
-    ending_part, part, pretty, questions, todos, Part, Style,
-};
+use crate::agent_conversation_detail::{ending_part, part, pretty, questions, todos, Part, Style};
 use crate::agent_conversation_opencode::message as why;
 use crate::agent_conversation_opencode_tools::{answers, background, files, output, report};
 use crate::agent_conversation_proposal::proposed;
@@ -70,7 +68,9 @@ fn read(store: &Store, id: &str) -> rusqlite::Result<Option<Vec<Part>>> {
 const OUTPUT: &str = "Output";
 
 fn own_command(data: &Value) -> Vec<Part> {
-    let printed = data.get("output").map_or("", |output| str_of(output, "output"));
+    let printed = data
+        .get("output")
+        .map_or("", |output| str_of(output, "output"));
     let command = part("Command", Style::Code, str_of(data, "command"));
     command
         .into_iter()
@@ -121,7 +121,11 @@ fn call_parts(call: &Value, file: usize, directory: &str) -> Vec<Part> {
         "subagent" | "task" => {
             parts.extend(part("Task", Style::Markdown, field("prompt")));
             if over {
-                parts.extend(ending_part(OUTPUT, Style::Markdown, &report(&output(state))));
+                parts.extend(ending_part(
+                    OUTPUT,
+                    Style::Markdown,
+                    &report(&output(state)),
+                ));
             }
             shows_output = false;
         }
@@ -145,7 +149,11 @@ fn call_parts(call: &Value, file: usize, directory: &str) -> Vec<Part> {
     }
     if failed {
         parts.extend(ending_part(OUTPUT, Style::Code, &output(state)));
-        parts.extend(ending_part("Error", Style::Code, why(state).unwrap_or_default()));
+        parts.extend(ending_part(
+            "Error",
+            Style::Code,
+            why(state).unwrap_or_default(),
+        ));
     }
     parts
 }

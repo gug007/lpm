@@ -85,6 +85,9 @@ mod tests {
             from: vec![],
             search: search.into(),
             account: account.into(),
+            labels: vec![],
+            tracker: String::new(),
+            team: String::new(),
             at_most: AtMost::Commit,
         }
     }

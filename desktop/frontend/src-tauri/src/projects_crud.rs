@@ -640,11 +640,23 @@ fn create_linked_worktree(
     worktree_root: &Path,
     branch: &str,
 ) -> Result<(), String> {
+    add_worktree(source_root, worktree_root, &["-b", branch])
+}
+
+/// A worktree at the source's last commit, on no branch yet.
+pub(crate) fn add_detached_worktree(
+    source_root: &Path,
+    worktree_root: &Path,
+) -> Result<(), String> {
+    add_worktree(source_root, worktree_root, &["--detach"])
+}
+
+fn add_worktree(source_root: &Path, worktree_root: &Path, on: &[&str]) -> Result<(), String> {
     let output = crate::osproc::command("git")
         .arg("-C")
         .arg(source_root)
-        .args(["worktree", "add", "-b"])
-        .arg(branch)
+        .args(["worktree", "add"])
+        .args(on)
         .arg(worktree_root)
         .arg("HEAD")
         .output()
@@ -660,7 +672,7 @@ fn create_linked_worktree(
     })
 }
 
-fn remove_linked_worktree(
+pub(crate) fn remove_linked_worktree(
     repository_root: &Path,
     worktree_root: &Path,
     branch: Option<&str>,
@@ -791,12 +803,30 @@ pub(crate) struct DuplicatePlan {
     pub(crate) new_root: PathBuf,
 }
 
+impl DuplicatePlan {
+    pub(crate) fn source_root(&self) -> &Path {
+        Path::new(&self.src_root)
+    }
+}
+
 /// Cheap, filesystem-light validation shared by the local and remote duplicate
 /// flows: resolve the source root and reserve a unique copy name. Never runs the
 /// clone, so it's safe inline before handing the slow work to a background thread.
 pub(crate) fn prepare_duplicate(
     name: &str,
     folder_id: Option<&str>,
+) -> Result<DuplicatePlan, String> {
+    // The folder always gets an auto-generated name; any user-typed value is a
+    // display label, not the directory name.
+    plan_duplicate(name, |original, parent_dir| {
+        next_available_duplicate(original, parent_dir, folder_id)
+    })
+}
+
+/// A plan whose name `reserve` picks for a copy of the original, in its folder.
+fn plan_duplicate(
+    name: &str,
+    reserve: impl FnOnce(&str, &Path) -> Result<(String, PathBuf), String>,
 ) -> Result<DuplicatePlan, String> {
     let src = load_root_and_parent(name)?;
     if src.root.trim().is_empty() {
@@ -807,9 +837,7 @@ pub(crate) fn prepare_duplicate(
         .parent()
         .ok_or("source root has no parent directory")?
         .to_path_buf();
-    // The folder always gets an auto-generated name; any user-typed value is a
-    // display label, not the directory name.
-    let (new_name, new_root) = next_available_duplicate(&original, &parent_dir, folder_id)?;
+    let (new_name, new_root) = reserve(&original, &parent_dir)?;
     Ok(DuplicatePlan {
         src_root: src.root,
         original,
@@ -923,21 +951,25 @@ fn prepare_worktree_duplicate(
     Ok(plan)
 }
 
-fn run_worktree_duplicate(
-    app: &AppHandle,
+/// A worktree's plan under `<project>-<suffix>`, numbered while that is taken.
+pub(crate) fn prepare_named_worktree(name: &str, suffix: &str) -> Result<DuplicatePlan, String> {
+    let plan = plan_duplicate(name, |original, parent_dir| {
+        let taken = |name: &str| config::project_exists(name) || parent_dir.join(name).exists();
+        let name = adopt::available_name(&format!("{original}-{suffix}"), taken);
+        let root = parent_dir.join(&name);
+        Ok((name, root))
+    })?;
+    ensure_worktree_source(plan.source_root())?;
+    Ok(plan)
+}
+
+/// `branch` is written down when the worktree's name doesn't give it away.
+pub(crate) fn write_worktree_config(
     plan: &DuplicatePlan,
     marks: CopyMarks,
-    reinstall_deps: bool,
-    issue: Option<&IssueStart>,
+    branch: Option<&str>,
 ) -> Result<(), String> {
-    let source_root = Path::new(&plan.src_root);
-    let branch = match issue {
-        Some(i) => issue_branch::free(source_root, &issue_branch::name_for(i.number, &i.title)),
-        None => worktree_branch_name(&plan.new_name),
-    };
-    create_linked_worktree(source_root, &plan.new_root, &branch)?;
-
-    let write = with_free_slot(&plan.original, |slot| {
+    with_free_slot(&plan.original, |slot| {
         write_project_yaml(&plan.new_name, |m| {
             yset(m, "name", plan.new_name.as_str());
             yset(
@@ -947,33 +979,30 @@ fn run_worktree_duplicate(
             );
             yset(m, "parent_name", plan.original.as_str());
             yset(m, "worktree", true);
-            if issue.is_some() {
-                yset(m, "worktree_branch", branch.as_str());
+            if let Some(branch) = branch {
+                yset(m, "worktree_branch", branch);
             }
             yset(m, "copySlot", slot);
             write_marks(m, plan, marks);
         })
-    });
-    if let Err(error) = write {
-        if let Err(cleanup_error) =
-            remove_linked_worktree(source_root, &plan.new_root, Some(&branch))
-        {
-            return Err(format!("{error}; cleanup failed: {cleanup_error}"));
-        }
-        return Err(error);
-    }
-    if let Some(i) = issue {
-        if let Err(e) = issue_branch::link(source_root, &branch, i.number) {
-            eprintln!(
-                "worktree {}: couldn't link issue #{}: {e}",
-                plan.new_name, i.number
-            );
-        }
-    }
+    })
+}
+
+/// Makes a worktree whose config is written ready to work in. Claude Code's
+/// trust in the source carries over only when `trusted`.
+pub(crate) fn settle_worktree(
+    app: &AppHandle,
+    plan: &DuplicatePlan,
+    trusted: bool,
+    reinstall_deps: bool,
+) -> Result<(), String> {
+    let source_root = plan.source_root();
     for failure in crate::worktree_files::bring(&plan.original, source_root, &plan.new_root) {
         eprintln!("worktree {}: couldn't bring {failure}", plan.new_name);
     }
-    crate::claude_trust::carry_trust(source_root, &plan.new_root);
+    if trusted {
+        crate::claude_trust::carry_trust(source_root, &plan.new_root);
+    }
     crate::lpm_commands_shared::refresh(&plan.new_name);
     let _ = app.emit("projects-changed", ());
 
@@ -983,6 +1012,40 @@ fn run_worktree_duplicate(
         }
     }
     Ok(())
+}
+
+fn run_worktree_duplicate(
+    app: &AppHandle,
+    plan: &DuplicatePlan,
+    marks: CopyMarks,
+    reinstall_deps: bool,
+    issue: Option<&IssueStart>,
+) -> Result<(), String> {
+    let source_root = Path::new(&plan.src_root);
+    let branch = match issue {
+        Some(i) => issue_branch::free(source_root, &i.branch),
+        None => worktree_branch_name(&plan.new_name),
+    };
+    create_linked_worktree(source_root, &plan.new_root, &branch)?;
+
+    let write = write_worktree_config(plan, marks, issue.map(|_| branch.as_str()));
+    if let Err(error) = write {
+        if let Err(cleanup_error) =
+            remove_linked_worktree(source_root, &plan.new_root, Some(&branch))
+        {
+            return Err(format!("{error}; cleanup failed: {cleanup_error}"));
+        }
+        return Err(error);
+    }
+    if let Some(number) = issue.and_then(|i| i.closes) {
+        if let Err(e) = issue_branch::link(source_root, &branch, number) {
+            eprintln!(
+                "worktree {}: couldn't link issue #{number}: {e}",
+                plan.new_name
+            );
+        }
+    }
+    settle_worktree(app, plan, true, reinstall_deps)
 }
 
 pub(crate) fn duplicate_one(
@@ -1130,37 +1193,20 @@ pub fn duplicate_status(name: String) -> serde_json::Value {
     }
 }
 
-/// Async-shaped duplicate for the peer proxy: reserve the copy name synchronously
-/// (returned immediately, well within the dispatch timeout), then run the slow
-/// clone on a background thread and report the outcome via a `duplicate-done`
-/// event keyed by that name. Used when duplicating a project on a remote Mac,
-/// where a large clone can outlast the peer dispatch deadline.
-#[tauri::command(async)]
-pub fn start_duplicate_project(
+/// Async-shaped duplicate for the peer proxy: the copy's name is reserved
+/// already (and returned immediately, well within the dispatch timeout), and the
+/// slow work runs on a background thread that reports the outcome via a
+/// `duplicate-done` event keyed by that name. Used when duplicating a project on
+/// a remote Mac, where a large clone can outlast the peer dispatch deadline.
+pub(crate) fn duplicate_in_background(
     app: AppHandle,
-    name: String,
-    label: Option<String>,
-    about: Option<String>,
-    exclude_uncommitted: bool,
-    reinstall_deps: bool,
-    pull_latest: bool,
-    folder_id: Option<String>,
-) -> Result<String, String> {
-    let plan = prepare_duplicate(&name, folder_id.as_deref())?;
+    plan: DuplicatePlan,
+    work: impl FnOnce(&AppHandle, &DuplicatePlan) -> Result<(), String> + Send + 'static,
+) -> String {
     let new_name = plan.new_name.clone();
     dup_status_start(&new_name);
     std::thread::spawn(move || {
-        let result = run_duplicate(
-            &app,
-            &plan,
-            CopyMarks {
-                label: label.as_deref(),
-                about: about.as_deref(),
-            },
-            exclude_uncommitted,
-            reinstall_deps,
-            pull_latest,
-        );
+        let result = work(&app, &plan);
         let ok = result.is_ok();
         let error = result.err();
         dup_status_finish(&plan.new_name, ok, error.clone());
@@ -1173,7 +1219,34 @@ pub fn start_duplicate_project(
             },
         );
     });
-    Ok(new_name)
+    new_name
+}
+
+#[tauri::command(async)]
+pub fn start_duplicate_project(
+    app: AppHandle,
+    name: String,
+    label: Option<String>,
+    about: Option<String>,
+    exclude_uncommitted: bool,
+    reinstall_deps: bool,
+    pull_latest: bool,
+    folder_id: Option<String>,
+) -> Result<String, String> {
+    let plan = prepare_duplicate(&name, folder_id.as_deref())?;
+    Ok(duplicate_in_background(app, plan, move |app, plan| {
+        run_duplicate(
+            app,
+            plan,
+            CopyMarks {
+                label: label.as_deref(),
+                about: about.as_deref(),
+            },
+            exclude_uncommitted,
+            reinstall_deps,
+            pull_latest,
+        )
+    }))
 }
 
 #[tauri::command(async)]
@@ -1187,27 +1260,13 @@ pub fn start_duplicate_worktree_project(
     issue: Option<IssueStart>,
 ) -> Result<String, String> {
     let plan = prepare_worktree_duplicate(&name, folder_id.as_deref())?;
-    let new_name = plan.new_name.clone();
-    dup_status_start(&new_name);
-    std::thread::spawn(move || {
+    Ok(duplicate_in_background(app, plan, move |app, plan| {
         let marks = CopyMarks {
             label: label.as_deref(),
             about: about.as_deref(),
         };
-        let result = run_worktree_duplicate(&app, &plan, marks, reinstall_deps, issue.as_ref());
-        let ok = result.is_ok();
-        let error = result.err();
-        dup_status_finish(&plan.new_name, ok, error.clone());
-        let _ = app.emit(
-            "duplicate-done",
-            DuplicateDone {
-                name: plan.new_name,
-                ok,
-                error,
-            },
-        );
-    });
-    Ok(new_name)
+        run_worktree_duplicate(app, plan, marks, reinstall_deps, issue.as_ref())
+    }))
 }
 
 /// Create `count` copies of a project in one pass (used to spawn a batch of
@@ -1464,8 +1523,10 @@ fn remove_one(app: &AppHandle, name: &str) -> Result<(), String> {
         if info.as_ref().is_some_and(|i| i.worktree) {
             let branch = match info.as_ref().and_then(|i| i.worktree_branch.clone()) {
                 // Named like the forge names its own, so another branch may have the
-                // name now; git's link to the issue tells them apart.
-                Some(branch) => issue_branch::of_branch(&root, &branch).map(|_| branch),
+                // name now; git's link to the issue or pull request tells them apart.
+                Some(branch) => (issue_branch::of_branch(&root, &branch).is_some()
+                    || crate::pr_worktree::can_drop_branch(&root, &branch))
+                .then_some(branch),
                 None => Some(worktree_branch_name(name)),
             };
             remove_linked_worktree(

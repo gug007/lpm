@@ -39,10 +39,12 @@ import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.TabShare
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.EmojiLabel
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
+import cx.lpm.mobile.feature.projects.share.SharedTabMark
 
 /**
  * The long press's items beyond Pin / Rename / Close, each null when the Mac or the
@@ -58,6 +60,7 @@ class TabMenuExtras(
     val closeOthers: (() -> Unit)? = null,
     val claudeAccount: (@Composable ColumnScope.() -> Unit)? = null,
     val moveTo: (@Composable ColumnScope.() -> Unit)? = null,
+    val share: (() -> Unit)? = null,
     val keepOpen: (() -> Unit)? = null
 )
 
@@ -75,7 +78,9 @@ fun TabRow(
     onRename: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    extras: TabMenuExtras = TabMenuExtras()
+    extras: TabMenuExtras = TabMenuExtras(),
+    /** The tab's share, while the Mac shares it with someone. */
+    share: TabShare? = null
 ) {
     val term = tab.terminal
     val agent = tab.agent
@@ -90,6 +95,13 @@ fun TabRow(
     val pressed by interaction.collectIsPressedAsState()
     val description = listOfNotNull(
         term.label,
+        share?.let {
+            if (it.waiting.isEmpty()) {
+                stringResource(ProjectsR.string.share_shared)
+            } else {
+                stringResource(ProjectsR.string.share_shared_waiting, it.waiting.size)
+            }
+        },
         agent?.stateLabel,
         agent?.pause?.shellsLabel ?: agent?.elapsed(System.currentTimeMillis()),
         stringResource(ProjectsR.string.tab_closes_when_done)
@@ -173,6 +185,7 @@ fun TabRow(
                         modifier = Modifier.size(13.dp)
                     )
                 }
+                share?.let { SharedTabMark(it) }
             }
         }
         Box {
@@ -215,6 +228,13 @@ fun TabRow(
                 extras.continueIn?.invoke(this)
                 extras.claudeAccount?.invoke(this)
                 extras.moveTo?.invoke(this)
+                extras.share?.let {
+                    ContextMenuItem(
+                        title = stringResource(ProjectsR.string.tab_share),
+                        onClick = it,
+                        icon = painterResource(R.drawable.ic_group)
+                    )
+                }
                 extras.keepOpen?.let {
                     ContextMenuItem(
                         title = stringResource(ProjectsR.string.tab_keep_open),

@@ -116,9 +116,29 @@
 {"at": 700, "frame": {"t": "gitGenPr", "project": "storefront"}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "blog"}}
 {"at": 700, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 42}}
+{"at": 700, "frame": {"t": "prReviewRequests", "project": "storefront"}}
+{"at": 700, "frame": {"t": "prReviewRequests", "project": "blog"}}
+{"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 418}}
+{"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 418}}
+{"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 421}}
+{"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 421}}
+{"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 7}}
+{"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 7}}
+{"at": 700, "frame": {"t": "prReview", "project": "blog", "number": 418}}
 {"at": 700, "frame": {"t": "answers", "id": "demo-mobile-app-claude", "project": "mobile-app", "limit": 1, "reqId": "a1"}}
 {"at": 700, "frame": {"t": "answers", "id": "demo-mobile-app-codex", "project": "mobile-app", "limit": 0}}
 {"at": 700, "frame": {"t": "answers", "id": "nope", "project": "mobile-app", "reqId": 4}}
+{"at": 710, "frame": {"t": "prSubmitReview", "project": "storefront", "number": 418, "verdict": "changes", "body": "  ", "commit": "", "notes": []}}
+{"at": 710, "frame": {"t": "prSubmitReview", "project": "storefront", "number": 418, "verdict": "comment", "body": "", "commit": "", "notes": []}}
+{"at": 720, "frame": {"t": "prSubmitReview", "project": "storefront", "number": 418, "verdict": "approve", "body": "Looks good.", "commit": "9f2c41d7e8a3b6c5d4e1f0a9b8c7d6e5f4a3b2c1", "notes": [{"path": "lib/webhooks/retry.ts", "line": 6, "side": "RIGHT", "body": "Cap the jitter?"}]}}
+{"at": 730, "frame": {"t": "prSubmitReview", "project": "storefront", "number": 7, "verdict": "approve", "body": "", "commit": "", "notes": []}}
+{"at": 740, "frame": {"t": "prReviewRequests", "project": "storefront"}}
+{"at": 740, "frame": {"t": "prReviewers", "project": "storefront", "number": 42}}
+{"at": 740, "frame": {"t": "prReviewers", "project": "storefront", "number": 418}}
+{"at": 750, "frame": {"t": "prSetReviewers", "project": "storefront", "number": 42, "add": ["dana", "priya", "dana"], "remove": ["samlee"]}}
+{"at": 750, "frame": {"t": "prSetReviewers", "project": "blog", "number": 42, "add": ["dana"], "remove": []}}
+{"at": 760, "frame": {"t": "prReviewers", "project": "storefront", "number": 42}}
+{"at": 760, "frame": {"t": "prUpdateBranch", "project": "storefront", "number": 42}}
 {"at": 800, "frame": {"t": "jobs"}}
 {"at": 800, "frame": {"t": "jobHistory", "project": "storefront", "jobId": "nightly-tests"}}
 {"at": 800, "frame": {"t": "jobConfig", "project": "blog", "jobId": "weekly-deps"}}
@@ -217,6 +237,8 @@
 {"at": 2800, "frame": {"t": "setLimitReminder", "limit": "codex", "window": "weekly", "resetsAt": 1792400000, "name": "Codex"}}
 {"at": 3000, "frame": {"t": "sub", "id": "demo-storefront-1"}}
 {"at": 3000, "frame": {"t": "clearLimitReminder", "limit": "claude:work", "window": "fiveHour"}}
+{"at": 3000, "frame": {"t": "prUpdateBranch", "project": "storefront", "number": 42}}
+{"at": 3000, "frame": {"t": "prUpdateBranch", "project": "storefront", "number": 418}}
 {"at": 3050, "frame": {"t": "in", "id": "demo-storefront-1", "d": "ls\r"}}
 {"at": 3100, "frame": {"t": "in", "id": "demo-storefront-1", "d": "git status\r"}}
 {"at": 3150, "frame": {"t": "in", "id": "demo-storefront-1", "d": "npm test\r"}}
@@ -954,6 +976,10 @@
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "claude"}}
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-2", "agent": "codex"}}
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "nope", "agent": "codex"}}
+{"at": 102700, "frame": {"t": "tabShares"}}
+{"at": 102700, "frame": {"t": "shareTab", "project": "storefront", "id": "nope", "label": "Nope"}}
+{"at": 102700, "frame": {"t": "shareTab", "project": "blog", "id": "demo-blog-1", "label": "Terminal 1"}}
+{"at": 102800, "frame": {"t": "shareTab", "project": "blog", "id": "demo-blog-1", "label": "Server"}}
 {"at": 104000, "frame": {"t": "todos"}}
 {"at": 104100, "frame": {"t": "todoAdd", "project": "storefront", "text": "Write the release notes"}}
 {"at": 104100, "frame": {"t": "todoAdd", "project": "", "text": "   "}}
@@ -971,18 +997,29 @@
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-4", "agent": "claude", "where": "here"}}
+{"at": 104800, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "respond", "request": "demo-waiting-2", "allow": true}}
+{"at": 104900, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "guestCanType", "guest": "demo-waiting-2", "canType": true}}
 {"at": 105000, "frame": {"t": "todoAdd", "project": "blog", "text": "Renew the domain", "nextOn": "2026-10-20"}}
 {"at": 105000, "frame": {"t": "todoAdd", "project": "blog", "text": "Renew it", "nextOn": "someday"}}
+{"at": 105000, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "declineAsk", "guest": "demo-waiting-2"}}
 {"at": 105100, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": " 2026-10-19 "}}
 {"at": 105100, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": "2026-13-01"}}
+{"at": 105100, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "takeKeyboards"}}
 {"at": 105200, "frame": {"t": "todoAdd", "project": "storefront", "text": "Thank the beta testers"}}
+{"at": 105200, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "canType", "canType": true}}
 {"at": 105300, "frame": {"t": "todoMove", "id": "todo-5", "before": "todo-3"}}
+{"at": 105300, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "removeGuest", "guest": "demo-waiting-2"}}
 {"at": 105400, "frame": {"t": "todoUpdate", "id": "todo-8", "nextOn": "2026-10-15"}}
+{"at": 105400, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "respond", "request": "gone", "allow": false}}
 {"at": 105500, "frame": {"t": "todoUpdate", "id": "todo-5", "status": "done"}}
 {"at": 105500, "frame": {"t": "todoUpdate", "id": "todo-5", "status": "todo"}}
+{"at": 105500, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "bogus"}}
 {"at": 105600, "frame": {"t": "todoUpdate", "id": "todo-5", "nextOn": ""}}
+{"at": 105600, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "stop"}}
 {"at": 105700, "frame": {"t": "todoUpdate", "id": "todo-8", "nextOn": "2026-10-16"}}
+{"at": 105700, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "stop"}}
 {"at": 105800, "frame": {"t": "todoRun", "id": "todo-new-2", "agent": "claude", "where": "here"}}
+{"at": 105800, "frame": {"t": "tabShares"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Also bump the version"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Then open a PR", "reqId": "q2"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "nope", "text": "Lost"}}
@@ -1018,7 +1055,12 @@
 {"at": 107600, "frame": {"t": "saveService", "project": "storefront", "key": "worker", "payload": {"cmd": "npm run worker -- --once"}}}
 {"at": 108000, "frame": {"t": "serviceBody", "project": "storefront", "key": "worker"}}
 {"at": 108100, "frame": {"t": "readConfig", "project": "storefront", "layer": "project"}}
+{"at": 108500, "frame": {"t": "startFromIssue", "project": "blog", "number": 45, "title": "Cart badge", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #45", "reqId": "si1", "closeIssue": true, "where": "worktree"}}
+{"at": 108500, "frame": {"t": "startFromIssue", "project": "storefront", "number": 9, "title": "Nope", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #9", "reqId": "si2", "closeIssue": true, "where": "worktree"}}
+{"at": 108600, "frame": {"t": "startFromIssue", "project": "storefront", "number": 45, "title": "Cart badge keeps the old count after checkout", "agent": "claude", "model": "sonnet", "effort": "high", "prompt": "Work on issue #45: Cart badge keeps the old count after checkout", "reqId": "si3", "closeIssue": true, "where": "worktree"}}
+{"at": 108600, "frame": {"t": "startFromIssue", "project": "storefront", "number": 38, "title": "Split checkout into two steps", "agent": "codex", "model": "", "effort": "", "prompt": "Work on issue #38", "reqId": "si4", "closeIssue": false, "where": "here"}}
 {"at": 109500, "frame": {"t": "todos"}}
+{"at": 109500, "frame": {"t": "projects"}}
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "typed": "npm run lint &&\n  npm test"}}
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "agent": "claude", "typed": "ls"}}
 {"at": 109700, "frame": {"t": "terminals", "project": "blog"}}

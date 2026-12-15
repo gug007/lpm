@@ -59,6 +59,7 @@ struct ContentView: View {
         .modifier(StartCheckSheets())
         .modifier(GenerateSheets())
         .modifier(SignInSheets())
+        .modifier(ShareKnockSheets())
         .background { AgentWidgetPublisher() }
         .background { ShareDirectoryPublisher() }
         .background { LiveActivityPublisher() }
@@ -133,9 +134,9 @@ struct ContentView: View {
             model.switchTo(mac)
             return
         }
-        // An `lpm generate` or `lpm signin` request shows itself once the Mac's
-        // list arrives.
-        if target.kind == .generate || target.kind == .signin {
+        // An `lpm generate` or `lpm signin` request, or someone asking into a
+        // shared tab, shows itself once the Mac's list arrives.
+        if [.generate, .signin, .share].contains(target.kind) {
             model.notificationOpens += 1
             model.pendingNotificationTarget = nil
             return
@@ -185,7 +186,7 @@ struct ContentView: View {
             guard known else { awaitedProject = target; return }
             project = target.project
             model.pendingNewTab = target.project
-        case .keepAwake, .generate, .signin, .talk:
+        case .keepAwake, .generate, .signin, .share, .talk:
             return
         }
         var next = NavigationPath()

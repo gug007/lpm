@@ -22,12 +22,16 @@ fn a_request_tried_again_says_why_and_when() {
         reads(&["❯ Explain the checkout", "", server, ""], &[MODE]),
         json!({"kind": "retry", "reason": "500 Internal server error", "secs": 9, "attempt": 5, "of": 10})
     );
-    let refused = "✽ Connection refused — a firewall or proxy ma… · retrying in 1m 4s · attempt 4/10";
+    let refused =
+        "✽ Connection refused — a firewall or proxy ma… · retrying in 1m 4s · attempt 4/10";
     assert_eq!(
         reads(&[refused], &[MODE]),
         json!({"kind": "retry", "reason": "Connection refused — a firewall or proxy ma…", "secs": 64, "attempt": 4, "of": 10})
     );
-    let wrapped = ["✻ 500 Internal server error · retrying in", "  9s · attempt 5/10"];
+    let wrapped = [
+        "✻ 500 Internal server error · retrying in",
+        "  9s · attempt 5/10",
+    ];
     assert_eq!(reads(&wrapped, &[MODE])["attempt"], 5);
 }
 

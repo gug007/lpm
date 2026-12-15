@@ -104,7 +104,10 @@ const CLAUDE_ASK_LONG_TITLES: &[&str] = &[
 #[test]
 fn takes_the_question_under_a_fetchs_prompt_and_drops_the_hint_beside_its_title() {
     let dialog = parse(CLAUDE_FETCH_FROM_AGENT, 88).unwrap();
-    assert_eq!(dialog.question, "Do you want to allow Claude to fetch this content?");
+    assert_eq!(
+        dialog.question,
+        "Do you want to allow Claude to fetch this content?"
+    );
     assert_eq!(
         dialog.details,
         [
@@ -136,7 +139,11 @@ fn reads_an_edit_asked_before_its_call_was_known() {
     assert_eq!(dialog.question, "Do you want to make this edit to cart.js?");
     assert_eq!(
         dialog.details,
-        ["Edit file", "src/cart.js", "1  export function total(items) {"]
+        [
+            "Edit file",
+            "src/cart.js",
+            "1  export function total(items) {"
+        ]
     );
 }
 

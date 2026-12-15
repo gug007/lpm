@@ -760,6 +760,29 @@ at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
 at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
 at(620, 'gitReviewResolve', project='blog', number=42, thread='r4201')
 at(700, 'gitReviewThreads', project='storefront', number=42)
+# pull requests waiting on your review: listed, one opened with its files, reviews refused
+# and sent, the list again; and on storefront's own #42, reviewers and Update Branch twice
+for p in ['storefront', 'blog']:
+    at(700, 'prReviewRequests', project=p)
+for n in [418, 421, 7]:
+    at(700, 'prReview', project='storefront', number=n)
+    at(700, 'prFiles', project='storefront', number=n)
+at(700, 'prReview', project='blog', number=418)
+at(710, 'prSubmitReview', project='storefront', number=418, verdict='changes', body='  ', commit='', notes=[])
+at(710, 'prSubmitReview', project='storefront', number=418, verdict='comment', body='', commit='', notes=[])
+at(720, 'prSubmitReview', project='storefront', number=418, verdict='approve', body='Looks good.',
+   commit='9f2c41d7e8a3b6c5d4e1f0a9b8c7d6e5f4a3b2c1',
+   notes=[{'path': 'lib/webhooks/retry.ts', 'line': 6, 'side': 'RIGHT', 'body': 'Cap the jitter?'}])
+at(730, 'prSubmitReview', project='storefront', number=7, verdict='approve', body='', commit='', notes=[])
+at(740, 'prReviewRequests', project='storefront')
+at(740, 'prReviewers', project='storefront', number=42)
+at(740, 'prReviewers', project='storefront', number=418)
+at(750, 'prSetReviewers', project='storefront', number=42, add=['dana', 'priya', 'dana'], remove=['samlee'])
+at(750, 'prSetReviewers', project='blog', number=42, add=['dana'], remove=[])
+at(760, 'prReviewers', project='storefront', number=42)
+at(760, 'prUpdateBranch', project='storefront', number=42)
+at(3000, 'prUpdateBranch', project='storefront', number=42)
+at(3000, 'prUpdateBranch', project='storefront', number=418)
 # Keep fixing until green: two rounds, then green; and one stopped part-way
 at(20000, 'ciFixLoop', project='blog', on=True, agent='Claude Code')
 at(49000, 'gitChecks', project='blog')
@@ -1035,6 +1058,36 @@ at(700, 'answers', id='demo-mobile-app-claude', project='mobile-app', limit=1, r
 at(700, 'answers', id='demo-mobile-app-codex', project='mobile-app', limit=0)
 at(700, 'answers', id='nope', project='mobile-app', reqId=4)
 at(107000, 'answers', id='demo-storefront-claude', project='storefront', limit=50, reqId='a2')
+# an agent started on an issue: refused for one the repository doesn't have, then in a
+# worktree on the issue's branch that closes it, and in the project itself
+at(108500, 'startFromIssue', project='blog', number=45, title='Cart badge', agent='claude', model='',
+   effort='', prompt='Work on issue #45', reqId='si1', closeIssue=True, where='worktree')
+at(108500, 'startFromIssue', project='storefront', number=9, title='Nope', agent='claude', model='',
+   effort='', prompt='Work on issue #9', reqId='si2', closeIssue=True, where='worktree')
+at(108600, 'startFromIssue', project='storefront', number=45,
+   title='Cart badge keeps the old count after checkout', agent='claude', model='sonnet', effort='high',
+   prompt='Work on issue #45: Cart badge keeps the old count after checkout', reqId='si3',
+   closeIssue=True, where='worktree')
+at(108600, 'startFromIssue', project='storefront', number=38, title='Split checkout into two steps',
+   agent='codex', model='', effort='', prompt='Work on issue #38', reqId='si4', closeIssue=False,
+   where='here')
+# sharing a tab: a moment after the link is made, Sam waits to be let in
+at(102700, 'tabShares')
+at(102700, 'shareTab', project='storefront', id='nope', label='Nope')
+at(102700, 'shareTab', project='blog', id='demo-blog-1', label='Terminal 1')
+at(102800, 'shareTab', project='blog', id='demo-blog-1', label='Server')
+at(104800, 'shareEdit', share='demo-share-1', op='respond', request='demo-waiting-2', allow=True)
+at(104900, 'shareEdit', share='demo-share-1', op='guestCanType', guest='demo-waiting-2', canType=True)
+at(105000, 'shareEdit', share='demo-share-1', op='declineAsk', guest='demo-waiting-2')
+at(105100, 'shareEdit', share='demo-share-1', op='takeKeyboards')
+at(105200, 'shareEdit', share='demo-share-1', op='canType', canType=True)
+at(105300, 'shareEdit', share='demo-share-1', op='removeGuest', guest='demo-waiting-2')
+at(105400, 'shareEdit', share='demo-share-1', op='respond', request='gone', allow=False)
+at(105500, 'shareEdit', share='demo-share-1', op='bogus')
+at(105600, 'shareEdit', share='demo-share-1', op='stop')
+at(105700, 'shareEdit', share='demo-share-1', op='stop')
+at(105800, 'tabShares')
+at(109500, 'projects')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

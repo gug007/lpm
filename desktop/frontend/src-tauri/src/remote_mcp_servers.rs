@@ -18,11 +18,14 @@ pub const FEATURE: &str = "mcpServers";
 pub const CHANGED_PUSH: &str = "mcpServersChanged";
 
 fn field<T: serde::de::DeserializeOwned>(v: &Value, key: &str) -> Result<T, String> {
-    serde_json::from_value(v.get(key).cloned().unwrap_or(Value::Null)).map_err(|_| format!("bad {key}"))
+    serde_json::from_value(v.get(key).cloned().unwrap_or(Value::Null))
+        .map_err(|_| format!("bad {key}"))
 }
 
 fn value<T: serde::Serialize>(name: &'static str, t: T) -> Result<(&'static str, Value), String> {
-    serde_json::to_value(t).map(|v| (name, v)).map_err(|e| e.to_string())
+    serde_json::to_value(t)
+        .map(|v| (name, v))
+        .map_err(|e| e.to_string())
 }
 
 /// The answer to a verb, under the field the phone reads it from.
@@ -42,7 +45,10 @@ fn answer(app: &AppHandle, verb: &str, v: &Value) -> Result<(&'static str, Value
         }
         "mcpServerEnabled" => {
             let agent: Option<Agent> = field(v, "agent")?;
-            value("servers", mcp::set_server_enabled(app, project, &key()?, field(v, "on")?, agent)?)
+            value(
+                "servers",
+                mcp::set_server_enabled(app, project, &key()?, field(v, "on")?, agent)?,
+            )
         }
         _ => Err(format!("unknown MCP request {verb}")),
     }

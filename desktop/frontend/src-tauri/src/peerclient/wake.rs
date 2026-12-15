@@ -123,7 +123,9 @@ mod tests {
             host: "127.0.0.1".into(),
             port: 1,
             enabled: true,
-            wake: vec![json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "127.0.0.1", "broadcast": "127.0.0.1" })],
+            wake: vec![
+                json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "127.0.0.1", "broadcast": "127.0.0.1" }),
+            ],
             ..Default::default()
         }
     }
@@ -175,7 +177,10 @@ mod tests {
             .lock()
             .unwrap()
             .insert("mini".into(), Wake::Failed);
-        assert_eq!((row("waking"), row("wakeFailed")), (false.into(), true.into()));
+        assert_eq!(
+            (row("waking"), row("wakeFailed")),
+            (false.into(), true.into())
+        );
         hub.wake_over("mini");
         assert_eq!(row("wakeFailed"), false);
     }

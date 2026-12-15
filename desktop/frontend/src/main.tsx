@@ -5,6 +5,7 @@ import App from "./App";
 import { DetachedApp } from "./DetachedApp";
 import { loadSettings } from "./store/settings";
 import { loadTerminals } from "./terminals";
+import { findKeptPages } from "./keptPages";
 import { loadGroups } from "./store/groups";
 import { hydrateComposerActions } from "./store/composerActions";
 import { applySettingsOutsideStore } from "./settingsEffects";
@@ -112,6 +113,7 @@ async function startApplication() {
         return null;
       }),
       hydrateComposerActions(),
+      surface === "main" ? findKeptPages() : null,
     ]);
     applySettingsOutsideStore(settings);
     hydrateAppStore(groups);

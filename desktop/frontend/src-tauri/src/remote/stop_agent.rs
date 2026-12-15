@@ -28,7 +28,12 @@ const EMPTIES: Duration = Duration::from_secs(1);
 const WRITTEN: Duration = Duration::from_secs(5);
 
 pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>, v: &Value) {
-    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let field = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     let (project, terminal, prompt) = (field("project"), field("terminalId"), field("prompt"));
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -57,7 +62,10 @@ fn stop(hub: &RemoteHub, app: &AppHandle, terminal: &str, prompt: &str) -> Resul
     // What's typed there already isn't this prompt coming back.
     let typed = input().is_some();
     write(ESC)?;
-    if hub.agent_session(terminal).is_some_and(|s| s.provider == "opencode") {
+    if hub
+        .agent_session(terminal)
+        .is_some_and(|s| s.provider == "opencode")
+    {
         // OpenCode stops on the second.
         std::thread::sleep(SECOND_ESC);
         write(ESC)?;

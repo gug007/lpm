@@ -47,6 +47,37 @@ pub(crate) fn discussion(cwd: &str, repo: &GitLabRepo, iid: u64) -> Result<Discu
     parse_view(&issue, &notes)
 }
 
+/// GitLab sends at most this many a page.
+const LABELS_PAGE: usize = 100;
+/// 2,000 labels: past that a list to pick from is no use, and a name can be typed.
+const LABELS_PAGES: usize = 20;
+
+pub(crate) fn labels(cwd: &str, repo: &GitLabRepo) -> Result<Vec<String>, String> {
+    every_label(|page| {
+        let path = format!("labels?per_page={LABELS_PAGE}&page={page}&with_counts=false");
+        glab_api(cwd, repo, &path, &[])
+    })
+}
+
+fn every_label(read: impl Fn(usize) -> Result<String, String>) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    for page in 1..=LABELS_PAGES {
+        let listed: Vec<Label> = serde_json::from_str(&read(page)?).map_err(|e| e.to_string())?;
+        let last = listed.len() < LABELS_PAGE;
+        names.extend(listed.into_iter().map(|l| l.name));
+        if last {
+            break;
+        }
+    }
+    Ok(names)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Label {
+    name: String,
+}
+
 fn parse_list(json: &str) -> Result<Vec<OpenIssue>, String> {
     let listed: Vec<Issue> = serde_json::from_str(json).map_err(|e| e.to_string())?;
     Ok(listed
@@ -100,5 +131,29 @@ mod tests {
             vec![("dev".to_string(), "Follow the system".to_string())]
         );
         assert_eq!(d.reader, "glab issue view 8 --comments");
+    }
+
+    #[test]
+    fn labels_past_the_first_page_are_read_too() {
+        let page = |from: usize, to: usize| {
+            let labels: Vec<_> = (from..to)
+                .map(|n| serde_json::json!({ "name": format!("l{n}") }))
+                .collect();
+            serde_json::json!(labels).to_string()
+        };
+        let asked = std::cell::RefCell::new(Vec::new());
+        let names = every_label(|n| {
+            asked.borrow_mut().push(n);
+            Ok(match n {
+                1 => page(0, 100),
+                2 => page(100, 200),
+                _ => page(200, 230),
+            })
+        })
+        .unwrap();
+        assert_eq!(names.len(), 230);
+        assert_eq!(names[229], "l229");
+        assert_eq!(*asked.borrow(), vec![1, 2, 3]);
+        assert!(every_label(|_| Err("glab isn't signed in".into())).is_err());
     }
 }

@@ -464,7 +464,10 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // remote server is off). Kept off the emit/ack path so it can never stall
     // the reader — it only appends to a bounded ring + non-blocking client queues.
     let project = sess.project();
-    let size = (sess.cols.load(Ordering::Relaxed), sess.rows.load(Ordering::Relaxed));
+    let size = (
+        sess.cols.load(Ordering::Relaxed),
+        sess.rows.load(Ordering::Relaxed),
+    );
     crate::remote::tee_output(app, &sess.id, &project, &text, size);
     // Same chunk to any connected peer Mac (separate hub + ring; no-op when the
     // peer host server is off). Mobile behavior above is untouched.
@@ -1380,8 +1383,8 @@ pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String>
 /// chat covers it, its tab is in the back) keeps its screen at the program's size,
 /// or what the program draws lands in the wrong rows and no dialog reads off it.
 pub fn remote_resize(app: &AppHandle, id: &str, cols: u16, rows: u16) -> Result<(), String> {
-    let sess = session(&app.state::<PtyState>(), id)
-        .ok_or_else(|| format!("terminal not found: {id}"))?;
+    let sess =
+        session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
     if *sess.closed.read().unwrap() {
         return Err(format!("terminal closed: {id}"));
     }

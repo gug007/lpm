@@ -150,7 +150,10 @@ pub(crate) fn newest_first(mut all: Vec<(String, Found)>) -> Vec<(String, Found)
     all
 }
 
-pub(crate) fn owned(hits: Vec<ConversationHit>, owners: &HashMap<String, String>) -> Vec<ProjectHit> {
+pub(crate) fn owned(
+    hits: Vec<ConversationHit>,
+    owners: &HashMap<String, String>,
+) -> Vec<ProjectHit> {
     hits.into_iter()
         .filter_map(|hit| {
             let project_name = owners.get(&hit.session.session_id)?.clone();

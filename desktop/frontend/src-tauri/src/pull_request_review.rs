@@ -83,7 +83,7 @@ struct GhReview {
 }
 
 #[derive(Deserialize)]
-struct GhLineComment {
+pub(crate) struct GhLineComment {
     user: Option<GhUser>,
     #[serde(default)]
     body: String,
@@ -115,15 +115,27 @@ pub fn pull_request_discussion(cwd: String) -> Result<Option<PullRequestDiscussi
         Err(e) => return Err(e),
     };
     let view: GhView = serde_json::from_str(&view).map_err(|e| e.to_string())?;
-    let endpoint = format!(
-        "repos/{{owner}}/{{repo}}/pulls/{}/comments?per_page=100",
-        view.number
-    );
-    let lines = gh_out(&cwd, &["api", &endpoint])
-        .ok()
-        .and_then(|json| serde_json::from_str::<Vec<GhLineComment>>(&json).ok())
-        .unwrap_or_default();
+    let lines = line_comments(&cwd, view.number);
     Ok(Some(discussion(view, lines)))
+}
+
+/// The comments left on lines of pull request `number`.
+pub(crate) fn line_comments(cwd: &str, number: u64) -> Vec<GhLineComment> {
+    let endpoint = format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments?per_page=100");
+    gh_out(cwd, &["api", &endpoint])
+        .ok()
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default()
+}
+
+/// The discussion in a `gh pr view` reply that asked for `comments` and
+/// `reviews`, with the line comments read beside it.
+pub(crate) fn discussion_on(
+    view: &str,
+    lines: Vec<GhLineComment>,
+) -> Result<PullRequestDiscussion, String> {
+    let view: GhView = serde_json::from_str(view).map_err(|e| e.to_string())?;
+    Ok(discussion(view, lines))
 }
 
 fn note(kind: NoteKind, user: Option<GhUser>, body: &str, created_at: String) -> PullRequestNote {

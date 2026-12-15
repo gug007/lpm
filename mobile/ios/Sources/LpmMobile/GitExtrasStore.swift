@@ -35,8 +35,10 @@ final class GitExtrasStore {
     /// Replies that didn't go through, by thread, to send again.
     @ObservationIgnored var threadDrafts: [String: String] = [:]
 
-    // The repository's open issues, for the composer's @ menu.
+    // The repository's open issues, for the composer's @ menu and the Issues list.
     var issues: [String: [RepoIssue]] = [:]
+    /// Why the Issues list couldn't be read when it was last asked for, per project.
+    var issueErrors: [String: String] = [:]
     @ObservationIgnored var issuesAsked: [String: Date] = [:]
 
     // Failed checks' logs, by `logKey`.
@@ -44,7 +46,9 @@ final class GitExtrasStore {
     var checkLogLoading: Set<String> = []
     var checkLogErrors: [String: String] = [:]
 
-    @ObservationIgnored let issueReads = MacRequests<String>(timeout: .seconds(45))
+    @ObservationIgnored let issueLists = MacRequests<[RepoIssue]>(timeout: .seconds(45))
+    @ObservationIgnored let issueReads = MacRequests<RepoIssueText>(timeout: .seconds(45))
+    @ObservationIgnored let issueStarts = MacRequests<String>(timeout: .seconds(600))
     @ObservationIgnored let saves = MacRequests<FileWriteReply>(timeout: .seconds(30))
     @ObservationIgnored let timeout = GenerationTimeout<String>()
 
@@ -57,7 +61,9 @@ final class GitExtrasStore {
         branchLoading = []
         checkLogLoading = []
         threadsBusy = [:]
+        issueLists.failAll()
         issueReads.failAll()
+        issueStarts.failAll()
         saves.failAll()
     }
 }
@@ -71,6 +77,7 @@ extension AppModel {
         c.onGitReviewThread = { [weak self] in self?.gitExtras.applyThreadChange($0) }
         c.onGitIssues = { [weak self] in self?.gitExtras.applyIssues($0) }
         c.onGitIssue = { [weak self] in self?.gitExtras.applyIssue($0) }
+        c.onStartFromIssue = { [weak self] in self?.gitExtras.applyIssueStart($0) }
         c.onGitCheckLog = { [weak self] in self?.gitExtras.applyCheckLog($0) }
         c.onWriteFile = { [weak self] in self?.gitExtras.saves.deliver(reqId: $0.reqId, $0, error: nil) }
     }

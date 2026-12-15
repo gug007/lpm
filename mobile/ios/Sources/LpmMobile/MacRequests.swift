@@ -12,6 +12,12 @@ enum MacRequestError: LocalizedError {
         case .disconnected: return "Lost the connection to the Mac."
         }
     }
+
+    /// The Mac may have done what was asked without getting to say so.
+    var unanswered: Bool {
+        if case .mac = self { return false }
+        return true
+    }
 }
 
 /// Matches each reply to the request waiting on it. The Mac answers these on a
