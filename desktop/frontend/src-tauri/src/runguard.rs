@@ -2,9 +2,10 @@
 // the user's account, so the local socket checks who is calling before the
 // verbs a run must never use on itself: answering or dismissing a question,
 // replying in its thread (which answers in words), pairing a phone or a
-// computer, and starting a task in the app's terminals (`lpm run`, a duplicate
+// computer, starting a task in the app's terminals (`lpm run`, a duplicate
 // that runs one, or carrying a run on in a terminal), whose processes would sit outside the run and so
-// could answer for it. Nor can it change an lpm skill or a to-do, which a
+// could answer for it, and sending a prompt to an agent tab (`lpm send`,
+// `lpm when-done`), whose agent would then do what the run is refused. Nor can it change an lpm skill or a to-do, which a
 // person sends to their agent later. A service it starts runs in lpm's own pane, outside the
 // run, so that pane counts as the run's (runguard_starts.rs). The app's own
 // UI, phones and Telegram answer in-process and never meet this check.
@@ -34,6 +35,7 @@ const REFUSAL: &str = "An automation run can't answer, dismiss or reply to autom
 const AGENT_REFUSAL: &str = "An automation run can't copy files to or run commands on another computer. Run it from a terminal in lpm.";
 const SKILL_REFUSAL: &str = "An automation run can't change lpm skills: the next person to use one would send what the run wrote. Change them in lpm.";
 const TODO_REFUSAL: &str = "An automation run can't change to-dos: whoever runs one later would send what the run wrote. Change them in lpm.";
+const PROMPT_REFUSAL: &str = "An automation run can't send prompts to agent tabs (lpm send or lpm when-done): the agent there would do what the run itself can't. Send them from lpm.";
 const TASK_REFUSAL: &str = "An automation run can't start tasks in lpm's terminals (lpm run, lpm automations take-over, or lpm duplicate or lpm worktree with --run or --command): they would run outside the automation.";
 
 struct Mark {
@@ -64,6 +66,8 @@ pub fn refused(verb: &str) -> bool {
             | "take_over_job"
             | "agent_cp"
             | "agent_exec"
+            | "send_prompt"
+            | "when_done"
     )
 }
 
@@ -92,11 +96,17 @@ pub fn refusal(verb: &str) -> String {
     let text = match verb {
         "run_task" | "take_over_job" | "duplicate_project" | "duplicate_worktree" => TASK_REFUSAL,
         "agent_cp" | "agent_exec" => AGENT_REFUSAL,
+        "send_prompt" | "when_done" => PROMPT_REFUSAL,
         "lpm_commands" => SKILL_REFUSAL,
         "todos" => TODO_REFUSAL,
         _ => REFUSAL,
     };
-    if verb.ends_with("_pair") || matches!(verb, "run_task" | "lpm_commands" | "todos") {
+    if verb.ends_with("_pair")
+        || matches!(
+            verb,
+            "run_task" | "lpm_commands" | "todos" | "send_prompt" | "when_done"
+        )
+    {
         format!("ERROR: {text}")
     } else {
         serde_json::json!({ "ok": false, "error": text }).to_string()

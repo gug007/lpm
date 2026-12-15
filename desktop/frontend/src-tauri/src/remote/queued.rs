@@ -54,19 +54,43 @@ fn queue(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
         .filter(|a| !a.is_empty())
         .ok_or("Only an agent's tab holds prompts for later.")?;
     let label = hub.inner.labels.lock().unwrap().get(terminal).cloned();
-    let prompt = NewPrompt {
-        project_name: field("project").to_string(),
-        history_key: key,
-        terminal_label: label.unwrap_or_default(),
+    let prompt = done_prompt(
+        field("project"),
+        key,
+        label.unwrap_or_default(),
         agent,
-        text: field("text").to_string(),
+        field("text"),
+    );
+    hold(app, prompt).map(drop)
+}
+
+/// A prompt for a tab's agent, held until it isn't mid-turn: Send later's
+/// "done" kind, kept under the tab's lasting key.
+pub(crate) fn done_prompt(
+    project: &str,
+    key: String,
+    label: String,
+    agent: String,
+    text: &str,
+) -> NewPrompt {
+    NewPrompt {
+        project_name: project.to_string(),
+        history_key: key,
+        terminal_label: label,
+        agent,
+        text: text.to_string(),
         images: Default::default(),
         due_at: chrono::Utc::now().timestamp_millis(),
         kind: KIND_DONE.into(),
         repeat_ms: 0,
         after: None,
-    };
-    send_later::send_later_add(app.clone(), app.state::<Arc<SendLaterStore>>(), prompt).map(drop)
+    }
+}
+
+/// Queues a prompt the way the phone does, so it shows in the same tray on
+/// the desktop and the phone. `lpm send` (tabsend.rs) comes through here too.
+pub(crate) fn hold(app: &AppHandle, prompt: NewPrompt) -> Result<ScheduledPrompt, String> {
+    send_later::send_later_add(app.clone(), app.state::<Arc<SendLaterStore>>(), prompt)
 }
 
 /// The reply to every verb: the whole list, and the error when it was refused.

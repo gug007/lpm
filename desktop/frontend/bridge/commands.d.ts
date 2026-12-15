@@ -574,6 +574,7 @@ export function PickInBrowser(...args: any[]): Promise<any>;
 export function CancelBrowserPick(...args: any[]): Promise<any>;
 export function TakeOpenLink(...args: any[]): Promise<any>;
 export function HideBrowser(...args: any[]): Promise<any>;
+export function KeepBrowsers(ids: string[]): Promise<Record<string, string>>;
 export function CloseBrowser(...args: any[]): Promise<any>;
 export function CopyClaudeSessionForFork(...args: any[]): Promise<boolean | null>;
 export function SetBrowserTheme(...args: any[]): Promise<any>;

@@ -27,6 +27,7 @@ import {
   countPersistedTabs,
   getProjectTerminals,
 } from "../terminals";
+import { countPageTabs } from "../pageTabs";
 import { chordLabel } from "../keys";
 import type { RemoteAgentLaunch } from "../remoteAgentTabs";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
@@ -46,7 +47,7 @@ export function GlobalTerminalsView({
 }: GlobalTerminalsViewProps) {
   const [terminalCount, setTerminalCount] = useState(() => {
     const saved = getProjectTerminals(GLOBAL_TERMINALS_KEY);
-    return countPersistedTabs(saved.panes);
+    return countPersistedTabs(saved.panes) + countPageTabs(GLOBAL_TERMINALS_KEY);
   });
 
   const terminalRef = useRef<TerminalViewHandle>(null);

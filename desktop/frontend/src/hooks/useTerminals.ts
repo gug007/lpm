@@ -31,6 +31,7 @@ import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
 import { useOpenAppTab } from "./terminals/useOpenAppTab";
 import { useApplyLayout } from "./terminals/useApplyLayout";
 import { useDefaultLayout } from "./terminals/useDefaultLayout";
+import { forgetPageTabs } from "../pageTabs";
 
 export { type StartedTab, type TerminalStartOpts, type UseTerminalsResult } from "./terminals/types";
 
@@ -413,6 +414,8 @@ export function useTerminals(
           if (isPeerName(t.id)) return;
           StopTerminal(t.id).catch(() => {});
         });
+        // Its pages close with it, unlike in a reload, which never gets here.
+        forgetPageTabs(projectName);
       }
     };
   }, [

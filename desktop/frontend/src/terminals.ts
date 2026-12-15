@@ -1,6 +1,6 @@
 import { LoadTerminals, SaveTerminals } from "../bridge/commands";
 import { main } from "../bridge/models";
-import type { SessionTitleSource, TabFork } from "./paneTree";
+import type { SessionTitleSource, TabFork, TerminalInstance } from "./paneTree";
 import { disambiguateLabelAgainst } from "./terminalLabels";
 import type { TerminalMemoryRef } from "./terminalMemory";
 
@@ -41,6 +41,9 @@ export interface PersistedTab {
   // A peer opened it here and leaves bringing it back to us (see TerminalInstance).
   restoreHere?: boolean;
   forkOf?: TabFork;
+  // A tab with no terminal, put back by a restore after a reload (pageTabs.ts).
+  // Never on disk.
+  page?: TerminalInstance;
 }
 
 // Mirrors the Go binding (main.PaneNode) so it round-trips through the

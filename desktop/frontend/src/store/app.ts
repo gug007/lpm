@@ -86,6 +86,7 @@ import {
   appendPersistedTab,
   removePersistedTabById,
 } from "../terminals";
+import { closeProjectPages } from "../keptPages";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
 import { listedProjects } from "./openedArchive";
@@ -643,6 +644,7 @@ function forgetRemovedProjects(set: AppSet, get: AppGet, names: string[]) {
   onProjectsRemoved(names);
   for (const name of names) {
     forgetProjectTerminals(name);
+    closeProjectPages(name);
     window.localStorage.removeItem(activeChatStorageKey(name));
   }
   const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };

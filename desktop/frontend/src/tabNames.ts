@@ -1,4 +1,4 @@
-// The names a tab answers to when a command names it (`lpm close`, `lpm focus`),
+// The names a tab answers to when a command names it (`lpm close`, `lpm focus`, `lpm send`),
 // and the tabs of each project the main window holds, by those names.
 
 import { terminalDisplayLabel, type TerminalInstance } from "./paneTree";
@@ -9,6 +9,10 @@ import { terminalStripLabel } from "./tabCommand";
 export interface TabNames {
   id: string;
   names: string[];
+  /** The tab's lasting key, which outlives its id across restarts. */
+  key?: string;
+  /** The agent it runs, or "" for a plain terminal. */
+  agent?: string;
 }
 
 export const tabNames = (t: TerminalInstance): string[] => [

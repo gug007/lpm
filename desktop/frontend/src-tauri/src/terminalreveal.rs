@@ -9,7 +9,6 @@
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
 use crate::status::{StatusEntry, StatusStore, STATUS_ERROR, STATUS_WAITING};
-use crate::sys::MACHINE;
 use serde::Deserialize;
 use serde_json::json;
 use tauri::{AppHandle, Manager};
@@ -35,8 +34,8 @@ pub fn cmd_reveal_terminal(args: &[String], store: &StatusStore, app: &AppHandle
     else {
         return "ERROR: usage: reveal_terminal --request-hex=<JSON>".into();
     };
-    if crate::sys::headless() || app.get_webview_window("main").is_none() {
-        return format!("ERROR: open the lpm app on your {MACHINE} to show a tab");
+    if let Some(error) = crate::tab_requests::no_window(app, "show a tab") {
+        return error;
     }
     let (wanted, project, named) = match ask.tab.trim() {
         "" => match neediest(

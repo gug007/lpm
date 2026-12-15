@@ -66,6 +66,7 @@ import {
   subscribeTerminalsChanged,
   type PersistedHistoryEntry,
 } from "../terminals";
+import { countPageTabs } from "../pageTabs";
 import { type SessionRow } from "../agentSessions";
 import { spawnPrompt } from "../spawnPrompt";
 import { reportOpenedTab, type OpenedTab } from "../tabClose/openedTab";
@@ -186,7 +187,7 @@ export function ProjectDetail({
 
   const [terminalCount, setTerminalCount] = useState(() => {
     const saved = getProjectTerminals(project.name);
-    return countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0);
+    return (countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0)) + countPageTabs(project.name);
   });
 
   useEffect(() => {

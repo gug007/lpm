@@ -283,6 +283,7 @@ mod label_git;
 mod label_probes;
 mod label_template;
 mod label_watch;
+mod leftover_pages;
 mod lesson;
 mod lifecycle;
 mod limit_reminders;
@@ -521,6 +522,7 @@ mod syspower;
 mod tab_close;
 mod tab_requests;
 mod tab_when_done;
+mod tabsend;
 mod tabshare;
 mod tailnet;
 mod tailnet_cmds;
@@ -722,6 +724,7 @@ use jobs::*;
 use keepawake_cmds::{keep_awake_set, keep_awake_set_prefs, keep_awake_state};
 use keepawake_lid::keep_awake_lid;
 use label_probes::refresh_action_label;
+use leftover_pages::*;
 use lesson::*;
 use lifecycle::{quit_app, quit_request_heard};
 use limit_reminders::*;
@@ -1038,6 +1041,7 @@ pub fn run() {
         .manage(peer_hub.clone())
         .manage(peer_client_hub)
         .on_menu_event(menu::handle_event)
+        .on_page_load(leftover_pages::clear_on_reload)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Focused(focused) = event {
                 statusroute::used_here();
