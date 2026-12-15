@@ -55,6 +55,12 @@ data class Project(
     /** Some agent reports here, a seen one included. */
     val hasAgentStatus: Boolean get() = statusEntries.isNotEmpty() || seenEntries.isNotEmpty()
 
+    /** The placeholder, when it's the only service the project has. */
+    val placeholderService: Service?
+        get() = allServices.singleOrNull()?.takeIf {
+            !it.hasSystemCmd && it.configCmd.trim() == PLACEHOLDER_SERVICE_CMD
+        }
+
     /**
      * A copy with fresh status — used by the status-changed push, which must not
      * erase the project's services/actions.
@@ -109,8 +115,17 @@ data class Project(
 }
 
 /**
+ * What adding a folder on the Mac writes when nothing in it says what to run
+ * (projects_crud.rs `dev_services`).
+ */
+const val PLACEHOLDER_SERVICE_CMD = "echo 'configure me'"
+
+private val SYSTEM_CMDS = listOf("cmdMacos", "cmdLinux", "cmdWindows")
+
+/**
  * A service, on the [port] this project runs it on. [configPort] is the port as the
- * config writes it, on a copy whose ports moved; [configCmd] the command as written.
+ * config writes it, on a copy whose ports moved; [configCmd] the command as written,
+ * and [hasSystemCmd] that one system or another runs its own in its place.
  * A started service whose command ended is [exited]; [exitCode] is null when the
  * shell couldn't say. [restart] is whether it's set to start again when it crashes,
  * null from a Mac that can't do that; [restarting] that the Mac is about to, and
@@ -123,6 +138,7 @@ data class Service(
     val exitCode: Int? = null,
     val configPort: Int? = null,
     val configCmd: String = "",
+    val hasSystemCmd: Boolean = false,
     val restart: Boolean? = null,
     val restarting: ServiceRestarting? = null,
     val gaveUpAfter: Int? = null
@@ -135,6 +151,7 @@ data class Service(
             port = o.int("port") ?: 0,
             configPort = o.int("configPort"),
             configCmd = o.string("configCmd") ?: o.string("cmd").orEmpty(),
+            hasSystemCmd = SYSTEM_CMDS.any { o.string(it) != null },
             exited = o.bool("exited") ?: false,
             exitCode = o.int("exitCode"),
             restart = o.bool("restart"),

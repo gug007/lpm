@@ -18,8 +18,9 @@ const STEPS: Step[] = [
         <code className="font-mono text-[0.9em]">:port</code>. lpm uses your
         existing SSH setup: your keys, your{" "}
         <code className="font-mono text-[0.9em]">~/.ssh/config</code>
-        {". "}If you can reach the machine with a key as root, or as a user
-        with passwordless sudo, so can lpm.
+        {". "}If you can reach the machine as root, or as a user who can use
+        sudo, so can lpm. When it wants a password, for the login or for sudo,
+        lpm asks you for it once and doesn&rsquo;t keep it.
       </>
     ),
   },
@@ -33,7 +34,8 @@ const STEPS: Step[] = [
         <code className="font-mono text-[0.9em]">lpm</code> command-line tool,
         and, where systemd runs, a service that comes back up on boot. On a small
         server this takes a few minutes, most of it the download and the system
-        packages.
+        packages, and lpm shows each step as it goes, the download with how much
+        has arrived.
       </>
     ),
   },

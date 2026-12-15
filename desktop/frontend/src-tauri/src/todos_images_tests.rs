@@ -15,7 +15,12 @@ fn dirs() -> Dirs {
     for d in [&temp, &home] {
         std::fs::create_dir_all(d).unwrap();
     }
-    Dirs { _tmp: tmp, root, temp, home }
+    Dirs {
+        _tmp: tmp,
+        root,
+        temp,
+        home,
+    }
 }
 
 fn file(dir: &Path, name: &str) -> String {
@@ -46,14 +51,22 @@ fn copies_temp_images_and_points_the_text_at_the_copies() {
     let d = dirs();
     let shot = file(&d.temp, "Screenshot at 22.08.png");
     let clip = file(&d.temp, "clipboard-x.png");
-    let text = format!("{}\nWhy is this off? {clip} and {clip}", quote_image_path(&shot));
+    let text = format!(
+        "{}\nWhy is this off? {clip} and {clip}",
+        quote_image_path(&shot)
+    );
     let kept = keep_in(&d.root, &d.temp, "t1", &text);
     let own = d.root.join("t1");
     let (one, two) = (own.join("image-1.png"), own.join("image-2.png"));
     let quoted = |p: &Path| quote_image_path(&p.to_string_lossy());
     assert_eq!(
         kept,
-        format!("{}\nWhy is this off? {} and {}", quoted(&one), quoted(&two), quoted(&two))
+        format!(
+            "{}\nWhy is this off? {} and {}",
+            quoted(&one),
+            quoted(&two),
+            quoted(&two)
+        )
     );
     assert!(one.is_file() && two.is_file());
     assert!(!own.join("image-3.png").exists());
@@ -64,7 +77,11 @@ fn leaves_the_owners_own_files_and_missing_ones_as_written() {
     let d = dirs();
     let logo = file(&d.home, "logo.png");
     let gone = d.temp.join("gone.png").to_string_lossy().into_owned();
-    let text = format!("Make {} round, like {}", quote_image_path(&logo), quote_image_path(&gone));
+    let text = format!(
+        "Make {} round, like {}",
+        quote_image_path(&logo),
+        quote_image_path(&gone)
+    );
     assert_eq!(keep_in(&d.root, &d.temp, "t1", &text), text);
     assert!(!d.root.join("t1").exists());
 }
@@ -77,7 +94,10 @@ fn keeps_its_own_copies_and_adopts_another_todos() {
     assert_ne!(first, clip);
     assert_eq!(keep_in(&d.root, &d.temp, "t1", &first), first);
     let restored = keep_in(&d.root, &d.temp, "t2", &first);
-    assert_eq!(restored, quote_image_path(&d.root.join("t2").join("image-1.png").to_string_lossy()));
+    assert_eq!(
+        restored,
+        quote_image_path(&d.root.join("t2").join("image-1.png").to_string_lossy())
+    );
 }
 
 #[test]

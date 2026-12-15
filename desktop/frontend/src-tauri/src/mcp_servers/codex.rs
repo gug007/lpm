@@ -13,8 +13,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use toml_edit::{DocumentMut, Item, Table, TableLike};
 
-const NEW_USER_TOML: Missing = Missing::Create { mode: 0o600, empty: "" };
-const NEW_PROJECT_TOML: Missing = Missing::Create { mode: 0o644, empty: "" };
+const NEW_USER_TOML: Missing = Missing::Create {
+    mode: 0o600,
+    empty: "",
+};
+const NEW_PROJECT_TOML: Missing = Missing::Create {
+    mode: 0o644,
+    empty: "",
+};
 
 fn toml_error(text: &str, e: &toml_edit::TomlError) -> String {
     let line = e
@@ -103,7 +109,10 @@ pub fn scan(places: &Places, out: &mut Scan) {
                     }
                     list.push(f);
                 } else if let (Some(on), true) = (enabled(t), out.codex_trusted) {
-                    if let Some(g) = list.iter_mut().find(|g| g.scope == Scope::User && g.name == name) {
+                    if let Some(g) = list
+                        .iter_mut()
+                        .find(|g| g.scope == Scope::User && g.name == name)
+                    {
                         g.on = on;
                         g.per_project = true;
                         g.override_path = Some(file.clone());
@@ -147,7 +156,11 @@ fn file_for(scope: Scope, places: &Places) -> Result<(std::path::PathBuf, Missin
     }
 }
 
-fn edit(file: &Path, missing: Missing, change: impl Fn(&mut DocumentMut) -> Result<bool, String>) -> Result<(), String> {
+fn edit(
+    file: &Path,
+    missing: Missing,
+    change: impl Fn(&mut DocumentMut) -> Result<bool, String>,
+) -> Result<(), String> {
     edit_file(file, missing, |text| {
         let mut doc = parse(text, file)?;
         if !change(&mut doc)? {
@@ -178,7 +191,10 @@ pub fn upsert(
     let id = super::found::source_id(Agent::Codex, scope, "");
     edit(&file, missing, |doc| {
         let servers = servers_mut(doc)?;
-        let current = servers.get(name).and_then(Item::as_table_like).filter(|t| defines(*t));
+        let current = servers
+            .get(name)
+            .and_then(Item::as_table_like)
+            .filter(|t| defines(*t));
         check(current, base.get(&id))?;
         if !servers.contains_key(name) {
             servers.insert(name, Item::Table(Table::new()));
@@ -195,7 +211,10 @@ pub fn upsert(
 pub fn remove(found: &Found, expected: Option<&String>) -> Result<(), String> {
     edit(&found.path, Missing::Skip, |doc| {
         let servers = servers_mut(doc)?;
-        check(servers.get(&found.name).and_then(Item::as_table_like), expected)?;
+        check(
+            servers.get(&found.name).and_then(Item::as_table_like),
+            expected,
+        )?;
         Ok(servers.remove(&found.name).is_some())
     })
 }
@@ -204,10 +223,16 @@ pub fn remove(found: &Found, expected: Option<&String>) -> Result<(), String> {
 /// setting when the project has one, else its own `enabled`.
 pub fn set_enabled(found: &Found, on: bool) -> Result<(), String> {
     let overriding = found.override_path.is_some();
-    let file = found.override_path.clone().unwrap_or_else(|| found.path.clone());
+    let file = found
+        .override_path
+        .clone()
+        .unwrap_or_else(|| found.path.clone());
     edit(&file, Missing::Skip, |doc| {
         let servers = servers_mut(doc)?;
-        let Some(t) = servers.get_mut(&found.name).and_then(Item::as_table_like_mut) else {
+        let Some(t) = servers
+            .get_mut(&found.name)
+            .and_then(Item::as_table_like_mut)
+        else {
             return Err("modified".into());
         };
         if overriding {

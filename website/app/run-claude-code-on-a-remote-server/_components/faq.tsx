@@ -112,7 +112,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How much does a VPS for running Claude Code cost?",
     answer:
-      "It depends on the provider. lpm plus a project's services is comfortable on a 2 GB / 2 vCPU box, which is usually one of a provider's smaller plans. A spare desktop, a home server, or an old workstation on your own network does the same job for the price of the electricity. lpm does not care where the machine came from, only that you can SSH into it as root or as a user with passwordless sudo.",
+      "It depends on the provider. lpm plus a project's services is comfortable on a 2 GB / 2 vCPU box, which is usually one of a provider's smaller plans. A spare desktop, a home server, or an old workstation on your own network does the same job for the price of the electricity. lpm does not care where the machine came from, only that you can SSH into it as root or as a user who can use sudo.",
   },
   {
     question: "Is there a Linux version of the lpm app?",

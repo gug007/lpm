@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.tabshare.TabShareState
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
@@ -62,6 +63,7 @@ class ProjectDetailActions(
     val continueIn: (TerminalInfo, HandoffAgent) -> Unit = { _, _ -> },
     val closeOthers: (TerminalInfo) -> Unit = {},
     val keepOpen: (TerminalInfo) -> Unit = {},
+    val share: (TerminalInfo) -> Unit = {},
     val showOnMac: (TerminalInfo) -> Unit = {},
     val undoClose: () -> Unit = {},
     val toggleService: (Service) -> Unit = {},
@@ -80,7 +82,13 @@ class ProjectDetailActions(
     val openChecks: () -> Unit = {},
     val openReview: () -> Unit = {},
     /** The branch's pull request changed: ask what its reviewers wrote. */
-    val loadReview: () -> Unit = {}
+    val loadReview: () -> Unit = {},
+    val openIssues: () -> Unit = {},
+    /** The Git section showed, or the Mac came back: ask for the open issues. */
+    val loadIssues: () -> Unit = {},
+    val openWaiting: () -> Unit = {},
+    /** The Git section showed with `gh`, or the Mac came back: ask what waits on your review. */
+    val loadWaiting: () -> Unit = {}
 )
 
 /**
@@ -100,12 +108,14 @@ fun ProjectDetailScreen(
     menu: @Composable RowScope.() -> Unit = {},
     connectionStatusBar: @Composable () -> Unit = {},
     todos: @Composable () -> Unit = {},
+    aboveServices: @Composable () -> Unit = {},
     belowServices: @Composable () -> Unit = {},
     usage: @Composable () -> Unit = {},
     tabClaudeAccountMenu: @Composable ColumnScope.(
         TerminalInfo,
         working: Boolean
-    ) -> Unit = { _, _ -> }
+    ) -> Unit = { _, _ -> },
+    tabShares: TabShareState = TabShareState()
 ) {
     Column(
         modifier
@@ -157,8 +167,9 @@ fun ProjectDetailScreen(
                             }
                         }
                         QueuedSection(state, actions)
-                        TabsSection(state, actions, tabClaudeAccountMenu)
+                        TabsSection(state, actions, tabClaudeAccountMenu, tabShares)
                         ProjectGitSection(state, actions)
+                        aboveServices()
                         ServicesSection(state, actions)
                         if (state.showsTodos) todos()
                         belowServices()
@@ -217,7 +228,8 @@ private fun QueuedSection(state: ProjectDetailUiState, actions: ProjectDetailAct
 private fun TabsSection(
     state: ProjectDetailUiState,
     actions: ProjectDetailActions,
-    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit
+    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit,
+    shares: TabShareState
 ) {
     val tabs = state.tabs
     if (tabs != null && state.isEmpty) return
@@ -244,7 +256,8 @@ private fun TabsSection(
                     onPin = { actions.pin(tab.terminal) },
                     onRename = { actions.rename(tab.terminal) },
                     onClose = { actions.close(tab.terminal) },
-                    extras = tabMenuExtras(state, tabs, tab, actions, claudeAccountMenu)
+                    extras = tabMenuExtras(state, tabs, tab, actions, claudeAccountMenu, shares),
+                    share = shares.share(tab.terminal.id)
                 )
             }
         }
@@ -306,7 +319,8 @@ private fun tabMenuExtras(
     tabs: List<TabEntry>,
     tab: TabEntry,
     actions: ProjectDetailActions,
-    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit
+    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit,
+    shares: TabShareState
 ): TabMenuExtras {
     val term = tab.terminal
     val claudeAccount: @Composable ColumnScope.() -> Unit = {
@@ -319,6 +333,7 @@ private fun tabMenuExtras(
     }
     val keepOpen = { actions.keepOpen(term) }
         .takeIf { term.closesWhenDone && state.canCloseWhenDone }
+    val share = { actions.share(term) }.takeIf { shares.available }
     val continueIn: (@Composable ColumnScope.() -> Unit)? =
         if (state.canContinueInAgent && term.canContinueIn) {
             {
@@ -336,6 +351,7 @@ private fun tabMenuExtras(
             continueIn = continueIn,
             claudeAccount = claudeAccount,
             moveTo = moveTo,
+            share = share,
             keepOpen = keepOpen
         )
     }
@@ -349,6 +365,7 @@ private fun tabMenuExtras(
         closeOthers = { actions.closeOthers(term) }.takeIf { others },
         claudeAccount = claudeAccount,
         moveTo = moveTo,
+        share = share,
         keepOpen = keepOpen
     )
 }

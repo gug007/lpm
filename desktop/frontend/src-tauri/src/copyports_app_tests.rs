@@ -11,7 +11,8 @@ fn service(port: i64) -> ServiceFull {
 
 fn services() -> BTreeMap<String, ServiceFull> {
     let mut web = service(3000);
-    web.env.insert("API_URL".into(), "http://localhost:3001".into());
+    web.env
+        .insert("API_URL".into(), "http://localhost:3001".into());
     web.ready = Some(ReadySpec::Port(3001));
     BTreeMap::from([
         ("web".to_string(), web),

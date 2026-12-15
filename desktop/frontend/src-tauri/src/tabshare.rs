@@ -17,11 +17,13 @@ use tauri::{AppHandle, Emitter, Manager};
 
 mod machines;
 mod people;
+mod phones;
 pub(crate) use machines::{answer_machine, machine_left, KNOCK_EVENT, TAB_SHARE_FEATURE};
 pub(crate) use people::{ask_type, typed, TYPED_EVENT};
 pub(crate) use people::{
     peer_share_decline_ask, peer_share_qr, peer_share_set_guest_can_type, peer_share_take_keyboards,
 };
+pub(crate) use phones::{phone_listing, share_edit, share_tab, Knock};
 
 pub(crate) const CHANGED_EVENT: &str = "peer-share-changed";
 pub(crate) const INVITE_PREFIX: &str = "lpm-share:";
@@ -504,18 +506,25 @@ pub(crate) fn begin_join(
     via: Via,
 ) -> Result<JoinTicket, JoinRefusal> {
     let answerable = machines::someone_answers(app);
-    let (ticket, by_machine) = {
+    let (ticket, by_machine, knock) = {
         let mut reg = registry();
         if !answerable && reg.by_secret(secret).is_some() {
             return Err(JoinRefusal::NobodyToAnswer);
         }
         let ticket = reg.begin_join(secret, name, code, via)?;
-        let by_machine = reg.share(&ticket.share).is_some_and(|s| s.by_machine);
-        (ticket, by_machine)
+        let share = reg.share(&ticket.share);
+        let by_machine = share.is_some_and(|s| s.by_machine);
+        let knock = share
+            .zip(reg.waiting.iter().find(|w| w.id == ticket.id))
+            .map(|(s, w)| phones::join_knock(w, s));
+        (ticket, by_machine, knock)
     };
     changed(app);
     if by_machine {
         let _ = app.emit(KNOCK_EVENT, ());
+    }
+    if let Some(knock) = knock {
+        crate::remote::push_share_knock(app, &knock);
     }
     Ok(ticket)
 }

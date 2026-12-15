@@ -606,10 +606,7 @@ fn cmd_duplicate_project(
                 None,
                 issue
                     .as_ref()
-                    .map(|i| crate::issue_branch::IssueStart {
-                        number: i.number,
-                        title: i.title.clone(),
-                    })
+                    .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
                     .as_ref(),
             )
         } else {

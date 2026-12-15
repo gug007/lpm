@@ -141,7 +141,10 @@ fn state_cmd(kind: AgentKind, state: &str) -> String {
 
 fn session_cmd(kind: AgentKind) -> String {
     let prep = sid_prep();
-    let frame = format!("set_resume '$pq' $LPM_PANE_ID $sid --provider={}", kind.id());
+    let frame = format!(
+        "set_resume '$pq' $LPM_PANE_ID $sid --provider={}",
+        kind.id()
+    );
     Hook {
         prep: &prep,
         frame: &frame,

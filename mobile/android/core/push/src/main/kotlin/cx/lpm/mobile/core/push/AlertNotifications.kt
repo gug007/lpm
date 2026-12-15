@@ -281,7 +281,8 @@ internal fun Context.macNoticeNotification(
 
         PushMacNotice.CI -> CI_CHANNEL
 
-        PushMacNotice.GENERATE, PushMacNotice.SIGNIN, PushMacNotice.OPEN_TAB ->
+        PushMacNotice.GENERATE, PushMacNotice.SIGNIN, PushMacNotice.SHARE,
+        PushMacNotice.OPEN_TAB ->
             PushKind.Waiting.channelId
 
         else -> REMINDER_CHANNEL

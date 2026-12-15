@@ -171,6 +171,18 @@ describe("translateResult", () => {
     ]);
   });
 
+  it("prefixes the project each pull request is checked out in, and a new checkout's", () => {
+    const list = { problem: null, total: 2, pulls: [{ number: 57, checkedOutIn: "app-pr57" }, { number: 42, checkedOutIn: null }] };
+    expect(translateResult("project_pull_requests", A, list)).toEqual({
+      ...list,
+      pulls: [
+        { number: 57, checkedOutIn: prefixName(A, "app-pr57") },
+        { number: 42, checkedOutIn: null },
+      ],
+    });
+    expect(translateResult("start_check_out_pull_request", A, "app-pr57")).toBe(prefixName(A, "app-pr57"));
+  });
+
   it("prefixes the names a batch removal couldn't remove", () => {
     expect(translateResult("remove_projects", A, ["app-2"])).toEqual([prefixName(A, "app-2")]);
   });
@@ -208,6 +220,15 @@ describe("translatePeerEventPayload", () => {
     expect(translatePeerEventPayload("status-changed", A, "app")).toBe(prefixName(A, "app"));
     expect(translatePeerEventPayload("ports-changed", A, "app")).toBe(prefixName(A, "app"));
     expect(translatePeerEventPayload("terminals-changed", A, "app")).toBe(prefixName(A, "app"));
+  });
+
+  it("marks the project of a service pane a paired computer pushes", () => {
+    expect(GLOBAL_PEER_EVENTS.has("log-update")).toBe(true);
+    expect(translatePeerEventPayload("log-update", A, { project: "app", pane: 1, content: "ok" })).toEqual({
+      project: prefixName(A, "app"),
+      pane: 1,
+      content: "ok",
+    });
   });
 
   it("prefixes the project root for git-changed and keeps files", () => {

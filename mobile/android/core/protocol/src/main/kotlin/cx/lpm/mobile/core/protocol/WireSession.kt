@@ -121,10 +121,11 @@ sealed interface WireSession {
         put("automationError", automationError)
         put("weeklyRecap", weeklyRecap)
         put("ci", ci)
-        // This app shows `lpm generate` and `lpm signin` requests; the Mac sends them
-        // only with `waiting` on.
+        // This app shows `lpm generate` and `lpm signin` requests, and people asking to
+        // join a shared tab; the Mac sends them only with `waiting` on.
         put("generate", true)
         put("signin", true)
+        put("share", true)
         putProjects(projects)
     }
 

@@ -29,7 +29,7 @@ fun WrappedDiffCodeBlock(block: DiffBlock, colors: DiffColors, modifier: Modifie
     Column(modifier) {
         block.lines.forEach { line ->
             key(line.id) {
-                val code = remember(line, colors) { lineText(line, colors) }
+                val code = remember(line, colors) { diffCodeText(line, colors) }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -65,14 +65,14 @@ fun WrappedDiffCodeBlock(block: DiffBlock, colors: DiffColors, modifier: Modifie
     }
 }
 
-private fun lineText(line: DiffCodeLine, colors: DiffColors): AnnotatedString =
-    buildAnnotatedString {
-        append(line.code)
-        line.tokens.forEach {
-            addStyle(SpanStyle(color = colors.token(it.token)), it.start, it.end)
-        }
-        line.emphasis.forEach {
-            val tint = if (it.added) colors.addWord else colors.delWord
-            addStyle(SpanStyle(background = tint), it.start, it.end)
-        }
+/** A line's code in its syntax colors, its changed words tinted. */
+fun diffCodeText(line: DiffCodeLine, colors: DiffColors): AnnotatedString = buildAnnotatedString {
+    append(line.code)
+    line.tokens.forEach {
+        addStyle(SpanStyle(color = colors.token(it.token)), it.start, it.end)
     }
+    line.emphasis.forEach {
+        val tint = if (it.added) colors.addWord else colors.delWord
+        addStyle(SpanStyle(background = tint), it.start, it.end)
+    }
+}

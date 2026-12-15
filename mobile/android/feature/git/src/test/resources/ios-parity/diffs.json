@@ -40,6 +40,11 @@
   "diff": "diff --git a/App.swift b/App.swift\nindex 1111111..2222222 100644\n--- a/App.swift\n+++ b/App.swift\n@@ -10,8 +10,11 @@ struct ContentView: View {\n     /* A block comment\n        that spans lines */\n-    let count = 0x1F + 1_000\n+    let count = 0x2F + 2_000 // more\n     var name = \"say \\\"hi\\\"\"\n+    guard let value = try? await load() else { return nil }\n\n+    /* opened\n+\n+       still open */ let after = 3.14\n     func body() -> some View { Text(\"x\") }\n\\ No newline at end of file\n"
  },
  {
+  "name": "code-like-file-headers",
+  "ext": "sql",
+  "diff": "diff --git a/schema.sql b/schema.sql\nindex 1111111..2222222 100644\n--- a/schema.sql\n+++ b/schema.sql\n@@ -4,4 +4,4 @@\n create table runs (\n--- old comment\n+++ counter\n   id integer\n );\ndiff --git a/seed.sql b/seed.sql\n--- a/seed.sql\n+++ b/seed.sql\n@@ -1,2 +1,2 @@\n--- first\n+-- second\n select 1;\n"
+ },
+ {
   "name": "rust",
   "ext": "rs",
   "diff": "@@ -1,4 +1,4 @@\n use std::io;\n-fn main() -> Result<(), Box<dyn Error>> {\n+pub fn main() -> Result<(), Box<dyn Error>> {\n     let mut v: Vec<u8> = Vec::new(); // bytes\n     println!(\"{}\", 42u32);\n"

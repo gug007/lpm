@@ -12,18 +12,29 @@ use crate::agentkind::AgentKind;
 use crate::git::git_out;
 use crate::rowstats::{changed_files, parse_shortstat};
 use crate::session_memory_files::{ensure_local_project, is_valid_name, write_session_at};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::path::Path;
 
 /// Enough of the conversation's end to say where it stands.
 const WANT_ITEMS: usize = 400;
 const MAX_SUFFIX: usize = 99;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HandoffMemory {
     pub name: String,
     pub path: String,
+}
+
+impl HandoffMemory {
+    fn in_dir(dir: &Path, name: String) -> Self {
+        let path = dir.join(format!("{name}.md"));
+        HandoffMemory {
+            path: path.to_string_lossy().into_owned(),
+            name,
+        }
+    }
 }
 
 /// `to_agent` is the CLI that continues ("codex"). `session` is the memory
@@ -39,10 +50,30 @@ pub fn write_handoff_memory(
     session: Option<String>,
     reason: Option<String>,
 ) -> Result<HandoffMemory, String> {
-    let to = agent_name(&to_agent).ok_or("unknown agent")?;
-    let from = agent_name(&provider).ok_or("unsupported agent session provider")?;
-    let root = ensure_local_project(&project)?;
-    let transcript = locate(&project, &provider, &session_id)?
+    write(
+        &project,
+        &provider,
+        &session_id,
+        &to_agent,
+        title,
+        session,
+        reason.as_deref(),
+    )
+}
+
+pub(crate) fn write(
+    project: &str,
+    provider: &str,
+    session_id: &str,
+    to_agent: &str,
+    title: Option<String>,
+    session: Option<String>,
+    reason: Option<&str>,
+) -> Result<HandoffMemory, String> {
+    let to = agent_name(to_agent).ok_or("unknown agent")?;
+    let from = agent_name(provider).ok_or("unsupported agent session provider")?;
+    let root = ensure_local_project(project)?;
+    let transcript = locate(project, provider, session_id)?
         .ok_or("This conversation isn't saved yet, so there's nothing to hand over.")?;
     let reader = Reader::open(transcript.clone(), WANT_ITEMS)
         .map_err(|e| format!("Couldn't read the conversation: {e}"))?;
@@ -61,17 +92,17 @@ pub fn write_handoff_memory(
         _ => transcript.path.to_string_lossy().into_owned(),
     };
     let handoff = Handoff {
-        from_cli: &provider,
+        from_cli: provider,
         from,
         to,
         date: &date,
         time: &time,
-        reason: reason.as_deref().map(str::trim).filter(|r| !r.is_empty()),
+        reason: reason.map(str::trim).filter(|r| !r.is_empty()),
         git: git.as_ref(),
         transcript: &transcript_path,
         conversation: &conversation,
     };
-    let dir = crate::session_memory_scope::memory_dir(&project)?;
+    let dir = crate::session_memory_scope::memory_dir(project)?;
     let existing = session.filter(|s| is_valid_name(s) && dir.join(format!("{s}.md")).is_file());
     let name = match existing {
         Some(name) => append_to(&dir, name, &timeline_entry(&handoff))?,
@@ -80,13 +111,69 @@ pub fn write_handoff_memory(
             create_in(&dir, &slug_of(&title), &new_session(&title, &handoff))?
         }
     };
-    Ok(HandoffMemory {
-        path: dir
-            .join(format!("{name}.md"))
-            .to_string_lossy()
-            .into_owned(),
-        name,
-    })
+    Ok(HandoffMemory::in_dir(&dir, name))
+}
+
+/// The memory of a conversation that goes on in the same agent on another
+/// computer, whole: `{ name, doc }`, as `install` takes it there.
+pub(crate) fn write_to_send(
+    project: &str,
+    provider: &str,
+    session_id: &str,
+    title: Option<String>,
+    session: Option<String>,
+    reason: Option<&str>,
+) -> Result<Value, String> {
+    let saved = write(
+        project, provider, session_id, provider, title, session, reason,
+    )?;
+    let doc = std::fs::read_to_string(&saved.path).map_err(|e| e.to_string())?;
+    Ok(json!({ "name": saved.name, "doc": doc }))
+}
+
+/// A memory session handed over from another computer, put in `project`'s
+/// memory under its own name when that name is free here or holds an earlier
+/// copy of the same session, and under a new one otherwise.
+pub(crate) fn install(project: &str, name: &str, doc: &str) -> Result<HandoffMemory, String> {
+    if !is_valid_name(name) {
+        return Err("The handed-over memory session has a name lpm can't use.".into());
+    }
+    ensure_local_project(project)?;
+    let dir = crate::session_memory_scope::memory_dir(project)?;
+    let name = install_in(&dir, name, doc)?;
+    Ok(HandoffMemory::in_dir(&dir, name))
+}
+
+fn install_in(dir: &Path, name: &str, doc: &str) -> Result<String, String> {
+    let held = std::fs::read_to_string(dir.join(format!("{name}.md"))).ok();
+    match held {
+        None => write_session_at(dir, name, doc, Some("")).map(|()| name.to_string()),
+        Some(held) if held == doc => Ok(name.to_string()),
+        Some(held) if carries_on(&held, doc) => {
+            write_session_at(dir, name, doc, Some(&held)).map(|()| name.to_string())
+        }
+        Some(_) => create_in(dir, name, doc),
+    }
+}
+
+/// Whether `doc` is `held` carried further: the same session, with every
+/// timeline entry `held` has.
+fn carries_on(held: &str, doc: &str) -> bool {
+    let title = |d: &str| {
+        d.lines()
+            .next()
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let entries = |d: &str| -> std::collections::HashSet<String> {
+        d.lines()
+            .filter(|l| l.starts_with("### "))
+            .map(|l| l.trim_end().to_string())
+            .collect()
+    };
+    let theirs = entries(doc);
+    title(held) == title(doc) && entries(held).iter().all(|e| theirs.contains(e))
 }
 
 /// OpenCode's path names a session inside its database, not a file to open.
@@ -193,6 +280,46 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "# Auth\n\n## Timeline\n\n### old\n\n### new\n"
+        );
+    }
+
+    #[test]
+    fn a_handed_over_session_lands_under_its_own_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let doc = "# Auth\n\n## Timeline\n\n### one\n";
+        assert_eq!(install_in(tmp.path(), "auth", doc).unwrap(), "auth");
+        assert_eq!(install_in(tmp.path(), "auth", doc).unwrap(), "auth");
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_session_carried_further_replaces_its_earlier_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("auth.md"), "# Auth\n\n### one\n").unwrap();
+        let further = "# Auth\n\n### one\n\n### two\n";
+        assert_eq!(install_in(tmp.path(), "auth", further).unwrap(), "auth");
+        assert_eq!(
+            std::fs::read_to_string(tmp.path().join("auth.md")).unwrap(),
+            further
+        );
+    }
+
+    #[test]
+    fn another_session_by_the_same_name_is_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("auth.md"), "# Auth\n\n### theirs\n").unwrap();
+        assert_eq!(
+            install_in(tmp.path(), "auth", "# Auth\n\n### mine\n").unwrap(),
+            "auth-2"
+        );
+        std::fs::write(tmp.path().join("docs.md"), "# Docs\n").unwrap();
+        assert_eq!(
+            install_in(tmp.path(), "docs", "# Billing\n").unwrap(),
+            "docs-2"
+        );
+        assert_eq!(
+            std::fs::read_to_string(tmp.path().join("auth.md")).unwrap(),
+            "# Auth\n\n### theirs\n"
         );
     }
 

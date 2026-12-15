@@ -41,11 +41,15 @@ export function JobFrequencyCard({
   patch,
   problem,
   ai,
+  event,
 }: {
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
   problem: string | null;
   ai: CronAIContext;
+  // The one project the job runs in, the paired computer it lives on, and
+  // whether its runs can work in a copy, for the event's pickers.
+  event: { project?: string; host?: string; canDuplicate: boolean };
 }) {
   // The form's cron line as of leaving the cron editor: while the form still
   // says that, coming back keeps the line as it was typed.
@@ -92,7 +96,7 @@ export function JobFrequencyCard({
     return (
       <div>
         <GroupLabel aside={kindToggle}>When</GroupLabel>
-        <EventScheduleRows draft={draft} patch={patch} problem={problem} />
+        <EventScheduleRows draft={draft} patch={patch} problem={problem} {...event} />
       </div>
     );
   }

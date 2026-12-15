@@ -42,7 +42,10 @@ fn orders_every_project_together_newest_first() {
 
 #[test]
 fn a_conversation_under_two_projects_counts_once() {
-    let found = newest_first(vec![codex_found("web", "same", 5), codex_found("web-copy", "same", 5)]);
+    let found = newest_first(vec![
+        codex_found("web", "same", 5),
+        codex_found("web-copy", "same", 5),
+    ]);
     assert_eq!(found.len(), 1);
 }
 

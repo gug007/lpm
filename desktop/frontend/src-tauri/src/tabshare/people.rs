@@ -113,8 +113,17 @@ impl Registry {
 // --- the guest connection's view (peer/guest.rs) ------------------------------
 
 pub(crate) fn ask_type(app: &AppHandle, session: &GuestSession) {
-    if registry().ask_type(session) {
-        changed(app);
+    let knock = {
+        let mut reg = registry();
+        if !reg.ask_type(session) {
+            return;
+        }
+        reg.live_guest(session)
+            .map(|(s, g)| super::phones::ask_knock(g, s))
+    };
+    changed(app);
+    if let Some(knock) = knock {
+        crate::remote::push_share_knock(app, &knock);
     }
 }
 

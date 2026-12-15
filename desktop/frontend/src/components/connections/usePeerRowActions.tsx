@@ -7,6 +7,7 @@ import { HostActionError } from "./HostActionError";
 import type { RowMenuItem } from "./RowMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { RenameModal } from "../RenameModal";
+import { useHostSudo } from "./useHostSudo";
 import { isLinuxHost, managesHostInstall, peerNoun } from "../../peer/platform";
 import { isMac } from "../../platform";
 import { isHostBehind } from "../../peer/hostVersion";
@@ -65,6 +66,7 @@ export function usePeerRowActions({
   // hostSkillDone: without this the row cannot tell the user it did anything.
   const [skillsDone, setSkillsDone] = useState(false);
   const [skills, setSkills] = useState<HostSkillState>("unknown");
+  const sudo = useHostSudo(name);
   // Installing is only possible on a machine we can reach ourselves, which is
   // what sshHost means. A Mac we merely dial has no such action, and neither
   // does a Linux or Windows desktop we happen to reach over SSH.
@@ -139,12 +141,13 @@ export function usePeerRowActions({
     }
   };
 
-  const update = async () => {
+  const update = async (sudoPassword?: string) => {
     setUpdating(true);
     setActionError(null);
     setSkillsDone(false);
     try {
-      await PeerUpdateHost(peer.slug);
+      const result = await PeerUpdateHost(peer.slug, sudoPassword);
+      if (sudo.askIfNeeded(result, actionLabel, (pw) => void update(pw))) return;
       await refresh();
     } catch (err) {
       setActionError(String(err));
@@ -155,12 +158,16 @@ export function usePeerRowActions({
 
   // On success this row is gone — the peer entry goes with the install — so
   // there is nothing to reset afterwards, only something to say if it fails.
-  const uninstall = async (purge: boolean) => {
+  const uninstall = async (purge: boolean, sudoPassword?: string) => {
     setRemoving(true);
     setActionError(null);
     setSkillsDone(false);
     try {
-      await PeerUninstallHost(peer.slug, purge);
+      const result = await PeerUninstallHost(peer.slug, purge, sudoPassword);
+      if (sudo.askIfNeeded(result, "Remove lpm", (pw) => void uninstall(purge, pw))) {
+        setRemoving(false);
+        return;
+      }
       await refresh();
     } catch (err) {
       setActionError(String(err));
@@ -343,6 +350,7 @@ export function usePeerRowActions({
           void uninstall(purgeData);
         }}
       />
+      {sudo.dialog}
       <RenameModal
         open={renaming}
         title={`Rename ${peerNoun(peer)}`}

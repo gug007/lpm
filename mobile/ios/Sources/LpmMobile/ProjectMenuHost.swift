@@ -28,6 +28,7 @@ struct ProjectMenuHost: ViewModifier {
     @State private var showAutomations = false
     @State private var showHistory = false
     @State private var showPrSheet = false
+    @State private var reviewersFor: PrKey?
     @State private var showAutoSheet = false
     @State private var confirmingDiscard = false
     @State private var showTerminalSettings = false
@@ -65,6 +66,8 @@ struct ProjectMenuHost: ViewModifier {
         @Bindable var git = sharedGit ?? ownGit
         content
             .navigationDestination(isPresented: $git.changes) { GitReviewView(project: project).environment(model) }
+            .navigationDestination(isPresented: $git.issues) { RepoIssuesScreen(project: project).environment(model) }
+            .navigationDestination(isPresented: $git.waiting) { PrInboxScreen(project: project).environment(model) }
             .navigationDestination(isPresented: $showFiles) { ProjectFilesScreen(project: project).environment(model) }
             .navigationDestination(isPresented: $showMemory) { MemoryScreen(project: project).environment(model) }
             .navigationDestination(isPresented: $showCommands) { CommandsScreen(project: project.name).environment(model) }
@@ -79,6 +82,9 @@ struct ProjectMenuHost: ViewModifier {
             }
             .sheet(isPresented: $showAutoSheet) {
                 GitAutoSheet(project: project).environment(model)
+            }
+            .sheet(item: $reviewersFor) { key in
+                PrReviewersSheet(key: key).environment(model)
             }
             .sheet(isPresented: $git.review) {
                 PrReviewSheet(project: project, onSpawnedTerminal: onSpawnedTerminal).environment(model)
@@ -177,6 +183,9 @@ struct ProjectMenuHost: ViewModifier {
                                       },
                                       onDiscard: { confirmingDiscard = true },
                                       onChecks: { git.checks = true },
+                                      onWaitingReview: model.prReview.canReview(project.name) ? { git.waiting = true } : nil,
+                                      onReviewers: ownPr.map { key in { reviewersFor = key } },
+                                      onUpdateBranch: ownPr.map { key in { updateBranch(key) } },
                                       onFind: onFind,
                                       onFinishPaused: finishPaused,
                                       onUndoTurns: onUndoTurns,
@@ -198,6 +207,18 @@ struct ProjectMenuHost: ViewModifier {
             }
             .onDisappear { isVisible = false }
             .modifier(GitChecksFollower(project: project.name))
+    }
+
+    /// The branch's open pull request on GitHub, when the Mac can change it.
+    private var ownPr: PrKey? {
+        guard model.prReview.available, let pr = model.gitChecks.checks(project.name)?.pr,
+              pr.site == "GitHub" else { return nil }
+        return PrKey(project: project.name, number: pr.number)
+    }
+
+    private func updateBranch(_ key: PrKey) {
+        Haptics.tap()
+        model.prReview.updateBranch(key, fromMenu: true)
     }
 
     private func rename() {
@@ -246,12 +267,16 @@ extension View {
     }
 }
 
-/// Whether the ⋯ menu's review screen, branch sheet and CI sheet are up. The
-/// project's screen holds it so its Git rows and title open the very same ones.
+/// Whether the ⋯ menu's review screen, branch sheet and CI sheet are up, and the
+/// Issues list. The project's screen holds it so its Git rows and title open the
+/// very same ones.
 @Observable
 final class ProjectGitScreens {
     var changes = false
     var branch = false
     var checks = false
     var review = false
+    /// The pull requests waiting on your review.
+    var waiting = false
+    var issues = false
 }

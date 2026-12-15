@@ -54,7 +54,12 @@ fn agent_line(i: usize, a: &TalkAgent, models: bool) -> String {
         line.push_str(&format!(". Models: {}", picks.join(", ")));
     }
     let mut levels: Vec<String> = Vec::new();
-    for e in a.models.iter().flat_map(|m| &m.efforts).filter(|e| !e.value.is_empty()) {
+    for e in a
+        .models
+        .iter()
+        .flat_map(|m| &m.efforts)
+        .filter(|e| !e.value.is_empty())
+    {
         let level = named(&e.value, &e.label);
         if !levels.contains(&level) {
             levels.push(level);

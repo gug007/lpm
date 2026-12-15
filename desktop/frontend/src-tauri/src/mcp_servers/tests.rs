@@ -140,7 +140,11 @@ fn adding_a_global_server_keeps_every_other_byte_and_reaches_every_account() {
     let sb = Sandbox::new("add");
     sb.write(&sb.main(), MAIN);
     sb.write(&sb.work(), "{\n  \"oauthAccount\": null\n}\n");
-    save::save(&sb.places(), &stdio("context7", Group::Global, &[Agent::Claude])).unwrap();
+    save::save(
+        &sb.places(),
+        &stdio("context7", Group::Global, &[Agent::Claude]),
+    )
+    .unwrap();
     let text = std::fs::read_to_string(sb.main()).unwrap();
     let expected = MAIN.replace(
         "      \"timeout\": 5\n    }\n  },",
@@ -176,7 +180,10 @@ fn an_edit_made_elsewhere_meanwhile_is_never_overwritten() {
     let sb = Sandbox::new("race");
     sb.write(&sb.main(), MAIN);
     let form = sb.form("global:alpha");
-    sb.write(&sb.main(), &MAIN.replace("\"command\": \"a\"", "\"command\": \"changed-by-claude\""));
+    sb.write(
+        &sb.main(),
+        &MAIN.replace("\"command\": \"a\"", "\"command\": \"changed-by-claude\""),
+    );
     let before = std::fs::read_to_string(sb.main()).unwrap();
     let mut input = stdio("alpha", Group::Global, &[Agent::Claude]);
     input.previous = Some(form.key.clone());
@@ -199,7 +206,10 @@ fn a_file_with_comments_is_refused_and_left_as_it_was() {
     let mut input = stdio("db", Group::Project, &[Agent::Claude]);
     input.env = vec![entry("DATABASE_PASSWORD", Some(SECRET))];
     let err = save::save(&sb.places(), &input).unwrap_err();
-    assert!(err.contains(".mcp.json") && err.contains("comments"), "{err}");
+    assert!(
+        err.contains(".mcp.json") && err.contains("comments"),
+        "{err}"
+    );
     assert!(!err.contains(SECRET));
     assert_eq!(std::fs::read_to_string(&mcp).unwrap(), jsonc);
     assert!(sb.list().errors.iter().any(|e| e.contains(".mcp.json")));
@@ -216,8 +226,15 @@ fn a_linked_claude_json_is_written_through_and_stays_a_link() {
     if std::os::windows::fs::symlink_file(&real, sb.main()).is_err() {
         return;
     }
-    save::save(&sb.places(), &stdio("context7", Group::Global, &[Agent::Claude])).unwrap();
-    assert!(std::fs::symlink_metadata(sb.main()).unwrap().file_type().is_symlink());
+    save::save(
+        &sb.places(),
+        &stdio("context7", Group::Global, &[Agent::Claude]),
+    )
+    .unwrap();
+    assert!(std::fs::symlink_metadata(sb.main())
+        .unwrap()
+        .file_type()
+        .is_symlink());
     assert_eq!(sb.json(&real)["mcpServers"]["context7"]["command"], "npx");
 }
 
@@ -225,9 +242,16 @@ fn a_linked_claude_json_is_written_through_and_stays_a_link() {
 fn a_project_server_is_shared_in_mcp_json_and_allowed_for_this_person() {
     let sb = Sandbox::new("project");
     sb.write(&sb.main(), MAIN);
-    save::save(&sb.places(), &stdio("context7", Group::Project, &[Agent::Claude])).unwrap();
+    save::save(
+        &sb.places(),
+        &stdio("context7", Group::Project, &[Agent::Claude]),
+    )
+    .unwrap();
     let mcp = sb.json(&sb.root().join(".mcp.json"));
-    assert_eq!(mcp["mcpServers"]["context7"]["args"], json!(["-y", "@upstash/context7-mcp"]));
+    assert_eq!(
+        mcp["mcpServers"]["context7"]["args"],
+        json!(["-y", "@upstash/context7-mcp"])
+    );
     let local = sb.json(&sb.root().join(".claude").join("settings.local.json"));
     assert_eq!(local["enabledMcpjsonServers"], json!(["context7"]));
     let row = sb.row("project:context7");
@@ -245,7 +269,10 @@ fn a_cloned_mcp_json_server_waits_until_switched_on() {
     let row = sb.row("project:cloned");
     assert!(!row.on);
     assert_eq!(row.problem.as_ref().unwrap().kind, "approval");
-    assert!(!sb.root().join(".claude").exists(), "nothing approved by listing");
+    assert!(
+        !sb.root().join(".claude").exists(),
+        "nothing approved by listing"
+    );
     save::set_enabled(&sb.places(), "project:cloned", true, None).unwrap();
     let local = sb.json(&sb.root().join(".claude").join("settings.local.json"));
     assert_eq!(local["enabledMcpjsonServers"], json!(["cloned"]));
@@ -256,15 +283,24 @@ fn a_cloned_mcp_json_server_waits_until_switched_on() {
 fn switching_off_in_a_project_names_it_in_every_accounts_project_entry() {
     let sb = Sandbox::new("switch");
     sb.write(&sb.main(), MAIN);
-    sb.write(&sb.work(), "{\n  \"mcpServers\": {\n    \"alpha\": { \"command\": \"a\", \"timeout\": 5 }\n  }\n}\n");
+    sb.write(
+        &sb.work(),
+        "{\n  \"mcpServers\": {\n    \"alpha\": { \"command\": \"a\", \"timeout\": 5 }\n  }\n}\n",
+    );
     save::set_enabled(&sb.places(), "global:alpha", false, None).unwrap();
     for file in [sb.main(), sb.work()] {
-        assert_eq!(sb.json(&file)["projects"][sb.key()]["disabledMcpServers"], json!(["alpha"]));
+        assert_eq!(
+            sb.json(&file)["projects"][sb.key()]["disabledMcpServers"],
+            json!(["alpha"])
+        );
     }
     let row = sb.row("global:alpha");
     assert!(!row.on && !row.everywhere);
     save::set_enabled(&sb.places(), "global:alpha", true, None).unwrap();
-    assert_eq!(sb.json(&sb.main())["projects"][sb.key()]["disabledMcpServers"], json!([]));
+    assert_eq!(
+        sb.json(&sb.main())["projects"][sb.key()]["disabledMcpServers"],
+        json!([])
+    );
     assert!(sb.row("global:alpha").on);
 }
 
@@ -275,11 +311,16 @@ fn a_private_server_goes_under_the_projects_entry() {
     let mut input = stdio("mine", Group::Project, &[Agent::Claude]);
     input.private = true;
     save::save(&sb.places(), &input).unwrap();
-    assert_eq!(sb.json(&sb.main())["projects"][sb.key()]["mcpServers"]["mine"]["command"], "npx");
+    assert_eq!(
+        sb.json(&sb.main())["projects"][sb.key()]["mcpServers"]["mine"]["command"],
+        "npx"
+    );
     assert!(!sb.root().join(".mcp.json").exists());
     input.agents.push(Agent::Codex);
     input.name = "mine2".into();
-    assert!(save::save(&sb.places(), &input).unwrap_err().contains("Codex"));
+    assert!(save::save(&sb.places(), &input)
+        .unwrap_err()
+        .contains("Codex"));
 }
 
 #[test]
@@ -287,7 +328,10 @@ fn a_kept_secret_stays_in_the_file_and_out_of_everything_lpm_shows_or_says() {
     let sb = Sandbox::new("secret");
     sb.write(&sb.main(), MAIN);
     let mut input = stdio("db", Group::Global, &[Agent::Claude]);
-    input.env = vec![entry("DATABASE_PASSWORD", Some(SECRET)), entry("HOME_DIR", Some("${HOME}"))];
+    input.env = vec![
+        entry("DATABASE_PASSWORD", Some(SECRET)),
+        entry("HOME_DIR", Some("${HOME}")),
+    ];
     assert!(!format!("{input:?}").contains(SECRET));
     save::save(&sb.places(), &input).unwrap();
 
@@ -322,8 +366,17 @@ fn a_kept_secret_stays_in_the_file_and_out_of_everything_lpm_shows_or_says() {
 
     let def = super::def::from_claude(&sb.json(&sb.main())["mcpServers"]["db"]).unwrap();
     assert!(!format!("{def:?}").contains(SECRET));
-    sb.write(&sb.main(), &std::fs::read_to_string(sb.main()).unwrap().replacen('{', "{ // x\n", 1));
-    let err = save::save(&sb.places(), &stdio("other", Group::Global, &[Agent::Claude])).unwrap_err();
+    sb.write(
+        &sb.main(),
+        &std::fs::read_to_string(sb.main())
+            .unwrap()
+            .replacen('{', "{ // x\n", 1),
+    );
+    let err = save::save(
+        &sb.places(),
+        &stdio("other", Group::Global, &[Agent::Claude]),
+    )
+    .unwrap_err();
     assert!(!err.contains(SECRET), "{err}");
     assert!(sb.list().errors.iter().all(|e| !e.contains(SECRET)));
 }
@@ -336,7 +389,9 @@ fn renaming_moves_the_definition_and_a_taken_name_is_refused() {
     let mut input = stdio("zeta", Group::Global, &[Agent::Claude]);
     input.previous = Some(form.key.clone());
     input.base = form.base.clone();
-    assert!(save::save(&sb.places(), &input).unwrap_err().contains("already has"));
+    assert!(save::save(&sb.places(), &input)
+        .unwrap_err()
+        .contains("already has"));
     input.name = "beta".into();
     save::save(&sb.places(), &input).unwrap();
     let servers = &sb.json(&sb.main())["mcpServers"];
@@ -349,7 +404,10 @@ fn renaming_moves_the_definition_and_a_taken_name_is_refused() {
 fn a_global_server_the_project_redefines_says_the_projects_runs() {
     let sb = Sandbox::new("shadow");
     sb.write(&sb.main(), MAIN);
-    sb.write(&sb.root().join(".mcp.json"), "{\n  \"mcpServers\": {\n    \"alpha\": { \"command\": \"a\" }\n  }\n}\n");
+    sb.write(
+        &sb.root().join(".mcp.json"),
+        "{\n  \"mcpServers\": {\n    \"alpha\": { \"command\": \"a\" }\n  }\n}\n",
+    );
     sb.write(
         &sb.root().join(".claude").join("settings.local.json"),
         "{\n  \"enabledMcpjsonServers\": [\"alpha\"]\n}\n",

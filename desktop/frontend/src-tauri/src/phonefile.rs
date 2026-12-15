@@ -94,8 +94,8 @@ fn in_project(root: Option<&str>, path: &Path) -> String {
 /// A file beside a page sent to the phone (remote_popup.rs): `rel` is from the
 /// page's folder and, as the desktop's own view of the page reads, can't leave it.
 fn beside_page(token: &str, rel: &str) -> Result<PathBuf, String> {
-    let folder = crate::remote_popup::page_folder(token)
-        .ok_or("Open this page again to load its files.")?;
+    let folder =
+        crate::remote_popup::page_folder(token).ok_or("Open this page again to load its files.")?;
     crate::htmlproto::resolve(&folder, rel.trim_start_matches('/'))
         .map(|(path, _)| path)
         .map_err(|status| {
@@ -126,7 +126,9 @@ pub fn chunk_reply(
     let root_dir = root.as_ref().map(|(r, _)| r.as_str());
     let path = match (page, &root) {
         (Some(token), _) => beside_page(token, raw),
-        (None, Some((_, true))) => Err("Files on an SSH server can't be previewed yet.".to_string()),
+        (None, Some((_, true))) => {
+            Err("Files on an SSH server can't be previewed yet.".to_string())
+        }
         (None, _) => resolve(root_dir, raw),
     };
     let result = path.and_then(|p| read_chunk(&p, offset, length).map(|c| (p, c)));
@@ -262,7 +264,10 @@ mod tests {
         let up = read("../secret.txt");
         assert_eq!(up["ok"], false);
         assert_eq!(up["missing"], false);
-        assert_eq!(read(tmp.path().join("secret.txt").to_str().unwrap())["ok"], false);
+        assert_eq!(
+            read(tmp.path().join("secret.txt").to_str().unwrap())["ok"],
+            false
+        );
         let gone = chunk_reply("", "app.html", Some("no-such-page"), 0, 3, Value::Null);
         assert_eq!(gone["ok"], false);
     }

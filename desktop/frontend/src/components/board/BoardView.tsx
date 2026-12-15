@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
-import { withLaneDetails, type BoardLayout } from "../../boardLanes";
+import { shownCards, withLaneDetails, type BoardLayout } from "../../boardLanes";
 import { stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
 import { useBoardCardView } from "../../hooks/useBoardCardLayout";
 import { useBoardCardPollers } from "../../hooks/useBoardCardPollers";
@@ -8,6 +8,7 @@ import { useBoardCards } from "../../hooks/useBoardCards";
 import { useBoardHoverLink } from "../../hooks/useBoardHoverLink";
 import { useBoardLanes } from "../../hooks/useBoardLanes";
 import { useBoardRowStats } from "../../hooks/useBoardRowStats";
+import { useBoardUpNext } from "../../hooks/useBoardUpNext";
 import { useAppStore } from "../../store/app";
 import { useBoard } from "../../store/board";
 import type { ProjectInfo } from "../../types";
@@ -39,6 +40,7 @@ export function BoardView() {
   const setScope = useBoard((s) => s.setScope);
   const layout = useBoard((s) => s.layout);
   const setLayout = useBoard((s) => s.setLayout);
+  const folded = useBoard((s) => s.folded);
   const closeChat = useBoard((s) => s.closeChat);
   const view = useBoardCardView();
   const [customizing, setCustomizing] = useState(false);
@@ -46,8 +48,19 @@ export function BoardView() {
   useBoardHoverLink(chat === null);
   const lanesOn = layout === "lanes";
   const lanes = useBoardLanes(cards, lanesOn);
+  const upNext = useBoardUpNext(cards, family, scope);
+  // A tab restored on opening can report under a new key; the chat stays with
+  // its tab, else its project.
+  const chatCard = chat
+    ? (cards.find((c) => c.key === chat.key) ??
+      cards.find((c) => c.project.name === chat.project && c.agent.terminalId === chat.terminalId) ??
+      cards.find((c) => c.project.name === chat.project))
+    : undefined;
   // In lanes, cards step in the order the lanes show them.
-  const ordered = useMemo(() => (lanesOn ? lanes.flatMap((l) => l.cards) : cards), [lanesOn, lanes, cards]);
+  const ordered = useMemo(
+    () => (lanesOn ? shownCards(lanes, folded, chatCard) : cards),
+    [lanesOn, lanes, folded, chatCard, cards],
+  );
   // Lanes place a finished card by its pull request, so they look it up
   // whatever the cards show.
   const fetched = useMemo(() => (lanesOn ? withLaneDetails(view.row) : view.row), [lanesOn, view.row]);
@@ -61,13 +74,6 @@ export function BoardView() {
     { value: "all" as BoardScope, label: "All projects" },
   ];
 
-  // A tab restored on opening can report under a new key; the chat stays with
-  // its tab, else its project.
-  const chatCard = chat
-    ? (cards.find((c) => c.key === chat.key) ??
-      cards.find((c) => c.project.name === chat.project && c.agent.terminalId === chat.terminalId) ??
-      cards.find((c) => c.project.name === chat.project))
-    : undefined;
   const step = (by: 1 | -1) => {
     const next = stepCard(ordered, chatCard?.key ?? null, by);
     if (next) void openBoardChat(next);
@@ -93,17 +99,17 @@ export function BoardView() {
         />
       </div>
       <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-auto px-2 pb-2">
-        {cards.length === 0 ? (
+        {cards.length === 0 && !lanesOn ? (
           <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
         ) : (
           <>
             {elsewhere && (
               <p className="mb-3 mt-1 px-1 text-[12.5px] text-[var(--text-muted)]">
-                {nobody}. These are in your other projects:
+                {nobody}. These agents are in your other projects:
               </p>
             )}
             {lanesOn ? (
-              <BoardLanes lanes={lanes} labelOf={labelOf} view={view} scroller={scroller} />
+              <BoardLanes lanes={lanes} upNext={upNext} labelOf={labelOf} view={view} scroller={scroller} />
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
                 {cards.map((card) => (

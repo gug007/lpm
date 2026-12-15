@@ -15,6 +15,7 @@ import {
 } from "../types";
 import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
 import type { IssueStart } from "../issues";
+import type { ProjectPull } from "../pulls";
 import {
   AttachProject,
   BrowseFolder,
@@ -25,6 +26,7 @@ import {
   DetachProject,
   DuplicateProject,
   DuplicateStatus,
+  CheckOutPullRequest,
   DuplicateWorktreeProject,
   FocusDetachedWindow,
   ListDetachedProjects,
@@ -41,6 +43,7 @@ import {
   SetWorkStatus,
   StartCloneProject,
   StartDuplicateProject,
+  StartCheckOutPullRequest,
   StartDuplicateWorktreeProject,
   StartProject,
   StartProjectWithServices,
@@ -137,7 +140,8 @@ export type RemoteTerminalOp =
   | "copyAnswer"
   | "account"
   | "move"
-  | "continueIn";
+  | "continueIn"
+  | "continueOn";
 
 export type View =
   | "projects"
@@ -450,6 +454,10 @@ interface AppState {
       groupName?: string;
       // The issue new worktrees start from.
       issue?: IssueStart;
+      // The pull request a single new worktree checks out instead.
+      pull?: Pick<ProjectPull, "number" | "title" | "fromFork">;
+      // Why nothing could be made.
+      onFailed?: (error: string) => void;
       // Called with each copy once it's in the list.
       onCreated?: (name: string) => void;
       // Stay on the current project instead of switching to the first copy.
@@ -1663,8 +1671,9 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? "worktrees"
           : "copies";
     const label = displayNameForProjectName(name, get().projects);
-    const failedText = worktree ? `Couldn't create a worktree of ${label}` : `Failed to duplicate ${label}`;
-    const title = `Creating ${count} ${noun(count)} of ${label}`;
+    const { pull } = opts;
+    const failedText = pull ? `Couldn't check out #${pull.number}` : worktree ? `Couldn't create a worktree of ${label}` : `Failed to duplicate ${label}`;
+    const title = pull ? `Checking out #${pull.number}` : `Creating ${count} ${noun(count)} of ${label}`;
     // The copy being made finishes; the ones not started yet are skipped.
     let stopRest = false;
     const stopRestAction =
@@ -1677,6 +1686,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           }
         : undefined;
     const toastId = toast.loading(title, {
+      description: pull?.title,
       progress: count > 1 ? { step: 0, steps: count } : undefined,
       cancel: stopRestAction,
     });
@@ -1702,10 +1712,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       ] as const;
     const worktreeArgs = (i: number) =>
       [(opts.labels?.[i] ?? "").trim(), aboutAt(i), opts.reinstallDeps ?? false, folderIdAt(i), opts.issue] as const;
+    const worktreeFrom = (i: number, source: string, async: boolean) => {
+      if (pull) {
+        const checkOut = async ? StartCheckOutPullRequest : CheckOutPullRequest;
+        return checkOut(source, pull.number, opts.reinstallDeps ?? false);
+      }
+      return (async ? StartDuplicateWorktreeProject : DuplicateWorktreeProject)(source, ...worktreeArgs(i));
+    };
     const pending: PendingDuplicate[] = Array.from({ length: count }, (_, i) => ({
       id: ++pendingDuplicateNonce,
       parent: sourceAt(i),
-      label: copyArgs(i)[0],
+      label: pull ? `#${pull.number}` : copyArgs(i)[0],
       worktree,
     }));
     set((s) => ({ pendingDuplicates: [...s.pendingDuplicates, ...pending] }));
@@ -1747,7 +1764,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           if (slug && !legacyPeerDuplicate) {
             try {
               const prefixed = worktree
-                ? await StartDuplicateWorktreeProject(source, ...worktreeArgs(i))
+                ? await worktreeFrom(i, source, true)
                 : await StartDuplicateProject(source, ...copyArgs(i));
               await collectors.get(slug)!.wait(prefixed);
               newName = prefixed;
@@ -1758,7 +1775,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             }
           } else {
             newName = worktree
-              ? await DuplicateWorktreeProject(source, ...worktreeArgs(i))
+              ? await worktreeFrom(i, source, false)
               : await DuplicateProject(source, ...copyArgs(i));
           }
         } catch (err) {
@@ -1813,6 +1830,13 @@ export const useAppStore = create<AppState>((set, get) => ({
         const partial = `Created ${created.length} of ${count} ${noun(count)} of ${label}`;
         if (stopRest) toast.success(partial, { id: toastId, description: "The rest were canceled" });
         else toast.error(partial, { id: toastId });
+      } else if (pull) {
+        const copy = created[0];
+        toast.success(`#${pull.number} is ready in ${displayNameForProjectName(copy, get().projects)}`, {
+          id: toastId,
+          description: pull.fromFork ? "It's from a fork, so nothing was installed or trusted for you" : undefined,
+          action: { label: "Open", onClick: () => get().selectProject(copy) },
+        });
       } else {
         toast.success(
           `Created ${created.length} ${noun(created.length)} of ${label}`,
@@ -1821,6 +1845,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     } catch (err) {
       toast.error(`${failedText}: ${err}`, { id: toastId });
+      opts.onFailed?.(err instanceof Error ? err.message : String(err));
     } finally {
       for (const collector of collectors.values()) collector.dispose();
       settlePending(new Set(pending.map((p) => p.id)));

@@ -65,6 +65,7 @@ const ASK_INSTRUCTION: &str = "If you can't go on without a decision or informat
 pub(crate) mod ask;
 pub(crate) mod askform;
 mod event_happening;
+pub(crate) mod event_issues;
 pub(crate) mod event_mail;
 pub(crate) mod event_pulls;
 pub(crate) mod event_rounds;
@@ -256,6 +257,11 @@ struct ScheduleDef {
     search: String,
     #[serde(default)]
     account: String,
+    labels: Option<events::NameList>,
+    #[serde(default)]
+    tracker: String,
+    #[serde(default)]
+    team: String,
     #[serde(default, rename = "atMost")]
     at_most: String,
 }
@@ -2968,7 +2974,16 @@ fn pipeline_body(
             record: true,
         };
     }
-    if let Some(prev) = st.history.iter().rev().find_map(|h| h.copy.clone()) {
+    // Each issue's work is its own, so a copy made for another doesn't hold it up.
+    let own_work =
+        trigger == Trigger::Event && event_runs::pending_kind(key).is_some_and(|k| k.is_issue());
+    if let Some(prev) = st
+        .history
+        .iter()
+        .rev()
+        .find_map(|h| h.copy.clone())
+        .filter(|_| !own_work)
+    {
         if config::project_exists(&prev) {
             return Outcome {
                 result: SKIPPED_PENDING_COPY,
@@ -3048,13 +3063,18 @@ fn pipeline_body(
         runstep::copying(app, key);
         let dup = &job.duplicate;
         let result = if dup.worktree {
+            // A worktree for an issue is named from it, and closes it.
+            let issue = event
+                .as_ref()
+                .and_then(|e| e.issue.as_ref())
+                .map(|i| i.start());
             crate::projects_crud::duplicate_worktree_one(
                 app,
                 project,
                 CopyMarks::default(),
                 dup.reinstall_deps,
                 None,
-                None,
+                issue.as_ref(),
             )
         } else {
             crate::projects_crud::duplicate_one(

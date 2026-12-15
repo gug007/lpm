@@ -43,6 +43,8 @@ data class GitSnapshot(
     // no upstream; null from a Mac that doesn't count them.
     val aheadOfDefault: Int? = null,
     val ghCli: Boolean,
+    // The repository's pull requests are on GitHub and the Mac has `gh` to ask it.
+    val canReviewPrs: Boolean = false,
     val files: List<GitFile>,
     val autoPulled: AutoPulled?,
     // Lines the changed files add and remove; null from a Mac that doesn't count them.
@@ -64,6 +66,7 @@ data class GitSnapshot(
             defaultBranch = o.string("defaultBranch").orEmpty(),
             aheadOfDefault = o.int("aheadOfDefault"),
             ghCli = o.bool("ghCli") ?: false,
+            canReviewPrs = o.bool("canReviewPrs") ?: false,
             files = o.list("files", GitFile::parse),
             autoPulled = AutoPulled.parse(o["autoPulled"]),
             linesAdded = o.int("linesAdded"),

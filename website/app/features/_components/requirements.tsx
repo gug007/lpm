@@ -57,7 +57,7 @@ const REQUIREMENTS: Requirement[] = [
   {
     icon: Server,
     title: "Linux host",
-    body: "An x86_64 server on Ubuntu 22.04 or newer, reachable over key-based SSH as root or a user with passwordless sudo.",
+    body: "An x86_64 server on Ubuntu 22.04 or newer, reachable over SSH as root or a user who can use sudo.",
   },
   {
     icon: Globe,

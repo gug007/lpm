@@ -11,7 +11,9 @@
 //   with no second chime and the same alert on the phone.
 // - The question was answered: a look at the screen says at once when the next one
 //   takes its place.
-use crate::status::{now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING};
+use crate::status::{
+    now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING,
+};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -168,7 +170,10 @@ mod tests {
         assert!(ends_wait(&asked, &working));
         assert!(!ends_wait(&working, &working));
         assert!(!ends_wait(&asked, &asked));
-        assert!(!ends_wait(&asked, &entry("claude_code_s1", STATUS_RUNNING, "p-2")));
+        assert!(!ends_wait(
+            &asked,
+            &entry("claude_code_s1", STATUS_RUNNING, "p-2")
+        ));
         assert!(!ends_wait(
             &entry("build", STATUS_WAITING, "p-1"),
             &entry("build", STATUS_RUNNING, "p-1")

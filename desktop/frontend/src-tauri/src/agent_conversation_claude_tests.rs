@@ -359,7 +359,12 @@ fn what_teammates_send_opens_a_turn_of_its_own() {
     ]);
     assert_eq!(
         shown(&items),
-        ["> Port it", "* Ran sleep 9", "@ios-port: Tests pass.", "iOS is done."]
+        [
+            "> Port it",
+            "* Ran sleep 9",
+            "@ios-port: Tests pass.",
+            "iOS is done."
+        ]
     );
     let Body::Teammate { turn, .. } = &items[2].body else {
         panic!("not a teammate's: {:?}", items[2]);
@@ -659,7 +664,10 @@ fn a_thought_after_a_queued_prompt_leaves_out_the_step_it_waited_for() {
         _ => None,
     });
     let line = thought.map(|call| format!("{} {}", call.verb, call.subject));
-    assert!(line.as_deref().is_some_and(|l| l.contains("3s")), "{line:?}");
+    assert!(
+        line.as_deref().is_some_and(|l| l.contains("3s")),
+        "{line:?}"
+    );
 }
 
 #[test]
@@ -674,7 +682,10 @@ fn a_turn_background_work_starts_says_what_it_ran_on() {
         json!({"type": "user", "uuid": "n", "parentUuid": "a1", "message": {"content": notified}}),
         reply,
     ]);
-    let Body::Notice { turn: Some(turn), .. } = &items[2].body else {
+    let Body::Notice {
+        turn: Some(turn), ..
+    } = &items[2].body
+    else {
         panic!("{:?}", items[2].body);
     };
     assert_eq!(

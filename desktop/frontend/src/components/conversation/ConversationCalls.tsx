@@ -6,6 +6,7 @@ import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationStep } from "./ConversationStep";
 import { ConversationThought } from "./ConversationThought";
 import { useConversationState, useFold } from "./conversationScope";
+import { useStepTones } from "./stepLine";
 
 // A run of calls as one line that opens to each: reads and searches ("Read 3
 // files, searched twice"), or commands that are over, the way the terminal
@@ -23,6 +24,7 @@ export const ConversationCalls = memo(function ConversationCalls({
 }) {
   const live = useConversationState((state) => state.live);
   const [open, toggle] = useFold(id);
+  const tones = useStepTones();
   const steps = calls.filter((call) => call.what !== "think");
   const last = steps.at(-1) ?? calls[0];
   const failed = steps.filter((call) => call.state === "failed" && !call.retried).length;
@@ -32,11 +34,11 @@ export const ConversationCalls = memo(function ConversationCalls({
     <div>
       <ConversationFoldRow open={open} onToggle={toggle} aside={aside}>
         <ConversationMark tone={tone} />
-        <span className="shrink-0 text-[var(--text-secondary)]">
+        <span className={`shrink-0 ${tones.lead}`}>
           {kind === "lookups" ? lookupsLabel(calls, live) : commandsLabel(calls)}
         </span>
         {failed > 0 && <span className="min-w-0 truncate text-[var(--accent-red-text)]">· {failed} failed</span>}
-        {retried > 0 && <span className="min-w-0 truncate text-[var(--text-muted)]">· {retried} retried</span>}
+        {retried > 0 && <span className={`min-w-0 truncate ${tones.note}`}>· {retried} retried</span>}
       </ConversationFoldRow>
       {open && (
         <div className="pb-1 pl-3">

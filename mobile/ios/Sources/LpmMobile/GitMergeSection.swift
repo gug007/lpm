@@ -27,6 +27,7 @@ struct GitMergeSection: View {
                     cancelButton
                 } else {
                     MergeStatusRow(status: status)
+                    if let key = updatable(pr) { updateButton(key) }
                     if offersMerge(status) {
                         if methods.count > 1 {
                             Picker("Method", selection: Binding(get: { method }, set: { methodRaw = $0.rawValue })) {
@@ -44,6 +45,10 @@ struct GitMergeSection: View {
             } footer: {
                 if let error = store.mergeErrors[project] {
                     Text(error).foregroundStyle(.red)
+                } else if let key = updatable(pr), let error = model.prReview.updateErrors[key] {
+                    Text(error).foregroundStyle(.red)
+                } else if let done = model.prReview.updated[project] {
+                    Text(done)
                 } else if armed(pr) != nil {
                     EmptyView()
                 } else if case .ready = status, offer?.deletesBranch == true {
@@ -60,6 +65,27 @@ struct GitMergeSection: View {
                 if !Task.isCancelled { store.load(project) }
             }
         }
+    }
+
+    /// GitHub holds the pull request back until its branch has the base branch's
+    /// new commits, and the Mac can bring them in.
+    private func updatable(_ pr: GitChecks.PullRequest) -> PrKey? {
+        guard offer?.state == "BEHIND", !pr.isGitLab, model.prReview.available else { return nil }
+        return PrKey(project: project, number: pr.number)
+    }
+
+    private func updateButton(_ key: PrKey) -> some View {
+        let updating = model.prReview.updating.contains(key)
+        return Button {
+            Haptics.tap()
+            model.prReview.updateBranch(key)
+        } label: {
+            busyLabel("Update Branch", busy: updating)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .disabled(updating)
+        .listRowInsets(Self.buttonInsets)
     }
 
     private var deletes: Bool { offer?.deletesBranch == true || deleteBranch }

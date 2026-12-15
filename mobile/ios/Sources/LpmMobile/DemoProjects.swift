@@ -319,8 +319,8 @@ extension DemoServer {
                            "error": "A project named “\(name)” already exists."])
                 return
             }
-            self.demoAddProject(name: name, copyOf: nil)
-            self.push(["t": "createProject", "ok": true, "name": name])
+            self.demoAddProject(name: name, copyOf: nil, empty: true)
+            self.push(["t": "createProject", "ok": true, "name": name, "services": []])
             self.pushAfter(0.1) { ["t": "projects-changed"] }
         }
         register("createSshProject") { [weak self] o in
@@ -653,9 +653,10 @@ extension DemoServer {
 
     // MARK: cross-domain hooks
 
-    /// Add a project to the world — a fresh empty project (`copyOf` nil) or a
-    /// duplicate of an existing one. Called by createProject/duplicate.
-    func demoAddProject(name: String, copyOf: String?) {
+    /// Add a project to the world — a fresh project (`copyOf` nil) or a duplicate
+    /// of an existing one. Called by createProject/duplicate. An `empty` folder
+    /// names nothing to run, so it gets the Mac's placeholder service.
+    func demoAddProject(name: String, copyOf: String?, empty: Bool = false) {
         guard world.projectIndex(name) == nil else { return }
         if let copyOf, var p = world.project(named: copyOf) {
             // A copy of a copy is another copy of the original, as on the Mac.
@@ -681,8 +682,9 @@ extension DemoServer {
         } else {
             world.projects.append(DemoWorld.Project(
                 name: name, label: name, running: false,
-                services: [DemoWorld.Svc(name: "dev", cmd: "npm run dev", port: 3000,
-                                         running: false)]))
+                services: [empty
+                    ? DemoWorld.Svc(name: "dev", cmd: "echo 'configure me'", port: 0, running: false)
+                    : DemoWorld.Svc(name: "dev", cmd: "npm run dev", port: 3000, running: false)]))
             world.sidebarOrder.append(name)
             demoCreateTerminals(project: name, copyOf: nil)
         }

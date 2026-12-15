@@ -1,0 +1,93 @@
+# Review a teammate's pull request: storefront's Git section counts the pull requests
+# waiting on your review, the list opens one, its files take a note on a line, and
+# Request changes sends the review with the note, which takes it off the list.
+appId: cx.lpm.mobile
+name: 230-pr-review-requests
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Waiting for your review.*"
+    centerElement: true
+- assertVisible: ".*2 pull requests.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-git-section
+- tapOn: "Waiting for your review.*"
+- extendedWaitUntil:
+    visible: ".*Retry webhooks with backoff.*"
+    timeout: 10000
+- assertVisible: ".*Cache product images at the edge.*"
+- assertVisible: ".*#418 · dana.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-waiting
+- tapOn: ".*Retry webhooks with backoff.*"
+- extendedWaitUntil:
+    visible: "Files changed.*"
+    timeout: 10000
+- assertVisible: "#418"
+- assertVisible: ".*dana/webhook-retries → main.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-pull-request
+- tapOn: "Files changed.*"
+- extendedWaitUntil:
+    visible: ".*MAX_ATTEMPTS = 5.*"
+    timeout: 10000
+- assertVisible: ".*retry.ts.*"
+- takeScreenshot: 4-files
+- tapOn: ".*MAX_ATTEMPTS = 5.*"
+- extendedWaitUntil:
+    visible: "New Note"
+    timeout: 5000
+- assertVisible: ".*retry.ts, line 1.*"
+- inputText: "Raise this to 6?"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "New Note"
+    timeout: 5000
+- assertVisible: "Your note.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-noted
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: ".*1 note"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Request changes"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Request changes"
+- tapOn: "What needs to change?"
+- inputText: "Retry 408 as well."
+# The keyboard covers Submit review until the list scrolls.
+- swipe:
+    start: "50%,45%"
+    end: "50%,15%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,45%"
+    end: "50%,15%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Submit review"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: ".*1 note on a line goes with it.*"
+- takeScreenshot: 6-review
+- tapOn: "Submit review"
+- extendedWaitUntil:
+    notVisible: ".*Retry webhooks with backoff.*"
+    timeout: 10000
+- assertVisible: ".*Cache product images at the edge.*"
+- takeScreenshot: 7-sent

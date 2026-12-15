@@ -10,23 +10,23 @@ mod check;
 mod current;
 mod gather;
 mod instruction;
-mod reply;
-mod steps;
 #[cfg(test)]
 mod kinds_tests;
+mod reply;
+mod steps;
 #[cfg(test)]
 mod tests;
 #[cfg(target_os = "macos")]
 mod vocabulary;
 
-use instruction::instruction;
-#[cfg(target_os = "macos")]
-pub(crate) use vocabulary::vocabulary_for;
-#[cfg(test)]
-pub(crate) use reply::read_reply;
 pub(crate) use check::checked;
 pub(crate) use gather::{local_projects, offered_agents, open_tabs, saved_todos};
+use instruction::instruction;
 pub(crate) use reply::place_of;
+#[cfg(test)]
+pub(crate) use reply::read_reply;
+#[cfg(target_os = "macos")]
+pub(crate) use vocabulary::vocabulary_for;
 
 const PROGRESS_EVENT: &str = "talk-plan-progress";
 

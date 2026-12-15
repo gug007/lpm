@@ -1,6 +1,7 @@
 import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
 import { isOut } from "../../conversation/agentsTray";
 import type { ToolItem, ToolState } from "../../conversation/types";
+import { LINE_TONES, useStepLine } from "./stepLine";
 
 const MARKS = {
   running: {
@@ -38,8 +39,12 @@ export function groupTone(failed: number, steps: number, last: ToolItem, live: b
   return last.state === "failed" ? "done" : markTone(last.state, live);
 }
 
-// How a step went, told by its shape as well as its colour.
-export function ConversationMark({ tone }: { tone: MarkTone }) {
-  const { Icon, label, tone: color } = MARKS[tone];
+// How a step went, told by its shape as well as its colour. On a plain line, or
+// `quiet`, only what's running or failed has a colour.
+export function ConversationMark({ tone, quiet }: { tone: MarkTone; quiet?: boolean }) {
+  const line = useStepLine();
+  const { Icon, label, tone: own } = MARKS[tone];
+  const settled = tone !== "running" && tone !== "failed";
+  const color = settled && line ? LINE_TONES.note : settled && quiet ? "text-[var(--text-muted)]" : own;
   return <Icon size={12} strokeWidth={2.75} role="img" aria-label={label} className={`shrink-0 ${color}`} />;
 }

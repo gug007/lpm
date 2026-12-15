@@ -108,7 +108,11 @@ fn agent_word(state: AgentNow) -> &'static str {
 
 fn reply(title: String, mut lines: Vec<String>) -> Value {
     lines.truncate(LINES_MAX);
-    let say = std::iter::once(&title).chain(&lines).cloned().collect::<Vec<_>>().join(" ");
+    let say = std::iter::once(&title)
+        .chain(&lines)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" ");
     json!({ "ok": true, "answer": { "title": title, "lines": lines, "say": say } })
 }
 
@@ -129,7 +133,11 @@ fn services_answer(q: &Question, now: &Now) -> Value {
             ),
         };
     }
-    let running: Vec<&ProjectNow> = now.projects.iter().filter(|p| !p.services.is_empty()).collect();
+    let running: Vec<&ProjectNow> = now
+        .projects
+        .iter()
+        .filter(|p| !p.services.is_empty())
+        .collect();
     if running.is_empty() {
         return reply("Nothing is running.".into(), Vec::new());
     }
@@ -145,11 +153,20 @@ fn services_answer(q: &Question, now: &Now) -> Value {
 }
 
 fn agent_line(tab: &TalkTab, state: AgentNow, now: &Now) -> String {
-    format!("{} in {} {}.", tab.label, now.label(&tab.project), agent_word(state))
+    format!(
+        "{} in {} {}.",
+        tab.label,
+        now.label(&tab.project),
+        agent_word(state)
+    )
 }
 
 fn agents_answer(q: &Question, now: &Now) -> Value {
-    if let Some((tab, state)) = now.agents.iter().find(|(t, _)| !q.tab.is_empty() && t.key == q.tab) {
+    if let Some((tab, state)) = now
+        .agents
+        .iter()
+        .find(|(t, _)| !q.tab.is_empty() && t.key == q.tab)
+    {
         return reply(agent_line(tab, *state, now), Vec::new());
     }
     let listed: Vec<&(TalkTab, AgentNow)> = now
@@ -182,8 +199,14 @@ fn todos_answer(q: &Question, now: &Now) -> Value {
         .iter()
         .filter(|t| q.project.is_empty() || t.project == q.project)
         .collect();
-    let of = |s: TodoStatus| -> Vec<&TodoNow> { mine.iter().copied().filter(|t| t.status == s).collect() };
-    let (review, running, waiting) = (of(TodoStatus::Review), of(TodoStatus::Running), of(TodoStatus::Todo));
+    let of = |s: TodoStatus| -> Vec<&TodoNow> {
+        mine.iter().copied().filter(|t| t.status == s).collect()
+    };
+    let (review, running, waiting) = (
+        of(TodoStatus::Review),
+        of(TodoStatus::Running),
+        of(TodoStatus::Todo),
+    );
     let place = now.place(&q.project);
     if review.is_empty() && running.is_empty() && waiting.is_empty() {
         return reply(format!("No to-dos{place}."), Vec::new());
@@ -194,7 +217,12 @@ fn todos_answer(q: &Question, now: &Now) -> Value {
         n => format!("{n} to-dos waiting{place}."),
     };
     let mut lines: Vec<String> = Vec::new();
-    let names = |list: &[&TodoNow]| list.iter().map(|t| t.title.clone()).collect::<Vec<_>>().join("; ");
+    let names = |list: &[&TodoNow]| {
+        list.iter()
+            .map(|t| t.title.clone())
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
     if !review.is_empty() {
         lines.push(format!("Needs your review: {}.", names(&review)));
     }
@@ -247,7 +275,9 @@ fn gather(app: &AppHandle, ctx: &TalkContext) -> Now {
         .map(|p| {
             let name = string_of(p, "name");
             let parent = string_of(p, "parentName");
-            let parent_label = labels.get(&parent).map(|l| crate::config::display_name_of(&parent, l, None));
+            let parent_label = labels
+                .get(&parent)
+                .map(|l| crate::config::display_name_of(&parent, l, None));
             let label = crate::config::display_name_of(
                 &name,
                 &string_of(p, "label"),
@@ -262,7 +292,11 @@ fn gather(app: &AppHandle, ctx: &TalkContext) -> Now {
                 .map(|s| string_of(s, "name"))
                 .filter(|n| !n.is_empty())
                 .collect();
-            ProjectNow { name, label, services }
+            ProjectNow {
+                name,
+                label,
+                services,
+            }
         })
         .collect();
     let store = app.state::<Arc<crate::status::StatusStore>>();
@@ -271,7 +305,9 @@ fn gather(app: &AppHandle, ctx: &TalkContext) -> Now {
         .tabs
         .iter()
         .map(|tab| {
-            let entries = statuses.entry(tab.project.as_str()).or_insert_with(|| store.list(&tab.project));
+            let entries = statuses
+                .entry(tab.project.as_str())
+                .or_insert_with(|| store.list(&tab.project));
             (tab.clone(), agent_now(entries, &tab.terminal))
         })
         .collect();

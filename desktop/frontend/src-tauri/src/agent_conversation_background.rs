@@ -76,7 +76,11 @@ pub(crate) fn came_back(call: &mut ToolCall, text: &str, handed: &HandedBack) {
         let after = text.rfind("</result>").map_or(text, |end| &text[end..]);
         let usage = tag(after, "usage");
         run.steps = tag(usage, "tool_uses").parse().ok().or(run.steps);
-        run.took = tag(usage, "duration_ms").parse().ok().map(secs).or(run.took);
+        run.took = tag(usage, "duration_ms")
+            .parse()
+            .ok()
+            .map(secs)
+            .or(run.took);
     }
     match tag(text, "status") {
         "completed" if call.agent.is_some() && call.note == AWAY => call.note.clear(),

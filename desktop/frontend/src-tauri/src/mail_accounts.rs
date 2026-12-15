@@ -208,7 +208,10 @@ mod tests {
 
     #[test]
     fn an_address_is_kept_in_lower_case_and_needs_a_domain() {
-        assert_eq!(address_of(" Me@Gmail.com ").as_deref(), Some("me@gmail.com"));
+        assert_eq!(
+            address_of(" Me@Gmail.com ").as_deref(),
+            Some("me@gmail.com")
+        );
         assert_eq!(address_of("me"), None);
         assert_eq!(address_of("me@localhost"), None);
         assert_eq!(address_of("m e@gmail.com"), None);

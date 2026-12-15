@@ -346,7 +346,11 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
     if sent.session != now.session || sent.error.is_some() || now.items.len() < sent.items.len() {
         return None;
     }
-    let same = sent.items.iter().zip(now.items.iter()).all(|(a, b)| a.id == b.id);
+    let same = sent
+        .items
+        .iter()
+        .zip(now.items.iter())
+        .all(|(a, b)| a.id == b.id);
     // An empty list says nothing of whether there were earlier entries.
     if !same || (sent.items.is_empty() && !now.items.is_empty()) {
         return None;

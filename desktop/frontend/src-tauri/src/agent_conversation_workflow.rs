@@ -19,8 +19,7 @@ pub(crate) const KIND: &str = "workflow";
 /// The call as it starts, named as the call, its script or the script's file
 /// names the workflow.
 pub(crate) fn started(input: &Value) -> ToolCall {
-    let mut call =
-        ToolCall::new(What::Other, "Running workflow", name(input)).then("Ran workflow");
+    let mut call = ToolCall::new(What::Other, "Running workflow", name(input)).then("Ran workflow");
     call.agent = Some(AgentRun {
         kind: KIND.into(),
         ..AgentRun::default()
@@ -37,7 +36,10 @@ fn name(input: &Value) -> String {
         return one_line(name);
     }
     let path = Path::new(str_of(input, "scriptPath"));
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
     one_line(stem.split_once("-wf_").map_or(stem, |(name, _)| name))
 }
 
@@ -56,7 +58,10 @@ fn script_name(script: &str) -> Option<&str> {
         let Some(value) = after.strip_prefix(':').map(str::trim_start) else {
             continue;
         };
-        let quote = value.chars().next().filter(|c| matches!(c, '\'' | '"' | '`'))?;
+        let quote = value
+            .chars()
+            .next()
+            .filter(|c| matches!(c, '\'' | '"' | '`'))?;
         let value = &value[1..];
         return Some(&value[..value.find(quote)?]);
     }

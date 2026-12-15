@@ -68,8 +68,10 @@ pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
 
 /// How `terminal`'s screen ends, for a wait it shows no choice for.
 fn tail_on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
-    hub.on_screen(terminal, |grid| crate::agent_screen_tail::screen_tail(&grid.drawn_rows()))
-        .unwrap_or_default()
+    hub.on_screen(terminal, |grid| {
+        crate::agent_screen_tail::screen_tail(&grid.drawn_rows())
+    })
+    .unwrap_or_default()
 }
 
 fn dialog_json(dialog: &AgentDialog) -> Value {
@@ -157,7 +159,8 @@ fn check_form(
         writes.insert(0, off.into());
     }
     let moving = matches!(action, FormAction::Tab { .. } | FormAction::Step { .. });
-    if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty()) {
+    if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty())
+    {
         writes.insert(0, off.into());
     }
     Ok(writes)

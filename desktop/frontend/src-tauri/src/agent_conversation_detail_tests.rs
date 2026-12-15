@@ -191,7 +191,10 @@ fn a_subagent_started_to_work_on_its_own_shows_only_its_task() {
             json!({"content": "Spawned successfully. (This tool result is internal metadata — never quote it.)\nagent_id: ascout-1"}),
             detail,
         );
-        assert_eq!(brief(&parts), vec![("Task", Style::Markdown, "List the exports")]);
+        assert_eq!(
+            brief(&parts),
+            vec![("Task", Style::Markdown, "List the exports")]
+        );
     }
 }
 
@@ -264,12 +267,18 @@ fn a_refused_call_shows_only_what_the_person_said() {
     };
     let command = ("Command", Style::Code, "touch a.txt");
     let no = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
-    assert_eq!(brief(&refused(&format!("{no} STOP what you are doing."))), [command]);
+    assert_eq!(
+        brief(&refused(&format!("{no} STOP what you are doing."))),
+        [command]
+    );
     assert_eq!(
         brief(&refused(&format!(
             "{no} To tell you how to proceed, the user said:\nUse b.txt.\nThanks."
         ))),
-        [command, ("Your note", Style::Markdown, "Use b.txt.\nThanks.")]
+        [
+            command,
+            ("Your note", Style::Markdown, "Use b.txt.\nThanks.")
+        ]
     );
 }
 

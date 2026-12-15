@@ -63,7 +63,15 @@ fn big_untracked(cwd: &str, repo: &Repo, scratch: &ScratchIndex) -> Vec<String> 
     if !local(cwd) {
         return Vec::new();
     }
-    let args = ["ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", ":/"];
+    let args = [
+        "ls-files",
+        "-z",
+        "--others",
+        "--exclude-standard",
+        "--full-name",
+        "--",
+        ":/",
+    ];
     let out = scratch.git(&args).unwrap_or_default();
     out.split('\0')
         .filter(|path| !path.is_empty())
@@ -91,7 +99,10 @@ pub(crate) fn save(cwd: &str, tree: String, last: Option<&Snap>) -> Result<Snap,
     if let Some(last) = last.filter(|l| l.tree == tree && l.head == head && kept(cwd, &l.id)) {
         return Ok(last.clone());
     }
-    let parents: Vec<&str> = [head.as_str()].into_iter().filter(|h| !h.is_empty()).collect();
+    let parents: Vec<&str> = [head.as_str()]
+        .into_iter()
+        .filter(|h| !h.is_empty())
+        .collect();
     let commit = commit_tree(cwd, &tree, &parents, MESSAGE)?;
     let id = claim_ref(cwd, &commit)?;
     Ok(Snap {
@@ -103,7 +114,11 @@ pub(crate) fn save(cwd: &str, tree: String, last: Option<&Snap>) -> Result<Snap,
 }
 
 fn kept(cwd: &str, id: &str) -> bool {
-    git_out(cwd, &["rev-parse", "--verify", "-q", &format!("{REF_PREFIX}{id}")]).is_ok()
+    git_out(
+        cwd,
+        &["rev-parse", "--verify", "-q", &format!("{REF_PREFIX}{id}")],
+    )
+    .is_ok()
 }
 
 fn claim_ref(cwd: &str, sha: &str) -> Result<String, String> {
@@ -118,7 +133,12 @@ fn claim_ref(cwd: &str, sha: &str) -> Result<String, String> {
     Err("couldn't name the checkpoint".into())
 }
 
-const DIFF: [&str; 4] = ["-r", "--no-renames", "--ignore-submodules=all", "--no-color"];
+const DIFF: [&str; 4] = [
+    "-r",
+    "--no-renames",
+    "--ignore-submodules=all",
+    "--no-color",
+];
 
 /// The files that differ between two saved copies.
 pub(crate) fn changed_files(cwd: &str, from: &str, to: &str) -> Result<Vec<String>, String> {
@@ -159,7 +179,9 @@ pub(crate) fn apply(cwd: &str, repo: &Repo, patch: &[u8], check: bool) -> Result
 /// changing anything when a file changed since `now`, or when it would
 /// overwrite an ignored file.
 pub(crate) fn rewind(scratch: &ScratchIndex, now: &str, target: &str) -> Result<(), String> {
-    scratch.git(&["read-tree", "-m", "-u", now, target]).map(|_| ())
+    scratch
+        .git(&["read-tree", "-m", "-u", now, target])
+        .map(|_| ())
 }
 
 /// Whether any of `paths` (the agent's own, absolute or from `cwd`) is somewhere
@@ -209,7 +231,8 @@ fn real_path(path: &str) -> String {
 
 /// The checkpoints kept in this worktree, by id.
 pub(crate) fn kept_ids(cwd: &str) -> Vec<String> {
-    let out = git_out(cwd, &["for-each-ref", "--format=%(refname)", REF_PREFIX]).unwrap_or_default();
+    let out =
+        git_out(cwd, &["for-each-ref", "--format=%(refname)", REF_PREFIX]).unwrap_or_default();
     out.lines()
         .filter_map(|line| line.trim().strip_prefix(REF_PREFIX))
         .map(String::from)

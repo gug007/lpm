@@ -33,6 +33,7 @@ import {
   makeFiles,
   makeAutomations,
   makeCommands,
+  makePulls,
   makeTodos,
   makeApp,
   type AppTabSeed,
@@ -543,6 +544,15 @@ export function useTabCreation({
     [addTerminal, forward],
   );
 
+  // Pull requests tabs have no PTY either — they render the project's open ones.
+  const addPullsToPane = useCallback(
+    (paneId?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("addPullsToPane", paneId);
+      addTerminal(makePulls(nextId("pulls")), paneId);
+    },
+    [addTerminal, forward],
+  );
+
   // App tabs have no PTY either — they render an action's page.
   const addAppToPane = useCallback(
     (seed: AppTabSeed, paneId?: string) => {
@@ -569,5 +579,6 @@ export function useTabCreation({
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addPullsToPane,
   };
 }

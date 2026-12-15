@@ -113,7 +113,12 @@ pub fn agent_conversation_detail(
     item: String,
     agent: Option<String>,
 ) -> Result<Value, String> {
-    detail(&project_name, session(provider, session_id), agent.as_deref(), &item)
+    detail(
+        &project_name,
+        session(provider, session_id),
+        agent.as_deref(),
+        &item,
+    )
 }
 
 #[tauri::command(async)]
@@ -125,5 +130,11 @@ pub fn agent_conversation_image(
     index: usize,
     agent: Option<String>,
 ) -> Result<Value, String> {
-    image(&project_name, session(provider, session_id), agent.as_deref(), &item, index)
+    image(
+        &project_name,
+        session(provider, session_id),
+        agent.as_deref(),
+        &item,
+        index,
+    )
 }

@@ -92,7 +92,11 @@ fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
 /// the phone already sent it to.
 pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
     let store = app.state::<TodoStore>();
-    if let Some(tab) = v.get("tab").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+    if let Some(tab) = v
+        .get("tab")
+        .and_then(Value::as_str)
+        .filter(|t| !t.is_empty())
+    {
         let todo = waiting(&store, v)?;
         let change = run_here(&todo, &field(v, "agent"), tab);
         return store.update(app, &todo.id, change).map(drop);

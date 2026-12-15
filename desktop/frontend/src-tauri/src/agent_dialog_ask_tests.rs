@@ -67,7 +67,8 @@ fn read(lines: &[&str]) -> AgentDialog {
 
 fn tabs(dialog: &AgentDialog) -> Vec<(&str, bool, bool)> {
     let tabs = dialog.tabs.iter().flatten();
-    tabs.map(|t| (t.label.as_str(), t.done, t.current)).collect()
+    tabs.map(|t| (t.label.as_str(), t.done, t.current))
+        .collect()
 }
 
 #[test]
@@ -77,17 +78,27 @@ fn the_tabs_are_read_apart_from_the_question() {
     assert!(dialog.details.is_empty());
     assert_eq!(
         tabs(&dialog),
-        [("Roast", false, false), ("Add-ons", false, false), ("Submit", true, false)]
+        [
+            ("Roast", false, false),
+            ("Add-ons", false, false),
+            ("Submit", true, false)
+        ]
     );
 }
 
 #[test]
 fn an_answered_questions_tab_is_current_when_its_cells_are_highlighted() {
-    let screen = ASK_MANY.join("\r\n").replace(" Add-ons ✔ ", "\x1b[7m Add-ons ✔ \x1b[27m");
+    let screen = ASK_MANY
+        .join("\r\n")
+        .replace(" Add-ons ✔ ", "\x1b[7m Add-ons ✔ \x1b[27m");
     let dialog = read_screen(&screen, 80, 24).expect("a dialog");
     assert_eq!(
         tabs(&dialog),
-        [("Roast", true, false), ("Add-ons", true, true), ("Submit", true, false)]
+        [
+            ("Roast", true, false),
+            ("Add-ons", true, true),
+            ("Submit", true, false)
+        ]
     );
 }
 
@@ -97,7 +108,10 @@ fn the_last_option_is_the_box_for_an_answer_of_ones_own() {
     let boxes: Vec<bool> = dialog.options.iter().map(|o| o.input).collect();
     assert_eq!(boxes, [false, false, false, true]);
     let own = &dialog.options[3];
-    assert_eq!((own.label.as_str(), own.text.as_deref()), ("Type something.", Some("")));
+    assert_eq!(
+        (own.label.as_str(), own.text.as_deref()),
+        ("Type something.", Some(""))
+    );
     assert_eq!(
         input_writes(&dialog, own, "blonde", false),
         ["\x1b[B\x1b[B\x1b[B", "\x15", "blonde", "\r"]
@@ -119,7 +133,10 @@ fn a_pick_many_questions_way_on_sits_under_its_boxes() {
 fn the_review_before_submit_has_no_box() {
     let dialog = read(ASK_REVIEW);
     assert_eq!(dialog.question, "Review your answers");
-    assert_eq!(dialog.details, ["Opening hours → Not answered", "Add-ons → Milk, oat"]);
+    assert_eq!(
+        dialog.details,
+        ["Opening hours → Not answered", "Add-ons → Milk, oat"]
+    );
     assert!(tabs(&dialog)[2].2);
     assert!(dialog.options.iter().all(|o| !o.typed));
 }

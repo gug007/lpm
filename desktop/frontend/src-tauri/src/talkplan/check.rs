@@ -148,9 +148,7 @@ pub(crate) fn checked(v: &Value, ctx: &TalkContext, now_ms: i64) -> Result<TalkP
         return Ok(plan);
     }
     if plan.parts.len() < 2 || plan.parts.len() > PARTS_MAX {
-        return Err(format!(
-            "A plan of several holds two to {PARTS_MAX} parts."
-        ));
+        return Err(format!("A plan of several holds two to {PARTS_MAX} parts."));
     }
     for part in &plan.parts {
         check_one(part, ctx, now_ms)?;

@@ -155,7 +155,10 @@ fn reads_every_paragraph_of_the_message_none_of_them_as_a_field() {
     );
     let labels: Vec<&str> = asked.fields.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(labels, ["Colour", "Size", "Gift wrap"]);
-    assert_eq!(keys(&asked, McpFormAction::Accept), [DOWN.repeat(3), "\r".into()]);
+    assert_eq!(
+        keys(&asked, McpFormAction::Accept),
+        [DOWN.repeat(3), "\r".into()]
+    );
 
     let warned = form(&with_head(
         "Delete the staging database?",
@@ -167,7 +170,10 @@ fn reads_every_paragraph_of_the_message_none_of_them_as_a_field() {
             "  ↑/↓ to navigate · esc to cancel",
         ],
     ));
-    assert_eq!(warned.message, "Delete the staging database? This can't be undone:");
+    assert_eq!(
+        warned.message,
+        "Delete the staging database? This can't be undone:"
+    );
     assert!(warned.fields.is_empty());
     assert_eq!(warned.button, Some(McpButton::Decline));
 }
@@ -419,10 +425,7 @@ fn tells_a_fields_description_from_whats_wrong_with_it() {
     let name = &read.fields[0];
     assert_eq!(
         (name.description.as_deref(), name.error.as_deref()),
-        (
-            Some("Who the order is for"),
-            Some("This field is required")
-        )
+        (Some("Who the order is for"), Some("This field is required"))
     );
     assert_eq!(
         (

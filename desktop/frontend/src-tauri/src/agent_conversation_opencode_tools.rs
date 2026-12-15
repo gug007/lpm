@@ -40,7 +40,10 @@ fn started(name: &str, input: &Value, state: &Value, directory: &str) -> Vec<Too
     let call = match name {
         "shell" | "bash" => command(field("command"), field("description")),
         "read" => file(What::Read, "Reading").then("Read"),
-        "edit" => changed(file(What::Edit, "Editing").then("Edited"), files(state).next()),
+        "edit" => changed(
+            file(What::Edit, "Editing").then("Edited"),
+            files(state).next(),
+        ),
         "write" => wrote(file(What::Edit, "Writing").then("Wrote"), input, state),
         "patch" | "apply_patch" => return patched(input, state, directory),
         "grep" | "glob" => ToolCall::new(What::Search, "Searching", one_line(field("pattern")))
@@ -49,10 +52,8 @@ fn started(name: &str, input: &Value, state: &Value, directory: &str) -> Vec<Too
         "list" => ToolCall::new(What::Search, "Listing", one_line(path))
             .code()
             .then("Listed"),
-        "websearch" => {
-            ToolCall::new(What::Search, "Searching the web", one_line(field("query")))
-                .then("Searched the web")
-        }
+        "websearch" => ToolCall::new(What::Search, "Searching the web", one_line(field("query")))
+            .then("Searched the web"),
         "webfetch" => ToolCall::new(What::Other, "Fetching", one_line(field("url")))
             .code()
             .then("Fetched"),
@@ -146,7 +147,9 @@ pub(crate) fn command_run(data: &Value) -> ToolCall {
         }
         _ => {
             call.over(ToolState::Done);
-            let printed = data.get("output").map_or("", |output| str_of(output, "output"));
+            let printed = data
+                .get("output")
+                .map_or("", |output| str_of(output, "output"));
             ended_as(&mut call, data, printed);
         }
     }
@@ -172,7 +175,10 @@ pub(crate) fn came_back(call: &mut ToolCall, detail: &Value, text: &str) {
     if call.agent.is_some() {
         call.verb = "Ran agent".into();
     }
-    if matches!(str_of(detail, "state"), "cancelled" | "interrupted" | "killed") {
+    if matches!(
+        str_of(detail, "state"),
+        "cancelled" | "interrupted" | "killed"
+    ) {
         stopped(call);
         return;
     }

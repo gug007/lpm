@@ -65,12 +65,19 @@ fn a_workflow_is_an_agent_at_work_in_the_background_once_launched() {
 
     let call = launched_call(json!({"script": SCRIPT}), "wf_0e267f78-e9f");
     assert_eq!(
-        (call.verb.as_str(), call.subject.as_str(), call.note.as_str()),
+        (
+            call.verb.as_str(),
+            call.subject.as_str(),
+            call.note.as_str()
+        ),
         ("Started workflow", "zod4-migration-map", AWAY)
     );
     assert_eq!(call.state, ToolState::Done);
     let run = call.agent.unwrap();
-    assert_eq!((run.kind.as_str(), run.workflow.as_str()), (KIND, "wf_0e267f78-e9f"));
+    assert_eq!(
+        (run.kind.as_str(), run.workflow.as_str()),
+        (KIND, "wf_0e267f78-e9f")
+    );
 }
 
 #[test]
@@ -95,7 +102,11 @@ fn a_run_says_how_many_agents_are_at_work_and_back_and_the_newest_at_work() {
     let path = journal(
         dir.path(),
         "wf_1",
-        &[json!({"type": "launched"}), begun("a1", "map-schemas"), begun("a2", "map-routes")],
+        &[
+            json!({"type": "launched"}),
+            begun("a1", "map-schemas"),
+            begun("a2", "map-routes"),
+        ],
     );
     let mut run = Run::default();
     run.look(&transcript, "wf_1", None);

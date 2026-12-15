@@ -8,10 +8,12 @@ import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
+import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -26,6 +28,7 @@ import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutoPulled
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
@@ -76,7 +79,16 @@ data class ProjectMenuUiState(
     /** The Mac marks a paused agent finished (a terminal's Mark as finished). */
     val canFinishPaused: Boolean = false,
     /** The Mac keeps a project's About (About…). */
-    val canEditAbout: Boolean = false
+    val canEditAbout: Boolean = false,
+    /** The Mac reviews pull requests through `gh` (Waiting for Your Review). */
+    val canReviewPrs: Boolean = false,
+    /** How many pull requests ask for your review; 0 until the Mac says. */
+    val waitingReviews: Int = 0,
+    /** The branch's open pull request on GitHub, for Reviewers… and Update Branch. */
+    val ownPr: PrKey? = null,
+    val updatingBranch: Boolean = false,
+    /** The base branch Update Branch brings in, when GitHub names it. */
+    val prBase: String = ""
 )
 
 /**
@@ -101,11 +113,18 @@ class ProjectMenuViewModel @AssistedInject constructor(
         s.store<ProjectsStore>().state,
         s.store<GitStore>().state,
         s.store<AutomationsStore>().state,
-        s.store<GitAutoStore>().state,
+        combine(
+            s.store<GitAutoStore>().state,
+            s.store<PrReviewStore>().state,
+            s.store<GitChecksStore>().state,
+            ::Triple
+        ),
         s.state
-    ) { p, git, jobs, auto, _ ->
+    ) { p, git, jobs, (auto, review, ci), _ ->
         val live = p.project(project)
         val snapshot = git.snapshots[project]
+        val reviews = s.store<PrReviewStore>()
+        val pr = ci.results[project]?.pr?.takeIf { reviews.available && !it.isGitLab }
         ProjectMenuUiState(
             project = live,
             pending = project in p.pendingRun,
@@ -129,7 +148,12 @@ class ProjectMenuViewModel @AssistedInject constructor(
             canShowHistory = live != null && s.store<GitHistoryStore>().canShowHistory(live),
             canManageCommands = s.store<LpmCommandsStore>().available,
             canFinishPaused = s.store<ProjectsStore>().canFinishPausedAgents,
-            canEditAbout = s.store<ProjectsStore>().canEditAbout
+            canEditAbout = s.store<ProjectsStore>().canEditAbout,
+            canReviewPrs = reviews.canReview(snapshot),
+            waitingReviews = review.waiting[project]?.size ?: 0,
+            ownPr = pr?.let { PrKey(project, it.number) },
+            updatingBranch = review.updating.any { it.project == project },
+            prBase = pr?.merge?.base.orEmpty()
         )
     }
 
@@ -191,6 +215,11 @@ class ProjectMenuViewModel @AssistedInject constructor(
     }
 
     fun pull() = git?.pull(project)
+
+    /** Bring the base branch's new commits in; the answer shows as the project's notice. */
+    fun updateBranch(key: PrKey) {
+        session?.store<PrReviewStore>()?.updateBranch(key, fromMenu = true)
+    }
 
     fun push() = git?.push(project)
 

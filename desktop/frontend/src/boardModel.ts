@@ -1,5 +1,6 @@
 import { originalProjectName } from "./projectOriginal";
 import type { SidebarAgentRow } from "./sidebarAgents";
+import type { TerminalTargetInfo } from "./store/terminalTargets";
 import type { ProjectInfo } from "./types";
 
 /** What a board card says its agent is doing: the sidebar's states, with a
@@ -52,20 +53,31 @@ export function boardProjects(
   return projects.filter((p) => originalProjectName(p.name, projects) === original);
 }
 
+const NO_TABS: ReadonlySet<string> = new Set();
+
+/** The open tabs whose agent was quit, by terminal id: plain shells again. */
+export function endedAgentTabs(byProject: Readonly<Record<string, readonly TerminalTargetInfo[]>>): ReadonlySet<string> {
+  return new Set(Object.values(byProject).flatMap((targets) => targets.filter((t) => t.ended).map((t) => t.id)));
+}
+
 /** One card per agent the sidebar lists, idle ones too, in the sidebar's
- *  order, or most urgent first when sorted by status. */
+ *  order, or most urgent first when sorted by status. A tab in `ended` has no
+ *  agent left to show, only the finish it last reported, so it gets no card. */
 export function boardCards(
   projects: readonly ProjectInfo[],
   agentsOf: (name: string) => readonly SidebarAgentRow[],
   sort: BoardSort,
+  ended: ReadonlySet<string> = NO_TABS,
 ): BoardCard[] {
   const cards = projects.flatMap((project) =>
-    agentsOf(project.name).map((agent) => ({
-      key: boardCardKey(project.name, agent.key),
-      project,
-      agent,
-      group: boardGroupOf(agent),
-    })),
+    agentsOf(project.name)
+      .filter((agent) => !agent.terminalId || !ended.has(agent.terminalId))
+      .map((agent) => ({
+        key: boardCardKey(project.name, agent.key),
+        project,
+        agent,
+        group: boardGroupOf(agent),
+      })),
   );
   // Stable, so cards within a group keep the sidebar's order.
   if (sort === "status") cards.sort((a, b) => RANK[a.group] - RANK[b.group]);

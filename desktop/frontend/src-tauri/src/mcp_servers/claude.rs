@@ -42,14 +42,22 @@ fn read(path: &Path, errors: &mut Vec<String>) -> Option<Value> {
 
 fn str_set(v: Option<&Value>) -> HashSet<String> {
     v.and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
 /// Every spelling of the project present in a `.claude.json`'s `projects`.
 fn present_keys<'a>(json: &'a Value, keys: &'a [String]) -> impl Iterator<Item = &'a String> + 'a {
-    keys.iter()
-        .filter(move |k| json.get("projects").and_then(|p| p.get(k.as_str())).is_some())
+    keys.iter().filter(move |k| {
+        json.get("projects")
+            .and_then(|p| p.get(k.as_str()))
+            .is_some()
+    })
 }
 
 fn project_entry<'a>(json: &'a Value, keys: &[String]) -> Option<&'a Value> {
@@ -124,7 +132,8 @@ pub fn scan(places: &Places, out: &mut Scan) {
         for key in present_keys(&json, &places.keys) {
             disabled.extend(str_set(json["projects"][key.as_str()].get(DISABLED)));
         }
-        out.claude_trusted |= entry.get("hasTrustDialogAccepted").and_then(Value::as_bool) == Some(true);
+        out.claude_trusted |=
+            entry.get("hasTrustDialogAccepted").and_then(Value::as_bool) == Some(true);
     }
     if let Some(file) = places.mcp_json() {
         if let Some(json) = read(&file, &mut out.errors) {
@@ -155,7 +164,12 @@ pub fn scan(places: &Places, out: &mut Scan) {
 /// The definition's place inside its file.
 fn def_path(scope: Scope, key: Option<&str>, name: &str) -> Vec<String> {
     match (scope, key) {
-        (Scope::Local, Some(key)) => vec!["projects".into(), key.into(), "mcpServers".into(), name.into()],
+        (Scope::Local, Some(key)) => vec![
+            "projects".into(),
+            key.into(),
+            "mcpServers".into(),
+            name.into(),
+        ],
         _ => vec!["mcpServers".into(), name.into()],
     }
 }
@@ -227,7 +241,11 @@ fn key_in<'a>(text: &str, places: &'a Places) -> Option<&'a str> {
     places
         .keys
         .iter()
-        .find(|k| json.get("projects").and_then(|p| p.get(k.as_str())).is_some())
+        .find(|k| {
+            json.get("projects")
+                .and_then(|p| p.get(k.as_str()))
+                .is_some()
+        })
         .map(String::as_str)
         .or_else(|| places.new_key())
 }
@@ -247,7 +265,9 @@ fn files_for(scope: Scope, places: &Places) -> Result<Vec<(String, std::path::Pa
             .mcp_json()
             .map(|f| vec![(String::new(), f)])
             .ok_or_else(|| "Open a project to add a server to it.".into()),
-        Scope::Local if places.root.is_none() => Err("Open a project to add a server to it.".into()),
+        Scope::Local if places.root.is_none() => {
+            Err("Open a project to add a server to it.".into())
+        }
         _ => Ok(places.claude_accounts.clone()),
     }
 }
@@ -268,7 +288,8 @@ pub fn upsert(
             let path = def_path(scope, key_in(text, places), name);
             let current = at(&json, &path);
             check(current, base.get(&id))?;
-            splice(text, &def_edits(&path, current, def)).map_err(|e| format!("{} {e}.", shown(&file)))
+            splice(text, &def_edits(&path, current, def))
+                .map_err(|e| format!("{} {e}.", shown(&file)))
         })
         .map_err(|e| named_error(e, &file))?;
     }
@@ -280,7 +301,9 @@ pub fn remove(places: &Places, found: &Found, expected: Option<&String>) -> Resu
     let file = found.path.clone();
     edit_file(&file, Missing::Skip, |text| {
         let json = parse(text, &file)?;
-        let key = (found.scope == Scope::Local).then(|| key_in(text, places)).flatten();
+        let key = (found.scope == Scope::Local)
+            .then(|| key_in(text, places))
+            .flatten();
         let path = def_path(found.scope, key, &found.name);
         let current = at(&json, &path);
         check(current, expected)?;
@@ -321,7 +344,12 @@ pub fn set_disabled(places: &Places, name: &str, off: bool) -> Result<(), String
                     let list = json["projects"][key.as_str()].get(DISABLED);
                     let mut names: Vec<String> = list
                         .and_then(Value::as_array)
-                        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_string)
+                                .collect()
+                        })
                         .unwrap_or_default();
                     let had = names.iter().any(|n| n == name);
                     if had == off {
@@ -350,8 +378,16 @@ pub fn approve(places: &Places, name: &str) -> Result<(), String> {
     };
     edit_file(&file, NEW_JSON, |text| {
         let json = parse(text, &file)?;
-        let mut ok: Vec<Value> = json.get(APPROVED).and_then(Value::as_array).cloned().unwrap_or_default();
-        let mut no: Vec<Value> = json.get(REJECTED).and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut ok: Vec<Value> = json
+            .get(APPROVED)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut no: Vec<Value> = json
+            .get(REJECTED)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         let mut edits = Vec::new();
         if !ok.iter().any(|v| v == name) {
             ok.push(Value::from(name));

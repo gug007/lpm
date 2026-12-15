@@ -34,7 +34,7 @@ export const BoardChatLine = memo(function BoardChatLine({ item, live, newest }:
       const tone = markTone(item.state, live, item.retried);
       return (
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-          <ConversationMark tone={tone} />
+          <ConversationMark tone={tone} quiet />
           <span className="shrink-0 text-[var(--text-muted)]">
             {tone === "stopped" ? (item.past ?? item.verb) : item.verb}
           </span>

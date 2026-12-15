@@ -67,3 +67,30 @@ describe("the layout", () => {
     expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().layout).toBe("lanes");
   });
 });
+
+describe("folded lanes", () => {
+  it("are none to begin with, and for a save from before folding", async () => {
+    expect((await load({})).getState().folded).toEqual([]);
+    expect((await load({ version: 2, layout: "lanes" })).getState().folded).toEqual([]);
+  });
+
+  it("stay folded for the next start, until they're opened", async () => {
+    const board = await load({});
+    board.getState().toggleFold("done");
+    board.getState().toggleFold("working");
+    const next = await load(JSON.parse(localStorage.getItem(KEY)!));
+    expect(next.getState().folded).toEqual(["working", "done"]);
+    next.getState().toggleFold("up-next");
+    expect(next.getState().folded).toEqual(["up-next", "working", "done"]);
+    next.getState().toggleFold("up-next");
+    next.getState().toggleFold("working");
+    expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().folded).toEqual(["done"]);
+  });
+
+  it("never hold Needs you, or a lane this version doesn't have", async () => {
+    const board = await load({ folded: ["needs-you", "qa", "ship"] });
+    expect(board.getState().folded).toEqual(["ship"]);
+    board.getState().toggleFold("needs-you");
+    expect(board.getState().folded).toEqual(["ship"]);
+  });
+});

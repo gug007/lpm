@@ -167,7 +167,7 @@ enum Wire {
     static func finishPaused(project: String, keys: [String]) -> String {
         json(["t": "finishPaused", "project": project, "keys": keys])
     }
-    static func jobs() -> String { json(["t": "jobs"]) }
+    static func jobs() -> String { json(["t": "jobs", "issueEvents": true]) }
     static func jobHistory(project: String, jobId: String) -> String {
         json(["t": "jobHistory", "project": project, "jobId": jobId])
     }
@@ -487,9 +487,11 @@ enum Wire {
                                      "weeklyRecap": notifyWeeklyRecap,
                                      "ci": notifyCi,
                                      // This app shows `lpm generate` and `lpm signin`
-                                     // requests; the Mac sends them only with `waiting` on.
+                                     // requests, and people asking into a shared tab;
+                                     // the Mac sends them only with `waiting` on.
                                      "generate": true,
-                                     "signin": true]
+                                     "signin": true,
+                                     "share": true]
         // Only the projects heard less about; the rest hear everything.
         if !notifyProjects.isEmpty { notify["projects"] = notifyProjects }
         return json(["t": "apnsToken", "token": token, "env": env, "key": key, "notify": notify])
@@ -1197,8 +1199,10 @@ enum Wire {
         case gitPrDiscussion(PrDiscussionReply)
         case gitReviewThreads(ReviewThreadsReply)
         case gitReviewThread(ReviewThreadChange)
+        case prReview(PrReply)
         case gitIssues(RepoIssuesReply)
         case gitIssue(RepoIssueReply)
+        case startFromIssue(IssueStartReply)
         case talkPlan(TalkPlanReply)
         case talkRun(TalkRunReply)
         case gitCheckLog(CheckLogReply)
@@ -1246,6 +1250,11 @@ enum Wire {
         case undoTurnRedo(reqId: String, error: String?)
         case mcpServersReply(McpServersReply)
         case mcpServersChanged(project: String)
+        // The tabs shared on the Mac, as a reply or after any change; the answer to
+        // sharing one or changing one; and a guest typing in one.
+        case tabShares([TabShare])
+        case shareChange(shares: [TabShare]?, error: String?)
+        case shareTyped(guest: String)
         // What Claude Code's /status says, or why it couldn't be read.
         case agentStatus(reqId: String, reply: AgentStatusReply)
         case liveActivity(ok: Bool)
@@ -1772,8 +1781,12 @@ enum Wire {
             case "gitReviewThreads": return .gitReviewThreads(ReviewThreadsReply(obj))
             case "gitReviewReply": return .gitReviewThread(ReviewThreadChange(obj, resolved: false))
             case "gitReviewResolve": return .gitReviewThread(ReviewThreadChange(obj, resolved: true))
+            case "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers", "prSetReviewers",
+                 "prUpdateBranch":
+                return .prReview(PrReply(obj))
             case "gitIssues": return .gitIssues(RepoIssuesReply(obj))
             case "gitIssue": return .gitIssue(RepoIssueReply(obj))
+            case "startFromIssue": return .startFromIssue(IssueStartReply(obj))
             case "talkPlan": return .talkPlan(TalkPlanReply(obj))
             case "talkRun": return .talkRun(TalkRunReply(obj))
             case "gitCheckLog": return .gitCheckLog(CheckLogReply(obj))
@@ -1885,6 +1898,13 @@ enum Wire {
             case "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled":
                 return .mcpServersReply(McpServersReply(obj))
             case "mcpServersChanged": return .mcpServersChanged(project: obj["project"] as? String ?? "")
+            case "tabShares": return .tabShares(TabShare.list(obj["shares"]))
+            case "shareTab", "shareEdit":
+                let ok = obj["ok"] as? Bool ?? false
+                return .shareChange(shares: ok ? TabShare.list(obj["shares"]) : nil,
+                                    error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't change the share."))
+            case "shareTyped":
+                return .shareTyped(guest: obj["guest"] as? String ?? "")
             case "undoTurnRedo":
                 let ok = obj["ok"] as? Bool ?? false
                 return .undoTurnRedo(reqId: Wire.reqIdString(obj["reqId"]),
@@ -2201,8 +2221,9 @@ struct AutomationJob: Identifiable {
     let onDates: [String]
     let fromMinutes: Int?
     /// An event's schedule: what starts the job ("ciFailed", "serviceCrashed",
-    /// "agentFinished", "prReviewed", "prOpened", "mailReceived"), the names it
-    /// listens to, an email's Gmail search and account, and "commit" or "day".
+    /// "agentFinished", "prReviewed", "prOpened", "mailReceived", "issueLabeled",
+    /// "issueAssigned"), the names it listens to, an email's Gmail search and
+    /// account, an issue's labels, tracker and Linear team, and "commit" or "day".
     /// Older Macs never send one.
     let eventOn: String
     let eventBranches: [String]
@@ -2210,6 +2231,9 @@ struct AutomationJob: Identifiable {
     let eventFrom: [String]
     let eventSearch: String
     let eventAccount: String
+    let eventLabels: [String]
+    let eventTracker: String
+    let eventTeam: String
     let eventAtMost: String
     let lastRunAt: Int?
     let lastResult: String
@@ -2286,6 +2310,9 @@ struct AutomationJob: Identifiable {
         eventFrom = schedule["from"] as? [String] ?? []
         eventSearch = schedule["search"] as? String ?? ""
         eventAccount = schedule["account"] as? String ?? ""
+        eventLabels = schedule["labels"] as? [String] ?? []
+        eventTracker = schedule["tracker"] as? String ?? ""
+        eventTeam = schedule["team"] as? String ?? ""
         eventAtMost = schedule["atMost"] as? String ?? ""
         lastRunAt = o["lastRunAt"] as? Int
         lastResult = o["lastResult"] as? String ?? ""
@@ -2782,6 +2809,8 @@ struct Service: Identifiable {
     let configPort: Int?
     // The command as the config writes it.
     let configCmd: String
+    // One system or another runs its own command in place of `configCmd`.
+    let hasSystemCmd: Bool
     // A started service whose command ended; `exitCode` is nil when the shell
     // couldn't say how.
     let exited: Bool
@@ -2797,6 +2826,7 @@ struct Service: Identifiable {
         port = o["port"] as? Int ?? 0
         configPort = o["configPort"] as? Int
         configCmd = o["configCmd"] as? String ?? o["cmd"] as? String ?? ""
+        hasSystemCmd = ["cmdMacos", "cmdLinux", "cmdWindows"].contains { o[$0] is String }
         exited = o["exited"] as? Bool ?? false
         exitCode = o["exitCode"] as? Int
         restart = o["restart"] as? Bool
@@ -3061,6 +3091,8 @@ struct GitSnapshot {
     // branch with no upstream; nil from a Mac that doesn't count them.
     let aheadOfDefault: Int?
     let ghCli: Bool
+    /// The repository's pull requests are on GitHub and the Mac has `gh` to ask it.
+    let canReviewPrs: Bool
     let files: [GitFile]
     // Lines the changed files add and remove; nil from a Mac that doesn't count them.
     let linesAdded: Int?
@@ -3081,6 +3113,7 @@ struct GitSnapshot {
         defaultBranch = o["defaultBranch"] as? String ?? ""
         aheadOfDefault = o["aheadOfDefault"] as? Int
         ghCli = o["ghCli"] as? Bool ?? false
+        canReviewPrs = o["canReviewPrs"] as? Bool ?? false
         files = (o["files"] as? [[String: Any]] ?? []).map(GitFile.init)
         linesAdded = o["linesAdded"] as? Int
         linesRemoved = o["linesRemoved"] as? Int

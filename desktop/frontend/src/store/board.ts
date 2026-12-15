@@ -7,7 +7,7 @@ import {
   type BoardScope,
   type BoardSort,
 } from "../boardModel";
-import type { BoardLayout } from "../boardLanes";
+import { FOLDABLE_COLUMNS, type BoardColumn, type BoardLayout } from "../boardLanes";
 import { readLocalJson, writeLocalJson } from "../localJson";
 
 interface BoardPrefs {
@@ -19,6 +19,8 @@ interface BoardPrefs {
   /** How many lines tall a preview is. */
   rows: number;
   kind: BoardPreviewKind;
+  /** Columns folded to a strip. */
+  folded: BoardColumn[];
 }
 
 /** The card whose chat is open over the board, as the project view itself. */
@@ -40,6 +42,7 @@ interface BoardStore extends BoardPrefs {
   setSort: (sort: BoardSort) => void;
   setRows: (rows: number) => void;
   setKind: (kind: BoardPreviewKind) => void;
+  toggleFold: (column: BoardColumn) => void;
   /** Which groups hide their preview; every card's own choice goes with it. */
   setHidden: (hidden: BoardGroup[]) => void;
   setPreview: (key: string, shown: boolean) => void;
@@ -53,7 +56,15 @@ const KEY = "lpm-board";
 // without it is from before.
 const VERSION = 2;
 const savedVersion = (v: unknown) => (typeof v === "number" ? v : 1);
-const DEFAULTS: BoardPrefs = { scope: "project", layout: "grid", sort: "manual", hidden: [], rows: 8, kind: "chat" };
+const DEFAULTS: BoardPrefs = {
+  scope: "project",
+  layout: "grid",
+  sort: "manual",
+  hidden: [],
+  rows: 8,
+  kind: "chat",
+  folded: [],
+};
 
 // How the height was kept through 0.7.85, by name.
 const NAMED_ROWS: Record<string, number> = { small: 5, medium: 8, large: 15 };
@@ -77,6 +88,7 @@ function readPrefs(): BoardPrefs {
         hidden: Array.isArray(v.hidden) ? BOARD_GROUPS.filter((g) => v.hidden?.includes(g)) : [],
         rows: readRows(v.rows, v.size),
         kind: v.kind === "terminal" ? "terminal" : "chat",
+        folded: Array.isArray(v.folded) ? FOLDABLE_COLUMNS.filter((column) => v.folded?.includes(column)) : [],
       };
     },
     DEFAULTS,
@@ -86,8 +98,8 @@ function readPrefs(): BoardPrefs {
 export const useBoard = create<BoardStore>((set, get) => {
   const keep = (prefs: Partial<BoardPrefs>, also: Partial<BoardStore> = {}) => {
     set({ ...prefs, ...also });
-    const { scope, layout, sort, hidden, rows, kind } = get();
-    writeLocalJson(KEY, { version: VERSION, scope, layout, sort, hidden, rows, kind });
+    const { scope, layout, sort, hidden, rows, kind, folded } = get();
+    writeLocalJson(KEY, { version: VERSION, scope, layout, sort, hidden, rows, kind, folded });
   };
   return {
     ...readPrefs(),
@@ -99,6 +111,10 @@ export const useBoard = create<BoardStore>((set, get) => {
     setSort: (sort) => keep({ sort }),
     setRows: (rows) => keep({ rows: clampPreviewRows(rows) }),
     setKind: (kind) => keep({ kind }),
+    toggleFold: (column) => {
+      const { folded } = get();
+      keep({ folded: FOLDABLE_COLUMNS.filter((c) => folded.includes(c) !== (c === column)) });
+    },
     setHidden: (hidden) => keep({ hidden }, { overrides: {} }),
     setPreview: (key, shown) => set((s) => ({ overrides: { ...s.overrides, [key]: shown } })),
     setHome: (home) => set({ home }),

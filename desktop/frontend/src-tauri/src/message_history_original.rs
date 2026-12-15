@@ -11,7 +11,11 @@ use crate::message_history_machines::{raw_name, split_peer_name};
 /// `given` is the original as the UI names it, which it knows for a paired
 /// computer's projects too; without it the project's own config says.
 pub(crate) fn original_of(project_name: &str, given: &str) -> String {
-    resolve(project_name, given, crate::session_memory_scope::memory_owner)
+    resolve(
+        project_name,
+        given,
+        crate::session_memory_scope::memory_owner,
+    )
 }
 
 fn resolve(project_name: &str, given: &str, owner: impl Fn(&str) -> String) -> String {
@@ -57,12 +61,15 @@ pub(crate) fn migrate(conn: &Connection) -> Result<(), String> {
 fn backfill(conn: &Connection, original: impl Fn(&str) -> String) -> Result<(), String> {
     let names = {
         let mut stmt = conn
-            .prepare("SELECT DISTINCT project_name FROM message_history WHERE original_project = ''")
+            .prepare(
+                "SELECT DISTINCT project_name FROM message_history WHERE original_project = ''",
+            )
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| r.get::<_, String>(0))
             .map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?
     };
     if names.is_empty() {
         return Ok(());
@@ -99,7 +106,10 @@ mod tests {
 
     #[test]
     fn the_ui_names_a_paired_computers_original_without_its_marker() {
-        assert_eq!(resolve("peer-0a1b2c3d-web-ab12cd", "peer-0a1b2c3d-web", owner), "web");
+        assert_eq!(
+            resolve("peer-0a1b2c3d-web-ab12cd", "peer-0a1b2c3d-web", owner),
+            "web"
+        );
         assert_eq!(resolve("peer-0a1b2c3d-web-ab12cd", "", owner), "web-ab12cd");
         assert_eq!(resolve("peer-0a1b2c3d-web", "", owner), "web");
     }

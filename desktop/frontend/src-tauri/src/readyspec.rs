@@ -109,7 +109,11 @@ impl ReadySpec {
                 if let Some(to) = map.get("port").and_then(Yaml::as_i64).and_then(&port) {
                     map.insert("port".into(), to.into());
                 }
-                if let Some(to) = map.get("url").and_then(Yaml::as_str).and_then(|u| url(u.trim())) {
+                if let Some(to) = map
+                    .get("url")
+                    .and_then(Yaml::as_str)
+                    .and_then(|u| url(u.trim()))
+                {
                     map.insert("url".into(), to.into());
                 }
             }

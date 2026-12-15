@@ -123,7 +123,11 @@ impl Json {
                 let lines: Vec<String> = members
                     .iter()
                     .map(|(k, v)| {
-                        format!("{inner}{}: {}", Value::String(k.clone()), v.text(depth + 1, unit))
+                        format!(
+                            "{inner}{}: {}",
+                            Value::String(k.clone()),
+                            v.text(depth + 1, unit)
+                        )
                     })
                     .collect();
                 format!("{{\n{}\n{}}}", lines.join(",\n"), unit.repeat(depth))

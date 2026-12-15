@@ -449,6 +449,9 @@ class LpmClient internal constructor(
         // `stopSignins`: every agent browser closed and signed out, Always logins back on Ask.
         const val SIGNIN_STOP_FEATURE = "signinStop"
 
+        // `tabShares`, `shareTab` and `shareEdit`: sharing a tab with someone, from the phone.
+        const val TAB_SHARE_FEATURE = "tabShare"
+
         // `wake`: waking another paired machine.
         const val WAKE_FEATURE = "wake"
 
@@ -553,8 +556,15 @@ class LpmClient internal constructor(
         // comments still open on the pull request, answered and resolved from the phone.
         const val GIT_REVIEW_THREADS_FEATURE = "gitReviewThreads"
 
+        // `prReviewRequests`, `prReview`, `prFiles`, `prSubmitReview`, `prReviewers`,
+        // `prSetReviewers` and `prUpdateBranch`: reviewing pull requests from the phone.
+        const val PR_REVIEW_FEATURE = "prReview"
+
         // `gitIssues` and `gitIssue`: the repository's open issues.
         const val GIT_ISSUES_FEATURE = "gitIssues"
+
+        // `startFromIssue`: an agent started on an issue, in a worktree on its branch.
+        const val START_FROM_ISSUE_FEATURE = "startFromIssue"
 
         // `gitCheckLog`: why a check failed.
         const val GIT_CHECK_LOG_FEATURE = "gitCheckLog"

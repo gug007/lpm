@@ -2,10 +2,12 @@
 // failing on a push from this computer (ci_watch.rs), a service's command
 // ending in failure (read from the session daemon on the scheduler's tick), an
 // agent finishing its turn (socketsrv.rs), a pull request being opened or
-// reviewed (pr_watch.rs), and an email arriving (mail_watch.rs). A run is told
+// reviewed (pr_watch.rs), an email arriving (mail_watch.rs), and an issue
+// getting a label or being assigned to you (issue_watch.rs). A run is told
 // what happened in its environment and, when it hands an agent a prompt, at
 // the top of it.
 use super::event_happening::{first_time, mark, matches, Happening};
+use super::event_issues::IssuesWanted;
 use super::event_mail::MailWanted;
 use super::event_pulls::{self, PullRequestsWanted};
 use super::events::EventKind;
@@ -33,6 +35,7 @@ pub(super) struct Wanted {
     kinds: HashSet<EventKind>,
     pulls: PullRequestsWanted,
     mail: MailWanted,
+    issues: IssuesWanted,
 }
 
 impl Wanted {
@@ -50,6 +53,10 @@ impl Wanted {
         }
         if kind == EventKind::MailReceived {
             self.mail.add(spec);
+            return;
+        }
+        if kind.is_issue() {
+            self.issues.add(project, spec);
             return;
         }
         self.pulls.reviews |= kind == EventKind::PrReviewed;
@@ -82,6 +89,10 @@ pub(crate) fn pull_requests_wanted() -> Option<PullRequestsWanted> {
 
 pub(crate) fn mail_wanted() -> MailWanted {
     wanted().lock().unwrap().mail.clone()
+}
+
+pub(crate) fn issues_wanted() -> IssuesWanted {
+    wanted().lock().unwrap().issues.clone()
 }
 
 // ---- the sources --------------------------------------------------------------
@@ -221,6 +232,11 @@ pub(super) fn busy(key: &str) -> bool {
         || pending().lock().unwrap().contains_key(key)
 }
 
+/// What kind of event a job's run is waiting to read.
+pub(super) fn pending_kind(key: &str) -> Option<EventKind> {
+    pending().lock().unwrap().get(key).map(|h| h.kind)
+}
+
 pub(super) fn take(key: &str) -> Option<Happening> {
     pending().lock().unwrap().remove(key)
 }
@@ -229,6 +245,8 @@ fn listeners(h: &Happening) -> Vec<(String, JobResolved)> {
     let archived = crate::project_archive::hidden_names();
     let projects = match h.kind {
         EventKind::AgentFinished | EventKind::MailReceived => config::project_names(),
+        // A Linear issue is in no project's repository.
+        kind if kind.is_issue() && h.project.is_empty() => config::project_names(),
         _ => vec![h.project.clone()],
     };
     let mut out = Vec::new();

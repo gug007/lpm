@@ -320,3 +320,6 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `checkmark` / `exclamationmark.triangle.fill` (reply state) | `check` / `warning` (fill) | 14 dp | a reply's "Done in 12m" or "Problem" chip | |
 | `checkmark.circle` (reply) | `check_circle` | 26 dp, 22 dp | a reply's Mark as Read, and "Read" once it is | |
 | `tray` (reply) | `inbox` | 48 dp | "Reply Gone" | |
+| `person.crop.circle.badge.clock` | `pending_actions` | 22 dp | Git section and Git menu "Waiting for your review" | |
+| `doc.text.magnifyingglass` | `find_in_page` | 22 dp | a pull request's "Files changed" row | |
+| `text.bubble.fill` | `chat_bubble` (fill) | 13 dp | how many notes you left on a pull request's file | |

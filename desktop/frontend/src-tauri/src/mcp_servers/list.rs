@@ -101,7 +101,10 @@ pub fn switch_targets<'a>(sources: &[&'a Found], agent: Option<Agent>) -> Vec<&'
 }
 
 fn sorted(vals: &[(String, Val)]) -> Vec<(String, String)> {
-    let mut v: Vec<(String, String)> = vals.iter().map(|(k, v)| (k.to_lowercase(), v.text())).collect();
+    let mut v: Vec<(String, String)> = vals
+        .iter()
+        .map(|(k, v)| (k.to_lowercase(), v.text()))
+        .collect();
     v.sort();
     v
 }
@@ -127,7 +130,13 @@ pub fn main_def<'a>(sources: &[&'a Found]) -> Option<&'a Found> {
 }
 
 fn raw_detail(f: &Found) -> String {
-    let get = |k: &str| f.raw.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let get = |k: &str| {
+        f.raw
+            .get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let url = get("url");
     if url.is_empty() {
         get("command")
@@ -136,11 +145,18 @@ fn raw_detail(f: &Found) -> String {
     }
 }
 
-fn problem(sources: &[&Found], shadowed_by_project: bool, claude_accounts: usize) -> Option<Problem> {
+fn problem(
+    sources: &[&Found],
+    shadowed_by_project: bool,
+    claude_accounts: usize,
+) -> Option<Problem> {
     let p = |kind, text: String| Some(Problem { kind, text });
     if let Some(f) = sources.iter().find(|f| f.def.is_err()) {
         let why = f.def.as_ref().err().cloned().unwrap_or_default();
-        return p("unreadable", format!("{why}, so it can only be switched or removed here."));
+        return p(
+            "unreadable",
+            format!("{why}, so it can only be switched or removed here."),
+        );
     }
     let claude_scopes: Vec<Scope> = sources
         .iter()
@@ -155,7 +171,8 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, claude_accounts: usize
     if claude_scopes.len() > 1 {
         return p(
             "twice",
-            "Claude Code has it both in .mcp.json and just for you here; yours is the one it uses.".into(),
+            "Claude Code has it both in .mcp.json and just for you here; yours is the one it uses."
+                .into(),
         );
     }
     if let Some(f) = sources.iter().find(|f| f.problem.is_some()) {
@@ -181,13 +198,22 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, claude_accounts: usize
         .filter(|f| f.agent == Agent::Claude && f.scope != Scope::Project)
         .count();
     if user_accounts > 0 && user_accounts < claude_accounts {
-        return p("accounts", "Only in some of your Claude Code accounts. Save it to add it to all of them.".into());
+        return p(
+            "accounts",
+            "Only in some of your Claude Code accounts. Save it to add it to all of them.".into(),
+        );
     }
     if shadowed_by_project {
-        return p("shadowed", "This project has its own server with this name, which runs instead.".into());
+        return p(
+            "shadowed",
+            "This project has its own server with this name, which runs instead.".into(),
+        );
     }
     if let Some(key) = main.and_then(literal_secret) {
-        return p("secret", format!("{key} is written in the file as plain text."));
+        return p(
+            "secret",
+            format!("{key} is written in the file as plain text."),
+        );
     }
     None
 }
@@ -195,7 +221,11 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, claude_accounts: usize
 pub fn rows(scan: &Scan, claude_accounts: usize) -> Vec<Row> {
     let mut groups: BTreeMap<(u8, String, String), Vec<&Found>> = BTreeMap::new();
     for f in &scan.found {
-        let order = if f.scope.group() == Group::Project { 0 } else { 1 };
+        let order = if f.scope.group() == Group::Project {
+            0
+        } else {
+            1
+        };
         groups
             .entry((order, f.name.to_lowercase(), f.name.clone()))
             .or_default()
@@ -238,7 +268,9 @@ pub fn rows(scan: &Scan, claude_accounts: usize) -> Vec<Row> {
                 group,
                 transport: def.map(|d| d.transport),
                 detail: def.map(detail).unwrap_or_else(|| raw_detail(first)),
-                env_keys: def.map(|d| d.env.iter().map(|(k, _)| k.clone()).collect()).unwrap_or_default(),
+                env_keys: def
+                    .map(|d| d.env.iter().map(|(k, _)| k.clone()).collect())
+                    .unwrap_or_default(),
                 header_keys: def
                     .map(|d| d.headers.iter().map(|(k, _)| k.clone()).collect())
                     .unwrap_or_default(),

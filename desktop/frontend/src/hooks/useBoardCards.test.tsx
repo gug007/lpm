@@ -19,6 +19,7 @@ vi.mock("../store/openedArchive", () => ({ listedProjects: (projects: ProjectInf
 
 import { useAppStore } from "../store/app";
 import { useBoard } from "../store/board";
+import { useTerminalTargets } from "../store/terminalTargets";
 import { useBoardCards } from "./useBoardCards";
 
 const project = (name: string, parentName?: string) => ({ name, root: `/p/${name}`, parentName }) as ProjectInfo;
@@ -51,7 +52,10 @@ beforeEach(() => {
   root = createRoot(document.createElement("div"));
 });
 
-afterEach(() => act(() => root.unmount()));
+afterEach(() => {
+  act(() => root.unmount());
+  useTerminalTargets.setState({ byProject: {} });
+});
 
 describe("useBoardCards", () => {
   it("shows the other projects' agents while the project has none, the waiting one first", () => {
@@ -77,5 +81,14 @@ describe("useBoardCards", () => {
       useAppStore.setState({ selected: "docs" });
     });
     expect(shown()).toMatchObject({ keys: ["d1", "w1"], elsewhere: true });
+  });
+
+  it("leaves out a tab whose agent was quit, a plain shell now, and shows it again once an agent starts there", () => {
+    agents.byProject = { api: [row("a1", "done"), row("a2", "working")] };
+    const target = (id: string, ended: boolean) => ({ id, label: id, emoji: "", historyKey: id, agent: "claude", ended });
+    act(() => useTerminalTargets.setState({ byProject: { api: [target("t-a1", true), target("t-a2", false)] } }));
+    expect(shown().keys).toEqual(["a2"]);
+    act(() => useTerminalTargets.setState({ byProject: { api: [target("t-a1", false), target("t-a2", false)] } }));
+    expect(shown().keys).toEqual(["a1", "a2"]);
   });
 });

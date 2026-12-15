@@ -207,6 +207,10 @@ internal class DemoWorld(val clock: Clock) {
 
     val terminals = mutableMapOf<String, MutableList<Terminal>>() // project -> terminals
 
+    /** The tabs the demo Mac shares (DemoTabShare.kt). */
+    val tabShares = mutableListOf<DemoTabShare>()
+    var tabShareSeq = 0
+
     data class AgentAnswer(
         val text: String,
         val at: Long, // unix millis
@@ -254,7 +258,7 @@ internal class DemoWorld(val clock: Clock) {
         // Per-branch ahead counts so a checkout restores the branch it left.
         var aheadByBranch: Map<String, Int> = emptyMap(),
         // The issue each branch was started from.
-        val issueByBranch: Map<String, Int> = emptyMap(),
+        var issueByBranch: Map<String, Int> = emptyMap(),
         // The last auto pull, as the raw wire dict, while it can be undone.
         var autoPulled: Dict? = null,
         // The copies Discard all kept, by the id its reply named for Undo.
@@ -285,6 +289,12 @@ internal class DemoWorld(val clock: Clock) {
 
     // storefront's open review comments, as Reply and Resolve leave them.
     var reviewThreads = DemoReviewThread.seed
+
+    // storefront's pull requests still waiting on your review (DemoPrReview.kt), who #42
+    // asks to review it, and whether #42 already has main's new commits.
+    val prWaiting = mutableListOf(418, 421)
+    var prReviewersAsked = listOf("samlee")
+    var prBranchUpdated = false
     val ciMergeWatch = mutableMapOf<String, Dict>() // project -> its armed Merge When Checks Pass
     val ciFixLoops = mutableMapOf<String, DemoFixLoop>() // project -> its Keep fixing run
     var ciFixLoopNextId = 1

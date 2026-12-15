@@ -46,6 +46,8 @@ import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.MemoryKey
 import cx.lpm.mobile.core.navigation.NotesKey
+import cx.lpm.mobile.core.navigation.PrInboxKey
+import cx.lpm.mobile.core.navigation.PrReviewersKey
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import cx.lpm.mobile.core.navigation.ProjectFilesKey
@@ -163,6 +165,16 @@ fun ProjectMenuToolbar(
             switchBranch = { onNavigate(GitBranchKey(project, session)) },
             createPullRequest = { onNavigate(GitPullRequestKey(project, session)) },
             history = { onNavigate(GitHistoryKey(project, session)) },
+            waitingReview = { onNavigate(PrInboxKey(project, session)) },
+            reviewers = {
+                state.ownPr?.let { onNavigate(PrReviewersKey(project, it.number, session)) }
+            },
+            updateBranch = {
+                state.ownPr?.let {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    viewModel.updateBranch(it)
+                }
+            },
             auto = { onNavigate(GitAutoKey(project, it.rawValue, session)) },
             copyBranch = {
                 val branch = state.branch

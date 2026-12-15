@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="tab_share">Share Tab…</string>
+    <string name="share_title">Share %1$s</string>
+    <string name="share_subtitle">%1$s · from %2$s</string>
+    <string name="share_subtitle_mac">From %1$s</string>
+    <string name="share_making">Making the link…</string>
+    <string name="share_link">Link</string>
+    <string name="share_copy">Copy Link</string>
+    <string name="share_copied">Copied</string>
+    <string name="share_send">Share Link…</string>
+    <string name="share_qr_show">Show QR Code</string>
+    <string name="share_qr_hide">Hide QR Code</string>
+    <string name="share_qr_label">QR code for the link</string>
+    <string name="share_access">People you let in can</string>
+    <string name="share_watch">Watch</string>
+    <string name="share_watch_type">Watch and Type</string>
+    <string name="share_type_warning">They can run commands on %1$s from this tab. You can take it back any time.</string>
+    <string name="share_people">People</string>
+    <string name="share_take_keyboards">Take Every Keyboard Back</string>
+    <string name="share_nobody">No one yet. When someone opens the link, you\'ll be asked before they get in.</string>
+    <string name="share_people_footer">They see what happens from now on, not what\'s above.</string>
+    <string name="share_stop">Stop Sharing</string>
+    <string name="share_wants_join">%1$s wants to join</string>
+    <string name="share_from">From %1$s</string>
+    <string name="share_from_status">From %1$s · %2$s</string>
+    <string name="share_they_see">They see %1$s</string>
+    <string name="share_deny">Deny</string>
+    <string name="share_let_in">Let In</string>
+    <string name="share_typing_now">Typing now</string>
+    <string name="share_can_type">%1$s can type</string>
+    <string name="share_remove">Remove %1$s</string>
+    <string name="share_asks_type">Asks to type</string>
+    <string name="share_not_now">Not Now</string>
+    <string name="share_let_type">Let %1$s Type</string>
+    <string name="share_knock_place">From %1$s · %2$s</string>
+    <string name="share_knock_same_four">%1$s sees the same four. Ask which ones if you\'re unsure.</string>
+    <string name="share_let_in_watch">Let In to Watch</string>
+    <string name="share_let_in_type">Let In, Can Type</string>
+    <string name="share_asks_title">%1$s asks to type</string>
+    <string name="share_asks_place">In %1$s · from %2$s</string>
+    <string name="share_asks_note">Only %1$s gets the keyboard. They could run commands on %2$s from this tab, until you take it back.</string>
+    <string name="share_more_waiting" tools:ignore="PluralsCandidate">%1$d more waiting</string>
+    <string name="share_shared">shared</string>
+    <string name="share_shared_waiting" tools:ignore="PluralsCandidate">shared, %1$d waiting</string>
+</resources>

@@ -223,12 +223,24 @@ mod tests {
             ..Ring::default()
         };
         let all = [1u8, 2, 3, 4, 5, 6, 7];
-        for (from, max) in [(100, 7), (101, 3), (100, 1), (103, 9), (106, 1), (107, 4), (90, 2)] {
+        for (from, max) in [
+            (100, 7),
+            (101, 3),
+            (100, 1),
+            (103, 9),
+            (106, 1),
+            (107, 4),
+            (90, 2),
+        ] {
             let mut into = vec![0];
             let n = ring.copy_since(from, max, &mut into);
             let at = (from.max(100) - 100) as usize;
             let end = all.len().min(at + max);
-            assert_eq!((n, &into[1..]), (end - at, &all[at..end]), "from {from}, max {max}");
+            assert_eq!(
+                (n, &into[1..]),
+                (end - at, &all[at..end]),
+                "from {from}, max {max}"
+            );
         }
     }
 

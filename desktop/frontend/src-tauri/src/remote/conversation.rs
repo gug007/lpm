@@ -57,7 +57,9 @@ pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<
         while !stopped.load(Ordering::SeqCst) {
             let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
             // A subagent is read, not watched at work.
-            let held = session.as_ref().filter(|s| s.provider == "claude" && !of_agent);
+            let held = session
+                .as_ref()
+                .filter(|s| s.provider == "claude" && !of_agent);
             let printed = held.and_then(|_| hub.printed(&id));
             if printed != looked {
                 feed.hold(printed.and_then(|_| agent_screen_held::read(&on_screen(&hub, &id))));

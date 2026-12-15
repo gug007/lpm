@@ -44,4 +44,27 @@ class RepoIssueTest {
             RepoIssue.parse(obj("""{"number":45,"title":"Cart badge","labels":["bug"]}"""))
         )
     }
+
+    @Test
+    fun `an issue keeps who opened it and the branch a worktree started on it takes`() {
+        val parsed = RepoIssue.parse(
+            obj("""{"number":45,"title":"Cart","author":"priyan","branch":"45-cart"}""")
+        )
+        assertEquals("priyan", parsed?.author)
+        assertEquals("45-cart", parsed?.branch)
+    }
+
+    @Test
+    fun `the Issues list finds every word in the number, title, labels or who opened it`() {
+        val listed = listOf(
+            RepoIssue(45, "Cart badge keeps the old count", listOf("bug"), "priyan"),
+            RepoIssue(38, "Split checkout", listOf("checkout"), "samlee")
+        )
+        fun found(query: String) = listed.filter { it.foundBy(query) }.map { it.number }
+        assertEquals(listOf(45), found("bug priyan"))
+        assertEquals(listOf(38), found("#38"))
+        assertEquals(listOf(45, 38), found("  "))
+        assertEquals(emptyList<Int>(), found("cart samlee"))
+        assertEquals(listOf(38), found("CHECKOUT  split"))
+    }
 }

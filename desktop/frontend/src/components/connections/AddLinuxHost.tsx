@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { PeerAddSshHost } from "../../../bridge/commands";
 import { parseSshTarget } from "../../peer/sshTarget";
+import { useServerSetup } from "../../peer/useServerSetup";
 import { Row } from "./GroupedList";
 import { AddRow } from "./AddRow";
 import { CheckboxInput } from "../settings/CheckboxInput";
 import { BTN_PRIMARY } from "../ui/buttons";
 import { FIELD_CLASS } from "./fieldClass";
+import { ServerSetupSteps } from "./ServerSetupSteps";
+import { ServerSetupQuestion } from "./ServerSetupQuestion";
 
 // Adding a server is one field, because the user already has exactly one string
 // for it: what they type after `ssh`. Everything else — installing lpm there,
@@ -16,28 +18,24 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [install, setInstall] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setup = useServerSetup();
 
   const target = parseSshTarget(value);
+  const host = target?.host ?? "the server";
+
+  // The host names itself during pairing, the same way a pasted invite does,
+  // rather than being pinned to the address typed here.
+  const done = async (slug: string | null) => {
+    if (!slug) return;
+    await refresh();
+    setValue("");
+    setup.cancel();
+    setOpen(false);
+  };
 
   const submit = async () => {
-    if (!target || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // Empty alias on purpose: the host names itself during pairing, the same way
-      // a pasted invite does. Passing the address here would pin the row to the IP
-      // the user typed and hide the machine's actual hostname.
-      await PeerAddSshHost(target, "", install);
-      await refresh();
-      setValue("");
-      setOpen(false);
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setBusy(false);
-    }
+    if (!target || setup.locked) return;
+    await done(await setup.start(target, install));
   };
 
   return (
@@ -55,10 +53,11 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
             <input
               autoFocus
               value={value}
+              disabled={setup.locked}
               onChange={(e) => setValue(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void submit();
-                if (e.key === "Escape") setOpen(false);
+                if (e.key === "Escape" && !setup.locked) setOpen(false);
               }}
               placeholder="user@server"
               spellCheck={false}
@@ -68,10 +67,10 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
             />
             <button
               onClick={() => void submit()}
-              disabled={!target || busy}
+              disabled={!target || setup.locked}
               className={`shrink-0 ${BTN_PRIMARY}`}
             >
-              {busy ? "Connecting…" : "Connect"}
+              {setup.busy ? "Setting up…" : "Connect"}
             </button>
           </Row>
           <Row>
@@ -80,19 +79,35 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
               Install lpm on the server if it isn't there yet
             </label>
           </Row>
-          {busy && (
+          {setup.steps && (
             <Row>
-              {/* This can take minutes on a small server: an apt install, a 16MB
-                  download, and a first launch that binds its port ~30s in. Saying so
-                  is the difference between waiting and force-quitting. */}
-              <p className="text-[12px] text-[var(--text-muted)]">
-                Setting up {target?.host ?? "the server"}. Installing can take a few minutes.
-              </p>
+              <div className="min-w-0 flex-1">
+                <ServerSetupSteps
+                  steps={setup.steps}
+                  host={host}
+                  waiting={!!setup.need}
+                />
+              </div>
             </Row>
           )}
-          {error && (
+          {setup.need && (
             <Row>
-              <p className="text-[12px] text-[var(--accent-red)]">{error}</p>
+              <div className="min-w-0 flex-1">
+                <ServerSetupQuestion
+                  need={setup.need}
+                  host={host}
+                  account={value.trim()}
+                  onAnswer={(answers) => void setup.answer(answers).then(done)}
+                  onCancel={setup.cancel}
+                />
+              </div>
+            </Row>
+          )}
+          {setup.error && (
+            <Row>
+              <p className="select-text whitespace-pre-line text-[12px] text-[var(--accent-red)]">
+                {setup.error}
+              </p>
             </Row>
           )}
         </>

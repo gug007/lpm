@@ -64,10 +64,11 @@ internal fun NotificationOpenHost(
             session.switchTo(mac)
             return@LaunchedEffect
         }
-        // An `lpm generate` or `lpm signin` request shows itself once the Mac's list
-        // arrives.
+        // An `lpm generate` or `lpm signin` request, or someone at a shared tab's door,
+        // shows itself once the Mac's list arrives.
         if (open.kind == NotificationOpenTarget.Kind.Generate ||
-            open.kind == NotificationOpenTarget.Kind.SignIn
+            open.kind == NotificationOpenTarget.Kind.SignIn ||
+            open.kind == NotificationOpenTarget.Kind.Share
         ) {
             return@LaunchedEffect opens.clear(open)
         }
@@ -107,7 +108,8 @@ internal fun NotificationOpenHost(
             NotificationOpenTarget.Kind.Usage -> navigator.reset(UsageKey())
 
             NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Generate,
-            NotificationOpenTarget.Kind.SignIn, NotificationOpenTarget.Kind.Talk -> Unit
+            NotificationOpenTarget.Kind.SignIn, NotificationOpenTarget.Kind.Share,
+            NotificationOpenTarget.Kind.Talk -> Unit
 
             NotificationOpenTarget.Kind.Changes -> {
                 if (!known) return@LaunchedEffect run { awaited = open }

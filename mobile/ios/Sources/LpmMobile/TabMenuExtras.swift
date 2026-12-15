@@ -58,6 +58,21 @@ struct ShowOnMacButton: View {
     }
 }
 
+/// Share Tab…, after Move To as on the desktop, on a Mac that shares tabs.
+struct ShareTabButton: View {
+    @Environment(AppModel.self) private var model
+    let term: TerminalInfo
+    @Binding var sharing: TerminalInfo?
+
+    var body: some View {
+        if model.tabShares.available {
+            Button { sharing = term } label: {
+                Label("Share Tab…", systemImage: "person.2")
+            }
+        }
+    }
+}
+
 /// Close Other Tabs, below Close as on the desktop; only while there are other
 /// unpinned tabs to close.
 struct CloseOtherTabsButton: View {

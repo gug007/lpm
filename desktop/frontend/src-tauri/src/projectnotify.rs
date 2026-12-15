@@ -70,8 +70,16 @@ impl Policy {
 /// `project`'s policy in `settings`, or the one of the project it was
 /// duplicated from (asked for only when it has none of its own, and only once
 /// some project has one: most people never set any).
-pub fn policy(settings: &Value, project: &str, original: impl FnOnce() -> Option<String>) -> Policy {
-    let Some(map) = settings.get(SETTINGS_KEY).and_then(Value::as_object).filter(|m| !m.is_empty()) else {
+pub fn policy(
+    settings: &Value,
+    project: &str,
+    original: impl FnOnce() -> Option<String>,
+) -> Policy {
+    let Some(map) = settings
+        .get(SETTINGS_KEY)
+        .and_then(Value::as_object)
+        .filter(|m| !m.is_empty())
+    else {
         return Policy::default();
     };
     let entry = |name: &str| map.get(name).filter(|entry| entry.is_object());
@@ -146,8 +154,14 @@ mod tests {
         let scratch = policy(&s, "scratch", || None);
         assert!(!scratch.allows(AgentWaiting, NOW));
         for event in [AgentWaiting, AgentDone, AgentError] {
-            assert!(policy(&s, "web", || None).allows(event, NOW), "unnamed hears all");
-            assert!(policy(&s, "odd", || None).allows(event, NOW), "a malformed entry is ignored");
+            assert!(
+                policy(&s, "web", || None).allows(event, NOW),
+                "unnamed hears all"
+            );
+            assert!(
+                policy(&s, "odd", || None).allows(event, NOW),
+                "a malformed entry is ignored"
+            );
         }
     }
 
@@ -167,16 +181,26 @@ mod tests {
         let blog = policy(&s, "blog", || None);
         assert!(!blog.allows(AgentWaiting, NOW));
         assert!(blog.allows(AgentWaiting, NOW + 60_000), "lifts at its end");
-        assert!(policy(&s, "api", || None).allows(AgentDone, NOW), "an ended mute is nothing");
+        assert!(
+            policy(&s, "api", || None).allows(AgentDone, NOW),
+            "an ended mute is nothing"
+        );
     }
 
     #[test]
     fn sounds_are_sets_or_the_users_own() {
         let s = settings();
-        assert_eq!(policy(&s, "support", || None).sound.as_deref(), Some("lpm:bell"));
+        assert_eq!(
+            policy(&s, "support", || None).sound.as_deref(),
+            Some("lpm:bell")
+        );
         assert_eq!(policy(&s, "web", || None).sound.as_deref(), Some("Glass"));
         assert_eq!(policy(&s, "api", || None).sound, None, "an unknown set");
-        assert_eq!(policy(&s, "cli", || None).sound, None, "a name that reaches outside the sounds");
+        assert_eq!(
+            policy(&s, "cli", || None).sound,
+            None,
+            "a name that reaches outside the sounds"
+        );
     }
 
     #[test]
@@ -186,7 +210,10 @@ mod tests {
         assert!(!worktree.allows(AgentDone, NOW));
         assert_eq!(worktree.sound.as_deref(), Some("lpm:bell"));
         let own = policy(&s, "support-copy", || Some("support".into()));
-        assert!(own.allows(AgentDone, NOW), "its own entry wins, even an empty one");
+        assert!(
+            own.allows(AgentDone, NOW),
+            "its own entry wins, even an empty one"
+        );
         let mut asked = false;
         policy(&s, "support", || {
             asked = true;
@@ -199,7 +226,10 @@ mod tests {
     fn banners_follow_the_project_they_are_about() {
         let s = settings();
         assert!(allows(&s, About::App, NOW));
-        assert!(allows(&s, About::Project(""), NOW), "news without a project");
+        assert!(
+            allows(&s, About::Project(""), NOW),
+            "news without a project"
+        );
         assert!(!allows(&s, About::Project("support"), NOW));
         assert!(allows(&s, About::ProjectAsking("support"), NOW));
         assert!(!allows(&s, About::ProjectAsking("scratch"), NOW));

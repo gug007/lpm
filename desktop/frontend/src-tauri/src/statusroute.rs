@@ -122,11 +122,15 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
         return;
     };
     let settings = crate::config::load_settings();
-    let policy = crate::projectnotify::policy(&settings, &crate::projectnotify::peer_name(slug, &news.project_id), || {
-        news.original_id
-            .as_deref()
-            .map(|original| crate::projectnotify::peer_name(slug, original))
-    });
+    let policy = crate::projectnotify::policy(
+        &settings,
+        &crate::projectnotify::peer_name(slug, &news.project_id),
+        || {
+            news.original_id
+                .as_deref()
+                .map(|original| crate::projectnotify::peer_name(slug, original))
+        },
+    );
     if !policy.allows(event, now_millis()) {
         return;
     }

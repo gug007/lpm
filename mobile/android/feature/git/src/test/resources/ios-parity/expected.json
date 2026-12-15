@@ -7706,6 +7706,402 @@
       "removed" : 1
     },
     {
+      "added" : 2,
+      "blocks" : [
+        {
+          "code" : "",
+          "codeRuns" : [
+
+          ],
+          "gutter" : "",
+          "gutterRuns" : [
+
+          ],
+          "hunkContext" : "",
+          "hunkLabel" : "@@ 4",
+          "id" : 0,
+          "indentHint" : 0,
+          "kind" : "hunk",
+          "lineCount" : 0,
+          "lines" : [
+
+          ],
+          "rows" : [
+
+          ]
+        },
+        {
+          "code" : " create table runs (\n--- old comment     \n+++ counter         \n   id integer       \n );                 ",
+          "codeRuns" : [
+            [
+              0,
+              104,
+              "label",
+              ""
+            ]
+          ],
+          "gutter" : " 4  \n 5  \n 5  \n 6  \n 7  ",
+          "gutterRuns" : [
+            [
+              0,
+              4,
+              "secondaryLabel",
+              "#F6F8FA\/#161B22"
+            ],
+            [
+              4,
+              1,
+              "",
+              ""
+            ],
+            [
+              5,
+              4,
+              "secondaryLabel",
+              "#FFD7D5\/#4A1418"
+            ],
+            [
+              9,
+              1,
+              "",
+              ""
+            ],
+            [
+              10,
+              4,
+              "secondaryLabel",
+              "#CCFFD8\/#03351A"
+            ],
+            [
+              14,
+              1,
+              "",
+              ""
+            ],
+            [
+              15,
+              4,
+              "secondaryLabel",
+              "#F6F8FA\/#161B22"
+            ],
+            [
+              19,
+              1,
+              "",
+              ""
+            ],
+            [
+              20,
+              4,
+              "secondaryLabel",
+              "#F6F8FA\/#161B22"
+            ]
+          ],
+          "hunkContext" : "",
+          "hunkLabel" : "",
+          "id" : 1,
+          "indentHint" : 0,
+          "kind" : "code",
+          "lineCount" : 5,
+          "lines" : [
+            {
+              "code" : "create table runs (",
+              "codeRuns" : [
+                [
+                  0,
+                  19,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 1,
+              "kind" : "context",
+              "number" : " 4  "
+            },
+            {
+              "code" : "-- old comment",
+              "codeRuns" : [
+                [
+                  0,
+                  14,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 2,
+              "kind" : "removed",
+              "number" : " 5  "
+            },
+            {
+              "code" : "++ counter",
+              "codeRuns" : [
+                [
+                  0,
+                  10,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 3,
+              "kind" : "added",
+              "number" : " 5  "
+            },
+            {
+              "code" : "  id integer",
+              "codeRuns" : [
+                [
+                  0,
+                  12,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 4,
+              "kind" : "context",
+              "number" : " 6  "
+            },
+            {
+              "code" : ");",
+              "codeRuns" : [
+                [
+                  0,
+                  2,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 5,
+              "kind" : "context",
+              "number" : " 7  "
+            }
+          ],
+          "rows" : [
+            "context",
+            "removed",
+            "added",
+            "context",
+            "context"
+          ]
+        },
+        {
+          "code" : "",
+          "codeRuns" : [
+
+          ],
+          "gutter" : "",
+          "gutterRuns" : [
+
+          ],
+          "hunkContext" : "",
+          "hunkLabel" : "@@ 1",
+          "id" : 2,
+          "indentHint" : 0,
+          "kind" : "hunk",
+          "lineCount" : 0,
+          "lines" : [
+
+          ],
+          "rows" : [
+
+          ]
+        },
+        {
+          "code" : "--- first \n+-- second\n select 1;",
+          "codeRuns" : [
+            [
+              0,
+              32,
+              "label",
+              ""
+            ]
+          ],
+          "gutter" : " 1  \n 1  \n 2  ",
+          "gutterRuns" : [
+            [
+              0,
+              4,
+              "secondaryLabel",
+              "#FFD7D5\/#4A1418"
+            ],
+            [
+              4,
+              1,
+              "",
+              ""
+            ],
+            [
+              5,
+              4,
+              "secondaryLabel",
+              "#CCFFD8\/#03351A"
+            ],
+            [
+              9,
+              1,
+              "",
+              ""
+            ],
+            [
+              10,
+              4,
+              "secondaryLabel",
+              "#F6F8FA\/#161B22"
+            ]
+          ],
+          "hunkContext" : "",
+          "hunkLabel" : "",
+          "id" : 3,
+          "indentHint" : 0,
+          "kind" : "code",
+          "lineCount" : 3,
+          "lines" : [
+            {
+              "code" : "-- first",
+              "codeRuns" : [
+                [
+                  0,
+                  8,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 7,
+              "kind" : "removed",
+              "number" : " 1  "
+            },
+            {
+              "code" : "-- second",
+              "codeRuns" : [
+                [
+                  0,
+                  9,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 8,
+              "kind" : "added",
+              "number" : " 1  "
+            },
+            {
+              "code" : "select 1;",
+              "codeRuns" : [
+                [
+                  0,
+                  9,
+                  "label",
+                  ""
+                ]
+              ],
+              "id" : 9,
+              "kind" : "context",
+              "number" : " 2  "
+            }
+          ],
+          "rows" : [
+            "removed",
+            "added",
+            "context"
+          ]
+        }
+      ],
+      "lines" : [
+        {
+          "hunkLabel" : "@@ 4",
+          "id" : 0,
+          "indentHint" : 0,
+          "kind" : "hunk",
+          "new" : null,
+          "old" : null,
+          "text" : ""
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 1,
+          "indentHint" : 0,
+          "kind" : "context",
+          "new" : 4,
+          "old" : 4,
+          "text" : "create table runs ("
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 2,
+          "indentHint" : 0,
+          "kind" : "removed",
+          "new" : null,
+          "old" : 5,
+          "text" : "-- old comment"
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 3,
+          "indentHint" : 0,
+          "kind" : "added",
+          "new" : 5,
+          "old" : null,
+          "text" : "++ counter"
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 4,
+          "indentHint" : 0,
+          "kind" : "context",
+          "new" : 6,
+          "old" : 6,
+          "text" : "  id integer"
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 5,
+          "indentHint" : 0,
+          "kind" : "context",
+          "new" : 7,
+          "old" : 7,
+          "text" : ");"
+        },
+        {
+          "hunkLabel" : "@@ 1",
+          "id" : 6,
+          "indentHint" : 0,
+          "kind" : "hunk",
+          "new" : null,
+          "old" : null,
+          "text" : ""
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 7,
+          "indentHint" : 0,
+          "kind" : "removed",
+          "new" : null,
+          "old" : 1,
+          "text" : "-- first"
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 8,
+          "indentHint" : 0,
+          "kind" : "added",
+          "new" : 1,
+          "old" : null,
+          "text" : "-- second"
+        },
+        {
+          "hunkLabel" : "",
+          "id" : 9,
+          "indentHint" : 0,
+          "kind" : "context",
+          "new" : 2,
+          "old" : 2,
+          "text" : "select 1;"
+        }
+      ],
+      "name" : "code-like-file-headers",
+      "prompt" : "@@ -4,4 +4,4 @@\n create table runs (\n--- old comment\n+++ counter\n   id integer\n );\n@@ -1,2 +1,2 @@\n--- first\n+-- second\n select 1;\n",
+      "removed" : 2
+    },
+    {
       "added" : 1,
       "blocks" : [
         {

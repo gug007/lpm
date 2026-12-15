@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.IssueStartRequest
 import cx.lpm.mobile.core.protocol.Wire
 
 // The review's extras: the look for secrets, the branch's changes, the review on
@@ -25,7 +26,11 @@ fun LpmClient.replyToReviewThread(project: String, number: Int, thread: String, 
 fun LpmClient.resolveReviewThread(project: String, number: Int, thread: String) =
     send(Wire.gitReviewResolve(project, number, thread))
 
-fun LpmClient.requestIssues(project: String) = send(Wire.gitIssues(project))
+fun LpmClient.requestIssues(project: String, fresh: Boolean = false, reqId: String? = null) =
+    send(Wire.gitIssues(project, fresh, reqId))
+
+fun LpmClient.startFromIssue(request: IssueStartRequest, reqId: String) =
+    send(Wire.startFromIssue(request, reqId))
 
 fun LpmClient.requestIssue(project: String, number: Int, reqId: String) =
     send(Wire.gitIssue(project, number, reqId))

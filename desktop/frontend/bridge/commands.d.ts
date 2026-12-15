@@ -16,6 +16,8 @@ export function SetLimitReminder(limit: string, window: "fiveHour" | "weekly", r
 export function ClearLimitReminder(limit: string, window: "fiveHour" | "weekly"): Promise<{ limit: string; window: "fiveHour" | "weekly"; resetsAt: number; name: string }[]>;
 export function ClaudeLimitsAccount(...args: any[]): Promise<any>;
 export function AgentSessionTitle(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
+export function AgentAskRead(projectName: string, terminalId: string): Promise<import("../src/peerAgentAsk").PeerAsk>;
+export function AgentAskPick(projectName: string, terminalId: string, key: string, ts: number, dialog: string, option: string): Promise<string | null>;
 export function AgentLastAnswer(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
 export function WriteHandoffMemory(project: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, toAgent: string, title: string | null, session: string | null, reason: string | null): Promise<{ name: string; path: string }>;
 export function AgentModels(projectName?: string): Promise<unknown>;
@@ -115,6 +117,9 @@ export function StartCloneProject(...args: any[]): Promise<any>;
 export function CancelClone(...args: any[]): Promise<any>;
 export function StartDuplicateProject(...args: any[]): Promise<any>;
 export function StartDuplicateWorktreeProject(...args: any[]): Promise<any>;
+export function StartCheckOutPullRequest(name: string, number: number, reinstallDeps: boolean): Promise<string>;
+export function CheckOutPullRequest(name: string, number: number, reinstallDeps: boolean): Promise<string>;
+export function ProjectPullRequests(project: string, cwd: string, fresh?: boolean): Promise<import("../src/pulls").ProjectPulls>;
 export function DuplicateStatus(...args: any[]): Promise<any>;
 export function GitHostInfo(cwd: string): Promise<{ kind: "github" | "gitlab"; host: string; cliFound: boolean } | null>;
 export function BranchPullRequest(cwd: string): Promise<{ number: number; url: string; state: string; title: string; isDraft: boolean } | null>;
@@ -133,6 +138,10 @@ export function ReplyToReviewThread(cwd: string, number: number, thread: string,
 export function ResolveReviewThread(cwd: string, number: number, thread: string): Promise<void>;
 export function PullRequestDiscussion(cwd: string): Promise<{ number: number; title: string; url: string; body: string; notes: { kind: "review" | "line" | "comment"; author: string; body: string; state: string; path: string; line: number | null; createdAt: string }[] } | null>;
 export function OpenIssues(cwd: string, fresh?: boolean): Promise<import("../src/issues").OpenIssue[]>;
+export function IssueLabels(project: string | null, tracker: string | null): Promise<string[]>;
+export function LinearStatus(): Promise<{ connected: boolean }>;
+export function LinearConnect(key: string): Promise<void>;
+export function LinearDisconnect(): Promise<void>;
 export function ReadIssue(cwd: string, number: number): Promise<import("../src/issues").IssueText>;
 export function BranchIssue(cwd: string): Promise<number | null>;
 export function PullRequestMergeOffer(cwd: string): Promise<import("../src/types").PullRequestMergeInfo | null>;
@@ -501,6 +510,8 @@ export function MoveClaudeTabToAccount(...args: any[]): Promise<{ moved: boolean
 export function ClaudeLimitStop(...args: any[]): Promise<import("../src/claudeLimitStop").LimitStop | null>;
 export function DismissClaudeLimitStop(...args: any[]): Promise<void>;
 export function StartLogStreaming(...args: any[]): Promise<any>;
+export function WatchServiceLogs(projectName: string, viewer: string): Promise<null>;
+export function UnwatchServiceLogs(projectName: string, viewer: string): Promise<null>;
 export function StartProject(...args: any[]): Promise<any>;
 export function StartProjectWithServices(...args: any[]): Promise<any>;
 export function StartService(...args: any[]): Promise<any>;
@@ -624,7 +635,13 @@ export function PeerDiscoveryStart(...args: any[]): Promise<any>;
 export function PeerDiscoveryStop(...args: any[]): Promise<any>;
 export function PeerDispatchReply(...args: any[]): Promise<any>;
 export function PeerAdd(...args: any[]): Promise<any>;
-export function PeerAddSshHost(...args: any[]): Promise<any>;
+export function PeerAddSshHost(
+  target: import("../src/peer/sshTarget").SshTarget,
+  alias: string,
+  install: boolean,
+  answers: import("../src/peer/serverSetup").SetupAnswers,
+  setupId: string,
+): Promise<import("../src/peer/serverSetup").SetupOutcome>;
 export function PeerUpdateHost(...args: any[]): Promise<any>;
 export function PeerUpdateMac(...args: any[]): Promise<any>;
 export function PeerCancelMacUpdate(...args: any[]): Promise<any>;
@@ -665,8 +682,8 @@ export function PeerJoinedShares(): Promise<any>;
 export function PeerShareLeave(slug: string): Promise<any>;
 export function PeerTermDetach(prefixedId: string): Promise<void>;
 export function SyncProjectStart(...args: any[]): Promise<any>;
-export function HandoffSend(...args: any[]): Promise<{ error?: string; branch: string; carriesOn: boolean }>;
-export function HandoffTake(...args: any[]): Promise<{ error?: string; branch: string; carriesOn: boolean }>;
+export function HandoffSend(...args: any[]): Promise<import("../src/sessionHandoff").HandoffMoved>;
+export function HandoffTake(...args: any[]): Promise<import("../src/sessionHandoff").HandoffMoved>;
 export function SyncProjectCancel(...args: any[]): Promise<any>;
 export function IgnoredSyncList(...args: any[]): Promise<any>;
 export function IgnoredSyncStart(...args: any[]): Promise<any>;

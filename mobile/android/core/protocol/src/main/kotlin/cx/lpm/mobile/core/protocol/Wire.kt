@@ -33,7 +33,9 @@ object Wire :
     WireTodos,
     WireQueued,
     WireMcp,
-    WireStartCheck {
+    WireStartCheck,
+    WireTabShare,
+    WirePrReview {
     fun json(obj: JsonObject): String = obj.toString()
 
     /**

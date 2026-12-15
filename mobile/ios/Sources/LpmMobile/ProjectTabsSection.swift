@@ -14,6 +14,7 @@ struct ProjectTabsSection: View {
     @Binding var forkingIntoCopy: TerminalInfo?
     @Binding var closingOthers: TerminalInfo?
     @Binding var closingBusy: TerminalInfo?
+    @Binding var sharing: TerminalInfo?
     let onOpen: (TerminalInfo) -> Void
     // A tab this phone asked the Mac for, such as a fork, once it lands.
     let onSpawned: (TerminalInfo) -> Void
@@ -24,7 +25,7 @@ struct ProjectTabsSection: View {
             // Keyed by the tab, not its terminal, so a tab that moves to a new one
             // keeps its row.
             ForEach(terminals, id: \.tabKey) { t in
-                TabRow(term: t, agent: agents[t.id], onOpen: { onOpen(t) })
+                TabRow(term: t, agent: agents[t.id], share: model.tabShares.share(for: t.id), onOpen: { onOpen(t) })
                     .tabMenu(term: t, agent: agents[t.id]) {
                         ShowOnMacButton(term: t)
                         pinButton(t)
@@ -32,6 +33,7 @@ struct ProjectTabsSection: View {
                         TabMenuExtras(term: t, onSpawned: onSpawned, forkingIntoCopy: $forkingIntoCopy)
                         TabClaudeAccountMenu(term: t, working: agents[t.id]?.state == .working)
                         TabMoveToMenu(term: t)
+                        ShareTabButton(term: t, sharing: $sharing)
                         KeepTabOpenButton(term: t)
                         closeButton(t)
                         CloseOtherTabsButton(term: t, closingOthers: $closingOthers)

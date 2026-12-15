@@ -28,7 +28,10 @@ pub(crate) struct Passed {
 }
 
 pub(crate) fn by_claude() -> PromptOrigin {
-    PromptOrigin { via: Via::Claude, name: None }
+    PromptOrigin {
+        via: Via::Claude,
+        name: None,
+    }
 }
 
 /// What a user record passes on to the agent, as prompts of its own, when it's
@@ -47,7 +50,10 @@ pub(crate) fn prompts(content: &Value) -> Option<Vec<Body>> {
 /// The messages a user record passes on to the agent, when it's one of those.
 pub(crate) fn passed(content: &Value) -> Option<Vec<Passed>> {
     if let Some(messages) = teammate::delivered(content) {
-        if !messages.iter().all(|m| m.from == CLAUDE || m.from == PERSON) {
+        if !messages
+            .iter()
+            .all(|m| m.from == CLAUDE || m.from == PERSON)
+        {
             return None;
         }
         let passed = messages
@@ -72,7 +78,12 @@ pub(crate) fn passed(content: &Value) -> Option<Vec<Passed>> {
         .min()
         .unwrap_or(rest.len());
     let text = rest[..end].trim();
-    (!text.is_empty()).then(|| vec![Passed { text: text.to_string(), by_claude }])
+    (!text.is_empty()).then(|| {
+        vec![Passed {
+            text: text.to_string(),
+            by_claude,
+        }]
+    })
 }
 
 #[cfg(test)]

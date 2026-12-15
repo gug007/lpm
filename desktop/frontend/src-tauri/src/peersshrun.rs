@@ -2,13 +2,16 @@
 //! back why it failed.
 //!
 //! Both pipes are read while it runs: an install is chatty, and a pipe nobody
-//! reads fills up and stalls the far end until the deadline. What the user sees
-//! is the end of stderr minus needrestart's report, which apt prints on every
-//! upgrade and which used to push the installer's own reason out of sight.
+//! reads fills up and stalls the far end until the deadline. stdout is handed
+//! over line by line as it arrives, which is how a setup shows its steps. What
+//! the user sees on failure is the end of stderr minus needrestart's report,
+//! which apt prints on every upgrade and which used to push the installer's own
+//! reason out of sight.
 
 use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -46,21 +49,65 @@ impl Tail {
     fn drain(pipe: impl Read + Send + 'static) -> Self {
         let lines = Arc::new(Mutex::new(VecDeque::new()));
         let sink = lines.clone();
-        let reader = std::thread::spawn(move || read_lines(pipe, &sink));
+        let reader = std::thread::spawn(move || read_lines(pipe, |line| push_line(&sink, line)));
         Tail { lines, reader }
     }
 
     fn collect(self, grace: Duration) -> Vec<String> {
-        let deadline = Instant::now() + grace;
-        while !self.reader.is_finished() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        wait_for(&self.reader, grace);
         let lines = self.lines.lock().unwrap();
         lines.iter().cloned().collect()
     }
 }
 
-fn read_lines(mut pipe: impl Read, lines: &Mutex<VecDeque<String>>) {
+fn wait_for(reader: &JoinHandle<()>, grace: Duration) {
+    let deadline = Instant::now() + grace;
+    while !reader.is_finished() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// stdout, line by line, for whoever is watching the command run.
+struct Stream {
+    rx: Receiver<String>,
+    reader: JoinHandle<()>,
+}
+
+impl Stream {
+    fn open(pipe: impl Read + Send + 'static) -> Self {
+        let (tx, rx) = mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            read_lines(pipe, |line| {
+                let _ = tx.send(String::from_utf8_lossy(line).trim_end().to_string());
+            })
+        });
+        Stream { rx, reader }
+    }
+
+    /// Hands over whatever has arrived, waiting up to `wait` for the first line:
+    /// this is also the pause between checks on the command.
+    fn deliver(&self, wait: Duration, on_line: &mut dyn FnMut(&str)) {
+        match self.rx.recv_timeout(wait) {
+            Ok(line) => {
+                on_line(&line);
+                while let Ok(line) = self.rx.try_recv() {
+                    on_line(&line);
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => std::thread::sleep(wait),
+        }
+    }
+
+    fn finish(self, grace: Duration, on_line: &mut dyn FnMut(&str)) {
+        wait_for(&self.reader, grace);
+        while let Ok(line) = self.rx.try_recv() {
+            on_line(&line);
+        }
+    }
+}
+
+fn read_lines(mut pipe: impl Read, mut sink: impl FnMut(&[u8])) {
     let mut buf = [0u8; 8192];
     let mut line: Vec<u8> = Vec::new();
     loop {
@@ -72,7 +119,7 @@ fn read_lines(mut pipe: impl Read, lines: &Mutex<VecDeque<String>>) {
         };
         for &byte in &buf[..n] {
             if byte == b'\n' {
-                push_line(lines, &line);
+                sink(&line);
                 line.clear();
             } else if line.len() < MAX_LINE {
                 line.push(byte);
@@ -80,7 +127,7 @@ fn read_lines(mut pipe: impl Read, lines: &Mutex<VecDeque<String>>) {
         }
     }
     if !line.is_empty() {
-        push_line(lines, &line);
+        sink(&line);
     }
 }
 
@@ -92,20 +139,33 @@ fn push_line(lines: &Mutex<VecDeque<String>>, line: &[u8]) {
     lines.push_back(String::from_utf8_lossy(line).trim_end().to_string());
 }
 
-fn discard(mut pipe: impl Read + Send + 'static) {
-    std::thread::spawn(move || {
-        let _ = std::io::copy(&mut pipe, &mut std::io::sink());
-    });
-}
-
 /// Run `command` under a deadline, optionally feeding it a script on stdin.
 /// Errors are the host's own words where it gave any (see `failure_message`).
 pub(crate) fn run(
+    command: Command,
+    stdin_script: Option<&str>,
+    timeout: Duration,
+    on_failure: &str,
+    on_timeout: &str,
+) -> Result<(), String> {
+    run_streaming(
+        command,
+        stdin_script,
+        timeout,
+        on_failure,
+        on_timeout,
+        &mut |_| {},
+    )
+}
+
+/// `run`, handing each line of stdout to `on_line` as it arrives.
+pub(crate) fn run_streaming(
     mut command: Command,
     stdin_script: Option<&str>,
     timeout: Duration,
     on_failure: &str,
     on_timeout: &str,
+    on_line: &mut dyn FnMut(&str),
 ) -> Result<(), String> {
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
@@ -118,9 +178,7 @@ pub(crate) fn run(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not run {program}: {e}"))?;
-    if let Some(stdout) = child.stdout.take() {
-        discard(stdout);
-    }
+    let stdout = child.stdout.take().map(Stream::open);
     let stderr = child.stderr.take().map(Tail::drain);
     // A write that fails usually means the far end already quit, and its stderr
     // says why far better than a broken pipe does — so wait for that first.
@@ -130,6 +188,10 @@ pub(crate) fn run(
     };
     let deadline = Instant::now() + timeout;
     let status = loop {
+        match &stdout {
+            Some(stream) => stream.deliver(POLL, on_line),
+            None => std::thread::sleep(POLL),
+        }
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(status) => break status,
             None if Instant::now() >= deadline => {
@@ -137,9 +199,12 @@ pub(crate) fn run(
                 let _ = child.wait();
                 return Err(on_timeout.to_string());
             }
-            None => std::thread::sleep(POLL),
+            None => {}
         }
     };
+    if let Some(stream) = stdout {
+        stream.finish(PIPE_GRACE, on_line);
+    }
     if status.success() {
         return sent;
     }

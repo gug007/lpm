@@ -10,7 +10,7 @@ function copyName(label: unknown, fallback: string): string {
   return freeName(typeof label === "string" && label.trim() ? label.trim() : fallback);
 }
 
-function copyOf(src: Project, name: string, root: string): Project {
+export function copyOf(src: Project, name: string, root: string): Project {
   return {
     ...src,
     name,
@@ -64,7 +64,7 @@ function worktree({ name: source, label, about, issue }: Record<string, unknown>
   return name;
 }
 
-function atHead(p: Project): void {
+export function atHead(p: Project): void {
   for (const c of p.git.changes) {
     if (c.status === "added") delete p.files[c.path];
     else p.files[c.path] = c.original;

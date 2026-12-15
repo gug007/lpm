@@ -85,7 +85,10 @@ fn claude_accounts() -> Vec<(String, PathBuf)> {
         }
     };
     for id in crate::agent_limits_login::login_ids() {
-        add(id.clone(), crate::claude_pool_members::claude_json_path(&id));
+        add(
+            id.clone(),
+            crate::claude_pool_members::claude_json_path(&id),
+        );
     }
     if let Some(dir) = crate::agentdirs::claude_config_dir() {
         add("shell".into(), dir.join(".claude.json"));

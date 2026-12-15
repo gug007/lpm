@@ -9,6 +9,8 @@ struct TabRow: View {
     let term: TerminalInfo
     /// What the agent in this tab reports, nil for a plain shell.
     let agent: ProjectAgentRow?
+    /// The tab's share, while the Mac shares it with someone.
+    var share: TabShare?
     let onOpen: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var markSide: CGFloat = 20
@@ -37,6 +39,7 @@ struct TabRow: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                if let share { SharedTabMark(share: share) }
                 Spacer(minLength: 8)
                 if term.remote {
                     Text("Remote")
@@ -63,8 +66,9 @@ struct TabRow: View {
     }
 
     private var accessibilityText: String {
-        guard let agent else { return term.label }
-        return [term.label, agent.stateLabel,
+        let shared = share.map { $0.waiting.isEmpty ? "shared" : "shared, \($0.waiting.count) waiting" }
+        guard let agent else { return [term.label, shared].compactMap { $0 }.joined(separator: ", ") }
+        return [term.label, shared, agent.stateLabel,
                 agent.pause?.shellsLabel ?? agent.elapsed(now: Int(Date().timeIntervalSince1970 * 1000)),
                 term.closesWhenDone ? "closes when done" : nil]
             .compactMap { $0 }

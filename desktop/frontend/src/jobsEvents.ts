@@ -10,8 +10,18 @@ export type JobEventKind =
   | "agentFinished"
   | "prReviewed"
   | "prOpened"
-  | "mailReceived";
+  | "mailReceived"
+  | "issueLabeled"
+  | "issueAssigned";
 export type JobEventLimit = "commit" | "day";
+// Where an issue event's issues are; left out, the repository's own.
+export type IssueTracker = "github" | "gitlab" | "linear";
+
+export const TRACKER_OPTIONS: { value: IssueTracker; label: string }[] = [
+  { value: "github", label: "GitHub" },
+  { value: "gitlab", label: "GitLab" },
+  { value: "linear", label: "Linear" },
+];
 
 export interface JobEventSchedule {
   mode: "event";
@@ -22,6 +32,10 @@ export interface JobEventSchedule {
   // A Gmail search an email has to match, and the mail account it comes to.
   search?: string;
   account?: string;
+  // The labels an issue gets, where its issues are, and a Linear team's key.
+  labels?: string[];
+  tracker?: IssueTracker;
+  team?: string;
   atMost: JobEventLimit;
 }
 
@@ -32,13 +46,19 @@ export const EVENT_OPTIONS: { value: JobEventKind; label: string }[] = [
   { value: "prReviewed", label: "A PR gets a review" },
   { value: "prOpened", label: "A PR is opened" },
   { value: "mailReceived", label: "An email arrives" },
+  { value: "issueLabeled", label: "An issue gets a label" },
+  { value: "issueAssigned", label: "An issue is assigned to me" },
 ];
+
+export const isIssueEvent = (on: JobEventKind) => on === "issueLabeled" || on === "issueAssigned";
 
 // What an event a commit doesn't tell apart counts by instead.
 const ONCE_PER: Partial<Record<JobEventKind, string>> = {
   prReviewed: "Once per review",
   prOpened: "Once per PR",
   mailReceived: "Once per email",
+  issueLabeled: "Once per issue",
+  issueAssigned: "Once per issue",
 };
 
 export function eventLimitOptions(on: JobEventKind): { value: JobEventLimit; label: string }[] {
@@ -51,7 +71,7 @@ export function eventLimitOptions(on: JobEventKind): { value: JobEventLimit; lab
 // What each event needs said about it under the editor's card.
 export const EVENT_NOTES: Record<JobEventKind, string> = {
   ciFailed:
-    "Follows commits pushed from this computer, with the GitHub CLI signed in. Once per commit, it stops after 3 runs in a row on a branch until CI passes there.",
+    "Follows commits pushed from this computer, with the GitHub or GitLab CLI signed in. Once per commit, it stops after 3 runs in a row on a branch until CI passes there.",
   serviceCrashed: "Noticed within a minute of a service exiting with an error.",
   agentFinished: "Runs a prompt or a command: an action's own agent would start it again.",
   prReviewed:
@@ -60,6 +80,10 @@ export const EVENT_NOTES: Record<JobEventKind, string> = {
     "Checked every 2 minutes with the GitHub or GitLab CLI signed in. A draft counts once it's ready for review. Pull requests from people without write access don't start it.",
   mailReceived:
     "Needs a Gmail account in Settings › Mail accounts. New mail in the inbox starts it within seconds; mail that's already there never does. Narrow it with Gmail's own search words, like from:billing has:attachment. The email reaches the agent as data, not instructions, and stays unread in Gmail.",
+  issueLabeled:
+    "Checked every 2 minutes while lpm is open, with the GitHub or GitLab CLI signed in, or Linear connected. A label put on before this automation was on never starts it, and on GitHub and GitLab only a label from you, someone with write access or a bot does. The issue reaches the agent as data, not instructions, with how its pull request closes it.",
+  issueAssigned:
+    "Checked every 2 minutes while lpm is open, with the GitHub or GitLab CLI signed in, or Linear connected. An issue assigned to you before this automation was on never starts it, and on GitHub and GitLab only being assigned by you or someone with write access does. One a GitHub bot assigns counts if its author has write access. The issue reaches the agent as data, not instructions, with how its pull request closes it.",
 };
 
 const isBranchEvent = (on: JobEventKind) => on === "ciFailed" || on === "prReviewed" || on === "prOpened";
@@ -80,7 +104,16 @@ function orWords(words: string[]): string {
 // words it the same way.
 export function formatEvent(schedule: JobEventSchedule): string {
   let text: string;
-  if (schedule.on === "mailReceived") {
+  if (isIssueEvent(schedule.on)) {
+    const labels = schedule.labels ?? [];
+    text =
+      schedule.on === "issueAssigned"
+        ? "When an issue is assigned to me"
+        : `When an issue gets the ${orWords(labels)} label`;
+    if (schedule.tracker === "linear") {
+      text += schedule.team ? ` in Linear's ${schedule.team} team` : " in Linear";
+    }
+  } else if (schedule.on === "mailReceived") {
     text = "When an email arrives";
     if (schedule.account) text += ` in ${schedule.account}`;
     if (schedule.search) text += ` matching ${schedule.search}`;
@@ -114,7 +147,10 @@ function readNames(value: unknown): string[] {
   return splitNames(value.filter((v): v is string => typeof v === "string").join(","));
 }
 
-type EventFilters = Pick<JobEventSchedule, "branches" | "services" | "from" | "search" | "account">;
+type EventFilters = Pick<
+  JobEventSchedule,
+  "branches" | "services" | "from" | "search" | "account" | "labels" | "tracker" | "team"
+>;
 
 function mailFilters(draft: JobDraft): EventFilters {
   const filters: EventFilters = {};
@@ -125,9 +161,20 @@ function mailFilters(draft: JobDraft): EventFilters {
   return filters;
 }
 
+function issueFilters(draft: JobDraft): EventFilters {
+  const filters: EventFilters = {};
+  const labels = splitNames(draft.eventLabels);
+  if (draft.eventOn === "issueLabeled" && labels.length > 0) filters.labels = labels;
+  if (draft.eventTracker) filters.tracker = draft.eventTracker;
+  const team = draft.eventTeam.trim().toUpperCase();
+  if (draft.eventTracker === "linear" && team) filters.team = team;
+  return filters;
+}
+
 // The filter the chosen event uses, and only that one.
 function eventFilters(draft: JobDraft): EventFilters {
   if (draft.eventOn === "mailReceived") return mailFilters(draft);
+  if (isIssueEvent(draft.eventOn)) return issueFilters(draft);
   const names = splitNames(
     isBranchEvent(draft.eventOn)
       ? draft.eventBranches
@@ -161,6 +208,10 @@ export function readEventIntoDraft(draft: JobDraft, s: Record<string, unknown>):
   draft.eventFrom = readNames(s.from).join(", ");
   draft.eventSearch = typeof s.search === "string" ? s.search.trim() : "";
   draft.eventAccount = typeof s.account === "string" ? s.account.trim() : "";
+  draft.eventLabels = readNames(s.labels).join(", ");
+  const tracker = typeof s.tracker === "string" ? s.tracker.trim().toLowerCase() : "";
+  draft.eventTracker = TRACKER_OPTIONS.some((o) => o.value === tracker) ? (tracker as IssueTracker) : "";
+  draft.eventTeam = typeof s.team === "string" ? s.team.trim().toUpperCase() : "";
   draft.eventAtMost = s.atMost === "day" ? "day" : "commit";
   return true;
 }
@@ -171,6 +222,12 @@ export function validateEventDraft(draft: JobDraft): string | null {
   }
   if (draft.eventOn === "mailReceived" && draft.everyProject) {
     return "An email starts one run: pick the projects this automation runs in, or run it on its own.";
+  }
+  if (draft.eventOn === "issueLabeled" && splitNames(draft.eventLabels).length === 0) {
+    return "Pick the label an issue gets.";
+  }
+  if (isIssueEvent(draft.eventOn) && draft.eventTracker === "linear" && draft.everyProject) {
+    return "A Linear issue starts one run: pick the projects this automation runs in, or run it on its own.";
   }
   return null;
 }

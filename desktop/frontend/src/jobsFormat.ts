@@ -6,7 +6,13 @@ import { composerValueToText, EMPTY_COMPOSER, textToPrompt } from "./composerVal
 import type { ComposerValue } from "./composerValue";
 import { isOpenAsk, WAITING_LABEL, type JobAsk } from "./jobAsk";
 import { describeCronText } from "./cronDescribe";
-import { formatEvent, type JobEventKind, type JobEventLimit, type JobEventSchedule } from "./jobsEvents";
+import {
+  formatEvent,
+  type IssueTracker,
+  type JobEventKind,
+  type JobEventLimit,
+  type JobEventSchedule,
+} from "./jobsEvents";
 import { DEFAULT_SEND_TO, readSendTo, writeSendTo } from "./sendTo";
 import { readMachines } from "./jobsMachines";
 import {
@@ -648,6 +654,11 @@ export interface JobDraft {
   eventFrom: string;
   eventSearch: string;
   eventAccount: string;
+  // An issue event's labels (comma-separated), where its issues are ("" is the
+  // repository's own) and, on Linear, the team.
+  eventLabels: string;
+  eventTracker: IssueTracker | "";
+  eventTeam: string;
   eventAtMost: JobEventLimit;
   scheduleMode: ScheduleMode;
   time: string;
@@ -745,6 +756,9 @@ export function defaultJobDraft(): JobDraft {
     eventFrom: "",
     eventSearch: "",
     eventAccount: "",
+    eventLabels: "",
+    eventTracker: "",
+    eventTeam: "",
     eventAtMost: "commit",
     scheduleMode: "time",
     time: "09:00",

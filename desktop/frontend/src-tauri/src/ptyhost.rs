@@ -96,11 +96,7 @@ pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -
         shown: AtomicBool::new(t.shown),
         feed,
     });
-    state
-        .sessions
-        .lock()
-        .unwrap()
-        .insert(t.id, sess.clone());
+    state.sessions.lock().unwrap().insert(t.id, sess.clone());
     #[cfg(windows)]
     close_on_exit(&sess);
     spawn_io_threads(
@@ -128,9 +124,20 @@ pub(crate) fn adopt_hosted(
     }
     let parts = crate::termhosted::open(&info.id, None, info.cols, info.rows)?;
     if crate::remote::records_output(app) {
-        seed_viewers(app, &info.id, &meta.project, parts.offset, (info.cols, info.rows));
+        seed_viewers(
+            app,
+            &info.id,
+            &meta.project,
+            parts.offset,
+            (info.cols, info.rows),
+        );
     }
-    if let Some(serial) = info.id.rsplit('-').next().and_then(|n| n.parse::<u64>().ok()) {
+    if let Some(serial) = info
+        .id
+        .rsplit('-')
+        .next()
+        .and_then(|n| n.parse::<u64>().ok())
+    {
         state.counter.fetch_max(serial, Ordering::SeqCst);
     }
     let terminal = Terminal {
@@ -214,7 +221,10 @@ pub(super) fn replay(app: &AppHandle, sess: &Arc<PtySession>, upto: u64) {
 /// and nothing makes it redraw while its size stays the same: a row more for a
 /// moment does, unless the window resized it in the meantime.
 fn nudge_repaint(app: &AppHandle, sess: &Arc<PtySession>) {
-    let (cols, rows) = (sess.cols.load(Ordering::Relaxed), sess.rows.load(Ordering::Relaxed));
+    let (cols, rows) = (
+        sess.cols.load(Ordering::Relaxed),
+        sess.rows.load(Ordering::Relaxed),
+    );
     let Some(grown) = rows.checked_add(1).filter(|_| cols > 0 && rows > 0) else {
         return;
     };

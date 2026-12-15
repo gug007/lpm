@@ -97,6 +97,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::gitbringhost::GIT_BRING_FEATURE,
     crate::gitbringhost::GIT_FOLLOW_FEATURE,
     crate::handoffhost::HANDOFF_FEATURE,
+    crate::handoffhost::HANDOFF_MEMORY_FEATURE,
     crate::ignoredhost::IGNORED_SYNC_FEATURE,
     crate::gitwatchhost::GIT_WATCH_FEATURE,
     crate::porttunnel::PORT_TUNNEL_FEATURE,
@@ -1255,6 +1256,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     agentexec::drop_conn(conn_id); // stop the commands its agents were running here
     crate::gitwatchhost::drop_conn(conn_id); // stop watching folders for a gone follower
     crate::gitwatch::drop_conn(&app, conn_id); // and the projects its review panes watched
+    crate::peerlogwatch::drop_conn(conn_id); // and the service logs its windows showed
     crate::porttunnel::drop_host_conn(conn_id); // close the streams it had open here
     crate::remote::relayed::drop_conn(conn_id); // end the phones it was carrying here
                                                 // Release any terminal control this peer held so ownership transfers back to a
@@ -1786,14 +1788,13 @@ fn handle_msg(
             let args = v.get("args").cloned().unwrap_or_else(|| json!({}));
             if cmd == crate::gitwatch::START_CMD || cmd == crate::gitwatch::STOP_CMD {
                 answer_soon(QUICK_FOR);
-                let (app, out) = (app.clone(), out.clone());
-                std::thread::spawn(move || {
-                    let frame = match crate::gitwatch::serve_peer(&app, conn_id, &cmd, &args) {
-                        Ok(value) => result_frame(&req_id, true, value),
-                        Err(e) => result_frame(&req_id, false, Value::String(e)),
-                    };
-                    let _ = out.try_send(frame);
+                let app = app.clone();
+                answer_on_worker(out, req_id, move || {
+                    crate::gitwatch::serve_peer(&app, conn_id, &cmd, &args)
                 });
+            } else if crate::peerlogwatch::is_cmd(&cmd) {
+                let value = crate::peerlogwatch::serve(conn_id, out, &cmd, &args);
+                let _ = out.try_send(result_frame(&req_id, true, value));
             } else {
                 dispatch_invoke(hub, app, out, device_id, req_id, &cmd, args);
             }
@@ -1810,7 +1811,9 @@ fn handle_msg(
         // A session handed to this machine, or taken back from it (handoffhost.rs).
         // Dedicated frames again, gated on the handoff feature.
         "handoffOpen" | "handoffPut" | "handoffLand" | "handoffStop" | "handoffSession"
-        | "handoffAnchor" | "handoffClose" => crate::handoffhost::handle(app, out, t, &v),
+        | "handoffAnchor" | "handoffClose" | "handoffMemory" => {
+            crate::handoffhost::handle(app, out, t, &v)
+        }
         // Files of a project here — what git ignores, or any file the asking
         // Mac picked — listed, sent and taken in pieces (ignoredhost.rs). Same
         // shape again, gated on the ignoredSync feature.
@@ -1900,11 +1903,7 @@ fn handle_remote_pair(
     pair: impl FnOnce() -> Result<Value, String>,
 ) {
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
-    let frame = match pair() {
-        Ok(value) => result_frame(&req_id, true, value),
-        Err(e) => result_frame(&req_id, false, Value::String(e)),
-    };
-    let _ = out.try_send(frame);
+    let _ = out.try_send(answer_frame(&req_id, pair()));
 }
 
 /// Answer one config-sync request from a client. Digest/fetch are read-only;
@@ -2018,6 +2017,26 @@ pub(crate) fn result_frame(req_id: &Value, ok: bool, value: Value) -> String {
     json!({ "t": "result", "reqId": req_id, "ok": ok, "value": value }).to_string()
 }
 
+fn answer_frame(req_id: &Value, answer: Result<Value, String>) -> String {
+    match answer {
+        Ok(value) => result_frame(req_id, true, value),
+        Err(e) => result_frame(req_id, false, Value::String(e)),
+    }
+}
+
+/// Answers `req_id` with what `work` comes to, off the socket thread, which also
+/// carries the connection's terminals.
+fn answer_on_worker(
+    out: &SyncSender<String>,
+    req_id: Value,
+    work: impl FnOnce() -> Result<Value, String> + Send + 'static,
+) {
+    let out = out.clone();
+    std::thread::spawn(move || {
+        let _ = out.try_send(answer_frame(&req_id, work()));
+    });
+}
+
 /// Route one client `invoke`. Terminal I/O takes the Rust fast path; a denied
 /// command replies with an error; everything else is re-emitted into the host's
 /// own main-window webview and answered by `peer_dispatch_reply`.
@@ -2077,18 +2096,12 @@ fn dispatch_invoke(
     if cmd == crate::mediapeer::MEDIA_RANGE_CMD || cmd == crate::peerread::FILE_RANGE_CMD {
         answer_soon(QUICK_FOR);
         let media = cmd == crate::mediapeer::MEDIA_RANGE_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let served = if media {
+        answer_on_worker(out, req_id, move || {
+            if media {
                 crate::mediapeer::serve_host(&args)
             } else {
                 crate::peerread::serve_host(&args)
-            };
-            let frame = match served {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+            }
         });
         return;
     }
@@ -2097,13 +2110,8 @@ fn dispatch_invoke(
     // and answered here so a headless host can.
     if cmd == crate::portsall::LIST_CMD || cmd == crate::portsall::KILL_CMD {
         let kill = cmd == crate::portsall::KILL_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::portsall::serve_host(kill, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::portsall::serve_host(kill, &args)
         });
         return;
     }
@@ -2111,26 +2119,16 @@ fn dispatch_invoke(
     // socket thread since an SSH project's list is a round trip to its host.
     if let Some(kind) = crate::lpm_commands_cmds::peer_kind(cmd) {
         let app = app.clone();
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::lpm_commands_cmds::answer(&app, kind, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::lpm_commands_cmds::answer(&app, kind, &args)
         });
         return;
     }
     // MCP servers: the agents' own files, so a headless host has them too.
     if let Some(verb) = crate::remote_mcp_servers::peer_verb(cmd) {
         let app = app.clone();
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::remote_mcp_servers::peer_answer(&app, verb, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::remote_mcp_servers::peer_answer(&app, verb, &args)
         });
         return;
     }
@@ -2149,29 +2147,28 @@ fn dispatch_invoke(
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
         let recap = cmd == crate::weekly_recap::RECAP_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let stats = if recap {
+        answer_on_worker(out, req_id, move || {
+            if recap {
                 crate::weekly_recap::local_recap(&week, period)
                     .and_then(|recap| serde_json::to_value(recap).map_err(|e| e.to_string()))
             } else {
                 crate::agent_usage::agent_usage_stats(days)
                     .and_then(|stats| serde_json::to_value(stats).map_err(|e| e.to_string()))
-            };
-            let frame = match stats {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+            }
+        });
+        return;
+    }
+    // A paired Mac's sidebar reading the question an agent here waits on, or
+    // answering it: read off the screen in Rust, so a headless host answers too.
+    if crate::remote::peer_ask::is_cmd(cmd) {
+        let (app, cmd) = (app.clone(), cmd.to_string());
+        answer_on_worker(out, req_id, move || {
+            crate::remote::peer_ask::serve(&app, &cmd, &args)
         });
         return;
     }
     if let Some(r) = fast_path(app, device_id, cmd, &args) {
-        let frame = match r {
-            Ok(value) => result_frame(&req_id, true, value),
-            Err(e) => result_frame(&req_id, false, Value::String(e)),
-        };
-        let _ = out.try_send(frame);
+        let _ = out.try_send(answer_frame(&req_id, r));
         return;
     }
     if is_denied(cmd) {
@@ -3071,7 +3068,9 @@ mod tests {
                     user: "root".into(),
                     ..Default::default()
                 },
-                wake: vec![json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.1.5", "broadcast": "192.168.1.255" })],
+                wake: vec![
+                    json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.1.5", "broadcast": "192.168.1.255" }),
+                ],
             }],
             joined: Vec::new(),
             forgets: vec![crate::peerclient::PendingForget {

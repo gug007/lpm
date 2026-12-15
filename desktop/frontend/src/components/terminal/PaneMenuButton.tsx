@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pin } from "lucide-react";
 import type { PaneActionId } from "../../paneActions";
 import { MoreHorizontalIcon, UndoIcon } from "../icons";
@@ -12,6 +12,8 @@ import { PANE_ACTION_META } from "./paneActionMeta";
 
 interface PaneMenuButtonProps {
   actions: PaneActionId[];
+  /** What waits behind an action, shown at its row's end. */
+  badges?: Partial<Record<PaneActionId, ReactNode>>;
   isDefault: boolean;
   onRun: (id: PaneActionId) => void;
   onMove: (id: PaneActionId) => void;
@@ -27,7 +29,7 @@ interface RowMenu {
 // The pane's "more" menu: the actions not given a toolbar button. It sits in
 // the header's right-hand group, so the menu hangs from its right edge. Each
 // row's pin (or a right-click on it) gives the action a button of its own.
-export function PaneMenuButton({ actions, isDefault, onRun, onMove, onReset }: PaneMenuButtonProps) {
+export function PaneMenuButton({ actions, badges, isDefault, onRun, onMove, onReset }: PaneMenuButtonProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
@@ -70,6 +72,7 @@ export function PaneMenuButton({ actions, isDefault, onRun, onMove, onReset }: P
                 label={PANE_ACTION_META[id].label}
                 icon={PANE_ACTION_META[id].icon}
                 shortcut={PANE_ACTION_META[id].shortcut}
+                trailing={badges?.[id]}
                 onClick={pick(() => onRun(id))}
                 trailingAction={{
                   label: "Show as a button",

@@ -60,6 +60,7 @@ struct ConversationWorkRow: View {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     ConversationMark(state: work.allFailed ? .failed : .done, running: false)
+                        .environment(\.plainSteps, compact)
                     // Two lines on a phone, where one would hide most of what the work did.
                     line
                         .font(.subheadline)

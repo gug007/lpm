@@ -1,4 +1,4 @@
-import { Link, Power } from "lucide-react";
+import { Link, MonitorUp, Power } from "lucide-react";
 import {
   DownloadIcon,
   PencilIcon,
@@ -29,6 +29,8 @@ interface PeerContextMenuProps {
   /// Where its connection is set up here, offered while it isn't connected.
   onConnectionSettings: () => void;
   onAddProject: () => void;
+  /// Every agent of this computer's own projects, moved there to carry on.
+  onMoveAgents?: () => void;
   onPairPhone: () => void;
   onSettings: () => void;
   onUpdate: () => void;
@@ -50,6 +52,7 @@ export function PeerContextMenu({
   onWake,
   onConnectionSettings,
   onAddProject,
+  onMoveAgents,
   onPairPhone,
   onSettings,
   onUpdate,
@@ -72,6 +75,13 @@ export function PeerContextMenu({
           label={`Add project on ${alias}`}
           icon={<PlusIcon />}
           onClick={close(onAddProject)}
+        />
+      )}
+      {connected && onMoveAgents && (
+        <ContextMenuItem
+          label={`Move agents to ${alias}`}
+          icon={<MonitorUp size={13} />}
+          onClick={close(onMoveAgents)}
         />
       )}
       {connected && (

@@ -69,7 +69,7 @@ pub(crate) fn reviews(cwd: &str, repo: &GitLabRepo, iid: u64) -> Result<Vec<Revi
     parse_notes(&notes, |id| can_write(cwd, repo, id))
 }
 
-fn signed_in_as(cwd: &str, repo: &GitLabRepo) -> Result<String, String> {
+pub(crate) fn signed_in_as(cwd: &str, repo: &GitLabRepo) -> Result<String, String> {
     static ME: TtlCache<String, Result<String, String>> = TtlCache::new(FRESH);
     ME.get_or(repo.host.clone(), || {
         let json = glab_out(cwd, &["api", "--hostname", &repo.host, "user"])?;
@@ -81,17 +81,33 @@ fn signed_in_as(cwd: &str, repo: &GitLabRepo) -> Result<String, String> {
 /// Whether the person with this id can push to the project. GitLab answers "not
 /// found" for someone who isn't a member, so a failure counts as a no.
 pub(crate) fn can_write(cwd: &str, repo: &GitLabRepo, id: u64) -> bool {
+    writes(cwd, repo, id).unwrap_or(false)
+}
+
+/// `can_write`, or None when GitLab couldn't be asked just now.
+pub(crate) fn writes(cwd: &str, repo: &GitLabRepo, id: u64) -> Option<bool> {
     static WRITERS: TtlCache<(String, u64), bool> = TtlCache::new(FRESH);
     if id == 0 {
-        return false;
+        return Some(false);
     }
-    WRITERS.get_or((format!("{}/{}", repo.host, repo.path), id), || {
-        glab_api(cwd, repo, &format!("members/all/{id}"), &[])
+    let key = (format!("{}/{}", repo.host, repo.path), id);
+    let mut asked = Ok(());
+    let writes = WRITERS.get_or(key.clone(), || {
+        let answer = glab_api(cwd, repo, &format!("members/all/{id}"), &[]);
+        asked = answer.as_ref().map(|_| ()).map_err(String::clone);
+        answer
             .ok()
             .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
             .and_then(|member| member["access_level"].as_u64())
             .is_some_and(|level| level >= DEVELOPER)
-    })
+    });
+    match asked {
+        Err(error) if !error.contains("404") => {
+            WRITERS.forget(&key);
+            None
+        }
+        _ => Some(writes),
+    }
 }
 
 /// GitLab doesn't mark bots; project and group access tokens are named so.

@@ -193,6 +193,14 @@ fn link_file(from: &Path, to: &Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_file(from, to).or_else(|_| std::fs::copy(from, to).map(|_| ()))
 }
 
+/// Whether `folder` really is in `root`: a checked-out link can lead elsewhere.
+fn inside(folder: &Path, root: &Path) -> bool {
+    matches!(
+        (std::fs::canonicalize(folder), std::fs::canonicalize(root)),
+        (Ok(folder), Ok(root)) if folder.starts_with(&root)
+    )
+}
+
 fn bring_one(path: &str, sources: &[&Path], dest: &Path, link: bool) -> Result<(), String> {
     let target = dest.join(path);
     if target.symlink_metadata().is_ok() {
@@ -202,6 +210,10 @@ fn bring_one(path: &str, sources: &[&Path], dest: &Path, link: bool) -> Result<(
         return Ok(());
     };
     if let Some(parent) = target.parent() {
+        let existing = parent.ancestors().find(|folder| folder.exists());
+        if !existing.is_some_and(|folder| inside(folder, dest)) {
+            return Err(format!("{path}: its folder leads out of the worktree"));
+        }
         std::fs::create_dir_all(parent).map_err(|e| format!("{path}: {e}"))?;
     }
     let made = if link {

@@ -84,6 +84,7 @@ import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.StartCheckReply
 import cx.lpm.mobile.core.protocol.StartFixReply
+import cx.lpm.mobile.core.protocol.TabShareInbound
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TodoList
@@ -278,6 +279,9 @@ abstract class LpmClientCallbacks {
 
     // The review's extras: secrets, branch scope, the PR review, check logs, saves.
     var onGitExtras: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
+
+    // Reviewing pull requests: the ones waiting on you, one opened, a review sent.
+    var onPrReview: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
 
     // An agent tab's conversation, its earlier entries, and what one tool call held.
     var onConversation: ((update: ConversationUpdate) -> Unit)? = null
@@ -509,6 +513,7 @@ abstract class LpmClientCallbacks {
     // lpm commands: every reply and the `lpmCommandsChanged` push.
     var onLpmCommands: ((frame: LpmCommandsInbound) -> Unit)? = null
     var onMcpServers: ((frame: McpServersInbound) -> Unit)? = null
+    var onTabShares: ((frame: TabShareInbound) -> Unit)? = null
 
     // Notes replies, each carrying the keys its request was addressed by (out of order).
     var onNotesChats: ((project: String, chats: List<NoteChat>, error: String?) -> Unit)? = null

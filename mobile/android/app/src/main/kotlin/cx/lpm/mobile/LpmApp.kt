@@ -53,6 +53,7 @@ import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.projectsEntries
+import cx.lpm.mobile.feature.projects.share.ShareKnockRoute
 import cx.lpm.mobile.feature.projects.startcheck.StartCheckSheetRoute
 import cx.lpm.mobile.feature.projects.ui.SessionAlertsHost
 import cx.lpm.mobile.feature.settings.settingsEntries
@@ -141,6 +142,7 @@ fun LpmApp(
     if (state.macs.isNotEmpty()) {
         GenerateSheetRoute()
         SignInSheetRoute()
+        ShareKnockRoute()
     }
 }
 

@@ -187,4 +187,24 @@ class ProjectTest {
             )
         )
     }
+
+    @Test
+    fun aServiceSomeSystemHasItsOwnCommandForIsNoPlaceholder() {
+        fun placeholder(service: String) =
+            Project.parse(obj("""{"name": "notes", "allServices": [$service]}"""))
+                .placeholderService?.name
+
+        assertEquals("dev", placeholder("""{"name": "dev", "cmd": "echo 'configure me'"}"""))
+        assertNull(
+            placeholder(
+                """{"name": "dev", "cmd": "npm start", "configCmd": "echo 'configure me'",
+                    "cmdMacos": "npm start"}"""
+            )
+        )
+        assertNull(
+            placeholder(
+                """{"name": "dev", "cmd": "echo 'configure me'", "cmdLinux": "npm start"}"""
+            )
+        )
+    }
 }

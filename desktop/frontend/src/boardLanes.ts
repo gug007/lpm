@@ -12,11 +12,23 @@ export type BoardLayout = "grid" | "lanes";
  *  a look and a commit, getting it out, or nothing. */
 export type BoardLane = "needs-you" | "working" | "review" | "ship" | "done";
 
+/** A column of the board: an agent's lane, or Up next, the to-dos no agent has
+ *  started yet. */
+export type BoardColumn = "up-next" | BoardLane;
+
 const BOARD_LANES: readonly BoardLane[] = ["needs-you", "working", "review", "ship", "done"];
+
+/** The columns that can fold to a strip: all but Needs you, so an agent that
+ *  waits on the user is never out of sight. */
+export const FOLDABLE_COLUMNS: readonly BoardColumn[] = [
+  "up-next",
+  ...BOARD_LANES.filter((lane) => lane !== "needs-you"),
+];
 
 // Each lane in the colour the app already gives what it holds: amber for a
 // question, blue for a finish, then the pull request's own.
-export const LANE_LOOK: Record<BoardLane, { label: string; empty: string; tone: string }> = {
+export const LANE_LOOK: Record<BoardColumn, { label: string; empty: string; tone: string }> = {
+  "up-next": { label: "Up next", empty: "Nothing up next", tone: "var(--text-muted)" },
   "needs-you": { label: "Needs you", empty: "Nothing waiting", tone: "var(--accent-amber)" },
   working: { label: "Working", empty: "Nothing running", tone: "var(--accent-indigo)" },
   review: { label: "To review", empty: "Nothing to review", tone: "var(--accent-blue)" },
@@ -42,6 +54,12 @@ export function shipStep(origin: OriginStatus | undefined): ShipStep {
   if (!origin.hasUpstream) return origin.base ? "push" : "done";
   if (origin.ahead <= 0) return "done";
   return origin.behind > 0 ? "pull-push" : "push";
+}
+
+/** Whether a branch has a remote a pull request could open on, as far as anyone
+ *  has looked. */
+export function canOpenPr(origin: OriginStatus | undefined): boolean {
+  return !origin?.branch || origin.hasUpstream || origin.base !== "";
 }
 
 /** The agent's own state first: one that asks or failed needs the user, one at
@@ -71,6 +89,16 @@ export function boardLanes(
 ): LaneCards[] {
   const laneOf = new Map(cards.map((card) => [card, boardLaneOf(card.group, gitOf(card.project), doneOf(card))]));
   return BOARD_LANES.map((lane) => ({ lane, cards: cards.filter((card) => laneOf.get(card) === lane) }));
+}
+
+/** The cards the lanes show, in the order they show them: a folded lane's are
+ *  out of sight, except the one whose chat is open, which keeps its place. */
+export function shownCards(
+  lanes: readonly LaneCards[],
+  folded: readonly BoardColumn[],
+  open: BoardCard | undefined,
+): BoardCard[] {
+  return lanes.flatMap(({ lane, cards }) => (folded.includes(lane) ? cards.filter((card) => card === open) : cards));
 }
 
 /** The cards' layout with what the lanes read added: the branch's pull request,

@@ -111,7 +111,8 @@ fn register_toast_app_id(app: &AppHandle) {
 /// scheduled prompt sent or missed while away, or a crashed service.
 #[tauri::command(async)]
 pub fn notify_unattended(app: AppHandle, title: String, body: String, event: String) {
-    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event, About::App)) {
+    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event, About::App))
+    {
         notify(&app, &title, &body);
     }
 }

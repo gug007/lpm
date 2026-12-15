@@ -215,9 +215,10 @@ private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = s
  * A step line's words: what was done, what on, and how it went, in red when that's a
  * failure, then [tried], how many failures were put right. A [retried] line, a failure a
  * later run of the same step put right, recedes: its subject secondary, the rest tertiary.
+ * A plain line sits right among the agent's words, so all of it is quieter than they are.
  */
 @Composable
-private fun stepWords(
+internal fun stepWords(
     lead: String,
     note: String,
     failed: Boolean,
@@ -228,13 +229,14 @@ private fun stepWords(
 ): AnnotatedString {
     val colors = LpmTheme.colors
     val muted = if (retried) colors.tertiaryLabel else colors.secondaryLabel
+    val quiet = retried || LocalStepLines.current
     return buildAnnotatedString {
         withStyle(SpanStyle(color = muted)) { append(lead) }
         if (subject.isNotEmpty()) {
             append(" ")
             withStyle(
                 SpanStyle(
-                    color = if (retried) colors.secondaryLabel else Color.Unspecified,
+                    color = if (quiet) colors.secondaryLabel else Color.Unspecified,
                     fontFamily = if (code) FontFamily.Monospace else null
                 )
             ) { append(subject) }

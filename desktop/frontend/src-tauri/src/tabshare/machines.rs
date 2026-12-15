@@ -25,10 +25,12 @@ impl Registry {
     }
 }
 
-/// Whether anyone can let in someone asking to join: this machine's window, or
-/// a paired machine's.
+/// Whether anyone can let in someone asking to join: this machine's window, a
+/// paired machine's, or a phone's.
 pub(super) fn someone_answers(app: &AppHandle) -> bool {
-    crate::remote::pair_requests_supported() || crate::peer::paired_connected(app)
+    crate::remote::pair_requests_supported()
+        || crate::peer::paired_connected(app)
+        || crate::remote::phones_answer_shares(app)
 }
 
 /// A paired machine's connection closed. Once none has come back for a while,

@@ -33,6 +33,17 @@ export function memoryInvocation(cli: string | null, sessionId: string): string 
   return sessionId ? `${cmd} ${sessionId} ` : cmd;
 }
 
+/** The first message of an agent that picks up work saved to a memory session:
+ *  the session by name for the lpm-memory skill, and by path for an agent that
+ *  doesn't have the skill. `savedTo` says how the work got there, up to the path. */
+export function continueFromMemory(cli: string, saved: { name: string; path: string }, savedTo: string): string {
+  return (
+    `${memoryInvocation(cli, saved.name).trimEnd()} ` +
+    `${savedTo} ${saved.path}. ` +
+    "Read it, then continue from its Current state and newest timeline entry."
+  );
+}
+
 export interface MemoryInvocation {
   // The session named in the invocation, or null for the bare form.
   session: string | null;

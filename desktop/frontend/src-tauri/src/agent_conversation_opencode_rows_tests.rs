@@ -17,7 +17,13 @@ fn talk(turns: i64) -> Db {
     let mut db = Db::new();
     for n in 0..turns {
         db.put(SESSION, &format!("u{n}"), "user", n * 10, &prompt("Go"));
-        db.put(SESSION, &format!("a{n}"), "assistant", n * 10 + 5, &says("Done."));
+        db.put(
+            SESSION,
+            &format!("a{n}"),
+            "assistant",
+            n * 10 + 5,
+            &says("Done."),
+        );
     }
     db
 }
@@ -59,9 +65,15 @@ fn an_older_message_can_change_after_newer_ones() {
     let mut rows = open(&db, 10);
     db.put(SESSION, "a0", "assistant", 5, &says("Done, at last."));
     assert_eq!(rows.poll(), Polled::Grown);
-    assert_eq!(ids(rows.items()), ["u0", "a0:0", "u1", "a1:0", "u2", "a2:0"]);
+    assert_eq!(
+        ids(rows.items()),
+        ["u0", "a0:0", "u1", "a1:0", "u2", "a2:0"]
+    );
     assert!(matches!(&rows.items()[1].body, Body::Text { text, .. } if text == "Done, at last."));
-    assert_eq!(rows.items(), Rows::open_whole(&db.transcript().path).unwrap().items());
+    assert_eq!(
+        rows.items(),
+        Rows::open_whole(&db.transcript().path).unwrap().items()
+    );
 }
 
 #[test]
@@ -79,7 +91,10 @@ fn an_undone_turn_is_left_out_and_reads_anew() {
     );
     db.put(SESSION, "u3", "user", 40, &prompt("Instead"));
     assert_eq!(rows.poll(), Polled::Gone);
-    assert_eq!(ids(open(&db, 10).items()), ["u0", "a0:0", "u1", "a1:0", "u3"]);
+    assert_eq!(
+        ids(open(&db, 10).items()),
+        ["u0", "a0:0", "u1", "a1:0", "u3"]
+    );
 }
 
 #[test]
@@ -113,7 +128,8 @@ fn a_long_conversation_opens_on_its_newest_part() {
 #[test]
 fn a_session_is_there_only_in_a_database_kept_as_opencode_2_does() {
     let db = talk(1);
-    let at = |id: &str| Session::at(&crate::agent_opencode_store::path_of(db.dir.path(), id)).unwrap();
+    let at =
+        |id: &str| Session::at(&crate::agent_opencode_store::path_of(db.dir.path(), id)).unwrap();
     assert!(at(SESSION).exists());
     assert!(!at("ses_none").exists());
     let other = tempfile::TempDir::new().unwrap();
@@ -132,6 +148,9 @@ fn the_newest_answer_is_the_last_one_with_words() {
     assert_eq!(answers.len(), 1);
     assert_eq!(answers[0].text, "The last words.");
     assert_eq!(opencode_answers(&db.transcript().path, 9).unwrap().len(), 2);
-    let none = opencode_answers(&crate::agent_opencode_store::path_of(db.dir.path(), "ses_none"), 1);
+    let none = opencode_answers(
+        &crate::agent_opencode_store::path_of(db.dir.path(), "ses_none"),
+        1,
+    );
     assert!(none.unwrap().is_empty());
 }

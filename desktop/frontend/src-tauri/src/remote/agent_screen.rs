@@ -7,7 +7,8 @@ use tauri::{AppHandle, Manager};
 pub(super) const POLL: Duration = Duration::from_millis(60);
 
 pub(super) fn on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
-    hub.on_screen(terminal, crate::termgrid::Grid::drawn_rows).unwrap_or_default()
+    hub.on_screen(terminal, crate::termgrid::Grid::drawn_rows)
+        .unwrap_or_default()
 }
 
 /// What's typed in Claude's input box, None when it's empty: the suggestion

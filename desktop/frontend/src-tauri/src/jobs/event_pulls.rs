@@ -20,15 +20,6 @@ pub(crate) struct PullRequestsWanted {
 }
 
 impl PullRequestsWanted {
-    #[cfg(test)]
-    pub(crate) fn for_test(projects: &[&str]) -> Self {
-        Self {
-            reviews: true,
-            projects: projects.iter().map(|p| p.to_string()).collect(),
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn wants(&self, project: &str) -> bool {
         self.anywhere || self.projects.contains(project)
     }
@@ -101,7 +92,9 @@ pub(super) fn wait(project: &str, id: &str, h: &Happening) {
 }
 
 fn hold(held: &mut Vec<(String, String, Happening)>, project: &str, id: &str, h: &Happening) {
-    held.retain(|(p, i, old)| p != project || i != id || old.kind != h.kind || old.news_of() != h.news_of());
+    held.retain(|(p, i, old)| {
+        p != project || i != id || old.kind != h.kind || old.news_of() != h.news_of()
+    });
     held.push((project.to_string(), id.to_string(), h.clone()));
 }
 

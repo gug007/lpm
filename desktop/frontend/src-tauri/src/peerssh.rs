@@ -12,7 +12,8 @@
 //! in remains SSH.
 
 use serde_json::Value;
-use std::process::{Command, Stdio};
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::peertunnel::{push_target_args, ssh_common_args, SshTarget, Tunnel};
@@ -39,22 +40,6 @@ const HOSTING_WAIT: Duration = Duration::from_secs(20);
 /// a host that is genuinely down reads as a login flood to anything watching.
 const HOSTING_POLL: Duration = Duration::from_secs(2);
 
-/// Things lpm shells out to on a host, rather than lpm's own dependencies. The
-/// installer apt-gets these plus iproute2, which is not checked here because the
-/// app falls back to lsof without it.
-///
-/// Nothing on this list is fatal any more. tmux used to be — services were tmux
-/// panes and the app would not render a project without it — but a host now
-/// runs its services in lpm's own session daemon, which ships inside the same
-/// binary. A host missing git works and has no diffs, which was never worth
-/// refusing to connect to, so the check reports and pairs anyway.
-const REQUIRED_TOOLS: [&str; 1] = ["git"];
-
-/// The probe answers in sentinel lines rather than bare names: `ssh_capture`
-/// takes whatever the login shell wrote to stdout, and an rc file or motd that
-/// prints the word "git" would otherwise be read back as a missing program.
-const MISSING_MARK: &str = "LPM_MISSING:";
-
 /// `LogLevel=ERROR` because everything built on this hands ssh's stderr to the
 /// user as the reason a host failed. At the default level a host whose key is
 /// merely new prepends "Permanently added ... to the list of known hosts", and
@@ -76,10 +61,48 @@ fn ssh_base_args(target: &SshTarget) -> Vec<String> {
 /// error because ssh's own failures (auth refused, unknown host) arrive there and
 /// are the ones worth showing a user verbatim.
 pub fn ssh_capture(target: &SshTarget, command: &str) -> Result<String, String> {
-    let out = ssh_command(target, command)
+    ssh_capture_with(target, &[], command)
+}
+
+/// `ssh_capture` with `first` ahead of the usual options (`ssh_command_with`).
+pub fn ssh_capture_with(
+    target: &SshTarget,
+    first: &[&str],
+    command: &str,
+) -> Result<String, String> {
+    let out = ssh_command_with(target, first, command)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("could not run ssh: {e}"))?;
+    captured(out, command)
+}
+
+/// `ssh_capture`, with `input` on the command's stdin — how a sudo password
+/// reaches the host without appearing in any command line.
+pub fn ssh_capture_input(
+    target: &SshTarget,
+    command: &str,
+    input: Option<&str>,
+) -> Result<String, String> {
+    let Some(input) = input else {
+        return ssh_capture(target, command);
+    };
+    let mut child = ssh_command(target, command)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("could not run ssh: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("could not run ssh: {e}"))?;
+    captured(out, command)
+}
+
+fn captured(out: Output, command: &str) -> Result<String, String> {
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
         return Err(if err.is_empty() {
@@ -93,15 +116,18 @@ pub fn ssh_capture(target: &SshTarget, command: &str) -> Result<String, String> 
 
 /// `ssh` running `command` on the host, with the options every call here uses.
 pub fn ssh_command(target: &SshTarget, command: &str) -> Command {
-    let mut cmd = crate::osproc::command("ssh");
-    cmd.args(ssh_base_args(target)).arg(command);
-    cmd
+    ssh_command_with(target, &[], command)
 }
 
-/// Can we reach this machine at all? Separated from everything else so the first
-/// failure a user sees is "I can't SSH there", not a confusing later step.
-pub fn probe(target: &SshTarget) -> Result<(), String> {
-    ssh_capture(target, "true").map(|_| ())
+/// `ssh_command` with `first` ahead of the usual options. ssh keeps the first
+/// value it is given for an option, so these override them.
+pub fn ssh_command_with(target: &SshTarget, first: &[&str], command: &str) -> Command {
+    let mut cmd = crate::osproc::command("ssh");
+    for opt in first {
+        cmd.args(["-o", opt]);
+    }
+    cmd.args(ssh_base_args(target)).arg(command);
+    cmd
 }
 
 /// Where the installer puts the host. The app reads the same path to know it is
@@ -112,8 +138,9 @@ const PACKAGE_BIN: &str = "/usr/bin";
 const INSTALL_MARK: &str = "LPM_INSTALL:";
 
 /// What lpm a machine already has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Installed {
+    #[default]
     Nothing,
     /// `lpm` on PATH and no desktop: the host this file installs and updates, as
     /// every such machine was before lpm shipped as a Linux desktop app.
@@ -127,8 +154,12 @@ pub enum Installed {
 fn installed_probe() -> String {
     format!(
         "sh -c {}",
-        crate::config::shell_quote(&installed_probe_in(HOST_PREFIX, PACKAGE_BIN))
+        crate::config::shell_quote(&installed_probe_body())
     )
+}
+
+pub(crate) fn installed_probe_body() -> String {
+    installed_probe_in(HOST_PREFIX, PACKAGE_BIN)
 }
 
 /// A desktop is known by its own footprint, never by a file a host leaves
@@ -150,7 +181,7 @@ fn installed_probe_in(prefix: &str, package_bin: &str) -> String {
     )
 }
 
-fn parse_installed(out: &str) -> Installed {
+pub(crate) fn parse_installed(out: &str) -> Installed {
     match out
         .lines()
         .rev()
@@ -197,8 +228,39 @@ fn refuse_desktop(target: &SshTarget, action: &str) -> Result<(), String> {
 /// sudo can leave `$HOME` pointing at the login user, and a command that runs
 /// perfectly as root then looks in the wrong home and reports that the app isn't
 /// running.
-fn as_root(command: &str) -> String {
-    format!("if [ \"$(id -u)\" = 0 ]; then {command}; else sudo -n -H {command}; fi")
+///
+/// With `password`, sudo reads it from the script's own variable, which
+/// `read_password` filled from stdin: never from a command line, where `ps` on
+/// either machine would show it.
+fn as_root(command: &str, password: bool) -> String {
+    format!(
+        "if [ \"$(id -u)\" = 0 ]; then {command}; else {} {command}; fi",
+        sudo(password)
+    )
+}
+
+const PASSWORD_VAR: &str = "LPM_SUDO_PW";
+
+fn sudo(password: bool) -> String {
+    if password {
+        format!("printf '%s\\n' \"${PASSWORD_VAR}\" | sudo -S -p '' -H")
+    } else {
+        "sudo -n -H".to_string()
+    }
+}
+
+/// The first line of stdin, which is the sudo password when there is one.
+fn read_password(password: bool) -> &'static str {
+    if password {
+        "IFS= read -r LPM_SUDO_PW; "
+    } else {
+        ""
+    }
+}
+
+/// What goes on stdin for a script built with `password`.
+fn password_input(password: Option<&str>) -> Option<String> {
+    password.map(|p| format!("{p}\n"))
 }
 
 /// Where a host fetches its own copy. The repo is public, so the server pulls the
@@ -217,14 +279,29 @@ fn release_url(channel: Channel, app_version: &str) -> String {
 /// second because a container often has that instead — the images this runs on
 /// are not all cloud VMs, and "curl: not found" from a machine that can perfectly
 /// well download things reads as lpm being broken.
+///
+/// The download runs in the background while the script reports how much of it
+/// has arrived each second, against the size the server announced (0 when it
+/// didn't), which is what the setup's progress bar shows.
 fn fetch_command() -> String {
     let url = release_url(Channel::current(), &crate::updates::current_version());
+    let size = "$([ -f lpm-host.tar.gz ] && wc -c < lpm-host.tar.gz || echo 0)";
     format!(
-        "if command -v curl >/dev/null 2>&1; then curl -fsSL {url} -o lpm-host.tar.gz; \
-         elif command -v wget >/dev/null 2>&1; then wget -qO lpm-host.tar.gz {url}; \
-         else echo 'that machine has neither curl nor wget, so it cannot download lpm' >&2; exit 1; fi"
+        "total=$({{ curl -fsSLI {url} 2>/dev/null || wget --spider -S {url} 2>&1; }} \
+         | tr -d '\\r' | awk 'tolower($1)==\"content-length:\"{{n=$2}} END{{print n+0}}'); \
+         if command -v curl >/dev/null 2>&1; then curl -fsSL {url} -o lpm-host.tar.gz & \
+         elif command -v wget >/dev/null 2>&1; then wget -qO lpm-host.tar.gz {url} & \
+         else echo 'that machine has neither curl nor wget, so it cannot download lpm' >&2; exit 1; fi; \
+         pid=$!; \
+         while kill -0 $pid 2>/dev/null; do echo \"{BYTES_MARK}{size}:$total\"; sleep 1; done; \
+         wait $pid; echo \"{BYTES_MARK}{size}:$total\""
     )
 }
+
+/// What the install script prints on stdout as it moves along, for a setup
+/// that is showing its steps. Anything else on stdout is the installer talking.
+pub(crate) const STEP_MARK: &str = "LPM_STEP:";
+pub(crate) const BYTES_MARK: &str = "LPM_BYTES:";
 
 /// Run `body` in a scratch directory that goes however the script ends — the
 /// unpacked release is ~100MB, and every update used to leave one behind. An
@@ -234,12 +311,16 @@ fn in_scratch_dir(body: &str) -> String {
 }
 
 /// Fetch, unpack, install. The installer needs root.
-fn install_script() -> String {
-    in_scratch_dir(&format!(
-        "{}; tar xzf lpm-host.tar.gz; cd lpm-host; {}",
-        fetch_command(),
-        as_root("./install.sh")
-    ))
+fn install_script(password: bool) -> String {
+    format!(
+        "{}{}",
+        read_password(password),
+        in_scratch_dir(&format!(
+            "{}; echo {STEP_MARK}install; tar xzf lpm-host.tar.gz; cd lpm-host; {}",
+            fetch_command(),
+            as_root("./install.sh", password)
+        ))
+    )
 }
 
 /// A container is the host most likely to have no sudo on it: the login there is
@@ -259,41 +340,8 @@ fn explain_install_failure(err: String) -> String {
     err
 }
 
-/// Tools the host shells out to, whether or not lpm itself is installed. Hosts
-/// set up before these joined the installer's dependency list can be missing
-/// them, so check rather than assume.
-fn tools_probe() -> String {
-    REQUIRED_TOOLS
-        .iter()
-        .map(|t| format!("command -v {t} >/dev/null 2>&1 || printf '{MISSING_MARK}{t}\\n'"))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-/// Reading the probe's answer back. A probe that fails outright says nothing is
-/// missing: this runs on the way to pairing, and a check that can't complete is
-/// not a reason to refuse a host.
-fn missing_tools(target: &SshTarget) -> Vec<String> {
-    ssh_capture(target, &tools_probe())
-        .map(|out| parse_missing(&out))
-        .unwrap_or_default()
-}
-
-fn parse_missing(out: &str) -> Vec<String> {
-    out.lines()
-        .filter_map(|line| line.trim().strip_prefix(MISSING_MARK))
-        .filter(|name| REQUIRED_TOOLS.contains(name))
-        .map(str::to_string)
-        .collect()
-}
-
-fn missing_tools_error(missing: &[String]) -> String {
-    format!(
-        "the host is missing {} — install with: sudo apt-get install -y {}",
-        missing.join(" and "),
-        missing.join(" ")
-    )
-}
+pub(crate) const NO_GIT: &str =
+    "the host is missing git — install with: sudo apt-get install -y git";
 
 /// Run a command on the host under a deadline, optionally feeding it a script on
 /// stdin. Shared by the install and the removal: both are long, both report the
@@ -318,15 +366,20 @@ fn ssh_run(
 
 /// Fetch the published tarball on the host and run its installer. Deliberately
 /// the same installer a person would run by hand — one install path, so this
-/// can't drift into its own half-supported variant.
-pub fn install(target: &SshTarget) -> Result<(), String> {
-    ssh_run(
-        target,
-        install_script(),
-        None,
+/// can't drift into its own half-supported variant. Each line the script
+/// prints goes to `on_line` as it arrives.
+pub fn install_with(
+    target: &SshTarget,
+    sudo_password: Option<&str>,
+    on_line: &mut dyn FnMut(&str),
+) -> Result<(), String> {
+    crate::peersshrun::run_streaming(
+        ssh_command(target, &install_script(sudo_password.is_some())),
+        password_input(sudo_password).as_deref(),
         REMOTE_TIMEOUT,
         "the installer failed on the host",
         "the installer timed out on the host",
+        on_line,
     )
     .map_err(explain_install_failure)
 }
@@ -334,8 +387,12 @@ pub fn install(target: &SshTarget) -> Result<(), String> {
 /// `install` on a machine that already has lpm. Refused where that lpm is the
 /// desktop app: it came from a package, and the host would land beside it.
 pub fn update(target: &SshTarget) -> Result<(), String> {
+    update_with(target, None).map_err(|e| crate::peersshexplain::sudo_explained(target, e))
+}
+
+pub fn update_with(target: &SshTarget, sudo_password: Option<&str>) -> Result<(), String> {
     refuse_desktop(target, "update it")?;
-    install(target)
+    install_with(target, sudo_password, &mut |_| {})
 }
 
 /// The uninstaller, shipped in the tarball *and* embedded here so it can run on a
@@ -348,23 +405,43 @@ const UNINSTALL_SCRIPT: &str = include_str!("../../../linux/uninstall.sh");
 /// Piped to `sh -s` rather than invoking the installed copy: see above. The flags
 /// go after `--` so the remote shell hands them to the script rather than reading
 /// them as its own.
-fn uninstall_command(purge_data: bool) -> String {
-    as_root(if purge_data {
+///
+/// With a password, stdin carries it and then the script, and sudo's own stdin
+/// is the password: so the script is read whole first and handed to `sh -c`.
+fn uninstall_command(purge_data: bool, password: bool) -> String {
+    if password {
+        let args = if purge_data { " --purge" } else { "" };
+        return format!(
+            "{}LPM_SCRIPT=$(cat); {}",
+            read_password(true),
+            as_root(&format!("sh -c \"$LPM_SCRIPT\" sh{args}"), true)
+        );
+    }
+    let script = if purge_data {
         "sh -s -- --purge"
     } else {
         "sh -s"
-    })
+    };
+    as_root(script, false)
 }
 
 /// Undo the install on the host, and optionally delete its `~/.lpm` as well.
 /// Never on a desktop: the script is for a host, and there the agent skills it
 /// removes, and the data `--purge` deletes, can be that app's.
-pub fn uninstall(target: &SshTarget, purge_data: bool) -> Result<(), String> {
+pub fn uninstall(
+    target: &SshTarget,
+    purge_data: bool,
+    sudo_password: Option<&str>,
+) -> Result<(), String> {
     refuse_desktop(target, "uninstall it")?;
+    let input = match sudo_password {
+        Some(pw) => format!("{pw}\n{UNINSTALL_SCRIPT}"),
+        None => UNINSTALL_SCRIPT.to_string(),
+    };
     ssh_run(
         target,
-        uninstall_command(purge_data),
-        Some(UNINSTALL_SCRIPT),
+        uninstall_command(purge_data, sudo_password.is_some()),
+        Some(&input),
         UNINSTALL_TIMEOUT,
         "removing lpm failed on the host",
         "removing lpm timed out on the host",
@@ -396,25 +473,36 @@ pub struct RemoteInvite {
 /// A root login never escalates, even when the probe fails: it is already the
 /// account that would be escalated to, so `sudo` could only turn an accurate
 /// "the app is not running" into a sudo error about a different problem.
-fn app_script(command: &str) -> String {
+fn app_script(command: &str, password: bool) -> String {
     format!(
-        "if lpm connections >/dev/null 2>&1 || [ \"$(id -u)\" = 0 ]; then {command}; \
-         else sudo -n -H {command}; fi"
+        "{}if lpm connections >/dev/null 2>&1 || [ \"$(id -u)\" = 0 ]; then {command}; \
+         else {} {command}; fi",
+        read_password(password),
+        sudo(password)
     )
 }
 
 /// A desktop's app runs as the login that sits at it, so there is no one to
 /// escalate to: sudo could only reach root's empty `~/.lpm`, or answer "open the
 /// app" with a password prompt.
-fn invite_script(installed: Installed) -> String {
+fn invite_script(installed: Installed, password: bool) -> String {
     match installed {
         Installed::Desktop => "lpm pair --json".into(),
-        Installed::Host | Installed::Nothing => app_script("lpm pair --json"),
+        Installed::Host | Installed::Nothing => app_script("lpm pair --json", password),
     }
 }
 
-pub fn request_invite(target: &SshTarget, installed: Installed) -> Result<RemoteInvite, String> {
-    let raw = ssh_capture(target, &invite_script(installed))?;
+pub fn request_invite(
+    target: &SshTarget,
+    installed: Installed,
+    sudo_password: Option<&str>,
+) -> Result<RemoteInvite, String> {
+    let password = sudo_password.filter(|_| installed != Installed::Desktop);
+    let raw = ssh_capture_input(
+        target,
+        &invite_script(installed, password.is_some()),
+        password_input(password).as_deref(),
+    )?;
     parse_invite(&raw)
 }
 
@@ -429,7 +517,11 @@ pub fn request_invite(target: &SshTarget, installed: Installed) -> Result<Remote
 ///
 /// A desktop gets its own advice: there is no service to restart, only an app
 /// someone opens — and it may have no `lpm` command at all.
-fn explain_unreachable_app(target: &SshTarget, installed: Installed, err: String) -> String {
+pub(crate) fn explain_unreachable_app(
+    target: &SshTarget,
+    installed: Installed,
+    err: String,
+) -> String {
     if installed == Installed::Desktop {
         return explain_unreachable_desktop(target, err);
     }
@@ -525,8 +617,11 @@ fn parse_hosting(raw: &str) -> Option<Hosting> {
     })
 }
 
-fn hosting(target: &SshTarget) -> Option<Hosting> {
-    parse_hosting(&ssh_capture(target, &app_script("lpm connections --json")).ok()?)
+fn hosting(target: &SshTarget, sudo_password: Option<&str>) -> Option<Hosting> {
+    let command = app_script("lpm connections --json", sudo_password.is_some());
+    parse_hosting(
+        &ssh_capture_input(target, &command, password_input(sudo_password).as_deref()).ok()?,
+    )
 }
 
 /// What to tell someone whose host minted an invite but never came up on the port
@@ -561,10 +656,14 @@ fn hosting_error(last: Option<&Hosting>, port: u16) -> String {
 /// A host we cannot ask is not a host we refuse: an older `lpm` may not know
 /// `connections --json`, and it would pair perfectly well. Only a machine that
 /// positively answers "not listening" stops us.
-fn ensure_hosting(target: &SshTarget, port: u16) -> Result<(), String> {
+pub fn ensure_hosting(
+    target: &SshTarget,
+    port: u16,
+    sudo_password: Option<&str>,
+) -> Result<(), String> {
     let deadline = Instant::now() + HOSTING_WAIT;
     loop {
-        let state = hosting(target);
+        let state = hosting(target, sudo_password);
         match &state {
             None => return Ok(()),
             Some(h) if h.running && h.port == port => return Ok(()),
@@ -590,69 +689,6 @@ pub fn open_pairing_tunnel(target: &SshTarget, remote_port: u16) -> Result<(Tunn
             Err(e)
         }
     }
-}
-
-/// The whole flow: reach the machine, make sure lpm is on it, ask it for an
-/// invite, wait for it to actually be listening, and consume that invite over a
-/// forward — then record the peer as SSH-reached so its connection brings its own
-/// tunnel up from then on.
-///
-/// Pairing happens against `127.0.0.1:<forwarded>` because that is the only place
-/// the host answers. The entry is rewritten afterwards to name the real machine:
-/// what got stored otherwise would be a loopback address that means nothing on the
-/// next launch, when the forward has a different local port.
-pub fn add_host(
-    hub: &crate::peerclient::PeerClientHub,
-    target: &SshTarget,
-    alias: &str,
-    install_if_missing: bool,
-) -> Result<Value, String> {
-    if !target.is_set() {
-        return Err("no host given".into());
-    }
-    probe(target)?;
-    let existing = installed(target);
-    if existing == Installed::Nothing {
-        if !install_if_missing {
-            return Err("lpm isn't installed on that machine yet".into());
-        }
-        install(target)?;
-    }
-    // Checked after the install rather than before it: a fresh install has just
-    // apt-got these, so this only ever fires for a host that was set up earlier.
-    // The probe reads the *login* user's PATH, which is not the one the app
-    // resolves tools through, so it is the weaker evidence of the two — which is
-    // why a gap is reported and pairing continues rather than being refused.
-    let missing = missing_tools(target);
-    if !missing.is_empty() {
-        eprintln!("warning: {}", missing_tools_error(&missing));
-    }
-    let invite = request_invite(target, existing)
-        .map_err(|e| explain_unreachable_app(target, existing, e))?;
-    ensure_hosting(target, invite.port)?;
-    let (tunnel, local) = open_pairing_tunnel(target, invite.port)?;
-
-    let paired = crate::peerclient::add_peer_blocking(
-        hub,
-        vec!["127.0.0.1".to_string()],
-        local,
-        invite.code.clone(),
-        alias.to_string(),
-        invite.fp.clone(),
-    );
-    // The short-lived pairing forward has done its job either way; the peer's own
-    // supervised tunnel replaces it. Stopping it before returning keeps a failed
-    // pairing from leaving an ssh process behind.
-    tunnel.stop();
-    let paired = paired?;
-
-    let slug = paired
-        .get("slug")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "the host paired but did not say which slug it assigned".to_string())?
-        .to_string();
-    hub.set_peer_ssh(&slug, target, invite.port)?;
-    Ok(paired)
 }
 
 #[cfg(test)]
@@ -788,7 +824,7 @@ mod tests {
     #[test]
     fn the_removal_is_piped_to_the_hosts_shell() {
         for purge in [false, true] {
-            let script = uninstall_command(purge);
+            let script = uninstall_command(purge, false);
             assert!(script.contains("sh -s"), "{script}");
             assert!(!script.contains("/opt/lpm/uninstall.sh"), "{script}");
             // Same escalation rule as everything else here: root logins never
@@ -803,8 +839,8 @@ mod tests {
     // pairing identity and session memory on a plain uninstall.
     #[test]
     fn only_an_explicit_purge_deletes_the_hosts_data() {
-        assert!(!uninstall_command(false).contains("--purge"));
-        let purging = uninstall_command(true);
+        assert!(!uninstall_command(false, false).contains("--purge"));
+        let purging = uninstall_command(true, false);
         // After `--`, so the remote shell passes it to the script instead of
         // trying to read it as its own option.
         assert!(purging.contains("sh -s -- --purge"), "{purging}");
@@ -861,7 +897,7 @@ mod tests {
     // an installer that only ran as root would fail for most people.
     #[test]
     fn the_installer_escalates_when_the_login_is_not_root() {
-        let script = install_script();
+        let script = install_script(false);
         assert!(script.contains("id -u"), "{script}");
         assert!(script.contains("sudo -n -H ./install.sh"), "{script}");
     }
@@ -870,7 +906,7 @@ mod tests {
     // the install timeout, with the prompt invisible.
     #[test]
     fn the_installer_never_waits_on_a_sudo_prompt() {
-        let script = install_script();
+        let script = install_script(false);
         assert!(!script.contains("sudo ./install.sh"), "{script}");
     }
 
@@ -879,12 +915,14 @@ mod tests {
     // picked the other one.
     #[test]
     fn the_download_takes_curl_or_wget() {
-        let script = install_script();
+        let script = install_script(false);
         assert!(script.contains("command -v curl"), "{script}");
         assert!(script.contains("command -v wget"), "{script}");
+        assert!(script.contains("curl -fsSL"), "{script}");
         assert!(script.contains("wget -qO lpm-host.tar.gz"), "{script}");
         // Both write the same file, which is what the next step unpacks.
-        assert_eq!(script.matches("lpm-host.tar.gz").count(), 3, "{script}");
+        assert!(script.contains(" -o lpm-host.tar.gz &"), "{script}");
+        assert!(script.contains("tar xzf lpm-host.tar.gz"), "{script}");
         // And a machine with neither says so itself, rather than failing on a
         // tar of a file that was never written.
         assert!(script.contains("neither curl nor wget"), "{script}");
@@ -906,7 +944,7 @@ mod tests {
     // fails still cleans up after itself.
     #[test]
     fn the_install_cleans_up_its_download() {
-        let script = install_script();
+        let script = install_script(false);
         let trap = script.find("trap 'rm -rf \"$tmp\"' EXIT").expect(&script);
         assert!(trap > script.find("mktemp -d").unwrap(), "{script}");
         assert!(trap < script.find("cd \"$tmp\"").unwrap(), "{script}");
@@ -953,8 +991,8 @@ mod tests {
     // running perfectly. Escalating without -H fails the same way, one home over.
     #[test]
     fn the_invite_escalates_when_the_login_cannot_reach_the_app() {
-        let script = invite_script(Installed::Host);
-        assert_eq!(script, invite_script(Installed::Nothing));
+        let script = invite_script(Installed::Host, false);
+        assert_eq!(script, invite_script(Installed::Nothing, false));
         assert!(script.contains("sudo -n -H lpm pair --json"), "{script}");
         assert!(!script.contains("sudo -n lpm pair"), "{script}");
     }
@@ -964,7 +1002,7 @@ mod tests {
     // one code, throw it away, and mint another.
     #[test]
     fn the_invite_is_minted_exactly_once() {
-        let script = invite_script(Installed::Host);
+        let script = invite_script(Installed::Host, false);
         assert_eq!(script.matches("lpm pair --json").count(), 2, "{script}");
         assert!(script.contains("if lpm connections"), "{script}");
         assert!(!script.contains("lpm pair --json ||"), "{script}");
@@ -1049,7 +1087,7 @@ mod tests {
     // error about something else.
     #[test]
     fn a_root_login_never_escalates() {
-        assert!(invite_script(Installed::Host).contains("[ \"$(id -u)\" = 0 ]"));
+        assert!(invite_script(Installed::Host, false).contains("[ \"$(id -u)\" = 0 ]"));
     }
 
     // A desktop's app is the login's own, so a closed app has to come back as
@@ -1057,7 +1095,7 @@ mod tests {
     // asking for a password.
     #[test]
     fn a_desktop_invite_never_escalates() {
-        assert_eq!(invite_script(Installed::Desktop), "lpm pair --json");
+        assert_eq!(invite_script(Installed::Desktop, false), "lpm pair --json");
     }
 
     // Same trap as the missing-tool probe: an motd lands ahead of the answer, and
@@ -1181,34 +1219,6 @@ mod tests {
         assert!(err.contains("root@example.test"), "{err}");
         assert!(err.contains("desktop app"), "{err}");
         assert!(err.contains("update it on that machine"), "{err}");
-    }
-
-    // ssh_capture hands back whatever the login shell put on stdout, so an motd
-    // or a chatty rc file mentioning one of these names must not be read back as
-    // a missing program.
-    #[test]
-    fn only_sentinel_lines_count_as_missing() {
-        let noisy = "Welcome to Ubuntu\ngit\n  LPM_MISSING:git  \nrun git pull\n";
-        assert_eq!(parse_missing(noisy), vec!["git".to_string()]);
-        assert!(parse_missing("LPM_MISSING:sudo").is_empty());
-        assert!(parse_missing("tmux\ngit\n").is_empty());
-    }
-
-    // Each tool has to answer for itself, under the sentinel the reader expects.
-    #[test]
-    fn the_missing_tool_probe_names_each_tool() {
-        let probe = tools_probe();
-        for tool in REQUIRED_TOOLS {
-            assert!(probe.contains(&format!("command -v {tool}")), "{probe}");
-            assert!(probe.contains(&format!("{MISSING_MARK}{tool}")), "{probe}");
-        }
-    }
-
-    #[test]
-    fn the_missing_tool_error_is_actionable() {
-        let err = missing_tools_error(&["git".to_string()]);
-        assert!(err.contains("missing git"), "{err}");
-        assert!(err.contains("apt-get install -y git"), "{err}");
     }
 
     // BatchMode keeps a password prompt from hanging a background command with no
