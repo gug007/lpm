@@ -5,10 +5,10 @@ import { canForkSession, forkedFromOf } from "./forkSession";
 import { followsAgentTitle, terminalDisplayLabel, type TerminalInstance } from "./paneTree";
 import { peerSlugOf } from "./peer/markers";
 import type { ClaudeSwitch } from "./store/claudeSwitches";
-import { detectAICLI } from "./slashCommands";
+import { tabAgent } from "./tabAgent";
 
-// One terminal tab as phones and paired Macs see it. `cli` is detected from the
-// launch command (empty for plain shells). `agentSession` is the conversation
+// One terminal tab as phones and paired Macs see it. `cli` is the agent it runs
+// (tabAgent.ts; empty for plain shells). `agentSession` is the conversation
 // whose transcript the phone's copy key reads, so only for tabs whose
 // transcripts are on this Mac; a Claude fork that saved nothing yet also names
 // the session it branched from, whose conversation it holds until then. `resumable` is the session id of the past
@@ -63,7 +63,7 @@ export function remoteTabOf(
     id: t.id,
     // The strip's name, which a running command can stand in for.
     label: label ?? terminalDisplayLabel(t),
-    cli: detectAICLI(t.startCmd) ?? "",
+    cli: tabAgent(t) ?? "",
     pinned: t.pinned === true,
     emoji: t.emoji ?? "",
     // Same fallback the composer uses: an older persisted tree can carry a tab
