@@ -89,6 +89,17 @@ fn a_phone_that_never_says_it_is_away_is_never_held() {
 }
 
 #[test]
+fn output_is_held_only_for_a_phone_that_asks() {
+    assert!(may_hold(
+        &json!({ "t": "presence", "active": false, "hold": true })
+    ));
+    assert!(!may_hold(&json!({ "t": "presence", "active": false })));
+    assert!(!may_hold(
+        &json!({ "t": "presence", "active": false, "hold": false })
+    ));
+}
+
+#[test]
 fn an_away_phone_far_behind_is_caught_up_before_its_place_leaves_the_ring() {
     let hub = RemoteHub::default();
     let p = phone(&hub, "t1");

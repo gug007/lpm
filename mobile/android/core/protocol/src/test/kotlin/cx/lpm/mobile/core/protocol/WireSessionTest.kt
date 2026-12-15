@@ -75,7 +75,10 @@ class WireSessionTest {
             Wire.unpair("d-1", "tok", "p-1")
         )
         assertFrame("""{ "t": "ping" }""", Wire.ping())
-        assertFrame("""{ "t": "presence", "active": false }""", Wire.presence(active = false))
+        assertFrame(
+            """{ "t": "presence", "active": false, "hold": true }""",
+            Wire.presence(active = false)
+        )
     }
 
     @Test

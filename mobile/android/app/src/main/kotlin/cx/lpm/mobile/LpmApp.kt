@@ -82,10 +82,7 @@ fun LpmApp(
     LaunchedEffect(state.macs.isEmpty()) { session.presentPairLink() }
     LifecycleStartEffect(session) {
         session.cameOnScreen()
-        onStopOrDispose {
-            session.setInForeground(false)
-            session.suspendRecoveryDiscovery()
-        }
+        onStopOrDispose { session.leftScreen() }
     }
     if (state.macs.isEmpty()) {
         RootStack(root = PairingKey, prefs = session.preferences, modifier = modifier) {

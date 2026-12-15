@@ -101,7 +101,7 @@ pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), Str
         let change = run_here(&todo, &field(v, "agent"), tab);
         return store.update(app, &todo.id, change).map(drop);
     }
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {MACHINE} to run a to-do."
         ));

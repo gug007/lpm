@@ -5,7 +5,7 @@
 // for nobody, and a working tree that changed meanwhile says so once on return.
 // Replies, invalidations and dictation are never held.
 use super::RemoteHub;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
@@ -110,6 +110,13 @@ impl Away {
         }
         !stop.load(Ordering::SeqCst)
     }
+}
+
+/// Whether the phone asks for its output to be held while it's away (`presence`).
+/// Android's lpm Link up to 1.101 doesn't ask, and can say it left when only one of
+/// its two screens closed: held, the one still showing would stay blank.
+pub(super) fn may_hold(presence: &Value) -> bool {
+    presence.get("hold").and_then(Value::as_bool) == Some(true)
 }
 
 /// The phone came back on screen: hand it what it missed. Under the clients lock,

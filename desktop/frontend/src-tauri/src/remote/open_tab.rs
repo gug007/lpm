@@ -24,7 +24,7 @@ pub(super) fn available() -> bool {
 pub(super) fn reveal(app: &AppHandle, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, id) = (field("project"), field("id"));
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return json!({ "t": "revealTerminal", "ok": false, "project": project,
             "error": format!("Open the lpm app on your {MACHINE} to see this tab there.") });
     }

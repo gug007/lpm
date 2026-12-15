@@ -659,7 +659,7 @@ fn cmd_duplicate_project(
         None
     };
     if let Some(task) = run_task {
-        if app.get_webview_window("main").is_some() {
+        if app.get_window("main").is_some() {
             // Select the first copy so its ProjectDetail mounts and the queued
             // action actually fires — otherwise the task sits queued until the
             // user clicks the copy (unlike the in-app duplicate, which selects).
@@ -725,7 +725,7 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
     }
     let action = options.get("action").cloned().filter(|s| !s.is_empty());
     let command = options.get("command").cloned().filter(|s| !s.is_empty());
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return "ERROR: open the lpm app to run actions".into();
     }
     let prompt = options

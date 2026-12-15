@@ -279,7 +279,7 @@ fn persist_current_bounds(app: &AppHandle, name: &str, label: &str) {
     let Some(win) = app.get_webview_window(label) else {
         return;
     };
-    let Some((x, y, w, h)) = bounds::read_logical_bounds(&win) else {
+    let Some((x, y, w, h)) = bounds::read_logical_bounds(&win.as_ref().window()) else {
         return;
     };
     persist_detached_bounds(name, x, y, w, h);

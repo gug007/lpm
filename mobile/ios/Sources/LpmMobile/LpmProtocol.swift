@@ -232,7 +232,10 @@ enum Wire {
     static func claim(id: String) -> String { json(["t": "claim", "id": id]) }
     /// The screen switched to its chat: stop presenting the terminal, keep its stream.
     static func release(id: String) -> String { json(["t": "release", "id": id]) }
-    static func presence(active: Bool) -> String { json(["t": "presence", "active": active]) }
+    /// `hold`: the Mac may keep output back while this phone is away.
+    static func presence(active: Bool) -> String {
+        json(["t": "presence", "active": active, "hold": true])
+    }
     static func input(id: String, data: String) -> String { json(["t": "in", "id": id, "d": data]) }
     static func resize(id: String, cols: Int, rows: Int) -> String {
         json(["t": "resize", "id": id, "cols": cols, "rows": rows])

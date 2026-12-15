@@ -65,7 +65,11 @@ sealed interface WireSession {
 
     fun ping(): String = frame("ping")
 
-    fun presence(active: Boolean): String = frame("presence") { put("active", active) }
+    /** `hold`: the Mac may keep output back while this phone is away. */
+    fun presence(active: Boolean): String = frame("presence") {
+        put("active", active)
+        put("hold", true)
+    }
 
     /**
      * Register (or refresh) this device's push identity. `key` is the base64

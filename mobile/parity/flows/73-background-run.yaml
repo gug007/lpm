@@ -31,7 +31,10 @@ tags: [demo, actions]
 - extendedWaitUntil:
     visible: "Background runs"
     timeout: 5000
-- assertVisible: "Test"
+- scrollUntilVisible:
+    element: "Test"
+    direction: DOWN
+    centerElement: true
 - assertVisible: "Done"
 - waitForAnimationToEnd:
     timeout: 3000

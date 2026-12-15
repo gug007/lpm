@@ -11,5 +11,8 @@ tags: [demo, projects, services]
 - assertVisible: "New tab"
 - assertVisible: "Services · 2 of 3 running"
 - assertVisible: "Stop all"
-- assertVisible: "Tap a service for its logs."
 - takeScreenshot: 1-storefront
+- scrollUntilVisible:
+    element: "Tap a service for its logs."
+    direction: DOWN
+- takeScreenshot: 2-services

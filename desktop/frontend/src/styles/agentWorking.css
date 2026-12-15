@@ -58,7 +58,9 @@
    The bright letter is a copy laid over the gray one and faded in and out, so
    the wave runs in the compositor. */
 .conversation-wave {
+  display: inline-block;
   position: relative;
+  white-space: pre;
   color: var(--text-secondary);
 }
 

@@ -293,6 +293,27 @@ class MacSessionTest {
     }
 
     @Test
+    fun `closing one of two screens keeps the app on screen`() = runTest {
+        val h = SessionHarness(this)
+        h.session.cameOnScreen()
+        val socket = h.connectReady()
+        h.session.leftScreen()
+        h.session.cameOnScreen()
+
+        h.session.cameOnScreen()
+        h.session.leftScreen()
+        settle()
+
+        assertTrue(h.session.foreground.value)
+        assertEquals(listOf(false, true), socket.sentOf("presence").map { it.bool("active") })
+
+        h.session.leftScreen()
+        settle()
+
+        assertEquals(false, socket.sentOf("presence").last().bool("active"))
+    }
+
+    @Test
     fun `the first screen of a launch leaves connecting to startup`() = runTest {
         val h = SessionHarness(this)
         h.savedMac()

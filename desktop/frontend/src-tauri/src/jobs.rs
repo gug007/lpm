@@ -1989,7 +1989,7 @@ fn run_check(
 /// fires (mirrors socketsrv.rs's duplicate relay).
 fn emit_or_park(app: &AppHandle, key: &str, target: &str, task: Value) -> Dispatch {
     let payload = json!({ "project": target, "task": task, "select": true });
-    if app.get_webview_window("main").is_some() {
+    if app.get_window("main").is_some() {
         let _ = app.emit("remote-run-task", payload);
         Dispatch::Ran
     } else {

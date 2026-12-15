@@ -10,8 +10,11 @@ tags: [demo, projects, services]
 - runFlow: subflows/enter-demo.yaml
 - tapOn: "storefront"
 - extendedWaitUntil:
-    visible: "Tap a service for its logs."
+    visible: "Tabs"
     timeout: 5000
+- scrollUntilVisible:
+    element: "Tap a service for its logs."
+    direction: DOWN
 - tapOn: "worker"
 - extendedWaitUntil:
     visible: "Start"

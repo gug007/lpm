@@ -17,9 +17,18 @@ tags: [demo, git]
 - tapOn:
     text: "Git"
     retryTapIfNoChange: true
+# The Git menu is longer than the screen shows: the first item is up once it opens.
 - extendedWaitUntil:
-    visible: "History"
+    visible: "Pull"
     timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "History"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "History"
 # The branch's commits, newest first; a line marks where the pushed ones start.
 - extendedWaitUntil:

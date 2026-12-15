@@ -115,7 +115,7 @@ pub(super) fn note_tree(
 pub(crate) fn wake(app: &AppHandle, hub: &RemoteHub, project: &str) -> bool {
     if project.is_empty()
         || crate::gitbring::unmark(project) != project
-        || app.get_webview_window("main").is_none()
+        || app.get_window("main").is_none()
     {
         return false;
     }

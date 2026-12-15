@@ -89,7 +89,7 @@ mod imp {
             .to_string_lossy()
             .into_owned();
         let Some(app) = APP.get() else { return };
-        if let Some(win) = app.get_webview_window("main") {
+        if let Some(win) = app.get_window("main") {
             let _ = win.show();
             let _ = win.set_focus();
         }

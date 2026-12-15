@@ -34,7 +34,7 @@ fn start(app: &AppHandle, v: &Value) -> Result<(String, Value), String> {
     if launch_request(v).is_none() {
         return Err("Pick an agent to start.".into());
     }
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {MACHINE} to start an agent."
         ));

@@ -2,10 +2,14 @@
 // Hidden (not destroyed) on close, so we save on every Moved/Resized. Single writer
 // of windowX/Y/Width/Height in logical px — the frontend resize-saver was removed to
 // avoid two writers using different coordinate spaces for the same keys.
+//
+// Look the main window up with `get_window("main")`. `get_webview_window` finds a
+// window only while it holds a single web view, and an open Browser page is a second
+// one, so with a page open the main window would look closed.
 use crate::bounds::{self, read_logical_bounds, valid_bounds};
 use crate::config;
 use std::sync::Arc;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewWindow, Window, WindowEvent};
 
 pub fn attach(win: &WebviewWindow) {
     let app = win.app_handle().clone();
@@ -29,12 +33,12 @@ pub fn attach(win: &WebviewWindow) {
 // worker's main-thread hop, and directly on window close + app exit so the last
 // position is never lost between settle windows. No-op if the window is gone.
 pub fn persist_now(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
+    if let Some(win) = app.get_window("main") {
         persist(&win);
     }
 }
 
-fn persist(win: &WebviewWindow) {
+fn persist(win: &Window) {
     if win.is_fullscreen().unwrap_or(false) {
         return;
     }
@@ -114,4 +118,32 @@ fn position_on_screen(win: &WebviewWindow, x: f64, y: f64, w: f64) -> bool {
         let my1 = my0 + ms.height as f64 / scale;
         x + w - MARGIN > mx0 && x + MARGIN < mx1 && y + MARGIN > my0 && y < my1
     })
+}
+
+#[cfg(test)]
+mod tests {
+    fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                rust_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn the_main_window_is_never_looked_up_in_a_way_a_browser_page_hides() {
+        let mut files = Vec::new();
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        rust_files(&src, &mut files);
+        let lookup = concat!("app.get_webview_", "window(\"main\")");
+        let found: Vec<_> = files
+            .iter()
+            .filter(|f| std::fs::read_to_string(f).unwrap().contains(lookup))
+            .collect();
+        assert!(files.len() > 100);
+        assert!(found.is_empty(), "use get_window(\"main\") in {found:?}");
+    }
 }

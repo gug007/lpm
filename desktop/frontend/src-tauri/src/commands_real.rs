@@ -264,7 +264,7 @@ pub fn focus_main_window(
     view: Option<String>,
     add_project: Option<bool>,
 ) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("main") {
+    if let Some(win) = app.get_window("main") {
         let _ = win.show();
         let _ = win.set_focus();
     }

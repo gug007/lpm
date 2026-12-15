@@ -1893,7 +1893,7 @@ fn handle_pair_request(
         "remote-pair-request",
         json!({ "requestId": request_id, "name": name, "matchCode": match_code }),
     );
-    if let Some(win) = app.get_webview_window("main") {
+    if let Some(win) = app.get_window("main") {
         let _ = win.show();
         let _ = win.set_focus();
     }
@@ -2644,7 +2644,9 @@ fn handle_msg(
             } else {
                 devices_away.insert(device_id.to_string());
                 drop(devices_away);
-                away.leave();
+                if away::may_hold(&v) {
+                    away.leave();
+                }
                 live::schedule(hub, app);
             }
         }
@@ -3558,7 +3560,7 @@ fn handle_msg(
                 }
                 let mut warning: Option<String> = None;
                 if run_mode == "action" || run_mode == "command" {
-                    if app.get_webview_window("main").is_some() {
+                    if app.get_window("main").is_some() {
                         let prompt = str_field("prompt").filter(|p| !p.trim().is_empty());
                         let task = if run_mode == "action" {
                             json!({ "kind": "action", "actionName": str_field("action").unwrap_or_default(), "prompt": prompt })
@@ -3675,7 +3677,7 @@ fn handle_msg(
             // to run the action directly rather than re-prompting on the Mac.
             let confirmed = v.get("confirmed").and_then(Value::as_bool).unwrap_or(false);
             let input_values = v.get("inputValues").cloned().unwrap_or_else(|| json!({}));
-            if app.get_webview_window("main").is_none() {
+            if app.get_window("main").is_none() {
                 send(
                     ws,
                     json!({ "t": "runAction", "ok": false, "project": project,
@@ -3773,7 +3775,7 @@ fn handle_msg(
         }
         "newTerminal" => {
             let project = str_field("project").unwrap_or_default();
-            if app.get_webview_window("main").is_none() {
+            if app.get_window("main").is_none() {
                 send(
                     ws,
                     json!({ "t": "newTerminal", "ok": false, "project": project,
@@ -3801,7 +3803,7 @@ fn handle_msg(
         "resumeSession" => {
             let project = str_field("project").unwrap_or_default();
             let resume = crate::remote_agents::resume_request(&v);
-            if app.get_webview_window("main").is_none() {
+            if app.get_window("main").is_none() {
                 send(
                     ws,
                     json!({ "t": "resumeSession", "ok": false, "project": project,

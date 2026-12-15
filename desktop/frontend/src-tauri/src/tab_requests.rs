@@ -46,7 +46,7 @@ pub fn ask(app: &AppHandle, event: &str, mut payload: Value) -> Option<Value> {
 pub fn no_window(app: &AppHandle, to: &str) -> Option<String> {
     windowless(
         crate::sys::headless(),
-        app.get_webview_window("main").is_some(),
+        app.get_window("main").is_some(),
         to,
     )
 }
