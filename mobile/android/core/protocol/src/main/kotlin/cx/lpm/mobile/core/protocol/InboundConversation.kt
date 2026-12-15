@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.ConversationPage
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationUpdate
 import cx.lpm.mobile.core.model.RecentAnswer
 import cx.lpm.mobile.core.model.TurnCheckpoint
@@ -10,12 +11,20 @@ import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.objects
 import cx.lpm.mobile.core.model.string
 import java.util.Base64
+import kotlinx.serialization.json.JsonObject
 
 /** A watched conversation: its newest entries, then what changes. */
 data class ConversationPush(val update: ConversationUpdate) : Inbound
 
 /** The entries before one; [page] null when the Mac refused. */
 data class ConversationPageReply(val reqId: String, val page: ConversationPage?) : Inbound
+
+/** The chat's pins once one was added or taken off; [pins] null when the Mac refused. */
+data class ConversationPinsReply(
+    val reqId: String,
+    val pins: List<ConversationPin>?,
+    val error: String?
+) : Inbound
 
 /** What a tool call was given and what came back; [parts] null when the Mac refused. */
 data class ConversationDetailReply(
@@ -100,6 +109,8 @@ internal val conversationParsers = parsers {
             page = if (o.ok) ConversationPage.parse(o) else null
         )
     }
+    put("conversationPin", ::conversationPins)
+    put("conversationUnpin", ::conversationPins)
     put("conversationDetail") { o ->
         ConversationDetailReply(
             reqId = Wire.reqIdString(o["reqId"]),
@@ -120,6 +131,12 @@ internal val conversationParsers = parsers {
         )
     }
 }
+
+private fun conversationPins(o: JsonObject) = ConversationPinsReply(
+    reqId = Wire.reqIdString(o["reqId"]),
+    pins = if (o.ok) ConversationPin.list(o).orEmpty() else null,
+    error = o.failure("Couldn't change the pins.")
+)
 
 private fun decodeBase64(text: String): ByteArray? =
     runCatching { Base64.getDecoder().decode(text) }.getOrNull()

@@ -17,6 +17,12 @@ tags: [demo, terminal, conversation, files]
 - extendedWaitUntil:
     visible: "summary-card.png, full screen"
     timeout: 90000
+# The run ends in a question, which moves the picture up as it arrives.
+- extendedWaitUntil:
+    visible: "Claude is asking.*"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "summary-card.png, full screen"
     direction: UP

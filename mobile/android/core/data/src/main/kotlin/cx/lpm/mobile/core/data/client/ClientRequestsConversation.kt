@@ -19,8 +19,21 @@ fun LpmClient.requestConversationPage(
     project: String,
     before: String,
     reqId: String,
-    agent: String? = null
-) = sendLive(Wire.conversationPage(id, project, before, reqId, agent))
+    agent: String? = null,
+    until: String? = null
+) = sendLive(Wire.conversationPage(id, project, before, reqId, agent, until))
+
+fun LpmClient.pinConversation(
+    id: String,
+    project: String,
+    item: String,
+    at: Long?,
+    text: String,
+    reqId: String
+) = sendLive(Wire.conversationPin(id, project, item, at, text, reqId))
+
+fun LpmClient.unpinConversation(id: String, project: String, item: String, reqId: String) =
+    sendLive(Wire.conversationUnpin(id, project, item, reqId))
 
 fun LpmClient.requestConversationDetail(
     id: String,

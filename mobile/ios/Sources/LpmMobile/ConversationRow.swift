@@ -110,7 +110,7 @@ struct ConversationWork: Equatable {
     /// What the work did, a part a kind in the order a turn usually goes, leaving out
     /// what's none: "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more".
     let parts: [ConversationWorkPart]
-    let rows: [ConversationRow]
+    var rows: [ConversationRow]
     /// Calls still failed when the turn ended, shown without opening it.
     var failed: [ConversationItem] = []
     /// Failed calls a later run of the same step put right: retried.

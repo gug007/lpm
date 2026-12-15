@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.detectHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRewind
+import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.feature.terminal.R
 
@@ -55,7 +56,8 @@ internal fun ConversationPrompt(
     onCompose: ((String) -> Unit)? = null,
     onRewind: (() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
-    onCollapse: (() -> Unit)? = null
+    onCollapse: (() -> Unit)? = null,
+    pin: PinnableMessage? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -65,6 +67,7 @@ internal fun ConversationPrompt(
         horizontalAlignment = Alignment.End
     ) {
         Box(Modifier.padding(start = 40.dp)) {
+            ConversationPinMark(pin, top = 12.dp, aside = 20.dp)
             ConversationPromptBubble(
                 text = text,
                 images = images,
@@ -81,6 +84,7 @@ internal fun ConversationPrompt(
                     }
             )
             ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                ConversationPinMenuItem(pin)
                 ContextMenuItem(
                     title = stringResource(R.string.conversation_copy),
                     onClick = { copy(text) },

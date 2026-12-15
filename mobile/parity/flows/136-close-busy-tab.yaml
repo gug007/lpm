@@ -63,6 +63,17 @@ tags: [demo, projects, terminal]
 - longPressOn: ".*closes when done.*"
 - waitForAnimationToEnd:
     timeout: 3000
+# On iOS the menu with Keep Open in it is longer than the screen shows, and Close is last.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: "50%,80%"
+          end: "50%,50%"
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 3000
 - tapOn: "^Close$"
 - extendedWaitUntil:
     visible: "Close Now"

@@ -42,6 +42,8 @@ macro_rules! all_command_handlers {
             agent_conversation_close,
             agent_conversation_rewound,
             agent_conversation_page,
+            agent_conversation_pin,
+            agent_conversation_unpin,
             agent_conversation_detail,
             agent_conversation_image,
             note_prompt_origin,

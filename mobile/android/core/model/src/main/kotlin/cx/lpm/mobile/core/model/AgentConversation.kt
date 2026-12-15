@@ -269,7 +269,12 @@ data class ConversationUpdate(
     /** The subagent whose own conversation it is, when it's one's. */
     val agent: String? = null,
     /** What holds the agent up now; nothing does when a frame doesn't say. */
-    val held: ConversationHeld? = null
+    val held: ConversationHeld? = null,
+    /**
+     * The messages pinned, on a whole list and whenever they change; null otherwise, and
+     * always from a Mac that can't keep them.
+     */
+    val pins: List<ConversationPin>? = null
 ) {
     /** Its conversation's key in the store, as [conversationKey]. */
     val key: String get() = conversationKey(id, agent)
@@ -287,7 +292,8 @@ data class ConversationUpdate(
                 o.string("error") ?: "Couldn't read the conversation."
             },
             usage = o.obj("usage")?.let(ConversationUsage::parse),
-            held = o.obj("held")?.let { ConversationHeld.parse(it) }
+            held = o.obj("held")?.let { ConversationHeld.parse(it) },
+            pins = ConversationPin.list(o)
         )
     }
 }
@@ -336,5 +342,7 @@ class TerminalViewChoice(
     val mode: TerminalViewMode,
     val density: ConversationDensity = ConversationDensity.Compact,
     val onPickDensity: (ConversationDensity) -> Unit = {},
+    val view: ConversationViewMode = ConversationViewMode.Normal,
+    val onPickView: (ConversationViewMode) -> Unit = {},
     val onPick: (TerminalViewMode) -> Unit
 )

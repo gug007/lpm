@@ -20,9 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +60,7 @@ private const val LARGE_TEXT_LINES = 4
 /**
  * A finished turn's work behind one line, "Worked 4m 12s" and then what it came to a part
  * a kind, each with its icon and spaced apart: "1 agent", "read 3", "edited 5", "ran 2".
- * It opens to its rows below it. The compact chat draws the line plain, as it does steps.
+ * It opens to its rows below it, which in the detailed view are the list's own. The compact chat draws the line plain, as it does steps.
  * Steps of a turn still going have no time to say; theirs says the lines their [edits]
  * came to.
  */
@@ -77,7 +75,8 @@ internal fun ConversationWorkRow(
 ) {
     val colors = LpmTheme.colors
     val compact = compactChat()
-    val (expanded, toggle) = rememberOpenedRow(id)
+    val detailed = detailedChat()
+    val (expanded, toggle) = rememberOpenedWork(id)
     val seconds = work.worked
     val worked = when {
         edits != null -> null
@@ -163,15 +162,8 @@ internal fun ConversationWorkRow(
             )
             DisclosureChevron(Modifier.rotate(if (expanded) 90f else 0f))
         }
-        if (expanded) {
-            val rule = colors.label.copy(alpha = 0.09f)
-            Column(
-                Modifier
-                    .padding(start = 6.dp)
-                    .drawBehind { drawRect(rule, size = Size(1.dp.toPx(), size.height)) }
-                    .padding(start = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(ROW_GAP)
-            ) {
+        if (expanded && !detailed) {
+            Column(Modifier.workRail(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                 work.rows.forEachIndexed { at, inner ->
                     key(inner.id) {
                         ConversationRowView(
@@ -185,7 +177,7 @@ internal fun ConversationWorkRow(
                     }
                 }
             }
-        } else if (work.failed.isNotEmpty()) {
+        } else if (!expanded && work.failed.isNotEmpty()) {
             // A step still failed shows while the turn is shut, so a failure never
             // folds into a clean-looking turn.
             ConversationRowView(ConversationRow.Steps(work.failed), live = live, actions = actions)

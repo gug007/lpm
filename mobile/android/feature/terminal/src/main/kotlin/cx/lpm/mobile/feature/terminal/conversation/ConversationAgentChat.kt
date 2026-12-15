@@ -5,11 +5,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +57,7 @@ internal fun ConversationAgentChat(
     val working = agent.state == TrayAgent.State.Working
     val list = state.list
     val rows = remember(list.items, working) { ConversationRow.rows(list.items, live = working) }
+    val surface = conversationSurface(background)
     val fetched by rememberUpdatedState(state)
     // Equal while no new file comes in, so the rows aren't drawn again for each step.
     val links = remember(list.items) { ConversationFileLinks(list.items) }
@@ -82,7 +83,7 @@ internal fun ConversationAgentChat(
         Column(
             modifier
                 .fillMaxSize()
-                .background(conversationSurface(background))
+                .background(surface)
                 .pointerInput(Unit) { detectTapGestures {} }
         ) {
             ConversationAgentBar(agent, onBack)
@@ -96,10 +97,25 @@ internal fun ConversationAgentChat(
                             .readable()
                     )
                 }
+                val drawn = rememberViewRows(rows)
+                val at = rememberLazyListState()
+                HoldPlaceInViews(
+                    at,
+                    drawn,
+                    rows,
+                    VIEW_SWITCH_ROOM,
+                    atEnd = { at.firstVisibleItemIndex == 0 },
+                    indexOf = { row ->
+                        val first = (if (list.loaded) 1 else 0) + (if (list.error != null) 1 else 0)
+                        drawn.indexOfFirst { it.id == row }.takeIf { it >= 0 }
+                            ?.let { first + drawn.lastIndex - it }
+                    }
+                )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
+                    state = at,
                     reverseLayout = true,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = ROW_GAP),
+                    contentPadding = conversationPadding(),
                     verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -119,13 +135,24 @@ internal fun ConversationAgentChat(
                             )
                         }
                     }
-                    items(rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
-                        ConversationRowView(
+                    itemsIndexed(
+                        drawn.asReversed(),
+                        key = { _, row -> row.id },
+                        contentType = { _, row -> row.row::class }
+                    ) { index, row ->
+                        ConversationPlacedRow(
                             row,
-                            live = working,
-                            actions = actions,
+                            above = drawn.getOrNull(drawn.lastIndex - index - 1),
+                            gap = if (row.joins?.above == true) 0.dp else ROW_GAP,
                             modifier = Modifier.readable()
-                        )
+                        ) {
+                            ConversationRowView(
+                                row.row,
+                                live = working,
+                                actions = actions,
+                                joins = row.joins
+                            )
+                        }
                     }
                     if (list.more) {
                         item(key = "earlier") {
@@ -137,6 +164,9 @@ internal fun ConversationAgentChat(
                             )
                         }
                     }
+                }
+                if (rows.isNotEmpty()) {
+                    ConversationTopOver(at, rows, pins = false, surface, onShow = {})
                 }
             }
         }

@@ -5,8 +5,9 @@
 // changes, on the cadence of the live service logs: an agent at work appends to
 // its transcript all the time, and only what was appended is read and sent.
 // `conversationPage` answers with what came before an entry,
-// `conversationDetail` with what one tool call was given and returned, and
-// `conversationImage` with a picture pasted with a prompt.
+// `conversationDetail` with what one tool call was given and returned,
+// `conversationImage` with a picture pasted with a prompt, and
+// `conversationPin` and `conversationUnpin` with the conversation's pins.
 //
 // As with `answers`, the phone names a terminal and never a session. The session
 // is looked up again on every tick: /clear starts another one, and a Codex tab
@@ -14,8 +15,10 @@
 use super::agent_screen::on_screen;
 use super::RemoteHub;
 use crate::agent_conversation_feed::{detail, image, limit_of, page, Feed};
+use crate::agent_conversation_pins as pins;
 use crate::agent_screen_held;
 use crate::ignoredhost::str_arg;
+use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError};
@@ -98,7 +101,12 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
     std::thread::spawn(move || {
         let agent = agent_arg(&v);
         let answer = match t.as_str() {
-            "conversationPage" => page(&project, session, agent, str_arg(&v, "before"), limit(&v)),
+            "conversationPage" => {
+                let until = Some(str_arg(&v, "until")).filter(|id| !id.is_empty());
+                let before = str_arg(&v, "before");
+                page(&project, session, agent, before, until, limit(&v))
+            }
+            "conversationPin" | "conversationUnpin" => repin(session, &t, &v),
             "conversationImage" => image(&project, session, agent, str_arg(&v, "item"), index(&v)),
             _ => detail(&project, session, agent, str_arg(&v, "item")),
         };
@@ -113,6 +121,18 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
         }
         let _ = out.try_send(reply.to_string());
     });
+}
+
+fn repin(session: Option<AgentSession>, t: &str, v: &Value) -> Result<Value, String> {
+    let session = session.ok_or("There's no conversation to pin in.")?;
+    let item = str_arg(v, "item");
+    let pins = if t == "conversationPin" {
+        let at = v.get("at").and_then(Value::as_i64);
+        pins::pin(&session, item, at, str_arg(v, "text"))?
+    } else {
+        pins::unpin(&session, item)?
+    };
+    Ok(json!({ "ok": true, "pins": pins }))
 }
 
 /// The subagent call a request is about, when it's about one's own conversation.

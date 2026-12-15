@@ -30,6 +30,7 @@ mod agent_conversation_opencode_rows;
 mod agent_conversation_opencode_search;
 mod agent_conversation_opencode_tools;
 mod agent_conversation_outcome;
+mod agent_conversation_pins;
 mod agent_conversation_plan;
 mod agent_conversation_proposal;
 mod agent_conversation_rewound;

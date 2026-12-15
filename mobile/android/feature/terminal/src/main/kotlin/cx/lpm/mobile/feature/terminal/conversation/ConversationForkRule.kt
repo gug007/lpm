@@ -61,7 +61,7 @@ internal fun ConversationForkRule(
             R.string.conversation_fork_into
         }
     )
-    val time = forkTime(mark.at)
+    val time = chatMoment(mark.at)
     val rule = colors.label.copy(alpha = 0.12f)
     val labelStyle = SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.secondaryLabel)
     Column(
@@ -126,9 +126,9 @@ internal fun ConversationForkRule(
 private val RULE_MIN = 16.dp
 private val RULE_GAP = 10.dp
 
-/** When the fork was made: its time today, else its day too (iOS `ConversationForkMark.when`). */
+/** A moment in a chat: its time today, else its day too (iOS `conversationWhen`). */
 @Composable
-private fun forkTime(at: Long): String {
+internal fun chatMoment(at: Long): String {
     val clock = rememberClockTime(at).orEmpty()
     val locale = LocalConfiguration.current.locales[0]
     val yesterday = stringResource(R.string.conversation_yesterday)

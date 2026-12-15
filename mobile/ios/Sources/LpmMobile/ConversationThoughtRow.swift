@@ -5,16 +5,19 @@ import SwiftUI
 /// kept them. The desktop's ConversationThought.
 struct ConversationThoughtRow: View {
     @Environment(\.plainSteps) private var plain
+    @Environment(\.detailedChat) private var detailed
     let tool: ConversationTool
     var nested = false
-    @State private var expanded = false
+    /// What the reader made of it; nil leaves it as the view of the chat draws it.
+    @State private var picked: Bool?
+    private var expanded: Bool { picked ?? detailed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if tool.thinking.isEmpty {
                 line
             } else {
-                Button { expanded.toggle() } label: {
+                Button { picked = !expanded } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         line
                         Spacer(minLength: 4)
@@ -30,7 +33,8 @@ struct ConversationThoughtRow: View {
         .padding(.horizontal, nested || plain ? 0 : 10)
         .padding(.vertical, nested ? 2 : plain ? 3 : 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .preference(key: ConversationStepOpen.self, value: expanded)
+        .preference(key: ConversationStepOpen.self, value: picked == true)
+        .onChange(of: detailed) { picked = nil }
     }
 
     private var line: some View {

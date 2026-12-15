@@ -31,7 +31,9 @@ export function AgentConversationRewound(projectName: string, provider: import("
 export function AgentCheckpoints(projectName: string, terminalId: string): Promise<import("../src/undoTurn/undoTurn").TurnCheckpoint[]>;
 export function AgentCheckpointPlan(projectName: string, terminalId: string, checkpoint: string, paths: string[] | null): Promise<import("../src/undoTurn/undoTurn").UndoPlan>;
 export function AgentCheckpointRestore(projectName: string, terminalId: string, checkpoint: string, whole: boolean): Promise<import("../src/undoTurn/undoTurn").Undone>;
-export function AgentConversationPage(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, before: string, agent?: string): Promise<import("../src/conversation/types").ConversationPage>;
+export function AgentConversationPage(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, before: string, agent?: string, until?: string): Promise<import("../src/conversation/types").ConversationPage>;
+export function AgentConversationPin(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, at: number | undefined, text: string): Promise<import("../src/conversation/chatPins").ChatPin[]>;
+export function AgentConversationUnpin(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string): Promise<import("../src/conversation/chatPins").ChatPin[]>;
 export function AgentConversationDetail(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, agent?: string): Promise<import("../src/conversation/types").ConversationDetail>;
 export function AgentConversationImage(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, index: number, agent?: string): Promise<import("../src/conversation/types").ConversationPicture>;
 export function AgentConversationSearch(projectName: string, query: string, exclude: string | null): Promise<import("../src/conversation/chatSearch").ChatSearch>;

@@ -206,6 +206,7 @@ const PHONE_FEATURES: &[&str] = &[
     conversation::FEATURE,
     conversation::IMAGES_FEATURE,
     conversation::AGENTS_FEATURE,
+    crate::agent_conversation_pins::FEATURE,
     RESTART_TERMINAL_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
@@ -5247,9 +5248,8 @@ fn handle_msg(
                 );
             }
         }
-        "conversationPage" | "conversationDetail" | "conversationImage" => {
-            conversation::handle(hub, out, t, &v)
-        }
+        "conversationPage" | "conversationDetail" | "conversationImage" | "conversationPin"
+        | "conversationUnpin" => conversation::handle(hub, out, t, &v),
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),

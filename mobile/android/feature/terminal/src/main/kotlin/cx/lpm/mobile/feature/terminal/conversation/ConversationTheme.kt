@@ -7,13 +7,21 @@ import cx.lpm.mobile.core.designsystem.theme.appDarkTheme
 import cx.lpm.mobile.core.model.ConversationDensity
 
 /**
- * How a conversation looks: with the app's appearance, laid out by [density]. The
- * terminal keeps its own theme. One call for every choice, so changing it keeps the
+ * How a conversation looks: with the app's appearance, laid out by [density] and
+ * showing what [view] says. The terminal keeps its own theme. One call for every choice, so changing it keeps the
  * conversation where it was rather than drawing it anew.
  */
 @Composable
-internal fun ConversationTheme(density: ConversationDensity, content: @Composable () -> Unit) {
+internal fun ConversationTheme(
+    density: ConversationDensity,
+    view: ConversationViewChoice,
+    content: @Composable () -> Unit
+) {
     LpmTheme(darkTheme = appDarkTheme()) {
-        CompositionLocalProvider(LocalConversationDensity provides density, content = content)
+        CompositionLocalProvider(
+            LocalConversationDensity provides density,
+            LocalConversationView provides view,
+            content = content
+        )
     }
 }

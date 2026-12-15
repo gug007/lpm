@@ -3,14 +3,21 @@ package cx.lpm.mobile.feature.terminal.conversation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** How far above the end still counts as reading it: a couple of lines. */
 private val FOLLOW_SLACK = 40.dp
@@ -19,19 +26,20 @@ private val FOLLOW_SLACK = 40.dp
  * Where the reader is in a list laid out from the end up (iOS `FollowingScrollView`):
  * whether they're at the end, so new entries keep it in view, and the newest entry
  * when they left it. Only scrolling decides it; new entries just grow the list.
- * [endGap] is the room the first item, the end marker, takes with the gap after it;
- * [above] the room left over an item brought to the top, for a bar drawn across it.
+ * [endGap] is the room the first item, the end marker, takes with the gap after it.
  */
 @Stable
 internal class ConversationFollow(
     val list: LazyListState,
     private val endGap: Int,
-    private val slack: Int,
-    private val above: Int = 0
+    private val slack: Int
 ) {
     enum class Heading { End, Start }
 
     var atEnd by mutableStateOf(true)
+
+    /** The room left over an item brought to the top, for a bar drawn across it. */
+    var above = 0
 
     /** On the way to the end or to where the screen opens: passing by isn't the reader moving. */
     var heading by mutableStateOf<Heading?>(null)
@@ -65,6 +73,12 @@ internal class ConversationFollow(
         }
     }
 
+    /** Another view of the chat was laid out around the reader, which can be its end now. */
+    suspend fun held() {
+        withFrameNanos {}
+        if (heading == null) atEnd = nearEnd
+    }
+
     suspend fun toEnd() {
         heading = Heading.End
         atEnd = true
@@ -79,9 +93,10 @@ internal class ConversationFollow(
 
     /**
      * Opens on item [index], its top [above] below the top; less than a screen from the
-     * end shows the end.
+     * end shows the end. [within] finds the part of it to bring there instead, as how far
+     * it's drawn under the list's top.
      */
-    suspend fun open(index: Int) {
+    suspend fun open(index: Int, within: (suspend () -> Float?)? = null) {
         heading = Heading.Start
         try {
             list.scrollToItem(index)
@@ -89,6 +104,7 @@ internal class ConversationFollow(
             info.visibleItemsInfo.firstOrNull { it.index == index }?.let { item ->
                 list.scrollBy((item.offset + item.size - info.viewportEndOffset + above).toFloat())
             }
+            within?.invoke()?.let { top -> list.scrollBy(above - top) }
         } finally {
             heading = null
             atEnd = nearEnd
@@ -103,17 +119,40 @@ internal fun rememberConversationFollow(
     above: Dp = 0.dp
 ): ConversationFollow {
     val density = LocalDensity.current
-    return remember(list, density, endGap, above) {
+    // Pins coming or going change the room above, which leaves the reader where they are.
+    return remember(list, density, endGap) {
         with(density) {
-            ConversationFollow(
-                list,
-                endGap.roundToPx(),
-                FOLLOW_SLACK.roundToPx(),
-                above.roundToPx()
-            )
+            ConversationFollow(list, endGap.roundToPx(), FOLLOW_SLACK.roundToPx())
         }
-    }
+    }.also { it.above = with(density) { above.roundToPx() } }
 }
 
-/** A row to bring to the top of a conversation; asking for the same one again is another ask. */
+/** An entry to bring to the top of a conversation; asking for the same one again is another ask. */
 internal class ConversationReveal(val id: String)
+
+/**
+ * Brings each new [reveal]'s entry to the top, opening the work it's in where the chat's view
+ * leaves it out.
+ */
+@Composable
+internal fun ConversationReveals(
+    reveal: ConversationReveal?,
+    viewed: ConversationViewed,
+    follow: ConversationFollow,
+    indexOf: (ConversationUiState, row: String) -> Int?
+) {
+    val latest by rememberUpdatedState(viewed)
+    val folds by rememberUpdatedState(LocalOpenedRows.current)
+    val place by rememberUpdatedState(indexOf)
+    LaunchedEffect(reveal) {
+        val entry = reveal?.id ?: return@LaunchedEffect
+        fun at() = latest.rowOf(entry)?.let { place(latest.state, it) }
+        val index = at() ?: run {
+            folds?.open(latest.all.firstOrNull { it.holds(entry) }?.id ?: return@LaunchedEffect)
+            withTimeoutOrNull(DRAWN_MS) {
+                snapshotFlow { at() }.filterNotNull().first().also { drawnNext() }
+            }
+        }
+        if (index != null) follow.open(index)
+    }
+}

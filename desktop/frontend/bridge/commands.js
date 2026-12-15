@@ -109,8 +109,14 @@ export function AgentCheckpointPlan(projectName, terminalId, checkpoint, paths) 
 export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whole) {
   return invoke("agent_checkpoint_restore", { projectName, terminalId, checkpoint, whole });
 }
-export function AgentConversationPage(projectName, provider, sessionId, before, agent) {
-  return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent });
+export function AgentConversationPage(projectName, provider, sessionId, before, agent, until) {
+  return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent, until });
+}
+export function AgentConversationPin(projectName, provider, sessionId, item, at, text) {
+  return invoke("agent_conversation_pin", { projectName, provider, sessionId, item, at, text });
+}
+export function AgentConversationUnpin(projectName, provider, sessionId, item) {
+  return invoke("agent_conversation_unpin", { projectName, provider, sessionId, item });
 }
 export function AgentConversationDetail(projectName, provider, sessionId, item, agent) {
   return invoke("agent_conversation_detail", { projectName, provider, sessionId, item, agent });

@@ -1,3 +1,4 @@
+import type { ChatPin } from "./chatPins";
 import type { ConversationFrame, ConversationItem, ConversationPage, ConversationUsage } from "./types";
 
 // One tab's conversation as the view has it.
@@ -9,6 +10,8 @@ export interface ConversationList {
   loaded: boolean;
   error?: string;
   usage?: ConversationUsage;
+  /** Absent where the computer running the chat can't keep any. */
+  pins?: ChatPin[];
 }
 
 export const EMPTY_LIST: ConversationList = { items: [], more: false, loaded: false };
@@ -25,31 +28,34 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
   }
   const incoming = frame.items ?? [];
   const usage = frame.usage ?? list.usage;
+  const pins = frame.pins ?? (frame.reset ? undefined : list.pins);
   if (frame.reset) {
     const first = incoming[0];
     const head = first ? list.items.findIndex((item) => item.id === first.id) : -1;
     if (head > 0) {
-      return { ...list, items: [...list.items.slice(0, head), ...incoming], loaded: true, error: undefined, usage };
+      return { ...list, items: [...list.items.slice(0, head), ...incoming], loaded: true, error: undefined, usage, pins };
     }
-    return { items: incoming, more: frame.more ?? false, loaded: true, usage };
+    return { items: incoming, more: frame.more ?? false, loaded: true, usage, pins };
   }
-  if (incoming.length === 0) return usage === list.usage ? list : { ...list, usage };
+  if (incoming.length === 0) return usage === list.usage && pins === list.pins ? list : { ...list, usage, pins };
   const items = [...list.items];
   for (const item of incoming) {
     const at = items.findLastIndex((known) => known.id === item.id);
     if (at === -1) items.push(item);
     else items[at] = item;
   }
-  return { ...list, items, loaded: true, error: undefined, usage };
+  return { ...list, items, loaded: true, error: undefined, usage, pins };
 }
 
 // Earlier entries asked for before `first`: dropped when the list no longer
-// starts there.
+// starts there, but for what they hold from before where it starts now.
 export function prependPage(
   list: ConversationList,
   first: string,
   page: ConversationPage,
 ): ConversationList {
-  if (list.items[0]?.id !== first) return list;
-  return { ...list, items: [...page.items, ...list.items], more: page.more };
+  const start = list.items[0]?.id;
+  const end = start === first ? page.items.length : page.items.findIndex((item) => item.id === start);
+  if (end === -1) return list;
+  return { ...list, items: [...page.items.slice(0, end), ...list.items], more: page.more };
 }

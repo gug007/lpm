@@ -25,7 +25,7 @@ export interface ConversationScroll {
 
 // How the list moves as lpm Link's does: it follows the newest entry while the
 // reader is at it and keeps still while the reader is scrolled up. Where it
-// opens, the rows decide.
+// opens, the rows decide. `counts` tells the entries the chat shows from the rest.
 export function useConversationScroll(
   scroller: RefObject<HTMLDivElement | null>,
   seenKey: string,
@@ -35,6 +35,7 @@ export function useConversationScroll(
   onScreen: boolean,
   zoom: number,
   place: RefObject<ConversationRowsPlace | null>,
+  counts: (item: ConversationItem) => boolean = () => true,
 ): ConversationScroll {
   const [atEnd, setAtEnd] = useState(true);
   const [leftAt, setLeftAt] = useState<string | null>(null);
@@ -171,6 +172,6 @@ export function useConversationScroll(
   }, [scroller, toEnd, onScroll]);
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
-  const newCount = from === -1 ? 0 : items.length - 1 - from;
+  const newCount = from === -1 ? 0 : items.slice(from + 1).filter(counts).length;
   return { atEnd, newCount, onScroll, jumpToEnd, leaveEnd, onRowsResize };
 }

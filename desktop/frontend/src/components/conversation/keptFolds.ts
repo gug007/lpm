@@ -4,6 +4,7 @@ import { chordLabel } from "../../keys";
 /** What a prompt being edited where it was sent is kept under. */
 export const editKey = (id: string) => `edit:${id}`;
 const isEdit = (key: string) => key.startsWith("edit:");
+const isWork = (key: string) => key.startsWith("work:");
 
 /** ⌥⌘X, Ctrl+Alt+X off macOS: every fold in the chat shut. */
 export const COLLAPSE_CHAT_CHORD: KeyboardShortcut = { key: "x", meta: true, alt: true, shift: false };
@@ -18,6 +19,8 @@ export class KeptFolds {
   private readonly listeners = new Set<() => void>();
   /** Goes up each time the folds are shut all at once. */
   shuts = 0;
+  /** Goes up each time a turn's work opens or shuts, which the rows drawn can turn on. */
+  works = 0;
 
   get(key: string): boolean | undefined {
     return this.open.get(key);
@@ -29,6 +32,13 @@ export class KeptFolds {
 
   set(key: string, open: boolean): void {
     this.open.set(key, open);
+    if (isWork(key)) this.tell();
+  }
+
+  /** Opens one from outside its row, which is told when it's drawn. */
+  show(key: string): void {
+    this.open.set(key, true);
+    this.tell();
   }
 
   /** A fold the reader has open, other than a prompt being edited. */
@@ -37,12 +47,26 @@ export class KeptFolds {
     return false;
   }
 
-  /** Every fold back as it was first drawn. A prompt being edited stays. */
+  /** Every fold the reader opened back as it was first drawn. A prompt being edited stays. */
   shut(): void {
-    const any = this.anyOpen();
-    for (const key of [...this.open.keys()]) if (!isEdit(key)) this.open.delete(key);
-    if (!any) return;
+    this.forget(([, open]) => open);
+  }
+
+  /** Every fold back as it was first drawn, the ones the reader shut too. */
+  reset(): void {
+    this.forget(() => true);
+  }
+
+  private forget(which: (fold: [string, boolean]) => boolean): void {
+    const gone = [...this.open].filter((fold) => !isEdit(fold[0]) && which(fold));
+    for (const [key] of gone) this.open.delete(key);
+    if (gone.length === 0) return;
     this.shuts += 1;
+    this.tell();
+  }
+
+  private tell(): void {
+    this.works += 1;
     for (const listener of this.listeners) listener();
   }
 

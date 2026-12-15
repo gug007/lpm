@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStepLine
+import cx.lpm.mobile.core.model.ConversationViewRow
 
 /** How the conversation is laid out (the "…" menu's View › Layout). */
 internal val LocalConversationDensity = staticCompositionLocalOf { ConversationDensity.Compact }
@@ -50,6 +51,13 @@ internal fun rowGapAbove(above: ConversationRow?, row: ConversationRow, compact:
         compact && ConversationStepLine.hugsWords(above, row) -> HUG_GAP
         else -> ROW_GAP
     }
+
+/** As [rowGapAbove]; none where a step goes on from the one over it. */
+internal fun viewRowGapAbove(
+    above: ConversationViewRow?,
+    row: ConversationViewRow,
+    compact: Boolean
+): Dp = if (row.joins?.above == true) 0.dp else rowGapAbove(above?.row, row.row, compact)
 
 /**
  * Leaves [gap] above a row in a list spaced [ROW_GAP] apart: more room is padding, and with

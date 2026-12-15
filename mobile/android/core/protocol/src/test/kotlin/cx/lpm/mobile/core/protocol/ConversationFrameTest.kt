@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTurnStats
@@ -30,12 +31,49 @@ class ConversationFrameTest {
             Wire.conversationPage("p-1", "api", "e-9", "r")
         )
         assertFrame(
+            """{"t":"conversationPage","id":"p-1","project":"api","before":"e-9","until":"e-1","reqId":"r"}""",
+            Wire.conversationPage("p-1", "api", "e-9", "r", until = "e-1")
+        )
+        assertFrame(
+            """{"t":"conversationPin","id":"p-1","project":"api","item":"e-9","at":1764676800123,"text":"Done.","reqId":"r"}""",
+            Wire.conversationPin("p-1", "api", "e-9", 1_764_676_800_123, "Done.", "r")
+        )
+        assertFrame(
+            """{"t":"conversationUnpin","id":"p-1","project":"api","item":"e-9","reqId":"r"}""",
+            Wire.conversationUnpin("p-1", "api", "e-9", "r")
+        )
+        assertFrame(
             """{"t":"conversationDetail","id":"p-1","project":"api","item":"e-9","reqId":"r"}""",
             Wire.conversationDetail("p-1", "api", "e-9", "r")
         )
         assertFrame(
             """{"t":"conversationImage","id":"p-1","project":"api","item":"e-9","index":1,"reqId":"r"}""",
             Wire.conversationImage("p-1", "api", "e-9", 1, "r")
+        )
+    }
+
+    @Test
+    fun pinsComeWithAPushAndAnswerAChange() {
+        val pins = """"pins":[{"id":"a","at":1764676800123,"label":"Done","preview":"All of it"}]"""
+        val pin = ConversationPin("a", 1_764_676_800_123, "Done", "All of it")
+        assertEquals(
+            listOf(pin),
+            decode<ConversationPush>(
+                """{"t":"conversation","id":"p-1","ok":true,$pins}"""
+            ).update.pins
+        )
+        assertNull(
+            decode<ConversationPush>("""{"t":"conversation","id":"p-1","ok":true}""").update.pins
+        )
+        assertEquals(
+            ConversationPinsReply("r", listOf(pin), null),
+            decode<ConversationPinsReply>("""{"t":"conversationPin","ok":true,$pins,"reqId":"r"}""")
+        )
+        assertEquals(
+            ConversationPinsReply("r", null, "No"),
+            decode<ConversationPinsReply>(
+                """{"t":"conversationUnpin","ok":false,"error":"No","reqId":"r"}"""
+            )
         )
     }
 

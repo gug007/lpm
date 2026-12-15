@@ -42,7 +42,7 @@ tags: [demo, settings, speech]
     timeout: 5000
 - tapOn: "Mac"
 - extendedWaitUntil:
-    visible: "Your Mac synthesizes the speech with OpenAI.*"
+    visible: "Your Mac speaks it with the cloud voice.*"
     timeout: 5000
 - assertNotVisible: "Best available"
 - waitForAnimationToEnd:

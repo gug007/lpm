@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationStepJoins
 import cx.lpm.mobile.core.model.edits
 import cx.lpm.mobile.core.model.work
 
@@ -40,7 +41,8 @@ internal fun ConversationStepsRow(
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    preview: String? = null
+    preview: String? = null,
+    joins: ConversationStepJoins? = null
 ) {
     val open = remember { OpenSteps() }
     val folds = remember(row.over) { row.over && open.count == 0 }
@@ -55,7 +57,7 @@ internal fun ConversationStepsRow(
         )
     } else {
         CompositionLocalProvider(LocalOpenSteps provides open) {
-            ConversationStepsCard(row, live, actions, modifier, preview)
+            ConversationStepsCard(row, live, actions, modifier, preview, joins)
         }
     }
 }

@@ -69,7 +69,8 @@ internal fun StepBox(
 /**
  * A step's line: its mark, its words, what [trailing] adds at its end, and a chevron that
  * turns as it opens. A [tone] says how it went, and is read out ahead of [spoken]. It
- * opens only when [enabled]. [aside] goes after the chevron, a control of its own beside
+ * opens only when [enabled]. [picked]: the reader opened it, rather than the view of the
+ * chat. [aside] goes after the chevron, a control of its own beside
  * the line's.
  */
 @Composable
@@ -80,13 +81,14 @@ internal fun StepLine(
     onLongClick: (() -> Unit)?,
     tone: MarkTone? = null,
     enabled: Boolean = true,
+    picked: Boolean = expanded,
     mark: @Composable () -> Unit = { tone?.let { ConversationMark(it) } },
     trailing: @Composable RowScope.() -> Unit = {},
     aside: (@Composable () -> Unit)? = null,
     words: @Composable RowScope.() -> Unit
 ) {
     val said = tone?.let { "${stringResource(it.word)}, $spoken" } ?: spoken
-    StepOpen(expanded)
+    StepOpen(picked)
     if (aside == null) {
         StepLineRow(expanded, said, onClick, onLongClick, enabled, mark, trailing, words = words)
     } else {

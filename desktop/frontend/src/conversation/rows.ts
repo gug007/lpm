@@ -23,6 +23,12 @@ export type StepEntry =
 
 type Batch = "lookups" | "commands" | "edits";
 
+/** Whether more of the run some steps were cut from is right above or below them. */
+export interface StepJoins {
+  above: boolean;
+  below: boolean;
+}
+
 /** A finished turn's work, between its prompt and its answer, behind one line. */
 export interface TurnWork extends WorkTally {
   /** Seconds. */
@@ -30,7 +36,13 @@ export interface TurnWork extends WorkTally {
   rows: ConversationRow[];
 }
 
-export type ConversationRow =
+/** Where the detailed chat draws a row on its own that was inside another (`viewRows`). */
+interface RowPlace {
+  /** A finished turn's, under its work line. */
+  inWork?: true;
+}
+
+export type ConversationRow = RowPlace & (
   | {
       kind: "item";
       id: string;
@@ -51,6 +63,7 @@ export type ConversationRow =
       steps: StepEntry[];
       /** The agent has written past them, in a turn still going: they fold behind one line. */
       over?: true;
+      joins?: StepJoins;
     }
   | { kind: "agent"; id: string; item: ToolItem }
   /** Subagents sent off together, one after another with nothing between. */
@@ -58,12 +71,14 @@ export type ConversationRow =
   | { kind: "plan"; id: string; todos: Todo[] }
   /** A plan the agent put up for approval, as a document of its own. */
   | { kind: "proposal"; id: string; item: ToolItem }
-  | { kind: "work"; id: string; work: TurnWork }
+  /** `open` when what it holds is drawn under it as rows of their own. */
+  | { kind: "work"; id: string; work: TurnWork; open?: true }
   | { kind: "day"; id: string; day: number }
   | { kind: "gap"; id: string; hours: number }
   /** Where this chat and a fork of it part. */
   | { kind: "fork"; id: string; mark: ForkMark }
-  | { kind: "turnEnd"; id: string; end: TurnEnd };
+  | { kind: "turnEnd"; id: string; end: TurnEnd }
+);
 
 type PlanItem = ToolItem & { todos: Todo[] };
 
@@ -268,7 +283,7 @@ function batchOf(item: ToolItem, open: Batch | undefined, work: boolean): Batch 
   return item.what === "think" && open !== "edits" ? open : undefined;
 }
 
-const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
+export const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
 
 // A turn's closing words: the run of text that ends with its last. The agent
 // often writes them in more than one piece once its steps are done, and the

@@ -2,14 +2,18 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { holdsAnswer } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
-import { PIN_HEIGHT, pinnedPrompt } from "../../conversation/pinnedPrompt";
+import { ABOVE_ROW, PIN_HEIGHT, pinnedPrompt } from "../../conversation/pinnedPrompt";
 import type { ConversationRow } from "../../conversation/rows";
 import { spaceAbove } from "../../conversation/stepLines";
+import { standIn } from "../../conversation/viewRows";
+import type { ChatView } from "../../store/settings";
 import { useTTSStore } from "../../store/tts";
 import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationPinnedPrompt } from "./ConversationPinnedPrompt";
 import { ConversationRowView } from "./ConversationRowView";
-import { COLUMN } from "./conversationScope";
+import { CalloutRoomContext } from "./calloutRoom";
+import { COLUMN, RAIL } from "./conversationScope";
+import { guessHeight } from "./guessHeight";
 import { useFoldedRows } from "./useFoldedRows";
 import { useHeldPlace, type HeldPlace } from "./useHeldPlace";
 import { useHeldRows, type HeldEnd } from "./useHeldRows";
@@ -28,6 +32,10 @@ export interface ConversationRowsPlace {
    * where they are.
    */
   toOffset(offset: number): void;
+  /** How far down row `id` starts, drawn or not. */
+  startOf(id: string): number | undefined;
+  /** The same for entry `id` wherever it's drawn, inside another row too. */
+  startOfEntry(id: string): number | undefined;
   /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
   hold: HeldPlace["hold"];
   /** Lets that row go, and a move still on its way, for one made on purpose. */
@@ -37,6 +45,9 @@ export interface ConversationRowsPlace {
 interface ConversationRowsProps {
   scroller: RefObject<HTMLDivElement | null>;
   rows: ConversationRow[];
+  /** The view of the chat that draws them, and every row it has, drawn in this view or not. */
+  view?: ChatView;
+  full?: ConversationRow[];
   /** The row the reader's "New" divider is on. */
   newRow?: string;
   zoom: number;
@@ -54,25 +65,8 @@ interface ConversationRowsProps {
   pin?: boolean;
 }
 
-// How tall a row is taken to be before it's drawn, at no zoom. A row drawn
-// once keeps its own height for when it comes back.
-const GUESS: Record<ConversationRow["kind"], number> = {
-  item: 96,
-  steps: 44,
-  agent: 72,
-  agents: 120,
-  plan: 120,
-  proposal: 240,
-  work: 46,
-  day: 34,
-  gap: 34,
-  fork: 46,
-  turnEnd: 40,
-};
 // Rows drawn past each edge of the screen, so a scroll lands on drawn ones.
 const OVERSCAN = 6;
-// Room above a row brought to the top.
-const ABOVE_ROW = 12;
 
 // A conversation's rows, with only those near the screen drawn: a long
 // conversation costs what's in view rather than all it holds. Rows that must
@@ -81,6 +75,8 @@ const ABOVE_ROW = 12;
 export function ConversationRows({
   scroller,
   rows,
+  view = "normal",
+  full = rows,
   newRow,
   zoom,
   all,
@@ -135,7 +131,7 @@ export function ConversationRows({
   // Fixed between zooms: the list takes a row's first measure against it, to
   // keep what's on screen in place when a row above comes out another height.
   const estimateSize = useCallback(
-    (i: number) => (remembered.current.get(rows[i].id) ?? GUESS[rows[i].kind]) * zoom,
+    (i: number) => (remembered.current.get(rows[i].id) ?? guessHeight(rows[i])) * zoom,
     [rows, zoom],
   );
   const getItemKey = useCallback((i: number) => rows[i].id, [rows]);
@@ -279,6 +275,14 @@ export function ConversationRows({
       el.scrollTop = offset;
       virtualizer.scrollOffset = el.scrollTop;
     },
+    startOf: (id) => virtualizer.measurementsCache[indexOf.get(id) ?? -1]?.start,
+    startOfEntry: (id) => {
+      const el = scroller.current;
+      const entry = list.current?.querySelector(`[data-entry="${CSS.escape(id)}"]`);
+      return el && entry
+        ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+        : undefined;
+    },
     hold: heldPlace.hold,
     letGo: () => {
       heldPlace.letGo();
@@ -287,6 +291,19 @@ export function ConversationRows({
   };
   useLayoutEffect(() => {
     place.current = moves;
+  });
+  // Another view draws other rows: the one the reader was on stays where it was,
+  // or the row it's in now, or the next one down, comes to the top.
+  const shown = useRef({ view, rows });
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = { view, rows };
+    const at = was.view === view ? null : heldPlace.held();
+    if (!at) return;
+    const row = standIn(at.row, was.rows, full, rows);
+    if (row === undefined) return;
+    if (row === at.row) moves.toOffset((moves.startOf(row) ?? 0) - at.top);
+    else moves.toRow(row);
   });
   // Earlier entries going in move every row's index, and a move still on its
   // way would end on another row: it's aimed again, or stops where the list
@@ -331,6 +348,7 @@ export function ConversationRows({
       <div ref={container} data-rows className="relative">
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
+          const space = spaceAbove(rows[item.index - 1], row, compact && row.id !== newRow);
           return (
             <div
               key={item.key}
@@ -340,11 +358,19 @@ export function ConversationRows({
               className="absolute left-0 w-full"
             >
               <div
-                className={`${COLUMN} flex flex-col ${compact ? "gap-1.5" : "gap-2.5"} ${spaceAbove(rows[item.index - 1], row, compact && row.id !== newRow)}`}
+                className={`${COLUMN} flex flex-col ${compact ? "gap-1.5" : "gap-2.5"} ${row.inWork ? "" : space}`}
                 style={{ zoom }}
               >
                 {row.id === newRow && <ConversationNewDivider />}
-                <ConversationRowView row={row} />
+                {row.inWork ? (
+                  <CalloutRoomContext.Provider value={false}>
+                    <div className={`${RAIL} ${space}`}>
+                      <ConversationRowView row={row} />
+                    </div>
+                  </CalloutRoomContext.Provider>
+                ) : (
+                  <ConversationRowView row={row} />
+                )}
               </div>
             </div>
           );

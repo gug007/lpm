@@ -1080,6 +1080,8 @@ enum Wire {
         case conversationPage(reqId: String, ConversationPage?, error: String?)
         case conversationDetail(reqId: String, parts: [ConversationPart]?, error: String?)
         case conversationImage(reqId: String, data: Data?, error: String?)
+        /// The chat's pins once one was added or taken off.
+        case conversationPins(reqId: String, [ConversationPin]?, error: String?)
         case mentions(project: String, [MentionEntry], computers: [MentionComputer])
         case history(project: String, [HistoryRow])
         case upload(id: String, reqId: String, path: String)
@@ -1488,6 +1490,11 @@ enum Wire {
                 let data = obj["ok"] as? Bool == true ? (obj["data"] as? String).flatMap { Data(base64Encoded: $0) } : nil
                 return .conversationImage(reqId: Wire.reqIdString(obj["reqId"]), data: data,
                                           error: data != nil ? nil : (obj["error"] as? String ?? "Couldn't load the image."))
+            case "conversationPin", "conversationUnpin":
+                let ok = obj["ok"] as? Bool ?? false
+                return .conversationPins(reqId: Wire.reqIdString(obj["reqId"]),
+                                         ok ? ConversationPin.list(obj["pins"]) ?? [] : nil,
+                                         error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the pins."))
             case "mentions":
                 return .mentions(project: obj["project"] as? String ?? "",
                                  (obj["entries"] as? [[String: Any]] ?? []).map(MentionEntry.init),

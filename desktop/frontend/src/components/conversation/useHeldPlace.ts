@@ -17,6 +17,8 @@ export interface HeldPlace {
   hold(y?: number, opened?: boolean): void;
   /** Puts the held row back, after something changed. */
   keep(): void;
+  /** The held row, and how far down the screen its top was. */
+  held(): { row: string; top: number } | null;
   /** Lets it go, for a move made on purpose. */
   letGo(): void;
 }
@@ -65,6 +67,8 @@ export function useHeldPlace(
     held.current = null;
   };
 
+  const current = () => (held.current && performance.now() <= held.current.until ? held.current : null);
+
   useLayoutEffect(keep);
 
   useEffect(() => {
@@ -80,5 +84,5 @@ export function useHeldPlace(
     };
   }, [scroller]);
 
-  return { hold, keep, letGo };
+  return { hold, keep, held: current, letGo };
 }

@@ -5,7 +5,7 @@ import XCTest
 final class ReplyFooterTests: XCTestCase {
     func testShowsEverythingButTokensAndCostByDefault() {
         let footer = ReplyFooter()
-        XCTAssertEqual(ReplyFooterItem.allCases.filter { !footer.shows($0) }, [.tokens, .cost])
+        XCTAssertEqual(ReplyFooterItem.allCases.filter { !footer.shows($0) }, [.pin, .tokens, .cost])
         XCTAssertTrue(footer.isDefault)
         XCTAssertEqual(footer.raw, "")
     }

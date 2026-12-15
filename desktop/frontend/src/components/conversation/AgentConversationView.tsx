@@ -21,6 +21,7 @@ import {
   type ConversationState,
 } from "./conversationScope";
 import { useChatFind } from "./useChatFind";
+import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
 import { COLLAPSE_CHAT_CHORD, KeptFolds } from "./keptFolds";
@@ -69,6 +70,8 @@ export function AgentConversationView({
   const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, active, zoom, rowsPlace);
   const { find, focusKey } = useChatFind(scroller, rows, rowsPlace, scroll.leaveEnd, active && focused);
   const revealed = find.searching;
+  const { view, shown: shownRows } = useChatRows(rows, kept, revealed);
+  useChatViewPicked(kept, rowsPlace);
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
   const scope = useMemo<ConversationScope>(
     () => ({
@@ -105,7 +108,9 @@ export function AgentConversationView({
                 ) : (
                   <ConversationRows
                     scroller={scroller}
-                    rows={rows}
+                    rows={shownRows}
+                    view={view}
+                    full={rows}
                     zoom={zoom}
                     all={revealed}
                     place={rowsPlace}

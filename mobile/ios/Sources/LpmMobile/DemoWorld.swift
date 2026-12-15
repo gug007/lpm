@@ -217,6 +217,8 @@ struct DemoWorld {
     // phone watches.
     var conversations: [String: [[String: Any]]] = [:]
     var conversationWatches: Set<String> = []
+    /// The messages pinned in each tab's conversation, in its order.
+    var conversationPins: [String: [[String: Any]]] = [:]
     /// The subagents' own conversations watched, as "terminal/call".
     var agentConversationWatches: Set<String> = []
 

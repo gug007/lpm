@@ -18,6 +18,8 @@ export interface EntryAction {
   expanded?: boolean;
   /** Under way (a reading aloud): the button is tinted, and the card stays up. */
   active?: boolean;
+  /** Set or not (a pin): tinted and filled while it's on. */
+  on?: boolean;
   spin?: boolean;
 }
 
@@ -34,11 +36,11 @@ export function ConversationEntryActions({
   inline?: boolean;
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, spin }, i) => {
+  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin }, i) => {
     const answer = flashed?.label === label ? flashed : null;
     const Shown = !answer ? Icon : answer.ok ? Check : X;
     const tone = !answer
-      ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : active ? "text-[var(--accent-blue)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
+      ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : active || on ? "text-[var(--accent-blue)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
       : answer.ok
         ? "text-[var(--accent-green-text)]"
         : "text-[var(--accent-red-text)]";
@@ -50,6 +52,7 @@ export function ConversationEntryActions({
           aria-label={label}
           aria-haspopup={expanded === undefined ? undefined : "menu"}
           aria-expanded={expanded}
+          aria-pressed={on}
           onClick={(e) => {
             const done = onClick(e);
             if (!confirm || !(done instanceof Promise)) return;
@@ -59,7 +62,7 @@ export function ConversationEntryActions({
           }}
           className={`flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] ${tone}`}
         >
-          <Shown size={13} aria-hidden="true" className={answer ? POP : spin ? "animate-spin" : undefined} />
+          <Shown size={13} aria-hidden="true" className={answer ? POP : spin ? "animate-spin" : on ? "fill-current" : undefined} />
         </button>
       </Tooltip>
     );

@@ -39,6 +39,7 @@ object PreferenceKeys {
     const val CONVERSATION_SEEN = "conversation.seen"
     const val CONVERSATION_REPLY_FOOTER = "conversation.replyFooter"
     const val CONVERSATION_DENSITY = "conversation.density"
+    const val CONVERSATION_VIEW = "conversation.view"
 
     const val SPEECH_ENGINE = "speech.engine"
     const val SPEECH_VOICE_ID = "speech.voiceId"

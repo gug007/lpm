@@ -77,6 +77,13 @@ export interface PromptEdit {
   before?: () => Promise<boolean>;
 }
 
+// A message as it's pinned: its entry, and its words for the pin to be read by.
+export interface PinnableMessage {
+  id: string;
+  at?: number;
+  text: string;
+}
+
 // What every row of one tab's conversation needs to read more and act. It
 // stays the same while the conversation goes on, so an answer isn't drawn again
 // each time a turn starts or ends.
@@ -89,6 +96,8 @@ export interface ConversationScope extends ConversationActions {
   quoteSource?: (quote: string, prompt: string) => QuoteSource | null;
   /** Brings entry `id` into view. */
   showItem?: (id: string) => void;
+  /** Pins a message to the bar over the chat, or unpins it; absent where pins can't be kept. */
+  pin?: (message: PinnableMessage) => void;
   /** Shows the own chat of the agent call `id` sent off, over this one's. */
   openAgent?: (id: string) => void;
   /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
@@ -121,6 +130,10 @@ export interface ConversationState {
   compaction?: string;
   /** The agents on the list over the composer, by call. */
   listed?: ReadonlySet<string>;
+  /** The messages pinned to the bar over the chat. */
+  pinned?: ReadonlySet<string>;
+  /** The message a pin just led to, tinted for a moment. */
+  arrived?: { id: string; n: number };
 }
 
 export const ConversationScopeContext = createContext<ConversationScope | null>(null);
@@ -143,9 +156,10 @@ export function useConversationState<T>(select: (state: ConversationState) => T)
 
 // Whether the fold kept as `key` shows what it holds, and the toggle for it:
 // open while find looks through the conversation, so a match is never folded away.
-export function useFold(key: string): [boolean, () => void] {
+// `first` is how it's drawn until the reader picks.
+export function useFold(key: string, first = false): [boolean, () => void] {
   const revealed = useConversationState((state) => state.revealed);
-  const [open, setOpen] = useKept(key);
+  const [open, setOpen] = useKept(key, first);
   const shown = open || revealed;
   return [shown, () => setOpen(!shown)];
 }
@@ -160,6 +174,8 @@ export const CODE_FILL = "bg-[var(--bg-code,var(--bg-hover))]";
 export const MONO = "font-mono text-[12.5px]";
 export const FAINT_FILL = "bg-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
 export const HAIRLINE = "border-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
+/** What a finished turn's work holds, beside the line down from its own. */
+export const RAIL = `ml-1.5 flex flex-col border-l pl-3 ${HAIRLINE}`;
 export const HAIRLINE_DIVIDE = "divide-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
 export const FAILED_TINT = "bg-[color-mix(in_srgb,var(--accent-red)_6%,transparent)]";
 export const FAILED_RING = "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-red)_35%,transparent)]";

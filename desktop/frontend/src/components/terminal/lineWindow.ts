@@ -4,7 +4,7 @@ const MAX_WINDOW_CHARS = 2048;
 const MAX_WINDOW_ROWS = 64;
 // How near the right edge a row must end, after room for the next row's first
 // word, to read as an agent's renderer having pushed that word down a row.
-const EDGE_SLACK = 4;
+export const EDGE_SLACK = 4;
 // What may sit either side of a cut in the middle of a path: any name's
 // character, `文` as much as `a`.
 const CUT_CHAR = String.raw`[\p{L}\p{N}\p{M}_./\\~@+()[\]-]`;
@@ -53,7 +53,7 @@ function appendLine(win: LineWindow, line: IBufferLine, y: number, cell: IBuffer
 // Claude Code wraps its own output, breaking at a blank with a real newline, so
 // xterm never marks the next row as a continuation. A row that ends where the
 // next row's first word would no longer have fit reads as one that was.
-function wordWrapped(a: LineWindow, b: LineWindow, cols: number): boolean {
+export function wordWrapped(a: LineWindow, b: LineWindow, cols: number): boolean {
   const n = a.text.length;
   const word = b.text.trimStart().match(/^\S+/)?.[0].length ?? 0;
   if (n === 0 || word === 0) return false;
@@ -66,6 +66,21 @@ function cutAtEdge(a: LineWindow, b: LineWindow, cols: number): boolean {
   const n = a.text.length;
   if (n === 0) return false;
   return a.x[n - 1] + a.width[n - 1] >= cols - EDGE_SLACK && CUT_TAIL.test(a.text) && CUT_HEAD.test(b.text.trimStart());
+}
+
+// Adds a row from its character `from` on, after the blank its break took when
+// `spaced`. That blank has no cell of its own, so it takes the next one's.
+export function appendRow(win: LineWindow, row: LineWindow, from: number, spaced: boolean): void {
+  if (spaced) {
+    win.text += " ";
+    win.x.push(row.x[from]);
+    win.y.push(row.y[from]);
+    win.width.push(row.width[from]);
+  }
+  win.text += row.text.slice(from);
+  win.x.push(...row.x.slice(from));
+  win.y.push(...row.y.slice(from));
+  win.width.push(...row.width.slice(from));
 }
 
 // The logical line around a row: the rows xterm soft-wrapped into it and, given
@@ -98,20 +113,8 @@ export function readLineWindow(buffer: IBuffer, lineIndex: number, cols = 0, cut
 
   for (let y = top; ; y++) {
     const row = rowAt(y);
-    let from = 0;
-    if (y > top && !softWrapped(y)) {
-      from = row.text.length - row.text.trimStart().length;
-      if (!cut) {
-        win.text += " ";
-        win.x.push(row.x[from]);
-        win.y.push(y);
-        win.width.push(row.width[from]);
-      }
-    }
-    win.text += row.text.slice(from);
-    win.x.push(...row.x.slice(from));
-    win.y.push(...row.y.slice(from));
-    win.width.push(...row.width.slice(from));
+    const broken = y > top && !softWrapped(y);
+    appendRow(win, row, broken ? row.text.length - row.text.trimStart().length : 0, broken && !cut);
     if (win.text.length >= MAX_WINDOW_CHARS || !continues(y)) break;
   }
   return win;

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentConversationClose, AgentConversationPage, AgentConversationPoll } from "../../bridge/commands";
 import type { AgentSessionRef } from "../agentSession";
 import { toast } from "../notifications/toast";
+import type { ChatPin } from "./chatPins";
 import { applyFrame, EMPTY_LIST, prependPage, type ConversationList } from "./list";
+import { loadBackTo } from "./loadBack";
 
 // The cadence lpm Link's watch keeps while the agent works: it appends all the
 // time, and only what it appended is read. A finished agent writes nothing until
@@ -21,6 +23,10 @@ export interface ConversationFeed {
   live: boolean;
   loadingEarlier: boolean;
   loadEarlier: () => void;
+  /** Loads back as far as entry `id`; false when it isn't there any more. */
+  loadBack: (id: string) => Promise<boolean>;
+  /** The pins as the computer running the chat just said they are. */
+  setPins: (pins: ChatPin[]) => void;
 }
 
 interface FeedPace {
@@ -121,5 +127,24 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       .finally(() => setLoadingEarlier(false));
   };
 
-  return { list, live: readLive, loadingEarlier, loadEarlier };
+  const loadBack = async (id: string) => {
+    const first = list.items[0]?.id;
+    if (!list.more || !first) return false;
+    setLoadingEarlier(true);
+    try {
+      const page = await loadBackTo(id, first, (before) =>
+        AgentConversationPage(projectName, provider, sessionId, before, agent, id),
+      );
+      setList((now) => prependPage(now, first, page));
+      return page.items.some((item) => item.id === id);
+    } catch (err) {
+      toast.error(String(err));
+      return false;
+    } finally {
+      setLoadingEarlier(false);
+    }
+  };
+  const setPins = useCallback((pins: ChatPin[]) => setList((now) => ({ ...now, pins })), []);
+
+  return { list, live: readLive, loadingEarlier, loadEarlier, loadBack, setPins };
 }

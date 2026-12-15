@@ -44,6 +44,19 @@ describe("applyFrame's context meter", () => {
   });
 });
 
+describe("applyFrame's pins", () => {
+  const pins = [{ id: "a", label: "First" }];
+
+  it("takes them as they change, and forgets them with the conversation they were in", () => {
+    const list = applyFrame(EMPTY_LIST, { ok: true, reset: true, items: [text("a")], pins: [] });
+    expect(list.pins).toEqual([]);
+    const pinned = applyFrame(list, { ok: true, reset: false, items: [], pins });
+    expect(pinned.pins).toEqual(pins);
+    expect(applyFrame(pinned, { ok: true, reset: false, items: [text("b")] }).pins).toBe(pins);
+    expect(applyFrame(pinned, { ok: true, reset: true, items: [text("z")] }).pins).toBeUndefined();
+  });
+});
+
 describe("prependPage", () => {
   it("puts earlier entries in front while the list still starts there", () => {
     const list = { items: [text("b")], more: true, loaded: true };
@@ -51,5 +64,11 @@ describe("prependPage", () => {
     expect(prependPage(list, "b", page)).toMatchObject({ more: false });
     expect(ids(prependPage(list, "b", page).items)).toEqual(["a", "b"]);
     expect(prependPage(list, "z", page)).toBe(list);
+  });
+
+  it("takes only what's missing when a shorter page went in first", () => {
+    const list = { items: [text("b"), text("c")], more: true, loaded: true };
+    const page = { ok: true, items: [text("a"), text("b")], more: false };
+    expect(prependPage(list, "c", page)).toMatchObject({ items: [text("a"), text("b"), text("c")], more: false });
   });
 });

@@ -26,6 +26,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         error: None,
         usage: None,
         held: None,
+        pins: None,
     }
 }
 
@@ -57,6 +58,18 @@ fn the_newest_entries_fit_the_limit_and_the_budget() {
     assert_eq!(newest(&items, 10, 1 << 20), 0);
     assert_eq!(newest(&items, 10, 1), 2);
     assert_eq!(newest(&[], 10, 1), 0);
+}
+
+#[test]
+fn a_page_goes_back_to_an_entry_and_a_few_before_it() {
+    let items: Vec<Item> = (0..300).map(|i| item(&format!("m{i}"), "words")).collect();
+    let limit = back_to(&items, "m100").unwrap();
+    assert_eq!(newest(&items, limit, 1 << 20), 100 - BEFORE_UNTIL);
+    let limit = back_to(&items, "m3").unwrap();
+    assert_eq!(newest(&items, limit, 1 << 20), 0);
+    // What doesn't fit in one answer is asked for again from where this one starts.
+    assert!(newest(&items, limit, 1 << 10) > 3);
+    assert_eq!(back_to(&items, "gone"), None);
 }
 
 #[test]
@@ -308,4 +321,44 @@ fn what_holds_the_agent_up_goes_out_as_it_changes() {
     assert_eq!(next(retry(4, 5)), None);
     assert_eq!(next(retry(17, 6)).unwrap()["attempt"], 6);
     assert_eq!(next(None), Some(Value::Null));
+}
+
+#[test]
+fn pins_go_out_with_the_list_and_as_they_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.jsonl");
+    let record = json!({"type": "user", "uuid": "a", "message": {"content": "Fix it"}});
+    std::fs::write(&path, format!("{record}\n")).unwrap();
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session("feed-pins");
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path,
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["pins"], json!([]));
+    feed.sent(now);
+    assert!(feed.frame().is_none());
+
+    let pinned = session("feed-pins").unwrap();
+    pins::pin(&pinned, "a", Some(1), "Fix it").unwrap();
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["items"], json!([]));
+    assert_eq!(
+        frame["pins"],
+        json!([{ "id": "a", "at": 1, "label": "Fix it" }])
+    );
+    feed.sent(now);
+    assert!(feed.frame().is_none());
+
+    // With something else to read too, they go out in the same frame.
+    pins::unpin(&pinned, "a").unwrap();
+    feed.dirty = true;
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["reset"], json!(false));
+    assert_eq!(frame["pins"], json!([]));
+    feed.sent(now);
+    feed.dirty = true;
+    assert!(feed.frame().is_none());
 }

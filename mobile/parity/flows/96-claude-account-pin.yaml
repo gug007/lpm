@@ -18,6 +18,8 @@ tags: [demo, projects, claude]
       - extendedWaitUntil:
           visible: "Always use one account"
           timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
 # Always use Work: the usage rows tag it as the account new sessions use.
 - tapOn: "Work.*"
 - scrollUntilVisible:

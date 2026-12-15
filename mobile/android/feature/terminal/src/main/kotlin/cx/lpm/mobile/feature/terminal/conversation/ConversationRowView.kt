@@ -8,10 +8,13 @@ import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
+import cx.lpm.mobile.core.model.ConversationStepJoins
+import cx.lpm.mobile.core.model.PinnableMessage
 
 /**
  * One row of an agent's conversation. [live] while the agent is at work or waiting: a
- * call without its result is going on now. [readMark] goes on a reply's line.
+ * call without its result is going on now. [readMark] goes on a reply's line, and [joins]
+ * on steps cut from a longer run.
  */
 @Composable
 internal fun ConversationRowView(
@@ -23,10 +26,18 @@ internal fun ConversationRowView(
     stoppedAfter: Int? = null,
     preview: String? = null,
     meter: ConversationMeterState? = null,
-    readMark: SessionReadMark? = null
+    readMark: SessionReadMark? = null,
+    joins: ConversationStepJoins? = null
 ) {
     when (row) {
-        is ConversationRow.Steps -> ConversationStepsRow(row, live, actions, modifier, preview)
+        is ConversationRow.Steps -> ConversationStepsRow(
+            row,
+            live,
+            actions,
+            modifier,
+            preview,
+            joins
+        )
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
 
@@ -78,7 +89,8 @@ internal fun ConversationRowView(
                 onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
                 onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },
-                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } }
+                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } },
+                pin = remember(row.item) { PinnableMessage.of(row.item) }
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -90,7 +102,8 @@ internal fun ConversationRowView(
                 media = ConversationMedia.placed(listOf(row.item)),
                 actions = actions,
                 at = row.item.id,
-                onRunCommand = actions.onRunCommand
+                onRunCommand = actions.onRunCommand,
+                pin = remember(row.item) { PinnableMessage.of(row.item) }
             )
 
             is Kind.Notice -> ConversationNoticeView(
@@ -142,6 +155,7 @@ private fun ReplyRow(
         filesOpen = filesOpen,
         onFiles = toggleFiles,
         undoHeld = live,
-        readMark = readMark
+        readMark = readMark,
+        pin = remember(row.item, row.lead) { PinnableMessage.of(row.item, row.lead) }
     )
 }

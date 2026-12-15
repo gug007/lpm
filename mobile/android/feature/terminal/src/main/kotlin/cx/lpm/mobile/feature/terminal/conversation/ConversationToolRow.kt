@@ -19,13 +19,16 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.showsDiff
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.terminal.R
+import kotlinx.coroutines.delay
 
 /**
  * One thing the agent did, on a line of a steps card that opens to what it was given
@@ -43,7 +46,9 @@ internal fun ConversationToolRow(
     previews: Boolean = false,
     aside: (@Composable () -> Unit)? = null
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val opens = detailedChat() && tool.showsDiff
+    val (picked, pick) = rememberPicked()
+    val expanded = picked ?: opens
     var menuOpen by remember { mutableStateOf(false) }
     val added = tool.added
     val removed = tool.removed
@@ -54,7 +59,14 @@ internal fun ConversationToolRow(
     val command = live && tool.isRunning && tool.what == "run"
     val since = item.at
     // Once more when the call ends: it has more to show then.
-    if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
+    if (expanded) {
+        LaunchedEffect(item.id, tool.state) {
+            // Opened by itself, it loads once it's been near the screen a moment, so a fast
+            // scroll doesn't ask for each one it passes.
+            if (opens && actions.detail(item) == null) delay(CALM_MS)
+            actions.onLoadDetail(item)
+        }
+    }
     StepBox(
         nested = nested,
         failed = tone == MarkTone.Failed,
@@ -73,8 +85,9 @@ internal fun ConversationToolRow(
         StepLine(
             expanded = expanded,
             spoken = spoken,
-            onClick = { expanded = !expanded },
+            onClick = { pick(!expanded) },
             onLongClick = { menuOpen = true },
+            picked = picked == true,
             tone = tone,
             aside = withLink(tool, aside)
         ) {
@@ -102,7 +115,8 @@ internal fun ConversationToolRow(
                 tool.path,
                 actions.onOpenPath,
                 file = ConversationDiffFile.of(tool, actions.projectPath),
-                command = tool.what == "run"
+                command = tool.what == "run",
+                room = if (opens) diffRoom(tool) else 0.dp
             )
         } else if (previews) {
             ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))
@@ -186,6 +200,12 @@ internal fun ConversationCalls(
         }
     }
 }
+
+private const val CALM_MS = 120L
+
+/** About the height of an edit's diff: its lines, as many as show before the rest is asked for. */
+private fun diffRoom(tool: ConversationTool): Dp =
+    ((tool.added ?: 0) + (tool.removed ?: 0)).coerceAtMost(24).dp * 16
 
 internal val ConversationTool.isRunning: Boolean get() = state == ConversationTool.State.Running
 

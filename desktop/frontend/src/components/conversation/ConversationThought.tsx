@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Brain } from "lucide-react";
+import { useDetailedChat } from "../../conversation/chatView";
 import { thoughtGistOf } from "../../conversation/thoughtGist";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
@@ -14,7 +15,7 @@ const PLAIN_LINE = "flex h-[22px] w-full min-w-0 items-center gap-1.5 px-1.5 tex
 // 31s" and the thought's first sentence, opening to the words when the
 // transcript kept them.
 export const ConversationThought = memo(function ConversationThought({ item }: { item: ToolItem }) {
-  const [open, setOpen] = useKept(thoughtKey(item.id));
+  const [open, setOpen] = useKept(thoughtKey(item.id), useDetailedChat());
   const plain = useStepLine();
   const tones = useStepTones();
   const gist = thoughtGistOf(item);

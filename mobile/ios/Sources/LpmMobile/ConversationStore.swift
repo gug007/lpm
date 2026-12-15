@@ -15,6 +15,8 @@ struct ConversationList: Equatable {
     var usage: ConversationUsage?
     /// What holds the agent up, as the newest frame put it.
     var held: ConversationHeld?
+    /// The messages pinned; nil where the Mac can't keep them.
+    var pins: [ConversationPin]?
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
@@ -98,6 +100,7 @@ final class ConversationStore {
     @ObservationIgnored private var watched: [String: (source: AnswerSource, screens: Int)] = [:]
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
+    @ObservationIgnored private let pins = MacRequests<[ConversationPin]>(timeout: .seconds(20))
     /// Prompts' attached images by "terminal/entry/index", fetched as they show.
     private(set) var images: [String: ConversationImage] = [:]
     @ObservationIgnored private let pictures = MacRequests<Data>(timeout: .seconds(30))
@@ -154,6 +157,7 @@ final class ConversationStore {
             if update.reset { list.reset(update) } else { list.apply(update.items) }
             if let usage = update.usage { list.usage = usage }
             list.held = update.held
+            if let pins = update.pins { list.pins = pins }
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
         guard lists[key] != list else { return }
@@ -176,6 +180,65 @@ final class ConversationStore {
         guard let page, lists[id]?.items.first?.id == first.id else { return }
         lists[id]?.items.insert(contentsOf: page.items, at: 0)
         lists[id]?.more = page.more
+    }
+
+    /// Loads everything back to the entry `id`; false when it couldn't. The Mac answers
+    /// with as many as fit at once, so one far back takes a few, put together before the
+    /// list has them.
+    func loadBack(_ source: AnswerSource, to id: String) async -> Bool {
+        let key = source.key
+        guard let first = lists[key]?.items.first?.id else { return false }
+        var found: [ConversationItem] = []
+        var before = first
+        var more = true
+        while more, !found.contains(where: { $0.id == id }) {
+            let page = try? await pages.request { [weak self] reqId in
+                self?.client?.requestConversationPage(id: source.terminal, project: source.project, before: before,
+                                                      until: id, reqId: reqId, agent: source.agent)
+            }
+            guard let page else { return false }
+            found = page.items + found
+            more = page.more
+            guard let start = page.items.first?.id else { break }
+            before = start
+        }
+        guard var list = lists[key] else { return false }
+        // What was scrolled back to meanwhile is in both.
+        let known = Set(list.items.map(\.id))
+        guard let at = list.items.firstIndex(where: { $0.id == first }) else { return false }
+        let added = found.filter { !known.contains($0.id) }
+        if !added.isEmpty {
+            list.items = added + list.items
+            list.more = more
+            lists[key] = list
+        } else if at == 0 {
+            lists[key]?.more = more
+        }
+        return lists[key]?.items.contains { $0.id == id } == true
+    }
+
+    /// Pins a message, for every device; gives what went wrong.
+    func pin(_ source: AnswerSource, item: String, at: Date?, text: String) async -> String? {
+        await changePins(source) { [weak self] reqId in
+            self?.client?.pinConversation(id: source.terminal, project: source.project, item: item, at: at, text: text,
+                                          reqId: reqId)
+        }
+    }
+
+    func unpin(_ source: AnswerSource, item: String) async -> String? {
+        await changePins(source) { [weak self] reqId in
+            self?.client?.unpinConversation(id: source.terminal, project: source.project, item: item, reqId: reqId)
+        }
+    }
+
+    private func changePins(_ source: AnswerSource, _ send: (String) -> Void) async -> String? {
+        do {
+            let kept = try await pins.request(send)
+            lists[source.key]?.pins = kept
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     func detail(_ source: AnswerSource, _ item: ConversationItem) -> ConversationDetail? {
@@ -289,12 +352,17 @@ final class ConversationStore {
 
     func handleConnectionReset() {
         pages.failAll()
+        pins.failAll()
         parts.failAll()
         pictures.failAll()
     }
 
     func deliverPage(reqId: String, _ page: ConversationPage?, error: String?) {
         pages.deliver(reqId: reqId, page, error: error)
+    }
+
+    func deliverPins(reqId: String, _ kept: [ConversationPin]?, error: String?) {
+        pins.deliver(reqId: reqId, kept, error: error)
     }
 
     func deliverDetail(reqId: String, _ loaded: [ConversationPart]?, error: String?) {

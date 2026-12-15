@@ -3,17 +3,20 @@ import SwiftUI
 /// What a turn's reply offers under it, as the desktop's row does: Copy, which
 /// answers with a check, Read aloud, which while it reads says how the reading stands
 /// and stops it, Quote in Reply, and More with the rest. A button left out of the row
-/// in Customize Footer moves into More.
+/// in Customize Footer moves into More, where Pin is until it's switched on.
 struct ConversationAnswerActions: View {
     let text: String
     /// This reply is being read aloud.
     var reading = false
     var onRead: (() -> Void)?
     let onCompose: (String) -> Void
+    /// Nil where it can't be pinned.
+    var pin: PinnableMessage?
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
     /// This reply's own details, said beside their switches in Customize Footer.
     var samples: [ReplyFooterItem: String] = [:]
+    @Environment(ConversationPinning.self) private var pinning: ConversationPinning?
     @AppStorage(ReplyFooter.storageKey) private var footerRaw = ""
     @State private var copied = false
     @State private var customizing = false
@@ -39,6 +42,16 @@ struct ConversationAnswerActions: View {
                 Button { onCompose(quoted) } label: { icon("arrowshape.turn.up.left") }
                     .accessibilityLabel("Quote in Reply")
             }
+            if footer.shows(.pin), let pinning, pinning.pinned != nil, let pin {
+                let pinned = pinning.held(pin.ids) != nil
+                Button {
+                    Haptics.tap()
+                    pin.toggle(pinning)
+                } label: {
+                    icon(pinned ? "pin.fill" : "pin", tint: pinned ? .accentColor : .secondary)
+                }
+                .accessibilityLabel(pinned ? "Unpin" : "Pin")
+            }
             Menu {
                 if !footer.shows(.copy) {
                     Button(action: copy) { Label("Copy", systemImage: "doc.on.doc") }
@@ -49,6 +62,7 @@ struct ConversationAnswerActions: View {
                 if !footer.shows(.quote) {
                     Button { onCompose(quoted) } label: { Label("Quote in Reply", systemImage: "arrowshape.turn.up.left") }
                 }
+                if !footer.shows(.pin) { ConversationPinMenuButton(message: pin) }
                 Button { UIPasteboard.general.string = text } label: {
                     Label("Copy as Markdown", systemImage: "doc.plaintext")
                 }
@@ -75,7 +89,7 @@ struct ConversationAnswerActions: View {
         }
         .sheet(isPresented: $customizing) {
             ReplyFooterSheet(footer: Binding(get: { ReplyFooter(raw: footerRaw) }, set: { footerRaw = $0.raw }),
-                             canRead: onRead != nil, samples: samples)
+                             canRead: onRead != nil, canPin: pinning?.pinned != nil && pin != nil, samples: samples)
         }
         .buttonStyle(.plain)
         // The first icon lines up with the words above it.

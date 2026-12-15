@@ -48,6 +48,8 @@ export type AgentTabView = "terminal" | "conversation";
 // How tight the conversation view draws: steps on cards, or on plain lines
 // the way the terminal shows them.
 export type ChatDensity = "comfortable" | "compact";
+// How much of the agent's work the conversation view shows.
+export type ChatView = "focus" | "normal" | "detailed";
 
 export type UpdateChannel = "stable" | "beta";
 function isGenerateApproval(v: unknown): v is GenerateApprovalMode {
@@ -143,6 +145,8 @@ export interface Settings {
   replyFooter?: ReplyFooterSetting;
   // How tight the conversation view draws. Unset is compact.
   chatDensity?: ChatDensity;
+  // How much of the agent's work it shows. Unset is normal.
+  chatView?: ChatView;
   // Code blocks wrap their long lines instead of scrolling sideways, in every
   // block, as the reader last chose with Wrap. Unset scrolls.
   codeWrap?: boolean;
@@ -343,6 +347,7 @@ function normalize(s: main.Settings): Settings {
     agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
     replyFooter: normalizeReplyFooter(s.replyFooter),
     chatDensity: s.chatDensity === "compact" || s.chatDensity === "comfortable" ? s.chatDensity : undefined,
+    chatView: s.chatView === "focus" || s.chatView === "normal" || s.chatView === "detailed" ? s.chatView : undefined,
     codeWrap: s.codeWrap === true || undefined,
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,

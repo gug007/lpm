@@ -16,12 +16,13 @@ export function useKeptFolds(): KeptFolds | null {
   return kept;
 }
 
-// An open-or-shut kept under `key`, shut until the reader picks; held by the
+// An open-or-shut kept under `key`, `first` until the reader picks; held by the
 // component alone where there's no conversation or no key.
-export function useKept(key: string | undefined): [boolean, (open: boolean) => void] {
+export function useKept(key: string | undefined, first = false): [boolean, (open: boolean) => void] {
   const kept = useKeptFolds();
   const shuts = kept?.shuts ?? 0;
-  const read = () => (key === undefined ? undefined : kept?.get(key)) ?? false;
+  const read = () => (key === undefined ? undefined : kept?.get(key)) ?? first;
+  useSyncExternalStore(kept?.subscribe ?? NO_SUBSCRIBE, read);
   const [held, setHeld] = useState(() => ({ key, shuts, open: read() }));
   const current = held.key === key && held.shuts === shuts;
   if (!current) setHeld({ key, shuts, open: read() });
@@ -32,5 +33,5 @@ export function useKept(key: string | undefined): [boolean, (open: boolean) => v
     },
     [kept, key],
   );
-  return [current ? held.open : read(), set];
+  return [current && !(kept && key !== undefined) ? held.open : read(), set];
 }

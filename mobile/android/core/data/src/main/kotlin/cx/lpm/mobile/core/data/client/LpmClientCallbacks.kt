@@ -75,6 +75,7 @@ import cx.lpm.mobile.core.protocol.AnswersReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
+import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.McpServersInbound
@@ -286,6 +287,7 @@ abstract class LpmClientCallbacks {
     // An agent tab's conversation, its earlier entries, and what one tool call held.
     var onConversation: ((update: ConversationUpdate) -> Unit)? = null
     var onConversationPage: ((reply: ConversationPageReply) -> Unit)? = null
+    var onConversationPins: ((reply: ConversationPinsReply) -> Unit)? = null
     var onConversationDetail: ((reply: ConversationDetailReply) -> Unit)? = null
     var onConversationImage: ((reply: ConversationImageReply) -> Unit)? = null
 

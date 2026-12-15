@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,14 +43,16 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * The prompt of the turn being read, once it has gone off the top: one line across the
  * top of the conversation, and a tap goes back to it. iOS `ConversationPinnedPrompt`,
- * the desktop's ConversationPinnedPrompt.
+ * the desktop's ConversationPinnedPrompt. [trailing] is left at its end, for what floats
+ * over the corner.
  */
 @Composable
 internal fun ConversationPinnedPrompt(
     text: String,
     at: Long?,
     onShow: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trailing: Dp = SIDE
 ) {
     val colors = LpmTheme.colors
     val said = remember(text) { PinnedPrompt.said(text) }
@@ -74,9 +77,9 @@ internal fun ConversationPinnedPrompt(
         ) {
             Row(
                 Modifier
-                    .widthIn(max = 680.dp)
+                    .widthIn(max = MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(start = SIDE, end = trailing),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -94,7 +97,8 @@ internal fun ConversationPinnedPrompt(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (time != null) {
+                // A phone's width leaves room for little more than the prompt.
+                if (time != null && trailing <= SIDE) {
                     Text(
                         text = time,
                         style = LpmTheme.typography.caption1.copy(fontFeatureSettings = "tnum"),
@@ -108,16 +112,55 @@ internal fun ConversationPinnedPrompt(
     }
 }
 
+private val MAX_WIDTH = 680.dp
+private val SIDE = 16.dp
+
 /**
- * Over the top of [list], laid out from the end up, the prompt of the turn whose row is
- * at the top of the screen; [onShow] goes to that prompt's row.
+ * Over the top of [list], the prompt of the turn whose row is at the top of the screen, when
+ * that [pins], and the view switch in the corner over [surface]; [onShow] goes to that
+ * prompt's row.
  */
 @Composable
-internal fun BoxScope.ConversationPinnedPromptOver(
+internal fun BoxScope.ConversationTopOver(
     list: LazyListState,
     rows: List<ConversationRow>,
+    pins: Boolean,
+    surface: Color,
     onShow: (String) -> Unit
 ) {
+    val pinned = if (pins) rememberPinnedPrompt(list, rows) else null
+    if (pinned != null) {
+        val density = LocalDensity.current
+        val width by remember(list, density) {
+            derivedStateOf { with(density) { list.layoutInfo.viewportSize.width.toDp() } }
+        }
+        ConversationPinnedPrompt(
+            pinned.text,
+            pinned.at,
+            onShow = { onShow(pinned.row) },
+            modifier = Modifier.align(Alignment.TopCenter),
+            // What the switch covers of the column, or the column's own margin.
+            trailing = max(SIDE, VIEW_SWITCH_WIDTH - max(0.dp, width - MAX_WIDTH) / 2)
+        )
+    }
+    // On the pinned prompt's line when there is one, rather than across its edge.
+    ConversationViewSwitch(
+        surface,
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = if (pinned != null) 1.dp else 8.dp, end = 12.dp)
+    )
+}
+
+/**
+ * The prompt of the turn whose row is at the top of [list], laid out from the end up; null
+ * while there's none to pin.
+ */
+@Composable
+private fun rememberPinnedPrompt(
+    list: LazyListState,
+    rows: List<ConversationRow>
+): PinnedPrompt.Pinned? {
     val roomDp = PinnedPrompt.room()
     val room = with(LocalDensity.current) { roomDp.roundToPx() }
     // In a list laid out from the end up, offsets count from the bottom: the row at the
@@ -130,15 +173,7 @@ internal fun BoxScope.ConversationPinnedPromptOver(
             info.visibleItemsInfo.lastOrNull { it.offset < line }?.key as? String
         }
     }
-    val pinned = remember(rows, top) {
-        PinnedPrompt.prompt(rows, PinnedPrompt.readRow(rows, top))
-    } ?: return
-    ConversationPinnedPrompt(
-        pinned.text,
-        pinned.at,
-        onShow = { onShow(pinned.row) },
-        modifier = Modifier.align(Alignment.TopCenter)
-    )
+    return remember(rows, top) { PinnedPrompt.prompt(rows, PinnedPrompt.readRow(rows, top)) }
 }
 
 /** Which prompt pins, and how it reads on one line. */
@@ -153,7 +188,7 @@ internal object PinnedPrompt {
     @Composable
     fun room(): Dp {
         val line = with(LocalDensity.current) { LpmTheme.typography.footnote.lineHeight.toDp() }
-        return max(MIN_HEIGHT, line) + 6.dp
+        return max(VIEW_SWITCH_ROOM, max(MIN_HEIGHT, line) + 6.dp)
     }
 
     /** A prompt pinned: its row, its words and when it was sent. */

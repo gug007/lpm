@@ -13,7 +13,7 @@ class ReplyFooterTest {
     fun `shows everything but tokens and cost by default`() {
         val footer = ReplyFooter()
         assertEquals(
-            listOf(ReplyFooterItem.TOKENS, ReplyFooterItem.COST),
+            listOf(ReplyFooterItem.PIN, ReplyFooterItem.TOKENS, ReplyFooterItem.COST),
             ReplyFooterItem.entries.filter { !footer.shows(it) }
         )
         assertTrue(footer.isDefault)

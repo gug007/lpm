@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.protocol.CheckLogReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
+import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.ConversationPush
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
@@ -528,6 +529,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is ConversationPush -> onConversation?.invoke(frame.update)
 
         is ConversationPageReply -> onConversationPage?.invoke(frame)
+
+        is ConversationPinsReply -> onConversationPins?.invoke(frame)
 
         is ConversationDetailReply -> onConversationDetail?.invoke(frame)
 

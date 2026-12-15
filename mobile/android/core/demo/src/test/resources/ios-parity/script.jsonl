@@ -449,6 +449,9 @@
 {"at": 47400, "frame": {"t": "conversationDetail", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "reqId": "c-done"}}
 {"at": 47400, "frame": {"t": "conversationDetail", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/nope", "reqId": "c-nope"}}
 {"at": 47400, "frame": {"t": "conversationPage", "id": "demo-storefront-claude", "project": "storefront", "before": "demo-storefront-claude/ask", "reqId": "c-p"}}
+{"at": 47450, "frame": {"t": "conversationPin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "at": 1792089040000, "text": "Done \u2014 **checkout** is now a two-step flow:\n\n- **lib/payments.ts** \u2014 payments", "reqId": "c-1"}}
+{"at": 47450, "frame": {"t": "conversationPin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/ask", "text": "Implement the checkout redesign", "reqId": "c-2"}}
+{"at": 47450, "frame": {"t": "conversationUnpin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "reqId": "c-3"}}
 {"at": 47500, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "nope", "skip": 0, "restore": "conversation", "reqId": "r1"}}
 {"at": 47600, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "more", "skip": 0, "restore": "both", "reqId": "r2"}}
 {"at": 47700, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "again\r"}}

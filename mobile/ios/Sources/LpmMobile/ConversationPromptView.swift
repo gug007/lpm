@@ -12,6 +12,7 @@ struct ConversationPrompt: View {
     var links = ConversationPromptLinks()
     /// It never reached the agent.
     var failed = false
+    var pin: PinnableMessage?
     var onCompose: ((String) -> Void)?
     /// Asks to go back to before this prompt; nil where the agent can't.
     var onRewind: (() -> Void)?
@@ -26,6 +27,7 @@ struct ConversationPrompt: View {
                 ConversationPromptBubble(text: text, images: images, image: image, links: links, failed: failed)
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .contextMenu {
+                        ConversationPinMenuButton(message: pin)
                         Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
                         if let onCompose, !text.isEmpty {
                             Button { onCompose(text) } label: { Label("Edit and Resend", systemImage: "pencil") }
@@ -45,6 +47,7 @@ struct ConversationPrompt: View {
                             }
                         }
                     }
+                    .background { ConversationPinMark(message: pin, top: 12, aside: 20) }
             }
             if origin != nil || at != nil {
                 HStack(spacing: 4) {

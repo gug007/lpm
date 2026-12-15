@@ -3,6 +3,7 @@ import { plainText } from "../../conversation/plainText";
 import { rowHolds, type ConversationRow } from "../../conversation/rows";
 import type { ConversationItem, TextItem } from "../../conversation/types";
 import type { ConversationRowsPlace } from "./ConversationRows";
+import type { KeptFolds } from "./keptFolds";
 
 // The reply a quote in a prompt came from.
 export interface QuoteSource {
@@ -28,15 +29,18 @@ function squashedReply(item: TextItem): string {
 }
 
 // Where a prompt's quote came from, and the way back to it. Read from the
-// newest list when asked, so a prompt isn't drawn again as the list grows.
+// newest list when asked, so a prompt isn't drawn again as the list grows. A
+// reply in work that isn't among the rows `shown` has that work opened first.
 export function usePromptQuotes(
   items: ConversationItem[],
   rows: ConversationRow[],
+  shown: ConversationRow[],
+  kept: KeptFolds,
   place: RefObject<ConversationRowsPlace | null>,
   agent: string,
 ) {
-  const latest = useRef({ items, rows, agent });
-  latest.current = { items, rows, agent };
+  const latest = useRef({ items, rows, shown, agent });
+  latest.current = { items, rows, shown, agent };
   return useMemo(
     () => ({
       quoteSource: (quote: string, prompt: string): QuoteSource | null => {
@@ -51,10 +55,18 @@ export function usePromptQuotes(
         return null;
       },
       showItem: (id: string) => {
-        const row = latest.current.rows.find((r) => rowHolds(r, id));
-        if (row) place.current?.toRow(row.id);
+        const { rows, shown } = latest.current;
+        const row = shown.find((r) => rowHolds(r, id));
+        if (row) {
+          place.current?.toRow(row.id);
+          return;
+        }
+        const left = rows.find((r) => rowHolds(r, id));
+        if (!left) return;
+        kept.show(left.id);
+        requestAnimationFrame(() => place.current?.toRow(left.id));
       },
     }),
-    [place],
+    [place, kept],
   );
 }

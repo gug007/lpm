@@ -15,11 +15,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationStepJoins
 
 /**
  * The card neighbouring steps share, a line each with a hairline between. The compact
  * chat draws them as plain lines, as the terminal does, each thought at the end of the
- * step it came with.
+ * step it came with. Where it [joins] more of the same run, the card goes on.
  */
 @Composable
 internal fun ConversationStepsCard(
@@ -27,7 +28,8 @@ internal fun ConversationStepsCard(
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    preview: String? = null
+    preview: String? = null,
+    joins: ConversationStepJoins? = null
 ) {
     if (compactChat()) {
         val lines = remember(row.steps) { stepLines(row.steps) }
@@ -41,14 +43,17 @@ internal fun ConversationStepsCard(
             }
         }
     } else {
+        val goesOn = joins?.above == true
+        val top = if (goesOn) 0.dp else 10.dp
+        val bottom = if (joins?.below == true) 0.dp else 10.dp
         Column(
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(top, top, bottom, bottom))
                 .background(LpmTheme.colors.label.copy(alpha = 0.05f))
         ) {
             row.steps.forEachIndexed { index, step ->
-                if (index > 0) ConversationHairline()
+                if (index > 0 || goesOn) ConversationHairline()
                 key(step.id) { ConversationStepEntry(step, live, actions, preview = preview) }
             }
         }

@@ -7,6 +7,7 @@ import SwiftUI
 /// say; theirs says the lines their edits came to.
 struct ConversationWorkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.detailedChat) private var detailed
     @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let id: String
     let work: ConversationWork
@@ -14,7 +15,9 @@ struct ConversationWorkRow: View {
     let live: Bool
     let actions: ConversationRowActions
 
-    private var expanded: Bool { actions.opened.wrappedValue.contains(id) }
+    private var expanded: Bool {
+        detailed ? !actions.shut.wrappedValue.contains(id) : actions.opened.wrappedValue.contains(id)
+    }
     private var compact: Bool { density == .compact }
     private var worked: String? {
         guard edits == nil else { return nil }
@@ -78,18 +81,18 @@ struct ConversationWorkRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(spoken)
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded {
+            if expanded, detailed {
+                // Its rows are the list's own, under it.
+                EmptyView()
+            } else if expanded {
                 VStack(alignment: .leading, spacing: conversationRowGap) {
                     ForEach(Array(work.rows.enumerated()), id: \.element.id) { index, row in
                         ConversationRowView(row: row, live: live, actions: actions).equatable()
+                            .id(row.id)
                             .spaced(spaceAbove(index > 0 ? work.rows[index - 1] : nil, row, compact: compact))
                     }
                 }
-                .padding(.leading, 12)
-                .overlay(alignment: .leading) {
-                    Rectangle().fill(Color.primary.opacity(0.09)).frame(width: 1).accessibilityHidden(true)
-                }
-                .padding(.leading, 6)
+                .modifier(ConversationWorkRail())
             } else if !work.failed.isEmpty {
                 // A step still failed shows while the turn is shut, so a failure
                 // never folds into a clean-looking turn.
@@ -99,6 +102,7 @@ struct ConversationWorkRow: View {
     }
 
     private func toggle() {
-        if expanded { actions.opened.wrappedValue.remove(id) } else { actions.opened.wrappedValue.insert(id) }
+        let kept = detailed ? actions.shut : actions.opened
+        if kept.wrappedValue.contains(id) { kept.wrappedValue.remove(id) } else { kept.wrappedValue.insert(id) }
     }
 }

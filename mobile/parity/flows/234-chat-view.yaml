@@ -1,0 +1,56 @@
+# The control over the chat's top right corner picks how much of the agent's work shows:
+# only the prompts and answers, each turn's work on one line, or every step open.
+appId: cx.lpm.mobile
+name: 234-chat-view
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 60000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 15000
+# The next prompt ends the turn, whose work folds behind one line.
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "Worked 4.*"
+    direction: UP
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "I'll look at the current checkout implementation first."
+- takeScreenshot: 1-normal
+- tapOn: "Detailed"
+- extendedWaitUntil:
+    visible: "I'll look at the current checkout implementation first."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-detailed
+# Shut, a turn's work is one line here too.
+- tapOn: "Worked 4.*"
+- extendedWaitUntil:
+    notVisible: "I'll look at the current checkout implementation first."
+    timeout: 5000
+- tapOn: "Focus"
+- extendedWaitUntil:
+    notVisible: "Worked 4.*agents.*"
+    timeout: 5000
+- assertVisible: "Done — checkout is now a two-step flow.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-focus
+- tapOn: "Normal"
+- extendedWaitUntil:
+    visible: "Worked 4.*agents.*"
+    timeout: 5000

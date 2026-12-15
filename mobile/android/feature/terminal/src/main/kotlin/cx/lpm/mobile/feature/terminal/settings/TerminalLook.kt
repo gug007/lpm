@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.settings
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.model.ConversationDensity
+import cx.lpm.mobile.core.model.ConversationViewMode
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.web.TerminalPrefs
 import cx.lpm.mobile.core.web.TerminalTheme
@@ -44,11 +45,19 @@ internal val AppPreferences.conversationDensity: ConversationDensity
 internal fun AppPreferences.setConversationDensity(density: ConversationDensity) =
     setString(PreferenceKeys.CONVERSATION_DENSITY, density.rawValue)
 
+/** How much of the agent's work conversations show; missing is normal. */
+internal val AppPreferences.conversationView: ConversationViewMode
+    get() = ConversationViewMode.of(string(PreferenceKeys.CONVERSATION_VIEW))
+
+internal fun AppPreferences.setConversationView(view: ConversationViewMode) =
+    setString(PreferenceKeys.CONVERSATION_VIEW, view.rawValue)
+
 /** What an agent tab's screen shows and how, with whether its conversation was [read]. */
 internal data class TerminalViews(
     val look: TerminalLook,
     val mode: TerminalViewMode,
     val density: ConversationDensity,
+    val view: ConversationViewMode,
     val read: Boolean
 )
 
@@ -56,6 +65,7 @@ internal fun AppPreferences.terminalViews(read: Flow<Boolean>): Flow<TerminalVie
     terminalLooks(),
     terminalViewModes(),
     data.map { conversationDensity }.distinctUntilChanged(),
+    data.map { conversationView }.distinctUntilChanged(),
     read,
     ::TerminalViews
 )

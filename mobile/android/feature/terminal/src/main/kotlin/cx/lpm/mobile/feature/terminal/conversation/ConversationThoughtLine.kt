@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -44,15 +40,16 @@ internal fun ConversationThoughtLine(
     preview: String? = null
 ) {
     val thought = line.thought?.tool
-    var open by rememberSaveable(line.thought?.id) { mutableStateOf(false) }
-    StepOpen(open)
+    val (picked, pick) = rememberPicked(line.thought?.id)
+    val open = picked ?: detailedChat()
+    StepOpen(picked == true)
     Column(modifier) {
         ConversationStepEntry(
             line.step,
             live,
             actions,
             preview = preview,
-            aside = thought?.let { { ThoughtTime(it, open) { open = !open } } }
+            aside = thought?.let { { ThoughtTime(it, open) { pick(!open) } } }
         )
         if (open && thought != null && thought.thinking.isNotEmpty()) {
             // As far below the line, and above what follows, as a thought's own words sit.

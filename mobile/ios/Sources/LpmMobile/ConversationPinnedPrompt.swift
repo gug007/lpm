@@ -6,6 +6,8 @@ import SwiftUI
 struct ConversationPinnedPrompt: View {
     let text: String
     let at: Date?
+    /// Left at its end, for what floats over the corner.
+    var trailing: CGFloat = 16
     let onShow: () -> Void
 
     var body: some View {
@@ -18,7 +20,8 @@ struct ConversationPinnedPrompt: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let at {
+                // A phone's width leaves room for little more than the prompt.
+                if let at, trailing <= 16 {
                     Text(at, format: .dateTime.hour().minute())
                         .font(.caption)
                         .foregroundStyle(.tertiary)
@@ -27,7 +30,8 @@ struct ConversationPinnedPrompt: View {
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, trailing)
             .frame(maxWidth: 680, minHeight: Self.minHeight)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -46,7 +50,7 @@ struct ConversationPinnedPrompt: View {
     static func room(_ size: DynamicTypeSize) -> CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
         let line = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).lineHeight
-        return max(minHeight, line.rounded(.up)) + 6
+        return max(ConversationViewSwitch.room, max(minHeight, line.rounded(.up)) + 6)
     }
 
     /// Of `rows`, the prompt of the turn the row `top` at the top of the screen is in,
@@ -75,6 +79,22 @@ struct ConversationPinnedPrompt: View {
 @Observable
 final class ConversationTopRow {
     var row: String?
+    /// Where it starts down the screen, less than nothing once that's over the top.
+    @ObservationIgnored var y: CGFloat = 0
+}
+
+extension View {
+    /// Keeps in `top` that this is the row `line` points down the screen, while it is.
+    func tracked(_ row: String, at line: CGFloat, by top: ConversationTopRow) -> some View {
+        onGeometryChange(for: CGFloat?.self) { proxy in
+            let frame = proxy.frame(in: .scrollView)
+            return frame.minY <= line && frame.maxY > line ? frame.minY : nil
+        } action: { y in
+            guard let y else { return }
+            top.y = y
+            if top.row != row { top.row = row }
+        }
+    }
 }
 
 /// Over the top of the conversation, the prompt of the turn whose row is at the top;
@@ -83,10 +103,15 @@ struct ConversationPinnedPromptOver: View {
     let rows: [ConversationRow]
     let top: ConversationTopRow
     let onShow: (String) -> Void
+    @State private var width: CGFloat = 0
+
+    /// What the view switch over the corner covers of the column, or the column's own margin.
+    private var trailing: CGFloat { max(16, ConversationViewSwitch.width - max(0, width - 680) / 2) }
 
     var body: some View {
         if let pinned = ConversationPinnedPrompt.prompt(rows, top: top.row) {
-            ConversationPinnedPrompt(text: pinned.text, at: pinned.at) { onShow(pinned.row) }
+            ConversationPinnedPrompt(text: pinned.text, at: pinned.at, trailing: trailing) { onShow(pinned.row) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
     }
 }

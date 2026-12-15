@@ -13,6 +13,7 @@ export function useChatDensity(): ChatDensity {
 
 export const useCompactChat = () => useChatDensity() === "compact";
 
-export function setChatDensity(density: ChatDensity): void {
-  void useSettingsStore.getState().update({ chatDensity: density });
+/** In one change with showing the chat: of two at once, the last would undo the first. */
+export function showChatDensity(density: ChatDensity): void {
+  void useSettingsStore.getState().update({ chatDensity: density, agentTabView: "conversation" });
 }

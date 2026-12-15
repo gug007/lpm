@@ -23,7 +23,7 @@ export function useFooterPanel({
   canRead: boolean;
   onMore: (e: MouseEvent) => void;
 }): { openMore: (e: MouseEvent) => void; customize: ConversationMenuItem; panel: ReactNode; open: boolean } {
-  const { session } = useConversationScope();
+  const { session, pin } = useConversationScope();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const openMore = (e: MouseEvent) => {
     if (anchor) setAnchor(null);
@@ -45,6 +45,7 @@ export function useFooterPanel({
         bounds={host}
         footer={footer}
         canRead={canRead}
+        canPin={pin !== undefined}
         samples={samples}
         onClose={() => setAnchor(null)}
       />

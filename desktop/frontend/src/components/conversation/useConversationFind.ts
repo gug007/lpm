@@ -134,9 +134,10 @@ export function useConversationFind(
       el?.focus({ preventScroll: true });
     }, [scroller, place]),
     search: useCallback((next: string) => {
+      place.hold();
       current.current = -1;
       setQuery(next);
-    }, []),
+    }, [place]),
     step,
   };
 }

@@ -59,6 +59,7 @@ final class LpmClient: NSObject {
     var onAnswers: ((_ reqId: String, _ answers: [RecentAnswer]?, _ error: String?) -> Void)?
     var onConversation: ((_ update: ConversationUpdate) -> Void)?
     var onConversationPage: ((_ reqId: String, _ page: ConversationPage?, _ error: String?) -> Void)?
+    var onConversationPins: ((_ reqId: String, _ pins: [ConversationPin]?, _ error: String?) -> Void)?
     var onConversationDetail: ((_ reqId: String, _ parts: [ConversationPart]?, _ error: String?) -> Void)?
     var onConversationImage: ((_ reqId: String, _ data: Data?, _ error: String?) -> Void)?
     var onUpload: ((_ id: String, _ reqId: String, _ path: String) -> Void)?
@@ -1136,9 +1137,16 @@ final class LpmClient: NSObject {
     func unwatchConversation(id: String, agent: String? = nil) {
         sendLive(Wire.conversationUnwatch(id: id, agent: agent))
     }
-    func requestConversationPage(id: String, project: String, before: String, reqId: String,
+    func requestConversationPage(id: String, project: String, before: String, until: String? = nil, reqId: String,
                                  agent: String? = nil) {
-        sendLive(Wire.conversationPage(id: id, project: project, before: before, reqId: reqId, agent: agent))
+        sendLive(Wire.conversationPage(id: id, project: project, before: before, until: until, reqId: reqId,
+                                       agent: agent))
+    }
+    func pinConversation(id: String, project: String, item: String, at: Date?, text: String, reqId: String) {
+        sendLive(Wire.conversationPin(id: id, project: project, item: item, at: at, text: text, reqId: reqId))
+    }
+    func unpinConversation(id: String, project: String, item: String, reqId: String) {
+        sendLive(Wire.conversationUnpin(id: id, project: project, item: item, reqId: reqId))
     }
     func requestConversationDetail(id: String, project: String, item: String, reqId: String,
                                    agent: String? = nil) {
@@ -1947,6 +1955,7 @@ final class LpmClient: NSObject {
             case .conversationPage(let reqId, let page, let error): self.onConversationPage?(reqId, page, error)
             case .conversationDetail(let reqId, let parts, let error): self.onConversationDetail?(reqId, parts, error)
             case .conversationImage(let reqId, let data, let error): self.onConversationImage?(reqId, data, error)
+            case .conversationPins(let reqId, let pins, let error): self.onConversationPins?(reqId, pins, error)
             case .upload(let id, let reqId, let path): self.onUpload?(id, reqId, path)
             case .uploadStep(let step): self.onUploadStep?(step)
             case .dictation(let event): self.onDictation?(event)

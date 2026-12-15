@@ -1,10 +1,12 @@
 package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.pinConversation
 import cx.lpm.mobile.core.data.client.requestConversationDetail
 import cx.lpm.mobile.core.data.client.requestConversationImage
 import cx.lpm.mobile.core.data.client.requestConversationPage
 import cx.lpm.mobile.core.data.client.rewindAgent
+import cx.lpm.mobile.core.data.client.unpinConversation
 import cx.lpm.mobile.core.data.client.unwatchConversation
 import cx.lpm.mobile.core.data.client.watchConversation
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -24,6 +26,7 @@ import cx.lpm.mobile.core.model.splitConversationKey
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
+import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +67,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     /** The terminals on screen: their project, and how many screens show each. */
     private val watched = mutableMapOf<String, Watch>()
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
+    private val pins = MacRequests<ConversationPinsReply>(REQUEST_TIMEOUT_MS)
     private val parts = MacRequests<ConversationDetailReply>(REQUEST_TIMEOUT_MS)
     private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
     private val rewinds = MacRequests<Rewound>(REWIND_TIMEOUT_MS)
@@ -106,6 +110,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             }
         }
         client.onConversationPage = { pages.deliver(it.reqId, it) }
+        client.onConversationPins = { pins.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
         client.onRewindAgent =
@@ -145,6 +150,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     private fun failRequests() {
         pages.failAll()
+        pins.failAll()
         parts.failAll()
         pictures.failAll()
         rewinds.failAll()
@@ -231,6 +237,70 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Loads everything back to the entry [id]; false when it couldn't. The Mac answers with
+     * as many as fit at once, so one far back takes a few, put together before the list has
+     * them.
+     */
+    suspend fun loadBack(terminal: String, project: String, id: String): Boolean {
+        val client = client ?: return false
+        val first = state.value.lists[terminal]?.items?.firstOrNull()?.id ?: return false
+        val (tab, agent) = splitConversationKey(terminal)
+        var found = emptyList<ConversationItem>()
+        var before = first
+        var more = true
+        while (more && found.none { it.id == id }) {
+            val page = pages.request {
+                client.requestConversationPage(tab, project, before, it, agent, until = id)
+            }?.page ?: return false
+            found = page.items + found
+            more = page.more
+            before = page.items.firstOrNull()?.id ?: break
+        }
+        edit(terminal) { list ->
+            // What was scrolled back to meanwhile is in both.
+            val known = list.items.mapTo(HashSet()) { it.id }
+            val added = found.filterNot { it.id in known }
+            when {
+                first !in known -> list
+                added.isEmpty() && list.items.first().id != first -> list
+                else -> list.copy(items = added + list.items, more = more)
+            }
+        }
+        return state.value.lists[terminal]?.items.orEmpty().any { it.id == id }
+    }
+
+    /** Pins a message, for every device; what went wrong, or null. */
+    suspend fun pin(
+        terminal: String,
+        project: String,
+        item: String,
+        at: Long?,
+        text: String
+    ): String? = changePins(terminal) { client, reqId ->
+        client.pinConversation(terminal, project, item, at, text, reqId)
+    }
+
+    suspend fun unpin(terminal: String, project: String, item: String): String? =
+        changePins(terminal) { client, reqId ->
+            client.unpinConversation(terminal, project, item, reqId)
+        }
+
+    private suspend fun changePins(
+        terminal: String,
+        send: (client: LpmClient, reqId: String) -> Unit
+    ): String? {
+        val client = client ?: return DISCONNECTED
+        return when (val answer = pins.ask { send(client, it) }) {
+            is MacAnswer.Reply -> {
+                answer.value.pins?.let { kept -> edit(terminal) { it.copy(pins = kept) } }
+                answer.value.error
+            }
+
+            is MacAnswer.None -> answer.why.message
         }
     }
 

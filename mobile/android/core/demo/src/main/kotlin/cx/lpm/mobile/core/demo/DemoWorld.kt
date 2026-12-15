@@ -332,6 +332,9 @@ internal class DemoWorld(val clock: Clock) {
     val conversations = mutableMapOf<String, MutableList<Dict>>()
     val conversationWatches = mutableSetOf<String>()
 
+    /** The messages pinned in each tab's conversation, in its order. */
+    val conversationPins = mutableMapOf<String, List<Dict>>()
+
     /** The subagents' own conversations watched, as "terminal/call". */
     val agentConversationWatches = mutableSetOf<String>()
 

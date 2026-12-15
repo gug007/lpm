@@ -14,8 +14,13 @@ struct ConversationAgentChat: View {
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
     let onBack: () -> Void
+    @AppStorage(ConversationViewMode.storageKey) private var mode = ConversationViewMode.standard
     @State private var cache = ConversationShownCache()
     @State private var opened: Set<String> = []
+    @State private var shut: Set<String> = []
+    @State private var seesEnd = false
+    @State private var top = ConversationTopRow()
+    @State private var reveal: ConversationReveal?
     @State private var askedBefore: String?
 
     private var ready: Bool { model.demoMode || model.link.isReady }
@@ -23,23 +28,34 @@ struct ConversationAgentChat: View {
 
     var body: some View {
         let list = model.conversations.list(source.key)
-        let shown = cache.shown(list.items, live: working, settled: working, firstNew: nil)
+        let shown = cache.shown(list.items, live: working, settled: working, firstNew: nil,
+                                as: mode, opened: opened, shut: shut)
         let actions = ConversationRowActions(source: source, links: shown.links, onOpenPath: onOpenPath,
-                                             onCompose: onCompose, onFork: nil, onForkCopy: nil, opened: $opened,
+                                             onCompose: onCompose, onFork: nil, onForkCopy: nil, opened: $opened, shut: $shut,
                                              agent: "the agent", agentName: "Agent",
                                              projectLabel: model.projectLabel(source.project), entries: list.items)
         VStack(spacing: 0) {
             bar
             Divider()
-            FollowingScrollView(follow: shown.entries, entries: shown.entries, onNearStart: loadEarlierAhead) {
+            FollowingScrollView(follow: list.items.count, entries: shown.entries, reveal: reveal,
+                                above: ConversationViewSwitch.room, drawnAs: mode.rawValue,
+                                onSeesEnd: { seesEnd = $0 },
+                                onNearStart: loadEarlierAhead) {
                 VStack(alignment: .leading, spacing: 14) {
                     LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                         if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
-                        ForEach(shown.rows) { row in
-                            ConversationRowView(row: row, live: shown.live, open: opened.contains(row.id), next: false,
-                                                stoppedAfter: shown.stopped[row.id], preview: nil, actions: actions)
-                                .equatable()
-                                .id(row.id)
+                        ForEach(Array(shown.drawn.enumerated()), id: \.element.id) { index, drawn in
+                            let row = drawn.row
+                            ConversationPlacedRow(row: drawn, above: index > 0 ? shown.drawn[index - 1] : nil,
+                                                  space: drawn.joins?.above == true ? 0 : conversationRowGap) {
+                                ConversationRowView(row: row, live: shown.live,
+                                                    open: opened.contains(row.id) || shut.contains(row.id), next: false,
+                                                    stoppedAfter: shown.stopped[row.id], preview: nil,
+                                                    joins: drawn.joins, actions: actions)
+                                    .equatable()
+                            }
+                            .id(row.id)
+                            .tracked(row.id, at: ConversationViewSwitch.room, by: top)
                         }
                     }
                     if list.loaded { status }
@@ -48,10 +64,13 @@ struct ConversationAgentChat: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.top, ConversationViewSwitch.room)
+                .padding(.bottom, 14)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
+            .modifier(ConversationViewLayer(shown: shown, top: top, pinsPrompt: false, seesEnd: seesEnd, surface: surface,
+                                            opened: $opened, shut: $shut, reveal: $reveal))
             .overlay {
                 if !list.loaded, list.error == nil, ready { ConversationLoading() }
             }

@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.ReadingMode
 import cx.lpm.mobile.core.designsystem.component.ReadingPill
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.ReplyFooterItem
 import cx.lpm.mobile.feature.terminal.R
@@ -39,9 +40,9 @@ import cx.lpm.mobile.feature.terminal.R
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
  * with a check, Read aloud, which while it reads ([reading]) says how the reading
  * stands and stops it, Quote in Reply, and More with the rest. A button the [footer]
- * leaves out of the row moves into More, which ends with Customize Footer: [onFooter]
- * saves what it picks, and [samples] are this reply's own details, said beside their
- * switches.
+ * leaves out of the row moves into More, where Pin, for a message that can be ([pin]),
+ * is until it's switched on. More ends with Customize Footer: [onFooter] saves what it
+ * picks, and [samples] are this reply's own details, said beside their switches.
  */
 @Composable
 internal fun ConversationAnswerActions(
@@ -54,8 +55,10 @@ internal fun ConversationAnswerActions(
     reading: ReadingMode? = null,
     onRead: (() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
-    onForkCopy: (() -> Unit)? = null
+    onForkCopy: (() -> Unit)? = null,
+    pin: PinnableMessage? = null
 ) {
+    val pinning = LocalPinning.current?.takeIf { it.pinned != null && pin != null }
     val copy = rememberCopy()
     val flash = rememberCopyFlash()
     val context = LocalContext.current
@@ -94,6 +97,18 @@ internal fun ConversationAnswerActions(
                 onClick = quote
             )
         }
+        if (footer.shows(ReplyFooterItem.PIN) && pinning != null && pin != null) {
+            val pinned = pinning.held(pin) != null
+            ActionIcon(
+                if (pinned) DesignR.drawable.ic_keep_fill else DesignR.drawable.ic_keep,
+                stringResource(
+                    if (pinned) R.string.conversation_unpin else R.string.conversation_pin
+                ),
+                tint = if (pinned) colors.tint else colors.secondaryLabel
+            ) {
+                pinning.toggle(pin)
+            }
+        }
         Box {
             ActionIcon(DesignR.drawable.ic_more_horiz, stringResource(R.string.conversation_more)) {
                 menuOpen = true
@@ -120,6 +135,7 @@ internal fun ConversationAnswerActions(
                         icon = painterResource(DesignR.drawable.ic_reply)
                     )
                 }
+                if (!footer.shows(ReplyFooterItem.PIN)) ConversationPinMenuItem(pin)
                 ContextMenuItem(
                     title = stringResource(R.string.conversation_copy_markdown),
                     onClick = { copy(text) },
@@ -160,7 +176,8 @@ internal fun ConversationAnswerActions(
             onChange = onFooter,
             canRead = onRead != null,
             samples = samples,
-            onDismiss = { customizing = false }
+            onDismiss = { customizing = false },
+            canPin = pinning != null
         )
     }
 }

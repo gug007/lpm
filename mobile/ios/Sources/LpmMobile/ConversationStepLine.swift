@@ -14,14 +14,22 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     var thought: ConversationTool? = nil
     /// The page the step made or changed, after the chevron.
     var link: ConversationStepLink? = nil
+    /// It draws open until the reader shuts it.
+    var opens = false
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     /// What ends the line, before its chevron.
     @ViewBuilder let trailing: () -> Trailing
     @ViewBuilder let detail: () -> Detail
     /// What shows under the line while it's shut.
     @ViewBuilder var folded: () -> Folded
-    @State private var expanded = false
-    @State private var thinking = false
+    @Environment(\.detailedChat) private var detailed
+    /// What the reader made of it and of its thought; nil leaves them as the view of
+    /// the chat draws them.
+    @State private var picked: Bool?
+    @State private var thoughtPicked: Bool?
+
+    private var expanded: Bool { picked ?? opens }
+    private var thinking: Bool { thoughtPicked ?? detailed }
 
     var body: some View {
         ConversationStepBox(nested: nested, failed: state == .failed && !retried) {
@@ -29,7 +37,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
                 HStack(spacing: 0) {
                     button
                     if let link { link }
-                    if let thought { ConversationThoughtChip(tool: thought, open: $thinking) }
+                    if let thought { ConversationThoughtChip(tool: thought, open: Binding(get: { thinking }, set: { thoughtPicked = $0 })) }
                 }
             } else {
                 button
@@ -39,11 +47,15 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
                 ConversationThinking(text: thought.thinking)
             }
         }
-        .preference(key: ConversationStepOpen.self, value: expanded || thinking)
+        .preference(key: ConversationStepOpen.self, value: picked == true || thoughtPicked == true)
+        .onChange(of: detailed) {
+            picked = nil
+            thoughtPicked = nil
+        }
     }
 
     private var button: some View {
-        Button { expanded.toggle() } label: {
+        Button { picked = !expanded } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 ConversationMark(state: state, running: running, retried: retried)
                 line(expanded)
@@ -62,11 +74,11 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
 
 extension ConversationStepLine where Trailing == EmptyView {
     init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
-         thought: ConversationTool? = nil, link: ConversationStepLink? = nil,
+         thought: ConversationTool? = nil, link: ConversationStepLink? = nil, opens: Bool = false,
          @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder detail: @escaping () -> Detail, @ViewBuilder folded: @escaping () -> Folded) {
         self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
-                  link: link, line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
+                  link: link, opens: opens, line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 

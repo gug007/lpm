@@ -316,6 +316,9 @@ struct ConversationUpdate {
     let usage: ConversationUsage?
     /// What holds the agent up now; nothing does when a frame doesn't say.
     let held: ConversationHeld?
+    /// The messages pinned, on a whole list and whenever they change; nil otherwise, and
+    /// always from a Mac that can't keep them.
+    let pins: [ConversationPin]?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -326,6 +329,7 @@ struct ConversationUpdate {
         more = o["more"] as? Bool ?? false
         usage = (o["usage"] as? [String: Any]).flatMap(ConversationUsage.init)
         held = ConversationHeld(o["held"] as? [String: Any])
+        pins = ConversationPin.list(o["pins"])
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }
@@ -358,9 +362,22 @@ extension Wire {
     static func conversationUnwatch(id: String, agent: String? = nil) -> String {
         named(["t": "conversationUnwatch", "id": id], agent)
     }
-    static func conversationPage(id: String, project: String, before: String, reqId: String,
+    /// Back from `before` to the entry `until` when it's given, else the few before it.
+    static func conversationPage(id: String, project: String, before: String, until: String? = nil, reqId: String,
                                  agent: String? = nil) -> String {
-        named(["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId], agent)
+        var o: [String: Any] = ["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId]
+        if let until { o["until"] = until }
+        return named(o, agent)
+    }
+    static func conversationPin(id: String, project: String, item: String, at: Date?, text: String,
+                                reqId: String) -> String {
+        var o: [String: Any] = ["t": "conversationPin", "id": id, "project": project, "item": item, "text": text,
+                                "reqId": reqId]
+        if let at { o["at"] = Int((at.timeIntervalSince1970 * 1000).rounded()) }
+        return named(o, nil)
+    }
+    static func conversationUnpin(id: String, project: String, item: String, reqId: String) -> String {
+        named(["t": "conversationUnpin", "id": id, "project": project, "item": item, "reqId": reqId], nil)
     }
     static func conversationDetail(id: String, project: String, item: String, reqId: String,
                                    agent: String? = nil) -> String {

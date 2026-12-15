@@ -43,6 +43,7 @@ import cx.lpm.mobile.core.data.terminals.typeText
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentSwitchGroup
 import cx.lpm.mobile.core.model.ConversationDensity
+import cx.lpm.mobile.core.model.ConversationViewMode
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
@@ -56,7 +57,9 @@ import cx.lpm.mobile.feature.terminal.composer.editPrompt
 import cx.lpm.mobile.feature.terminal.composer.takeBack
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 import cx.lpm.mobile.feature.terminal.settings.conversationDensity
+import cx.lpm.mobile.feature.terminal.settings.conversationView
 import cx.lpm.mobile.feature.terminal.settings.setConversationDensity
+import cx.lpm.mobile.feature.terminal.settings.setConversationView
 import cx.lpm.mobile.feature.terminal.settings.setTerminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.terminalLook
 import cx.lpm.mobile.feature.terminal.settings.terminalLooks
@@ -145,6 +148,7 @@ class TerminalViewModel @AssistedInject constructor(
             build(s, t, p, link, g, views.look, own).copy(
                 viewMode = views.mode,
                 conversationDensity = views.density,
+                conversationView = views.view,
                 conversationRead = views.read
             )
         }
@@ -163,7 +167,8 @@ class TerminalViewModel @AssistedInject constructor(
                     Own(lastSeen.value, reopened.value, saved.value, live.value)
                 ).copy(
                     viewMode = prefs.terminalViewMode,
-                    conversationDensity = prefs.conversationDensity
+                    conversationDensity = prefs.conversationDensity,
+                    conversationView = prefs.conversationView
                 )
             )
     }
@@ -433,6 +438,10 @@ class TerminalViewModel @AssistedInject constructor(
 
     fun setConversationDensity(density: ConversationDensity) {
         prefs.setConversationDensity(density)
+    }
+
+    fun setConversationView(view: ConversationViewMode) {
+        prefs.setConversationView(view)
     }
 
     fun claimControl() {

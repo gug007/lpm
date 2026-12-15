@@ -145,7 +145,9 @@ agent's answers for the copy key (`answers`); `"agentConversation"` — an agent
 conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationPage`,
 `conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
 list (`conversationImage`); `"conversationAgents"` — a Claude Code subagent's own
-conversation, named with `agent` on those requests (An agent's conversation); `"restartTerminal"` — running an ended
+conversation, named with `agent` on those requests (An agent's conversation);
+`"conversationPins"` — messages pinned in it (`conversationPin`, `conversationUnpin`, and
+`until` on `conversationPage`); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
 `newTerminal` starting an agent; `"terminalTyped"` — `newTerminal` with a command `typed`
 at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
@@ -1280,11 +1282,13 @@ agent as written.
 |---|---|
 | `{ "t": "conversationWatch", "id": "<termId>", "project": "<name>", "limit"?: N }` | Pushes `conversation` frames: the newest `limit` entries at once (80 when left out, clamped 1–200, fewer when they come to more than about 512 KiB; the newest always goes out), then what changes, checked every 500 ms — nothing while the conversation is quiet. Watching the same terminal again starts over with a whole list. The watch belongs to the connection: it ends on `conversationUnwatch` or when the socket closes, so the phone sends it again after a reconnect |
 | `{ "t": "conversationUnwatch", "id": "<termId>" }` | — (no reply) |
-| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. Refused once `before` is no longer in the conversation. Worker thread |
+| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "until"?: "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. With `until` it goes back to that entry and 20 before it instead of `limit`, as many as fit in about 512 KiB: ask again from the first entry it brings until `until` is among them. Refused once `before` or `until` is no longer in the conversation. Worker thread |
+| `{ "t": "conversationPin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "at"?: N, "text": "…", "reqId": <any> }` | `{ "t": "conversationPin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — pins a `"prompt"` or `"text"` entry, for every device: `at` is the entry's and `text` all of the message's words, which the Mac makes the pin's `label` and `preview` from. A reply written in pieces is pinned by its last entry, with every piece's words. 50 a conversation at most. Only when `features` has `"conversationPins"`. Worker thread |
+| `{ "t": "conversationUnpin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationUnpin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` |
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld, "pins"?: [ConversationPin…] }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1310,6 +1314,21 @@ under 20%, that opens a card: "Context", "N% left", a bar, "61k of 200k tokens u
 ("Claude plan, this week" · "N% used") when the phone has it, and "Claude compacts the
 conversation on its own when context runs low." (Codex by name for Codex). The newest
 compacted notice ends in "N% left now", which opens the same card.
+
+**ConversationPin**: `{ "id": "<entry id>", "at"?: N, "label": "…", "preview"?: "…" }` — a
+message the person pinned, oldest first: how it starts and goes on, without its Markdown.
+The computer keeps them with the session, so every device shows the same ones. Every
+`reset: true` frame carries them, `[]` when there are none, and so does the first frame
+after they change, with no entry needing to; keep the last ones a frame carried. A Mac
+that can't keep them never sends any, nor does an agent's own conversation (`agent`), and
+the phone then offers no Pin. While there are pins a bar across the top of the chat, in
+place of the line with the current prompt, shows the last one that starts above the top
+of the screen, or the last of all when none does: a tick for each, `label` over `preview`
+(its day and time without one), "2 of 3", and a list of them all to go to or unpin.
+Going to one brings its message to the top, tinted for a moment: an entry the phone
+doesn't have is paged back to with `until`, and one folded into a finished turn's work has
+the work opened. Pin and Unpin are first in a prompt's menu and in More under a reply, or a
+button beside it once Customize Footer switches it on.
 
 **ConversationHeld**: what holds Claude Code up now, which its transcript doesn't say, so
 the Mac reads it off the tab's screen (`agent_screen_held.rs`, the twin of the desktop's

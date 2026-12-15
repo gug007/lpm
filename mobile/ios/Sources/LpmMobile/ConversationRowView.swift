@@ -20,6 +20,8 @@ struct ConversationRowActions {
     var onRunCommand: ((String) -> Void)?
     /// The work rows opened, finished turns' and runs of steps', by row.
     let opened: Binding<Set<String>>
+    /// The finished turns' work rows shut in the detailed view, which draws them open.
+    var shut: Binding<Set<String>> = .constant([])
     /// The agent, as a notice names it.
     var agent = "the agent"
     /// The agent, as the lock screen names a reply read aloud.
@@ -68,11 +70,13 @@ struct ConversationRowView: View, Equatable {
     var stoppedAfter: Int?
     /// The edit whose diff shows under its line: the newest in the turn the agent is on.
     var preview: String?
+    /// Steps cut from a longer run, with more of it above or below.
+    var joins: ConversationStepJoins?
     let actions: ConversationRowActions
 
     static func == (a: Self, b: Self) -> Bool {
         a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next && a.last == b.last
-            && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
+            && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.joins == b.joins && a.actions.agent == b.actions.agent
             && a.actions.agentName == b.actions.agentName && a.actions.projectLabel == b.actions.projectLabel
             && a.actions.provider == b.actions.provider && a.meter == b.meter
             && a.actions.source == b.actions.source
@@ -93,7 +97,8 @@ struct ConversationRowView: View, Equatable {
     var body: some View {
         switch row {
         case .steps(let steps, let over):
-            ConversationStepsRow(id: row.id, steps: steps, over: over, live: live, preview: preview, actions: actions)
+            ConversationStepsRow(id: row.id, steps: steps, over: over, live: live, preview: preview, joins: joins,
+                                 actions: actions)
         case .agent(let item):
             if let tool = item.tool, let run = tool.agent {
                 ConversationAgentCard(source: actions.source, item: item, tool: tool, run: run, live: live,
@@ -128,6 +133,7 @@ struct ConversationRowView: View, Equatable {
             case .prompt(let text, let images):
                 ConversationPrompt(text: text, images: images, at: item.at, origin: item.origin,
                                    image: (actions.source, item.id), links: actions.promptLinks(item.id),
+                                   pin: PinnableMessage(item),
                                    onCompose: { text in
                                        if let edit = actions.onEditPrompt { edit(text, item.id, images) }
                                        else { actions.onCompose(text) }
@@ -136,7 +142,7 @@ struct ConversationRowView: View, Equatable {
                                    onFork: actions.onFork.map { fork in { fork(item.id) } },
                                    onCollapse: { actions.opened.wrappedValue.removeAll() })
             case .text(let text):
-                answer(text, at: item.id, reply: false, media: ConversationMedia.placed([item]))
+                answer(text, at: item.id, reply: false, media: ConversationMedia.placed([item]), pin: PinnableMessage(item))
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
@@ -147,13 +153,13 @@ struct ConversationRowView: View, Equatable {
             }
         case .reply(let item, let lead, let meta):
             answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), at: item.id, reply: true,
-                   media: ConversationMedia.placed(lead + [item]), meta: meta)
+                   media: ConversationMedia.placed(lead + [item]), meta: meta, pin: PinnableMessage(item, lead: lead))
         }
     }
 
     private func answer(_ text: String, at: String, reply: Bool,
                         media: (made: [ConversationMedia], named: [ConversationMedia]),
-                        meta: ConversationReplyMeta? = nil) -> some View {
+                        meta: ConversationReplyMeta? = nil, pin: PinnableMessage?) -> some View {
         ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project,
                            source: actions.source, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
@@ -163,7 +169,7 @@ struct ConversationRowView: View, Equatable {
                            meta: meta, undoHeld: live, provider: actions.provider, last: last,
                            filesOpen: reply && open, onFiles: { toggleOpen() }, onReview: actions.onReview,
                            onOpenPath: actions.onOpenPath,
-                           onCompose: actions.onCompose, onFork: actions.onFork.map { fork in { fork(at) } },
+                           onCompose: actions.onCompose, pin: pin, onFork: actions.onFork.map { fork in { fork(at) } },
                            onForkCopy: actions.onForkCopy.map { fork in { fork(at) } },
                            onRunCommand: actions.onRunCommand)
             .equatable()

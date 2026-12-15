@@ -1,4 +1,5 @@
 import type { IBuffer, IBufferCell, IBufferRange } from "@xterm/xterm";
+import { type CommandBlock, commandsAbove, lineTop, readBlock } from "./commandBlock";
 import { readCommand } from "./commandDetect";
 import { readLineWindow, type LineWindow } from "./lineWindow";
 
@@ -7,12 +8,9 @@ export interface CommandMatch {
   range: IBufferRange;
 }
 
-// A line's indent, a list or reply bullet, and a `$ ` prompt in front of it.
-const GUTTER = /^\s*(?:[⏺•●◦▪*-]\s+)?(\$\s+)?/;
 const BACKTICKS = /`([^`]+)`/g;
-const MAX_CONTINUED = 20;
 // How far a colored span is followed onto the rows an agent wrapped it to.
-const MAX_SPAN_ROWS = 4;
+const MAX_SPAN_ROWS = 40;
 
 interface Cell {
   x: number;
@@ -146,48 +144,18 @@ function windowRange(win: LineWindow, from: number, to: number): IBufferRange {
   };
 }
 
-function body(text: string): { from: number; prompted: boolean } {
-  const gutter = GUTTER.exec(text);
-  return { from: gutter?.[0].length ?? 0, prompted: !!gutter?.[1] };
+// Whether a command can start on row `top`: nothing above it, a blank, a label
+// like "Then run:", or another command of the same block.
+function opensBlock(buffer: IBuffer, top: number, afterCommand: () => boolean): boolean {
+  if (top === 0) return true;
+  const text = readLineWindow(buffer, top - 1).text.trim();
+  return text === "" || text.endsWith(":") || (!/(?:[\\|]|&&)$/.test(text) && afterCommand());
 }
 
-const lineCommand = (text: string) => readCommand(text.slice(body(text).from), true);
-
-// Whether a command line can start below row `y`: nothing above it, a blank,
-// a label like "Then run:", or another command of the same block.
-function opensBlock(buffer: IBuffer, y: number): boolean {
-  if (y < 0) return true;
-  const text = readLineWindow(buffer, y).text.trim();
-  return text === "" || text.endsWith(":") || lineCommand(text) !== null;
-}
-
-// A line that reads as a command on its own, with its `\` continuations.
-function wholeLine(buffer: IBuffer, index: number): CommandMatch | null {
-  const win = readLineWindow(buffer, index);
-  const { from, prompted } = body(win.text);
-  if (from >= win.text.length) return null;
-  let command = readCommand(win.text.slice(from), true);
-  if (!command) return null;
-  const top = win.y[0];
-  const above = top > 0 ? readLineWindow(buffer, top - 1).text : "";
-  if (above.trimEnd().endsWith("\\")) return null;
-  if (!prompted && !opensBlock(buffer, top - 1)) return null;
-  let to = from + command.length - 1;
-  if (command.endsWith("\\")) {
-    to = win.text.length - 1;
-    const parts = [command.slice(0, -1).trim()];
-    let next = win.y[win.y.length - 1] + 1;
-    for (let n = 0; n < MAX_CONTINUED && buffer.getLine(next); n++) {
-      const row = readLineWindow(buffer, next);
-      const text = row.text.trim();
-      parts.push(text.replace(/\\$/, "").trim());
-      if (!text.endsWith("\\")) break;
-      next = row.y[row.y.length - 1] + 1;
-    }
-    command = parts.filter(Boolean).join(" ");
-  }
-  return { command, range: windowRange(win, from, to) };
-}
+const blockMatch = ({ command, line, from, to }: CommandBlock): CommandMatch => ({
+  command: command!,
+  range: windowRange(line, from, to),
+});
 
 const atOrBefore = (a: IBufferRange["start"], b: IBufferRange["start"]) => a.y < b.y || (a.y === b.y && a.x <= b.x);
 const overlaps = (a: IBufferRange, b: IBufferRange) => atOrBefore(a.start, b.end) && atOrBefore(b.start, a.end);
@@ -204,8 +172,14 @@ export function scanCommands(buffer: IBuffer, bufferLineNumber: number, cols: nu
     if (touchesRow(m.range, bufferLineNumber) && !found.some((f) => overlaps(f.range, m.range))) found.push(m);
   };
 
-  const line = wholeLine(buffer, index);
-  if (line) add(line);
+  const top = lineTop(buffer, index, cols);
+  const block = readBlock(buffer, top, cols);
+  // Part of a command would run as something else, so one without a clear end
+  // isn't offered, nor is any piece of it.
+  if (block && block.command === null) return [];
+  let above: ReturnType<typeof commandsAbove> | null = null;
+  const aboveTop = () => (above ??= commandsAbove(buffer, top, cols));
+  if (block && (block.prompted || opensBlock(buffer, top, () => aboveTop().after))) add(blockMatch(block));
 
   for (const chain of colorChains(buffer, index)) {
     const command = readCommand(chainText(chain, cols, buffer));
@@ -219,5 +193,5 @@ export function scanCommands(buffer: IBuffer, bufferLineNumber: number, cols: nu
     const from = m.index + 1 + (m[1].length - m[1].trimStart().length);
     add({ command, range: windowRange(win, from, from + command.length - 1) });
   }
-  return found;
+  return found.length > 0 && !block?.prompted && aboveTop().inside ? [] : found;
 }

@@ -3,6 +3,7 @@
 
 import type { GalleryChapter } from "../gallery/galleryModel";
 import type { TokenUsage } from "../types";
+import type { ChatPin } from "./chatPins";
 
 export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
 export type ToolState = "running" | "done" | "failed";
@@ -174,6 +175,8 @@ export interface ConversationFrame {
   items?: ConversationItem[];
   more?: boolean;
   usage?: ConversationUsage;
+  /** The pinned messages, with a whole list and as they change; never from a host that keeps none. */
+  pins?: ChatPin[];
 }
 
 export interface ConversationPage {

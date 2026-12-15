@@ -45,6 +45,7 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.OpenAgent
+import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -360,6 +361,7 @@ class ConversationViewModel @AssistedInject constructor(
             showsImages = conversations?.showsImages == true,
             links = shown.links,
             newRow = newRow,
+            newEntry = shown.firstNew,
             reply = ConversationRow.lastReply(rows),
             readMark = readMark(shown, status.projects),
             plan = if (working) shown.plan else null,
@@ -374,6 +376,8 @@ class ConversationViewModel @AssistedInject constructor(
             screen = screen,
             heldUp = list.held,
             ahead = promptAhead.read(list.items, list.loaded, agent),
+            pins = list.pins,
+            placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more),
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }

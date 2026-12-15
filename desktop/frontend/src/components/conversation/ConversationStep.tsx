@@ -1,5 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { copyToClipboard } from "../../copyToClipboard";
+import { useDetailedChat } from "../../conversation/chatView";
+import { showsDiff } from "../../conversation/preview";
 import type { ToolItem } from "../../conversation/types";
 import { LineCounts } from "../LineCounts";
 import { ConversationMark, markTone } from "./ConversationMark";
@@ -20,7 +22,8 @@ function stepText(item: ToolItem): string {
 }
 
 // One thing the agent did, on one line of its card; a click opens what it was
-// given and what came back. A failed call stays shut: its note says why.
+// given and what came back. A failed call stays shut: its note says why. The
+// detailed chat opens an edit to its diff.
 export const ConversationStep = memo(function ConversationStep({ item, aside }: { item: ToolItem; aside?: ReactNode }) {
   const { openFile } = useConversationScope();
   const live = useConversationState((state) => state.live);
@@ -31,7 +34,8 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   const running = tone === "running" && item.what === "run";
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
-  const [open, setOpen] = useKept(stepKey(item.id));
+  const opens = useDetailedChat() && showsDiff(item);
+  const [open, setOpen] = useKept(stepKey(item.id), opens);
   const line = useStepLine();
   const tones = useStepTones();
   // A failure put right recedes. One still open keeps the muted gray, as the faint
@@ -77,7 +81,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
         {running && item.at !== undefined && <ConversationStepClock since={item.at} />}
       </ConversationFoldRow>
       {running && <ConversationStepTail command={item.command} lines={item.tail ?? []} />}
-      {open ? <ConversationStepDetail item={item} /> : previewed && <ConversationEditPreview item={item} />}
+      {open ? <ConversationStepDetail item={item} calm={opens} /> : previewed && <ConversationEditPreview item={item} />}
       {menu(menuItems)}
     </div>
   );

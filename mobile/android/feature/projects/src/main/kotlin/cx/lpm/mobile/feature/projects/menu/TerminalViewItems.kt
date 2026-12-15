@@ -10,13 +10,14 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.model.ConversationDensity
+import cx.lpm.mobile.core.model.ConversationViewMode
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
 /**
  * The menu's View section: an agent tab as its terminal or as its conversation, and
- * how the conversation is laid out while it shows.
+ * while it shows, how much of the work it shows and how it's laid out.
  */
 @Composable
 internal fun ColumnScope.TerminalViewItems(view: TerminalViewChoice) {
@@ -41,6 +42,23 @@ internal fun ColumnScope.TerminalViewItems(view: TerminalViewChoice) {
         )
     }
     if (view.mode == TerminalViewMode.Conversation) {
+        ContextMenuSubmenu(
+            title = stringResource(ProjectsR.string.menu_view_chat_view),
+            icon = painterResource(R.drawable.ic_visibility),
+            subtitle = view.view.label
+        ) {
+            ConversationViewMode.entries.forEach { shows ->
+                ContextMenuItem(
+                    title = shows.label,
+                    onClick = { view.onPickView(shows) },
+                    trailingIcon = if (shows == view.view) {
+                        painterResource(R.drawable.ic_check)
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
         ContextMenuSubmenu(
             title = stringResource(ProjectsR.string.menu_view_layout),
             icon = painterResource(R.drawable.ic_density_small),

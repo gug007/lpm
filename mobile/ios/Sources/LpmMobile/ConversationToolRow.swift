@@ -6,6 +6,7 @@ import SwiftUI
 struct ConversationToolRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.plainSteps) private var plain
+    @Environment(\.detailedChat) private var detailed
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -45,8 +46,9 @@ struct ConversationToolRow: View, Equatable {
     }
 
     private var stepLine: some View {
-        ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
-                             spoken: spoken, nested: nested, thought: thought, link: link) { expanded in
+        let opens = detailed && tool.showsDiff
+        return ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
+                                    spoken: spoken, nested: nested, thought: thought, link: link, opens: opens) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -64,7 +66,8 @@ struct ConversationToolRow: View, Equatable {
             }
         } detail: {
             ConversationToolDetail(source: source, item: item, tool: tool,
-                                   file: ConversationDiffFile(source.project, tool), onOpenPath: onOpenPath)
+                                   file: ConversationDiffFile(source.project, tool), calm: opens,
+                                   onOpenPath: onOpenPath)
         } folded: {
             if previews {
                 ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
@@ -181,7 +184,17 @@ struct ConversationToolDetail: View {
     let tool: ConversationTool
     /// An edit's file, to head its change with; nil for any other call.
     var file: ConversationDiffFile?
+    /// It opened by itself: it loads once it's been near the screen a moment, so a fast
+    /// scroll doesn't ask for each one it passes, and holds the room its diff will take.
+    var calm = false
     let onOpenPath: (String) -> Void
+
+    private static let calmWait = Duration.milliseconds(120)
+    /// A diff's lines, as many as it shows before the rest is asked for, and their height.
+    private var room: CGFloat? {
+        guard calm, let added = tool.added, let removed = tool.removed else { return nil }
+        return CGFloat(min(24, added + removed)) * 16
+    }
 
     private var path: String { tool.path }
 
@@ -198,6 +211,7 @@ struct ConversationToolDetail: View {
             switch detail {
             case .loading, nil:
                 ProgressView().controlSize(.small).waitIn()
+                    .frame(minHeight: room, alignment: .top)
             case .failed(let error):
                 Text(error).font(.footnote).foregroundStyle(.red)
             case .parts(let found):
@@ -227,6 +241,12 @@ struct ConversationToolDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
+        .task(id: tool.state) {
+            if calm, detail == nil {
+                try? await Task.sleep(for: Self.calmWait)
+                guard !Task.isCancelled else { return }
+            }
+            await model.conversations.loadDetail(source, item)
+        }
     }
 }

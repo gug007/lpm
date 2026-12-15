@@ -7,6 +7,7 @@ struct AgentConversationView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
+    @AppStorage(ConversationViewMode.storageKey) private var mode = ConversationViewMode.standard
     let source: AnswerSource
     /// The terminal's, behind a dark conversation.
     let background: Color
@@ -41,6 +42,8 @@ struct AgentConversationView: View {
     @State private var askedBefore: String?
     /// The finished turns' work rows opened, by row.
     @State private var opened: Set<String> = []
+    /// The ones shut in the detailed view, which draws them open.
+    @State private var shut: Set<String> = []
     @State private var cache = ConversationShownCache()
     @State private var promptAhead = ConversationPromptAhead()
     /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
@@ -66,14 +69,15 @@ struct AgentConversationView: View {
         // Where this tab's chat and its forks part, which a subagent's chat has none of.
         let forks = source.agent == nil
             ? model.terminals[source.project]?.first { $0.id == source.terminal }?.forks ?? [] : []
-        let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew, forks: forks)
+        let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew, forks: forks,
+                                as: mode, opened: opened, shut: shut)
         let newRow = shown.newRow
         let named = providerMeta(model.conversationProvider(source)).short
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
                                              onEditPrompt: onEditPrompt,
                                              onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
-                                             opened: $opened,
+                                             opened: $opened, shut: $shut,
                                              agent: named, agentName: named,
                                              projectLabel: model.projectLabel(source.project),
                                              onSend: onSend,
@@ -94,9 +98,13 @@ struct AgentConversationView: View {
                                                      }
                                                  }
                                              },
-                                             onShowItem: { [rows = shown.rows] id in
-                                                 if let row = rows.first(where: { $0.holds(id) }) {
+                                             onShowItem: { [shown] id in
+                                                 if let row = shown.drawn.holder(of: id) {
                                                      reveal = ConversationReveal(row.id)
+                                                 } else if let left = shown.rows.first(where: { $0.holds(id) }) {
+                                                     // In work the focus view leaves out until it's opened.
+                                                     opened.insert(left.id)
+                                                     reveal = ConversationReveal(left.id)
                                                  }
                                              })
         let last = shown.live ? nil : list.items.last?.id
@@ -119,36 +127,36 @@ struct AgentConversationView: View {
         // What the agent asks that no report says it waits on, such as before it
         // starts (ConversationScreenAsk).
         let readsStart = list.loaded && list.error == nil && list.sending.isEmpty && !live
-        let room = ConversationPinnedPrompt.room(typeSize)
+        let placed = PlacedPin.place(list.pins ?? [], in: shown.pinnable, more: list.more)
+        // The pins' bar is beside the list, and the pinned prompt's line over it.
+        let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : ConversationPinsBar.room
+        let line = placed.isEmpty ? room : room + 1
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, newest: shown.newest,
-                            start: newRow, reveal: reveal, above: room,
+                            start: newRow, reveal: reveal, above: room, drawnAs: mode.rawValue,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                     if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
-                    ForEach(Array(shown.rows.enumerated()), id: \.element.id) { index, row in
-                        VStack(alignment: .leading, spacing: 14) {
-                            if row.id == newRow { ConversationNewDivider() }
+                    ForEach(Array(shown.drawn.enumerated()), id: \.element.id) { index, drawn in
+                        let row = drawn.row
+                        let above = index > 0 ? shown.drawn[index - 1] : nil
+                        // Steps under the "New" divider aren't right under the words.
+                        let space = drawn.joins?.above == true ? 0
+                            : spaceAbove(above?.row, row, compact: density == .compact && row.id != newRow)
+                        ConversationPlacedRow(row: drawn, above: above, space: space, startsNew: row.id == newRow) {
                             // Only the row with the previewed edit is given it, so a new
                             // one leaves the others as they are.
-                            ConversationRowView(row: row, live: shown.live, open: opened.contains(row.id),
+                            ConversationRowView(row: row, live: shown.live,
+                                                open: opened.contains(row.id) || shut.contains(row.id),
                                                 next: row.id == last, last: row.id == shown.reply,
                                                 stoppedAfter: shown.stopped[row.id],
                                                 preview: preview.flatMap { row.holds($0) ? $0 : nil },
-                                                actions: actions)
+                                                joins: drawn.joins, actions: actions)
                                 .equatable()
                         }
-                        // Steps under the "New" divider aren't right under the words.
-                        .spaced(spaceAbove(index > 0 ? shown.rows[index - 1] : nil, row,
-                                           compact: density == .compact && row.id != newRow))
                         .id(row.id)
-                        .onGeometryChange(for: Bool.self) { proxy in
-                            let frame = proxy.frame(in: .scrollView)
-                            return frame.minY <= room && frame.maxY > room
-                        } action: { atTop in
-                            if atTop, top.row != row.id { top.row = row.id }
-                        }
+                        .tracked(row.id, at: line, by: top)
                     }
                 }
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
@@ -175,15 +183,23 @@ struct AgentConversationView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.top, ConversationViewSwitch.room)
+            .padding(.bottom, 14)
             // A line a reader takes in at once, on an iPad or a phone on its side.
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
             .background(SpeechDragWatcher { model.speech.follow.leave() })
         }
         .overlay(alignment: .top) {
-            ConversationPinnedPromptOver(rows: shown.rows, top: top) { reveal = ConversationReveal($0) }
+            if placed.isEmpty {
+                ConversationPinnedPromptOver(rows: shown.viewed, top: top) { reveal = ConversationReveal($0) }
+            }
         }
+        .modifier(ConversationViewLayer(shown: shown, top: top, pinsPrompt: placed.isEmpty, seesEnd: seesEnd,
+                                        surface: surface, opened: $opened, shut: $shut, reveal: $reveal))
+        .modifier(ConversationPinsLayer(source: source, pins: list.pins, placed: placed, rows: shown.pinnable, top: top,
+                                        opened: Binding { opened } set: { opened = $0; shut.subtract($0) },
+                                        reveal: $reveal))
         .overlay { placeholder(list, live: live) }
         // What was opened to read the turns before a new prompt shuts, so it doesn't
         // push the new turn down.

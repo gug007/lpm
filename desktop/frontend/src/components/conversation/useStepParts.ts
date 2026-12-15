@@ -8,8 +8,13 @@ import { useConversationScope } from "./conversationScope";
 // still running is read again when it ends, as a subagent's is once it reports.
 const read = new Kept<Part[]>(200);
 
+// A step that opens by itself is read once it's been drawn this long, so a fast
+// scroll doesn't read the transcript for each one it passes.
+const CALM_MS = 120;
+
 export function useStepParts(
   item: Pick<ToolItem, "id" | "state" | "agent"> | undefined,
+  calm = false,
 ): { parts: Part[] | null; error: string | null } {
   const { projectName, session } = useConversationScope();
   const key = item ? `${session.sessionId}\u0000${item.id}\u0000${item.state}\u0000${!!item.agent?.report}` : "";
@@ -31,18 +36,22 @@ export function useStepParts(
     }
     let alive = true;
     setError(null);
-    AgentConversationDetail(projectName, session.provider, session.sessionId, id, session.agent)
-      .then((detail) => {
-        if (!alive) return;
-        const found = detail.ok ? detail.parts : [];
-        read.set(key, found);
-        setHeld({ id, parts: found });
-      })
-      .catch((err) => alive && setError(String(err)));
+    const ask = () =>
+      AgentConversationDetail(projectName, session.provider, session.sessionId, id, session.agent)
+        .then((detail) => {
+          if (!alive) return;
+          const found = detail.ok ? detail.parts : [];
+          read.set(key, found);
+          setHeld({ id, parts: found });
+        })
+        .catch((err) => alive && setError(String(err)));
+    const timer = calm ? setTimeout(ask, CALM_MS) : undefined;
+    if (!calm) void ask();
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
-  }, [key, projectName, session.provider, session.sessionId, session.agent, item?.id]);
+  }, [key, projectName, session.provider, session.sessionId, session.agent, item?.id, calm]);
 
   return { parts: held && held.id === item?.id ? held.parts : null, error };
 }

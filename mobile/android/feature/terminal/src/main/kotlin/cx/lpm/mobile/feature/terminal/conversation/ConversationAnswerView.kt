@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationReplyMeta
+import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.ReplyFooterItem
 import cx.lpm.mobile.core.ui.media.ConversationMediaMade
 import cx.lpm.mobile.core.ui.media.ConversationMediaShots
@@ -47,9 +49,12 @@ internal fun ConversationAnswer(
     /** The agent is at work, so the turn's undo waits. */
     undoHeld: Boolean = false,
     /** On the reply the session ends on: marking it read, at the end of its line. */
-    readMark: SessionReadMark? = null
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    readMark: SessionReadMark? = null,
+    /** What pinning it keeps; null where it can't be. */
+    pin: PinnableMessage? = null
+) = Box(modifier, propagateMinConstraints = true) {
+    ConversationPinMark(pin)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MarkdownText(
             text = text,
             spanLink = links::path,
@@ -100,7 +105,8 @@ internal fun ConversationAnswer(
                     reading = reading?.mode,
                     onRead = reading?.toggle,
                     onFork = at?.let { id -> actions.onFork?.let { fork -> { fork(id) } } },
-                    onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } }
+                    onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } },
+                    pin = pin
                 )
                 meta?.undo?.let { ConversationUndoTurnButton(it, actions, undoHeld, inline = true) }
             }

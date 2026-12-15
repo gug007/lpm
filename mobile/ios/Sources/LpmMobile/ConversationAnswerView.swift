@@ -39,6 +39,7 @@ struct ConversationAnswer: View, Equatable {
     var onReview: (String?) -> Void = { _ in }
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
+    var pin: PinnableMessage?
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
     var onRunCommand: ((String) -> Void)?
@@ -46,7 +47,7 @@ struct ConversationAnswer: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
             && a.meta == b.meta && a.undoHeld == b.undoHeld && a.provider == b.provider && a.filesOpen == b.filesOpen
-            && a.last == b.last
+            && a.last == b.last && a.pin == b.pin
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
@@ -90,6 +91,7 @@ struct ConversationAnswer: View, Equatable {
                 }
             }
         }
+        .background { ConversationPinMark(message: pin) }
     }
 
     private func metaLine(_ shown: [(item: ReplyFooterItem, text: String)]) -> some View {
@@ -104,7 +106,7 @@ struct ConversationAnswer: View, Equatable {
         HStack(spacing: 0) {
             ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
                 { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
-            }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
+            }, onCompose: onCompose, pin: pin, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
             if let undo = meta?.undo, let source {
                 ConversationUndoTurnButton(undo: undo, source: source, held: undoHeld, inline: true)
             }

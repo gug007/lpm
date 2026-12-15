@@ -625,6 +625,19 @@ body {
   }
 }
 
+@keyframes pin-arrived {
+  0%,
+  45% {
+    background-color: color-mix(in srgb, var(--accent-blue) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.pin-arrived {
+  animation: pin-arrived 1.9s ease-out both;
+}
+
 @keyframes settings-search-flash {
   0%,
   25% {

@@ -15,6 +15,7 @@ struct ConversationStepsRow: View {
     let over: Bool
     let live: Bool
     var preview: String?
+    var joins: ConversationStepJoins?
     let actions: ConversationRowActions
     @State private var reading = false
 
@@ -26,7 +27,7 @@ struct ConversationStepsRow: View {
                                 edits: ConversationEditsSum(calls.filter { $0.tool?.what == "edit" && $0.tool?.state == .done }),
                                 live: live, actions: actions)
         } else {
-            ConversationStepsCard(steps: steps, live: live, preview: preview, actions: actions)
+            ConversationStepsCard(steps: steps, live: live, preview: preview, joins: joins, actions: actions)
                 .onPreferenceChange(ConversationStepOpen.self) { open in
                     if !over { reading = open }
                 }

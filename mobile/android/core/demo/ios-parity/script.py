@@ -189,6 +189,12 @@ for item in ['payments', 'test', 'done', 'nope']:
     at(47400, 'conversationDetail', id='demo-storefront-claude', project='storefront',
        item='demo-storefront-claude/' + item, reqId='c-' + item)
 at(47400, 'conversationPage', id='demo-storefront-claude', project='storefront', before='demo-storefront-claude/ask', reqId='c-p')
+# two of its messages pinned, the later one first, and one taken off
+at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done',
+   at=1792089040000, text='Done — **checkout** is now a two-step flow:\n\n- **lib/payments.ts** — payments', reqId='c-1')
+at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask',
+   text='Implement the checkout redesign', reqId='c-2')
+at(47450, 'conversationUnpin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', reqId='c-3')
 # going back to before a prompt: one it doesn't hold, then one it does
 at(47500, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='nope', skip=0,
    restore='conversation', reqId='r1')
