@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 /// How long an idle link sleeps between its own checks (silence, revocation).
 pub(crate) const IDLE_TICK: Duration = Duration::from_secs(1);
 /// How long the watch blocks before checking whether its link is gone. Dropping
-/// the watch shuts the socket's reading side, which wakes it sooner and leaves
-/// the link free to write its goodbye.
+/// the watch ends its read, which wakes it sooner and leaves the link free to
+/// write its goodbye.
 const WATCH_TICK: Duration = Duration::from_secs(5);
 
 /// Queued in place of a frame to wake the loop. No frame is ever empty.
@@ -27,7 +27,9 @@ pub(crate) struct InboundWatch {
     arrived: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
     resume: Sender<()>,
-    tcp: TcpStream,
+    /// The handle the thread reads: on Windows a read timeout belongs to one
+    /// handle, not to every clone of the socket.
+    tcp: Arc<TcpStream>,
 }
 
 impl InboundWatch {
@@ -37,13 +39,13 @@ impl InboundWatch {
         tcp: &TcpStream,
         wake: impl Fn() -> bool + Send + 'static,
     ) -> io::Result<Self> {
-        let watched = tcp.try_clone()?;
-        watched.set_read_timeout(Some(WATCH_TICK))?;
+        let tcp = Arc::new(tcp.try_clone()?);
+        tcp.set_read_timeout(Some(WATCH_TICK))?;
         let arrived = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let (resume, parked) = mpsc::channel();
         let (seen, done, owner) = (arrived.clone(), stop.clone(), std::thread::current());
-        let tcp = tcp.try_clone()?;
+        let watched = tcp.clone();
         std::thread::Builder::new()
             .name("link-watch".into())
             .spawn(move || watch(watched, seen, done, parked, owner, wake))?;
@@ -72,11 +74,23 @@ impl Drop for InboundWatch {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         let _ = self.tcp.shutdown(Shutdown::Read);
+        #[cfg(windows)]
+        cancel_blocked_read(&self.tcp);
+    }
+}
+
+/// On Windows the shutdown only ends reads that start after it; one already
+/// blocked has to be cancelled.
+#[cfg(windows)]
+fn cancel_blocked_read(tcp: &TcpStream) {
+    use std::os::windows::io::AsRawSocket;
+    unsafe {
+        windows_sys::Win32::System::IO::CancelIoEx(tcp.as_raw_socket() as _, std::ptr::null());
     }
 }
 
 fn watch(
-    tcp: TcpStream,
+    tcp: Arc<TcpStream>,
     arrived: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
     parked: Receiver<()>,

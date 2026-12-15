@@ -40,7 +40,12 @@ pub(super) fn key(terminal: &str, agent: &str) -> String {
     }
 }
 
-pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<AtomicBool> {
+pub(super) fn watch(
+    hub: &RemoteHub,
+    out: SyncSender<String>,
+    v: &Value,
+    away: Arc<super::away::Away>,
+) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
     let hub = hub.clone();
@@ -55,6 +60,9 @@ pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<
         let mut feed = Feed::new(id.clone(), project, limit).of_agent(agent);
         let mut looked = None;
         while !stopped.load(Ordering::SeqCst) {
+            if !away.wait_back(&stopped) {
+                break;
+            }
             let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
             // A subagent is read, not watched at work.
             let held = session.as_ref().filter(|s| s.provider == "claude" && !of_agent);

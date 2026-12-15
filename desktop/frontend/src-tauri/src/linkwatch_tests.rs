@@ -182,5 +182,5 @@ fn watching_again_puts_back_the_watch_read_timeout() {
     let watch = InboundWatch::start(&near, waking(tx)).unwrap();
     near.set_read_timeout(Some(Duration::from_millis(25))).unwrap();
     watch.resume();
-    assert_eq!(near.read_timeout().unwrap(), Some(WATCH_TICK));
+    assert_eq!(watch.tcp.read_timeout().unwrap(), Some(WATCH_TICK));
 }

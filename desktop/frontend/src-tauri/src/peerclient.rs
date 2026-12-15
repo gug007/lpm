@@ -1863,8 +1863,27 @@ fn autosync_engine(app: Option<&AppHandle>) -> Option<crate::autosync::Engine> {
 
 // --- connection thread --------------------------------------------------------
 
+/// What a disconnected peers row shows: its error and its SSH forward's state.
+type Shown = (String, &'static str);
+
+impl PeerConn {
+    fn shown(&self) -> Shown {
+        let tunnel = self.tunnel.lock().unwrap().as_ref().map_or("", |t| t.state().as_str());
+        (self.last_error.lock().unwrap().clone(), tunnel)
+    }
+}
+
+/// Whether a dial that ended changes what the peers rows show. A machine that's
+/// away fails the same way every 30 s, and each `peer-state-changed` reloads the
+/// window's lists and every phone's machine list. A retired connection always
+/// tells: its row goes or starts over.
+fn shows_change(was_up: bool, retired: bool, told: Option<&Shown>, now: &Shown) -> bool {
+    was_up || retired || told != Some(now)
+}
+
 fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
     let mut backoff = BACKOFF_MIN;
+    let mut told: Option<Shown> = None;
     loop {
         if !conn.enabled.load(Ordering::SeqCst)
             || conn.generation.load(Ordering::SeqCst) != generation
@@ -1890,7 +1909,7 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
                 *conn.last_error.lock().unwrap() = e;
             }
         }
-        conn.connected.store(false, Ordering::Relaxed);
+        let was_up = conn.connected.swap(false, Ordering::Relaxed);
         conn.supports_sync.store(false, Ordering::Relaxed);
         conn.supports_sync2.store(false, Ordering::Relaxed);
         *conn.out.lock().unwrap() = None;
@@ -1900,10 +1919,14 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
         conn.phones.lock().unwrap().clear();
         crate::porttunnel::drop_client_conn(&conn.slug);
         conn.fail_pending(PEER_DISCONNECTED);
-        emit_state_changed(&hub);
-        if !conn.enabled.load(Ordering::SeqCst)
-            || conn.generation.load(Ordering::SeqCst) != generation
-        {
+        let retired = !conn.enabled.load(Ordering::SeqCst)
+            || conn.generation.load(Ordering::SeqCst) != generation;
+        let now = conn.shown();
+        if shows_change(was_up, retired, told.as_ref(), &now) {
+            emit_state_changed(&hub);
+        }
+        told = Some(now);
+        if retired {
             return;
         }
         std::thread::sleep(backoff);
@@ -3624,6 +3647,18 @@ fn local_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_machine_that_stays_away_tells_the_window_only_when_its_row_changes() {
+        let refused: Shown = ("connection refused".into(), "");
+        assert!(shows_change(false, false, None, &refused));
+        assert!(!shows_change(false, false, Some(&refused), &refused));
+        assert!(shows_change(false, false, Some(&refused), &("timed out".into(), "")));
+        assert!(shows_change(true, false, Some(&refused), &refused));
+        assert!(shows_change(false, true, Some(&refused), &refused));
+        let ssh: Shown = ("ssh exited with code 255".into(), "connecting");
+        assert!(shows_change(false, false, Some(&ssh), &(ssh.0.clone(), "down")));
+    }
 
     #[test]
     fn sub_frame_carries_from_only_once_an_offset_is_known() {

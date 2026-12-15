@@ -20,9 +20,14 @@ class AgentDialogWaitTest {
         testScheduler.runCurrent()
     }
 
-    private fun TestScope.ready(): Pair<FakeSocket, AgentDialogStore> {
+    private fun TestScope.ready(): Pair<FakeSocket, AgentDialogStore> =
+        harness().let { (socket, h) ->
+            socket to h.session.store()
+        }
+
+    private fun TestScope.harness(): Pair<FakeSocket, SessionHarness> {
         val h = SessionHarness(this)
-        return h.connectReady(features = listOf("agentDialog")) to h.session.store()
+        return h.connectReady(features = listOf("agentDialog")) to h
     }
 
     private fun FakeSocket.drew() = receive("""{"t":"o","id":"t-1","d":"x"}""")
@@ -96,6 +101,61 @@ class AgentDialogWaitTest {
         socket.drew()
         settle(1_000)
         assertEquals(before, socket.asked())
+        follow.cancel()
+    }
+
+    @Test
+    fun `two cards of one tab read it once, and only one of them reads first`() = runTest {
+        val (socket, store) = ready()
+        val first = launch { store.follow("api", "t-1", "k") }
+        val second = launch { store.follow("api", "t-1", "k") }
+        settle()
+        assertEquals(1, socket.asked())
+        socket.asks()
+        settle(1_000)
+        val before = socket.asked()
+        settle(9_000)
+        assertEquals(before + 3, socket.asked())
+
+        first.cancel()
+        settle(3_000)
+        assertEquals(before + 4, socket.asked())
+        second.cancel()
+    }
+
+    @Test
+    fun `nothing is read while the app is away, and it's read at once on return`() = runTest {
+        val (socket, h) = harness()
+        val store = h.session.store<AgentDialogStore>()
+        val follow = launch { store.follow("api", "t-1", "k") }
+        settle()
+        socket.asks()
+        settle(1_000)
+        h.session.setInForeground(false)
+        val before = socket.asked()
+        socket.drew()
+        settle(9_000)
+        assertEquals(before, socket.asked())
+
+        h.session.setInForeground(true)
+        settle()
+        assertEquals(before + 1, socket.asked())
+        settle(3_000)
+        assertEquals(before + 2, socket.asked())
+        follow.cancel()
+    }
+
+    @Test
+    fun `the first reads wait for the app to come back`() = runTest {
+        val (socket, h) = harness()
+        val store = h.session.store<AgentDialogStore>()
+        h.session.setInForeground(false)
+        val follow = launch { store.follow("api", "t-1", "k") }
+        settle(9_000)
+        assertEquals(0, socket.asked())
+        h.session.setInForeground(true)
+        settle()
+        assertEquals(1, socket.asked())
         follow.cancel()
     }
 }

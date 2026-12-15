@@ -26,13 +26,21 @@ pub fn key(project: &str, pane_index: i64) -> String {
 
 /// Push `pane_index` of `project` to `out` now and whenever its capture changes,
 /// until the returned flag is set or the connection's queue is gone.
-pub fn start(project: String, pane_index: i64, out: SyncSender<String>) -> Arc<AtomicBool> {
+pub fn start(
+    project: String,
+    pane_index: i64,
+    out: SyncSender<String>,
+    away: Arc<crate::remote::away::Away>,
+) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
     std::thread::spawn(move || {
         let session = crate::config::spawn_info(&project).map(|info| info.session);
         let mut sent: Option<Result<String, String>> = None;
         while !stopped.load(Ordering::SeqCst) {
+            if !away.wait_back(&stopped) {
+                break;
+            }
             let capture = match (&session, usize::try_from(pane_index)) {
                 (Ok(session), Ok(index)) => {
                     crate::log_streaming::capture_service_pane(session, index, LINES)

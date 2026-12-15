@@ -978,6 +978,7 @@ final class AppModel {
         syncMachineFeeds()
         if active {
             machineFeeds.retryNow()
+            agentDialogs.cameOnScreen()
             if returning {
                 loadReplyAnswers()
                 macUpdate.noteForeground()

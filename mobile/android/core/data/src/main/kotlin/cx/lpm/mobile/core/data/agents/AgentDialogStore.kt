@@ -92,6 +92,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
 
     private val wait = AgentDialogWait(
         timers,
+        session.foreground,
         busy = { terminal -> mutable.value.let { terminal in it.picking || terminal in it.acting } }
     ) { project, terminal -> client?.requestAgentDialog(project, terminal) }
 
@@ -171,12 +172,13 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
      * Asks for the dialog while the agent waits and its row is on screen. A CLI can
      * draw it a moment after its hook reports the wait, so a read with no dialog is
      * tried again a few times, and while the row stays, again after the terminal draws
-     * ([AgentDialogWait]).
+     * ([AgentDialogWait]), all while the app is on screen.
      */
     suspend fun follow(project: String, terminal: String, key: String) {
         if (!available) return
-        wait.follow(project, terminal) {
+        wait.follow(project, terminal, key) {
             for (seconds in FOLLOW_DELAYS_S) {
+                wait.shown()
                 client?.requestAgentDialog(project, terminal)
                 delay(seconds * 1_000)
                 if (state.value.read(terminal, key) != null) break

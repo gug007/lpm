@@ -22,6 +22,7 @@ import cx.lpm.mobile.feature.speech.data.SpeechRemote
 import cx.lpm.mobile.feature.speech.data.SpeechStore
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -30,8 +31,11 @@ import kotlinx.coroutines.launch
  * Keeps reading going with the screen off and puts it on the lock screen and in the
  * notification shade (iOS's `.playback` audio session, Now Playing and remote
  * commands): a media-playback foreground service with a media session whose play,
- * pause, skip and stop drive the [SpeechStore].
+ * pause, skip and stop drive the [SpeechStore]. Paused a while, it leaves the foreground
+ * so Android may put the app to sleep, as iOS suspends a paused app.
  */
+internal const val NOW_PLAYING_ID = 0x5EEC
+
 @AndroidEntryPoint
 class SpeechPlaybackService : Service() {
     @Inject lateinit var nowPlaying: ServiceNowPlaying
@@ -42,9 +46,14 @@ class SpeechPlaybackService : Service() {
     private lateinit var session: MediaSession
     private var lastStartId = 0
     private var foreground = false
+    private val resting = PausedRest(scope, REST_AFTER) {
+        foreground = false
+        stopForeground(STOP_FOREGROUND_DETACH)
+    }
 
     override fun onCreate() {
         super.onCreate()
+        nowPlaying.serviceUp = true
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 CHANNEL,
@@ -68,8 +77,8 @@ class SpeechPlaybackService : Service() {
             ACTION_STOP -> speech.remote(SpeechRemote.Stop)
         }
         val info = nowPlaying.info.value
-        startForegroundCompat(info ?: NowPlayingInfo("", "", playing = false))
-        if (info == null) finish()
+        wake(info ?: NowPlayingInfo("", "", playing = false))
+        if (info == null) finish() else rest(info)
         return START_NOT_STICKY
     }
 
@@ -78,10 +87,13 @@ class SpeechPlaybackService : Service() {
         speech.remote(SpeechRemote.Stop)
     }
 
+    /** Stopped while resting too: its controls go with the session. */
     override fun onDestroy() {
         nowPlaying.listensAway = false
+        nowPlaying.serviceUp = false
         scope.cancel()
         session.release()
+        getSystemService(NotificationManager::class.java).cancel(NOW_PLAYING_ID)
         super.onDestroy()
     }
 
@@ -108,16 +120,39 @@ class SpeechPlaybackService : Service() {
                 )
                 .build()
         )
-        // The microphone was allowed since: the service takes it up while it may.
-        if (foreground && info.replies && hasMicrophone() && !nowPlaying.listensAway) {
-            startForegroundCompat(info)
-        } else {
-            getSystemService(NotificationManager::class.java)
-                .notify(NOTIFICATION_ID, notification(info))
+        when {
+            // Played again after resting: from the app, the notification, the lock screen
+            // or headphones, each of which lets it back into the foreground.
+            !foreground && info.playing -> wake(info)
+
+            // The microphone was allowed since: the service takes it up while it may.
+            foreground && info.replies && hasMicrophone() && !nowPlaying.listensAway ->
+                startForegroundCompat(info)
+
+            else -> show(info)
+        }
+        rest(info)
+    }
+
+    private fun show(info: NowPlayingInfo) {
+        getSystemService(
+            NotificationManager::class.java
+        ).notify(NOW_PLAYING_ID, notification(info))
+    }
+
+    /** Its notification and media session stay while resting, for as long as Android keeps it. */
+    private fun rest(info: NowPlayingInfo) =
+        resting.follow(info, foreground, nowPlaying.listensAway)
+
+    private fun wake(info: NowPlayingInfo) {
+        if (runCatching { startForegroundCompat(info) }.isFailure) {
+            foreground = false
+            show(info)
         }
     }
 
     private fun finish() {
+        resting.cancel()
         foreground = false
         nowPlaying.listensAway = false
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -133,7 +168,7 @@ class SpeechPlaybackService : Service() {
         val notification = notification(info)
         foreground = true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(NOW_PLAYING_ID, notification)
             nowPlaying.listensAway = hasMicrophone()
             return
         }
@@ -142,12 +177,12 @@ class SpeechPlaybackService : Service() {
         if (listens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val both = playback or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             nowPlaying.listensAway =
-                runCatching { startForeground(NOTIFICATION_ID, notification, both) }.isSuccess
+                runCatching { startForeground(NOW_PLAYING_ID, notification, both) }.isSuccess
             if (nowPlaying.listensAway) return
         } else {
             nowPlaying.listensAway = listens
         }
-        startForeground(NOTIFICATION_ID, notification, playback)
+        startForeground(NOW_PLAYING_ID, notification, playback)
     }
 
     private fun notification(info: NowPlayingInfo): Notification {
@@ -233,7 +268,7 @@ class SpeechPlaybackService : Service() {
     private companion object {
         const val TAG = "lpm-speech"
         const val CHANNEL = "read-aloud"
-        const val NOTIFICATION_ID = 0x5EEC
+        val REST_AFTER = 10.minutes
         const val ACTION_TOGGLE = "cx.lpm.mobile.speech.TOGGLE"
         const val ACTION_PREVIOUS = "cx.lpm.mobile.speech.PREVIOUS"
         const val ACTION_NEXT = "cx.lpm.mobile.speech.NEXT"

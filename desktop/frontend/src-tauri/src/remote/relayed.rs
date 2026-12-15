@@ -151,6 +151,7 @@ struct Session {
     out: SyncSender<String>,
     subs: Arc<Mutex<HashSet<String>>>,
     watches: HashMap<String, RemoteWatch>,
+    away: Arc<super::away::Away>,
 }
 
 impl Session {
@@ -175,6 +176,7 @@ impl Session {
             .unwrap()
             .insert(device_id.to_string(), name.to_string());
         let subs = Arc::new(Mutex::new(HashSet::new()));
+        let away = Arc::new(super::away::Away::default());
         let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
         hub.inner.clients.lock().unwrap().insert(
             conn_id,
@@ -184,8 +186,10 @@ impl Session {
                 device_id: device_id.to_string(),
                 route: Route::Local,
                 relayed: true,
+                away: away.clone(),
             },
         );
+        hub.inner.withdrawals.connected(&device_id);
         hub.inner.away.lock().unwrap().remove(device_id);
         Session {
             hub,
@@ -195,6 +199,7 @@ impl Session {
             out,
             subs,
             watches: HashMap::new(),
+            away,
         }
     }
 
@@ -209,6 +214,7 @@ impl Session {
             &self.device_id,
             &self.out,
             &mut self.watches,
+            &self.away,
         )
     }
 }
@@ -218,6 +224,7 @@ impl Drop for Session {
         for (_, w) in self.watches.drain() {
             w.stop.store(true, Ordering::SeqCst);
         }
+        self.away.close();
         if !release_session(&self.hub, &self.app, self.conn_id, &self.device_id) {
             self.hub
                 .inner

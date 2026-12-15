@@ -131,7 +131,7 @@ pub fn remote_open_on_phone(
         crate::status::now_millis(),
     );
     let collapse_id = push_collapse_id(&server_id, &project, &push_key(&terminal_id));
-    send_alerts(&hub, cfg.effective_relay(), vec![push], plaintext, collapse_id);
+    send_alerts(&hub, cfg.effective_relay(), vec![push], plaintext, collapse_id, None);
     Ok(())
 }
 
