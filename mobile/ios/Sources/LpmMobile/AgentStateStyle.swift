@@ -31,10 +31,10 @@ extension View {
 /// gradient slides under the text as a looping animation, rather than the text
 /// being rebuilt every frame.
 private struct WorkingSweep: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
 
     func body(content: Content) -> some View {
-        if reduceMotion {
+        if stillMotion {
             content.foregroundStyle(AgentSweep.still)
         } else {
             content
@@ -78,10 +78,10 @@ private struct StripSlide: GeometryEffect {
 
 /// The desktop's "needs you" pulse: down to half strength and back every two seconds.
 private struct AgentPulse: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
 
     func body(content: Content) -> some View {
-        if reduceMotion {
+        if stillMotion {
             content
         } else {
             content.phaseAnimator([false, true]) { view, dimmed in

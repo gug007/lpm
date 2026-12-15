@@ -34,15 +34,9 @@ final class AgentDialogStore {
     @ObservationIgnored private var startViews: [String: Int] = [:]
     /// Terminals that drew since their empty chat's question was last asked for.
     @ObservationIgnored private var startDrawn: Set<String> = []
-    /// Terminals whose waiting card is on screen: their project, by terminal id.
-    @ObservationIgnored private var waiting: [String: String] = [:]
-    /// How many waiting cards of each of those terminals are on screen.
-    @ObservationIgnored private var waitViews: [String: Int] = [:]
-    /// Terminals that drew since their waiting card's question was last asked for.
-    @ObservationIgnored private var waitDrawn: Set<String> = []
-    /// Waiting cards' terminals read again since the last slow look.
-    @ObservationIgnored private var waitAsked: Set<String> = []
     @ObservationIgnored private let timers = GenerationTimeout<String>()
+    /// The terminals whose waiting card is on screen.
+    @ObservationIgnored private let wait: AgentDialogWait
 
     /// How long a pick that reached the Mac may leave its dialog on screen before
     /// the card says it didn't get through (the desktop's NO_EFFECT_MS).
@@ -55,13 +49,6 @@ final class AgentDialogStore {
     /// After a terminal draws, before its empty chat's question is read again: a
     /// dialog draws in a few writes.
     private static let startRead: TimeInterval = 0.4
-    /// How often, at most, a waiting card's terminal that drew is read again: a
-    /// question answered on the Mac, or the next one asked in the same wait,
-    /// draws without a report of its own.
-    private static let waitRead: TimeInterval = 1
-    /// How often a waiting card whose terminal isn't streamed here, as in the
-    /// project list, is read again.
-    private static let waitLook: Duration = .seconds(3)
 
     private struct Sent {
         let terminal: String
@@ -81,6 +68,12 @@ final class AgentDialogStore {
         /// A form action, or an answer written in a box that doesn't end the
         /// dialog, which may leave its id as it was.
         case redraws
+    }
+
+    init() {
+        wait = AgentDialogWait(timers: timers)
+        wait.ask = { [weak self] in self?.askWaiting($0, $1) }
+        wait.onScreen = { [weak self] in self?.model?.inForeground != false }
     }
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFeature) == true }
@@ -118,34 +111,28 @@ final class AgentDialogStore {
         return read.screen
     }
 
-    /// Asks for the dialog while the agent waits and its row is on screen. A CLI
-    /// can draw it a moment after its hook reports the wait, so a read with no
-    /// dialog is tried again a few times, and while the row stays, again as the
-    /// terminal draws, or every few seconds where it isn't streamed here.
+    /// Asks for the dialog while the agent waits, its row is on screen and so is the
+    /// app. A CLI can draw it a moment after its hook reports the wait, so a read
+    /// with no dialog is tried again a few times, and while the row stays, again as
+    /// the terminal draws, or every few seconds where it isn't streamed here
+    /// (`AgentDialogWait`).
     func follow(project: String, terminal: String, key: String) async {
         guard available else { return }
-        waiting[terminal] = project
-        waitViews[terminal, default: 0] += 1
-        defer { unfollow(terminal) }
-        for delay: UInt64 in [1, 2, 4, 8, 15] {
-            client?.requestAgentDialog(project: project, terminalId: terminal)
-            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
-            if Task.isCancelled { return }
-            if read(terminal: terminal, key: key) != nil { break }
-        }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: Self.waitLook)
-            if !Task.isCancelled, waitAsked.remove(terminal) == nil { askWaiting(project, terminal) }
+        await wait.follow(project: project, terminal: terminal, key: key) {
+            for delay: UInt64 in [1, 2, 4, 8, 15] {
+                await wait.shown()
+                if Task.isCancelled { return }
+                client?.requestAgentDialog(project: project, terminalId: terminal)
+                try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                if Task.isCancelled { return }
+                if read(terminal: terminal, key: key) != nil { break }
+            }
         }
     }
 
-    private func unfollow(_ terminal: String) {
-        waitViews[terminal, default: 1] -= 1
-        guard waitViews[terminal] == 0 else { return }
-        waitViews[terminal] = nil
-        waiting[terminal] = nil
-        waitDrawn.remove(terminal)
-        waitAsked.remove(terminal)
+    /// The app came back on screen: the waiting cards read their screens at once.
+    func cameOnScreen() {
+        wait.cameBack()
     }
 
     private func askWaiting(_ project: String, _ terminal: String) {
@@ -191,12 +178,8 @@ final class AgentDialogStore {
                 guard let self, self.startDrawn.remove(terminal) != nil else { return }
                 self.client?.requestAgentDialog(project: project, terminalId: terminal, start: true)
             }
-        } else if let project = waiting[terminal], waitDrawn.insert(terminal).inserted {
-            timers.arm("wait/\(terminal)", seconds: Self.waitRead) { [weak self] in
-                guard let self, self.waitDrawn.remove(terminal) != nil else { return }
-                self.waitAsked.insert(terminal)
-                self.askWaiting(project, terminal)
-            }
+        } else {
+            wait.drew(terminal)
         }
     }
 
@@ -388,8 +371,7 @@ final class AgentDialogStore {
         answered = [:]
         queued = [:]
         startDrawn = []
-        waitDrawn = []
-        waitAsked = []
+        wait.reset()
     }
 }
 

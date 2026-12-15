@@ -411,7 +411,8 @@ class SpeechStore @Inject constructor(
                 subtitle = subtitle,
                 playing = playing,
                 seekable = state.value.canSeek,
-                replies = run != null
+                replies = run != null,
+                resumes = !playing && audio.resumesOnItsOwn
             )
         )
 

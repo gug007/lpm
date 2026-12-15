@@ -28,6 +28,21 @@ pub(crate) struct PhoneChannel {
 }
 
 impl PhoneChannel {
+    /// Wakes whoever waits on `inbox`, and says false once the channel has
+    /// ended. It holds no sender, so the inbox still disconnects when the host
+    /// or the link ends it.
+    pub(crate) fn waker(&self) -> impl Fn() -> bool + Send + 'static {
+        let (conn, ch) = (self.conn.clone(), self.ch);
+        move || {
+            conn.phones.lock().unwrap().get(&ch).is_some_and(|tx| {
+                !matches!(
+                    tx.try_send(crate::linkwatch::WAKE),
+                    Err(mpsc::TrySendError::Disconnected(_))
+                )
+            })
+        }
+    }
+
     pub(crate) fn send(&self, frame: &str) -> Result<(), String> {
         self.conn.in_run.store(true, Ordering::Relaxed);
         self.conn
@@ -130,6 +145,27 @@ mod tests {
         assert!(matches!(inbox.try_recv(), Err(TryRecvError::Empty)));
         route(&conn, &json!({ "t": "phoneClose", "ch": 7 }));
         assert!(matches!(inbox.try_recv(), Err(TryRecvError::Disconnected)));
+    }
+
+    #[test]
+    fn the_waker_wakes_the_phone_until_the_host_ends_the_channel() {
+        let conn = Arc::new(PeerConn::new("box"));
+        let (tx, inbox) = mpsc::sync_channel(4);
+        conn.phones.lock().unwrap().insert(5, tx);
+        let channel = PhoneChannel {
+            conn: conn.clone(),
+            ch: 5,
+            inbox,
+        };
+        let wake = channel.waker();
+        assert!(wake());
+        assert_eq!(channel.inbox.try_recv().unwrap(), crate::linkwatch::WAKE);
+        route(&conn, &json!({ "t": "phoneClose", "ch": 5 }));
+        assert!(!wake());
+        assert!(matches!(
+            channel.inbox.try_recv(),
+            Err(TryRecvError::Disconnected)
+        ));
     }
 
     // A phone that stopped reading would otherwise back up the whole link.

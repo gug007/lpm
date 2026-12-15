@@ -92,6 +92,7 @@ class FakeClips : ClipPlayer.Factory {
 
 class FakeAudioSession : AudioSession {
     override var listener: AudioSession.Listener? = null
+    override var resumesOnItsOwn = false
     var active = false
 
     override fun activate() {

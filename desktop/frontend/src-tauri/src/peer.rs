@@ -21,6 +21,7 @@
 // Security posture (v1) matches mobile: a per-device bearer token established by a
 // single-use pairing code, only sha256(token) stored, plaintext WebSocket bound
 // to loopback by default (LAN/tailnet is an explicit opt-in).
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::ptyring::PtyRings;
 use crate::sys::MACHINE;
 use crate::{config, pty};
@@ -50,19 +51,16 @@ pub(crate) use agentfiles::peer_host_set_agent_files;
 pub(crate) use ownership::push_control;
 
 pub(crate) use guest::serve_relayed;
-pub(crate) use guestlink::{drain, GuestLink, Incoming};
+pub(crate) use guestlink::{drain, Arrivals, GuestLink, Incoming};
 
 const DEFAULT_PORT: u16 = 8766; // mobile owns 8765
-const POLL: Duration = Duration::from_millis(25); // read-timeout / outbound-drain cadence
-/// The cadence for a while after a frame whose answer comes from another thread
-/// (a range read, an upload, a terminal's echo): it waits in the queue until
-/// the loop next drains it, which at POLL added tens of ms to every one of the
-/// hundreds of requests a video makes. Pings, acks and polls keep POLL.
-pub(crate) const QUICK_POLL: Duration = Duration::from_millis(2);
+const POLL: Duration = Duration::from_millis(25); // outbound cadence while frames keep coming
+/// How long frames go out at once after a frame whose answer comes from another
+/// thread (a range read, an upload, a terminal's echo), instead of waiting out
+/// POLL behind output already streaming: at POLL that added tens of ms to every
+/// one of the hundreds of requests a video makes. Pings, acks and polls don't.
 pub(crate) const QUICK_FOR: Duration = Duration::from_millis(300);
-/// A keystroke's echo is queued within a few ms (the terminal flushes after
-/// 4); waiting longer than that at QUICK_POLL would cost every keystroke a
-/// burst of wakeups for nothing.
+/// A keystroke's echo is queued within a few ms (the terminal flushes after 4).
 const ECHO_WITHIN: Duration = Duration::from_millis(10);
 
 thread_local! {
@@ -929,6 +927,7 @@ fn ensure_host_id(hub: &PeerHub) {
 /// generation retires any previous accept loop and connection threads.
 pub fn apply(hub: &PeerHub, app: &AppHandle) {
     let generation = hub.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    wake_conns(hub, None);
     let cfg = hub.host_config();
     let plan = listen::plan(&cfg, hub.inner.sharing.load(Ordering::SeqCst));
     hub.inner.enabled.store(cfg.enabled, Ordering::Relaxed);
@@ -1034,8 +1033,19 @@ pub fn stop(hub: &PeerHub) {
     hub.inner.listening.store(false, Ordering::Relaxed);
     hub.inner.guests_only.store(false, Ordering::Relaxed);
     hub.inner.running.store(false, Ordering::Relaxed);
+    wake_conns(hub, None);
     hub.inner.clients.lock().unwrap().clear();
     crate::mdns::withdraw_peer();
+}
+
+/// Wake the connection loops of `device`, or of every connection, so a
+/// retirement or a removal reaches them now rather than on their next idle tick.
+fn wake_conns(hub: &PeerHub, device: Option<&str>) {
+    for c in hub.inner.clients.lock().unwrap().values() {
+        if device.is_none_or(|d| c.device_id == d) {
+            let _ = c.tx.try_send(WAKE);
+        }
+    }
 }
 
 /// A tab here started or stopped being shared (tabshare.rs): its guests need the
@@ -1170,6 +1180,14 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
 
     let (tx, rx) = mpsc::sync_channel::<String>(OUT_QUEUE);
     let out = tx.clone();
+    let waker = tx.clone();
+    let Ok(watch) = InboundWatch::start(ws.get_ref().tcp(), move || {
+        !matches!(waker.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+    }) else {
+        let _ = ws.close(None);
+        let _ = ws.flush();
+        return;
+    };
     let subs = Arc::new(Mutex::new(HashSet::new()));
     let missed_event = Arc::new(AtomicBool::new(false));
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -1183,9 +1201,13 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
             guest: false,
         },
     );
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
-    let mut quick_until: Option<Instant> = None;
-    let mut quick = false;
+    // The loop sleeps until a frame is queued for the machine, the machine sends
+    // something (`watch`), or a second passes. What auth left buffered is read
+    // first.
+    let mut pace = Pace::new(POLL);
+    let mut inbound = true;
+    let mut woke = false;
+    let mut awake = None;
 
     'main: loop {
         if hub.inner.generation.load(Ordering::SeqCst) != generation {
@@ -1199,54 +1221,85 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
             }
             break;
         }
+        if inbound || watch.arrived() {
+            inbound = false;
+            loop {
+                let _ = ws.get_ref().tcp().set_nonblocking(true);
+                let read = ws.read();
+                let _ = ws.get_ref().tcp().set_nonblocking(false);
+                match read {
+                    Ok(msg) => {
+                        if msg.is_close() {
+                            break 'main;
+                        }
+                        if !msg.is_text() {
+                            continue;
+                        }
+                        let Ok(txt) = msg.to_text().map(str::to_string) else {
+                            continue;
+                        };
+                        if handle_msg(&mut ws, &txt, &hub, &app, &subs, &device_id, &out, conn_id)
+                            .is_err()
+                        {
+                            break 'main;
+                        }
+                        if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
+                            pace.hurry(Instant::now(), within);
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break;
+                    }
+                    Err(_) => break 'main,
+                }
+            }
+            let _ = ws.flush();
+            watch.resume();
+            // Napped, this Mac would hand a terminal the machine shows its output
+            // in clumps seconds apart, so it stays awake while one is on screen.
+            let live = ownership::shows_any(&app, &device_id, &subs.lock().unwrap());
+            if live != awake.is_some() {
+                awake = live.then(crate::appnap::hold);
+            }
+        }
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
                     if ws.write(Message::text(s)).is_err() {
                         break 'main;
                     }
+                    pace.wrote();
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => break 'main,
             }
         }
-        if missed_event.swap(false, Ordering::Relaxed)
-            && ws.write(Message::text(missed_events_frame())).is_err()
-        {
-            break 'main;
+        if missed_event.swap(false, Ordering::Relaxed) {
+            if ws.write(Message::text(missed_events_frame())).is_err() {
+                break 'main;
+            }
+            pace.wrote();
         }
-        let _ = ws.flush();
-        let want_quick = quick_until.is_some_and(|t| Instant::now() < t);
-        if want_quick != quick {
-            quick = want_quick;
-            let poll = if quick { QUICK_POLL } else { POLL };
-            let _ = ws.get_ref().tcp().set_read_timeout(Some(poll));
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
         }
-        match ws.read() {
-            Ok(msg) => {
-                if msg.is_close() {
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if ws.write(Message::text(s)).is_err() {
                     break;
                 }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        let txt = txt.to_string();
-                        if handle_msg(&mut ws, &txt, &hub, &app, &subs, &device_id, &out, conn_id)
-                            .is_err()
-                        {
-                            break;
-                        }
-                        if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
-                            let until = Instant::now() + within;
-                            quick_until = Some(quick_until.map_or(until, |t| t.max(until)));
-                        }
-                    }
-                }
+                pace.wrote();
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut => {}
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
 
@@ -2740,8 +2793,9 @@ fn remove_device(hub: &PeerHub, id: &str, block: bool) -> Result<(), String> {
         drop(cfg);
         save_config(&snapshot)?;
     }
-    // Drop any live connection for the revoked device (the poll loop also self-
-    // exits on its next tick via device_exists, telling the machine first).
+    // Drop any live connection for the revoked device: woken, its loop finds the
+    // device gone and tells the machine before it exits.
+    wake_conns(hub, Some(id));
     hub.inner
         .clients
         .lock()

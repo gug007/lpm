@@ -28,6 +28,7 @@ struct LpmMobileApp: App {
             ContentView()
                 .environment(model)
                 .environment(\.diagrams, WebDiagramDrawer.shared)
+                .modifier(LowPowerModeRoot())
                 .onAppear { appDelegate.attach(model) }
                 .preferredColorScheme((AppearanceMode(rawValue: appearanceRaw) ?? .system).colorScheme)
         }

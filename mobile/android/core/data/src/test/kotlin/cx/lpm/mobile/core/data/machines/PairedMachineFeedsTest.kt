@@ -62,6 +62,7 @@ class PairedMachineFeedsTest {
             ThisDevice("Test Phone"),
             backgroundScope
         )
+        feeds.listAppeared(true)
         settle()
         return Setup(h, feeds, other)
     }
@@ -154,12 +155,15 @@ class PairedMachineFeedsTest {
         settle()
         assertEquals(MachineFeedNote.NotAnswering, s.feeds.listedSections.first().single().note)
         val probes = { s.h.prober.probed.count { it == "192.168.1.30" } }
+        // 5 s, then 15 s, each give or take 15 %.
         assertEquals(1, probes())
-        settle(5_000)
+        settle(4_249)
+        assertEquals(1, probes())
+        settle(1_502)
         assertEquals(2, probes())
-        settle(14_999)
+        settle(11_248)
         assertEquals(2, probes())
-        settle(1)
+        settle(6_002)
         assertEquals(3, probes())
 
         s.h.prober.reachable += "192.168.1.30"
@@ -169,6 +173,62 @@ class PairedMachineFeedsTest {
         s.h.session.setInForeground(true)
         settle()
         assertEquals(4, probes())
+    }
+
+    @Test
+    fun `a link closes a while after the list goes, and its projects stay listed`() = runTest {
+        val s = twoMacs()
+        s.h.prober.reachable += "192.168.1.30"
+        s.feeds.toggle(s.other.localId)
+        settle()
+        val socket = s.h.transport.last
+        socket.ready()
+        settle()
+        socket.receive("""{"t":"projects","projects":[{"name":"api"},{"name":"worker"}]}""")
+        settle()
+
+        s.feeds.listAppeared(false)
+        settle(29_999)
+        assertEquals(false, socket.closed)
+        settle(1)
+        assertEquals(true, socket.closed)
+        val away = s.feeds.listedSections.first().single()
+        assertEquals(listOf("api", "worker"), away.rows.map { it.project.name })
+
+        val sockets = s.h.transport.sockets.size
+        s.feeds.listAppeared(true)
+        settle()
+        assertEquals(sockets + 1, s.h.transport.sockets.size)
+        val back = s.feeds.listedSections.first().single()
+        assertNull(back.note)
+        assertEquals(listOf("api", "worker"), back.rows.map { it.project.name })
+    }
+
+    @Test
+    fun `a quick look away keeps the link`() = runTest {
+        val s = twoMacs()
+        s.h.prober.reachable += "192.168.1.30"
+        s.feeds.toggle(s.other.localId)
+        settle()
+        val socket = s.h.transport.last
+        socket.ready()
+        settle()
+        var answered = 0
+        val live = { millis: Long ->
+            repeat((millis / 1_000).toInt()) {
+                settle(1_000)
+                repeat(socket.sentOf("ping").size - answered) {
+                    socket.receive("""{"t":"pong"}""")
+                    answered += 1
+                }
+            }
+        }
+        s.feeds.listAppeared(false)
+        live(10_000)
+        s.feeds.listAppeared(true)
+        live(60_000)
+        assertEquals(false, socket.closed)
+        assertEquals(1, s.h.transport.sockets.count { it.url.contains("192.168.1.30") })
     }
 
     @Test

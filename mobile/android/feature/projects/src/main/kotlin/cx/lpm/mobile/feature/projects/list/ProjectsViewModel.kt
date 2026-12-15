@@ -358,6 +358,8 @@ class ProjectsViewModel @Inject constructor(
 
     fun toggleShown(macId: String) = feeds.toggle(macId)
 
+    fun listAppeared(appeared: Boolean) = feeds.listAppeared(appeared)
+
     fun addMachine() = session.beginAddMac()
 
     fun manageMachines() = session.link.update { it.copy(manageOpen = true) }

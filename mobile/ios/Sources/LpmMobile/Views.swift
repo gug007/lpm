@@ -525,6 +525,8 @@ struct ProjectsView: View {
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
         // Whatever was opened on another machine is off screen once the list is back.
         .onAppear { model.leaveVisit() }
+        .onAppear { model.machineFeeds.listAppeared(true) }
+        .onDisappear { model.machineFeeds.listAppeared(false) }
         .onChange(of: model.notificationOpens) { _, _ in
             openTerminal = nil
             visiting = nil

@@ -116,16 +116,17 @@ function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
 // the rest of its pool a "pool" tag. A Claude tab on screen that runs on
 // another account tags that one "this tab", and the project's then reads
 // "new tabs". Right-clicking an account row switches to that account.
-export function SidebarUsage({ onOpen }: { onOpen: () => void }) {
+export function SidebarUsage({ onOpen, collapsed = false }: { onOpen: () => void; collapsed?: boolean }) {
   const enabled = useSettingsStore((s) => s.usageInSidebar ?? true);
+  const seen = enabled && !collapsed;
   const tools = useSettingsStore(usageSidebarTools);
   const choice = useSettingsStore(usageSidebarWindow);
   const selected = useAppStore((s) => s.selected);
   const projects = useAppStore((s) => s.projects);
   const host = peerSlugOf(selected);
   const { limits } = useAgentLimits(enabled ? host : null);
-  const { stats } = useTokensToday(enabled, host);
-  const now = useNow(enabled, 30_000);
+  const { stats } = useTokensToday(seen, host);
+  const now = useNow(seen, 30_000);
   const machine = useClaudeAccountsOf(enabled ? selected : null);
   const machineName = useMachineClaudeStore((s) => (host ? s.aliases[host] : undefined));
   const inUse = useProjectClaudeAccounts(enabled ? selected : null, machine);

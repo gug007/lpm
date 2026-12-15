@@ -142,6 +142,7 @@ pub fn remote_open_on_phone(
         vec![push],
         plaintext,
         collapse_id,
+        None,
     );
     Ok(())
 }

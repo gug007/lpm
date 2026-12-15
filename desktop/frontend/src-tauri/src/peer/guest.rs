@@ -153,6 +153,12 @@ pub(super) fn serve<L: GuestLink>(
     generation: u64,
 ) {
     let (tx, rx) = mpsc::sync_channel::<String>(OUT_QUEUE);
+    let waker = tx.clone();
+    let Some(watch) = link.watch(move || {
+        !matches!(waker.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+    }) else {
+        return link.close_link();
+    };
     let subs = Arc::new(Mutex::new(HashSet::new()));
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
     hub.inner.clients.lock().unwrap().insert(
@@ -167,38 +173,67 @@ pub(super) fn serve<L: GuestLink>(
     );
     tabshare::connect_viewer(&app, conn_id, &session, tx);
     link.admitted();
-    link.set_wait(POLL);
-    let mut quick_until: Option<Instant> = None;
-    let mut quick = false;
+    // The loop sleeps until a frame is queued for the guest, the guest sends
+    // something (`watch`), or a second passes.
+    let mut pace = Pace::new(POLL);
+    let mut inbound = true;
+    let mut woke = false;
 
-    loop {
-        if drain(&rx, POLL, |s| link.queue_text(s)).is_err() {
-            break;
-        }
-        let _ = link.flush_out();
-        // After the drain, so the frame that says why it ended goes out first:
-        // the last share ending can close the listener right behind it.
-        if hub.inner.generation.load(Ordering::SeqCst) != generation || !tabshare::is_live(&session)
-        {
-            break;
-        }
-        let want_quick = quick_until.is_some_and(|t| Instant::now() < t);
-        if want_quick != quick {
-            quick = want_quick;
-            link.set_wait(if quick { QUICK_POLL } else { POLL });
-        }
-        match link.recv() {
-            Incoming::Closed => break,
-            Incoming::Idle => {}
-            Incoming::Text(txt) => {
-                if handle(&mut link, &txt, &hub, &app, &subs, &session).is_err() {
-                    break;
-                }
-                if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
-                    let until = Instant::now() + within;
-                    quick_until = Some(quick_until.map_or(until, |t| t.max(until)));
+    'serve: loop {
+        if inbound || watch.arrived() {
+            inbound = false;
+            loop {
+                match link.recv_now() {
+                    Incoming::Closed => break 'serve,
+                    Incoming::Idle => break,
+                    Incoming::Text(txt) => {
+                        if handle(&mut link, &txt, &hub, &app, &subs, &session).is_err() {
+                            break 'serve;
+                        }
+                        if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
+                            pace.hurry(Instant::now(), within);
+                        }
+                    }
                 }
             }
+            let _ = link.flush_out();
+            watch.resume();
+        }
+        let sent = drain(&rx, POLL, |s| {
+            if s.is_empty() {
+                woke = true;
+            } else {
+                link.queue_text(s)?;
+                pace.wrote();
+            }
+            Ok(())
+        });
+        if sent.is_err() {
+            break;
+        }
+        // After the drain, so the frame that says why it ended goes out first:
+        // the last share ending can close the listener right behind it.
+        let live = hub.inner.generation.load(Ordering::SeqCst) == generation
+            && tabshare::is_live(&session);
+        if pace.due(Instant::now()) || !live {
+            let _ = link.flush_out();
+        }
+        if !live {
+            break;
+        }
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if link.queue_text(s).is_err() {
+                    break;
+                }
+                pace.wrote();
+            }
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
 

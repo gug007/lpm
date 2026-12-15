@@ -310,7 +310,7 @@ export function ConversationView({
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
                     {status && workingShown && (
-                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} />
+                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} covered={agentOpen} />
                     )}
                     {list.error &&<p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                   </div>

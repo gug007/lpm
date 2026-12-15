@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkingActivity } from "../../conversation/activity";
 import { tokensLabel } from "../../conversation/replyMeta";
 import { useAgentHeld } from "../../conversation/useAgentHeld";
@@ -25,6 +25,7 @@ export function ConversationWorking({
   activity,
   tokens,
   terminalId,
+  covered,
 }: {
   status: PaneAgentStatus;
   agent: AgentSessionProvider;
@@ -32,6 +33,8 @@ export function ConversationWorking({
   tokens?: number;
   /** The tab's terminal while the chat shows: only its screen tells of a failed request tried again. */
   terminalId?: string;
+  /** Under an open subagent's chat, where it can't be seen. */
+  covered?: boolean;
 }) {
   const waiting = !activity || activity.verb === "Thinking";
   const held = useAgentHeld(terminalId, agent === "claude" && waiting && !status.pause);
@@ -39,15 +42,40 @@ export function ConversationWorking({
   const elapsed = status.since !== null ? formatDuration(Math.floor((now - status.since) / 1000)) : null;
   const verb = activity?.verb ?? "Working";
   const paused = Boolean(status.pause);
-  const line = useRef<HTMLParagraphElement>(null);
+  const [line, setLine] = useState<HTMLParagraphElement | null>(null);
+  const onScreen = useRef(true);
+  const under = useRef(false);
   // Every animation on the line keeps the page's clock, so a letter added when
-  // the verb changes, or a line shown again after a pause, ripples in step
-  // with the breath.
-  useLayoutEffect(() => {
-    for (const animation of line.current?.getAnimations?.({ subtree: true }) ?? []) {
-      animation.startTime = 0;
+  // the verb changes, or a line shown again after a pause or a scroll away,
+  // ripples in step with the breath. Scrolled out of sight, under a subagent's
+  // chat or with the window hidden, they hold still.
+  const sync = () => {
+    const seen = onScreen.current && !under.current && !document.hidden;
+    for (const animation of line?.getAnimations?.({ subtree: true }) ?? []) {
+      if (seen) animation.startTime = 0;
+      else animation.pause();
     }
-  }, [verb, paused, held]);
+  };
+  useLayoutEffect(() => {
+    under.current = Boolean(covered);
+    sync();
+  }, [line, verb, paused, held, covered]);
+  useEffect(() => {
+    if (!line) return;
+    document.addEventListener("visibilitychange", sync);
+    const io =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver((entries) => {
+            onScreen.current = entries[entries.length - 1].isIntersecting;
+            sync();
+          });
+    io?.observe(line);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      io?.disconnect();
+    };
+  }, [line]);
   if (status.pause) {
     return (
       <p className="flex items-center gap-2 text-[13px]">
@@ -59,7 +87,7 @@ export function ConversationWorking({
   }
   if (held?.kind === "retry") return <ConversationRetrying agent={agent} held={held} />;
   return (
-    <p ref={line} className="flex min-w-0 items-center gap-2 text-[13px]">
+    <p ref={setLine} className="flex min-w-0 items-center gap-2 text-[13px]">
       <span className="flex shrink-0 motion-safe:animate-[conversation-breathe_1.8s_ease-in-out_infinite]">
         <AgentGlyph agent={agent} size={12} />
       </span>
@@ -67,12 +95,14 @@ export function ConversationWorking({
         <span className="sr-only">{verb}</span>
         <span aria-hidden="true">
           {Array.from(verb, (letter, i) => (
-            <span
-              key={i}
-              className="conversation-wave"
-              style={{ animationDelay: `${(WAVE_START_S + i * WAVE_STEP_S).toFixed(2)}s` }}
-            >
+            <span key={i} className="conversation-wave">
               {letter}
+              <span
+                className="conversation-wave-lit"
+                style={{ animationDelay: `${(WAVE_START_S + i * WAVE_STEP_S).toFixed(2)}s` }}
+              >
+                {letter}
+              </span>
             </span>
           ))}
         </span>

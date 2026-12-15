@@ -46,11 +46,12 @@ fun SkeletonBar(width: Dp?, modifier: Modifier = Modifier, height: Dp = 14.dp, r
 
 /**
  * The subtle bright band that sweeps across skeleton content, left to right; still while
- * the system's animations are off.
+ * the system's animations are off, and in Battery Saver.
  */
 @Composable
 fun Shimmer(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val phase = if (ValueAnimator.areAnimatorsEnabled()) shimmerPhase() else null
+    val moving = ValueAnimator.areAnimatorsEnabled() && !LocalStillMotion.current
+    val phase = if (moving) shimmerPhase() else null
     Box(
         if (phase == null) {
             modifier

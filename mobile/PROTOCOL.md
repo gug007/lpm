@@ -2336,7 +2336,15 @@ CryptoKit's `AES.GCM.SealedBox(combined:)` format.
 
 **Withdrawing notifications.** When a pushed status is cleared on the desktop
 (tab-click dismiss, pane close, agent moving on), the desktop sends a **silent
-background push** per registered device whose blob plaintext is:
+background push** to each registered device that may hold something about it —
+one it alerted about that entry (every device, for an entry from before the
+desktop started), or one linked while the entry was there. A device it alerted
+is sent the clear at once, since a silent push sent later could arrive after a
+newer alert about the same entry and take it back. A device that only linked
+up gets its clears gathered for about 2 s into one push, unless it's alerted
+about the entry first (the alert replaces the notification, by
+`apns-collapse-id` on iOS and the notification tag on Android). A push is split
+into more only when its clears wouldn't fit. Its blob plaintext is:
 ```
 { "serverId": "<uuid>", "clear": [ { "project": "<name>", "key": "<status entry key>" }… ] }
 ```
@@ -2910,7 +2918,7 @@ retires the activity token (APNs) or the push token (FCM).
 
 | Frame | Meaning |
 |---|---|
-| `{ "t": "o", "id": "<termId>", "d": "<utf-8 chunk>", "off": <streamOffset> }` | Terminal output. Feed straight into the terminal emulator. `off` is the terminal's byte-stream position **after** this chunk: drop a chunk whose `off` a seed already covered (seed and output share one socket, so they overlap), and when `off` minus the chunk's UTF-8 length runs past the offset already applied, output was dropped in transit — re-`sub` with `from` to fetch the gap instead of applying the chunk. |
+| `{ "t": "o", "id": "<termId>", "d": "<utf-8 chunk>", "off": <streamOffset> }` | Terminal output. Feed straight into the terminal emulator. `off` is the terminal's byte-stream position **after** this chunk: drop a chunk whose `off` a seed already covered (seed and output share one socket, so they overlap), and when `off` minus the chunk's UTF-8 length runs past the offset already applied, output was dropped in transit — re-`sub` with `from` to fetch the gap instead of applying the chunk. While a connection has said `presence` `active: false`, the Mac holds its output: on `active: true` it sends what was missed as one `o` frame before anything newer (an empty one at the current offset, to ask for a replay, once that scrolled out of the ring), at 256 KiB behind it sends what's missed so far, and it sends what's held before an `exit`. A connection's `conversationWatch` and `serviceLogsWatch` read nothing while it's away and send what changed on return, and its `gitWatch` sends one `git-changed` then for a tree that changed meanwhile. |
 | `{ "t": "exit", "id": "<termId>", "code": N, "gone": true? }` | The terminal's process exited. Also the reply to a `sub` for a terminal the Mac no longer has — it exited (a dropped `exit` frame) or lpm restarted since — with `code: -1, gone: true` and no seed. Keep the last output on screen but stop sending input; opening the terminal again re-asks. |
 | `{ "t": "projects-changed" }` | A project started/stopped/renamed. Re-request `projects`. |
 | `{ "t": "sidebar-changed" }` | The sidebar's folders, order or pins changed — on the Mac, from another phone, or in its files. Re-request `sidebar`. Older desktops never push it. |

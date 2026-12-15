@@ -31,6 +31,7 @@
 // sniffing the first byte; that branch can be dropped once the pinned app ships.
 // When enabled the server binds every interface (0.0.0.0) so a paired phone can
 // reach it over the LAN or tailnet.
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::remotepresence::Route;
 use crate::remotestore::{
     config_status, is_dev_instance, load_config, refresh_devices, try_refresh_devices, update,
@@ -48,7 +49,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{self, SyncSender, TryRecvError};
+use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
@@ -58,6 +59,7 @@ mod agent_screen;
 mod agent_status;
 pub(crate) mod answer;
 mod ask_alert;
+pub(crate) mod away;
 mod chat_size;
 pub(crate) mod check_log;
 mod ci_push;
@@ -99,6 +101,7 @@ mod tab_share;
 pub(crate) mod tabs;
 mod talk;
 mod todos;
+mod withdraw;
 mod undo_turn;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
@@ -180,6 +183,8 @@ pub(crate) const WRITE_TIMEOUT: Duration = Duration::from_secs(20);
 // How long a goodbye gets to reach the phones: several drain ticks of every
 // connection thread, short enough not to hold up sleep or quit.
 const FAREWELL_FLUSH: Duration = Duration::from_millis(250);
+/// The longest quitting or sleeping waits on withdrawals still gathering.
+const WITHDRAW_WAIT: Duration = Duration::from_secs(2);
 const PAIRING_CODE_TTL: Duration = Duration::from_secs(10 * 60); // armed pairing-code lifetime
 const WRONG_CODE_DELAY: Duration = Duration::from_millis(500); // per-attempt brute-force brake
 const OUT_QUEUE: usize = 1024; // per-client outbound depth; overflow drops (phone resyncs)
@@ -402,6 +407,7 @@ struct Client {
     /// A phone another Mac relays here over its peer link (remote/relayed.rs),
     /// not one on this machine's own phone server.
     relayed: bool,
+    away: Arc<away::Away>,
 }
 
 /// Recent output for one terminal, positioned in that terminal's byte stream.
@@ -510,6 +516,7 @@ struct HubInner {
     // re-reported identical status never re-notifies. Connection-independent (a push
     // is a transition fact, not per-device); recomputed on every status-changed.
     push_dedup: Mutex<HashMap<(String, String), (String, i64)>>,
+    withdrawals: withdraw::Withdrawals,
     config: Mutex<RemoteConfig>,
     // When the shared device list was last re-read from disk, throttling the
     // refresh a connection does before it evaluates an `auth` frame and the slower
@@ -922,20 +929,7 @@ pub fn tee_output(app: &AppHandle, id: &str, _project: &str, text: &str, size: (
     if !keeps_output(app, &hub) {
         return;
     }
-    let off = hub.ring_push(id, text, size);
-    // `off` positions the chunk in the terminal's byte stream: a phone uses it to
-    // drop what a seed already covered and to notice a gap (this queue drops on
-    // overflow) so it can ask for the missing slice.
-    let mut payload = None;
-    let clients = hub.inner.clients.lock().unwrap();
-    for c in clients.values() {
-        if c.subs.lock().unwrap().contains(id) {
-            let frame = payload.get_or_insert_with(|| {
-                json!({ "t": "o", "id": id, "d": text, "off": off }).to_string()
-            });
-            let _ = c.tx.try_send(frame.clone());
-        }
-    }
+    hub.tee(id, text, size);
 }
 
 /// Tell subscribed phones a terminal exited and free its ring.
@@ -946,16 +940,55 @@ pub fn tee_exit(app: &AppHandle, id: &str, code: i32) {
     if !keeps_output(app, &hub) || hub.inner.quitting.load(Ordering::SeqCst) {
         return;
     }
-    let payload = json!({ "t": "exit", "id": id, "code": code }).to_string();
-    {
-        let clients = hub.inner.clients.lock().unwrap();
+    hub.tee_exit(id, code);
+}
+
+impl RemoteHub {
+    fn tee(&self, id: &str, text: &str, size: (u16, u16)) {
+        let off = self.ring_push(id, text, size);
+        let start = off.saturating_sub(text.len() as u64);
+        // `off` positions the chunk in the terminal's byte stream: a phone uses it to
+        // drop what a seed already covered and to notice a gap (this queue drops on
+        // overflow) so it can ask for the missing slice.
+        let mut payload = None;
+        let clients = self.inner.clients.lock().unwrap();
         for c in clients.values() {
-            if c.subs.lock().unwrap().contains(id) {
-                let _ = c.tx.try_send(payload.clone());
+            if !c.subs.lock().unwrap().contains(id) {
+                continue;
+            }
+            match c.away.chunk(id, start, off) {
+                away::Chunk::Send => {
+                    let frame = payload.get_or_insert_with(|| {
+                        json!({ "t": "o", "id": id, "d": text, "off": off }).to_string()
+                    });
+                    let _ = c.tx.try_send(frame.clone());
+                }
+                away::Chunk::Held => {}
+                away::Chunk::CatchUp(from) => {
+                    if let Some(frame) = away::missed(self, id, from) {
+                        let _ = c.tx.try_send(frame);
+                    }
+                }
             }
         }
     }
-    hub.drop_ring(id);
+
+    fn tee_exit(&self, id: &str, code: i32) {
+        let payload = json!({ "t": "exit", "id": id, "code": code }).to_string();
+        {
+            let clients = self.inner.clients.lock().unwrap();
+            for c in clients.values() {
+                if c.subs.lock().unwrap().contains(id) {
+                    // The ring goes with the exit, so what an away phone missed goes first.
+                    if let Some(frame) = c.away.take(id).and_then(|from| away::missed(self, id, from)) {
+                        let _ = c.tx.try_send(frame);
+                    }
+                    let _ = c.tx.try_send(payload.clone());
+                }
+            }
+        }
+        self.drop_ring(id);
+    }
 }
 
 /// Whether terminal output is kept for phones: this machine's own phone server
@@ -989,6 +1022,8 @@ pub(crate) fn farewell(hub: &RemoteHub, reason: &str) {
     if reason == "quit" {
         hub.inner.quitting.store(true, Ordering::SeqCst);
     }
+    let wait = if reason == "off" { Duration::ZERO } else { WITHDRAW_WAIT };
+    withdraw::send_now(hub, wait);
     let enabled = hub.inner.enabled.load(Ordering::Relaxed);
     // A relayed phone came in over a peer link, so turning this machine's own
     // phone server off doesn't end it; sleeping or quitting does.
@@ -1130,6 +1165,7 @@ fn apply(hub: &RemoteHub, app: &AppHandle) {
         farewell(hub, "off");
     }
     let generation = hub.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    wake_clients(hub, None);
     hub.inner.enabled.store(cfg.enabled, Ordering::Relaxed);
     sync_keep_awake(hub);
     crate::tailnet::set_forward(crate::tailnet::Service::Phone, None);
@@ -1228,8 +1264,20 @@ pub fn stop(hub: &RemoteHub) {
     hub.inner.generation.fetch_add(1, Ordering::SeqCst);
     hub.inner.enabled.store(false, Ordering::Relaxed);
     hub.inner.running.store(false, Ordering::Relaxed);
+    wake_clients(hub, None);
     hub.inner.clients.lock().unwrap().clear();
     crate::mdns::withdraw();
+}
+
+/// Wake the connection loops of `device`, or of every phone, so a retirement
+/// or a revocation reaches them now rather than on their next idle tick.
+/// Relayed phones are skipped: their queue goes to a peer link, not a loop.
+fn wake_clients(hub: &RemoteHub, device: Option<&str>) {
+    for c in hub.inner.clients.lock().unwrap().values() {
+        if !c.relayed && device.is_none_or(|d| c.device_id == d) {
+            let _ = c.tx.try_send(WAKE);
+        }
+    }
 }
 
 /// `through_tailnet` marks the listener the built-in Tailscale node hands its
@@ -1378,7 +1426,16 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     // A clone of this client's outbound queue for slow handlers (network/AI git
     // ops) to reply through from a worker thread, so they never block this loop.
     let out = tx.clone();
+    let waker = tx.clone();
+    let Ok(watch) = InboundWatch::start(ws.get_ref().tcp(), move || {
+        !matches!(waker.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+    }) else {
+        let _ = ws.close(None);
+        let _ = ws.flush();
+        return;
+    };
     let subs = Arc::new(Mutex::new(HashSet::new()));
+    let away = Arc::new(away::Away::default());
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
     hub.inner.clients.lock().unwrap().insert(
         conn_id,
@@ -1388,12 +1445,13 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             device_id: device_id.clone(),
             route,
             relayed: false,
+            away: away.clone(),
         },
     );
+    hub.inner.withdrawals.connected(&device_id);
     // A fresh connection counts as on screen until the app says otherwise.
     hub.inner.away.lock().unwrap().remove(&device_id);
     note_presence(&hub, &app, &device_id, route);
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
     let _ = ws.get_ref().tcp().set_write_timeout(Some(WRITE_TIMEOUT));
 
     // Per-connection watchers: working trees (keyed by project) and live service
@@ -1407,6 +1465,13 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     let mut last_read = Instant::now();
     let mut last_ping: Option<Instant> = None;
     let phone_id = hub.device_phone_id(&device_id);
+    // The loop sleeps until a frame is queued for the phone, the phone sends
+    // something (`watch`), or a second passes. What auth left buffered is read
+    // first.
+    let mut pace = Pace::new(POLL);
+    let mut inbound = true;
+    let mut woke = false;
+    let mut awake = None;
 
     'main: loop {
         // A revoke in the other instance has to reach a phone that is connected
@@ -1425,66 +1490,104 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             }
             break;
         }
-        // Flush any queued output/broadcasts to the socket.
+        if inbound || watch.arrived() {
+            inbound = false;
+            // Everything the phone sent so far, read with the socket non-blocking
+            // so the last read comes back at once instead of waiting for more.
+            loop {
+                let _ = ws.get_ref().tcp().set_nonblocking(true);
+                let read = ws.read();
+                let _ = ws.get_ref().tcp().set_nonblocking(false);
+                match read {
+                    Ok(msg) => {
+                        last_read = Instant::now();
+                        last_ping = None;
+                        pace.hurry(last_read, crate::peer::QUICK_FOR);
+                        if msg.is_close() {
+                            break 'main;
+                        }
+                        if msg.is_text() {
+                            if let Ok(txt) = msg.to_text() {
+                                let txt = txt.to_string();
+                                if handle_msg(
+                                    &mut ws,
+                                    &txt,
+                                    &hub,
+                                    &app,
+                                    &subs,
+                                    &device_id,
+                                    &out,
+                                    &mut watches,
+                                    &away,
+                                )
+                                .is_err()
+                                {
+                                    break 'main;
+                                }
+                            }
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break;
+                    }
+                    Err(_) => break 'main,
+                }
+            }
+            // Answers to the phone's Pings, and replies handlers wrote directly.
+            let _ = ws.flush();
+            watch.resume();
+            // Napped, this Mac would hand an open terminal or chat its output in
+            // clumps seconds apart, so it stays awake while the phone shows one.
+            let live = !away.is_away() && (!watches.is_empty() || !subs.lock().unwrap().is_empty());
+            if live != awake.is_some() {
+                awake = live.then(crate::appnap::hold);
+            }
+        }
+        // Queued output and broadcasts.
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
                     if ws.write(Message::text(s)).is_err() {
                         break 'main;
                     }
+                    pace.wrote();
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => break 'main,
             }
         }
-        let _ = ws.flush();
-        // Read one inbound message (bounded by the POLL read timeout).
-        match ws.read() {
-            Ok(msg) => {
-                last_read = Instant::now();
-                last_ping = None;
-                if msg.is_close() {
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
+        }
+        let silent = last_read.elapsed();
+        if silent >= READ_SILENCE_DEAD {
+            break;
+        }
+        if silent >= READ_SILENCE_PING
+            && last_ping.map_or(true, |t| t.elapsed() >= READ_SILENCE_PING)
+        {
+            if ws.send(Message::Ping(tungstenite::Bytes::new())).is_err() {
+                break;
+            }
+            last_ping = Some(Instant::now());
+        }
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if ws.write(Message::text(s)).is_err() {
                     break;
                 }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        let txt = txt.to_string();
-                        if handle_msg(
-                            &mut ws,
-                            &txt,
-                            &hub,
-                            &app,
-                            &subs,
-                            &device_id,
-                            &out,
-                            &mut watches,
-                        )
-                        .is_err()
-                        {
-                            break;
-                        }
-                    }
-                }
+                pace.wrote();
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut =>
-            {
-                let silent = last_read.elapsed();
-                if silent >= READ_SILENCE_DEAD {
-                    break;
-                }
-                if silent >= READ_SILENCE_PING
-                    && last_ping.map_or(true, |t| t.elapsed() >= READ_SILENCE_PING)
-                {
-                    if ws.send(Message::Ping(tungstenite::Bytes::new())).is_err() {
-                        break;
-                    }
-                    last_ping = Some(Instant::now());
-                }
-            }
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
 
@@ -1493,6 +1596,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     for (_, w) in watches.drain() {
         w.stop.store(true, Ordering::SeqCst);
     }
+    away.close();
     let still_here = release_session(&hub, &app, conn_id, &device_id);
     // A socket that lingered after the phone moved networks closes late; the
     // newer connection is the one to record.
@@ -2364,6 +2468,7 @@ fn start_git_watch(
     cwd: &str,
     project: &str,
     out: &SyncSender<String>,
+    away: Arc<away::Away>,
 ) -> Result<RemoteWatch, String> {
     use notify::{RecursiveMode, Watcher};
 
@@ -2415,7 +2520,9 @@ fn start_git_watch(
         }
         // Overflow-drop like the rest of the outbound path: a full queue means the
         // phone is behind and will re-seed; the next burst pushes again.
-        let _ = out.try_send(json!({ "t": "git-changed", "project": project }).to_string());
+        if away.git_changed(&project) {
+            let _ = out.try_send(json!({ "t": "git-changed", "project": project }).to_string());
+        }
     });
 
     Ok(RemoteWatch {
@@ -2516,6 +2623,7 @@ fn handle_msg(
     device_id: &str,
     out: &SyncSender<String>,
     watches: &mut HashMap<String, RemoteWatch>,
+    away: &Arc<away::Away>,
 ) -> Result<(), ()> {
     let v: Value = match serde_json::from_str(txt) {
         Ok(v) => v,
@@ -2528,12 +2636,15 @@ fn handle_msg(
         "ping" => send(ws, json!({ "t": "pong" }))?,
         "presence" => {
             let active = v.get("active").and_then(Value::as_bool).unwrap_or(true);
-            let mut away = hub.inner.away.lock().unwrap();
+            let mut devices_away = hub.inner.away.lock().unwrap();
             if active {
-                away.remove(device_id);
+                devices_away.remove(device_id);
+                drop(devices_away);
+                away::come_back(hub, away, subs, out);
             } else {
-                away.insert(device_id.to_string());
-                drop(away);
+                devices_away.insert(device_id.to_string());
+                drop(devices_away);
+                away.leave();
                 live::schedule(hub, app);
             }
         }
@@ -3220,11 +3331,17 @@ fn handle_msg(
             // running full-screen program believes it is drawing on, and the
             // program's next incremental update then lands on stale cells.
             let from = v.get("from").and_then(Value::as_u64);
-            let (data, off, reset) = match from.and_then(|f| hub.ring_since(&id, f)) {
-                Some((data, off)) => (data, off, false),
-                None => {
-                    let (data, off) = hub.ring_seed(&id);
-                    (data, off, true)
+            // With the clients locked, so output held for an away phone counts on
+            // from where this seed ends.
+            let (data, off, reset) = {
+                let _clients = hub.inner.clients.lock().unwrap();
+                away.forget(&id);
+                match from.and_then(|f| hub.ring_since(&id, f)) {
+                    Some((data, off)) => (data, off, false),
+                    None => {
+                        let (data, off) = hub.ring_seed(&id);
+                        (data, off, true)
+                    }
                 }
             };
             let mut seed = json!({ "t": "seed", "id": id, "cols": cols, "rows": rows, "data": data, "off": off, "reset": reset, "owner": crate::control::owner_json(&owner) });
@@ -3241,6 +3358,7 @@ fn handle_msg(
             if let Some(id) = str_field("id") {
                 if t == "unsub" {
                     subs.lock().unwrap().remove(&id);
+                    away.forget(&id);
                 }
                 let (owner, changed) = app
                     .state::<crate::control::ControlState>()
@@ -4169,7 +4287,7 @@ fn handle_msg(
                 )?;
             } else {
                 match config::project_root(&project) {
-                    Ok((cwd, _)) => match start_git_watch(&cwd, &project, out) {
+                    Ok((cwd, _)) => match start_git_watch(&cwd, &project, out, away.clone()) {
                         Ok(w) => {
                             watches.insert(project.clone(), w);
                             send(
@@ -4526,7 +4644,7 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "serviceLogsWatch" {
-                let stop = crate::remote_service_logs::start(project, pane_index, out.clone());
+                let stop = crate::remote_service_logs::start(project, pane_index, out.clone(), away.clone());
                 watches.insert(
                     key,
                     RemoteWatch {
@@ -5116,7 +5234,7 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "conversationWatch" {
-                let stop = conversation::watch(hub, out.clone(), &v);
+                let stop = conversation::watch(hub, out.clone(), &v, away.clone());
                 watches.insert(
                     key,
                     RemoteWatch {
@@ -5989,20 +6107,6 @@ fn automation_alert_payload(
     .to_string()
 }
 
-/// The sealed plaintext for a withdrawal (silent) push: the vanished entry keys
-/// plus this Mac's `serverId`, scoping which delivered notifications the phone
-/// removes so it can't clear another paired Mac's notifications.
-fn clear_payload(server_id: &str, project: &str, keys: &[String]) -> String {
-    json!({
-        "serverId": server_id,
-        "clear": keys
-            .iter()
-            .map(|k| json!({ "project": project, "key": k }))
-            .collect::<Vec<_>>(),
-    })
-    .to_string()
-}
-
 /// Decode a device into a `PushDevice`, or None when its push key isn't a valid
 /// 32-byte AES key (so nothing could be sealed to it anyway).
 fn make_push_device(d: &Device) -> Option<PushDevice> {
@@ -6055,6 +6159,17 @@ fn scoped_devices(cfg: &RemoteConfig) -> Vec<Device> {
         .collect()
 }
 
+/// Phones with a live socket, on screen or not.
+fn linked_devices(hub: &RemoteHub) -> HashSet<String> {
+    hub.inner
+        .clients
+        .lock()
+        .unwrap()
+        .values()
+        .map(|c| c.device_id.clone())
+        .collect()
+}
+
 /// Phones whose app is on screen: a live socket, minus those that said they went
 /// away — a locked phone keeps its socket for minutes and still needs the alert.
 fn on_screen_devices(hub: &RemoteHub) -> HashSet<String> {
@@ -6078,17 +6193,6 @@ fn alert_recipients(devices: &[Device], connected: &HashSet<String>) -> Vec<Push
         .filter(|d| !d.apns_token.is_empty() && !connected.contains(&d.id))
         .filter_map(make_push_device)
         .filter(PushDevice::wants_any_alert)
-        .collect()
-}
-
-/// Devices to send a withdrawal to: any registered token with a valid push key,
-/// ignoring notify prefs and the connected exclusion (a clear only removes, so
-/// it's idempotent/harmless).
-fn clear_recipients(devices: &[Device]) -> Vec<PushDevice> {
-    devices
-        .iter()
-        .filter(|d| !d.apns_token.is_empty())
-        .filter_map(make_push_device)
         .collect()
 }
 
@@ -6207,6 +6311,11 @@ fn send_alert_pushes(
             (job, detail)
         })
         .collect();
+    for dev in recipients {
+        for (job, _) in prepared.iter().filter(|(j, _)| dev.wants_in(project, &j.value)) {
+            hub.inner.withdrawals.alerted(project, &job.key, &dev.id);
+        }
+    }
     for dev in recipients {
         for (job, detail) in prepared
             .iter()
@@ -6340,6 +6449,10 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
         let mut seen = hub.inner.push_dedup.lock().unwrap();
         dedup_status_pushes(&mut seen, project, &plain)
     };
+    let appeared: Vec<String> = deltas.iter().map(|(key, _, _)| key.clone()).collect();
+    hub.inner
+        .withdrawals
+        .appeared(project, &appeared, &linked_devices(hub));
     if deltas.is_empty() && vanished_keys.is_empty() {
         return;
     }
@@ -6390,12 +6503,10 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     } else {
         Vec::new()
     };
-    let clear_recipients: Vec<PushDevice> = if want_clear {
-        clear_recipients(&scoped)
-    } else {
-        Vec::new()
-    };
-    if recipients.is_empty() && clear_recipients.is_empty() && deferred_deltas.is_empty() {
+    if want_clear {
+        withdraw::vanished(hub, project, &vanished_keys, &scoped);
+    }
+    if recipients.is_empty() && deferred_deltas.is_empty() {
         return;
     }
 
@@ -6439,7 +6550,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     if !deferred_jobs.is_empty() {
         spawn_deferred_codex_pushes(hub, app, project, &project_label, deferred_jobs);
     }
-    if jobs.is_empty() && clear_recipients.is_empty() {
+    if jobs.is_empty() {
         return;
     }
 
@@ -6459,18 +6570,6 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
             &recipients,
             jobs,
         );
-
-        // Withdrawal: one batched background push per registered device.
-        if !clear_recipients.is_empty() {
-            let clear_plaintext = clear_payload(&server_id, &project, &vanished_keys);
-            for dev in &clear_recipients {
-                let Some(blob) = seal_push(&dev.key, clear_plaintext.as_bytes()) else {
-                    continue;
-                };
-                let body = relay_body(dev, blob, None, true);
-                post_push(client, &relay, &hub, &dev.id, body);
-            }
-        }
     });
 }
 
@@ -6544,17 +6643,24 @@ fn push_automation_notification(
         }
     }
 
-    send_alerts(hub, relay, recipients, plaintext, collapse_id);
+    send_alerts(hub, relay, recipients, plaintext, collapse_id, None);
 }
 
 /// Seals `plaintext` to each recipient and posts it to the relay, off this thread.
+/// `about` is the agent's status key it tells of, when it does.
 fn send_alerts(
     hub: &RemoteHub,
     relay: String,
     recipients: Vec<PushDevice>,
     plaintext: String,
     collapse_id: String,
+    about: Option<withdraw::Key>,
 ) {
+    if let Some((project, key)) = &about {
+        for dev in &recipients {
+            hub.inner.withdrawals.alerted(project, key, &dev.id);
+        }
+    }
     let hub = (*hub).clone();
     std::thread::spawn(move || {
         let Some(client) = relay_client() else {
@@ -7289,8 +7395,9 @@ pub(crate) fn revoke_device(hub: &RemoteHub, id: &str, block: bool) -> Result<()
         }
         cfg.devices.retain(|d| d.id != id);
     })?;
-    // Drop any live connection for the revoked device (the poll loop also self-
-    // exits on its next tick via device_exists).
+    // Drop any live connection for the revoked device: woken, its loop finds
+    // the device gone.
+    wake_clients(hub, Some(id));
     hub.inner
         .clients
         .lock()
@@ -7437,6 +7544,7 @@ mod tests {
                 device_id: device.to_string(),
                 route: Route::Network,
                 relayed,
+                away: Default::default(),
             },
         );
         rx
@@ -8650,20 +8758,6 @@ mod tests {
             vec!["opted".to_string(), "automation".to_string()]
         );
 
-        let mut clear_ids: Vec<String> = clear_recipients(&devices)
-            .into_iter()
-            .map(|d| d.id)
-            .collect();
-        clear_ids.sort();
-        assert_eq!(
-            clear_ids,
-            vec![
-                "automation".to_string(),
-                "connected".to_string(),
-                "muted".to_string(),
-                "opted".to_string(),
-            ]
-        );
     }
 
     #[test]
@@ -9188,18 +9282,6 @@ mod tests {
         assert_eq!(v["status"], STATUS_WAITING);
         assert_eq!(v["ts"], 123);
         assert_eq!(v["key"], "pane-1");
-    }
-
-    #[test]
-    fn clear_payload_carries_server_id_and_keys() {
-        let keys = vec!["pane-1".to_string(), "pane-2".to_string()];
-        let v: Value = serde_json::from_str(&clear_payload("srv-a", "web-app", &keys)).unwrap();
-        assert_eq!(v["serverId"], "srv-a");
-        let cleared = v["clear"].as_array().unwrap();
-        assert_eq!(cleared.len(), 2);
-        assert_eq!(cleared[0]["project"], "web-app");
-        assert_eq!(cleared[0]["key"], "pane-1");
-        assert_eq!(cleared[1]["key"], "pane-2");
     }
 
     #[test]

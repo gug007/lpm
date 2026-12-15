@@ -48,6 +48,7 @@ pub(super) fn send_in(
         recipients,
         plaintext,
         collapse_id,
+        (!project.is_empty()).then(|| (project.to_string(), key.to_string())),
     );
 }
 

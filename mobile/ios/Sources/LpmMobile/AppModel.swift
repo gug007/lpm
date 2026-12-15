@@ -756,10 +756,10 @@ final class AppModel {
     /// migrate the connection to its fresh address — or reconnect the moment a
     /// restarted lpm advertises again. Each slow retry's hint extends a short
     /// window, so the browse spans the wait between retries but never outlives
-    /// them (and stops when the app backgrounds).
+    /// them. It runs only while the app is on screen.
     private func startRecoveryIfStale(_ s: LpmClient.State, from c: LpmClient) {
         guard case .failed(let hint) = s, LpmClient.isOfflineHint(hint),
-              c === client, !isVisit,
+              c === client, !isVisit, inForeground,
               let sid = linkRecord?.serverId, !sid.isEmpty else { return }
         if !recovering {
             recovering = true
@@ -984,6 +984,7 @@ final class AppModel {
         syncMachineFeeds()
         if active {
             machineFeeds.retryNow()
+            agentDialogs.cameOnScreen()
             if returning {
                 loadReplyAnswers()
                 macUpdate.noteForeground()

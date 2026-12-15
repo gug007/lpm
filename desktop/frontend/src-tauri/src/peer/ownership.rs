@@ -9,6 +9,7 @@
 use super::{send_to_device, terminal_alive, PeerHub};
 use crate::control::{ControlState, Owner};
 use serde_json::json;
+use std::collections::HashSet;
 use std::sync::mpsc::SyncSender;
 use tauri::{AppHandle, Manager};
 
@@ -80,6 +81,17 @@ pub(super) fn may_resize(app: &AppHandle, device_id: &str, id: &str) -> bool {
         .is_none_or(|o| is_device(&o, device_id))
 }
 
+/// Whether paired Mac `device_id` has one of the terminals it follows, `subs`,
+/// on screen: the tab a window there shows, not one in the background.
+pub(super) fn shows_any(app: &AppHandle, device_id: &str, subs: &HashSet<String>) -> bool {
+    shows_any_in(&app.state::<ControlState>(), device_id, subs)
+}
+
+fn shows_any_in(state: &ControlState, device_id: &str, subs: &HashSet<String>) -> bool {
+    subs.iter()
+        .any(|id| state.presenters_of(id).iter().any(|o| is_device(o, device_id)))
+}
+
 /// `{ t: "owner", id, elsewhere }` for paired Mac `device_id`: `elsewhere` names
 /// the machine or phone holding the terminal, null when that Mac may drive it. A
 /// window here is named by this machine, `host`.
@@ -119,6 +131,22 @@ mod tests {
     fn a_window_here_is_named_by_this_machine() {
         let owner = Owner::new("window", "main", "Main window");
         assert_eq!(elsewhere(Some(owner)), "Mac mini");
+    }
+
+    #[test]
+    fn a_mac_shows_a_terminal_only_while_it_presents_one_it_follows() {
+        let state = ControlState::default();
+        let subs: HashSet<String> = ["web-1".to_string(), "web-2".to_string()].into();
+        assert!(!shows_any_in(&state, "mac-b", &subs));
+        state.present("web-1", Owner::new("window", "main", "Main window"));
+        state.present("web-3", Owner::new(KIND, "mac-b", "MacBook"));
+        assert!(!shows_any_in(&state, "mac-b", &subs));
+        let mac = Owner::new(KIND, "mac-b", "MacBook");
+        state.present("web-2", mac.clone());
+        assert!(shows_any_in(&state, "mac-b", &subs));
+        assert!(!shows_any_in(&state, "mac-c", &subs));
+        state.unpresent("web-2", &mac);
+        assert!(!shows_any_in(&state, "mac-b", &subs));
     }
 
     #[test]
