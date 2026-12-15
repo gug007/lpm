@@ -17,6 +17,9 @@ final class TabShareStore {
     private var pending = 0
     var busy: Bool { pending > 0 }
     var error: String?
+    /// The share Stop Sharing was tapped on, until the Mac says it ended. Asked
+    /// for again on every reconnect: a request on a dropped link may never arrive.
+    private(set) var stopping: TabShare?
     /// The tab whose link was just put on the clipboard.
     private(set) var copied: String?
     /// The tab whose Share sheet is open: the people at its door show there, not
@@ -60,13 +63,16 @@ final class TabShareStore {
         available = features.contains(LpmClient.tabShareFeature)
         guard available else {
             shares = []
+            stopping = nil
             return
         }
         client?.sendShareRequest(Wire.tabShares())
+        if let stopping { edit(stopping, "stop") }
     }
 
     func apply(_ list: [TabShare]) {
         shares = list
+        if let stopping, !list.contains(where: { $0.id == stopping.id }) { self.stopping = nil }
         let open = Set(list.flatMap { s in s.waiting.map(\.id) + s.guests.filter(\.asked).map { "ask:\($0.id)" } })
         // A card put away for later comes back the next time that person asks.
         if !later.isSubset(of: open) { later.formIntersection(open) }
@@ -81,6 +87,7 @@ final class TabShareStore {
         self.error = error
         guard let list else {
             copyWhenMade = nil
+            stopping = nil
             return
         }
         apply(list)
@@ -123,7 +130,11 @@ final class TabShareStore {
         }
     }
 
-    func stop(_ share: TabShare) { edit(share, "stop") }
+    func stop(_ share: TabShare) {
+        stopping = share
+        // Off the link it waits for `noteReady`, rather than being sent twice.
+        if model?.link.isReady == true { edit(share, "stop") }
+    }
 
     func setCanType(_ share: TabShare, _ canType: Bool) {
         edit(share, "canType", ["canType": canType])

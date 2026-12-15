@@ -8,9 +8,12 @@ struct ShareTabSheet: View {
     @Environment(\.dismiss) private var dismiss
     let term: TerminalInfo
     @State private var qrOpen = false
+    /// The share as it last was, still shown while the sheet goes away.
+    @State private var last: TabShare?
 
     private var store: TabShareStore { model.tabShares }
-    private var share: TabShare? { store.share(for: term.id) }
+    private var live: TabShare? { store.share(for: term.id) }
+    private var share: TabShare? { live ?? last }
     private var project: String { model.projectLabel(term.project) }
     private var mac: String { model.link.macLabel }
 
@@ -21,14 +24,7 @@ struct ShareTabSheet: View {
                     linkSection(share)
                     accessSection(share)
                     SharePeopleSection(share: share)
-                    Section {
-                        Button("Stop Sharing", role: .destructive) {
-                            Haptics.warning()
-                            store.stop(share)
-                            dismiss()
-                        }
-                        .disabled(store.busy)
-                    }
+                    stopSection(share)
                 } else {
                     Section {
                         if store.error == nil {
@@ -59,6 +55,11 @@ struct ShareTabSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+        // Ended, here or on the Mac. Until then the sheet stays, as the tab is
+        // still shared.
+        .onChange(of: live, initial: true) { _, now in
+            if let now { last = now } else if last != nil { dismiss() }
         }
         .onAppear {
             store.openTerminal = term.id
@@ -110,6 +111,22 @@ struct ShareTabSheet: View {
                 if let error = store.error {
                     Text(error).foregroundStyle(.red)
                 }
+            }
+        }
+    }
+
+    private func stopSection(_ share: TabShare) -> some View {
+        let stopping = store.stopping?.id == share.id
+        return Section {
+            Button(stopping ? "Stopping…" : "Stop Sharing", role: .destructive) {
+                Haptics.warning()
+                store.stop(share)
+            }
+            .disabled(stopping)
+        } footer: {
+            if stopping, !model.link.isReady {
+                Text("Not connected to \(mac), so the tab is still shared. Keep lpm Link open and sharing stops once it's connected again.")
+                    .foregroundStyle(.orange)
             }
         }
     }

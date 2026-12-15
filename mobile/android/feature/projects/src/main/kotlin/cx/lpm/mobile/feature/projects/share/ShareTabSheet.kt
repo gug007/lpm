@@ -67,7 +67,10 @@ fun ShareTabSheet(
     val viewModel = shareTabViewModel(session)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val project = state.projectLabel(term.project)
-    val share = state.shares.share(term.id)
+    val live = state.shares.share(term.id)
+    // The share as it last was, still shown while the sheet goes away.
+    var last by remember(term.id) { mutableStateOf<TabShare?>(null) }
+    val share = live ?: last
     val clipboard = LocalClipboard.current
     DisposableEffect(term.id) {
         viewModel.open(term, project)
@@ -84,6 +87,15 @@ fun ShareTabSheet(
     PresentationScope {
         AppAppearance {
             val sheet = rememberModalSheetState()
+            // Ended, here or on the Mac. Until then the sheet stays, as the tab is still
+            // shared.
+            LaunchedEffect(live) {
+                if (live != null) {
+                    last = live
+                } else if (last != null) {
+                    sheet.dismiss(onDismiss)
+                }
+            }
             ModalSheet(onDismissRequest = onDismiss, modifier = modifier, state = sheet) {
                 SheetScaffold(
                     title = stringResource(R.string.share_title, term.label),
@@ -111,9 +123,7 @@ fun ShareTabSheet(
                         if (share == null) {
                             Making(state.shares.error)
                         } else {
-                            ShareBody(share, state, viewModel, onStop = {
-                                sheet.dismiss(onDismiss)
-                            })
+                            ShareBody(share, state, viewModel)
                         }
                     }
                 }
@@ -141,12 +151,7 @@ private fun Making(error: String?) {
 }
 
 @Composable
-private fun ShareBody(
-    share: TabShare,
-    state: ShareUiState,
-    actions: ShareActions,
-    onStop: () -> Unit
-) {
+private fun ShareBody(share: TabShare, state: ShareUiState, actions: ShareActions) {
     val shares = state.shares
     LinkSection(share, copied = shares.copied == share.terminalId, error = shares.error) {
         actions.copy(share)
@@ -188,14 +193,19 @@ private fun ShareBody(
         }
     }
     SharePeopleSection(share, shares, actions)
-    ListSection {
+    val stopping = shares.stopping?.id == share.id
+    ListSection(
+        footer = if (stopping && !state.connected) {
+            stringResource(R.string.share_stop_offline, state.macLabel)
+        } else {
+            null
+        },
+        footerColor = LpmTheme.colors.orange
+    ) {
         ButtonRow(
-            text = stringResource(R.string.share_stop),
-            onClick = {
-                actions.stop(share)
-                onStop()
-            },
-            enabled = !shares.busy,
+            text = stringResource(if (stopping) R.string.share_stopping else R.string.share_stop),
+            onClick = { actions.stop(share) },
+            enabled = !stopping,
             destructive = true
         )
     }

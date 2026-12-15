@@ -49,6 +49,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.startcheck.StartCheckStore
+import cx.lpm.mobile.core.data.tabshare.TabShareStore
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.OpenTabStore
@@ -150,6 +151,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },
             SessionStore.Factory(::WaitingHeadsUp),
+            SessionStore.Factory { TabShareStore(it, clock) },
             SessionStore.Factory(::TalkStore),
             SessionStore.Factory(::RunAfterStore),
             SessionStore.Factory(::TodosStore),

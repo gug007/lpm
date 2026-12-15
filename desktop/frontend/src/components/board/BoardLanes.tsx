@@ -233,7 +233,13 @@ export function BoardLanes({ lanes, upNext, labelOf, view, scroller }: BoardLane
         )}
       </DragOverlay>
       {toShip && (
-        <BoardShip key={toShip.root} project={toShip} open={shipping !== null} onClose={() => setShipping(null)} />
+        <BoardShip
+          key={toShip.root}
+          project={toShip}
+          projectLabel={labelOf(toShip)}
+          open={shipping !== null}
+          onClose={() => setShipping(null)}
+        />
       )}
     </DndContext>
   );

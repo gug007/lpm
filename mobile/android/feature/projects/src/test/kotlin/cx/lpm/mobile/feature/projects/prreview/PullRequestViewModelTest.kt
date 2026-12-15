@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.projects.prreview
 
+import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.model.PrReviewDraft
 import cx.lpm.mobile.core.model.PrVerdict
 import cx.lpm.mobile.core.model.SessionKey
@@ -7,8 +8,10 @@ import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.projects.demoSession
 import cx.lpm.mobile.feature.projects.settle
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -50,5 +53,7 @@ class PullRequestViewModelTest {
         assertEquals(vm.uiState.value.pr?.headSha, vm.uiState.value.filesCommit)
         val shown = vm.parsed.first { it.diffs.isNotEmpty() }
         assertEquals(vm.uiState.value.filesCommit, shown.commit)
+        // Parsed on a real thread, which would outlive the test's main dispatcher.
+        vm.viewModelScope.coroutineContext.job.cancelAndJoin()
     }
 }

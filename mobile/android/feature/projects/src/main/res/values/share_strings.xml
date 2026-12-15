@@ -21,6 +21,8 @@
     <string name="share_nobody">No one yet. When someone opens the link, you\'ll be asked before they get in.</string>
     <string name="share_people_footer">They see what happens from now on, not what\'s above.</string>
     <string name="share_stop">Stop Sharing</string>
+    <string name="share_stopping">Stopping…</string>
+    <string name="share_stop_offline">Not connected to %1$s, so the tab is still shared. Keep lpm Link open and sharing stops once it\'s connected again.</string>
     <string name="share_wants_join">%1$s wants to join</string>
     <string name="share_from">From %1$s</string>
     <string name="share_from_status">From %1$s · %2$s</string>

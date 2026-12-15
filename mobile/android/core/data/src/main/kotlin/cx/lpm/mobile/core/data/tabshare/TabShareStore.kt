@@ -36,6 +36,11 @@ data class TabShareState(
     /** Changes on their way to the Mac. */
     val pending: Int = 0,
     val error: String? = null,
+    /**
+     * The share Stop Sharing was tapped on, until the Mac says it ended. Asked for again
+     * on every reconnect: a request on a dropped link may never arrive.
+     */
+    val stopping: TabShare? = null,
     /** The tab whose link was just put on the clipboard. */
     val copied: String? = null,
     val copy: ShareCopy? = null,
@@ -110,7 +115,9 @@ class TabShareStore(private val session: MacSession, private val clock: Clock) :
     override fun onReady(client: LpmClient) {
         val available = client.hostFeatures.contains(LpmClient.TAB_SHARE_FEATURE)
         mutable.update { if (available) it.copy(available = true) else TabShareState() }
-        if (available) client.tabShares()
+        if (!available) return
+        client.tabShares()
+        mutable.value.stopping?.let { edit(it, "stop") }
     }
 
     override fun onConnectionReset() {
@@ -127,6 +134,7 @@ class TabShareStore(private val session: MacSession, private val clock: Clock) :
             // A card put away for later comes back the next time that person asks.
             it.copy(
                 shares = list,
+                stopping = it.stopping?.takeIf { s -> list.any { open -> open.id == s.id } },
                 later = it.later intersect open,
                 typedAt = it.typedAt.filterKeys { id -> id in here }
             )
@@ -137,6 +145,7 @@ class TabShareStore(private val session: MacSession, private val clock: Clock) :
         mutable.update { it.copy(pending = maxOf(0, it.pending - 1), error = error) }
         if (list == null) {
             copyWhenMade = null
+            mutable.update { it.copy(stopping = null) }
             return
         }
         apply(list)
@@ -181,7 +190,11 @@ class TabShareStore(private val session: MacSession, private val clock: Clock) :
         }
     }
 
-    fun stop(share: TabShare) = edit(share, "stop")
+    fun stop(share: TabShare) {
+        mutable.update { it.copy(stopping = share) }
+        // Off the link it waits for `onReady`, rather than being sent twice.
+        if (session.state.value.isReady) edit(share, "stop")
+    }
 
     fun setCanType(share: TabShare, canType: Boolean) =
         edit(share, "canType") { put("canType", canType) }

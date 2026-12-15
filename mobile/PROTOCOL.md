@@ -2131,10 +2131,13 @@ can take it back any time." while typing is on), then the people: each one waiti
 with their four emoji, Deny and Let In, and each one let in with how they joined,
 Watching, Can type or Away, "Typing now" for 5 seconds after `typedAt`, a "Can
 type" switch, Remove, and "Asks to type" with Not Now and Let <name> Type. "Take
-Every Keyboard Back" shows while anyone can type, and Stop Sharing ends it. With
-the sheet closed, someone waiting or asking to type comes up as a card over
-whatever is open, as the desktop's corner cards do: swiping it away leaves them
-waiting in the sheet.
+Every Keyboard Back" shows while anyone can type, and Stop Sharing ends it. The
+sheet stays, its button reading Stopping…, until the Mac no longer lists the share,
+and closes by itself then, or when the share ends on the Mac. Not connected, it says
+the tab is still shared; the phone sends `stop` at the next `ready`, and again at
+every `ready` until the share is gone. With the sheet closed, someone waiting or
+asking to type comes up as a card over whatever is open, as the desktop's corner
+cards do: swiping it away leaves them waiting in the sheet.
 
 A phone that's away is pushed when someone asks to join or to type, when its
 registration says it can show one (`notify.share: true`, which phones from before

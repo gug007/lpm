@@ -22,8 +22,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class ShareUiState(
@@ -31,7 +33,8 @@ data class ShareUiState(
     /** How a sentence names the Mac ("Studio Mac", "your Mac"). */
     val macLabel: String = "",
     /** The projects list's names, by project. */
-    val projectLabels: Map<String, String> = emptyMap()
+    val projectLabels: Map<String, String> = emptyMap(),
+    val connected: Boolean = true
 ) {
     fun projectLabel(project: String): String = projectLabels[project] ?: project
 }
@@ -64,14 +67,16 @@ class ShareTabViewModel @AssistedInject constructor(
                 combine(
                     it.store<TabShareStore>().state,
                     it.link.views,
-                    it.store<ProjectsStore>().state
-                ) { shares, view, projects ->
+                    it.store<ProjectsStore>().state,
+                    it.state.map { s -> s.isReady }.distinctUntilChanged()
+                ) { shares, view, projects, connected ->
                     ShareUiState(
                         shares = shares,
                         macLabel = view.macLabel,
                         projectLabels = projects.projects.associate { p ->
                             p.name to projects.projectLabel(p.name)
-                        }
+                        },
+                        connected = connected
                     )
                 }
             } ?: flowOf(ShareUiState())
