@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, type RefObject } from "react";
 import { getProjectTerminals, saveProjectTerminals } from "../../terminals";
 import { type PaneNode, collectTerminals, isTerminalTab, panePath } from "../../paneTree";
 import { IS_MIRROR_WINDOW } from "../../mirror";
+import { rememberPageTabs } from "../../pageTabs";
 import { treeToPersisted } from "./persistedTree";
 import { rememberLivePtys } from "./leftoverPtys";
 
@@ -43,6 +44,7 @@ export function useTreeCore({ projectName, onCountRef }: UseTreeCoreProps) {
       // window) is the single source of truth for terminals.json.
       if (IS_MIRROR_WINDOW) return;
       rememberLivePtys(projectName, next);
+      rememberPageTabs(projectName, next);
       if (next && collectTerminals(next).some(isTerminalTab)) holdPanesRef.current = false;
       const focusedId = focusedRef.current;
       // serviceFilterModes is a removed field (filter mode is now a single

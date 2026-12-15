@@ -10,8 +10,10 @@ import {
   type PaneNode,
   collectTerminals,
   firstPaneId,
+  isTerminalTab,
   paneAtPath,
 } from "../../paneTree";
+import { withPageTabs } from "../../pageTabs";
 import {
   IS_MIRROR_WINDOW,
   onMirrorTree,
@@ -98,7 +100,10 @@ export function useSessionRestore({
     }
 
     const saved = getProjectTerminals(projectName);
-    const persistedTree = saved.panes ?? legacyEntriesToTree(saved.terminals);
+    const persistedTree = withPageTabs(
+      projectName,
+      saved.panes ?? legacyEntriesToTree(saved.terminals),
+    );
     stopLeftoverPtys(projectName, keptIdsOf(persistedTree));
     if (!persistedTree) {
       let gone = false;
@@ -201,6 +206,7 @@ export function useSessionRestore({
       // and writing the tree without it is the erasure holdPersistedPanes()
       // exists to prevent.
       if (dropped.length === 0) persist(restored);
+      else if (!all.some(isTerminalTab)) holdPersistedPanes();
       onCountRef.current?.(all.length);
       // Only into ptys this restore launched. The others were adopted from a
       // peer that kept them running while we were closed, so their program is

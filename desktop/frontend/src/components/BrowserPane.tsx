@@ -22,6 +22,7 @@ import { toast } from "../notifications/toast";
 import { projectAddress } from "../peer/projectPorts";
 import { toTarget } from "./browserTarget";
 import { browserStartUrl, forgetBrowserStartUrl } from "../browserStartUrls";
+import { keptPageTaken, keptPageUrl } from "../keptPages";
 import { ExternalBrowserPane } from "./ExternalBrowserPane";
 import { BrowserServiceList, serviceAddress, type BrowserService } from "./BrowserServiceList";
 import { PickButton } from "./browser/PickButton";
@@ -53,10 +54,12 @@ function hostOf(addr: string): string {
 function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services = [] }: BrowserPaneProps) {
   const holeRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const openedRef = useRef(false);
+  // Set when the app's window reloaded and the page is still open from before.
+  const [kept] = useState(() => keptPageUrl(id));
+  const openedRef = useRef(kept !== undefined);
   const lastRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [address, setAddress] = useState("");
-  const [opened, setOpened] = useState(false);
+  const [address, setAddress] = useState(kept ?? "");
+  const [opened, setOpened] = useState(kept !== undefined);
   const overlayOpen = useOverlayStore((s) => s.count > 0);
   const [dark, setDark] = useState(() => {
     const remembered = getSettings().browserTheme;
@@ -106,13 +109,22 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
     };
   }, [opened, shown, id]);
 
-  useEffect(
-    () => () => {
+  // Closes the page with the tab. Not in the tick it mounts, so a mount
+  // StrictMode undoes leaves a kept page to the one that stays.
+  useEffect(() => {
+    if (kept) useBrowserUrls.getState().setUrl(id, kept);
+    let settled = false;
+    const timer = setTimeout(() => {
+      settled = true;
+      keptPageTaken(id);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      if (!settled) return;
       CloseBrowser(id);
       useBrowserUrls.getState().clear(id);
-    },
-    [id],
-  );
+    };
+  }, [id, kept]);
 
   useEffect(() => {
     if (openedRef.current) SetBrowserTheme(id, dark);

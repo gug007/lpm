@@ -1725,6 +1725,9 @@ export function TakeOpenLink() {
 export function HideBrowser(id) {
   return invoke("hide_browser", { id });
 }
+export function KeepBrowsers(ids) {
+  return invoke("keep_browsers", { ids });
+}
 export function CloseBrowser(id) {
   return invoke("close_browser", { id });
 }
