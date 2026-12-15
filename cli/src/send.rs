@@ -1,7 +1,8 @@
-//! `lpm send <tab> <text> [-p project] [--json]` — hand a prompt to an open agent
-//! tab through the running app, as the phone's queuePrompt does. It goes out at
-//! once, or when the agent's turn ends. The app says where it went or why it
-//! didn't; this puts that into words and an exit code.
+//! `lpm send <tab> <text> [-p project] [--now] [--json]` — hand a prompt to an
+//! open agent tab through the running app, as the phone's queuePrompt does. It
+//! goes out at once, or when the agent's turn ends; `--now` doesn't wait. The
+//! app says where it went or why it didn't; this puts that into words and an
+//! exit code.
 
 use crate::config::{self, Ctx};
 use crate::control;
@@ -16,6 +17,7 @@ pub struct Args<'a> {
     pub tab: &'a str,
     pub text: &'a str,
     pub project: Option<&'a str>,
+    pub now: bool,
     pub json: bool,
 }
 
@@ -43,6 +45,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
         "project": project,
         "named": args.project.is_some(),
         "text": args.text,
+        "now": args.now,
     });
     let line = format!(
         "send_prompt --request-hex={}",
@@ -55,9 +58,10 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
             print_json(&reply);
         } else {
             println!(
-                "sent to {:?} in {} (it goes in when the agent is free)",
+                "sent to {:?} in {} ({})",
                 said.name,
-                config::status_group_label(&said.project)
+                config::status_group_label(&said.project),
+                when(&said)
             );
         }
         return Ok(());
@@ -67,6 +71,13 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
         print_json(&tabreply::with_error(reply, error.message()));
     }
     Err(error)
+}
+
+fn when(said: &Reply) -> &'static str {
+    match said.result.as_str() {
+        "sent" => "it went in now",
+        _ => "it goes in when the agent is free",
+    }
 }
 
 /// Why the prompt wasn't sent: blank text or a tab that can't be told (exit 2),
@@ -96,6 +107,18 @@ mod tests {
 
     fn said(reply: Value) -> Reply {
         serde_json::from_value(reply).unwrap()
+    }
+
+    #[test]
+    fn says_whether_it_went_in_now_or_waits() {
+        assert_eq!(
+            when(&said(json!({ "ok": true, "result": "sent" }))),
+            "it went in now"
+        );
+        assert_eq!(
+            when(&said(json!({ "ok": true, "result": "queued" }))),
+            "it goes in when the agent is free"
+        );
     }
 
     #[test]

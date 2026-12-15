@@ -8,7 +8,7 @@
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
 use crate::rt::AppHandle;
-use crate::send_later_model::NewPrompt;
+use crate::send_later_model::{NewPrompt, ScheduledPrompt};
 use crate::status::StatusStore;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -25,6 +25,8 @@ struct Ask {
     /// `project` was asked for, rather than inferred.
     named: bool,
     text: String,
+    /// Send now instead of waiting for the agent to be free.
+    now: bool,
 }
 
 pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) -> String {
@@ -59,8 +61,8 @@ pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) ->
     };
     answer["project"] = json!(project);
     if answer["result"] == json!("found") {
-        let queued = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text));
-        answer = sent(answer, queued.map(|item| item.id));
+        let held = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text));
+        answer = sent(answer, held.map(|item| went_in(app, item, ask.now)));
     }
     answer.to_string()
 }
@@ -71,14 +73,23 @@ fn prompt(project: &str, found: &Value, text: &str) -> NewPrompt {
     crate::remote::queued::done_prompt(project, field("key"), field("name"), field("agent"), text)
 }
 
-fn sent(mut answer: Value, queued: Result<String, String>) -> Value {
+/// With `--now` the held prompt is sent at once; without, it waits its turn.
+fn went_in(app: &AppHandle, item: ScheduledPrompt, now: bool) -> (&'static str, String) {
+    let result = match now {
+        true => crate::remote::queued::send_now(app, &item),
+        false => "queued",
+    };
+    (result, item.id)
+}
+
+fn sent(mut answer: Value, held: Result<(&str, String), String>) -> Value {
     if let Some(map) = answer.as_object_mut() {
         map.remove("key");
         map.remove("agent");
     }
-    match queued {
-        Ok(id) => {
-            answer["result"] = json!("queued");
+    match held {
+        Ok((result, id)) => {
+            answer["result"] = json!(result);
             answer["id"] = json!(id);
         }
         Err(error) => {
@@ -117,7 +128,7 @@ mod tests {
 
     #[test]
     fn says_whether_the_prompt_was_queued() {
-        let ok = sent(found(), Ok("p-1".into()));
+        let ok = sent(found(), Ok(("queued", "p-1".into())));
         assert_eq!(
             (ok["result"].as_str(), ok["id"].as_str()),
             (Some("queued"), Some("p-1"))
@@ -127,5 +138,22 @@ mod tests {
         assert_eq!(no["ok"], json!(false));
         assert_eq!(no["result"], json!("refused"));
         assert_eq!(no["error"], json!("another lpm sends"));
+    }
+
+    #[test]
+    fn now_says_where_the_held_prompt_went() {
+        let ok = sent(found(), Ok(("sent", "p-1".into())));
+        assert_eq!(
+            (ok["result"].as_str(), ok["id"].as_str()),
+            (Some("sent"), Some("p-1"))
+        );
+    }
+
+    #[test]
+    fn an_ask_without_now_waits_for_the_agent() {
+        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi"}"#).unwrap();
+        assert!(!ask.now);
+        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi","now":true}"#).unwrap();
+        assert!(ask.now);
     }
 }

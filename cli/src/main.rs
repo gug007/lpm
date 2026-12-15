@@ -515,6 +515,11 @@ or type one yourself."
         /// id is found wherever it is.
         #[arg(long, short = 'p')]
         project: Option<String>,
+        /// Send it now, as Send later's "Send now" does, instead of waiting for
+        /// the agent to be free: an agent with background work still running
+        /// counts as busy after its turn ends.
+        #[arg(long)]
+        now: bool,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -987,6 +992,7 @@ fn main() -> ExitCode {
             tab,
             text,
             project,
+            now,
             json,
         } => send::run(
             &ctx,
@@ -994,6 +1000,7 @@ fn main() -> ExitCode {
                 tab: &tab,
                 text: &text,
                 project: project.as_deref(),
+                now,
                 json,
             },
         ),
