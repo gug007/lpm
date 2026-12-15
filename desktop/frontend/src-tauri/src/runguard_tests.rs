@@ -30,7 +30,7 @@ fn gone(_: u32) -> bool {
 }
 
 #[test]
-fn only_answering_replying_pairing_starting_tasks_and_reaching_other_computers_are_refused() {
+fn only_answering_pairing_starting_tasks_prompting_tabs_and_reaching_other_computers_are_refused() {
     for verb in [
         "answer_job_question",
         "dismiss_job_question",
@@ -41,6 +41,8 @@ fn only_answering_replying_pairing_starting_tasks_and_reaching_other_computers_a
         "take_over_job",
         "agent_cp",
         "agent_exec",
+        "send_prompt",
+        "when_done",
     ] {
         assert!(refused(verb), "{verb}");
     }
@@ -53,7 +55,6 @@ fn only_answering_replying_pairing_starting_tasks_and_reaching_other_computers_a
         "set_project_status",
         "set_project_about",
         "close_tab",
-        "when_done",
         "list_jobs",
         "run_job",
         "ping",
@@ -82,6 +83,18 @@ fn a_refusal_reads_as_an_error_to_each_verbs_cli() {
         .as_str()
         .unwrap()
         .contains("run commands on another computer"));
+}
+
+#[test]
+fn a_run_cant_send_a_prompt_to_an_agent_tab_with_send_or_when_done() {
+    for verb in ["send_prompt", "when_done"] {
+        let reply = refusal(verb);
+        assert!(
+            reply.starts_with("ERROR: An automation run can't send prompts to agent tabs"),
+            "{verb}: {reply}"
+        );
+        assert!(refused_line(verb, &[]), "{verb}");
+    }
 }
 
 #[test]

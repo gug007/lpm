@@ -24,6 +24,7 @@
 //   close_tab --request-hex=JSON   (tab_close.rs)
 //   when_done --request-hex=JSON   (tab_when_done.rs)
 //   reveal_terminal --request-hex=JSON (terminalreveal.rs)
+//   send_prompt --request-hex=JSON (tabsend.rs)
 //   todos --request-hex=JSON       (todos_socket.rs)
 //   refresh_label <project> [action]
 //   lpm_commands <kind> --payload-hex=JSON   (lpm_commands_cmds.rs)
@@ -323,6 +324,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "test_job_check" => crate::jobsocket::cmd_test_job_check(args),
         "open_job" => crate::jobopen::cmd_open_job(args, app),
         "reveal_terminal" => crate::terminalreveal::cmd_reveal_terminal(args, store, app),
+        "send_prompt" => crate::tabsend::cmd_send_prompt(args, store, app),
         "peer_pair" => cmd_peer_pair(args, app),
         "peer_state" => cmd_peer_state(app),
         "list_ports" => crate::portsall::cmd_list_ports(args, app),
@@ -1789,6 +1791,7 @@ mod tests {
             "delete_job",
             "open_job",
             "reveal_terminal",
+            "send_prompt",
             // Pairing from the socket a remote host reaches would let that host
             // hand itself, or a phone it owns, a way in.
             "peer_pair",
