@@ -49,6 +49,7 @@ import {
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, tabChatOf, toggleAgentTabView } from "../conversation/agentTabView";
+import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";

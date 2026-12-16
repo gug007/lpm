@@ -4,6 +4,7 @@
 //! Mac asks for them, instead of reading as a project with no terminals.
 use super::{broadcast, has_clients, project_terminals, RemoteHub, TERMINALS_CHANGED_EVENT};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager};
 
@@ -73,8 +74,17 @@ pub(super) fn with_agent_sessions(hub: &RemoteHub, terminals: &mut [Value]) {
     }
 }
 
+/// Records the agent a reported tab runs, and forgets one that exited back to
+/// the shell: a prompt sent for it would go to the shell.
+pub(super) fn note_agent(clis: &mut HashMap<String, String>, id: &str, item: &Value) {
+    match item.get("cli").and_then(Value::as_str).unwrap_or("") {
+        "" => clis.remove(id),
+        cli => clis.insert(id.to_string(), cli.to_string()),
+    };
+}
+
 /// Records the tab list the frontend just reported and says whether anything a
-/// remote shows — which tabs, their order, names, pins, icons, menu, a close that
+/// remote shows — which tabs, their order, names, agents, pins, icons, menu, a close that
 /// waits for an agent, a move to another Claude account or where forks split
 /// off — changed.
 pub(super) fn note_tree(
@@ -94,6 +104,7 @@ pub(super) fn note_tree(
             json!([
                 item.get("id"),
                 item.get("label"),
+                item.get("cli"),
                 item.get("pinned"),
                 item.get("emoji"),
                 item.get("canFork"),
@@ -304,6 +315,28 @@ mod tests {
         assert!(note_tree(&hub, "p", ids(), &[tab("b", false)]));
         assert!(note_tree(&hub, "p", ids(), &[tab("b", true)]));
         assert!(note_tree(&hub, "p", vec![], &[]));
+    }
+
+    #[test]
+    fn an_agent_started_in_or_exited_from_a_shell_counts_as_a_change() {
+        let hub = RemoteHub::default();
+        let tab = |cli: &str| json!({ "id": "p-1", "label": "Terminal 1", "cli": cli });
+        let ids = || vec!["p-1".to_string()];
+        assert!(note_tree(&hub, "p", ids(), &[tab("")]));
+        assert!(note_tree(&hub, "p", ids(), &[tab("codex")]));
+        assert!(!note_tree(&hub, "p", ids(), &[tab("codex")]));
+        assert!(note_tree(&hub, "p", ids(), &[tab("")]));
+    }
+
+    #[test]
+    fn a_tab_is_no_agents_once_its_agent_exits() {
+        let mut clis = HashMap::new();
+        note_agent(&mut clis, "p-1", &json!({ "cli": "codex" }));
+        note_agent(&mut clis, "p-2", &json!({ "cli": "claude" }));
+        assert_eq!(clis.get("p-1").map(String::as_str), Some("codex"));
+        note_agent(&mut clis, "p-1", &json!({ "cli": "" }));
+        assert!(!clis.contains_key("p-1"));
+        assert!(clis.contains_key("p-2"));
     }
 
     #[test]
