@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.OtherSkill
@@ -34,8 +35,8 @@ import cx.lpm.mobile.core.navigation.OtherSkillsKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.BackButton
-import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
 /** A list's other skills pushed over the Commands screen. */
@@ -118,7 +119,10 @@ internal fun OtherSkillList(
     sources: SkillSourcesUi,
     onOpen: (String) -> Unit
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = CommandsListPadding) {
+    LazyColumn(
+        Modifier.underTabBar().fillMaxSize(),
+        contentPadding = commandsListPadding()
+    ) {
         if (skills.isNotEmpty()) {
             item(key = "skills") {
                 ListCard {

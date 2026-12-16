@@ -34,6 +34,8 @@ import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.WaitingPr
 import cx.lpm.mobile.core.navigation.PrInboxKey
@@ -89,8 +91,8 @@ fun PrInboxRoute(
                 }
             }
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+                Modifier.underTabBar().fillMaxSize(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + LocalTabBarRoom.current)
             ) {
                 item(key = "list") {
                     InboxList(state, onRetry = viewModel::reload) {

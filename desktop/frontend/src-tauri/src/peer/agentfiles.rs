@@ -95,8 +95,8 @@ pub(super) fn handle(
                 Ok(json!(p))
             }),
             "agentResolve" => resolve(policy, &v),
-            "agentManifest" => manifest(policy, &v),
-            "agentRead" => read(policy, &v),
+            "agentManifest" => manifest(policy, &device, &v),
+            "agentRead" => read(policy, &device, &v),
             "agentWrite" => write(policy, &v),
             "agentFinish" => finish(&v).inspect(|reply| {
                 let n = |k: &str| reply[k].as_u64().unwrap_or(0);
@@ -131,7 +131,7 @@ fn home() -> Option<PathBuf> {
 type RootsCache = Mutex<Option<(Instant, Vec<PathBuf>)>>;
 
 /// Every local project's root here, read at most once per [`ROOTS_TRUST`].
-fn project_roots() -> Vec<PathBuf> {
+pub(super) fn project_roots() -> Vec<PathBuf> {
     static CACHE: OnceLock<RootsCache> = OnceLock::new();
     let cell = CACHE.get_or_init(|| Mutex::new(None));
     if let Some((at, roots)) = cell.lock().unwrap().as_ref() {
@@ -286,10 +286,24 @@ fn resolve(policy: Policy, v: &Value) -> Result<Value, String> {
     }))
 }
 
-/// The files the paths hold, without digests: a copy sends every one anyway.
-fn manifest(policy: Policy, v: &Value) -> Result<Value, String> {
+/// The folder a read names: one the setting opens, or the one `device`'s own
+/// run just finished in, whose results it copies whatever the setting says.
+fn readable_root(policy: Policy, device: &str, v: &Value) -> Result<Root, String> {
+    if let Some(path) =
+        canonical(str_arg(v, "cwd")).filter(|p| super::agentwork::readable(device, p))
+    {
+        return Ok(Root {
+            path,
+            holds_lpm: false,
+        });
+    }
     policy.allows(false)?;
-    let root = Root::new(policy, v)?;
+    Root::new(policy, v)
+}
+
+/// The files the paths hold, without digests: a copy sends every one anyway.
+fn manifest(policy: Policy, device: &str, v: &Value) -> Result<Value, String> {
+    let root = readable_root(policy, device, v)?;
     let paths: Vec<String> = serde_json::from_value(v["paths"].clone()).unwrap_or_default();
     for path in &paths {
         root.join(path)?;
@@ -298,9 +312,8 @@ fn manifest(policy: Policy, v: &Value) -> Result<Value, String> {
     Ok(json!({ "files": files }))
 }
 
-fn read(policy: Policy, v: &Value) -> Result<Value, String> {
-    policy.allows(false)?;
-    let root = Root::new(policy, v)?;
+fn read(policy: Policy, device: &str, v: &Value) -> Result<Value, String> {
+    let root = readable_root(policy, device, v)?;
     for piece in ignoredhost::pieces_of(v) {
         root.join(str_arg(piece, "path"))?;
     }
@@ -410,8 +423,8 @@ mod tests {
         let off = Policy::default();
         let v = json!({ "path": "/tmp/x", "write": false });
         assert!(resolve(off, &v).is_err());
-        assert!(manifest(off, &json!({ "cwd": "/tmp", "paths": ["x"] })).is_err());
-        assert!(read(off, &json!({ "cwd": "/tmp", "pieces": [] })).is_err());
+        assert!(manifest(off, "mac", &json!({ "cwd": "/tmp", "paths": ["x"] })).is_err());
+        assert!(read(off, "mac", &json!({ "cwd": "/tmp", "pieces": [] })).is_err());
     }
 
     #[test]

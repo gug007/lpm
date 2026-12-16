@@ -218,9 +218,8 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
     let Ok(mut writer) = stream.try_clone() else {
         return;
     };
-    let reader = BufReader::new(stream);
-    for line in reader.lines() {
-        let Ok(line) = line else { break };
+    let mut lines = BufReader::new(stream).lines();
+    while let Some(Ok(line)) = lines.next() {
         if line.is_empty() {
             continue;
         }
@@ -239,8 +238,11 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
             crate::updatesocket::cmd_update_install(args, app, &mut writer)
         } else if first == "agent_cp" {
             crate::agentcp::cmd_agent_cp(args, app, peer, &mut writer)
-        } else if first == "agent_exec" {
-            crate::agentexec::cmd_agent_exec(args, app, peer, &mut writer)
+        } else if first == "agent_exec" || first == "agent_exec_code" {
+            let with_code = first == "agent_exec_code";
+            crate::agentexec::cmd_agent_exec(args, app, peer, with_code, &mut writer)
+        } else if first == "agent_exec_any" {
+            crate::agentany::cmd_agent_exec_any(args, app, peer, &mut lines, &mut writer)
         } else if first == "agent_generate" {
             crate::generate::cmd_agent_generate(args, app, peer, &mut writer)
         } else if first == "agent_signin" {

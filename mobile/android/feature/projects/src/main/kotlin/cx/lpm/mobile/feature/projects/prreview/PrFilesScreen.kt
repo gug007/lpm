@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.PrFile
 import cx.lpm.mobile.core.model.PrLineNote
@@ -87,8 +89,8 @@ fun PrFilesRoute(
     ) {
         PrTopBar(title = stringResource(R.string.pr_files_changed), onBack = onBack)
         LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            Modifier.underTabBar().fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp + LocalTabBarRoom.current)
         ) {
             val files = state.files
             val error = state.filesError

@@ -18,6 +18,8 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.navigation.PrConversationKey
 import cx.lpm.mobile.feature.projects.R
@@ -56,8 +58,13 @@ fun PrConversationRoute(
         } else {
             Column(
                 Modifier
+                    .underTabBar()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
+                    .padding(
+                        top = ListDefaults.ContentTopPadding,
+                        bottom =
+                            24.dp + LocalTabBarRoom.current
+                    )
             ) {
                 ListSection { notes.forEach { PrNoteRow(it) } }
             }

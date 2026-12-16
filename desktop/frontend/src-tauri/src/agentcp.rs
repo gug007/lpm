@@ -508,7 +508,9 @@ mod tests {
             connected: true,
             supported: true,
             runs: true,
+            takes_code: true,
             policy: Default::default(),
+            platform: "macos".into(),
             home: String::new(),
         }
     }

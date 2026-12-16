@@ -66,6 +66,8 @@ pub fn refused(verb: &str) -> bool {
             | "take_over_job"
             | "agent_cp"
             | "agent_exec"
+            | "agent_exec_code"
+            | "agent_exec_any"
             | "send_prompt"
             | "when_done"
     )
@@ -95,7 +97,7 @@ pub fn refused_line(verb: &str, args: &[String]) -> bool {
 pub fn refusal(verb: &str) -> String {
     let text = match verb {
         "run_task" | "take_over_job" | "duplicate_project" | "duplicate_worktree" => TASK_REFUSAL,
-        "agent_cp" | "agent_exec" => AGENT_REFUSAL,
+        "agent_cp" | "agent_exec" | "agent_exec_code" | "agent_exec_any" => AGENT_REFUSAL,
         "send_prompt" | "when_done" => PROMPT_REFUSAL,
         "lpm_commands" => SKILL_REFUSAL,
         "todos" => TODO_REFUSAL,

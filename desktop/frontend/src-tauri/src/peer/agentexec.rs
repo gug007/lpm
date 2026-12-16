@@ -8,9 +8,10 @@
 // with nothing on stdin. What it prints goes back as `agentExecOut`
 // frames, and its exit code as the request's result. It is stopped when the
 // computer asks (`agentExecKill`) or its connection goes, with a hangup, as a
-// closed terminal would stop it.
+// closed terminal would stop it. A command that brought its code along waits for
+// its turn first and runs in that code's folder (agentwork.rs).
 use super::agentfiles::{policy_of, SERVED_EVENT};
-use super::{result_frame, PeerHub};
+use super::{agentwork, result_frame, PeerHub};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
@@ -27,10 +28,51 @@ const CHUNK: usize = 32 * 1024;
 /// How long output may still come after the command exits.
 const LINGER: Duration = Duration::from_secs(2);
 
-/// (connection, command id) → the shell the command runs in.
-fn running() -> &'static Mutex<HashMap<(u64, String), u32>> {
-    static RUNNING: OnceLock<Mutex<HashMap<(u64, String), u32>>> = OnceLock::new();
+type Key = (u64, String);
+
+/// (connection, command id) → the shell the command runs in, once it has
+/// started. A command that isn't here anymore was stopped.
+fn running() -> &'static Mutex<HashMap<Key, Option<u32>>> {
+    static RUNNING: OnceLock<Mutex<HashMap<Key, Option<u32>>>> = OnceLock::new();
     RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// A command's entry in [`running`], there until it is over.
+struct Listed(Key);
+
+impl Listed {
+    fn new(key: Key) -> Self {
+        running().lock().unwrap().insert(key.clone(), None);
+        Listed(key)
+    }
+
+    fn wanted(&self) -> bool {
+        running().lock().unwrap().contains_key(&self.0)
+    }
+
+    /// Note the shell it runs in; false when it was stopped before it started.
+    fn started(&self, pid: u32) -> bool {
+        match running().lock().unwrap().get_mut(&self.0) {
+            Some(shell) => {
+                *shell = Some(pid);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Its shell is gone, so its pid may be another process's by now.
+    fn ended(&self) {
+        if let Some(shell) = running().lock().unwrap().get_mut(&self.0) {
+            *shell = None;
+        }
+    }
+}
+
+impl Drop for Listed {
+    fn drop(&mut self) {
+        running().lock().unwrap().remove(&self.0);
+    }
 }
 
 fn stop(pid: u32) {
@@ -42,9 +84,12 @@ pub(crate) fn drop_conn(conn_id: u64) {
     let pids: Vec<u32> = {
         let mut map = running().lock().unwrap();
         let keys: Vec<_> = map.keys().filter(|(c, _)| *c == conn_id).cloned().collect();
-        keys.iter().filter_map(|k| map.remove(k)).collect()
+        keys.iter()
+            .filter_map(|k| map.remove(k).flatten())
+            .collect()
     };
     pids.into_iter().for_each(stop);
+    agentwork::recheck();
 }
 
 pub(super) fn handle(
@@ -58,25 +103,41 @@ pub(super) fn handle(
 ) {
     let id = v["id"].as_str().unwrap_or_default().to_string();
     if t == "agentExecKill" {
-        if let Some(pid) = running().lock().unwrap().remove(&(conn_id, id)) {
-            stop(pid);
+        let stopped = running().lock().unwrap().remove(&(conn_id, id));
+        match stopped {
+            Some(Some(pid)) => stop(pid),
+            Some(None) => agentwork::recheck(),
+            None => {}
         }
         return;
     }
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let policy = policy_of(hub, device_id);
-    let machine = hub.device_name(device_id);
+    let from = From {
+        machine: hub.device_name(device_id),
+        device: device_id.to_string(),
+        conn_id,
+    };
+    // Listed now, so a stop that arrives right after it isn't missed.
+    let listed = Listed::new((conn_id, id));
     let (app, out, v) = (app.clone(), out.clone(), v.clone());
     std::thread::spawn(move || {
         let res = policy
             .allows_run()
-            .and_then(|_| run(&app, &out, &machine, conn_id, &id, &v));
+            .and_then(|_| run(&app, &out, &from, &listed, &v));
         let frame = match res {
             Ok(value) => result_frame(&req_id, true, value),
             Err(e) => result_frame(&req_id, false, Value::String(e)),
         };
         let _ = out.send(frame);
     });
+}
+
+/// The computer a command came from.
+struct From {
+    machine: String,
+    device: String,
+    conn_id: u64,
 }
 
 /// The folder a command starts in: `raw` with `~` read as this account's home,
@@ -183,21 +244,38 @@ fn drain(done: &Receiver<()>) {
 fn run(
     app: &AppHandle,
     out: &SyncSender<String>,
-    machine: &str,
-    conn_id: u64,
-    id: &str,
+    from: &From,
+    listed: &Listed,
     v: &Value,
 ) -> Result<Value, String> {
+    let id = listed.0 .1.as_str();
     let command = v["command"].as_str().unwrap_or_default();
     if command.trim().is_empty() || id.is_empty() {
         return Err("there is no command to run".into());
     }
-    let cwd = folder(v["cwd"].as_str().unwrap_or_default())?;
+    let landed = match agentwork::claim(&from.device, from.conn_id, v)? {
+        Some(work) => {
+            let behind = |what: &str| {
+                let _ = out.send(
+                    json!({ "t": "agentExecState", "id": id, "state": "queued", "behind": what })
+                        .to_string(),
+                );
+            };
+            let landed = work.land(command, &|| listed.wanted(), behind)?;
+            Some(landed.ok_or(STOPPED)?)
+        }
+        None => None,
+    };
+    let cwd = match &landed {
+        Some(landed) => landed.cwd.clone(),
+        None => folder(v["cwd"].as_str().unwrap_or_default())?,
+    };
     let mut child = spawn(command, &cwd).map_err(|e| format!("couldn't start the command: {e}"))?;
-    let key = (conn_id, id.to_string());
-    running().lock().unwrap().insert(key.clone(), child.id());
+    if !listed.started(child.id()) {
+        stop(child.id());
+    }
     let cwd_text = cwd.to_string_lossy().into_owned();
-    let entry = json!({ "side": "host", "machine": machine, "op": "run", "command": command,
+    let entry = json!({ "side": "host", "machine": from.machine, "op": "run", "command": command,
         "cwd": cwd_text });
     let _ = app.emit(SERVED_EVENT, &entry);
     let (done, ended) = channel();
@@ -208,7 +286,7 @@ fn run(
         pass_on(pipe, out.clone(), id.to_string(), "e", done);
     }
     let status = child.wait();
-    running().lock().unwrap().remove(&key);
+    listed.ended();
     drain(&ended);
     let status = status.map_err(|e| e.to_string())?;
     #[cfg(unix)]
@@ -218,8 +296,22 @@ fn run(
     let mut logged = entry;
     logged["code"] = json!(status.code());
     crate::agentfiles::log(logged);
-    Ok(json!({ "code": status.code(), "signal": signal, "cwd": cwd_text }))
+    let mut reply = json!({ "code": status.code(), "signal": signal, "cwd": cwd_text });
+    if let Some(landed) = landed {
+        if let Some(results) = landed.results() {
+            reply["results"] = results;
+            // Under the list's lock: a connection that went has been taken off
+            // it, and would never give the turn back.
+            let list = running().lock().unwrap();
+            if list.contains_key(&listed.0) {
+                landed.hold(from.conn_id, id, &from.device);
+            }
+        }
+    }
+    Ok(reply)
 }
+
+const STOPPED: &str = "the command was stopped before it ran";
 
 #[cfg(test)]
 mod tests {
@@ -313,7 +405,7 @@ mod tests {
         running()
             .lock()
             .unwrap()
-            .insert((77, "c1".into()), child.id());
+            .insert((77, "c1".into()), Some(child.id()));
         drop_conn(77);
         let started = std::time::Instant::now();
         child.wait().unwrap();

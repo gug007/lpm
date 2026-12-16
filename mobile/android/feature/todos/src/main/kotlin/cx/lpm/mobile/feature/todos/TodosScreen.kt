@@ -43,8 +43,10 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoScope
@@ -196,9 +198,10 @@ fun TodosScreen(
 
                 else -> Column(
                     Modifier
+                        .underTabBar()
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = 24.dp)
+                        .padding(bottom = 24.dp + LocalTabBarRoom.current)
                 ) {
                     Chips(state, actions.setScope)
                     state.sections.forEach { section ->

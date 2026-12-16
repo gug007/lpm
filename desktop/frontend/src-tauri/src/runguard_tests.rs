@@ -41,6 +41,8 @@ fn only_answering_pairing_starting_tasks_prompting_tabs_and_reaching_other_compu
         "take_over_job",
         "agent_cp",
         "agent_exec",
+        "agent_exec_code",
+        "agent_exec_any",
         "send_prompt",
         "when_done",
     ] {

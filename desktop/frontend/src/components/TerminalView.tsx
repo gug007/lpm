@@ -23,6 +23,7 @@ import { resumeCmdFor, type AgentSessionSummary } from "../agentSessions";
 import { providerMeta } from "../agentStatus";
 import { cleanPrompt } from "../sessionText";
 import { setFindIntent } from "../store/conversationFindIntent";
+import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
 import { useShallow } from "zustand/react/shallow";

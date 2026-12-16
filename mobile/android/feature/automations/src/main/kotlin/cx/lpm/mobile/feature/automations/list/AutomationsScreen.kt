@@ -32,7 +32,9 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.feature.automations.R as AutomationsR
@@ -107,10 +109,10 @@ fun AutomationsScreen(
                 .fillMaxWidth()
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.underTabBar().fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = ListDefaults.ContentTopPadding,
-                    bottom = 24.dp
+                    bottom = 24.dp + LocalTabBarRoom.current
                 )
             ) {
                 if (state.filters.isNotEmpty()) {

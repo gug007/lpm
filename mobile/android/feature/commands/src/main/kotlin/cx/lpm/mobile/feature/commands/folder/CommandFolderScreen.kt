@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ListCard
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.LpmCommand
 import cx.lpm.mobile.core.model.OtherSkill
@@ -39,8 +40,8 @@ import cx.lpm.mobile.feature.commands.list.NewFolderRow
 import cx.lpm.mobile.feature.commands.other.SkillRow
 import cx.lpm.mobile.feature.commands.other.SkillSourcesUi
 import cx.lpm.mobile.feature.commands.ui.BackButton
-import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
 /** A folder pushed over the Commands screen, or over the folder holding it. */
@@ -154,7 +155,10 @@ private fun CommandList(
     sources: SkillSourcesUi,
     actions: FolderPageActions
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = CommandsListPadding) {
+    LazyColumn(
+        Modifier.underTabBar().fillMaxSize(),
+        contentPadding = commandsListPadding()
+    ) {
         if (folders.shows) {
             item(key = "folders") { Subfolders(folders, actions) }
         }

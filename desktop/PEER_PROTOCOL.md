@@ -222,7 +222,9 @@ limits**);
 `agentFiles` = the client's agents may copy files there with `lpm cp`, as far as
 the host allows (see **Agent copies**);
 `agentExec` = the client's agents may run commands there with `lpm exec --on`,
-when the host allows (see **Agent commands**). A host
+when the host allows (see **Agent commands**);
+`agentExecCode` = ...on the code they have, sent along with the command
+(`--with-changes`, see **Agent commands with their code**). A host
 missing a feature simply never receives frames that depend on it. The full list
 is `host_features()` in `peer.rs`.
 
@@ -651,6 +653,71 @@ host, and a tab allowed to copy is not allowed to run. On the socket,
 out|err <hex>` as the command prints and `PROGRESS tick` every 2 s while it is
 quiet, then `{ ok, machine, cwd, code, signal }`; a write that fails (the CLI
 went away) sends `agentExecKill`.
+
+## Agent commands with their code
+
+`agentExecCode` feature (host `peer/agentwork.rs`, `runqueue.rs` and
+`runfolder.rs`; client `agentcode.rs` behind `lpm exec --on NAME --with-changes
+[--bring PATH]… -- COMMAND`). The command runs on the working state of the Git
+repository the agent is in, sent first as the objects the host lacks: a snapshot
+commit on `head` when something is uncommitted, as for a handoff. Ignored files
+stay on the client. Held to the same `run` permission and the same yes as a plain
+command; "for this tab" covers both.
+
+The code lands in a folder of lpm's own, never in a project of the user's:
+`<cache folder>/lpm/runs/<key>/<name>` (`runs` in the data folder when `LPM_DIR`
+names one), where the key is the paired device and the repository, so every copy
+of a project shares one. A new folder is cloned from a project on the host with
+the same `origin` when there is one. It stays between runs with what git ignores
+in it, only files that differ are rewritten, and it goes once nothing has used it
+for 30 days.
+
+- `{ "t": "agentWorkOpen", "repo", "name", "origin"? }` → `{ id, have }` — readies
+  the folder. `repo` is what tells repositories apart (`origin` as host and path,
+  or the client's folder when there is none); `origin` has no login in it. `have`
+  lists the commits to pack against.
+- `{ "t": "agentWorkPut", "id", "b64" }` → `{}` — the next piece of the pack, at
+  most 1 MiB raw; 1 GiB in all. A transfer no command claims is dropped with
+  `agentWorkDone`, with its connection, or after 10 minutes.
+- `agentExec` with `"work": { id, head, snapshot, sub, keep }` — runs the command
+  on that code, in its folder `sub`; `cwd` is only for show. These runs take turns
+  across every paired computer, and with this one's own `--on any` runs. One that
+  waits hears what goes first as `{ "t": "agentExecState", "id", "state":
+  "queued", "behind": "<command>" }`, and `agentExecKill` takes it out of the
+  line.
+- With `keep`, the `result` also holds `results: { root, changed, error? }`,
+  `changed` being the files that no longer read as they were sent (ignored ones
+  left out), and the run keeps its turn. Until `{ "t": "agentWorkDone", "id",
+  "work" }`, the command's id and the transfer's, or until the connection goes,
+  that computer may read `root` with `agentManifest` and `agentRead` whatever its
+  `files` setting says.
+
+`--on any` (client `agentany.rs` and `agentrace.rs`, host `peer/agentturn.rs`,
+same feature) picks the computer before it sends anything, out of this one and
+each connected one with the same `hostPlatform` that allows it. The command stands
+in one's line and, once that one is busy or a question about it has been open for
+30 seconds, in the next one's too; the first turn wins and the rest are given
+back. The one that has gone longest without a run from here is tried first, or the
+one `--prefer` names. A computer short of memory (`memroom.rs`) gives no turn until
+it has room, or for 15 minutes; when all of them are, the command runs on this one.
+`--on here` is this computer's line alone.
+
+The code is fixed when `lpm exec` starts, before any wait, so commands started
+together run on the same code. On this computer it lands in a folder under `runs`
+just as it would on another one, and results are copied back by the same rules.
+
+- `{ "t": "agentTurnWait", "id", "command" }` → `{}` once it is this command's
+  turn, however long that takes. `agentExecState` with the turn's `id` says it is
+  waiting, with `"short": true` when that is for memory. `agentExec`'s `work.turn` then names it, and the command doesn't stand
+  in line again.
+- `{ "t": "agentTurnDone", "id" }` — gives the turn, or the place in line, back.
+  So does the connection going.
+
+The client copies back the files under each `--bring` path that weren't in the
+code or that the command changed, unless the same file (size and time) is here
+already, over the ones here, whose old versions are kept for 7 days. A file that
+also changed here since the code was sent is left alone and named in the reply.
+Deletions stay on the host.
 
 ## Terminal streaming
 

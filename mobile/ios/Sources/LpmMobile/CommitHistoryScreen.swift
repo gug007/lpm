@@ -46,6 +46,7 @@ struct CommitHistoryScreen: View {
             }
         }
         .listStyle(.plain)
+        .onPlainGround()
         .refreshable { await model.gitHistory.refresh(project.name) }
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)

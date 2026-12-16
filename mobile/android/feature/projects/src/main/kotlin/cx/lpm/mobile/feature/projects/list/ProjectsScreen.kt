@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,7 +40,9 @@ import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.HeaderBanner
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -213,14 +216,16 @@ private fun ProjectsList(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
+        val room = LocalTabBarRoom.current
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The usage rows rest on the bottom edge of a short list and follow a long one.
             Column(
                 Modifier
+                    .underTabBar()
                     .verticalScroll(scroll)
                     .onPlaced { edgeRows.content = it }
-                    .heightIn(min = maxHeight)
-                    .padding(top = ListTopPadding)
+                    .heightIn(min = maxHeight + room)
+                    .padding(top = ListTopPadding, bottom = room)
             ) {
                 slots.leadingRows()
                 state.tip?.let { tip ->
@@ -267,7 +272,13 @@ private fun ProjectsList(
                     slots.usage()
                 }
             }
-            AgentEdgeLines(edgeRows, scroll)
+            AgentEdgeLines(
+                edgeRows,
+                scroll,
+                covered = with(LocalDensity.current) {
+                    room.roundToPx()
+                }
+            )
         }
     }
 }

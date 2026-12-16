@@ -129,8 +129,8 @@ a commit's line under its subject (hash ·
   and its paused controls then go, where iOS suspends a paused app and keeps them; the animations that run while an agent
   works (the Working line's wave, its mark, the sweep, the pulse), the connecting dot and
   the loading placeholders' shimmer hold still in Battery Saver, where iOS holds them in Low Power Mode or with Reduce Motion;
-  the bottom bar spans the width under a hairline and what's above it ends there, where
-  iOS 26 floats a glass bar over the content, and system back at the first screen of
+  the bottom bar is the same floating card on every Android version, where iOS before 26
+  keeps the system's; and system back at the first screen of
   Automations or To-dos leads to Projects, where iOS only changes tabs from the bar.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
@@ -194,7 +194,10 @@ the code is idiomatic Android.
   a tap in the bar (again: back to its root), `reset(…, tab = …)` a deep link. A phone
   shows them in the bottom bar (`HomeStack`, `HomeTabBar`); an entry whose composer or own
   bar has the bottom edge (a terminal, a run, Review Changes) says so with
-  `metadata = OwnsBottomEdge.metadata` and the bar makes way. In two panes there's no bar:
+  `metadata = OwnsBottomEdge.metadata` and the bar makes way. The bar (`LpmTabBar`, iOS's
+  `HomeTabBar`) is its icons alone, with no names or counts. Screens end above it; a list runs on under it with
+  `Modifier.underTabBar()` and adds `LocalTabBarRoom.current` after its last row, and a
+  screen on the plain background is `PlainGround`, so its end fades into the right color. In two panes there's no bar:
   Automations and To-dos lead the projects list and open beside it (`HomeSidebarRows`).
   To-dos isn't offered once a Mac answers without the `todos` feature. Everything else on
   the first level stays in the projects list's "…" menu, whose dot is for unread Messages.

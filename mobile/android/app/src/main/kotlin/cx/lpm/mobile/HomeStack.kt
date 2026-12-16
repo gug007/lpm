@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -48,12 +49,14 @@ import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.designsystem.component.LocalSidebarToggle
-import cx.lpm.mobile.core.designsystem.component.LpmTabBarHeight
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
+import cx.lpm.mobile.core.designsystem.component.LpmTabBarDefaults
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.navigation.HomeTab
 import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.OwnsBottomEdge
+import cx.lpm.mobile.core.navigation.PlainGround
 import cx.lpm.mobile.core.navigation.SheetPresentation
 
 /** The tab a screen is in: between two of them there's only a quick fade. */
@@ -61,8 +64,9 @@ private object TabOf : NavMetadataKey<HomeTab>
 
 /**
  * The app once a Mac is saved: Projects, Automations and To-dos, each with a back stack
- * of its own over the projects'. A phone has them in the bottom bar, which the screens
- * that own the bottom edge cover; two panes lead to them from the projects list instead.
+ * of its own over the projects'. A phone has them in the bottom bar, which floats over the
+ * end of the screens and makes way for those that own the bottom edge; two panes lead to
+ * them from the projects list instead.
  */
 @Composable
 internal fun HomeStack(
@@ -90,7 +94,7 @@ internal fun HomeStack(
         if (navigator.tab !in counts.tabs) navigator.select(HomeTab.Projects)
     }
     val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val room by rememberUpdatedState(if (twoPanes) 0.dp else LpmTabBarHeight + system)
+    val room by rememberUpdatedState(if (twoPanes) 0.dp else LpmTabBarDefaults.Room + system)
     val decorated = HomeTab.entries.associateWith {
         tabEntries(it, mac, navigator, { room }, provider)
     }
@@ -121,7 +125,7 @@ internal fun HomeStack(
                 enter = fadeIn(tween(BAR_MS)) + slideInVertically(tween(BAR_MS)) { it },
                 exit = fadeOut(tween(BAR_MS)) + slideOutVertically(tween(BAR_MS)) { it }
             ) {
-                HomeTabBar(counts, navigator)
+                HomeTabBar(counts.tabs, navigator, screen.ground())
             }
         }
     }
@@ -182,9 +186,22 @@ private fun AboveTabBar(entry: NavEntry<NavKey>, room: () -> Dp) {
         return entry.Content()
     }
     val taken = PaddingValues(bottom = room())
-    Box(Modifier.padding(taken).consumeWindowInsets(taken), propagateMinConstraints = true) {
-        entry.Content()
+    Box(
+        Modifier
+            .background(entry.ground())
+            .padding(taken)
+            .consumeWindowInsets(taken),
+        propagateMinConstraints = true
+    ) {
+        CompositionLocalProvider(LocalTabBarRoom provides room()) { entry.Content() }
     }
+}
+
+@Composable
+private fun NavEntry<NavKey>.ground(): Color = if (metadata[PlainGround] == true) {
+    LpmTheme.colors.systemBackground
+} else {
+    LpmTheme.colors.systemGroupedBackground
 }
 
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.tabFade(): ContentTransform? {

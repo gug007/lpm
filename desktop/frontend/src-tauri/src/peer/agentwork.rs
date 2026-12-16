@@ -1,0 +1,283 @@
+//! Host half of `lpm exec --on … --with-changes`: an agent on a paired computer
+//! runs a command here on the code it has there, uncommitted work included. The
+//! code arrives as a Git pack and lands in a folder of lpm's own (runfolder.rs).
+//! Runs take turns (runqueue.rs), and one whose results are wanted keeps its
+//! turn until they are copied, so the next can't write over them. Held to the
+//! same setting as any command from that computer (peer/agentexec.rs).
+use super::agentfiles::{policy_of, project_roots};
+use super::{agentturn, result_frame, PeerHub};
+use crate::handoffhost::{append_piece, MAX_PACK_BYTES};
+use crate::ignoredhost::str_arg;
+use crate::runfolder::{self, Sent};
+use crate::runqueue::{Turn, HEAVY};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+/// Advertised in `ready`: this host takes a command's code along with it.
+pub(crate) const FEATURE: &str = "agentExecCode";
+
+const TTL_MS: i64 = 10 * 60 * 1000;
+
+/// Code on its way here, until the command that runs on it claims it.
+struct Incoming {
+    device: String,
+    conn_id: u64,
+    folder: PathBuf,
+    pack: PathBuf,
+    touched_at: i64,
+}
+
+impl Drop for Incoming {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.pack);
+    }
+}
+
+fn arriving() -> MutexGuard<'static, HashMap<String, Incoming>> {
+    static REG: OnceLock<Mutex<HashMap<String, Incoming>>> = OnceLock::new();
+    REG.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// A finished run whose results are being copied: it keeps its turn, and its
+/// folder stays readable to the computer it ran for.
+struct Held {
+    device: String,
+    folder: PathBuf,
+    _turn: Turn,
+}
+
+fn held() -> MutexGuard<'static, HashMap<(u64, String), Held>> {
+    static HELD: OnceLock<Mutex<HashMap<(u64, String), Held>>> = OnceLock::new();
+    HELD.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+pub(super) fn handle(
+    hub: &PeerHub,
+    out: &SyncSender<String>,
+    device_id: &str,
+    conn_id: u64,
+    t: &str,
+    v: &Value,
+) {
+    if t == "agentWorkDone" {
+        let key = (conn_id, str_arg(v, "id").to_string());
+        let finished = held().remove(&key);
+        drop(finished);
+        let unclaimed = str_arg(v, "work");
+        arriving().retain(|id, i| id != unclaimed || i.conn_id != conn_id);
+        return;
+    }
+    let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
+    let policy = policy_of(hub, device_id);
+    let (out, device, verb, v) = (out.clone(), device_id.to_string(), t.to_string(), v.clone());
+    std::thread::spawn(move || {
+        let res = policy.allows_run().and_then(|_| match verb.as_str() {
+            "agentWorkOpen" => open(&device, conn_id, &v),
+            "agentWorkPut" => put(&device, &v),
+            _ => Err(format!("unknown agent request: {verb}")),
+        });
+        let frame = match res {
+            Ok(value) => result_frame(&req_id, true, value),
+            Err(e) => result_frame(&req_id, false, Value::String(e)),
+        };
+        let _ = out.send(frame);
+    });
+}
+
+/// A project here of the repository `repo` names, to start its folder from.
+fn project_like(repo: &str) -> Option<PathBuf> {
+    project_roots().into_iter().find(|root| {
+        root.join(".git").exists()
+            && crate::ignoredpath::origin_of(root)
+                .is_some_and(|url| crate::ignoredpath::repo_key(&url) == repo)
+    })
+}
+
+/// Ready the folder for the code and say what it already has.
+fn open(device: &str, conn_id: u64, v: &Value) -> Result<Value, String> {
+    let now = crate::status::now_millis();
+    arriving().retain(|_, i| now - i.touched_at <= TTL_MS);
+    let (repo, origin) = (str_arg(v, "repo"), str_arg(v, "origin"));
+    if repo.is_empty() {
+        return Err("the code has no repository to go to".into());
+    }
+    let base = runfolder::base()?;
+    runfolder::reap(&base);
+    let folder = runfolder::locate(&base, device, repo, str_arg(v, "name"));
+    let origin = Some(origin).filter(|o| !o.is_empty());
+    runfolder::prepare(&folder, origin, || project_like(repo))?;
+    let have = runfolder::haves(&folder.to_string_lossy());
+    let id = uuid::Uuid::new_v4().to_string();
+    let pack = std::env::temp_dir().join(format!("lpm-run-pack-{id}"));
+    let incoming = Incoming {
+        device: device.to_string(),
+        conn_id,
+        folder,
+        pack,
+        touched_at: crate::status::now_millis(),
+    };
+    arriving().insert(id.clone(), incoming);
+    Ok(json!({ "id": id, "have": have }))
+}
+
+fn put(device: &str, v: &Value) -> Result<Value, String> {
+    let pack = {
+        let mut list = arriving();
+        let incoming = list
+            .get_mut(str_arg(v, "id"))
+            .filter(|i| i.device == device)
+            .ok_or(EXPIRED)?;
+        incoming.touched_at = crate::status::now_millis();
+        incoming.pack.clone()
+    };
+    append_piece(&pack, str_arg(v, "b64"), MAX_PACK_BYTES)?;
+    Ok(json!({}))
+}
+
+const EXPIRED: &str = "the code that was sent is gone. Run it again";
+
+/// The code a command runs on, as its `agentExec` frame names it.
+pub(super) struct Work {
+    incoming: Incoming,
+    sent: Sent,
+    /// Where in the folder the command starts.
+    sub: String,
+    keep: bool,
+    /// Its turn, when it waited for one before it sent the code.
+    turn: Option<Turn>,
+}
+
+/// A command's place in line, with its code in the folder.
+pub(super) struct Landed {
+    pub(super) folder: PathBuf,
+    pub(super) cwd: PathBuf,
+    target: String,
+    keep: bool,
+    turn: Turn,
+}
+
+/// The code `v`, an `agentExec` frame, came with; None for a plain command.
+pub(super) fn claim(device: &str, conn_id: u64, v: &Value) -> Result<Option<Work>, String> {
+    let Some(work) = v.get("work").filter(|w| w.is_object()) else {
+        return Ok(None);
+    };
+    let sub = str_arg(work, "sub").trim_end_matches('/').to_string();
+    if !sub.is_empty() {
+        crate::ignoredpath::clean_rel(&sub)?;
+    }
+    let mut list = arriving();
+    let id = str_arg(work, "id");
+    if list.get(id).is_none_or(|i| i.device != device) {
+        return Err(EXPIRED.into());
+    }
+    let incoming = list.remove(id).ok_or(EXPIRED)?;
+    drop(list);
+    let turn = match str_arg(work, "turn") {
+        "" => None,
+        turn => Some(agentturn::take(conn_id, turn).ok_or("its turn there is gone. Run it again")?),
+    };
+    Ok(Some(Work {
+        incoming,
+        sent: Sent {
+            head: str_arg(work, "head").to_string(),
+            snapshot: Some(str_arg(work, "snapshot").to_string()).filter(|s| !s.is_empty()),
+        },
+        sub,
+        keep: work["keep"].as_bool().unwrap_or(false),
+        turn,
+    }))
+}
+
+impl Work {
+    /// Wait for a turn, then put the code in the folder. None when the command
+    /// was stopped before it got there.
+    pub(super) fn land(
+        self,
+        command: &str,
+        wanted: &dyn Fn() -> bool,
+        behind: impl FnMut(&str),
+    ) -> Result<Option<Landed>, String> {
+        let turn = self.turn.or_else(|| HEAVY.turn(command, wanted, behind));
+        let Some(turn) = turn else {
+            return Ok(None);
+        };
+        let folder = &self.incoming.folder;
+        let pack = Some(self.incoming.pack.as_path()).filter(|p| p.is_file());
+        runfolder::land(&folder.to_string_lossy(), pack, &self.sent)?;
+        let cwd = if self.sub.is_empty() {
+            folder.clone()
+        } else {
+            crate::ignoredpath::resolve(folder, &self.sub)?
+        };
+        if !cwd.is_dir() {
+            return Err(format!("{} isn't in the code that was sent", self.sub));
+        }
+        Ok(Some(Landed {
+            folder: folder.clone(),
+            cwd,
+            target: self.sent.target().to_string(),
+            keep: self.keep,
+            turn,
+        }))
+    }
+}
+
+impl Landed {
+    /// What the run changed of the code it was sent, when its results are wanted.
+    pub(super) fn results(&self) -> Option<Value> {
+        self.keep.then(|| {
+            let root = self.folder.to_string_lossy();
+            match runfolder::changed_since(&root, &self.target) {
+                Ok(changed) => json!({ "root": root, "changed": changed }),
+                Err(e) => json!({ "root": root, "changed": [], "error": e }),
+            }
+        })
+    }
+
+    /// Keep the turn until `agentWorkDone`, or until the connection goes.
+    pub(super) fn hold(self, conn_id: u64, id: &str, device: &str) {
+        let holding = Held {
+            device: device.to_string(),
+            folder: self.folder,
+            _turn: self.turn,
+        };
+        held().insert((conn_id, id.to_string()), holding);
+    }
+}
+
+/// Whether `device` may read `path` now: the folder its last run finished in.
+pub(super) fn readable(device: &str, path: &Path) -> bool {
+    held()
+        .values()
+        .any(|h| h.device == device && std::fs::canonicalize(&h.folder).is_ok_and(|f| f == path))
+}
+
+/// A command was stopped, perhaps while it waited for its turn.
+pub(super) fn recheck() {
+    HEAVY.recheck();
+}
+
+pub(super) fn drop_conn(conn_id: u64) {
+    arriving().retain(|_, i| i.conn_id != conn_id);
+    let gone: Vec<Held> = {
+        let mut list = held();
+        let keys: Vec<_> = list
+            .keys()
+            .filter(|(c, _)| *c == conn_id)
+            .cloned()
+            .collect();
+        keys.iter().filter_map(|k| list.remove(k)).collect()
+    };
+    drop(gone);
+}
+
+#[cfg(test)]
+#[path = "agentwork_tests.rs"]
+mod tests;

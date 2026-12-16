@@ -28,8 +28,10 @@ import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassButtonGroup
 import cx.lpm.mobile.core.designsystem.component.GlassGroupButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
 import cx.lpm.mobile.feature.memory.ui.GlassGroupTextButton
@@ -101,10 +103,16 @@ fun MemorySessionScreen(
         ) {
             Column(
                 Modifier
+                    .underTabBar()
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     // 14 pt, under an iOS 26 bar that runs 10 pt below its buttons.
-                    .padding(start = 18.dp, top = 24.dp, end = 18.dp, bottom = 14.dp),
+                    .padding(
+                        start = 18.dp,
+                        top = 24.dp,
+                        end = 18.dp,
+                        bottom = 14.dp + LocalTabBarRoom.current
+                    ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 val notice = state.conflictNotice

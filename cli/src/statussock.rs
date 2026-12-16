@@ -6,7 +6,7 @@
 
 use net::UnixStream;
 use serde::Deserialize;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
@@ -152,21 +152,38 @@ const STREAM_TIMEOUT: Duration = Duration::from_secs(40 * 60);
 pub fn request_lines(
     socket_path: &Path,
     line: &str,
-    mut on_line: impl FnMut(&str),
+    on_line: impl FnMut(&str),
 ) -> Result<String, String> {
+    request_open(socket_path, line, on_line).map(|(reply, _)| reply)
+}
+
+/// [`request_lines`], keeping the connection for what comes after the reply.
+pub fn request_open(
+    socket_path: &Path,
+    line: &str,
+    on_line: impl FnMut(&str),
+) -> Result<(String, UnixStream), String> {
     let mut stream = UnixStream::connect(socket_path).map_err(|e| e.to_string())?;
     let _ = stream.set_read_timeout(Some(STREAM_TIMEOUT));
     let _ = stream.set_write_timeout(Some(STREAM_TIMEOUT));
     writeln!(stream, "{line}").map_err(|e| e.to_string())?;
     stream.flush().map_err(|e| e.to_string())?;
-    let reader = BufReader::new(stream);
-    for l in reader.lines() {
+    read_reply(stream, on_line)
+}
+
+/// The next reply on `stream`, as [`request_lines`] reads one.
+pub fn read_reply(
+    stream: UnixStream,
+    mut on_line: impl FnMut(&str),
+) -> Result<(String, UnixStream), String> {
+    let mut reader = BufReader::new(stream);
+    for l in reader.by_ref().lines() {
         let l = l.map_err(|e| e.to_string())?;
         if let Some(rest) = l.strip_prefix("PROGRESS ") {
             on_line(rest);
             continue;
         }
-        return Ok(l);
+        return Ok((l, reader.into_inner()));
     }
     Err("connection closed before a final reply".to_string())
 }

@@ -5,13 +5,14 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFileSync, spawn, spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
+const { part, runDirs, split } = require("./split");
+const { SDK, ANDROID_CLI, AVDMANAGER, adb, emulatorSerial, has, hasJava, run, sdkTool, simctl, startEmulator } = require("./tools");
 
 const MOBILE = path.resolve(__dirname, "..");
 const FLOWS = path.join(__dirname, "flows");
 const CACHE = path.join(os.homedir(), "Library/Caches/lpm-parity");
 const STATE = path.join(CACHE, "booted.json");
-const SDK = process.env.ANDROID_HOME || path.join(os.homedir(), "Library/Android/sdk");
 const APP_ID = "cx.lpm.mobile";
 
 const IOS = { name: "lpm Parity iPhone", type: "iPhone 18 Pro" };
@@ -25,15 +26,6 @@ const APK = path.join(MOBILE, "android/app/build/outputs/apk/debug/app-debug.apk
 // Ad-hoc signed so the simulator honours the keychain entitlement and pairing survives a relaunch.
 const IOS_SIGNING = ["CODE_SIGN_IDENTITY=-", "CODE_SIGN_STYLE=Manual", "DEVELOPMENT_TEAM=",
   "PROVISIONING_PROFILE_SPECIFIER=", "CODE_SIGNING_REQUIRED=NO"];
-
-const sdkTool = (...p) => path.join(SDK, ...p);
-const ADB = sdkTool("platform-tools/adb");
-const ANDROID_CLI = sdkTool("cmdline-tools/latest/bin/android");
-const AVDMANAGER = sdkTool("cmdline-tools/latest/bin/avdmanager");
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: "utf8", stdio: "pipe", ...opts });
-const simctl = (...args) => run("xcrun", ["simctl", ...args]);
-const adb = (serial, ...args) => run(ADB, ["-s", serial, ...args]);
-const has = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
 
 fs.mkdirSync(CACHE, { recursive: true });
 
@@ -55,12 +47,12 @@ function doctor() {
     ["XcodeGen", has("xcodegen"), "brew install xcodegen"],
     ["Go", has("go"), "brew install go"],
     ["gomobile", fs.existsSync(path.join(gobin, "gomobile")), "go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest"],
-    ["JDK 17+", spawnSync("java", ["-version"]).status === 0, "brew install openjdk@17"],
+    ["JDK 17+", hasJava(), "brew install openjdk@17"],
     ["Android SDK", fs.existsSync(SDK), "install Android Studio, or set ANDROID_HOME"],
-    ["Android CLI (cmdline-tools)", fs.existsSync(ANDROID_CLI), "Android Studio → SDK Manager → Android SDK Command-line Tools"],
+    ["Android CLI (cmdline-tools)", fs.existsSync(ANDROID_CLI) || avdExists(), "Android Studio → SDK Manager → Android SDK Command-line Tools"],
     ["Android platform 37", platforms.some((p) => p.startsWith("android-37")), `${ANDROID_CLI} sdk install "platforms;android-37.0"`],
     ["Android emulator", fs.existsSync(sdkTool("emulator/emulator")), `${ANDROID_CLI} sdk install emulator`],
-    ["Emulator system image", fs.existsSync(sdkTool(...ANDROID.image.split(";"))), `${ANDROID_CLI} sdk install "${ANDROID.image}"`],
+    ["Emulator system image", fs.existsSync(sdkTool(...ANDROID.image.split(";"))) || avdExists(), `${ANDROID_CLI} sdk install "${ANDROID.image}"`],
     ["Android NDK (built-in Tailscale)", ndk.length > 0, `${ANDROID_CLI} sdk install ndk`],
     ["Maestro", has("maestro"), "brew tap mobile-dev-inc/tap && brew install mobile-dev-inc/tap/maestro"],
     [`AVD ${ANDROID.avd}`, avdExists(), "node mobile/parity/parity.js up (creates it)"],
@@ -137,21 +129,13 @@ function createAvd() {
   fs.writeFileSync(config, [...lines.filter(Boolean), "hw.keyboard=yes", "hw.ramSize=4G", ""].join("\n"));
 }
 
-function emulatorSerial() {
-  const serials = run(ADB, ["devices"]).split("\n").map((l) => l.split("\t")).filter(([s, st]) => /^emulator-/.test(s) && st === "device").map(([s]) => s);
-  return serials.find((s) => {
-    try { return adb(s, "emu", "avd", "name").split(/\r?\n/)[0].trim() === ANDROID.avd; } catch { return false; }
-  });
-}
-
 function androidUp({ headless }) {
   if (!avdExists()) createAvd();
-  let serial = emulatorSerial();
+  let serial = emulatorSerial(ANDROID.avd);
   if (!serial) {
     console.log(`Android: starting ${ANDROID.avd}…`);
-    run(ANDROID_CLI, ["emulator", "start", ...(headless ? ["--headless"] : []), ANDROID.avd], { stdio: ["ignore", "ignore", "inherit"] });
+    serial = startEmulator(ANDROID.avd, headless);
     writeState({ androidBooted: true });
-    serial = emulatorSerial();
     if (!serial) throw new Error(`emulator ${ANDROID.avd} started but adb can't see it`);
   }
   adb(serial, "shell", "settings", "put", "global", "sysui_demo_allowed", "1");
@@ -178,7 +162,7 @@ function devices(only) {
     d.ios = sim.udid;
   }
   if (platforms(only).includes("android")) {
-    const serial = emulatorSerial();
+    const serial = emulatorSerial(ANDROID.avd);
     if (!serial) throw new Error(`emulator ${ANDROID.avd} isn't running: run \`up\` first`);
     d.android = serial;
   }
@@ -197,7 +181,7 @@ function down() {
     try { simctl("status_bar", sim.udid, "clear"); } catch {}
     if (state.iosBooted) { simctl("shutdown", sim.udid); console.log(`shut down ${IOS.name}`); }
   }
-  const serial = emulatorSerial();
+  const serial = emulatorSerial(ANDROID.avd);
   if (serial) {
     try { adb(serial, "shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "exit"); } catch {}
     if (state.androidBooted) { adb(serial, "emu", "kill"); console.log(`shut down ${ANDROID.avd}`); }
@@ -247,7 +231,11 @@ function maestro(platform, device, flows, out) {
   const log = fs.openSync(path.join(out, "maestro.log"), "w");
   return new Promise((resolve) => {
     spawn("maestro", ["--device", device, "test", "--format", "junit", "--output", path.join(out, "report.xml"),
-      "--test-output-dir", out, ...flows], { cwd: FLOWS, stdio: ["ignore", log, log] })
+      "--test-output-dir", out, ...flows], {
+      cwd: FLOWS, stdio: ["ignore", log, log],
+      // A slower Mac takes minutes to start the iOS driver the first time.
+      env: { MAESTRO_DRIVER_STARTUP_TIMEOUT: "400000", ...process.env },
+    })
       .on("exit", (code) => resolve(code));
   });
 }
@@ -263,7 +251,7 @@ function results(dir) {
   return out;
 }
 
-function screenshots(dir) {
+function screenshots(dir, runDir) {
   const shots = {};
   const walk = (d) => {
     for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) {
@@ -273,7 +261,7 @@ function screenshots(dir) {
         // <out>/<timestamp>/<flow>/takeScreenshot/<step>.png, or a failure shot in <timestamp>/
         const parts = path.relative(dir, p).split(path.sep);
         const flow = parts.length >= 4 ? parts[1] : "failures";
-        (shots[flow] ||= []).push({ step: path.basename(e.name, ".png"), file: path.relative(path.dirname(dir), p), at: fs.statSync(p).mtimeMs });
+        (shots[flow] ||= []).push({ step: path.basename(e.name, ".png"), file: path.relative(runDir, p), at: fs.statSync(p).mtimeMs });
       }
     }
   };
@@ -285,8 +273,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 function report(runDir) {
   const platforms = ["ios", "android"];
-  const res = Object.fromEntries(platforms.map((p) => [p, results(path.join(runDir, p))]));
-  const shots = Object.fromEntries(platforms.map((p) => [p, screenshots(path.join(runDir, p))]));
+  const res = { ios: {}, android: {} }, shots = { ios: {}, android: {} };
+  for (const dir of runDirs(runDir)) {
+    for (const p of platforms) {
+      Object.assign(res[p], results(path.join(dir, p)));
+      for (const [flow, found] of Object.entries(screenshots(path.join(dir, p), runDir))) (shots[p][flow] ||= []).push(...found);
+    }
+  }
   const flows = [...new Set(platforms.flatMap((p) => [...Object.keys(res[p]), ...Object.keys(shots[p])]))].sort();
   const mark = (p, f) => (f in res[p] ? (res[p][f] ? "✗" : "✓") : "–");
   let rows = "", sections = "";
@@ -316,22 +309,40 @@ table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:4px 10px}.ok{
   return { file, res, flows };
 }
 
+function flowFiles(args) {
+  if (!args.length) return fs.readdirSync(FLOWS).filter((f) => f.endsWith(".yaml")).sort().map((f) => path.join(FLOWS, f));
+  const files = args.map((a) => path.resolve(FLOWS, a.endsWith(".yaml") ? a : `${a}.yaml`));
+  const missing = args.filter((_, i) => !fs.existsSync(files[i]));
+  if (missing.length) throw new Error(`no such flow: ${missing.join(", ")}`);
+  return files;
+}
+
 async function test(args, opts) {
   const d = devices(opts.only);
-  const flows = args.length ? args.map((a) => path.resolve(FLOWS, a.endsWith(".yaml") ? a : `${a}.yaml`)) : [FLOWS];
+  const flows = opts.part ? part(flowFiles(args), opts.part) : args.length ? flowFiles(args) : [FLOWS];
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
-  const runDir = path.join(CACHE, "runs", stamp);
+  const runDir = opts.out ? path.resolve(opts.out) : path.join(CACHE, "runs", stamp);
   const targets = platforms(opts.only);
-  console.log(`running ${args.length ? args.join(", ") : "all flows"} on ${targets.join(" + ")}…`);
+  console.log(`running ${opts.part ? `part ${opts.part} (${flows.length} flows)` : args.length ? args.join(", ") : "all flows"} on ${targets.join(" + ")}…`);
   await Promise.all(targets.map((p) => maestro(p, d[p], flows, path.join(runDir, p))));
-  const latest = path.join(CACHE, "runs", "latest");
-  try { fs.unlinkSync(latest); } catch {}
-  fs.symlinkSync(runDir, latest);
+  if (!opts.out) {
+    const latest = path.join(CACHE, "runs", "latest");
+    try { fs.unlinkSync(latest); } catch {}
+    fs.symlinkSync(runDir, latest);
+  }
+  summary(runDir, opts);
+}
+
+function summary(runDir, opts) {
   const { file, res, flows: names } = report(runDir);
   for (const f of names) console.log(`${f.padEnd(28)} iOS ${f in res.ios ? (res.ios[f] ? "✗" : "✓") : "–"}   Android ${f in res.android ? (res.android[f] ? "✗" : "✓") : "–"}`);
   console.log(`report: ${file}`);
   if (opts.open) spawnSync("open", [file]);
-  if (Object.values(res.ios).some(Boolean)) process.exitCode = 1;
+  // iOS is the reference: a flow failing only on Android is a parity gap, shown
+  // in the report. No results at all means the flows never ran.
+  const targets = platforms(opts.only);
+  const failed = Object.values(res[targets[0]]).some(Boolean);
+  if (failed || targets.some((p) => !Object.keys(res[p]).length)) process.exitCode = 1;
 }
 
 // ---- cli -------------------------------------------------------------------
@@ -345,6 +356,12 @@ const USAGE = `usage: node mobile/parity/parity.js <command>
   test [flow…] [--only ios|android] [--open]
                              run flows (default: all in flows/) on both devices at once,
                              then write a side-by-side report
+                             --part 2/6 runs that part of them; --out DIR writes the run there
+  split [count] [flow…]      run the flows in that many parts (default 6), each on the first
+                             free computer lpm is connected to, this one included, and
+                             write one report (--only and --open as for test)
+                             --prefer NAME tries that computer first; --on 2021,2021,here
+                             fixes who gets each part, here two there to one here
   report [run-dir]           rebuild the report for a run (default: the latest)
   all [--headless] [--open]  up, build, install, test
   down                       clear status bars, shut down devices this harness booted`;
@@ -352,9 +369,12 @@ const USAGE = `usage: node mobile/parity/parity.js <command>
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const flags = new Set(rest.filter((a) => a.startsWith("--")));
-  const args = rest.filter((a, i) => !a.startsWith("--") && rest[i - 1] !== "--only");
-  const only = rest.includes("--only") ? rest[rest.indexOf("--only") + 1] : null;
-  const opts = { headless: flags.has("--headless"), open: flags.has("--open"), only };
+  const valued = ["--only", "--part", "--out", "--on", "--prefer"];
+  const args = rest.filter((a, i) => !a.startsWith("--") && !valued.includes(rest[i - 1]));
+  const [only, part, out, on, prefer] = valued.map((o) => (rest.includes(o) ? rest[rest.indexOf(o) + 1] : null));
+  const opts = { headless: flags.has("--headless"), open: flags.has("--open"), only, part, out, on, prefer };
+  // Before the build: if that fails, an earlier run's report must not pass for this one's.
+  if (out && ["test", "all"].includes(cmd)) fs.rmSync(path.resolve(out), { recursive: true, force: true });
   switch (cmd) {
     case "doctor": return doctor();
     case "up": return up(opts);
@@ -362,7 +382,14 @@ async function main() {
     case "install": return install(only);
     case "test": return test(args, opts);
     case "report": return console.log(report(args[0] || fs.realpathSync(path.join(CACHE, "runs", "latest"))).file);
-    case "all": up(opts); build(only); install(only); return test([], opts);
+    case "all": up(opts); build(only); install(only); return test(args, opts);
+    case "split": {
+      const count = /^\d+$/.test(args[0]) ? Number(args.shift()) : 6;
+      const { dir, failed } = await split(count, args, flowFiles(args).length, opts);
+      summary(dir, opts);
+      if (failed) process.exitCode = 1;
+      return;
+    }
     case "down": return down();
     default: console.log(USAGE); if (cmd) process.exitCode = 1;
   }

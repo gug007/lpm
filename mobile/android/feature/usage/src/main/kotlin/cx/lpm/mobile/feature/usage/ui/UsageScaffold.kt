@@ -27,7 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.usage.R
 import kotlinx.coroutines.launch
@@ -79,10 +81,16 @@ internal fun UsageScaffold(
         ) {
             Column(
                 Modifier
+                    .underTabBar()
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 16.dp, end = 16.dp, top = ContentTop, bottom = 28.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = ContentTop,
+                        bottom = 28.dp + LocalTabBarRoom.current
+                    ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = content
             )

@@ -175,6 +175,7 @@ struct PeerConn {
     supports_handoff_memory: AtomicBool, // ...a Codex or OpenCode one too, as its session memory
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
+    supports_agent_code: AtomicBool,  // ...on the code they have here (agentcode.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
@@ -260,6 +261,7 @@ impl PeerConn {
             supports_handoff_memory: AtomicBool::new(false),
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
+            supports_agent_code: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
             keeps_terminals: AtomicBool::new(false),
             agent_policy: Mutex::new(Default::default()),
@@ -2579,6 +2581,8 @@ fn connect_session(
     );
     conn.supports_agent_exec
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
+    conn.supports_agent_code
+        .store(has_feature(crate::peer::CODE_FEATURE), Ordering::Relaxed);
     conn.supports_wake
         .store(has_feature(crate::wakeonlan::FEATURE), Ordering::Relaxed);
     conn.keeps_terminals.store(
@@ -2878,6 +2882,7 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
         "agentPolicy" => agentfiles::note_policy(conn, app, &v["policy"]),
         // What a command an agent here runs there printed.
         "agentExecOut" => crate::agentexec::route_output(&v),
+        "agentExecState" => crate::agentexec::route_state(&v),
         "result" => {
             let Some(req) = v.get("reqId").and_then(Value::as_u64) else {
                 return;

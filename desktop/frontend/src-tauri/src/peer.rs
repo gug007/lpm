@@ -41,12 +41,15 @@ use tungstenite::{accept_hdr, Error as WsError, Message, WebSocket};
 
 mod agentexec;
 mod agentfiles;
+mod agentturn;
+mod agentwork;
 mod guest;
 mod guestlink;
 mod listen;
 mod ownership;
 
 pub(crate) use agentfiles::peer_host_set_agent_files;
+pub(crate) use agentwork::FEATURE as CODE_FEATURE;
 
 pub(crate) use ownership::push_control;
 
@@ -117,6 +120,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::tabshare::TAB_SHARE_FEATURE,
     crate::agentfiles::FEATURE,
     crate::agentexec::FEATURE,
+    CODE_FEATURE,
     crate::wakeonlan::FEATURE,
 ];
 
@@ -1310,6 +1314,8 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     crate::tabshare::machine_left(&app); // what it shared here ends if no Mac comes back
     crate::agent_limits_share::drop_conn(conn_id); // stop sending it usage limits
     agentexec::drop_conn(conn_id); // stop the commands its agents were running here
+    agentwork::drop_conn(conn_id); // ...and let the next one waiting have its turn
+    agentturn::drop_conn(conn_id);
     crate::gitwatchhost::drop_conn(conn_id); // stop watching folders for a gone follower
     crate::gitwatch::drop_conn(&app, conn_id); // and the projects its review panes watched
     crate::peerlogwatch::drop_conn(conn_id); // and the service logs its windows showed
@@ -1920,6 +1926,14 @@ fn handle_msg(
         // ...or running a command here, once this machine lets it (peer/agentexec.rs).
         "agentExec" | "agentExecKill" => {
             agentexec::handle(app, hub, out, device_id, conn_id, t, &v)
+        }
+        // ...on the code it has there, which comes first (peer/agentwork.rs).
+        "agentWorkOpen" | "agentWorkPut" | "agentWorkDone" => {
+            agentwork::handle(hub, out, device_id, conn_id, t, &v)
+        }
+        // ...and a turn here, asked for before any code is sent (peer/agentturn.rs).
+        "agentTurnWait" | "agentTurnDone" => {
+            agentturn::handle(hub, out, device_id, conn_id, t, &v)
         }
         // A client's Claude usage limits, and from its first one on, this
         // machine's own in return (agent_limits_share.rs).

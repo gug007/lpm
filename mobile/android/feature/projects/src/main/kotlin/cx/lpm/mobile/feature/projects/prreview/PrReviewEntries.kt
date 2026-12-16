@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.projects.prreview
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.Navigator
+import cx.lpm.mobile.core.navigation.PlainGround
 import cx.lpm.mobile.core.navigation.PrConversationKey
 import cx.lpm.mobile.core.navigation.PrFilesKey
 import cx.lpm.mobile.core.navigation.PrInboxKey
@@ -21,7 +22,9 @@ internal fun EntryProviderScope<NavKey>.prReviewEntries(navigator: Navigator) {
     entry<PrReviewKey> { key ->
         PrReviewRoute(key = key, onOpen = navigator::navigate, onBack = navigator::back)
     }
-    entry<PrFilesKey> { key -> PrFilesRoute(key = key, onBack = navigator::back) }
+    entry<PrFilesKey>(metadata = PlainGround.metadata) { key ->
+        PrFilesRoute(key = key, onBack = navigator::back)
+    }
     entry<PrConversationKey> { key -> PrConversationRoute(key = key, onBack = navigator::back) }
     entry<PrReviewersKey>(metadata = SheetPresentation.metadata) { key ->
         PrReviewersRoute(key = key, onDismiss = { if (navigator.current == key) navigator.back() })

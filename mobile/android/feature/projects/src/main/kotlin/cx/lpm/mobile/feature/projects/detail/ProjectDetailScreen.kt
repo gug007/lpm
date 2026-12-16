@@ -34,8 +34,10 @@ import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ListSectionSpacing
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AppTip
@@ -154,12 +156,14 @@ fun ProjectDetailScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize()
             ) {
+                val room = LocalTabBarRoom.current
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
+                            .underTabBar()
                             .verticalScroll(rememberScrollState())
-                            .heightIn(min = maxHeight)
-                            .padding(top = ListDefaults.ContentTopPadding)
+                            .heightIn(min = maxHeight + room)
+                            .padding(top = ListDefaults.ContentTopPadding, bottom = room)
                     ) {
                         state.tip?.let { tip ->
                             ListSection(spacing = ListSectionSpacing.Compact) {

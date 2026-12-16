@@ -24,36 +24,31 @@ class LpmTabBarTest {
 
     private var picked by mutableStateOf("Projects")
 
-    private fun show(vararg counts: Pair<String, Int>) = compose.setContent {
+    private fun show(vararg titles: String) = compose.setContent {
         LpmTheme {
-            LpmTabBar {
-                counts.forEach { (title, count) ->
-                    LpmTabBarItem(
-                        title = title,
-                        icon = painterResource(R.drawable.ic_folder),
-                        selected = picked == title,
-                        onClick = { picked = title },
-                        count = count
-                    )
+            LpmTabBar(
+                tabs = titles.map { title ->
+                    LpmTab(title, painterResource(R.drawable.ic_folder), picked == title) {
+                        picked = title
+                    }
                 }
-            }
+            )
         }
     }
 
     @Test
     fun aTapPicksATab() {
-        show("Projects" to 0, "Automations" to 2)
-        compose.onNodeWithText("Projects").assertIsSelected()
-        compose.onNodeWithText("Automations").assertIsNotSelected().performClick()
-        compose.onNodeWithText("Automations").assertIsSelected()
-        compose.onNodeWithText("Projects").assertIsNotSelected()
+        show("Projects", "Automations")
+        compose.onNodeWithContentDescription("Projects").assertIsSelected()
+        compose.onNodeWithContentDescription("Automations").assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription("Automations").assertIsSelected()
+        compose.onNodeWithContentDescription("Projects").assertIsNotSelected()
     }
 
     @Test
-    fun onlyTabsWithSomethingWaitingSayHowMuch() {
-        show("Projects" to 0, "Automations" to 1, "To-dos" to 7)
-        compose.onNodeWithContentDescription("1 item").assertExists()
-        compose.onNodeWithContentDescription("7 items").assertExists()
-        compose.onNodeWithContentDescription("0 items").assertDoesNotExist()
+    fun theNamesAreOnlySpoken() {
+        show("Projects", "Automations")
+        compose.onNodeWithText("Projects").assertDoesNotExist()
+        compose.onNodeWithText("Automations").assertDoesNotExist()
     }
 }

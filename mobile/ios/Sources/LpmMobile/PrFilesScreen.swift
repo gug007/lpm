@@ -36,6 +36,7 @@ struct PrFilesScreen: View {
         }
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 0)
+        .onPlainGround()
         .navigationTitle("Files changed")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.connection == .ready) {

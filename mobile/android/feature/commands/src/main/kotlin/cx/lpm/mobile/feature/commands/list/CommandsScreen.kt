@@ -26,11 +26,12 @@ import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.feature.commands.R
-import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.scopeTitle
 
 /** What the Commands screen's rows and bar do. */
@@ -76,7 +77,10 @@ fun CommandsScreen(
         beforeNewCommand = { SkillVideosButton() },
         titleContent = titleContent
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = CommandsListPadding) {
+        LazyColumn(
+            Modifier.underTabBar().fillMaxSize(),
+            contentPadding = commandsListPadding()
+        ) {
             // The segments head the folder section, as iOS draws them.
             if (state.scopes.size > 1) {
                 item(key = "scopes") { ScopePicker(state, actions.pickScope) }

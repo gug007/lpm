@@ -41,8 +41,10 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.PrDetails
 import cx.lpm.mobile.core.model.PrReviewer
@@ -149,10 +151,11 @@ private fun PrDetailsList(
     val noteCount = state.notes.size
     Column(
         Modifier
+            .underTabBar()
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
+            .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp + LocalTabBarRoom.current)
     ) {
         ListSection {
             PrHeaderRow(pr)

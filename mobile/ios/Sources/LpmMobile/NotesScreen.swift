@@ -57,6 +57,7 @@ struct NotesScreen: View {
                 .accessibilityLabel("New Chat")
             }
         }
+        .onPlainGround()
         .refreshable {
             notes.loadChats(project)
             try? await Task.sleep(nanoseconds: 500_000_000)

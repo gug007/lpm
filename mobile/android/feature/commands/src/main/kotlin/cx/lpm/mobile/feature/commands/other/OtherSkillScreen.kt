@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.OtherSkill
@@ -41,8 +42,8 @@ import cx.lpm.mobile.core.navigation.OtherSkillKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.BackButton
-import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
 /** One other skill pushed over its list. */
@@ -153,8 +154,8 @@ internal fun OtherSkillDetail(
     actions: OtherSkillActions
 ) {
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = CommandsListPadding,
+        Modifier.underTabBar().fillMaxSize(),
+        contentPadding = commandsListPadding(),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         if (skill.description.isNotEmpty()) {

@@ -43,6 +43,7 @@ struct CommitDetailScreen: View {
                 filesHeader(entry.files)
             }
         }
+        .onPlainGround(false)
         .navigationTitle(commit.short)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

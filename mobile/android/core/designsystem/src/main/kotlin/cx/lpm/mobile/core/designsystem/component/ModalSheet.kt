@@ -118,7 +118,10 @@ fun ModalSheet(
                         if (plain) colors.systemBackground else colors.systemGroupedBackground
                     )
             ) {
-                CompositionLocalProvider(LocalSidebarToggle provides null) {
+                CompositionLocalProvider(
+                    LocalSidebarToggle provides null,
+                    LocalTabBarRoom provides 0.dp
+                ) {
                     Column(height.windowInsetsPadding(contentInsets), content = content)
                 }
                 if (state.medium || floating) Grabber(Modifier.align(Alignment.TopCenter))

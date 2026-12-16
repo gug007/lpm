@@ -1,0 +1,224 @@
+//! The folder here a paired computer's code lands in for `lpm exec --on …
+//! --with-changes` (peer/agentwork.rs). It is lpm's own, one per computer and
+//! repository, so nothing the user has here is touched. It stays between runs,
+//! and what git ignores in it is left alone, so installed packages are kept and
+//! builds pick up where the last one stopped.
+use crate::git::git_out;
+use crate::gitbringapply as ga;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+
+/// The state the last run landed, which the next one starts from.
+const LANDED: &str = "refs/lpm/run";
+/// Beside each folder, touched whenever it is used.
+const USED: &str = "used";
+const KEEP_UNUSED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const NAME_MAX: usize = 64;
+const HAVES_MAX: usize = 512;
+
+/// A working state: its commit, and one on top holding what wasn't committed.
+#[derive(Clone, Debug)]
+pub(crate) struct Sent {
+    pub(crate) head: String,
+    pub(crate) snapshot: Option<String>,
+}
+
+impl Sent {
+    pub(crate) fn target(&self) -> &str {
+        self.snapshot.as_deref().unwrap_or(&self.head)
+    }
+}
+
+pub(crate) fn base() -> Result<PathBuf, String> {
+    if crate::config::own_data_dir() {
+        return Ok(crate::config::lpm_dir().join("runs"));
+    }
+    let cache = dirs::cache_dir().ok_or("there is no cache folder on the other computer")?;
+    Ok(cache.join("lpm").join("runs"))
+}
+
+fn folder_name(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .take(NAME_MAX)
+        .collect();
+    let safe = safe.trim_matches(['-', '.']);
+    if safe.is_empty() { "project" } else { safe }.to_string()
+}
+
+/// Where `device`'s `repo` goes. The last part is the project's own name, which
+/// some tools name what they make after.
+pub(crate) fn locate(base: &Path, device: &str, repo: &str, name: &str) -> PathBuf {
+    let key = hex::encode(Sha256::digest(format!("{device}\0{repo}")));
+    base.join(&key[..12]).join(folder_name(name))
+}
+
+fn touch(folder: &Path) {
+    if let Some(parent) = folder.parent() {
+        let _ = std::fs::write(parent.join(USED), "");
+    }
+}
+
+/// Remove the folders no run has used in [`KEEP_UNUSED`].
+pub(crate) fn reap(base: &Path) {
+    let now = SystemTime::now();
+    for entry in std::fs::read_dir(base).into_iter().flatten().flatten() {
+        let used = std::fs::metadata(entry.path().join(USED)).and_then(|m| m.modified());
+        let stale = used
+            .ok()
+            .and_then(|at| now.duration_since(at).ok())
+            .is_some_and(|age| age > KEEP_UNUSED);
+        if stale {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// Make `folder` a repository if it isn't one yet, starting from `like`, a
+/// project here of the same repository, so only what that one lacks has to be
+/// sent.
+pub(crate) fn prepare(
+    folder: &Path,
+    origin: Option<&str>,
+    like: impl FnOnce() -> Option<PathBuf>,
+) -> Result<(), String> {
+    static MAKING: Mutex<()> = Mutex::new(());
+    let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+    if !folder.join(".git").is_dir() {
+        let parent = folder.parent().ok_or("that folder has no place to go")?;
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        let fresh = parent.join(format!("new-{}", uuid::Uuid::new_v4()));
+        let made = make(&fresh, origin, like()).and_then(|_| {
+            let _ = std::fs::remove_dir_all(folder);
+            std::fs::rename(&fresh, folder).map_err(|e| e.to_string())
+        });
+        if let Err(e) = made {
+            let _ = std::fs::remove_dir_all(&fresh);
+            return Err(format!("couldn't make a folder for the code there: {e}"));
+        }
+    }
+    touch(folder);
+    Ok(())
+}
+
+fn make(fresh: &Path, origin: Option<&str>, like: Option<PathBuf>) -> Result<(), String> {
+    let root = fresh.to_string_lossy().into_owned();
+    if like.is_none_or(|like| clone(&like, &root).is_err()) {
+        let _ = std::fs::remove_dir_all(fresh);
+        std::fs::create_dir_all(fresh).map_err(|e| e.to_string())?;
+        git_out(&root, &["init", "-q"])?;
+    }
+    // A clone's origin is the project it came from; a push from a run must
+    // never land there.
+    let _ = git_out(&root, &["remote", "remove", "origin"]);
+    if let Some(url) = origin.filter(|u| !u.starts_with('-')) {
+        let _ = git_out(&root, &["remote", "add", "origin", url]);
+    }
+    Ok(())
+}
+
+/// A local clone links the objects rather than copying them. The project's own
+/// remote branches come along, since most of what is sent builds on those.
+fn clone(like: &Path, fresh: &str) -> Result<(), String> {
+    let like = like.to_string_lossy();
+    git_out(&like, &["clone", "-q", "--no-checkout", "--", &like, fresh])?;
+    git_out(
+        fresh,
+        &[
+            "fetch",
+            "-q",
+            "--",
+            &like,
+            "+refs/remotes/*:refs/lpm/like/*",
+        ],
+    )?;
+    git_out(
+        fresh,
+        &[
+            "fetch",
+            "-q",
+            "--",
+            &like,
+            "+refs/heads/*:refs/lpm/like/heads/*",
+        ],
+    )
+    .map(|_| ())
+}
+
+/// The commits here a sender can build on, the last run's first: that one is
+/// usually all but the same code.
+pub(crate) fn haves(root: &str) -> Vec<String> {
+    let mut ids: Vec<String> = [LANDED, "HEAD"]
+        .iter()
+        .filter_map(|rev| git_out(root, &["rev-parse", "--verify", "--quiet", rev]).ok())
+        .collect();
+    ids.extend(ga::have_list(root));
+    ga::dedup_cap(ids, HAVES_MAX)
+}
+
+/// Make `root` hold exactly what was sent, with what wasn't committed there
+/// uncommitted here too. Only files that differ from the last run are written,
+/// so a build tool sees just those as changed.
+pub(crate) fn land(root: &str, pack: Option<&Path>, sent: &Sent) -> Result<(), String> {
+    let target = sent.target();
+    if !ga::is_object_id(&sent.head) || !ga::is_object_id(target) {
+        return Err("the other computer sent an unusable change id".into());
+    }
+    if !ga::has_object(root, target) {
+        ga::index_pack(root, pack.ok_or("the code didn't arrive")?)?;
+    }
+    // Runs take turns, so a lock still here was left by a git that was stopped.
+    let _ = std::fs::remove_file(Path::new(root).join(".git").join("index.lock"));
+    if git_out(root, &["rev-parse", "--verify", "--quiet", LANDED]).is_ok() {
+        git_out(root, &["reset", "-q", "--mixed", LANDED])?;
+        let _ = git_out(root, &["update-index", "-q", "--refresh"]);
+    }
+    git_out(root, &["checkout", "-q", "--force", "--detach", target])?;
+    git_out(root, &["clean", "-q", "-f", "-d"])?;
+    git_out(root, &["update-ref", LANDED, target])?;
+    if sent.snapshot.is_some() {
+        git_out(root, &["reset", "-q", "--mixed", &sent.head])?;
+    }
+    touch(Path::new(root));
+    Ok(())
+}
+
+/// The files in `root` that no longer read as they do in `commit`, new ones and
+/// deleted ones included; what git ignores is left out.
+pub(crate) fn changed_since(root: &str, commit: &str) -> Result<Vec<String>, String> {
+    let now = crate::gitworkstate::working_state_tree(root, commit)?;
+    let names = git_out(
+        root,
+        &[
+            "diff-tree",
+            "-r",
+            "-z",
+            "--no-renames",
+            "--name-only",
+            commit,
+            &now,
+        ],
+    )?;
+    Ok(split_names(&names))
+}
+
+pub(crate) fn split_names(listed: &str) -> Vec<String> {
+    listed
+        .split('\0')
+        .filter(|n| !n.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "runfolder_tests.rs"]
+mod tests;

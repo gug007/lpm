@@ -6903,8 +6903,9 @@ pub fn remote_state(hub: State<'_, RemoteHub>) -> Value {
 
 /// Register the current terminal id -> {label, cli, pinned} mapping (from a
 /// project's frontend tab tree) so remote clients show the same names/pins and
-/// offer the right slash commands. Labels/clis/pins are upsert-only (dead ids
-/// linger harmlessly); the id SET is authoritative per project — it scopes the
+/// offer the right slash commands. Labels/pins are upsert-only and a cli goes
+/// once its agent exits (dead ids linger harmlessly); the id SET is
+/// authoritative per project — it scopes the
 /// phone's list to the actual tab tree so orphaned PTYs don't show. An empty push
 /// (e.g. a mirror window before it has adopted the tree) is ignored for the set,
 /// since a genuinely-empty project simply has no live PTYs to list.
@@ -7067,9 +7068,7 @@ pub fn remote_set_terminal_labels(
             label_map.insert(id.to_string(), label.to_string());
         }
         let cli = item.get("cli").and_then(Value::as_str).unwrap_or("");
-        if !cli.is_empty() {
-            cli_map.insert(id.to_string(), cli.to_string());
-        }
+        tabs::note_cli(&mut cli_map, id, cli);
         pin_map.insert(
             id.to_string(),
             item.get("pinned").and_then(Value::as_bool).unwrap_or(false),

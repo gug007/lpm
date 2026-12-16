@@ -6,12 +6,13 @@ import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.NoteChatKey
 import cx.lpm.mobile.core.navigation.NotesKey
 import cx.lpm.mobile.core.navigation.OwnsBottomEdge
+import cx.lpm.mobile.core.navigation.PlainGround
 import cx.lpm.mobile.feature.notes.chat.NoteChatRoute
 import cx.lpm.mobile.feature.notes.list.NotesRoute
 
 /** A project's notebook and one chat's thread. */
 fun EntryProviderScope<NavKey>.notesEntries(navigator: Navigator) {
-    entry<NotesKey> { key ->
+    entry<NotesKey>(metadata = PlainGround.metadata) { key ->
         NotesRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
     }
     entry<NoteChatKey>(metadata = OwnsBottomEdge.metadata) { key ->

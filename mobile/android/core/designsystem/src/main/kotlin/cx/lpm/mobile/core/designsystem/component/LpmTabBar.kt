@@ -1,19 +1,14 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -21,115 +16,96 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
+/** One of the bottom bar's places. */
+@Immutable
+class LpmTab(val title: String, val icon: Painter, val selected: Boolean, val onClick: () -> Unit)
+
 /**
- * The bottom bar (iOS `TabView`), [LpmTabBarItem]s in a row over the system's own bar.
- * It spans the width under a hairline rather than floating: content ends above it.
+ * The bottom bar (iOS `HomeTabBar`): the icons of [tabs] on a small card, floating over the
+ * end of the screen, which fades into its [ground] under it.
  */
 @Composable
-fun LpmTabBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val density = LocalDensity.current
-    val sized = remember(density) {
-        Density(density.density, density.fontScale.coerceAtMost(MAX_LABEL_FONT_SCALE))
+fun LpmTabBar(
+    tabs: List<LpmTab>,
+    modifier: Modifier = Modifier,
+    ground: Color = LpmTheme.colors.systemGroupedBackground
+) {
+    val colors = LpmTheme.colors
+    Box(modifier.fillMaxWidth()) {
+        Spacer(Modifier.matchParentSize().background(fadeInto(ground)))
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(top = FadeHeight, bottom = LpmTabBarDefaults.Lift)
+                .outerShadow(CircleShape, Shadow, blur = 12.dp, offsetY = 4.dp)
+                .background(colors.secondarySystemGroupedBackground, CircleShape)
+                .border(0.5.dp, colors.separator.copy(alpha = RIM_ALPHA), CircleShape)
+                .padding(horizontal = 2.dp)
+                .selectableGroup()
+        ) {
+            tabs.forEach { TabButton(it) }
+        }
     }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(LpmTheme.colors.systemGroupedBackground)
+}
+
+@Composable
+private fun TabButton(tab: LpmTab) {
+    val colors = LpmTheme.colors
+    val fill = if (tab.selected) colors.tint.copy(alpha = SELECTED_ALPHA) else Color.Transparent
+    Box(
+        Modifier
+            .size(TabWidth, LpmTabBarDefaults.Height)
+            .selectable(
+                selected = tab.selected,
+                interactionSource = null,
+                indication = null,
+                role = Role.Tab,
+                onClick = tab.onClick
+            )
+            .padding(horizontal = 2.dp, vertical = 4.dp)
     ) {
-        Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(LpmTheme.colors.separator))
-        CompositionLocalProvider(LocalDensity provides sized) {
-            Row(
-                Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .fillMaxWidth()
-                    .height(LpmTabBarHeight)
-                    .selectableGroup(),
-                content = content
+        Box(Modifier.fillMaxSize().background(fill, CircleShape), Alignment.Center) {
+            Icon(
+                tab.icon,
+                contentDescription = tab.title,
+                Modifier.size(24.dp),
+                tint = if (tab.selected) colors.tint else colors.label
             )
         }
     }
 }
 
-/** One tab: its icon over its name, with how many things wait there when there are any. */
-@Composable
-fun RowScope.LpmTabBarItem(
-    title: String,
-    icon: Painter,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    count: Int = 0
-) {
-    val color = if (selected) LpmTheme.colors.tint else LpmTheme.colors.secondaryLabel
-    Column(
-        modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-    ) {
-        Box {
-            Icon(icon, contentDescription = null, Modifier.size(26.dp), tint = color)
-            if (count > 0) {
-                CountBadge(count, Modifier.align(Alignment.TopStart).offset(x = 16.dp, y = (-4).dp))
-            }
-        }
-        Text(
-            text = title,
-            style = LpmTheme.typography.caption2,
-            color = color,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+/** Rows are gone before they reach the bar's icons. */
+private fun fadeInto(ground: Color) = Brush.verticalGradient(
+    0f to ground.copy(alpha = 0f),
+    0.5f to ground.copy(alpha = 0.94f),
+    0.75f to ground
+)
+
+object LpmTabBarDefaults {
+    val Height = 50.dp
+
+    /** Above the system's own bar. */
+    val Lift = 8.dp
+
+    /** What it takes from a screen above the system's bar. */
+    val Room = Height + Lift + 6.dp
 }
 
-@Composable
-private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
-    val spoken = pluralStringResource(R.plurals.tab_bar_items, count, count)
-    Box(
-        modifier
-            .clearAndSetSemantics { contentDescription = spoken }
-            .height(18.dp)
-            .defaultMinSize(minWidth = 18.dp)
-            .background(LpmTheme.colors.tint, CircleShape)
-            .padding(horizontal = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "$count",
-            style = LpmTheme.typography.caption2,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
-    }
-}
-
-/** Without the system's bar under it. */
-val LpmTabBarHeight = 52.dp
-
-/** A bigger name would no longer fit its third of the bar; iOS keeps its tab names small too. */
-private const val MAX_LABEL_FONT_SCALE = 1.3f
+private val TabWidth = 66.dp
+private val FadeHeight = 28.dp
+private val Shadow = Color.Black.copy(alpha = 0.14f)
+private const val RIM_ALPHA = 0.18f
+private const val SELECTED_ALPHA = 0.13f

@@ -155,7 +155,9 @@ mod tests {
             connected: true,
             supported,
             runs,
+            takes_code: runs,
             policy,
+            platform: "macos".into(),
             home: "/Users/me".into(),
         }
     }

@@ -258,6 +258,23 @@ fn send(
 }
 
 fn upload(job: &Job, id: &str, part: &str, path: &Path, cap: u64) -> Result<(), String> {
+    each_piece(path, cap, |b64, done, total| {
+        job.ask(
+            CHUNK_TIMEOUT,
+            json!({ "t": "handoffPut", "id": id, "part": part, "b64": b64 }),
+        )?;
+        job.progress("sending", done, total);
+        Ok(())
+    })
+}
+
+/// Hand `send` the file at `path` a piece at a time, as
+/// `(the piece in base64, bytes so far with it, bytes in all)`.
+pub(crate) fn each_piece(
+    path: &Path,
+    cap: u64,
+    mut send: impl FnMut(String, u64, u64) -> Result<(), String>,
+) -> Result<(), String> {
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let total = file.metadata().map(|m| m.len()).unwrap_or(0);
     if total > cap {
@@ -273,11 +290,7 @@ fn upload(job: &Job, id: &str, part: &str, path: &Path, cap: u64) -> Result<(), 
         if n == 0 {
             return Ok(());
         }
-        job.ask(
-            CHUNK_TIMEOUT,
-            json!({ "t": "handoffPut", "id": id, "part": part, "b64": B64.encode(&buf[..n]) }),
-        )?;
         done += n as u64;
-        job.progress("sending", done, total);
+        send(B64.encode(&buf[..n]), done, total)?;
     }
 }

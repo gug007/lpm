@@ -29,8 +29,10 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
 
@@ -90,8 +92,12 @@ fun MemoryScreen(
                 .fillMaxWidth()
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = PlainListDefaults.TopInset, bottom = 24.dp)
+                Modifier.underTabBar().fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = PlainListDefaults.TopInset,
+                    bottom =
+                        24.dp + LocalTabBarRoom.current
+                )
             ) {
                 if (state.shared) {
                     item(key = "shared") { SharedWith(state.ownerLabel) }

@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassButtonGroup
 import cx.lpm.mobile.core.designsystem.component.GlassGroupButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.commands.R
@@ -114,9 +115,10 @@ internal fun CommandsScaffold(
 }
 
 /** A page's list insets: the grouped list's margins, with room below the last row. */
-internal val CommandsListPadding = PaddingValues(
+@Composable
+internal fun commandsListPadding() = PaddingValues(
     start = ListDefaults.Margin,
     end = ListDefaults.Margin,
     top = ListDefaults.ContentTopPadding,
-    bottom = 24.dp
+    bottom = 24.dp + LocalTabBarRoom.current
 )

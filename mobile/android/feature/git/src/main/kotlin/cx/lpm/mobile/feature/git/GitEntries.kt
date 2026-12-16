@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.OwnsBottomEdge
+import cx.lpm.mobile.core.navigation.PlainGround
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.SheetPresentation
 import cx.lpm.mobile.feature.git.auto.GitAutoRoute
@@ -38,13 +39,13 @@ fun EntryProviderScope<NavKey>.gitEntries(navigator: Navigator, slots: GitSlots 
             slots = slots
         )
     }
-    entry<GitHistoryKey> { key ->
+    entry<GitHistoryKey>(metadata = PlainGround.metadata) { key ->
         CommitHistoryRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
     }
     entry<GitCommitKey> { key ->
         CommitDetailRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
     }
-    entry<GitCommitFileKey> { key ->
+    entry<GitCommitFileKey>(metadata = PlainGround.metadata) { key ->
         CommitFileDiffRoute(key = key, onBack = navigator::back)
     }
     entry<GitBranchKey>(metadata = SheetPresentation.metadata) { key ->

@@ -15,7 +15,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.DiffCodeBlock
@@ -65,8 +67,9 @@ fun CommitFileDiffScreen(
         LazyColumn(
             Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 24.dp)
+                .fillMaxWidth()
+                .underTabBar(),
+            contentPadding = PaddingValues(bottom = 24.dp + LocalTabBarRoom.current)
         ) {
             patchRows(state, colors, onRetry)
             if (state.patch.result?.truncated == true) {

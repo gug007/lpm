@@ -144,15 +144,19 @@ internal fun AgentEdgeRow(
     Box(Modifier.onGloballyPositioned { rows.place(key, it) }) { content() }
 }
 
-/** A line along whichever end of the list has agents past it, a piece for each. */
+/**
+ * A line along whichever end of the list has agents past it, a piece for each. The
+ * last [covered] pixels of the list are under the bottom bar, where no row can be read.
+ */
 @Composable
 internal fun AgentEdgeLines(
     rows: AgentEdgeRows,
     scroll: ScrollState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    covered: Int = 0
 ) {
-    val edges by remember(rows, scroll) {
-        derivedStateOf { rows.outOfView(scroll.value, scroll.viewportSize) }
+    val edges by remember(rows, scroll, covered) {
+        derivedStateOf { rows.outOfView(scroll.value, scroll.viewportSize - covered) }
     }
     Box(modifier.fillMaxSize()) {
         AgentEdgeLine(edges.above, Modifier.align(Alignment.TopCenter))

@@ -26,7 +26,7 @@ let pending: PendingPrompt[];
 function Probe({ first }: { first: PendingPrompt[] }) {
   const [list, setList] = useState(first);
   pending = list;
-  useCommandPanel("term", list, setList, true);
+  useCommandPanel("term", list, setList, "claude");
   return null;
 }
 

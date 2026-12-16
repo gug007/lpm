@@ -97,10 +97,26 @@ describe("AgentFilesApproval", () => {
     expect(text).toContain("Let Claude in lpm run a command on Studio?");
     expect(text).toContain("npm test -- --watch=false");
     expect(text).toContain("Studio:~/Projects/app");
-    expect(text).toContain("any command on Studio until the tab closes");
+    expect(text).toContain("any command on Studio, with or without your code, until the tab closes");
     expect(text).not.toContain("copy");
+    expect(text).not.toContain("uncommitted");
     act(() => button("Allow for this tab")?.click());
     expect(mocks.answer).toHaveBeenCalledWith("r1", "tab");
+  });
+
+  it("says when the project's code goes along and what comes back", async () => {
+    await show(
+      runRequest({
+        command: "./gradlew check",
+        cwd: "Studio:app/android",
+        code: "/Users/me/Projects/app",
+        brings: ["android/report", "shots"],
+      }),
+    );
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("uncommitted changes included. Nothing is sent or runs until you allow it.");
+    expect(text).toContain("/Users/me/Projects/app");
+    expect(text).toContain("android/report\nshots");
   });
 
   it("says when a program outside lpm's terminals asks", async () => {

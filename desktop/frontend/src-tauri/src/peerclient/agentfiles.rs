@@ -24,7 +24,11 @@ pub(crate) struct Computer {
     pub supported: bool,
     /// Its lpm runs this one's agents' commands (`lpm exec --on`).
     pub runs: bool,
+    /// ...and takes the code they run on (`--with-changes`).
+    pub takes_code: bool,
     pub policy: Policy,
+    /// Its system, as `platform_id` names it; empty when unknown.
+    pub platform: String,
     /// Its home folder as it writes paths (`ready`'s `hostHome`); empty when unknown.
     pub home: String,
 }
@@ -40,10 +44,12 @@ pub(crate) fn computers(hub: &PeerClientHub) -> Vec<Computer> {
             let live = conn.filter(|c| c.connected.load(Ordering::Relaxed));
             Computer {
                 name: crate::remote_machines::display_name(&p),
+                platform: p.platform.clone(),
                 slug: p.slug,
                 connected: live.is_some(),
                 supported: live.is_some_and(|c| c.supports_agent_files.load(Ordering::Relaxed)),
                 runs: live.is_some_and(|c| c.supports_agent_exec.load(Ordering::Relaxed)),
+                takes_code: live.is_some_and(|c| c.supports_agent_code.load(Ordering::Relaxed)),
                 policy: conn.map_or_else(Policy::default, |c| *c.agent_policy.lock().unwrap()),
                 home: conn
                     .map(|c| c.host_home.lock().unwrap().clone())
@@ -172,7 +178,9 @@ mod tests {
             connected: true,
             supported: true,
             runs: true,
+            takes_code: true,
             policy: Default::default(),
+            platform: "macos".into(),
             home: String::new(),
         }
     }

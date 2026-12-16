@@ -56,6 +56,7 @@ struct MemoryScreen: View {
         .navigationTitle("Memory")
         .navigationBarTitleDisplayMode(.inline)
         .overlay { stateOverlay }
+        .onPlainGround()
         .refreshable { await refresh() }
         .task { model.memory.screenDidOpen(name) }
         .onDisappear { model.memory.screenDidClose(name) }

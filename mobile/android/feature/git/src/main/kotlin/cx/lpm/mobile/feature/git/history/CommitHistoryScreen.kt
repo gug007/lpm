@@ -17,9 +17,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
 import cx.lpm.mobile.core.designsystem.component.plainListSeparator
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.HistoryCommit
 import cx.lpm.mobile.feature.git.R
@@ -71,8 +73,12 @@ fun CommitHistoryScreen(
                 .fillMaxWidth()
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = PlainListDefaults.TopInset, bottom = 24.dp)
+                Modifier.underTabBar().fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = PlainListDefaults.TopInset,
+                    bottom =
+                        24.dp + LocalTabBarRoom.current
+                )
             ) {
                 if (state.commits.isEmpty()) emptyState(state, actions.retry)
                 commitRows(state, actions.open)

@@ -37,6 +37,7 @@ struct MemorySessionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay { stateOverlay }
+        .onPlainGround()
         .navigationTitle(document?.title ?? title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }

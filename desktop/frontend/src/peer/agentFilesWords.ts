@@ -27,6 +27,10 @@ export interface AgentRunRequest extends Asked {
   kind: "run";
   command: string;
   cwd: string;
+  // With `--with-changes`: the folder here whose code goes along, and the paths
+  // in it the results are copied back to.
+  code?: string;
+  brings?: string[];
 }
 
 export type AgentFilesRequest = AgentCopyRequest | AgentRunRequest;

@@ -5,6 +5,7 @@
 // yes never lets the tab run commands.
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -36,7 +37,16 @@ pub(crate) enum What {
         replaces: bool,
     },
     /// A command, and the folder there it starts in (`Studio:~/app`).
-    Run { command: String, cwd: String },
+    Run {
+        command: String,
+        cwd: String,
+        /// The folder here whose code goes along, uncommitted changes included,
+        /// and what comes back into it (`--with-changes`, `--bring`).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        brings: Vec<String>,
+    },
 }
 
 impl What {
@@ -208,6 +218,28 @@ pub(crate) fn capitalized(s: &str) -> String {
 
 /// Wait for the answer to `req`.
 pub(crate) fn ask(app: &AppHandle, req: Request) -> Result<Decision, String> {
+    ask_unless(app, req, &AtomicBool::new(false))
+}
+
+/// Take back a question whose answer no longer matters. What was to ask it is
+/// told first (`ask_unless`), so one on its way isn't shown after this.
+pub(crate) fn withdraw(app: &AppHandle, id: &str) {
+    let mut list = pending().lock().unwrap();
+    let before = list.len();
+    list.retain(|p| p.req.id != id);
+    let gone = list.len() < before;
+    drop(list);
+    if gone {
+        let _ = app.emit(REQUEST_EVENT, ());
+    }
+}
+
+/// [`ask`], but not once `over`: [`withdraw`] ends one already asked.
+pub(crate) fn ask_unless(
+    app: &AppHandle,
+    req: Request,
+    over: &AtomicBool,
+) -> Result<Decision, String> {
     if crate::sys::headless() {
         return Err(format!(
             "nobody is at this computer to allow {}. Run it on a computer with lpm open",
@@ -216,10 +248,16 @@ pub(crate) fn ask(app: &AppHandle, req: Request) -> Result<Decision, String> {
     }
     let (tx, rx) = sync_channel(1);
     let id = req.id.clone();
-    pending().lock().unwrap().push(Pending {
-        req: req.clone(),
-        answer: tx,
-    });
+    {
+        let mut list = pending().lock().unwrap();
+        if over.load(Ordering::SeqCst) {
+            return Err("the question is no longer needed".into());
+        }
+        list.push(Pending {
+            req: req.clone(),
+            answer: tx,
+        });
+    }
     let _ = app.emit(REQUEST_EVENT, &req);
     if !crate::statusnotify::window_attended(app) {
         let (title, body) = req.what.notice(&req.machine);
@@ -321,6 +359,8 @@ mod tests {
         let run = What::Run {
             command: "ls".into(),
             cwd: "Studio:~".into(),
+            code: None,
+            brings: Vec::new(),
         };
         let v = serde_json::to_value(Request::new(&who, "app", "Studio", run, true)).unwrap();
         assert_eq!(v["kind"], "run");
@@ -357,6 +397,8 @@ mod tests {
         let run = What::Run {
             command: "npm test".into(),
             cwd: "Studio:~".into(),
+            code: None,
+            brings: Vec::new(),
         };
         let req = Request::new(&who, "app", "Studio", run, false);
         let id = req.id.clone();
@@ -380,6 +422,8 @@ mod tests {
         let run = What::Run {
             command: "npm test".into(),
             cwd: "Studio:~".into(),
+            code: None,
+            brings: Vec::new(),
         };
         let (title, body) = run.notice("Studio");
         assert_eq!(title, "An agent wants to run a command");

@@ -13,6 +13,7 @@ node mobile/parity/parity.js install
 node mobile/parity/parity.js test --open       # all flows, both devices, report
 node mobile/parity/parity.js test 05-project-menu --only android
 node mobile/parity/parity.js all --open        # up + build + install + test
+node mobile/parity/parity.js split 6           # all flows in 6 parts, on every free computer
 node mobile/parity/parity.js down              # shut down what `up` booted
 ```
 
@@ -21,6 +22,21 @@ can be watched playing on both phones at once; `--headless` skips the windows. B
 devices get a 9:41 status bar, full battery, light mode and US English. Runs and
 reports go to `~/Library/Caches/lpm-parity/runs/<time>/` (`runs/latest` links the
 newest).
+
+### On more than one Mac
+
+`split` starts each part with `lpm exec --on any --with-changes`: this Mac and every
+connected Mac that lets this one's agents run commands take the next part as soon as
+they are free. All parts run on the code as it was when you started, uncommitted
+changes included, each Mac in a folder of lpm's own. No Mac is favoured, though a
+faster one gets through more parts; `--prefer NAME` tries one first, and `--on
+2021,2021,here` deals the parts out, here two there to each one here. Everything comes back to `mobile/parity/out/` (not checked
+in) with one report. Run `doctor` once on each Mac first, and answer "Allow for this
+tab" when lpm asks. The devices stay on between parts, so run `down` afterwards, on
+the other Mac with `lpm exec --on NAME --with-changes -- node mobile/parity/parity.js down`.
+
+`test --part 2/6 --out DIR` runs one part by hand, and `report DIR` pairs up the
+results of every part in a folder.
 
 ## Flows
 

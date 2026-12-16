@@ -20,6 +20,7 @@ mod cp;
 #[allow(dead_code)]
 mod copyports;
 mod exec;
+mod exec_here;
 mod focus;
 mod generate;
 mod duplicate;
@@ -372,12 +373,36 @@ otherwise; PATH may start with ~). One quoted command is run by the shell there 
 it may hold && or a pipe; several words are run as one command, each word kept whole. Nothing \
 is passed on stdin. That computer decides whether this one's agents may run commands there \
 (nothing, until someone allows it), and lpm asks you before each one runs, or once for the rest \
-of the tab. Exits with the command's exit code; stopping lpm exec stops the command there."
+of the tab. Exits with the command's exit code; stopping lpm exec stops the command there.\n\n\
+With --with-changes the command runs on the code you have here: the Git repository this folder is \
+in, uncommitted changes included, goes to a folder lpm keeps there for it, and the command starts \
+in this same folder of it. Files git ignores stay here, and what the command leaves in ignored \
+folders there (installed packages, build output) is kept for the next run. These runs take turns on \
+the other computer. --bring copies files the command made or changed back to the same place here.\n\n\
+--on any, with --with-changes, runs the command on the first free computer: this one, or any \
+connected one with the same system that allows commands. These runs go one at a time on each, so \
+several started together spread over all of them. When more than one is free they take turns, and \
+one that is short of memory is passed over. --prefer NAME tries that computer first, and --on here \
+is this one alone, in turn with the rest. A run on this computer also gets its own copy of the \
+code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs no allowing."
     )]
     Exec {
-        /// The computer, and optionally the folder there: NAME or NAME:PATH.
+        /// The computer, and optionally the folder there: NAME or NAME:PATH. With
+        /// --with-changes also "any", the first free one, this one included, or
+        /// "here", this one.
         #[arg(long, value_name = "NAME[:PATH]")]
         on: String,
+        /// Send the code in this folder's Git repository there first, uncommitted
+        /// changes included, and run the command on it.
+        #[arg(long)]
+        with_changes: bool,
+        /// A file or folder to copy back here once the command ends, whether or not
+        /// it worked; repeat it for more.
+        #[arg(long, value_name = "PATH", requires = "with_changes")]
+        bring: Vec<String>,
+        /// With --on any, the computer to use when it is free: NAME, or "here".
+        #[arg(long, value_name = "NAME", requires = "with_changes")]
+        prefer: Option<String>,
         /// Print one JSON object with the exit code and everything printed, at the end.
         #[arg(long)]
         json: bool,
@@ -889,7 +914,21 @@ fn main() -> ExitCode {
             force,
             json,
         } => cp::run(&ctx, &src, &dst, force, json),
-        Commands::Exec { on, json, command } => exec::run(&ctx, &on, &command, json),
+        Commands::Exec {
+            on,
+            with_changes,
+            bring,
+            prefer,
+            json,
+            command,
+        } => {
+            let along = exec::Along {
+                changes: with_changes,
+                bring: &bring,
+                prefer: prefer.as_deref(),
+            };
+            exec::run(&ctx, &on, &command, along, json)
+        }
         Commands::Browser {
             command,
             project,

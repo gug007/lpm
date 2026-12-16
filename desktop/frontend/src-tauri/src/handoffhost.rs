@@ -123,21 +123,25 @@ fn put(v: &Value) -> Result<Value, String> {
         "session" => MAX_SESSION_BYTES,
         _ => return Err("unknown part".into()),
     };
+    append_piece(&transfer.dir.join(part), str_arg(v, "b64"), cap)?;
+    Ok(json!({}))
+}
+
+/// Add one arriving piece to the file at `path`, which may grow to `cap`.
+pub(crate) fn append_piece(path: &Path, b64: &str, cap: u64) -> Result<(), String> {
     let bytes = B64
-        .decode(str_arg(v, "b64"))
+        .decode(b64)
         .map_err(|e| format!("damaged transfer: {e}"))?;
-    let path = transfer.dir.join(part);
-    let held = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let held = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     if bytes.len() as u64 > CHUNK_BYTES || held + bytes.len() as u64 > cap {
         return Err("that is too large to move".into());
     }
     OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&path)
+        .open(path)
         .and_then(|mut file| file.write_all(&bytes))
-        .map_err(|e| e.to_string())?;
-    Ok(json!({}))
+        .map_err(|e| e.to_string())
 }
 
 fn land(v: &Value) -> Result<Value, String> {

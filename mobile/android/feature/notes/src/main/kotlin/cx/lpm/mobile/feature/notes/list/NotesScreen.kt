@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteSearchHit
@@ -64,8 +66,12 @@ fun NotesScreen(
                 .fillMaxWidth()
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = PlainListDefaults.TopInset, bottom = 24.dp)
+                Modifier.underTabBar().fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = PlainListDefaults.TopInset,
+                    bottom =
+                        24.dp + LocalTabBarRoom.current
+                )
             ) {
                 if (state.searching) {
                     itemsIndexed(state.hits, key = { _, it -> "hit-" + it.hit.id }) { i, row ->

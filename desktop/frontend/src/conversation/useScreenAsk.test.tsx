@@ -9,6 +9,7 @@ const screen = vi.hoisted(() => ({ read: vi.fn(), rows: [] as string[] }));
 const bridge = vi.hoisted(() => ({ AgentAsks: vi.fn(async (_terminalId: string) => {}) }));
 vi.mock("../../bridge/commands", () => bridge);
 vi.mock("../agentDialogScreen", () => ({ readAgentDialog: screen.read }));
+vi.mock("../hooks/useAgentModelSwitch", () => ({ isSwitchingModel: () => false }));
 vi.mock("./agentScreen", () => ({ screenRows: () => screen.rows }));
 
 let root: Root;

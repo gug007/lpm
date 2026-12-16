@@ -68,9 +68,19 @@ fn app_error(msg: &str) -> RunError {
 pub fn agent_request(
     ctx: &Ctx,
     verb: &str,
-    mut request: Value,
+    request: Value,
     on_progress: impl FnMut(&str),
 ) -> Result<Value, RunError> {
+    agent_open(ctx, verb, request, on_progress).map(|(reply, _)| reply)
+}
+
+/// [`agent_request`], keeping the connection open.
+pub fn agent_open(
+    ctx: &Ctx,
+    verb: &str,
+    mut request: Value,
+    on_progress: impl FnMut(&str),
+) -> Result<(Value, statussock::net::UnixStream), RunError> {
     require_app(ctx)?;
     let env = |k: &str| std::env::var(k).unwrap_or_default();
     request["pane"] = env("LPM_PANE_ID").into();
@@ -81,9 +91,9 @@ pub fn agent_request(
         "{verb} --request-hex={}",
         statussock::hex_encode(&request.to_string())
     );
-    let reply = statussock::request_lines(&ctx.socket_path(), &line, on_progress)
+    let (reply, conn) = statussock::request_open(&ctx.socket_path(), &line, on_progress)
         .map_err(RunError::Internal)?;
-    parse_json(&app_reply(reply)?)
+    Ok((parse_json(&app_reply(reply)?)?, conn))
 }
 
 /// An agent request's reply, as an error unless it says `ok`.

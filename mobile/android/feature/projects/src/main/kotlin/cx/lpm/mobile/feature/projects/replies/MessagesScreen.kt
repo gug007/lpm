@@ -29,7 +29,9 @@ import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
+import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.navigation.MessagesKey
@@ -143,10 +145,11 @@ private fun MessagesList(state: MessagesUiState, actions: MessagesActions) {
     )
     Column(
         Modifier
+            .underTabBar()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(top = 8.dp)
+            .padding(top = 8.dp, bottom = LocalTabBarRoom.current)
     ) {
         if (state.unread.isNotEmpty()) {
             ListSection { CatchUpButton(state.unread.size, actions.catchUp) }
