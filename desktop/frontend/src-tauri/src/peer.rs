@@ -187,6 +187,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     crate::remote::TERMINALS_CHANGED_EVENT,
     // Keep awake changed here, so a Mac showing this machine's says so.
     crate::keepawake_session::CHANGED_EVENT,
+    // Which computers share a project's heavy work, or what one of them runs, changed.
+    crate::worksharing::CHANGED_EVENT,
     // Shown on the Mac as that computer's own heads-up, never forwarded again.
     crate::keepawake_headsup::HEADS_UP_EVENT,
     // CI on a commit pushed here, shown on the Mac as this computer's.

@@ -382,7 +382,8 @@ the other computer. --bring copies files the command made or changed back to the
 --on any, with --with-changes, runs the command on the first free computer: this one, or any \
 connected one with the same system that allows commands. These runs go one at a time on each, so \
 several started together spread over all of them. When more than one is free they take turns, and \
-one that is short of memory is passed over. --prefer NAME tries that computer first, and --on here \
+one that is short of memory is passed over. The user can switch computers off for a project in the \
+menu at its foot in the app, and those take no part. --prefer NAME tries that computer first, and --on here \
 is this one alone, in turn with the rest. A run on this computer also gets its own copy of the \
 code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs no allowing."
     )]

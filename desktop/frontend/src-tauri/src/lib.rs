@@ -626,6 +626,7 @@ mod winfocus;
 mod winhandoff;
 #[cfg(windows)]
 mod winpath;
+mod worksharing;
 mod worktree_files;
 mod wsl;
 mod wslprompt;
@@ -658,6 +659,7 @@ use agent_usage::*;
 use agent_usage_machines::agent_usage_machines;
 use agentapprove::{peer_agent_answer, peer_agent_requests};
 use agentmentions::agent_mention_computers;
+use worksharing::{set_work_sharing, work_sharing};
 use aigen::*;
 use aigen_limit::use_ai_account;
 use aigen_split::generate_commit_split;
@@ -1198,6 +1200,7 @@ pub fn run() {
             let peer_client_hub = app.state::<peerclient::PeerClientHub>().inner().clone();
             hostautoupdate::start(peer_client_hub.clone());
             peerclient::start(peer_client_hub.clone(), handle.clone());
+            worksharing::watch_computers(&handle);
             // Per-peer auto-sync engine: drives the same sync path unattended when
             // a peer has auto-sync on. Managed so the config watcher and the peer
             // client can nudge it; runs on its own scheduler + anti-entropy threads.

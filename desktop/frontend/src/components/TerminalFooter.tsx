@@ -8,6 +8,7 @@ import { AppTip } from "./AppTip";
 import { ReadAloudFooter } from "./ReadAloudFooter";
 import { useFooterReadAloud } from "../store/readAloudDock";
 import { ComposerFooterToggle } from "./ComposerFooterToggle";
+import { WorkSharingButton } from "./WorkSharingButton";
 import { ActionsRow } from "./ActionsRow";
 import { FOOTER_ROW_PX } from "./zoneGeometry";
 import type { RowItem } from "../actionsLayoutModel";
@@ -73,6 +74,7 @@ export function TerminalFooter({
         onContextMenu={onActionContextMenu}
         onZoneContextMenu={onZoneContextMenu}
       >
+        {isGitRepo && <WorkSharingButton projectName={projectName} active={active} />}
         {pullRequest && (
           <BranchPrLink pr={pullRequest} branch={branch} projectName={projectName} projectPath={projectPath} />
         )}

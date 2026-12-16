@@ -1854,6 +1854,12 @@ export function PeerAgentRequests() {
 export function AgentMentionComputers() {
   return invoke("agent_mention_computers");
 }
+export function WorkSharing(project) {
+  return invoke("work_sharing", { project });
+}
+export function SetWorkSharing(project, id, on) {
+  return invoke("set_work_sharing", { project, id, on });
+}
 export function PeerAgentAnswer(id, decision) {
   return invoke("peer_agent_answer", { id, decision });
 }

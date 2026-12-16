@@ -46,14 +46,14 @@ pub(crate) fn note_run(runs: &mut Runs, computer: &str) {
     runs.insert(computer.to_string(), next);
 }
 
-/// This computer and the `others`, by slug: `prefer` first, then the one whose
-/// last run is the longest ago.
-pub(crate) fn order(others: &[&str], prefer: &str, runs: &Runs) -> Vec<Spot> {
+/// This computer, if it may be `here`, and the `others`, by slug: `prefer`
+/// first, then the one whose last run is the longest ago.
+pub(crate) fn order(here: bool, others: &[&str], prefer: &str, runs: &Runs) -> Vec<Spot> {
     let name = |spot: &Spot| match spot {
         Spot::Here => HERE,
         Spot::There(i) => others[*i],
     };
-    let mut spots = vec![Spot::Here];
+    let mut spots: Vec<Spot> = here.then_some(Spot::Here).into_iter().collect();
     spots.extend((0..others.len()).map(Spot::There));
     spots.sort_by_key(|s| (name(s) != prefer, runs.get(name(s)).copied().unwrap_or(0)));
     spots

@@ -4,7 +4,8 @@
 //! without a run takes it, unless `--prefer` names another. The command tries
 //! that one, then stands in every computer's line at once (runqueue.rs,
 //! peer/agentturn.rs) and leaves the others when its turn comes at one. `--on
-//! here` is this computer alone, in turn with the rest.
+//! here` is this computer alone, in turn with the rest. The computers switched
+//! off for the project (worksharing.rs) take no part in `--on any`.
 //!
 //! Here too the command runs on a copy of the code as it was asked (agentcode.rs).
 //! `lpm exec` runs it itself, as the agent could have: this side keeps its turn,
@@ -16,8 +17,9 @@ use crate::agentrace::{note_run, order, race, runs, Event, Spot, Won, HERE, STOP
 use crate::peerclient::{take_computer, Computer, PeerClientHub};
 use crate::runfolder::Sent;
 use crate::runqueue::HEAVY;
+use crate::worksharing;
 use serde_json::json;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{ErrorKind, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -28,6 +30,8 @@ use tauri::{AppHandle, Manager};
 /// How long a question is left open before the next computer is tried as well,
 /// so work doesn't stand still while nobody is there to answer.
 const PATIENCE: Duration = Duration::from_secs(30);
+const NONE_ON: &str = "none of the computers switched on for this project can take work now. \
+    The user can switch another one on in the menu at the foot of the project in lpm";
 
 /// A turn on another computer, given back when this goes unless the command
 /// there has taken it.
@@ -48,13 +52,12 @@ fn give_back(hub: &PeerClientHub, slug: &str, id: &str) {
     let _ = hub.send_waiting(slug, done);
 }
 
-/// The computers a command can be sent to, without saying which: what runs on
-/// this one may not run on another system.
-fn others(computers: Vec<Computer>) -> Vec<Computer> {
+/// The computers a command can be sent to without saying which, less the ones
+/// switched `off` for its project.
+fn others(computers: Vec<Computer>, off: &BTreeSet<String>) -> Vec<Computer> {
     computers
         .into_iter()
-        .filter(|c| c.connected && c.policy.run && c.takes_code)
-        .filter(|c| c.platform == crate::peer::platform_id())
+        .filter(|c| worksharing::state_of(c) == worksharing::READY && !off.contains(&c.slug))
         .collect()
 }
 
@@ -99,6 +102,7 @@ struct Look {
     code: Code,
     sent: Sent,
     who: Caller,
+    here: bool,
     others: Vec<Computer>,
     unable: Unable,
     over: AtomicBool,
@@ -210,7 +214,7 @@ fn pick(look: &Arc<Look>, prefer: &str, w: &mut impl Write) -> Result<Won<Reserv
         });
     };
     let others: Vec<&str> = look.others.iter().map(|c| c.slug.as_str()).collect();
-    let spots = order(&others, prefer, &runs().lock().unwrap());
+    let spots = order(look.here, &others, prefer, &runs().lock().unwrap());
     let won = race(spots, &rx, PATIENCE, start, |word| {
         writeln!(w, "PROGRESS {word}").and_then(|_| w.flush())
     });
@@ -285,6 +289,7 @@ pub(crate) fn cmd_agent_exec_any(
                 Ok(folder) => folder,
                 Err(e) => return writeln!(w, "{}", failed(e)),
             };
+            let _running = worksharing::running(app, &look.ask.project, HERE, &look.ask.command);
             let reply = json!({ "ok": true, "here": true, "shell": crate::sys::login_shell(),
                 "cwd": look.code.start_in(&folder) });
             writeln!(w, "{reply}")?;
@@ -320,9 +325,8 @@ fn find(
     peer: Option<u32>,
     w: &mut impl Write,
 ) -> Result<(Arc<Look>, Won<Reserved>), String> {
-    let ask = agentexec::parse(args)?;
+    let mut ask = agentexec::parse(args)?;
     let code = Code::at(&ask.cwd, &ask.bring)?;
-    let sent = code.freeze()?;
     let hub = app.state::<PeerClientHub>().inner().clone();
     let mut computers = crate::peerclient::computers(&hub);
     let prefer = match ask.prefer.as_str() {
@@ -334,22 +338,31 @@ fn find(
             slug
         }
     };
-    let others = if ask.on == HERE {
-        Vec::new()
-    } else {
-        others(computers)
-    };
-    if others.is_empty() && ask.on != HERE {
+    let who = agentapprove::caller(app, peer, &ask.pane);
+    ask.set_project(app, &who, &code);
+    let mut here = true;
+    let mut sharing = Vec::new();
+    if ask.on != HERE {
+        let off = worksharing::off_for(&ask.project);
+        here = !off.contains(HERE);
+        sharing = others(computers, &off);
+        if sharing.is_empty() && !here {
+            return Err(NONE_ON.into());
+        }
+    }
+    let sent = code.freeze()?;
+    if sharing.is_empty() && ask.on != HERE {
         writeln!(w, "PROGRESS alone").map_err(|_| STOPPED)?;
     }
     let look = Arc::new(Look {
         app: app.clone(),
-        who: agentapprove::caller(app, peer, &ask.pane),
+        who,
+        here,
         hub,
         ask,
         code,
         sent,
-        others,
+        others: sharing,
         unable: Unable::default(),
         over: AtomicBool::new(false),
         questions: Mutex::default(),

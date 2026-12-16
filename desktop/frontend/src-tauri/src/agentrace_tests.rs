@@ -36,7 +36,7 @@ fn computers_take_turns_when_all_are_free() {
     let mut runs = Runs::new();
     let mut took = Vec::new();
     for _ in 0..6 {
-        let first = order(&["studio", "mini"], "", &runs)[0];
+        let first = order(true, &["studio", "mini"], "", &runs)[0];
         let name = match first {
             Spot::Here => HERE,
             Spot::There(i) => ["studio", "mini"][i],
@@ -54,14 +54,15 @@ fn a_preferred_computer_is_tried_first_and_the_rest_still_take_turns() {
     note_run(&mut runs, "studio");
     note_run(&mut runs, HERE);
     assert_eq!(
-        order(&["studio", "mini"], "studio", &runs),
+        order(true, &["studio", "mini"], "studio", &runs),
         [There(0), There(1), Here]
     );
     assert_eq!(
-        order(&["studio", "mini"], HERE, &runs),
+        order(true, &["studio", "mini"], HERE, &runs),
         [Here, There(1), There(0)]
     );
-    assert_eq!(order(&[], "", &runs), [Here]);
+    assert_eq!(order(true, &[], "", &runs), [Here]);
+    assert_eq!(order(false, &["studio"], HERE, &runs), [There(0)]);
 }
 
 #[test]

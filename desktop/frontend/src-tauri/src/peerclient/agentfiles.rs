@@ -33,6 +33,27 @@ pub(crate) struct Computer {
     pub home: String,
 }
 
+#[cfg(test)]
+impl Computer {
+    /// One that takes this one's commands now.
+    pub(crate) fn ready(slug: &str, name: &str) -> Self {
+        Computer {
+            slug: slug.into(),
+            name: name.into(),
+            connected: true,
+            supported: true,
+            runs: true,
+            takes_code: true,
+            policy: Policy {
+                run: true,
+                ..Default::default()
+            },
+            platform: crate::peer::platform_id().into(),
+            home: String::new(),
+        }
+    }
+}
+
 pub(crate) fn computers(hub: &PeerClientHub) -> Vec<Computer> {
     let peers = hub.inner.config.lock().unwrap().peers.clone();
     let conns = hub.inner.conns.lock().unwrap();

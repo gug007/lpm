@@ -62,7 +62,7 @@ const NULL: string[] = [
   "save_work_statuses", "send_job_followup", "set_attention_badge", "set_auto_pull",
   "set_browser_bounds", "set_browser_theme", "set_claude_account", "set_claude_account_choice",
   "set_claude_pool", "set_clipboard_text", "set_openai_key", "set_project_label", "share_png_image",
-  "set_work_status", "start_clone_project", "start_tts", "start_watching_project", "stop_all",
+  "set_work_sharing", "set_work_status", "start_clone_project", "start_tts", "start_watching_project", "stop_all",
   "stop_job_run", "stop_restarting_service", "stop_service", "stop_tts", "stop_watching_project", "sync_project_cancel",
   "take_over_job_run", "tailnet_set_enabled", "tailnet_sign_in", "tailnet_sign_out", "tailnet_state",
   "take_share_join_link", "take_open_link", "telegram_connect", "telegram_disconnect", "telegram_remove_chat",
@@ -85,7 +85,7 @@ const EMPTY_LIST: string[] = [
   "message_history_query",
   "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
   "remote_take_run_actions", "search_branches", "signin_offers", "telegram_find_chats",
-  "video_setup_check", "wsl_distros", "unclaimed_terminals",
+  "video_setup_check", "wsl_distros", "unclaimed_terminals", "work_sharing",
 ];
 
 const FALSE: string[] = [

@@ -454,6 +454,8 @@ macro_rules! all_command_handlers {
             peer_agent_files_set,
             peer_agent_requests,
             agent_mention_computers,
+            work_sharing,
+            set_work_sharing,
             peer_agent_answer,
             generate_requests,
             generate_answer,

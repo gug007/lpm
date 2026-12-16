@@ -702,6 +702,12 @@ one `--prefer` names. A computer short of memory (`memroom.rs`) gives no turn un
 it has room, or for 15 minutes; when all of them are, the command runs on this one.
 `--on here` is this computer's line alone.
 
+The user can switch computers off for a project in the menu at its foot
+(`worksharing.rs`, kept in `~/.lpm/work-sharing.json` on the computer the project is
+on, one choice for a project and its copies). `--on any` leaves those out, this
+computer included, and fails when none is left; `--on NAME` and `--on here` don't
+look at it. `work-sharing-changed` is forwarded to a computer showing the project.
+
 The code is fixed when `lpm exec` starts, before any wait, so commands started
 together run on the same code. On this computer it lands in a folder under `runs`
 just as it would on another one, and results are copied back by the same rules.

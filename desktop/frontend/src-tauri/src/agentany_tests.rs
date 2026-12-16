@@ -1,22 +1,8 @@
 use super::*;
-use crate::agentfiles::Policy;
 use std::time::Duration;
 
 fn computer(name: &str) -> Computer {
-    Computer {
-        slug: format!("{name}-slug"),
-        name: name.into(),
-        connected: true,
-        supported: true,
-        runs: true,
-        takes_code: true,
-        policy: Policy {
-            run: true,
-            ..Default::default()
-        },
-        platform: crate::peer::platform_id().into(),
-        home: String::new(),
-    }
+    Computer::ready(&format!("{name}-slug"), name)
 }
 
 #[test]
@@ -29,7 +15,17 @@ fn a_command_only_goes_where_it_may_and_could_run() {
     old.takes_code = false;
     let mut server = computer("server");
     server.platform = "plan9".into();
-    let found = others(vec![offline, closed, old, server, computer("studio")]);
+    let found = others(
+        vec![
+            offline,
+            closed,
+            old,
+            server,
+            computer("studio"),
+            computer("mini"),
+        ],
+        &BTreeSet::from(["mini-slug".to_string()]),
+    );
     let names: Vec<&str> = found.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["studio"]);
 }

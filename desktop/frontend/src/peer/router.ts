@@ -185,6 +185,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "job-status",
   "job-seen",
   "memory-changed",
+  // Which of the host's computers share a project's heavy work, or what they run.
+  "work-sharing-changed",
   // Something lpm generated on the host, for the Gallery.
   "gallery-changed",
   // A command saved on the host, so a Mac showing its project lists it again.
@@ -531,6 +533,7 @@ export function translatePeerEventPayload(
     case "memory-changed":
     case "lpm-commands-changed":
     case "mcp-servers-changed":
+    case "work-sharing-changed":
       // Payload is the bare project name.
       return typeof payload === "string" ? prefixName(slug, payload) : payload;
     case "git-changed":
