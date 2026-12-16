@@ -5,14 +5,24 @@ import UIKit
 @MainActor
 enum TopAlert {
     static func show(_ title: String, _ message: String) {
+        present(title, message, [UIAlertAction(title: "OK", style: .cancel)])
+    }
+
+    /// A question whose answer, when it's yes, runs `then`.
+    static func ask(_ title: String, _ message: String, confirm: String, then: @escaping () -> Void) {
+        let yes = UIAlertAction(title: confirm, style: .default) { _ in then() }
+        present(title, message, [UIAlertAction(title: "Cancel", style: .cancel), yes])
+    }
+
+    private static func present(_ title: String, _ message: String, _ actions: [UIAlertAction]) {
         guard let top = UIApplication.topViewController else { return }
         // Nothing can be presented while a sheet or a menu is coming or going.
         if let transition = top.transitionCoordinator,
-           transition.animate(alongsideTransition: nil, completion: { _ in show(title, message) }) {
+           transition.animate(alongsideTransition: nil, completion: { _ in present(title, message, actions) }) {
             return
         }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        actions.forEach(alert.addAction)
         top.present(alert, animated: true)
     }
 }

@@ -79,10 +79,14 @@ struct ClaudeSwitching {
 struct ClaudeAccounts {
     let accounts: [ClaudeAccountInfo]
     let switching: ClaudeSwitching
+    /// The Mac's setting to ask before a project uses an account an organization
+    /// may pay for; a Mac too old to have it asks.
+    let askOrgAccount: Bool
 
     init(_ o: [String: Any]) {
         accounts = (o["accounts"] as? [[String: Any]] ?? []).map(ClaudeAccountInfo.init)
         switching = ClaudeSwitching(o["switching"] as? [String: Any] ?? [:])
+        askOrgAccount = o["askOrgAccount"] as? Bool ?? true
     }
 
     /// The menu appears once an account beyond the main login is added, as on the desktop.

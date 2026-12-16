@@ -3,7 +3,8 @@
 //
 // `claudeAccounts` sends what the desktop's own submenu reads: every account
 // with its sign-in, plan and confirmation, the earlier account it shares a
-// login with (`sameAs`), and where switching stands. `readUsage` asks an
+// login with (`sameAs`), where switching stands, and whether to ask before a
+// project uses an organization's account (`askOrgAccount`). `readUsage` asks an
 // account for a fresh usage reading, as a Usage card's "Read it now" does; the
 // reading itself arrives as `limits-changed`.
 // `setClaudeAccount` writes the choice through the desktop's command, after
@@ -91,6 +92,7 @@ fn accounts_reply() -> Value {
         "t": "claudeAccounts",
         "ok": true,
         "accounts": accounts,
+        "askOrgAccount": crate::claude_account_pin::asks_before_org_account(),
         "switching": {
             "enabled": state.enabled,
             "active": state.active,

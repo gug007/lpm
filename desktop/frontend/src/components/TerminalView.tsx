@@ -72,6 +72,7 @@ import { titleLookupsEnabled } from "../hooks/terminals/useAgentSessionTitles";
 import { useContinueInAgent } from "../hooks/terminals/useContinueInAgent";
 import { useContinueOnRequest } from "../hooks/terminals/useContinueOnRequest";
 import { isClaudeTab } from "../claudeTab";
+import { useAskedAccountSwitch } from "../hooks/useAskedAccountSwitch";
 import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
 import { usePublishProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { registerProjectSubmit, useTerminalTargets } from "../store/terminalTargets";
@@ -1065,6 +1066,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     working: claudeTabIds.filter((id) => paneStatus?.running.has(id)),
   });
   useClaudeTabMoveRequests(projectName, switchClaudeAccount);
+  const moveToAccount = useAskedAccountSwitch(projectName, switchClaudeAccount);
 
   useTTSHotkeys(activeTerminalId);
 
@@ -1387,7 +1389,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onForkTerminal={forkTerminal}
             canForkIntoCopy={canForkIntoCopy}
             onForkTerminalIntoCopy={requestForkIntoCopy}
-            onSwitchClaudeAccount={sessionsReachable ? switchClaudeAccount : undefined}
+            onSwitchClaudeAccount={sessionsReachable ? moveToAccount : undefined}
             onContinueSessionOn={sessionsReachable ? continueSessionOn : undefined}
             onContinueInAgent={sessionsReachable ? continueInAgent : undefined}
             onRenameTerminal={renameTerminal}

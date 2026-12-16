@@ -206,6 +206,26 @@ function laneFor(win: LimitWindow | undefined): UsageLane {
   return win ? { fraction: usedFraction(win), fill: USAGE_FILL } : { fraction: 0, fill: "" };
 }
 
+/** A window in numbers and bars, the same in a sidebar row and an account menu. */
+type WindowView = Pick<UsageRow, "fraction" | "fill" | "pace" | "lane" | "percentText" | "detail" | "windowShort">;
+
+function windowView(win: LimitWindow, row: PickedWindow & { other: PickedWindow | null }, now: number): WindowView {
+  return {
+    ...laneFor(win),
+    pace: paceTick(win, row.windowMs, now),
+    lane: row.other && laneFor(row.other.win),
+    percentText: fmtPct(win.usedPercent),
+    // Just the duration — "resets in" costs half the row and the hover card
+    // spells it out anyway.
+    detail: resetDurationShort(win.resetsAt, now),
+    windowShort: row.windowShort,
+  };
+}
+
+function isStale(data: ProviderLimits, now: number): boolean {
+  return now - data.updatedAt > STALE_MS;
+}
+
 function usedFraction(win: LimitWindow): number {
   return Math.max(0, Math.min(100, win.usedPercent)) / 100;
 }
@@ -268,27 +288,27 @@ export function usageRows(
     const meta = providerMeta(row.provider);
     const win = row.win;
     const other = row.other?.win;
+    const view: WindowView = win
+      ? windowView(win, row, now)
+      : {
+          fraction: peak > 0 ? row.tokens / peak : 0,
+          fill: meta.color,
+          pace: null,
+          lane: row.other && row.tokens === 0 ? laneFor(other) : null,
+          percentText: "",
+          // The day's spend keeps its unit, which is the word that makes it a
+          // token count rather than a countdown.
+          detail: row.tokens > 0 ? `${formatTokenCount(row.tokens)} today` : "—",
+          windowShort: "",
+        };
     return {
+      ...view,
       id: row.id,
       provider: row.provider,
       label: row.label,
       subtitle: row.subtitle,
       color: meta.color,
-      fill: win ? USAGE_FILL : meta.color,
-      fraction: win ? usedFraction(win) : peak > 0 ? row.tokens / peak : 0,
-      pace: paceTick(win, row.windowMs, now),
-      // Just the duration — "resets in" costs half the row and the hover card
-      // spells it out anyway. The day's spend keeps its unit, which is the word
-      // that makes it a token count rather than a countdown.
-      detail: win
-        ? resetDurationShort(win.resetsAt, now)
-        : row.tokens > 0
-          ? `${formatTokenCount(row.tokens)} today`
-          : "—",
-      percentText: win ? fmtPct(win.usedPercent) : "",
       windowLabel: win ? row.windowLabel : "",
-      windowShort: win ? row.windowShort : "",
-      lane: row.other && (win || row.tokens === 0) ? laneFor(other) : null,
       laneText: row.other && other ? `${row.other.windowLabel} ${fmtPct(other.usedPercent)} used` : "",
       percent: win ? win.usedPercent : null,
       tokens: row.tokens,
@@ -297,45 +317,47 @@ export function usageRows(
       weekly: row.data?.weekly,
       data: row.data,
       updatedAt: row.data?.updatedAt ?? 0,
-      stale: !!row.data && now - row.data.updatedAt > STALE_MS,
+      stale: !!row.data && isStale(row.data, now),
     };
   });
 }
 
-/** One window of one Claude account, drawn like a sidebar row's bar. */
-export interface UsageMeter {
-  label: string;
-  fraction: number;
-  fill: string;
-  pace: number | null;
-  percent: number;
-  percentText: string;
-  detail: string;
+/** How much of its live 5-hour and weekly windows one Claude account (`default`
+ *  is the main login) has used, in that order; empty until it has reported. */
+export function accountMeters(limits: AgentLimitsMap, accountId: string, now: number) {
+  const data = byAccount(entriesFor(limits, "claude")).get(accountId);
+  const windows: [string, LimitWindow | undefined][] = [
+    ["5h", live(data?.fiveHour, now)],
+    ["7d", live(data?.weekly, now)],
+  ];
+  return windows.flatMap(([label, win]) =>
+    win ? [{ label, percent: win.usedPercent, percentText: fmtPct(win.usedPercent) }] : [],
+  );
 }
 
-/** The live 5-hour and weekly windows of one Claude account (`default` is the
- *  main login), in that order; empty until the account has reported. */
-export function accountMeters(limits: AgentLimitsMap, accountId: string, now: number): UsageMeter[] {
+/** One Claude account's limits as its sidebar row shows them: one window's
+ *  numbers, over a lane for each. */
+export interface AccountUsage extends WindowView {
+  /** Both windows in words, since the thin lane carries no number. */
+  summary: string;
+  stale: boolean;
+}
+
+/** The usage of one Claude account (`default` is the main login) for a menu or
+ *  a list, or null until it has reported a window that still counts. */
+export function accountUsage(
+  limits: AgentLimitsMap,
+  accountId: string,
+  now: number,
+  choice: UsageWindowChoice = DEFAULT_USAGE_WINDOW,
+): AccountUsage | null {
   const data = byAccount(entriesFor(limits, "claude")).get(accountId);
-  const windows: [string, LimitWindow | undefined, number][] = [
-    ["5h", live(data?.fiveHour, now), FIVE_HOUR_MS],
-    ["7d", live(data?.weekly, now), WEEKLY_MS],
-  ];
-  return windows.flatMap(([label, win, windowMs]) =>
-    win
-      ? [
-          {
-            label,
-            fraction: usedFraction(win),
-            fill: USAGE_FILL,
-            pace: paceTick(win, windowMs, now),
-            percent: win.usedPercent,
-            percentText: fmtPct(win.usedPercent),
-            detail: resetDurationShort(win.resetsAt, now),
-          },
-        ]
-      : [],
+  const main = pickWindow(data, choice, now);
+  if (!data || !main.win) return null;
+  const used = [main, main.other].flatMap((w) =>
+    w?.win ? [`${w.windowLabel} ${fmtPct(w.win.usedPercent)} used`] : [],
   );
+  return { ...windowView(main.win, main, now), summary: used.join(" · "), stale: isStale(data, now) };
 }
 
 export function tokensToday(stats: AgentUsageStats | null | undefined): number {

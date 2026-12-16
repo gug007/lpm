@@ -789,8 +789,17 @@ export const ROWS = {
     id: "ai.accounts",
     reach: "any",
     label: "Claude accounts",
-    description: "Every Claude login lpm knows here. Sign in, rename or remove each one",
+    description: "Every Claude login lpm knows here. Sign in, sign in again, rename or remove each one",
     keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "claude", "ai & integrations"],
+  },
+  "ai.askOrgAccount": {
+    kind: "row",
+    tab: "accounts",
+    id: "ai.askOrgAccount",
+    reach: "any",
+    label: "Ask before using an organization's account",
+    description: "Outside personal Pro and Max plans, use can be billed to the organization. Projects and automations already on it don't ask",
+    keywords: ["work", "team", "enterprise", "company", "billing", "confirm", "warn", "account", "accounts", "claude"],
   },
   "ai.accountSwitching": {
     kind: "row",

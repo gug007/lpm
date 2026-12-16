@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ClaudeAccountDialogs } from "./components/ClaudeAccountDialogs";
 import { RunAfterArmDialog } from "./components/RunAfterArmDialog";
 import { AppToaster } from "./components/AppToaster";
 import { DictationOverlay } from "./components/dictation/DictationOverlay";
@@ -130,6 +131,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
       <AppToaster theme={theme} dockInset={dockInset} />
       <DictationOverlay />
       <RunAfterArmDialog />
+      <ClaudeAccountDialogs />
       {DICTATION_AVAILABLE && <DictationShortcut />}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar

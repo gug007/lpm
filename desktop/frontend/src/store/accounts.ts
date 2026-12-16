@@ -22,6 +22,14 @@ export function sameLoginOf(id: string, statuses: Record<string, ClaudeAccountSt
   return statuses[id]?.sameAs ?? Object.keys(statuses).find((other) => statuses[other].sameAs === id);
 }
 
+// The profiles signed in as one Claude account, for each account held by more
+// than one, in the order `ids` gives.
+export function sharedLogins(ids: string[], statuses: Record<string, ClaudeAccountStatus>): string[][] {
+  return ids
+    .map((id) => [id, ...ids.filter((other) => statuses[other]?.sameAs === id)])
+    .filter((group) => group.length > 1);
+}
+
 export function normalizeAccounts(raw: unknown): ClaudeAccount[] {
   const list = (raw as { accounts?: unknown })?.accounts;
   if (!Array.isArray(list)) return [];

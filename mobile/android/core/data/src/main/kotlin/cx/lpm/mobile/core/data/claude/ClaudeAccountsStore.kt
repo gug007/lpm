@@ -9,15 +9,21 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.usage.UsageStore
+import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.asksFirst
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 data class ClaudeAccountsState(
     /** Null until the Mac first answers `claudeAccounts`. */
-    val accounts: ClaudeAccounts? = null
+    val accounts: ClaudeAccounts? = null,
+    /** What to ask before an account an organization may pay for is used. */
+    val question: ClaudeOrgQuestion? = null
 )
 
 /**
@@ -30,7 +36,7 @@ class ClaudeAccountsStore(private val session: MacSession) : SessionStore {
 
     override fun wire(client: LpmClient) {
         client.onClaudeAccounts = { accounts ->
-            if (accounts != null) mutable.value = ClaudeAccountsState(accounts)
+            if (accounts != null) mutable.update { it.copy(accounts = accounts) }
         }
         // A refused choice leaves the optimistic menu showing something the Mac never
         // wrote, so re-ask for the list. Either way the pools may have moved, so the
@@ -60,14 +66,59 @@ class ClaudeAccountsStore(private val session: MacSession) : SessionStore {
     }
 
     /**
+     * Runs [then] once it's fine to put [project] on the account, asking first about one
+     * an organization may pay for. True when it ran at once.
+     */
+    fun askingFirst(
+        account: String,
+        project: Project?,
+        use: ClaudeOrgQuestion.Use,
+        then: () -> Unit
+    ): Boolean {
+        val accounts = state.value.accounts
+        val parent = project?.let(session.store<ProjectsStore>().state.value::parentProject)
+        if (accounts?.asksFirst(account, project, parent) != true) {
+            then()
+            return true
+        }
+        mutable.update {
+            it.copy(question = ClaudeOrgQuestion(accounts.label(account), use, then))
+        }
+        return false
+    }
+
+    fun answerQuestion(yes: Boolean) {
+        val question = state.value.question ?: return
+        mutable.update { it.copy(question = null) }
+        if (yes) question.then()
+    }
+
+    /**
      * Set which login new Claude sessions in a project use, first confirming `confirm`
-     * as the person's own. The menu shows it at once; the projects-changed push
-     * replaces it with what the Mac wrote.
+     * as the person's own, and asking before pinning one an organization may pay for.
+     * The menu shows it at once; the projects-changed push replaces it with what the Mac
+     * wrote. True when it was sent rather than held for the answer.
      */
     fun setClaudeAccount(
         project: String,
         choice: ClaudeAccountChoice,
         confirm: List<String> = emptyList()
+    ): Boolean {
+        if (choice !is ClaudeAccountChoice.Pin) {
+            sendClaudeAccount(project, choice, confirm)
+            return true
+        }
+        val live = session.store<ProjectsStore>().state.value.project(project)
+        val use = ClaudeOrgQuestion.Use.Project(live?.label ?: project)
+        return askingFirst(choice.id.ifEmpty { CLAUDE_MAIN_LOGIN }, live, use) {
+            sendClaudeAccount(project, choice, confirm)
+        }
+    }
+
+    private fun sendClaudeAccount(
+        project: String,
+        choice: ClaudeAccountChoice,
+        confirm: List<String>
     ) {
         val projects = session.store<ProjectsStore>()
         projects.updateProject(project) { it.withClaude(choice.own(isCopy = it.isDuplicate)) }

@@ -177,6 +177,7 @@ const SHARED: &[(&str, Kind)] = &[
     ("generateKeepOutOfGit", Kind::Flag),
     (CLAUDE_LIMITS, Kind::Flag),
     ("usageInSidebar", Kind::Flag),
+    (crate::claude_account_pin::ASK_ORG_KEY, Kind::Flag),
     ("usageSidebarTools", Kind::Ids(&["claude", "codex"])),
     (
         "usageSidebarWindow",

@@ -47,7 +47,7 @@ struct ClaudeAccountMenu: View {
             ForEach(accounts.accounts) { a in
                 let id = a.id == claudeMainLogin ? "" : a.id
                 Button { pick(.pin(id)) } label: {
-                    row(a.label, a.signedIn ? usage(a.id) : "Not signed in", on: own.account == id)
+                    row(a.label, accounts.detail(a, usage: usage(a.id)), on: own.account == id)
                 }
             }
         }

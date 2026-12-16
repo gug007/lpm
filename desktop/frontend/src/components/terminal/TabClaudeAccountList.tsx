@@ -1,9 +1,7 @@
 import { MAIN_LOGIN, accountLabel } from "../../claudePoolText";
-import { useAgentLimits } from "../../hooks/useAgentLimits";
+import { useAccountUsage } from "../../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
-import { useNow } from "../../hooks/useNow";
 import { peerSlugOf } from "../../peer/markers";
-import { accountMeters } from "../../sidebarUsage";
 import { useTerminalClaudeAccount } from "../../store/terminalClaudeAccounts";
 import { ClaudeAccountMenuRow } from "../ClaudeAccountMenuRow";
 
@@ -17,12 +15,11 @@ interface TabClaudeAccountListProps {
 }
 
 /** The accounts a Claude tab can continue its conversation on, each with its
- *  5-hour and weekly usage, the one it runs as checked. */
+ *  usage, the one it runs as checked. */
 export function TabClaudeAccountList({ projectName, terminalId, working, onPick, onClose }: TabClaudeAccountListProps) {
   const machine = useClaudeAccountsOf(projectName);
   const current = useTerminalClaudeAccount(terminalId);
-  const { limits } = useAgentLimits(peerSlugOf(projectName));
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(peerSlugOf(projectName));
   if (!machine) return null;
   const { accounts, statuses, pool } = machine;
   const label = (id: string) => accountLabel(id, pool, accounts);
@@ -39,13 +36,16 @@ export function TabClaudeAccountList({ projectName, terminalId, working, onPick,
       {[MAIN_LOGIN, ...accounts.map((a) => a.id)].map((id) => {
         const signedIn = statuses[id]?.signedIn !== false;
         const isCurrent = id === current;
+        const sameAs = statuses[id]?.sameAs;
         return (
           <ClaudeAccountMenuRow
             key={id}
             label={label(id)}
             signedIn={signedIn}
-            meters={accountMeters(limits, id, now)}
+            usage={usageOf(id)}
             current={isCurrent}
+            currentTag="this tab"
+            sameAsName={sameAs && label(sameAs)}
             disabled={!isCurrent && !signedIn}
             onClick={pick(id)}
           />

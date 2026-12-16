@@ -33,6 +33,7 @@ function unchangedParts(prev: MachineClaudeAccounts | undefined, next: MachineCl
   if (!prev) return next;
   const same = <T>(a: T, b: T) => (JSON.stringify(a) === JSON.stringify(b) ? a : b);
   return {
+    ...next,
     accounts: same(prev.accounts, next.accounts),
     statuses: same(prev.statuses, next.statuses),
     usage: same(prev.usage, next.usage),

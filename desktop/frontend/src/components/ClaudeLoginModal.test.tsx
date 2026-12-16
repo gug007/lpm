@@ -6,7 +6,19 @@ import type { ClaudeLoginStatus } from "../claudeLoginStatus";
 
 const stopTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("../../bridge/commands", () => ({ StopTerminal: stopTerminal }));
-vi.mock("./InteractivePane", () => ({ InteractivePane: () => null }));
+const pty = vi.hoisted(() => ({ output: {} as Record<string, (data: string) => void>, exit: (() => {}) as (code: number) => void }));
+vi.mock("../../bridge/runtime", () => ({
+  EventsOn: (name: string, cb: (data: string) => void) => {
+    pty.output[name] = cb;
+    return () => delete pty.output[name];
+  },
+}));
+vi.mock("./InteractivePane", () => ({
+  InteractivePane: ({ onExit }: { onExit: (code: number) => void }) => {
+    pty.exit = onExit;
+    return null;
+  },
+}));
 
 import { ClaudeLoginModal } from "./ClaudeLoginModal";
 
@@ -132,6 +144,53 @@ describe("ClaudeLoginModal", () => {
     expect(startLogin).toHaveBeenCalledTimes(2);
     expect(stopTerminal).toHaveBeenCalledWith("claude-login-1");
     expect(stopTerminal).not.toHaveBeenCalledWith("claude-login-2");
+  });
+
+  it("waits for a new sign-in when the account already has one of its own", async () => {
+    const startLogin = () => Promise.resolve("claude-login-1");
+    render(SIGNED_IN, undefined, undefined, startLogin);
+    await act(async () => {});
+    expect(document.body.textContent).toContain("Signed in as ada@example.com now. Waiting for the browser…");
+    expect(button("Done")).toBeUndefined();
+    render({ ...SIGNED_IN, email: "grace@example.com" }, undefined, undefined, startLogin);
+    expect(document.body.textContent).toContain("Signed in as grace@example.com · Max 20x");
+    expect(button("Done")).toBeDefined();
+  });
+
+  it("is done when the same account signs in again", async () => {
+    render(SIGNED_IN, undefined, undefined, () => Promise.resolve("claude-login-1"));
+    await act(async () => {});
+    await act(async () => pty.exit(0));
+    expect(document.body.textContent).toContain("Signed in as ada@example.com · Max 20x");
+    expect(button("Done")).toBeDefined();
+  });
+
+  it("offers another go when the sign-in stops without finishing", async () => {
+    let n = 0;
+    const startLogin = vi.fn(() => Promise.resolve(`claude-login-${++n}`));
+    const { refresh } = render(SIGNED_IN, undefined, undefined, startLogin);
+    await act(async () => {});
+    await act(async () => pty.exit(1));
+    expect(document.body.textContent).toContain("The sign-in stopped before it finished");
+    expect(button("Done")).toBeUndefined();
+    refresh.mockClear();
+    act(() => vi.advanceTimersByTime(6000));
+    expect(refresh).not.toHaveBeenCalled();
+    await act(async () => button("Sign in again")!.click());
+    expect(startLogin).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("Waiting for the browser…");
+    refresh.mockClear();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("offers the link claude prints, for a private window", async () => {
+    render(WAITING, undefined, undefined, () => Promise.resolve("claude-login-1"));
+    await act(async () => {});
+    expect(button("Copy link")).toBeUndefined();
+    const link = "https://claude.com/cai/oauth/authorize?code=true&code_challenge=abc&state=xyz";
+    act(() => pty.output["pty-output-claude-login-1"](`If the browser didn't open, visit: ${link}\r\n`));
+    expect(button("Copy link")).toBeDefined();
   });
 
   it("offers Sign in again only while the login is shared", () => {

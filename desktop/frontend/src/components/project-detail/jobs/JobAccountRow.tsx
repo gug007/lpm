@@ -1,19 +1,20 @@
-import type { UsageMeter } from "../../../sidebarUsage";
-import { AccountMeters } from "../../AccountMeters";
+import type { AccountUsage } from "../../../sidebarUsage";
+import { AccountUsageBar } from "../../AccountUsageBar";
+import { AccountUsageNumbers } from "../../AccountUsageNumbers";
 import { CheckIcon } from "../../icons";
 
 // One choice in the Claude account menu: a check on the one in use, a note
-// beside it, and the account's 5-hour and weekly usage under it.
+// beside it, and the account's usage as the sidebar shows it.
 export function JobAccountRow({
   label,
   detail,
-  meters = [],
+  usage = null,
   active,
   onClick,
 }: {
   label: string;
   detail?: string;
-  meters?: UsageMeter[];
+  usage?: AccountUsage | null;
   active: boolean;
   onClick: () => void;
 }) {
@@ -34,8 +35,9 @@ export function JobAccountRow({
         </span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {detail && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{detail}</span>}
+        {usage && <AccountUsageNumbers usage={usage} />}
       </span>
-      {meters.length > 0 && <AccountMeters meters={meters} className="pl-[22px]" />}
+      {usage && <AccountUsageBar usage={usage} className="pl-[22px]" />}
     </button>
   );
 }

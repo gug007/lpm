@@ -1,8 +1,11 @@
 package cx.lpm.mobile.core.data.terminals
 
+import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.claude.ClaudeOrgQuestion
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.dismissLimitStop
 import cx.lpm.mobile.core.data.client.switchTerminalAccount
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -22,8 +25,9 @@ val TerminalsStore.canSwitchTabAccounts: Boolean
     get() = client?.hostFeatures?.contains(LpmClient.TAB_ACCOUNT_FEATURE) == true
 
 /**
- * Continue the tab's conversation on [account]. The tab is covered at once, and for as
- * long as the Mac lists it moving. False when nothing was sent.
+ * Continue the tab's conversation on [account], asking first about one an organization
+ * may pay for. The tab is covered at once, and for as long as the Mac lists it moving.
+ * False when nothing was sent yet.
  */
 fun TerminalsStore.switchTerminalAccount(term: TerminalInfo, account: ClaudeAccountInfo): Boolean =
     switchTerminalAccount(term, account.id, account.label)
@@ -36,6 +40,14 @@ fun TerminalsStore.switchTerminalAccount(
     if (!canSwitchTabAccounts || !term.canSwitchAccount || account == term.claudeAccount) {
         return false
     }
+    val project = session.store<ProjectsStore>().state.value.project(term.project)
+    return session.store<ClaudeAccountsStore>()
+        .askingFirst(account, project, ClaudeOrgQuestion.Use.Conversation) {
+            moveTerminal(term, account, label)
+        }
+}
+
+private fun TerminalsStore.moveTerminal(term: TerminalInfo, account: String, label: String) {
     setAccountMove(term.id, label)
     client?.switchTerminalAccount(term.project, term.id, account)
     reloadTerminalsSoon(term.project)
@@ -43,7 +55,6 @@ fun TerminalsStore.switchTerminalAccount(
         delay(ACCOUNT_MOVE_WAIT_MS)
         setAccountMove(term.id, null)
     }
-    return true
 }
 
 /** The tab that took [term]'s place moving to another account, once the project's list shows it. */

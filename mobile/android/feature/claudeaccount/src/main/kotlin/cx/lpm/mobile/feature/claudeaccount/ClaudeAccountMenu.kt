@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.detail
 
 /**
  * "Claude Account ▸" in a project's menu, while the Mac has an account beyond the main
@@ -103,12 +104,11 @@ private fun ColumnScope.Choices(
     )
     ContextMenuDivider()
     ContextMenuSectionHeader(stringResource(R.string.claudeaccount_always_one))
-    val notSignedIn = stringResource(R.string.claudeaccount_not_signed_in)
     accounts.accounts.forEach { a ->
         val id = if (a.id == CLAUDE_MAIN_LOGIN) "" else a.id
         Choice(
             title = a.label,
-            subtitle = if (a.signedIn) state.usage[a.id] else notSignedIn,
+            subtitle = accounts.detail(a, state.usage[a.id]),
             on = own.account == id,
             onClick = { onPick(ClaudeAccountChoice.Pin(id)) }
         )

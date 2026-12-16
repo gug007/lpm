@@ -140,7 +140,7 @@ describe("ClaudeAccountSubmenu", () => {
     expect(onChooseList).toHaveBeenCalled();
   });
 
-  it("shows each account's 5-hour and weekly usage", () => {
+  it("shows each account's usage as the sidebar does: the weekly number, both limits in words", () => {
     const now = Math.floor(Date.now() / 1000);
     limits.current = {
       "claude:work": {
@@ -153,12 +153,30 @@ describe("ClaudeAccountSubmenu", () => {
     };
     open();
     const text = row("Work").textContent ?? "";
-    expect(text).toContain("5h");
-    expect(text).toContain("41%");
-    expect(text).toContain("7d");
-    expect(text).toContain("96%");
+    expect(text).toContain("2d96%");
+    expect(text).toContain("weekly 96% used · 5-hour 41% used");
     expect(row("Main login only").textContent).toContain("—");
     limits.current = {};
+  });
+
+  it("fills the row in use and tags it, and no other", () => {
+    open({ own: { claudeAccount: "work" } });
+    const filled = [...host.querySelectorAll("button[aria-current]")];
+    expect(filled).toEqual([row("Work")]);
+    expect(row("Work").textContent).toContain("in use");
+    expect(row("Side").textContent).not.toContain("in use");
+  });
+
+  it("names the account a login is shared with", () => {
+    useAccountsStore.setState({
+      statuses: {
+        work: { signedIn: true, email: "", sameAs: "default" },
+        side: { signedIn: true, email: "" },
+      },
+    });
+    open();
+    expect(row("Work").textContent).toContain("Same login as Main login");
+    expect(row("Side").textContent).not.toContain("Same login as");
   });
 
   it("picks an account by id", () => {

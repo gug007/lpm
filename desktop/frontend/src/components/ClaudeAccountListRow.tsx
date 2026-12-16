@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { UsageMeter } from "../sidebarUsage";
-import { AccountMeters } from "./AccountMeters";
+import type { AccountUsage } from "../sidebarUsage";
+import { AccountUsageColumn } from "./AccountUsageColumn";
 import { InlineNameEditor } from "./InlineNameEditor";
 
 export interface AccountChip {
@@ -21,7 +21,7 @@ interface ClaudeAccountListRowProps {
   planLabel?: string;
   // Under the name: the email, or why the account can't take turns yet.
   detail: ReactNode;
-  meters: UsageMeter[];
+  usage?: AccountUsage | null;
   chips: AccountChip[];
   // Its place in the rotation, beside the drag handle.
   order?: number;
@@ -40,7 +40,7 @@ export function ClaudeAccountListRow({
   signedIn,
   planLabel,
   detail,
-  meters,
+  usage,
   chips,
   order,
   handle,
@@ -92,11 +92,7 @@ export function ClaudeAccountListRow({
         )}
         <span className="block text-[11px] leading-snug text-[var(--text-muted)]">{detail}</span>
       </span>
-      {meters.length > 0 && (
-        <span className="flex w-44 shrink-0 flex-col gap-1">
-          <AccountMeters meters={meters} />
-        </span>
-      )}
+      {usage && <AccountUsageColumn usage={usage} className="w-36" />}
       {actions && <span className="flex shrink-0 items-center gap-1.5">{actions}</span>}
       {menu ?? <span className="w-7 shrink-0" />}
     </div>

@@ -93,7 +93,15 @@ data class ClaudeSwitching(
 }
 
 /** The `claudeAccounts` reply: every account and where switching stands. */
-data class ClaudeAccounts(val accounts: List<ClaudeAccountInfo>, val switching: ClaudeSwitching) {
+data class ClaudeAccounts(
+    val accounts: List<ClaudeAccountInfo>,
+    val switching: ClaudeSwitching,
+    /**
+     * The Mac's setting to ask before a project uses an account an organization may pay
+     * for; a Mac too old to have it asks.
+     */
+    val askOrgAccount: Boolean = true
+) {
     /** The menu appears once an account beyond the main login is added, as on the desktop. */
     val hasAdded: Boolean get() = accounts.any { it.id != CLAUDE_MAIN_LOGIN }
 
@@ -132,7 +140,8 @@ data class ClaudeAccounts(val accounts: List<ClaudeAccountInfo>, val switching: 
     companion object {
         fun parse(o: JsonObject): ClaudeAccounts = ClaudeAccounts(
             accounts = o.list("accounts", ClaudeAccountInfo::parse),
-            switching = ClaudeSwitching.parse(o.obj("switching") ?: JsonObject(emptyMap()))
+            switching = ClaudeSwitching.parse(o.obj("switching") ?: JsonObject(emptyMap())),
+            askOrgAccount = o.bool("askOrgAccount") ?: true
         )
     }
 }

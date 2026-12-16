@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.navigation.PairingKey
 import cx.lpm.mobile.core.web.TerminalWebPool
 import cx.lpm.mobile.feature.actions.actionsEntries
 import cx.lpm.mobile.feature.automations.automationsEntries
+import cx.lpm.mobile.feature.claudeaccount.ClaudeOrgQuestionRoute
 import cx.lpm.mobile.feature.commands.commandsEntries
 import cx.lpm.mobile.feature.config.configEntries
 import cx.lpm.mobile.feature.connection.ConnectionSheets
@@ -132,6 +133,7 @@ fun LpmApp(
         GenerateSheetRoute()
         SignInSheetRoute()
         ShareKnockRoute()
+        ClaudeOrgQuestionRoute()
     }
 }
 

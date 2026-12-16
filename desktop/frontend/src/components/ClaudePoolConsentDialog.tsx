@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "../notifications/toast";
+import { isOrgAccount } from "../claudeOrgAccount";
 import { accountLabel } from "../claudePoolText";
 import { updateHostPool } from "../peer/hostClaude";
 import { peerSlugOf } from "../peer/markers";
@@ -88,7 +89,6 @@ export function ClaudePoolConsentDialog() {
       <div className="mb-3 divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]">
         {members.map((id) => {
           const account = pool.accounts.find((a) => a.id === id);
-          const personal = account?.plan === "max" || account?.plan === "pro";
           return (
             <label key={id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-[12.5px]">
               <span className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function ClaudePoolConsentDialog() {
                   )}
                 </span>
                 <span className="block truncate text-[11px] text-[var(--text-muted)]">{account?.email}</span>
-                {!personal && (
+                {account && isOrgAccount(account) && (
                   <span className="block text-[11px] text-[var(--accent-amber-text)]">
                     Not a personal plan. Its use counts against, and can be billed to, its organization.
                   </span>

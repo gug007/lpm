@@ -6,6 +6,7 @@ import { ClaudeLoginStatusStrip } from "./ClaudeLoginStatusStrip";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { StopTerminal } from "../../bridge/commands";
 import { signedInAlone, type ClaudeLoginStatus } from "../claudeLoginStatus";
+import { useClaudeLoginLink } from "../hooks/useClaudeLoginLink";
 import type { ClaudeAccount } from "../types";
 
 const POLL_MS = 2000;
@@ -31,14 +32,21 @@ interface ClaudeLoginModalProps {
 // the PTY's lifetime is the mount's: started on mount (and again on Sign in
 // again), killed on unmount, with statuses refreshed afterwards to reflect a
 // completed login. A login another profile also holds is not done: the modal
-// keeps waiting for a different account.
+// keeps waiting for a different account. Nor is the login the account already
+// had when signing in again: that takes a new one, or `claude` finishing well.
 export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose }: ClaudeLoginModalProps) {
   const [terminalId, setTerminalId] = useState<string | null>(null);
   const idRef = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
-  const done = signedInAlone(status);
+  const [exitCode, setExitCode] = useState<number | null>(null);
+  const [before] = useState(() => (signedInAlone(status) ? status.email : null));
+  const replaced = before === null || exitCode === 0 || (before !== "" && status.email !== before);
+  const done = signedInAlone(status) && replaced;
+  // A sign-in that gave up changes nothing more until it's started again.
+  const failed = exitCode !== null && exitCode !== 0;
+  const link = useClaudeLoginLink(exitCode === null ? terminalId : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,12 +82,22 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
       void refreshRef.current();
       return;
     }
+    if (failed) return;
     const timer = window.setInterval(() => void refreshRef.current(), POLL_MS);
     return () => window.clearInterval(timer);
-  }, [done]);
+  }, [done, failed]);
+
+  // Read before the exit counts, so a finished sign-in never shows the login it
+  // replaced. The terminal a retry stopped exits too, and says nothing.
+  const exited = (id: string, code: number) => {
+    void refreshRef.current().finally(() => {
+      if (idRef.current === id) setExitCode(code);
+    });
+  };
 
   const retry = () => {
     setTerminalId(null);
+    setExitCode(null);
     setAttempt((n) => n + 1);
   };
 
@@ -105,10 +123,21 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
           {done ? "Done" : "Cancel"}
         </button>
       </div>
-      <ClaudeLoginStatusStrip status={status} onRetry={retry} />
+      <ClaudeLoginStatusStrip
+        status={status}
+        done={done}
+        ended={exitCode !== null}
+        link={link}
+        onRetry={retry}
+      />
       <div className="flex min-h-0 flex-1 flex-col bg-[var(--terminal-bg)]">
         {terminalId ? (
-          <InteractivePane key={terminalId} terminalId={terminalId} visible />
+          <InteractivePane
+            key={terminalId}
+            terminalId={terminalId}
+            visible
+            onExit={(code) => exited(terminalId, code)}
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center text-xs text-[var(--text-muted)]">
             Starting sign-in…

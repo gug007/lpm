@@ -1088,8 +1088,9 @@ pub fn start_terminal_for_config(
 }
 
 /// Spawn a login terminal for a Claude account: an interactive login shell in
-/// the home dir with `CLAUDE_CONFIG_DIR` pinned to the account's isolated dir,
-/// running `claude_login_cmd::LOGIN_LINE`. The id uses a synthetic "claude-login" session so
+/// the home dir with `CLAUDE_CONFIG_DIR` pinned to the account's isolated dir
+/// (the main login, "default", keeps lpm's own environment), running
+/// `claude_login_cmd::LOGIN_LINE`. The id uses a synthetic "claude-login" session so
 /// its Tauri event ids don't collide with any project's. Bypasses project
 /// resolution but reuses the shared PTY plumbing so the frontend terminal
 /// component attaches unchanged.
@@ -1099,8 +1100,13 @@ pub fn start_claude_login(
     state: State<'_, PtyState>,
     account_id: String,
 ) -> Result<String, String> {
-    let dir = config::claude_config_dir_for_account(&account_id)
-        .ok_or_else(|| format!("unknown Claude account: {account_id}"))?;
+    let dir = match account_id.as_str() {
+        crate::claude_dirs::MAIN_LOGIN => None,
+        id => Some(
+            config::claude_config_dir_for_account(id)
+                .ok_or_else(|| format!("unknown Claude account: {id}"))?,
+        ),
+    };
     let home = config::expand_home("~");
     if home.is_empty() {
         return Err("no home directory".into());
@@ -1136,7 +1142,9 @@ pub fn start_claude_login(
     builder.env("MSYS_NO_PATHCONV", "1");
     // Pin the login to this account's config dir. Set last so no inherited
     // CLAUDE_CONFIG_DIR can leak the login into the wrong account's store.
-    builder.env(config::CLAUDE_CONFIG_DIR_ENV, &dir);
+    if let Some(dir) = dir {
+        builder.env(config::CLAUDE_CONFIG_DIR_ENV, dir);
+    }
 
     // The login belongs to its dialog: kept past a quit, it would come back with
     // no tab to claim it.

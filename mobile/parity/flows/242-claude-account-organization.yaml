@@ -1,0 +1,78 @@
+# Client is a team seat nobody allowed to take turns, so picking it asks first, as on
+# the desktop: from its usage row, then from the project menu. Cancel leaves the project
+# as it was.
+appId: cx.lpm.mobile
+name: 242-claude-account-organization
+tags: [demo, projects, claude]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "4 more accounts"
+    direction: DOWN
+- scroll
+- tapOn: "4 more accounts"
+- scrollUntilVisible:
+    element: "Client.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Client.*"
+- scrollUntilVisible:
+    element: "Switch to Client"
+    direction: DOWN
+- tapOn: "Switch to Client"
+- extendedWaitUntil:
+    visible: "Use Client for storefront?"
+    timeout: 5000
+- tapOn: "Cancel"
+- assertVisible: "Switch to Client"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Claude Account"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Claude Account"
+      - extendedWaitUntil:
+          visible: "Always use one account"
+          timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Client.*"
+- extendedWaitUntil:
+    visible: "Use Client for storefront?"
+    timeout: 5000
+- assertVisible: "Cancel"
+- assertVisible: "Use Client"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-question
+- tapOn: "Cancel"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Claude Account"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Claude Account"
+      - extendedWaitUntil:
+          visible: "Always use one account"
+          timeout: 5000
+- assertVisible:
+    text: "selected"
+    above: "Always use one account"
+- tapOn: "Client.*"
+- extendedWaitUntil:
+    visible: "Use Client for storefront?"
+    timeout: 5000
+- tapOn: "Use Client"
+# New sessions in storefront use Client now.
+- scrollUntilVisible:
+    element: "Client, in use"
+    direction: DOWN
+- takeScreenshot: 2-client

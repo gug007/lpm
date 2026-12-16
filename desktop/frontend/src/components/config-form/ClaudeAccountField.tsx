@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
-import { useAccountsStore } from "../../store/accounts";
-import { useAppStore } from "../../store/app";
+import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
+import { peerSlugOf } from "../../peer/markers";
+import { openClaudeAccountSettings } from "../../store/claudeAccountPin";
 import type { ConfigForm } from "../../visualConfigYaml";
 import { ConfigField } from "./ConfigField";
 import { ConfigSelect } from "./ConfigSelect";
@@ -25,12 +26,20 @@ function claudeChoicePatch(value: string, form: ConfigForm): Partial<ConfigForm>
   return { claudeAccount: value, claudeAccounts: null };
 }
 
-export function ClaudeAccountField({ form, onChange }: { form: ConfigForm; onChange: (patch: Partial<ConfigForm>) => void }) {
-  const accounts = useAccountsStore((s) => s.accounts);
-  const accountStatuses = useAccountsStore((s) => s.statuses);
-  const openSettingsTab = useAppStore((s) => s.openSettingsTab);
-  const openAccountSettings = () => openSettingsTab("accounts");
-  const removed = Boolean(form.claudeAccount) && !accounts.some((a) => a.id === form.claudeAccount);
+export function ClaudeAccountField({
+  projectName,
+  form,
+  onChange,
+}: {
+  // The project, whose machine's accounts are the ones offered.
+  projectName: string;
+  form: ConfigForm;
+  onChange: (patch: Partial<ConfigForm>) => void;
+}) {
+  // Null while a paired machine's are loading, or from one too old to share them.
+  const machine = useClaudeAccountsOf(projectName);
+  const accounts = machine?.accounts ?? [];
+  const unlisted = Boolean(form.claudeAccount) && !accounts.some((a) => a.id === form.claudeAccount);
 
   return (
     <div className="min-w-0">
@@ -38,7 +47,7 @@ export function ClaudeAccountField({ form, onChange }: { form: ConfigForm; onCha
         <ConfigSelect
           value={claudeChoiceValue(form)}
           onChange={(v) => onChange(claudeChoicePatch(v, form))}
-          invalid={removed}
+          invalid={unlisted && machine !== null}
           options={[
             ...(form.parentName ? [{ value: INHERIT_OPTION, label: "Inherit from parent" }] : []),
             // With no account added yet the main pool is the main login alone.
@@ -46,14 +55,25 @@ export function ClaudeAccountField({ form, onChange }: { form: ConfigForm; onCha
             ...(form.claudeAccounts?.length ? [{ value: LIST_OPTION, label: "Own list (set in the project menu)" }] : []),
             { value: "", label: "Main login only" },
             ...accounts.map((a) => {
-              const email = accountStatuses[a.id]?.email;
+              const email = machine?.statuses[a.id]?.email;
               return { value: a.id, label: email ? `${a.label} — ${email}` : a.label };
             }),
-            ...(removed && form.claudeAccount ? [{ value: form.claudeAccount, label: "Removed account" }] : []),
+            ...(unlisted && form.claudeAccount
+              ? [
+                  {
+                    value: form.claudeAccount,
+                    label: machine ? "Removed account" : "Own account (set in the project menu)",
+                  },
+                ]
+              : []),
           ]}
         />
       </ConfigField>
-      <button type="button" onClick={openAccountSettings} className={`-ml-1.5 mt-1 ${TEXT_ACTION}`}>
+      <button
+        type="button"
+        onClick={() => openClaudeAccountSettings(peerSlugOf(projectName))}
+        className={`-ml-1.5 mt-1 ${TEXT_ACTION}`}
+      >
         Manage accounts
         <ChevronRight size={12} strokeWidth={2} className="-mr-0.5" />
       </button>

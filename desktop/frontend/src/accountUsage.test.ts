@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import type { AgentLimitsMap } from "./hooks/useAgentLimits";
+import { accountUsage } from "./sidebarUsage";
+import { sharedLogins } from "./store/accounts";
+
+const NOW = 1_800_000_000_000;
+const at = (hours: number) => NOW / 1000 + hours * 3600;
+const limits = {
+  "claude:work": {
+    provider: "claude",
+    accountId: "work",
+    fiveHour: { usedPercent: 41, resetsAt: at(3) },
+    weekly: { usedPercent: 96, resetsAt: at(48) },
+    updatedAt: NOW,
+  },
+} as unknown as AgentLimitsMap;
+
+describe("accountUsage", () => {
+  it("leads with the week, over a lane for the 5-hour window", () => {
+    expect(accountUsage(limits, "work", NOW)).toMatchObject({
+      percentText: "96%",
+      detail: "2d",
+      lane: { fraction: 0.41 },
+      summary: "weekly 96% used · 5-hour 41% used",
+      stale: false,
+    });
+  });
+
+  it("leads with the window chosen for the sidebar", () => {
+    expect(accountUsage(limits, "work", NOW, "fiveHour")?.percentText).toBe("41%");
+  });
+
+  it("is nothing for an account without a reading", () => {
+    expect(accountUsage(limits, "side", NOW)).toBeNull();
+  });
+});
+
+describe("sharedLogins", () => {
+  it("groups the accounts on one login, in list order", () => {
+    const on = (sameAs?: string) => ({ signedIn: true, email: "", ...(sameAs && { sameAs }) });
+    expect(
+      sharedLogins(["default", "a", "b", "c"], { default: on(), a: on("default"), b: on(), c: on("default") }),
+    ).toEqual([["default", "a", "c"]]);
+    expect(sharedLogins(["default", "a"], { default: on(), a: on() })).toEqual([]);
+  });
+});

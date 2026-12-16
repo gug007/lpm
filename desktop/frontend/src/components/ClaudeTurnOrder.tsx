@@ -1,4 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { needsAllowing } from "../claudeOrgAccount";
 import { MAIN_LOGIN, accountLabel, skipChip } from "../claudePoolText";
 import { MAIN_POOL, pendingSuggestion, poolForProjectKey, type ClaudePool } from "../store/claudePool";
 import { ClaudeAccountListRow, type AccountChip } from "./ClaudeAccountListRow";
@@ -54,13 +55,9 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
   };
 
   const poolAccount = (id: string) => pool.accounts.find((a) => a.id === id);
-  const notAllowed = (id: string) => {
-    const plan = poolAccount(id)?.plan;
-    return plan !== undefined && plan !== "max" && plan !== "pro" && !pool.allowed.includes(id);
-  };
   const summary = (id: string): ClaudeAccountSummary => {
     const base = account(id);
-    return base.signedIn && notAllowed(id) ? { ...base, detail: ORG_NOTE } : base;
+    return base.signedIn && needsAllowing(pool, id) ? { ...base, detail: ORG_NOTE } : base;
   };
   const toggleLabel = (id: string) => `${accountLabel(id, pool, accounts)} takes turns`;
 
@@ -95,7 +92,7 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
     if (!account(id).signedIn) return signInButton(id);
     const full = pool.main.length >= pool.maxMembers;
     const fullTitle = full ? `Up to ${pool.maxMembers} accounts take turns` : undefined;
-    if (notAllowed(id)) {
+    if (needsAllowing(pool, id)) {
       return (
         <button
           type="button"
@@ -147,7 +144,6 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
               key={id}
               id={id}
               {...summary(id)}
-              meters={[]}
               order={i + 1}
               chips={chipsFor(id, pool, dismissed)}
               actions={memberActions(id)}
@@ -163,7 +159,6 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
               <ClaudeAccountListRow
                 key={id}
                 {...summary(id)}
-                meters={[]}
                 chips={[]}
                 indent
                 actions={otherActions(id)}

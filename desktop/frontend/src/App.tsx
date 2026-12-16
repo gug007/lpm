@@ -111,9 +111,7 @@ import { startRevealRequests } from "./revealRequest";
 import { startSendRequests } from "./sendRequest";
 import { startScreenAskRequests } from "./conversation/screenAskRequests";
 import { startTabHistory } from "./tabHistoryRecorder";
-import { ClaudePoolConsentDialog } from "./components/ClaudePoolConsentDialog";
-import { ClaudeTabAccountQuestion } from "./components/ClaudeTabAccountQuestion";
-import { ClaudeAccountPoolDialog } from "./components/ClaudeAccountPoolDialog";
+import { ClaudeAccountDialogs } from "./components/ClaudeAccountDialogs";
 import { SharedTabView } from "./components/share/SharedTabView";
 import { TabShareHosts } from "./components/share/TabShareHosts";
 import { IgnoredSyncHost } from "./components/ignored/IgnoredSyncHost";
@@ -343,12 +341,10 @@ export default function App() {
   return (
     <div className="flex h-screen" style={{ paddingRight: dockInset }}>
       <AppToaster theme={theme} dockInset={dockInset} />
-      <ClaudeAccountPoolDialog />
       <DictationOverlay />
       <RunAfterArmDialog />
       {DICTATION_AVAILABLE && <DictationShortcut />}
-      <ClaudePoolConsentDialog />
-      <ClaudeTabAccountQuestion />
+      <ClaudeAccountDialogs />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
           projects={listed}

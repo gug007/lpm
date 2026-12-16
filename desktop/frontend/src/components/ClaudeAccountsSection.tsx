@@ -1,27 +1,27 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "../notifications/toast";
 import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
-import { useAgentLimits } from "../hooks/useAgentLimits";
-import { useNow } from "../hooks/useNow";
+import { useAccountUsage } from "../hooks/useAccountUsage";
 import { rowProps } from "../settings-registry";
-import { accountMeters } from "../sidebarUsage";
 import type { ClaudeAccount } from "../types";
 import { ClaudeAccountListRow } from "./ClaudeAccountListRow";
 import { ClaudeAccountMenu } from "./ClaudeAccountMenu";
 import { ClaudeAccountsSetupGuide } from "./ClaudeAccountsSetupGuide";
 import { ClaudeAddAccountModal } from "./ClaudeAddAccountModal";
 import { ClaudeLoginModal } from "./ClaudeLoginModal";
+import { ClaudeOrgAskRow } from "./ClaudeOrgAskRow";
 import { ClaudeOtherMachinesNote } from "./ClaudeOtherMachinesNote";
+import { ClaudeSameLoginNotice } from "./ClaudeSameLoginNotice";
 import { ClaudeSwitchingControls } from "./ClaudeSwitchingControls";
 import { ClaudeTurnOrder, type ClaudeAccountSummary } from "./ClaudeTurnOrder";
 import { PlusIcon } from "./icons";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
-import { BTN_SECONDARY } from "./ui/buttons";
+import { BTN_SECONDARY, BTN_SECONDARY_SM } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useRowReach } from "./settings/settingsTarget";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
-import { sameLoginOf } from "../store/accounts";
+import { sameLoginOf, sharedLogins } from "../store/accounts";
 
 const BTN_SIGN_IN =
   "rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-[11px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85";
@@ -32,8 +32,7 @@ const BTN_SIGN_IN =
 export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource }) {
   const shows = useRowReach();
   const { accounts, statuses, usage, pool } = source;
-  const { limits } = useAgentLimits(source.host);
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(source.host);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -65,9 +64,10 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   const extraAccount = (id: string) => accounts.find((a) => a.id === id);
   const signedInOf = (id: string) => poolAccount(id)?.signedIn ?? statuses[id]?.signedIn ?? false;
 
+  const nameOf = (id: string) => accountLabel(id, pool, accounts);
   const sameAsName = (id: string) => {
     const other = sameLoginOf(id, statuses);
-    return other ? accountLabel(other, pool, accounts) : undefined;
+    return other && nameOf(other);
   };
 
   const copyId = async (id: string) => {
@@ -95,7 +95,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   };
 
   const summary = (id: string): ClaudeAccountSummary => ({
-    label: accountLabel(id, pool, accounts),
+    label: nameOf(id),
     signedIn: signedInOf(id),
     planLabel: poolAccount(id)?.planLabel,
     detail: detailFor(id),
@@ -103,10 +103,16 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
 
   const accountProps = (id: string) => {
     const extra = extraAccount(id);
-    const signedIn = signedInOf(id);
+    const sameAs = statuses[id]?.sameAs;
     return {
       ...summary(id),
-      meters: signedIn ? accountMeters(limits, id, now) : [],
+      detail: (
+        <>
+          {detailFor(id)}
+          {sameAs && <span className="text-[var(--accent-amber-text)]"> · same login as {nameOf(sameAs)}</span>}
+        </>
+      ),
+      usage: signedInOf(id) ? usageOf(id) : null,
       rename:
         extra && renaming === id
           ? {
@@ -129,11 +135,18 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   };
 
   const signInButton = (id: string) => {
-    const account = extraAccount(id);
-    if (!account || signedInOf(id)) return null;
+    const again = signedInOf(id);
+    const account = id === MAIN_LOGIN ? { id, label: nameOf(id) } : extraAccount(id);
+    const replacesLogin = id === MAIN_LOGIN || (again && !sameAsName(id));
+    if (!account || (replacesLogin && !source.replacesLogins)) return null;
     return (
-      <button type="button" className={BTN_SIGN_IN} onClick={() => setLoginAccount(account)}>
-        Sign in
+      <button
+        type="button"
+        className={again ? BTN_SECONDARY_SM : BTN_SIGN_IN}
+        aria-label={again ? `Sign in again to ${account.label}` : undefined}
+        onClick={() => setLoginAccount(account)}
+      >
+        {again ? "Sign in again" : "Sign in"}
       </button>
     );
   };
@@ -143,9 +156,17 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
       <SettingsSection title="Claude">
         <ClaudeAccountsSetupGuide accounts={accounts} statuses={statuses} usage={usage} pool={pool} />
         <SettingsRow {...rowProps("ai.accounts")}>{null}</SettingsRow>
+        {sharedLogins(logins, statuses).map((ids) => (
+          <ClaudeSameLoginNotice key={ids[0]} names={ids.map(nameOf)} />
+        ))}
         <div>
           {logins.map((id) => (
-            <ClaudeAccountListRow key={id} {...accountProps(id)} chips={[]} actions={signInButton(id)} />
+            <ClaudeAccountListRow
+              key={id}
+              {...accountProps(id)}
+              chips={[]}
+              actions={signInButton(id)}
+            />
           ))}
         </div>
         {!source.host && <ClaudeOtherMachinesNote />}
@@ -158,6 +179,9 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
             Add…
           </button>
         </SettingsRow>
+        {accounts.length > 0 && (!source.host || source.askOrg !== undefined) && shows("ai.askOrgAccount") && (
+          <ClaudeOrgAskRow refresh={refresh} />
+        )}
         {switching && shows("ai.accountSwitching") && (
           <>
             <ClaudeSwitchingControls pool={switching} source={source} busy={busy} run={run} />
@@ -167,7 +191,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
               busy={busy}
               run={run}
               account={summary}
-              signInButton={signInButton}
+              signInButton={(id) => (signedInOf(id) ? null : signInButton(id))}
             />
           </>
         )}

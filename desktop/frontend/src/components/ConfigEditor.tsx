@@ -24,7 +24,10 @@ import type { PageBack } from "./ui/PageHeader";
 import { ProjectSubpage, SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
 import { AIGenerateModal } from "./AIGenerateModal";
 import { type AICLI } from "../types";
+import { MAIN_LOGIN } from "../claudePoolText";
+import { okToUseAccount } from "../store/orgAccountQuestion";
 import { getSettings, saveSettings } from "../store/settings";
+import { parseYaml } from "../visualConfigYaml";
 import { validateYaml } from "../yamlValidation";
 import { configProblems, type ConfigProblem } from "../configProblems";
 import { useConfigFix } from "../hooks/useConfigFix";
@@ -121,6 +124,13 @@ export function ConfigEditor({
     },
     [projectName],
   );
+  const userOkToSave = useCallback(
+    async (content: string) => {
+      const account = isRemote ? null : parseYaml(content).claudeAccount;
+      return account === null || okToUseAccount(projectName, account || MAIN_LOGIN, "project");
+    },
+    [projectName, isRemote],
+  );
   const repoLoad = useCallback(() => ReadRepoConfig(projectName), [projectName]);
   const repoSave = useCallback(
     (content: string) => saveLayer(repoLayer(projectName), content),
@@ -132,7 +142,7 @@ export function ConfigEditor({
     [projectName],
   );
 
-  const userEditor = useYamlEditor(userLoad, userSave, validateYaml, `config:${projectName}`);
+  const userEditor = useYamlEditor(userLoad, userSave, validateYaml, `config:${projectName}`, userOkToSave);
   const repoEditor = useYamlEditor(repoLoad, repoSave, validateYaml, `repo-config:${projectName}`);
   const globalEditor = useYamlEditor(
     globalLoad,
@@ -256,6 +266,7 @@ export function ConfigEditor({
   const body =
     effectiveMode === "form" ? (
       <VisualConfigEditor
+        projectName={projectName}
         content={active.content}
         onChange={active.setContent}
         onEditYaml={() => (firstProblem ? goToProblem(firstProblem) : changeMode("yaml"))}

@@ -8,6 +8,15 @@ use tauri::{AppHandle, Emitter};
 const PIN: &str = "claudeAccount";
 const LIST: &str = "claudeAccounts";
 
+/// The setting that has picking an account outside personal Pro and Max plans ask
+/// first, here and on the phones and computers paired with this one.
+pub(crate) const ASK_ORG_KEY: &str = "askOrgAccount";
+
+/// On unless turned off.
+pub(crate) fn asks_before_org_account() -> bool {
+    config::load_settings().get(ASK_ORG_KEY) != Some(&serde_json::Value::Bool(false))
+}
+
 /// What a project's new Claude sessions use, as chosen in the project menu or
 /// the config editor. Written into the project's own YAML as both keys at once,
 /// so an old pin can never outrank a new list (or the reverse).

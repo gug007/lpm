@@ -15,6 +15,7 @@ const world = vi.hoisted(() => ({
   schedule: vi.fn(),
   cancel: vi.fn(),
   move: vi.fn(),
+  ok: vi.fn<(project: string, account: string, use: string) => Promise<boolean>>(),
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../notifications/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -25,6 +26,7 @@ vi.mock("../../hooks/useLimitSwitchOffer", () => ({ useLimitSwitchOffer: () => w
 vi.mock("../../hooks/useNow", () => ({ useNow: () => NOW }));
 vi.mock("../../sendLater/actions", () => ({ scheduleWithUndo: world.schedule, cancelScheduled: world.cancel }));
 vi.mock("../../store/claudeTabMoves", () => ({ requestClaudeTabMoves: world.move }));
+vi.mock("../../store/orgAccountQuestion", () => ({ okToUseAccount: world.ok }));
 vi.mock("../../store/terminalTargets", () => ({ sendToTerminal: world.send }));
 
 import { clockLabel, DAY } from "../../sendLater/time";
@@ -95,7 +97,8 @@ describe("a card with a problem", () => {
     expect(labels()).toEqual([]);
   });
 
-  it("offers to continue when the limit resets, or now on another account", () => {
+  it("offers to continue when the limit resets, or now on another account", async () => {
+    world.ok.mockResolvedValue(true);
     world.limit = used(100);
     world.offer = { account: "max2", label: "Max 2" };
     render(LIMIT);
@@ -109,8 +112,18 @@ describe("a card with a problem", () => {
       dueAt: AT_THREE + 30_000,
       kind: "limit",
     });
-    act(() => buttons()[1].click());
+    await act(async () => buttons()[1].click());
+    expect(world.ok).toHaveBeenCalledWith("saas-app", "max2", "tab");
     expect(world.move).toHaveBeenCalledWith("saas-app", ["t1"], "max2");
+  });
+
+  it("stays put when the person won't use that account", async () => {
+    world.ok.mockResolvedValue(false);
+    world.limit = null;
+    world.offer = { account: "max2", label: "Max 2" };
+    render(LIMIT);
+    await act(async () => buttons()[0].click());
+    expect(world.move).not.toHaveBeenCalled();
   });
 
   it("says when it will continue, and lets that be canceled", () => {

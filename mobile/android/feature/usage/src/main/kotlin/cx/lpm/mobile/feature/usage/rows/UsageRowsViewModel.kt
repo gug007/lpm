@@ -158,11 +158,14 @@ class UsageRowsViewModel @AssistedInject constructor(
         }
     }
 
-    /** Pins the project's new Claude sessions to an account; the main login is pinned as "". */
-    fun switchTo(account: String) {
-        val project = key.project ?: return
-        val accounts = sessions[key.session]?.store<ClaudeAccountsStore>() ?: return
-        accounts.setClaudeAccount(
+    /**
+     * Pins the project's new Claude sessions to an account; the main login is pinned as
+     * "". True when it was sent.
+     */
+    fun switchTo(account: String): Boolean {
+        val project = key.project ?: return false
+        val accounts = sessions[key.session]?.store<ClaudeAccountsStore>() ?: return false
+        return accounts.setClaudeAccount(
             project,
             ClaudeAccountChoice.Pin(if (account == CLAUDE_MAIN_LOGIN) "" else account)
         )

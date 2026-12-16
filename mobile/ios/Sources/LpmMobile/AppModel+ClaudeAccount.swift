@@ -26,9 +26,17 @@ extension AppModel {
     }
 
     /// Set which login new Claude sessions in a project use, first confirming
-    /// `confirm` as the person's own. The menu shows it at once; the
-    /// projects-changed push replaces it with what the Mac wrote.
+    /// `confirm` as the person's own, and asking before pinning one an
+    /// organization may pay for. The menu shows it at once; the projects-changed
+    /// push replaces it with what the Mac wrote.
     func setClaudeAccount(_ project: Project, _ choice: ClaudeAccountChoice, confirm: [String] = []) {
+        guard case .pin(let id) = choice else { return sendClaudeAccount(project, choice, confirm: confirm) }
+        askingFirst(id.isEmpty ? claudeMainLogin : id, in: project, .project(project.label)) { [weak self] in
+            self?.sendClaudeAccount(project, choice, confirm: confirm)
+        }
+    }
+
+    private func sendClaudeAccount(_ project: Project, _ choice: ClaudeAccountChoice, confirm: [String]) {
         if let idx = projects.firstIndex(where: { $0.name == project.name }) {
             projects[idx] = projects[idx].withClaude(choice.own(isCopy: project.isDuplicate))
         }

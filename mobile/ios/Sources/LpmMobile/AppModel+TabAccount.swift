@@ -12,14 +12,21 @@ extension AppModel {
         client?.hostFeatures.contains(LpmClient.tabAccountFeature) == true
     }
 
-    /// Continue the tab's conversation on `account`. The tab is covered at once,
-    /// and for as long as the Mac lists it moving.
+    /// Continue the tab's conversation on `account`, asking first about one an
+    /// organization may pay for. The tab is covered at once, and for as long as
+    /// the Mac lists it moving.
     func switchTerminalAccount(_ term: TerminalInfo, to account: ClaudeAccountInfo) {
         switchTerminalAccount(term, to: account.id, label: account.label)
     }
 
     func switchTerminalAccount(_ term: TerminalInfo, to account: String, label: String) {
         guard canSwitchTabAccounts, term.canSwitchAccount, account != term.claudeAccount else { return }
+        askingFirst(account, in: projects.first { $0.name == term.project }, .conversation) { [weak self] in
+            self?.moveTerminal(term, to: account, label: label)
+        }
+    }
+
+    private func moveTerminal(_ term: TerminalInfo, to account: String, label: String) {
         Haptics.tap()
         accountMoves[term.id] = label
         client?.switchTerminalAccount(project: term.project, id: term.id, account: account)

@@ -4,23 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VisualConfigEditor } from "./VisualConfigEditor";
 
-vi.mock("../store/accounts", () => ({
-  useAccountsStore: (
-    selector: (state: {
-      accounts: never[];
-      statuses: Record<string, never>;
-    }) => unknown,
-  ) => selector({ accounts: [], statuses: {} }),
+vi.mock("../hooks/useClaudeAccountsOf", () => ({
+  useClaudeAccountsOf: () => ({ accounts: [], statuses: {}, usage: {}, pool: null }),
 }));
-
-vi.mock("../store/app", () => ({
-  useAppStore: (
-    selector: (state: {
-      setView: () => void;
-      setSettingsTab: () => void;
-    }) => unknown,
-  ) => selector({ setView: vi.fn(), setSettingsTab: vi.fn() }),
-}));
+vi.mock("../store/claudeAccountPin", () => ({ openClaudeAccountSettings: vi.fn() }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -51,6 +38,7 @@ describe("VisualConfigEditor", () => {
     await act(async () => {
       root.render(
         <VisualConfigEditor
+          projectName="web"
           content={content}
           onChange={onChange}
           onEditYaml={onEditYaml}
@@ -78,13 +66,13 @@ describe("VisualConfigEditor", () => {
     const onChange = vi.fn();
     const content = "services:\n  web:\n    cmd: pnpm dev\nactions:\n  test:\n    cmd: pnpm test\n";
     await act(async () => {
-      root.render(<VisualConfigEditor content={content} onChange={onChange} onEditYaml={vi.fn()} />);
+      root.render(<VisualConfigEditor projectName="web" content={content} onChange={onChange} onEditYaml={vi.fn()} />);
     });
     const addService = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add service"));
     await act(async () => addService!.click());
     const next = onChange.mock.calls.at(-1)![0] as string;
     await act(async () => {
-      root.render(<VisualConfigEditor content={next} onChange={onChange} onEditYaml={vi.fn()} />);
+      root.render(<VisualConfigEditor projectName="web" content={next} onChange={onChange} onEditYaml={vi.fn()} />);
     });
     const row = (label: string) =>
       [...container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((b) =>
@@ -97,7 +85,7 @@ describe("VisualConfigEditor", () => {
   describe("Display", () => {
     const render = async (content: string, onChange = vi.fn()) => {
       await act(async () => {
-        root.render(<VisualConfigEditor content={content} onChange={onChange} onEditYaml={vi.fn()} />);
+        root.render(<VisualConfigEditor projectName="web" content={content} onChange={onChange} onEditYaml={vi.fn()} />);
       });
       const card = [...container.querySelectorAll("button")].find((candidate) =>
         candidate.textContent?.includes("make ios"),

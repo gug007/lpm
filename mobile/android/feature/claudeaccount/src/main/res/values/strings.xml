@@ -5,7 +5,6 @@
     <string name="claudeaccount_same_as_parent">Same as parent</string>
     <string name="claudeaccount_main_accounts">Main accounts</string>
     <string name="claudeaccount_always_one">Always use one account</string>
-    <string name="claudeaccount_not_signed_in">Not signed in</string>
     <string name="claudeaccount_choose">Choose Accounts</string>
     <string name="claudeaccount_choose_hint">Take turns on up to %1$d, in order</string>
     <string name="claudeaccount_turns">Take turns, in this order</string>
@@ -24,6 +23,11 @@
         <item>4th</item>
         <item>5th</item>
     </string-array>
+    <string name="claudeaccount_org_title_project">Use %1$s for %2$s?</string>
+    <string name="claudeaccount_org_title_conversation">Continue this conversation on %1$s?</string>
+    <string name="claudeaccount_org_message">%1$s isn\'t a personal Pro or Max plan. Its use counts against, and can be billed to, the organization that owns it.\n\nYou can turn this question off on your Mac, in Settings › Accounts &amp; usage.</string>
+    <string name="claudeaccount_org_confirm_project">Use %1$s</string>
+    <string name="claudeaccount_org_confirm_conversation">Continue on %1$s</string>
     <string name="claudeaccount_consent_title_one">Add this account to the list?</string>
     <string name="claudeaccount_consent_title_many">Add these accounts to the list?</string>
     <string name="claudeaccount_consent_confirm_one">It\'s Only Mine</string>

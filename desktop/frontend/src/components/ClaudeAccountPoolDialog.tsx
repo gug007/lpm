@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
+import { needsAllowing } from "../claudeOrgAccount";
 import { accountLabel } from "../claudePoolText";
-import { useAgentLimits } from "../hooks/useAgentLimits";
-import { useNow } from "../hooks/useNow";
-import { accountMeters } from "../sidebarUsage";
+import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../peer/markers";
 import { useAppStore } from "../store/app";
 import { openClaudeAccountSettings, setClaudeAccountChoice } from "../store/claudeAccountPin";
 import { poolForProject, unconfirmedAccounts, useClaudePoolStore } from "../store/claudePool";
-import { AccountMeters } from "./AccountMeters";
+import { AccountUsageColumn } from "./AccountUsageColumn";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { Modal } from "./ui/Modal";
@@ -27,8 +26,7 @@ export function ClaudeAccountPoolDialog() {
   const consentOpen = useClaudePoolStore((s) => s.consentFor !== null);
   const machine = useClaudeAccountsOf(project);
   const projects = useAppStore((s) => s.projects);
-  const { limits } = useAgentLimits(project && peerSlugOf(project));
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(project && peerSlugOf(project));
   const [ticked, setTicked] = useState<string[]>([]);
 
   const info = projects.find((p) => p.name === project);
@@ -47,12 +45,8 @@ export function ClaudeAccountPoolDialog() {
   const rows = [...ticked, ...ids.filter((id) => !ticked.includes(id))];
   const accountOf = (id: string) => pool.accounts.find((a) => a.id === id);
   const usable = (id: string) => {
-    const a = accountOf(id);
-    if (!a?.signedIn) return "Sign in first";
-    if (a.plan !== "max" && a.plan !== "pro" && !pool.allowed.includes(id)) {
-      return "Allow it under Settings → Claude accounts first";
-    }
-    return null;
+    if (!accountOf(id)?.signedIn) return "Sign in first";
+    return needsAllowing(pool, id) ? "Allow it under Settings → Claude accounts first" : null;
   };
   const toggle = (id: string, on: boolean) =>
     setTicked((t) => (on ? (t.length < max ? [...t, id] : t) : t.filter((x) => x !== id)));
@@ -104,6 +98,7 @@ export function ClaudeAccountPoolDialog() {
           const i = ticked.indexOf(id);
           const blocked = usable(id);
           const account = accountOf(id);
+          const usage = on ? usageOf(id) : null;
           return (
             <div key={id} className="flex items-center gap-3 px-3 py-2 text-[12.5px]">
               <input
@@ -131,11 +126,7 @@ export function ClaudeAccountPoolDialog() {
                   {blocked ?? account?.email}
                 </span>
               </span>
-              {on && (
-                <span className="flex w-36 shrink-0 flex-col gap-0.5">
-                  <AccountMeters meters={accountMeters(limits, id, now)} />
-                </span>
-              )}
+              {usage && <AccountUsageColumn usage={usage} className="w-28" />}
               {on ? (
                 <span className="flex shrink-0 flex-col">
                   <button type="button" className={ARROW} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">

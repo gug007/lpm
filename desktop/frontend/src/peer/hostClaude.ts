@@ -18,6 +18,12 @@ export interface MachineClaudeAccounts {
   // Which projects use each account, by display name.
   usage: Record<string, string[]>;
   pool: ClaudePool | null;
+  // It can sign in to its main login, and says whether signing in over a login
+  // went through; unset from a host too old for either.
+  replacesLogins?: boolean;
+  // Whether a project on a paired machine asks before using an organization's
+  // account; unset from one too old to keep the setting, which asks.
+  askOrg?: boolean;
 }
 
 const READ_CMD = "host_claude_accounts";
@@ -35,12 +41,18 @@ export function translatePool(slug: string, raw: unknown): ClaudePool | null {
 // A paired machine's accounts in one answer (hostclaude.rs). A host too old to
 // share them fails the read.
 export async function readHostClaude(slug: string): Promise<MachineClaudeAccounts> {
-  const raw = (await PeerInvoke(slug, READ_CMD, {})) as { pool?: unknown } | null;
+  const raw = (await PeerInvoke(slug, READ_CMD, {})) as {
+    pool?: unknown;
+    replacesLogins?: unknown;
+    askOrg?: unknown;
+  } | null;
   return {
     accounts: normalizeAccounts(raw),
     statuses: normalizeStatuses(raw),
     usage: normalizeUsage(raw),
     pool: translatePool(slug, raw?.pool),
+    ...(raw?.replacesLogins === true && { replacesLogins: true }),
+    ...(typeof raw?.askOrg === "boolean" && { askOrg: raw.askOrg }),
   };
 }
 

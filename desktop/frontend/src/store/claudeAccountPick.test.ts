@@ -4,10 +4,12 @@ const mocks = vi.hoisted(() => ({
   tabAccount: vi.fn(),
   setChoice: vi.fn(),
   requestMoves: vi.fn(),
+  ok: vi.fn(),
 }));
 
 vi.mock("../../bridge/commands", () => ({ TerminalClaudeAccount: mocks.tabAccount }));
 vi.mock("./claudeAccountPin", () => ({ setClaudeAccountChoice: mocks.setChoice }));
+vi.mock("./orgAccountQuestion", () => ({ okToUseAccount: mocks.ok }));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: mocks.requestMoves }));
 
 import { answerTabAccountQuestion, dismissTabAccountQuestion, pickClaudeAccount, useTabAccountQuestion } from "./claudeAccountPick";
@@ -18,6 +20,7 @@ const ACCOUNTS: Record<string, string> = { t1: "default", t2: "default", t3: "si
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.setChoice.mockResolvedValue(true);
+  mocks.ok.mockResolvedValue(true);
   mocks.tabAccount.mockImplementation((id: string) => Promise.resolve(ACCOUNTS[id] ?? ""));
   useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"] } } });
   useTabAccountQuestion.setState({ question: null });
@@ -63,6 +66,14 @@ describe("pickClaudeAccount", () => {
   it("never asks for a choice that isn't one account", async () => {
     await pickClaudeAccount("lpm", { kind: "main" });
     expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "main" });
+    expect(useTabAccountQuestion.getState().question).toBeNull();
+  });
+
+  it("changes nothing when the person won't use that account", async () => {
+    mocks.ok.mockResolvedValue(false);
+    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
+    expect(mocks.ok).toHaveBeenCalledWith("lpm", "side", "project");
+    expect(mocks.setChoice).not.toHaveBeenCalled();
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
 

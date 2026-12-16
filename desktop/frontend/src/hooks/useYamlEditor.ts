@@ -13,6 +13,8 @@ export function useYamlEditor(
   save: (content: string) => Promise<void>,
   validate?: (content: string) => string | null,
   draftKey?: string,
+  // Asked before valid text is saved; a no leaves it in the editor, unsaved.
+  okToSave?: (content: string) => Promise<boolean>,
 ) {
   const [content, setContent] = useState("");
   const [original, setOriginal] = useState("");
@@ -66,6 +68,7 @@ export function useYamlEditor(
         setSaveFailure({ message: invalid, content: next });
         return;
       }
+      if (okToSave && !(await okToSave(next))) return;
       setSaving(true);
       setSaveFailure(null);
       try {
@@ -77,7 +80,7 @@ export function useYamlEditor(
         setSaving(false);
       }
     },
-    [save, validate],
+    [save, validate, okToSave],
   );
 
   const handleSave = useCallback(() => saveContent(content), [saveContent, content]);

@@ -120,8 +120,7 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
     fun pick(choice: ClaudeAccountChoice): Boolean {
         val live = uiState.value.project ?: return false
         if (choice.own(isCopy = live.isDuplicate) == live.claude) return false
-        store?.setClaudeAccount(project, choice)
-        return true
+        return store?.setClaudeAccount(project, choice) == true
     }
 
     /**

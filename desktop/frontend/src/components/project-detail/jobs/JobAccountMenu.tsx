@@ -1,9 +1,7 @@
 import { User } from "lucide-react";
 import { MAIN_LOGIN } from "../../../claudePoolText";
-import { useAgentLimits } from "../../../hooks/useAgentLimits";
+import { useAccountUsage } from "../../../hooks/useAccountUsage";
 import type { JobAccount } from "../../../hooks/useJobAccount";
-import { useNow } from "../../../hooks/useNow";
-import { accountMeters } from "../../../sidebarUsage";
 import { PlusIcon } from "../../icons";
 import { JobAccountRow } from "./JobAccountRow";
 import { RowMenu } from "./RowMenu";
@@ -29,12 +27,11 @@ export function JobAccountMenu({
   onChange: (value: string | null) => void;
   onAdd: () => void;
 }) {
-  const { limits } = useAgentLimits(host);
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(host);
   const { source, defaultName, fallback, inUse, label, signedIn } = account;
   const chip = inUse === null ? "Each project's account" : label(inUse);
   const detail = (id: string) => (signedIn(id) ? undefined : "Not signed in");
-  const meters = (id: string) => (signedIn(id) ? accountMeters(limits, id, now) : []);
+  const usage = (id: string) => (signedIn(id) ? usageOf(id) : null);
 
   return (
     <RowMenu
@@ -67,7 +64,7 @@ export function JobAccountMenu({
             <JobAccountRow
               label={label(MAIN_LOGIN)}
               detail={detail(MAIN_LOGIN)}
-              meters={meters(MAIN_LOGIN)}
+              usage={usage(MAIN_LOGIN)}
               active={standalone ? value === null || value === "" : value === ""}
               onClick={() => pick(standalone ? null : "")}
             />
@@ -76,7 +73,7 @@ export function JobAccountMenu({
                 key={a.id}
                 label={a.label}
                 detail={detail(a.id)}
-                meters={meters(a.id)}
+                usage={usage(a.id)}
                 active={value === a.id}
                 onClick={() => pick(a.id)}
               />

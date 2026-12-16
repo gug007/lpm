@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.detail
 
 /** "Claude Account ▸" in a Claude tab's long press, while the Mac has an account beyond the main login. */
 @Composable
@@ -98,12 +99,11 @@ fun ColumnScope.TabClaudeAccountChoices(
         R.string.claudeaccount_tab_continue
     }
     ContextMenuSectionHeader(stringResource(heading))
-    val notSignedIn = stringResource(R.string.claudeaccount_not_signed_in)
     accounts.accounts.forEach { a ->
         val current = a.id == term.claudeAccount
         Choice(
             title = a.label,
-            subtitle = if (a.signedIn) state.usage[a.id] else notSignedIn,
+            subtitle = accounts.detail(a, state.usage[a.id]),
             on = current,
             enabled = a.signedIn || current,
             onClick = { onPick(a) }

@@ -26,6 +26,7 @@ import { ConfigToggle } from "./config-form/ConfigToggle";
 import { TEXT_ACTION } from "./ui/buttons";
 
 interface VisualConfigEditorProps {
+  projectName: string;
   content: string;
   onChange: (yaml: string) => void;
   onEditYaml: () => void;
@@ -43,7 +44,13 @@ const SECTION_OF: Record<NewItemType, Section> = {
 
 const rowId = (section: Section, index: number) => `${section}:${index}`;
 
-export function VisualConfigEditor({ content, onChange, onEditYaml, isRemote = false }: VisualConfigEditorProps) {
+export function VisualConfigEditor({
+  projectName,
+  content,
+  onChange,
+  onEditYaml,
+  isRemote = false,
+}: VisualConfigEditorProps) {
   const parsed = useMemo(() => {
     try {
       return { form: parseYaml(content), error: "" };
@@ -117,7 +124,7 @@ export function VisualConfigEditor({ content, onChange, onEditYaml, isRemote = f
           <ConfigInput value={form.name} onChange={(v) => update({ name: v })} placeholder="my-project" />
         </ConfigField>
         <RootDirectoryField value={form.root} onChange={(root) => update({ root })} browsable={withAccount} />
-        {withAccount && <ClaudeAccountField form={form} onChange={update} />}
+        {withAccount && <ClaudeAccountField projectName={projectName} form={form} onChange={update} />}
       </div>
 
       {form.services.length > 0 && (

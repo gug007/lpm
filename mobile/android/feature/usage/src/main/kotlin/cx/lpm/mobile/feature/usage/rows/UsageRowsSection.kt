@@ -53,8 +53,9 @@ fun UsageRowsRoute(
         onDetails = { onNavigate(UsageKey(session)) },
         onSwitch = if (state.switches) {
             { account ->
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                viewModel.switchTo(account)
+                if (viewModel.switchTo(account)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                }
             }
         } else {
             null

@@ -7,6 +7,7 @@ import { limitAgentFor } from "../../sendLater/limitReset";
 import { promptStatus } from "../../sendLater/status";
 import { dayOffset, whenInSentence } from "../../sendLater/time";
 import { requestClaudeTabMoves } from "../../store/claudeTabMoves";
+import { okToUseAccount } from "../../store/orgAccountQuestion";
 import { useSendLater } from "../../store/sendLater";
 import type { TerminalTargetInfo } from "../../store/terminalTargets";
 import type { ProjectInfo } from "../../types";
@@ -55,6 +56,10 @@ export function BoardLimitActions({ project, target }: { project: ProjectInfo; t
       "Couldn't schedule it",
     );
 
+  const continueOn = async (account: string) => {
+    if (await okToUseAccount(project.name, account, "tab")) requestClaudeTabMoves(project.name, [target.id], account);
+  };
+
   if (!waiting && !reset && !offer) return <BoardCarryOnButton project={project.name} target={target} />;
   return (
     <>
@@ -84,7 +89,7 @@ export function BoardLimitActions({ project, target }: { project: ProjectInfo; t
       {offer && (
         <button
           type="button"
-          onClick={() => requestClaudeTabMoves(project.name, [target.id], offer.account)}
+          onClick={() => void continueOn(offer.account)}
           title="Moves this conversation to that account"
           className={choiceClass(!waiting && !reset)}
         >

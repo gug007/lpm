@@ -55,6 +55,7 @@ function useLocalSource(): ClaudeAccountsSource {
   return useMemo(
     () => ({
       host: null,
+      replacesLogins: true,
       accounts,
       statuses,
       usage,

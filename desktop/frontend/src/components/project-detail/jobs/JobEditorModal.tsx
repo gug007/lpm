@@ -51,6 +51,7 @@ import { detectAICLI } from "../../../slashCommands";
 import { isDuplicate, type ActionInfo } from "../../../types";
 import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useAppStore } from "../../../store/app";
+import { okToAutomateOn } from "../../../store/orgAccountQuestion";
 import { useSettingsStore } from "../../../store/settings";
 import { matchesChord } from "../../../keys";
 import { JOBS_VIDEO_LENGTH, JOBS_VIDEO_URL } from "../../../jobsVideo";
@@ -115,6 +116,8 @@ export function JobEditorModal({
   const [composerSession, setComposerSession] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<ComposerValue>(draft.prompt);
+  // The Claude account the saved automation runs on, if it has its own.
+  const savedAccountRef = useRef<string | null>(null);
 
   const source = editing?.job.source ?? "project";
   // The machine the job runs on; its projects are the only ones it can name.
@@ -134,6 +137,7 @@ export function JobEditorModal({
     selectedAction?.type === "terminal" ? detectAICLI(selectedAction.cmd) : null;
   const actionLaunchesAgent = actionAgent !== null;
   const defaultAgent = useSettingsStore((s) => s.aiCli) || "claude";
+  const runsClaude = (draft.agent || defaultAgent) === "claude";
   // AI-edit runs in the project the job runs in; a standalone or multi-project
   // job has no single root, so it gets a plain prompt field.
   const storeProjects = useAppStore((s) => s.projects);
@@ -162,6 +166,7 @@ export function JobEditorModal({
     setCheckAIOpen(false);
     setConnecting(null);
     setAccountDialog(null);
+    savedAccountRef.current = null;
     setSaving(false);
     setTouched(false);
     setComposerSession((n) => n + 1);
@@ -177,6 +182,7 @@ export function JobEditorModal({
       .then((payload) => {
         if (cancelled) return;
         const next = payload ? payloadToDraft(payload) : defaultJobDraft();
+        savedAccountRef.current = next.claudeAccount;
         // Only the shared layer carries a `projects` field: its absence there
         // means every project, while a project- or repo-layer job runs in the
         // one project whose config declares it.
@@ -277,6 +283,10 @@ export function JobEditorModal({
         `Update lpm on ${machine.peer.alias || machine.peer.host} to save an automation that runs in more than one of its projects, or in none.`,
       );
       return;
+    }
+    if (draft.runMode === "prompt" && runsClaude && draft.claudeAccount !== null) {
+      const ok = await okToAutomateOn(machine.host ?? null, draft.claudeAccount, savedAccountRef.current, draft);
+      if (!ok) return;
     }
     setSaving(true);
     try {
@@ -531,7 +541,7 @@ export function JobEditorModal({
                   problem={isStandalone && draft.runMode === "action"}
                   onConnect={(service, intent) => setConnecting({ service, intent })}
                   onAccountDialog={setAccountDialog}
-                  claude={(draft.agent || defaultAgent) === "claude"}
+                  claude={runsClaude}
                 />
                 <JobCheckField
                   key={`check-${composerSession}`}

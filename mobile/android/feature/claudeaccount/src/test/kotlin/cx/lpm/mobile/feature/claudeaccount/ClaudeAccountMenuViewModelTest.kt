@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.claudeaccount
 
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.claude.ClaudeOrgQuestion
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
@@ -74,6 +75,25 @@ class ClaudeAccountMenuViewModelTest {
         assertEquals(ClaudeOwnChoice(account = "work"), vm.uiState.value.project?.claude)
         t.settle()
         assertEquals(ClaudeOwnChoice(account = "work"), vm.uiState.value.project?.claude)
+    }
+
+    @Test
+    fun `an organization's account waits for a yes`() = runTest {
+        val t = demo()
+        val vm = menu(t)
+        val store = t.store<ClaudeAccountsStore>()
+        assertFalse(vm.pick(ClaudeAccountChoice.Pin("client")))
+        val question = store.state.value.question
+        assertEquals("Client", question?.account)
+        assertEquals(ClaudeOrgQuestion.Use.Project("storefront"), question?.use)
+        store.answerQuestion(false)
+        assertNull(store.state.value.question)
+        assertTrue(vm.uiState.value.project?.claude?.usesMainAccounts(isCopy = false) == true)
+
+        vm.pick(ClaudeAccountChoice.Pin("client"))
+        store.answerQuestion(true)
+        t.settle()
+        assertEquals(ClaudeOwnChoice(account = "client"), vm.uiState.value.project?.claude)
     }
 
     @Test

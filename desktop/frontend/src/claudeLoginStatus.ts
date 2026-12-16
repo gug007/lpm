@@ -20,6 +20,11 @@ export function sameLoginLine({ email, sameAsName }: ClaudeLoginStatus): string 
   return `${who} same Claude account as ${sameAsName}`;
 }
 
+// "Signed in as ada@example.com now. Waiting for the browser…"
+export function waitingLine({ email }: ClaudeLoginStatus): string {
+  return email ? `Signed in as ${email} now. Waiting for the browser…` : "Waiting for the browser…";
+}
+
 // Signed in, as an account no other profile holds.
 export function signedInAlone(status: ClaudeLoginStatus): boolean {
   return status.signedIn && !status.sameAsName;

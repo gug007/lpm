@@ -3,6 +3,7 @@ import { TerminalClaudeAccount } from "../../bridge/commands";
 import { MAIN_LOGIN } from "../claudePoolText";
 import type { ClaudeAccountChoice } from "../types";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
+import { okToUseAccount } from "./orgAccountQuestion";
 import { requestClaudeTabMoves } from "./claudeTabMoves";
 import { useProjectClaudeTabs } from "./projectClaudeTabs";
 
@@ -29,8 +30,10 @@ export const useTabAccountQuestion = create<TabAccountQuestionState>(() => ({ qu
 
 /** Picks the account a project's new Claude sessions use. Picking one account
  *  while some of the project's Claude tabs run on another first asks which of
- *  them move too. */
+ *  them move too, and picking one an organization may pay for asks about that
+ *  before anything else. */
 export async function pickClaudeAccount(projectName: string, choice: ClaudeAccountChoice): Promise<void> {
+  if (choice.kind === "pin" && !(await okToUseAccount(projectName, choice.id || MAIN_LOGIN, "project"))) return;
   const open = useProjectClaudeTabs.getState().byProject[projectName];
   if (choice.kind === "pin" && open?.ids.length) {
     const account = choice.id || MAIN_LOGIN;

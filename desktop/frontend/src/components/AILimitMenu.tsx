@@ -2,11 +2,9 @@ import { agentName } from "../agentHandoff";
 import type { AIRetry } from "../aiLimit";
 import { accountLabel, MAIN_LOGIN } from "../claudePoolText";
 import type { LimitStop } from "../claudeLimitStop";
-import { useAgentLimits } from "../hooks/useAgentLimits";
+import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
-import { useNow } from "../hooks/useNow";
 import { peerSlugOf } from "../peer/markers";
-import { accountMeters } from "../sidebarUsage";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
 import type { AICLI } from "../types";
 import { ClaudeAccountMenuRow } from "./ClaudeAccountMenuRow";
@@ -28,13 +26,12 @@ interface AILimitMenuProps {
 }
 
 /** "Other account ▾" under a stopped run: the Claude accounts it can run on
- *  instead, each with its 5-hour and weekly usage, then the other agents.
+ *  instead, each with its usage, then the other agents.
  *  After another agent's limit, the accounts run it on Claude Code. */
 export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick, onClose }: AILimitMenuProps) {
   const machine = useClaudeAccountsOf(projectName);
   const slug = peerSlugOf(projectName);
-  const { limits } = useAgentLimits(slug);
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(slug);
   const label = (id: string) => accountLabel(id, machine?.pool, machine?.accounts);
   const ids = accounts && machine ? [MAIN_LOGIN, ...machine.accounts.map((a) => a.id)] : [];
   const onClaude = stop.agent ? ({ cli: "claude", model: "" } as const) : {};
@@ -57,7 +54,7 @@ export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick,
                 key={id}
                 label={label(id)}
                 signedIn={signedIn}
-                meters={accountMeters(limits, id, now)}
+                usage={usageOf(id)}
                 current={id === stop.account}
                 disabled={id === stop.account || !signedIn}
                 onClick={() => pick({ ...onClaude, account: id, by: label(id) })}

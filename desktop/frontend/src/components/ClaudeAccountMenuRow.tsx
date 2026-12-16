@@ -1,43 +1,83 @@
 import { providerMeta } from "../agentStatus";
-import type { UsageMeter } from "../sidebarUsage";
-import { CheckIcon } from "./icons";
-import { AccountMeters } from "./AccountMeters";
+import type { AccountUsage } from "../sidebarUsage";
+import { AccountUsageBar } from "./AccountUsageBar";
+import { AccountUsageNumbers } from "./AccountUsageNumbers";
+import { SelectedMark } from "./ui/SelectedMark";
+import { SELECTED_ROW } from "./ui/selectedRow";
 
 interface ClaudeAccountMenuRowProps {
   label: string;
   signedIn: boolean;
-  meters: UsageMeter[];
+  usage: AccountUsage | null;
+  // The one picked: the whole row is filled, so it's seen without reading.
   current: boolean;
+  // What being picked means here, on the row's tag.
+  currentTag?: string;
+  // The account it shares a login with, by name.
+  sameAsName?: string;
   disabled?: boolean;
   onClick: () => void;
 }
 
-/** One account in the Claude account menu: its name, then a bar per usage
- *  window drawn the way the sidebar draws it, so the account with room left
- *  can be picked at a glance. */
-export function ClaudeAccountMenuRow({ label, signedIn, meters, current, disabled, onClick }: ClaudeAccountMenuRowProps) {
+/** One account in the Claude account menu: its name, then its limits drawn the
+ *  way the sidebar draws them, so the account with room left can be picked at
+ *  a glance. */
+export function ClaudeAccountMenuRow({
+  label,
+  signedIn,
+  usage,
+  current,
+  currentTag,
+  sameAsName,
+  disabled,
+  onClick,
+}: ClaudeAccountMenuRowProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full flex-col gap-1 px-3 py-1.5 text-left text-[11px] text-[var(--text-secondary)] outline-none transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--bg-hover)] focus-visible:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50"
+      aria-current={current || undefined}
+      className={`flex w-full flex-col gap-1 px-3 py-1.5 text-left text-[11px] outline-none transition-colors disabled:pointer-events-none ${
+        current
+          ? SELECTED_ROW
+          : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--bg-hover)] focus-visible:text-[var(--text-primary)] disabled:opacity-50"
+      }`}
     >
       <span className="flex w-full items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: signedIn ? providerMeta("claude").color : "var(--text-muted)" }}
-        />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {!signedIn ? (
-          <span className="shrink-0 text-[10px] text-[var(--text-muted)]">Not signed in</span>
-        ) : (
-          meters.length === 0 && <span className="shrink-0 text-[10px] text-[var(--text-muted)]">—</span>
+        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+          {current ? (
+            <SelectedMark />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: signedIn ? providerMeta("claude").color : "var(--text-muted)" }}
+            />
+          )}
+        </span>
+        <span className="min-w-0 truncate">{label}</span>
+        {current && currentTag && (
+          <span className="shrink-0 rounded bg-[var(--accent-claude-text)] px-1 text-[10px] leading-4 text-[var(--bg-primary)]">
+            {currentTag}
+          </span>
         )}
-        <span className="flex w-3 shrink-0 justify-end text-[var(--text-muted)]">{current && <CheckIcon />}</span>
+        <span className="ml-auto flex shrink-0 items-center">
+          {!signedIn ? (
+            <span className="text-[10px] text-[var(--text-muted)]">Not signed in</span>
+          ) : usage ? (
+            <AccountUsageNumbers usage={usage} />
+          ) : (
+            <span className="text-[10px] text-[var(--text-muted)]">—</span>
+          )}
+        </span>
       </span>
-      {signedIn && <AccountMeters meters={meters} className="pl-3.5" />}
+      {signedIn && sameAsName && (
+        <span className="pl-[22px] text-[10px] font-normal text-[var(--accent-amber-text)]">
+          Same login as {sameAsName}
+        </span>
+      )}
+      {signedIn && usage && <AccountUsageBar usage={usage} className="pl-[22px]" />}
     </button>
   );
 }

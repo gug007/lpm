@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.usage.rows
 
+import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
@@ -103,6 +104,22 @@ class UsageRowsViewModelTest {
             ClaudeOwnChoice(account = ""),
             projects.state.value.project("storefront")?.claude
         )
+    }
+
+    @Test
+    fun `switching to an organization's account waits for a yes`() = runTest(main.dispatcher) {
+        val t = demoSession()
+        val vm = shown(t, project = "storefront")
+        val accounts = t.store<ClaudeAccountsStore>()
+        val choice = { t.store<ProjectsStore>().state.value.project("storefront")?.claude }
+        val before = choice()
+
+        vm.switchTo("client")
+        assertEquals("Client", accounts.state.value.question?.account)
+        assertEquals(before, choice())
+
+        accounts.answerQuestion(true)
+        assertEquals(ClaudeOwnChoice(account = "client"), choice())
     }
 
     @Test

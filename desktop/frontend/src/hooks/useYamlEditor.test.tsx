@@ -18,10 +18,12 @@ const load = vi.fn(async () => validYaml);
 
 function EditorHarness({
   save,
+  okToSave,
 }: {
   save: (content: string) => Promise<void>;
+  okToSave?: (content: string) => Promise<boolean>;
 }) {
-  const editor = useYamlEditor(load, save, validateYaml);
+  const editor = useYamlEditor(load, save, validateYaml, undefined, okToSave);
 
   return (
     <div>
@@ -30,6 +32,7 @@ function EditorHarness({
       <button onClick={() => void editor.handleSave()}>Save</button>
       <button onClick={() => editor.setContent(validYaml)}>Undo</button>
       <span>{editor.validationError}</span>
+      <i>{editor.dirty ? "unsaved" : "saved"}</i>
       <output>{editor.error}</output>
     </div>
   );
@@ -83,6 +86,26 @@ describe("useYamlEditor", () => {
 
     expect(save).toHaveBeenCalledOnce();
     expect(save).toHaveBeenCalledWith("name: fixed\n");
+  });
+
+  it("keeps the text unsaved when the answer to its question is no", async () => {
+    const save = vi.fn(async () => undefined);
+    const okToSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    await act(async () => {
+      root.render(<EditorHarness save={save} okToSave={okToSave} />);
+      await Promise.resolve();
+    });
+    const state = () => container.querySelector("i")!.textContent;
+
+    await act(async () => button("Fix YAML").click());
+    await act(async () => button("Save").click());
+    expect(okToSave).toHaveBeenCalledWith("name: fixed\n");
+    expect(save).not.toHaveBeenCalled();
+    expect(state()).toBe("unsaved");
+
+    await act(async () => button("Save").click());
+    expect(save).toHaveBeenCalledOnce();
+    expect(state()).toBe("saved");
   });
 
   it("drops a failed save's error once the text changes, and shows it again on the same text", async () => {

@@ -157,6 +157,8 @@ export interface Settings {
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
   usageInSidebar?: boolean;
+  // Picking a Claude account an organization may pay for asks first. Unset asks.
+  askOrgAccount?: boolean;
   usageSidebarTools?: string[];
   usageSidebarWindow?: UsageWindowChoice;
   aiCli?: string;
@@ -357,6 +359,7 @@ function normalize(s: main.Settings): Settings {
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,
     usageInSidebar: s.usageInSidebar ?? defaults.usageInSidebar,
+    askOrgAccount: s.askOrgAccount === false ? false : undefined,
     usageSidebarTools: Array.isArray(s.usageSidebarTools)
       ? USAGE_TOOLS.filter((tool) => s.usageSidebarTools.includes(tool))
       : undefined,

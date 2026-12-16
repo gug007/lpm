@@ -1,9 +1,7 @@
 import { accountLabel } from "../claudePoolText";
-import { useAgentLimits } from "../hooks/useAgentLimits";
+import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
-import { useNow } from "../hooks/useNow";
 import { peerSlugOf } from "../peer/markers";
-import { accountMeters } from "../sidebarUsage";
 import { MAIN_POOL, poolForProjectKey } from "../store/claudePool";
 import type { ClaudeAccountChoice, ProjectInfo } from "../types";
 import { ClaudeAccountMenuRow } from "./ClaudeAccountMenuRow";
@@ -11,7 +9,6 @@ import { CornerUpLeftIcon, RefreshIcon, SettingsIcon, UserIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuSubmenu } from "./ui/ContextMenuSubmenu";
-import { MenuCheck } from "./ui/MenuCheck";
 
 const MAIN_LOGIN = "default";
 
@@ -45,7 +42,7 @@ interface ClaudeAccountSubmenuProps {
 
 /** "Claude account ▸": which login new Claude sessions in this project use —
  *  the main accounts from Settings, one account always, or its own list —
- *  with each account's 5-hour and weekly usage beside it. */
+ *  with each account's usage beside it, as the sidebar shows it. */
 export function ClaudeAccountSubmenu({
   projectName,
   own,
@@ -57,8 +54,7 @@ export function ClaudeAccountSubmenu({
   onClose,
 }: ClaudeAccountSubmenuProps) {
   const machine = useClaudeAccountsOf(projectName);
-  const { limits } = useAgentLimits(peerSlugOf(projectName));
-  const now = useNow(true, 60000);
+  const usageOf = useAccountUsage(peerSlugOf(projectName));
   if (!machine || machine.accounts.length === 0) return null;
   const { accounts, statuses, pool } = machine;
 
@@ -67,6 +63,10 @@ export function ClaudeAccountSubmenu({
     onClose();
   };
   const label = (id: string) => accountLabel(id, pool, accounts);
+  const sameAsName = (id: string) => {
+    const other = statuses[id]?.sameAs;
+    return other && label(other);
+  };
   const choiceText = (c: ClaudeOwnChoice | undefined): string => {
     if (c?.claudeAccount !== undefined) return c.claudeAccount === "" ? "Main login" : label(c.claudeAccount);
     if (c?.claudeAccounts?.length) return c.claudeAccounts.map(label).join(", ");
@@ -87,13 +87,9 @@ export function ClaudeAccountSubmenu({
           <>
             <ContextMenuItem
               label="Same as parent"
+              selected={followsParent(own)}
               icon={<CornerUpLeftIcon />}
-              trailing={
-                <span className="flex items-center gap-2">
-                  <span className="text-[10px]">{choiceText(parent)}</span>
-                  <MenuCheck on={followsParent(own)} />
-                </span>
-              }
+              trailing={<span className="text-[10px]">{choiceText(parent)}</span>}
               onClick={then(() => onPick({ kind: "parent" }))}
             />
             <ContextMenuSeparator />
@@ -101,13 +97,9 @@ export function ClaudeAccountSubmenu({
         )}
         <ContextMenuItem
           label="Main accounts"
+          selected={usesMainAccounts(own, isCopy)}
           icon={<RefreshIcon />}
-          trailing={
-            <span className="flex items-center gap-2">
-              <span className="text-[10px]">{mainNow}</span>
-              <MenuCheck on={usesMainAccounts(own, isCopy)} />
-            </span>
-          }
+          trailing={<span className="text-[10px]">{mainNow}</span>}
           onClick={then(() => onPick({ kind: "main" }))}
         />
         <ContextMenuSeparator />
@@ -117,8 +109,9 @@ export function ClaudeAccountSubmenu({
         <ClaudeAccountMenuRow
           label="Main login only"
           signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
-          meters={accountMeters(limits, MAIN_LOGIN, now)}
+          usage={usageOf(MAIN_LOGIN)}
           current={own?.claudeAccount === ""}
+          currentTag="in use"
           onClick={then(() => onPick({ kind: "pin", id: "" }))}
         />
         {accounts.map((a) => (
@@ -126,20 +119,20 @@ export function ClaudeAccountSubmenu({
             key={a.id}
             label={a.label}
             signedIn={statuses[a.id]?.signedIn !== false}
-            meters={accountMeters(limits, a.id, now)}
+            usage={usageOf(a.id)}
             current={own?.claudeAccount === a.id}
+            currentTag="in use"
+            sameAsName={sameAsName(a.id)}
             onClick={then(() => onPick({ kind: "pin", id: a.id }))}
           />
         ))}
         <ContextMenuSeparator />
         <ContextMenuItem
           label="Choose accounts…"
+          selected={list.length > 0}
           icon={<UserIcon />}
           trailing={
-            <span className="flex items-center gap-2">
-              {list.length > 0 && <span className="max-w-24 truncate text-[10px]">{list.map(label).join(", ")}</span>}
-              <MenuCheck on={list.length > 0} />
-            </span>
+            list.length > 0 && <span className="max-w-24 truncate text-[10px]">{list.map(label).join(", ")}</span>
           }
           onClick={then(onChooseList)}
         />

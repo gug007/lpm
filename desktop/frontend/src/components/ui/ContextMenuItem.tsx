@@ -1,4 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
+import { SELECTED_ROW } from "./selectedRow";
+import { SelectedMark } from "./SelectedMark";
 
 interface ContextMenuItemProps {
   label: ReactNode;
@@ -19,6 +21,8 @@ interface ContextMenuItemProps {
   title?: string;
   // One of a set of choices: whether it is the one picked.
   checked?: boolean;
+  // The choice in effect, filled and checked so it stands out from the rows around it.
+  selected?: boolean;
 }
 
 export interface ContextMenuAuxAction {
@@ -41,10 +45,13 @@ export function ContextMenuItem({
   destructive,
   title,
   checked,
+  selected,
 }: ContextMenuItemProps) {
   const tone = destructive
     ? "text-[var(--accent-red)] hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]"
-    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--bg-hover)] focus-visible:text-[var(--text-primary)]";
+    : selected
+      ? SELECTED_ROW
+      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--bg-hover)] focus-visible:text-[var(--text-primary)]";
   const row = (
     <button
       type="button"
@@ -56,6 +63,7 @@ export function ContextMenuItem({
       aria-expanded={expanded}
       role={checked === undefined ? undefined : "menuitemradio"}
       aria-checked={checked}
+      aria-current={selected || undefined}
       className={`flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-[11px] outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${tone} ${description ? "items-start" : ""} ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : ""}`}
     >
       {icon && <span className={`flex shrink-0 items-center ${description ? "pt-0.5" : ""}`}>{icon}</span>}
@@ -69,6 +77,7 @@ export function ContextMenuItem({
         <span className="shrink-0 text-[10px] text-[var(--text-muted)]">{shortcut}</span>
       )}
       {trailing && <span className="flex shrink-0 items-center text-[var(--text-muted)]">{trailing}</span>}
+      {selected && <SelectedMark />}
     </button>
   );
   if (!trailingAction) return row;
