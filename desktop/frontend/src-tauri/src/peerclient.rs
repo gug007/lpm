@@ -1049,6 +1049,15 @@ impl PeerClientHub {
         result.unwrap_or_else(|| Err(PEER_REQUEST_TIMED_OUT.to_string()))
     }
 
+    /// Whether the machine shares its own sidebar layout (hostfolders.rs), which
+    /// then is the order its projects show in here.
+    pub(crate) fn shares_layout(&self, slug: &str) -> bool {
+        let conns = self.inner.conns.lock().unwrap();
+        conns
+            .get(slug)
+            .is_some_and(|c| c.supports_host_folders.load(Ordering::Relaxed))
+    }
+
     /// Every enabled peer with whether it is up and can arm a phone pairing, for
     /// handing this Mac's machines to a phone (remote_machines.rs).
     pub(crate) fn phone_machines(&self) -> Vec<PhoneMachine> {

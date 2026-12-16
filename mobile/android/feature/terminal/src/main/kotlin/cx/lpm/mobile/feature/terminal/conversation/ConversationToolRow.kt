@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -234,8 +233,8 @@ private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = s
 /**
  * A step line's words: what was done, what on, and how it went, in red when that's a
  * failure, then [tried], how many failures were put right. A [retried] line, a failure a
- * later run of the same step put right, recedes: its subject secondary, the rest tertiary.
- * A plain line sits right among the agent's words, so all of it is quieter than they are.
+ * later run of the same step put right, recedes: all but its subject tertiary. The
+ * line sits right among the agent's words, so all of it is quieter than they are.
  */
 @Composable
 internal fun stepWords(
@@ -249,14 +248,13 @@ internal fun stepWords(
 ): AnnotatedString {
     val colors = LpmTheme.colors
     val muted = if (retried) colors.tertiaryLabel else colors.secondaryLabel
-    val quiet = retried || LocalStepLines.current
     return buildAnnotatedString {
         withStyle(SpanStyle(color = muted)) { append(lead) }
         if (subject.isNotEmpty()) {
             append(" ")
             withStyle(
                 SpanStyle(
-                    color = if (quiet) colors.secondaryLabel else Color.Unspecified,
+                    color = colors.secondaryLabel,
                     fontFamily = if (code) FontFamily.Monospace else null
                 )
             ) { append(subject) }

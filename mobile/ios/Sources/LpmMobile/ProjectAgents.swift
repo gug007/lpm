@@ -6,8 +6,8 @@ struct ProjectAgentRow: Identifiable, Equatable {
     /// The status key, unique within its project.
     var id: String
     var state: AgentState
-    /// What the agent's terminal tab is called. Falls back to the agent's own name
-    /// until that project's tabs have loaded, which is where the names come from.
+    /// What the agent's terminal tab is called: from that project's tabs once they
+    /// have loaded, else as its status says. Falls back to the agent's own name.
     var title: String
     var provider: String
     var terminalId: String?
@@ -123,7 +123,6 @@ private func agentRows(_ entries: [StatusEntry], now: Int, tabTitles: [String: S
         let state = AgentState.of(entry.value)
         let stateSince = stamp(entry.timestamp, now: now) ?? now
         let turnStart = stamp(entry.turnStart, now: now)
-        let tab = tabTitles[entry.paneID]
         // A finished turn reads as how long the work took, held still. Waiting and
         // a problem read as how long they have been true — that is the wait you
         // care about. Working spans a turn's approval pauses, so it counts from
@@ -147,7 +146,7 @@ private func agentRows(_ entries: [StatusEntry], now: Int, tabTitles: [String: S
         return ProjectAgentRow(
             id: entry.key,
             state: state,
-            title: (tab?.isEmpty == false) ? tab! : provider,
+            title: [tabTitles[entry.paneID] ?? "", entry.tab].first { !$0.isEmpty } ?? provider,
             provider: provider,
             terminalId: entry.paneID.isEmpty ? nil : entry.paneID,
             since: since,

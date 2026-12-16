@@ -1100,7 +1100,7 @@ opened through this Mac with a `relay` connection.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "machines" }` | `{ "t": "machines", "machines": [{ "slug": "<id>", "name": "…", "platform": "linux"\|"macos"\|"", "serverId": "<uuid>"\|"", "state": "ready"\|"offline"\|"update", "projects": [ProjectInfo…] }…] }` — every enabled connection. `name` is what this Mac's sidebar calls it. `serverId` is the one the machine sends phones on `paired`/`ready`, so a phone can skip a machine it already has; empty until this Mac has talked to a build of it that reports one. `state`: `ready` = this Mac is connected and can get a code; `offline` = not connected; `update` = its lpm predates arming a pairing on request. `projects` (only on a connected machine that answered, and only from a Mac that has it) is the machine's own list in the `projects` reply's shape, its names as the machine itself uses them, in the row order this Mac's sidebar shows. `relay: true` means the phone can open it through this Mac with a [`relay`](#handshake-first-frame-required-within-20s) connection, without pairing with it (absent on a Mac that predates relaying). The sidebar order holds each machine's slot as a `peer:<slug>` token. The Mac also pushes this frame unasked, debounced, whenever a machine connects, drops, or changes its projects or agent statuses. Async: waits up to 8s on each machine. A Mac that predates this request never replies |
+| `{ "t": "machines" }` | `{ "t": "machines", "machines": [{ "slug": "<id>", "name": "…", "platform": "linux"\|"macos"\|"", "serverId": "<uuid>"\|"", "state": "ready"\|"offline"\|"update", "projects": [ProjectInfo…] }…] }` — every enabled connection. `name` is what this Mac's sidebar calls it. `serverId` is the one the machine sends phones on `paired`/`ready`, so a phone can skip a machine it already has; empty until this Mac has talked to a build of it that reports one. `state`: `ready` = this Mac is connected and can get a code; `offline` = not connected; `update` = its lpm predates arming a pairing on request. `projects` (only on a connected machine that answered, and only from a Mac that has it) is the machine's own list in the `projects` reply's shape, its names as the machine itself uses them, in the row order this Mac's sidebar shows, each agent's status naming its `tab` when the machine's lpm says what its tabs are called. `relay: true` means the phone can open it through this Mac with a [`relay`](#handshake-first-frame-required-within-20s) connection, without pairing with it (absent on a Mac that predates relaying). The sidebar order holds each machine's slot as a `peer:<slug>` token. The Mac also pushes this frame unasked, debounced, whenever a machine connects, drops, or changes its projects or agent statuses. Async: waits up to 8s on each machine. A Mac that predates this request never replies |
 | `{ "t": "machinePair", "slug": "<id>" }` | `{ "t": "machinePair", "slug": "<id>", "ok": true, "code": "…", "hosts": ["…"], "port": N, "fingerprint": "<hex sha256>", "serverId": "<uuid>", "name": "…", "platform": "…" }` / `{ "t": "machinePair", "slug": "<id>", "ok": false, "error": "…" }` — has the machine arm a single-use pairing code (the same one its QR would carry, 10-minute expiry) and turns its phone server on. `hosts` leads with the address this Mac reaches it at (for a server reached over SSH, the SSH hostname), then the machine's own addresses; loopback is never included. `fingerprint` is the machine's certificate, to verify on the pairing connection like a QR's `f=`. Async: waits on the machine for up to 20s |
 
 ### Updating lpm
@@ -3541,12 +3541,18 @@ priority: int
 timestamp: int   // unix millis
 agentPID?: int
 paneID?: string
+tab?: string     // what that terminal's tab is called; only in the `projects` and `machines` replies (below)
 turnStart?: int  // unix millis the turn began; absent when never seen starting
 endedAt?: int    // unix millis the turn ended; absent while it runs
 seenAt?: int     // unix millis it was last opened; only on `seenEntries`
 pausedAt?: int   // unix millis the turn stopped; only on a paused "Running" (below)
 shells?: [string] // what each background shell it waits on is doing; with `pausedAt`
 ```
+
+`tab` names the rows of a project whose terminals the phone hasn't fetched, such as
+one on another machine; the names in a fetched `terminals` list win over it. Absent
+until the tab has a name there, and from a Mac that predates it: the row then shows
+the agent's own name.
 
 A **paused** turn: Claude stopped with background shells still running and sits idle
 until one ends and wakes it. Its entry stays `"Running"` (the finish is held back, so

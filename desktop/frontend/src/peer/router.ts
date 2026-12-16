@@ -258,6 +258,7 @@ function translateProject(slug: string, p: ProjectInfo): ProjectInfo {
     // the value), which is exactly why this looked like a tab-only bug.
     statusEntries: prefixPanes(slug, p.statusEntries),
     seenEntries: prefixPanes(slug, p.seenEntries),
+    ...(p.tabs && { tabs: p.tabs.map((t) => (t.id ? { ...t, id: prefixName(slug, t.id) } : t)) }),
   };
 }
 

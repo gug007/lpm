@@ -4,7 +4,6 @@ import SwiftUI
 /// 31s" and the thought's first sentence, opening to the words when the transcript
 /// kept them. The desktop's ConversationThought.
 struct ConversationThoughtRow: View {
-    @Environment(\.plainSteps) private var plain
     @Environment(\.detailedChat) private var detailed
     let tool: ConversationTool
     var nested = false
@@ -30,8 +29,7 @@ struct ConversationThoughtRow: View {
                 if expanded { ConversationThinking(text: tool.thinking) }
             }
         }
-        .padding(.horizontal, nested || plain ? 0 : 10)
-        .padding(.vertical, nested ? 2 : plain ? 3 : 7)
+        .padding(.vertical, nested ? 2 : 3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .preference(key: ConversationStepOpen.self, value: picked == true)
         .onChange(of: detailed) { picked = nil }
@@ -51,7 +49,7 @@ struct ConversationThoughtRow: View {
                 .lineLimit(1)
                 .layoutPriority(1)
             if let gist = thoughtGist(tool.thinking) {
-                (Text("· ").foregroundStyle(.tertiary) + Text(gist).foregroundStyle(plain ? .secondary : .primary))
+                (Text("· ").foregroundStyle(.tertiary) + Text(gist).foregroundStyle(.secondary))
                     .font(.subheadline)
                     .lineLimit(1)
             }

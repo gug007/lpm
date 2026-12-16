@@ -1,34 +1,16 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStepLine
 import cx.lpm.mobile.core.model.ConversationViewRow
 
-/** How the conversation is laid out (the "…" menu's View › Layout). */
-internal val LocalConversationDensity = staticCompositionLocalOf { ConversationDensity.Compact }
-
-/**
- * Inside a run of steps in the compact chat: its lines draw plain, not as a card's. Cards
- * of their own (subagents, teammates) stay as they are.
- */
-internal val LocalStepLines = staticCompositionLocalOf { false }
-
-@Composable
-@ReadOnlyComposable
-internal fun compactChat(): Boolean =
-    LocalConversationDensity.current == ConversationDensity.Compact
-
-/** What steps right under the words that called them keep above them in the compact chat. */
+/** What steps right under the words that called them keep above them. */
 private val HUG_GAP = 2.dp
 
 /** What a prompt that starts a new turn keeps above it. */
@@ -41,23 +23,26 @@ internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boole
         above !is ConversationRow.Fork
 
 /**
- * The room above [row] in a list spaced [ROW_GAP] apart, [above] the row over it (the
- * desktop's spaceAbove).
+ * The room above [row] in a list spaced [ROW_GAP] apart, [above] the row over it and
+ * [startsNew] when the "New" divider is between them (the desktop's spaceAbove).
  */
-internal fun rowGapAbove(above: ConversationRow?, row: ConversationRow, compact: Boolean): Dp =
-    when {
-        row is ConversationRow.Fork && above != null -> NEXT_TURN_GAP
-        opensNextTurn(above, row) -> NEXT_TURN_GAP
-        compact && ConversationStepLine.hugsWords(above, row) -> HUG_GAP
-        else -> ROW_GAP
-    }
+internal fun rowGapAbove(
+    above: ConversationRow?,
+    row: ConversationRow,
+    startsNew: Boolean = false
+): Dp = when {
+    row is ConversationRow.Fork && above != null -> NEXT_TURN_GAP
+    opensNextTurn(above, row) -> NEXT_TURN_GAP
+    !startsNew && ConversationStepLine.hugsWords(above, row) -> HUG_GAP
+    else -> ROW_GAP
+}
 
 /** As [rowGapAbove]; none where a step goes on from the one over it. */
 internal fun viewRowGapAbove(
     above: ConversationViewRow?,
     row: ConversationViewRow,
-    compact: Boolean
-): Dp = if (row.joins?.above == true) 0.dp else rowGapAbove(above?.row, row.row, compact)
+    startsNew: Boolean
+): Dp = if (row.joins?.above == true) 0.dp else rowGapAbove(above?.row, row.row, startsNew)
 
 /**
  * Leaves [gap] above a row in a list spaced [ROW_GAP] apart: more room is padding, and with

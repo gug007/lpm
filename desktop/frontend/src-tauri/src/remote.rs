@@ -5343,6 +5343,7 @@ fn list_projects_json(app: &AppHandle) -> Value {
     let mut projects = config::list_projects(&svc.snapshot()).unwrap_or_default();
     for p in &mut projects {
         crate::commands_real::inject_status(p, &status);
+        tabs::name_agent_tabs(p, |pane| terminal_label(app, pane));
         drop_label_svgs(p);
     }
     Value::Array(projects)
@@ -5461,10 +5462,7 @@ pub(crate) fn group_copies_into_folder(
         }
     }
 
-    let project_order = flatten_order(&order, groups.as_slice());
-    crate::commands_real::save_groups(wrap.clone())?;
-    config::merge_settings(json!({ "sidebarOrder": order, "projectOrder": project_order }))?;
-    Ok(())
+    persist_sidebar_layout(order, wrap)
 }
 
 /// The top-level slot of a project: its own loose index, else its folder's token
@@ -5492,37 +5490,6 @@ fn top_level_index_of(order: &[Value], groups: &[Value], name: &str) -> usize {
     order.len()
 }
 
-/// Flatten the token order into a flat project name list, expanding each
-/// "group:<id>" token into its members and skipping each "peer:<slug>" slot (a
-/// paired Mac's section holds no local projects). Mirrors sidebarLayout.ts
-/// flattenForProjectOrder.
-fn flatten_order(order: &[Value], groups: &[Value]) -> Vec<String> {
-    let mut out = Vec::new();
-    for token in order {
-        let Some(s) = token.as_str() else { continue };
-        if s.starts_with("peer:") {
-            continue;
-        }
-        if let Some(id) = s.strip_prefix("group:") {
-            if let Some(g) = groups
-                .iter()
-                .find(|g| g.get("id").and_then(Value::as_str) == Some(id))
-            {
-                if let Some(members) = g.get("members").and_then(Value::as_array) {
-                    for m in members {
-                        if let Some(ms) = m.as_str() {
-                            out.push(ms.to_string());
-                        }
-                    }
-                }
-            }
-        } else {
-            out.push(s.to_string());
-        }
-    }
-    out
-}
-
 // --- sidebar folder management (mirrors sidebarLayout.ts) ---------------------
 
 /// The current sidebar layout for mutation: the `sidebarOrder` token list and the
@@ -5539,14 +5506,15 @@ pub(crate) fn load_sidebar_layout() -> Result<(Vec<Value>, Value), String> {
 }
 
 /// Persist a mutated layout: rewrite groups.json and the settings sidebarOrder +
-/// flattened projectOrder, exactly like group_copies_into_folder's tail.
+/// flattened projectOrder.
 pub(crate) fn persist_sidebar_layout(order: Vec<Value>, wrap: Value) -> Result<(), String> {
     let groups = wrap
         .get("groups")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let project_order = flatten_order(&order, &groups);
+    let project_order =
+        crate::projectorder::of_layout(&order, &groups, &config::project_order());
     crate::commands_real::save_groups(wrap)?;
     config::merge_settings(json!({ "sidebarOrder": order, "projectOrder": project_order }))?;
     Ok(())

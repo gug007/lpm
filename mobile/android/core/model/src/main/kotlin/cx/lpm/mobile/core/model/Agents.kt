@@ -84,8 +84,8 @@ data class ProjectAgentRow(
     val id: String,
     val state: AgentState,
     /**
-     * What the agent's terminal tab is called. Falls back to the agent's own name
-     * until that project's tabs have loaded, which is where the names come from.
+     * What the agent's terminal tab is called: from that project's tabs once they
+     * have loaded, else as its status says. Falls back to the agent's own name.
      */
     val title: String,
     val provider: String,
@@ -231,7 +231,6 @@ private fun agentRows(
     val state = AgentState.of(entry.value)
     val stateSince = stamp(entry.timestamp, now) ?: now
     val turnStart = stamp(entry.turnStart, now)
-    val tab = tabTitles[entry.paneID]
     // A finished turn reads as how long the work took, held still. Waiting and a
     // problem read as how long they have been true. Working spans a turn's approval
     // pauses, so it counts from when the agent picked the work up. Idle is nothing
@@ -245,7 +244,7 @@ private fun agentRows(
     ProjectAgentRow(
         id = entry.key,
         state = state,
-        title = if (tab.isNullOrEmpty()) provider else tab,
+        title = tabTitles[entry.paneID].orEmpty().ifEmpty { entry.tab }.ifEmpty { provider },
         provider = provider,
         terminalId = entry.paneID.ifEmpty { null },
         since = since,

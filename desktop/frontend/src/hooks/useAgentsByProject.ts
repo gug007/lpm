@@ -13,8 +13,8 @@ import type { ProjectInfo } from "../types";
 /** Every project's agent rows as the sidebar lists them, by project name: the
  *  sidebar and the board read the same rows. */
 export function useAgentsByProject(projects: readonly ProjectInfo[]): Map<string, SidebarAgentRow[]> {
-  // Only a project this window has open publishes its tab names; the rest fall
-  // back to naming their agent.
+  // Only a project this window has open publishes its tab names; the rest go by
+  // the last ones known.
   const terminalTitles = useTerminalTitles((s) => s.byProject);
   const savedTitles = useSavedTabTitles((s) => s.byProject);
   const terminalTargets = useTerminalTargets((s) => s.byProject);
@@ -33,7 +33,7 @@ export function useAgentsByProject(projects: readonly ProjectInfo[]): Map<string
           terminalTitles[p.name] ?? savedTitles[p.name],
           hiddenKeys(archiving, p.name),
           terminalTitles[p.name] ? undefined : pastTabNamesFor(p.name, p.statusEntries, p.seenEntries),
-          { ...pinnedAgentTabsOf(p.name, terminalTargets[p.name]), keep: keepPinned },
+          { ...pinnedAgentTabsOf(p.name, terminalTargets[p.name], p.tabs), keep: keepPinned },
         ),
       ]),
     );

@@ -94,37 +94,9 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("View").assertExists()
         compose.onNodeWithText("Terminal").assertExists()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Layout").assertDoesNotExist()
+        compose.onNodeWithText("Chat View").assertDoesNotExist()
         compose.onNodeWithText("Chat").performClick()
         assertEquals(listOf("conversation"), events)
-    }
-
-    @Test
-    fun aConversationPicksItsLayout() {
-        compose.setContent {
-            LpmTheme {
-                Box {
-                    ContextMenu(expanded = true, onDismissRequest = {}) {
-                        ProjectMenuItems(
-                            state = ProjectMenuUiState(),
-                            project = storefront,
-                            actions = ProjectMenuActions(
-                                view = TerminalViewChoice(
-                                    TerminalViewMode.Conversation,
-                                    onPickDensity = { events += it.rawValue }
-                                ) {}
-                            )
-                        )
-                    }
-                }
-            }
-        }
-        compose.onNodeWithText("Layout").assertExists()
-        compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Compact").assertExists()
-        compose.onNodeWithText("Layout").performClick()
-        compose.onNodeWithText("Comfortable").performClick()
-        assertEquals(listOf("comfortable"), events)
     }
 
     @Test
@@ -147,6 +119,7 @@ class ProjectMenuItemsTest {
                 }
             }
         }
+        compose.onNodeWithText("Appearance").assertDoesNotExist()
         compose.onNodeWithText("Normal").assertExists()
         compose.onNodeWithText("Chat View").performClick()
         compose.onNodeWithText("Focus").performClick()

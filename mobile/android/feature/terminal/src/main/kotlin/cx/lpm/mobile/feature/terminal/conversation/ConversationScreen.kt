@@ -255,7 +255,6 @@ private fun Rows(
         }
     }
     val lift = readingLift(reading)
-    val compact = compactChat()
     PinnedChat(
         pinning,
         bar = {
@@ -334,7 +333,7 @@ private fun Rows(
                 ConversationPlacedRow(
                     drawn,
                     above,
-                    gap = viewRowGapAbove(above, drawn, compact && !startsNew),
+                    gap = viewRowGapAbove(above, drawn, startsNew),
                     modifier = Modifier.readable(),
                     startsNew = startsNew
                 ) {
@@ -348,8 +347,7 @@ private fun Rows(
                         stoppedAfter = state.stopped[row.id],
                         meter = meter.takeIf { row.id == state.compacted },
                         preview = state.preview?.takeIf { row.holds(it) },
-                        readMark = state.readMark.takeIf { row.id == state.reply },
-                        joins = drawn.joins
+                        readMark = state.readMark.takeIf { row.id == state.reply }
                     )
                 }
             }

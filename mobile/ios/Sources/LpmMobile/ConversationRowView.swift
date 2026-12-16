@@ -70,13 +70,11 @@ struct ConversationRowView: View, Equatable {
     var stoppedAfter: Int?
     /// The edit whose diff shows under its line: the newest in the turn the agent is on.
     var preview: String?
-    /// Steps cut from a longer run, with more of it above or below.
-    var joins: ConversationStepJoins?
     let actions: ConversationRowActions
 
     static func == (a: Self, b: Self) -> Bool {
         a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next && a.last == b.last
-            && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.joins == b.joins && a.actions.agent == b.actions.agent
+            && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
             && a.actions.agentName == b.actions.agentName && a.actions.projectLabel == b.actions.projectLabel
             && a.actions.provider == b.actions.provider && a.meter == b.meter
             && a.actions.source == b.actions.source
@@ -97,8 +95,7 @@ struct ConversationRowView: View, Equatable {
     var body: some View {
         switch row {
         case .steps(let steps, let over):
-            ConversationStepsRow(id: row.id, steps: steps, over: over, live: live, preview: preview, joins: joins,
-                                 actions: actions)
+            ConversationStepsRow(id: row.id, steps: steps, over: over, live: live, preview: preview, actions: actions)
         case .agent(let item):
             if let tool = item.tool, let run = tool.agent {
                 ConversationAgentCard(source: actions.source, item: item, tool: tool, run: run, live: live,

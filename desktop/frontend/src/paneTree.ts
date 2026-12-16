@@ -74,6 +74,9 @@ export interface TerminalInstance {
   // started there, from a phone or from another Mac — rather than started from
   // here. The host relaunches it after a restart, so this Mac must not.
   fromHost?: boolean;
+  // The agent CLI the host launches this tab with. The command itself stays
+  // there, so without this the tab reads as a shell.
+  hostCli?: string;
   // Host side, with peerAdopted: the Mac that opened this tab here leaves
   // bringing it back after a restart to this Mac, which restores it in place,
   // under its name, like a tab of its own. One that didn't say so relaunches it
@@ -165,6 +168,7 @@ export function makeTerminal(
     memory?: TerminalMemoryRef;
     peerAdopted?: boolean;
     fromHost?: boolean;
+    hostCli?: string;
     restoreHere?: boolean;
     forkOf?: TabFork;
   },
@@ -189,6 +193,7 @@ export function makeTerminal(
     ...(opts?.color ? { color: opts.color } : {}),
     ...(opts?.peerAdopted ? { peerAdopted: true } : {}),
     ...(opts?.fromHost ? { fromHost: true } : {}),
+    ...(opts?.hostCli ? { hostCli: opts.hostCli } : {}),
     ...(opts?.restoreHere ? { restoreHere: true } : {}),
     ...(opts?.forkOf ? { forkOf: opts.forkOf } : {}),
   };

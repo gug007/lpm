@@ -90,6 +90,7 @@ import {
 } from "../terminals";
 import { closeProjectPages } from "../keptPages";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
+import { rememberProjectTabs } from "../peer/projectTabs";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
 import { listedProjects } from "./openedArchive";
 import {
@@ -1034,6 +1035,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (get().projectsLoad !== "loaded") set({ projectsLoad: "loaded" });
         return;
       }
+      rememberProjectTabs(list);
       set({ projects: list, projectsLoad: "loaded" });
       get().reconcileSidebarLayout(list);
     } catch (err) {

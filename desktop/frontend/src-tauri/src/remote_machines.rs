@@ -106,13 +106,28 @@ fn machines_frame(hub: &PeerClientHub) -> Value {
         .zip(sidebar_projects(hub, &slugs, PROJECTS_TIMEOUT))
         .map(|(m, projects)| {
             let mut v = machine_json(m);
-            if let Some(projects) = projects {
+            if let Some(mut projects) = projects {
+                projects.iter_mut().for_each(name_agents);
                 v["projects"] = Value::Array(projects);
             }
             v
         })
         .collect();
     json!({ "t": "machines", "machines": list })
+}
+
+/// Names a project's agents by the tabs its machine listed with it
+/// (src/peer/projectTabs.ts), which a phone reads off each agent's status.
+fn name_agents(project: &mut Value) {
+    let tabs = project.as_object_mut().and_then(|p| p.remove("tabs"));
+    let names: HashMap<&str, &str> = tabs
+        .as_ref()
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|t| Some((t["id"].as_str()?, t["title"].as_str()?)))
+        .collect();
+    crate::remote::tabs::name_agent_tabs(project, |pane| names.get(pane).map(|n| n.to_string()));
 }
 
 /// Each machine's project list (see [`projects_of`]), all asked at once, in the
@@ -137,7 +152,9 @@ pub(crate) fn sidebar_projects(
         .iter()
         .zip(lists)
         .map(|(slug, projects)| {
-            let order = slug.and_then(|slug| settings.get("peerProjectOrder")?.get(slug));
+            let order = slug
+                .filter(|slug| !hub.shares_layout(slug))
+                .and_then(|slug| settings.get("peerProjectOrder")?.get(slug));
             projects.map(|projects| order_projects(projects, order))
         })
         .collect()
@@ -180,9 +197,10 @@ fn last_known(projects: &[Value], age: Duration) -> Vec<Value> {
         .collect()
 }
 
-/// The row order this Mac's sidebar keeps for the machine's section
-/// (`peerProjectOrder`, as peerRowOrder.ts applies it): listed names first in
-/// that order, the rest after them in the machine's own order.
+/// The row order this Mac's sidebar keeps for the section of a machine that
+/// doesn't share its own layout (`peerProjectOrder`, as peerRowOrder.ts applies
+/// it): listed names first in that order, the rest after them in the machine's
+/// own order.
 fn order_projects(mut projects: Vec<Value>, order: Option<&Value>) -> Vec<Value> {
     let Some(order) = order.and_then(Value::as_array) else {
         return projects;
@@ -360,6 +378,20 @@ mod tests {
         let stale = last_known(&projects, Duration::from_secs(60));
         assert_eq!(stale[0]["name"], "api");
         assert_eq!(stale[0]["statusEntries"], json!([]));
+    }
+
+    #[test]
+    fn a_machines_tabs_name_its_agents_and_go_no_further() {
+        let mut project = json!({
+            "name": "api",
+            "statusEntries": [{ "paneID": "api-1" }],
+            "tabs": [{ "id": "api-1", "title": "Fix login" }, { "id": null, "title": "Review" }],
+        });
+        name_agents(&mut project);
+        assert_eq!(
+            project,
+            json!({ "name": "api", "statusEntries": [{ "paneID": "api-1", "tab": "Fix login" }] })
+        );
     }
 
     fn machine(connected: bool, supports_remote_pair: bool) -> PhoneMachine {

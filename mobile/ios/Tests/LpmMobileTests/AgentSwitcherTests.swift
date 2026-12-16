@@ -22,6 +22,16 @@ final class AgentSwitcherTests: XCTestCase {
         ]
     }
 
+    func testARowIsCalledWhatItsTabIsElseWhatItsStatusSaysElseItsAgent() {
+        let project = Project(["name": "api", "statusEntries": [
+            ["key": "claude_code_a", "value": "Running", "timestamp": 2, "paneID": "t1", "tab": "Fix login"],
+            ["key": "claude_code_b", "value": "Running", "timestamp": 1, "paneID": "t2"],
+        ]])
+        XCTAssertEqual(projectAgentRows(project, now: 10, tabTitles: [:]).map(\.title), ["Fix login", "Claude Code"])
+        XCTAssertEqual(projectAgentRows(project, now: 10, tabTitles: ["t1": "Renamed"]).map(\.title),
+                       ["Renamed", "Claude Code"])
+    }
+
     func testGroupsPutWhatNeedsYouFirstAndLeaveOutAgentsWithNoTab() {
         let groups = AgentSwitcher.groups(listed)
         XCTAssertEqual(groups.map(\.title), ["Needs you", "Problem", "Working", "Done"])

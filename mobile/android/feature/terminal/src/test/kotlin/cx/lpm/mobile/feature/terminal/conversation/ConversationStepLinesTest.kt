@@ -112,31 +112,31 @@ class ConversationStepLinesTest {
     private val steps = ConversationRow.Steps(listOf(tool("r")))
 
     @Test
-    fun `keeps steps right under the words that called them, in the compact chat only`() {
+    fun `keeps steps right under the words that called them, unless New is between`() {
         assertTrue(ConversationStepLine.hugsWords(words, steps))
         assertTrue(
             ConversationStepLine.hugsWords(ConversationRow.Reply(words.item, emptyList()), steps)
         )
-        assertEquals(2.dp, rowGapAbove(words, steps, compact = true))
-        assertEquals(ROW_GAP, rowGapAbove(words, steps, compact = false))
+        assertEquals(2.dp, rowGapAbove(words, steps))
+        assertEquals(ROW_GAP, rowGapAbove(words, steps, startsNew = true))
     }
 
     @Test
     fun `leaves more room above the prompt that starts the next turn`() {
         val prompt = ConversationRow.Entry(ConversationItem("p", Kind.Prompt("Ship it", 0)))
-        assertEquals(28.dp, rowGapAbove(words, prompt, compact = false))
-        assertEquals(28.dp, rowGapAbove(words, prompt, compact = true))
+        assertEquals(28.dp, rowGapAbove(words, prompt))
+        assertEquals(28.dp, rowGapAbove(words, prompt, startsNew = true))
         assertEquals(
             ROW_GAP,
-            rowGapAbove(ConversationRow.Day(LocalDate.of(2026, 1, 2), "p"), prompt, compact = false)
+            rowGapAbove(ConversationRow.Day(LocalDate.of(2026, 1, 2), "p"), prompt)
         )
-        assertEquals(ROW_GAP, rowGapAbove(null, prompt, compact = false))
+        assertEquals(ROW_GAP, rowGapAbove(null, prompt))
     }
 
     @Test
     fun `spaces everything else as before`() {
         assertFalse(ConversationStepLine.hugsWords(steps, words))
-        assertEquals(ROW_GAP, rowGapAbove(steps, words, compact = true))
-        assertEquals(ROW_GAP, rowGapAbove(null, steps, compact = true))
+        assertEquals(ROW_GAP, rowGapAbove(steps, words))
+        assertEquals(ROW_GAP, rowGapAbove(null, steps))
     }
 }

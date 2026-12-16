@@ -6,7 +6,6 @@ import SwiftUI
 struct AgentConversationView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     @AppStorage(ConversationViewMode.storageKey) private var mode = ConversationViewMode.standard
     let source: AnswerSource
     /// The terminal's, behind a dark conversation.
@@ -143,7 +142,7 @@ struct AgentConversationView: View {
                         let above = index > 0 ? shown.drawn[index - 1] : nil
                         // Steps under the "New" divider aren't right under the words.
                         let space = drawn.joins?.above == true ? 0
-                            : spaceAbove(above?.row, row, compact: density == .compact && row.id != newRow)
+                            : spaceAbove(above?.row, row, startsNew: row.id == newRow)
                         ConversationPlacedRow(row: drawn, above: above, space: space, startsNew: row.id == newRow) {
                             // Only the row with the previewed edit is given it, so a new
                             // one leaves the others as they are.
@@ -152,7 +151,7 @@ struct AgentConversationView: View {
                                                 next: row.id == last, last: row.id == shown.reply,
                                                 stoppedAfter: shown.stopped[row.id],
                                                 preview: preview.flatMap { row.holds($0) ? $0 : nil },
-                                                joins: drawn.joins, actions: actions)
+                                                actions: actions)
                                 .equatable()
                         }
                         .id(row.id)

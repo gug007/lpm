@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// A line of a run of steps in the compact chat: a step, and the thought that came
-/// with it, shown at the line's end rather than on a line of its own. The desktop's
-/// conversation/stepLines.ts.
+/// A line of a run of steps: a step, and the thought that came with it, shown at the
+/// line's end rather than on a line of its own. The desktop's conversation/stepLines.ts.
 struct StepLine: Identifiable, Equatable {
     let step: ConversationStep
     var thought: ConversationItem?
@@ -47,7 +46,7 @@ func thoughtTime(_ verb: String) -> String? {
 /// Rows of the conversation's list are this far apart.
 let conversationRowGap: CGFloat = 14
 
-/// Steps right under the words that said they'd take them, which the compact chat keeps close.
+/// Steps right under the words that said they'd take them, which are kept close.
 func hugsWords(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
     guard case .steps = row, let above else { return false }
     return above.isWords
@@ -62,11 +61,12 @@ func opensNextTurn(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
     }
 }
 
-/// The room above a row in the conversation's list.
-func spaceAbove(_ above: ConversationRow?, _ row: ConversationRow, compact: Bool) -> CGFloat {
+/// The room above a row in the conversation's list; `startsNew` when the "New" divider
+/// is between them.
+func spaceAbove(_ above: ConversationRow?, _ row: ConversationRow, startsNew: Bool = false) -> CGFloat {
     if case .fork = row, above != nil { return 28 }
     if opensNextTurn(above, row) { return 28 }
-    return compact && hugsWords(above, row) ? 2 : conversationRowGap
+    return !startsNew && hugsWords(above, row) ? 2 : conversationRowGap
 }
 
 extension View {

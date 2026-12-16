@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// One thing the agent did, on a line of a steps card that opens to what it was
+/// One thing the agent did, on a line that opens to what it was
 /// given and what came back. Equatable, so a call that changed leaves the card's
 /// other lines as they are.
 struct ConversationToolRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.plainSteps) private var plain
     @Environment(\.detailedChat) private var detailed
     let source: AnswerSource
     let item: ConversationItem
@@ -17,7 +16,7 @@ struct ConversationToolRow: View, Equatable {
     /// It's the newest edit in the turn the agent is on: its diff shows under it.
     var previews = false
     var onReview: (String?) -> Void = { _ in }
-    /// The thought that came with it, at its line's end in the compact chat.
+    /// The thought that came with it, at its line's end.
     var thought: ConversationTool?
 
     /// A command the agent is still running, timed and followed under its line.
@@ -29,14 +28,11 @@ struct ConversationToolRow: View, Equatable {
     }
 
     var body: some View {
-        // Under the line's words, which a plain line has no padding before.
-        let flush = nested || plain
         VStack(alignment: .leading, spacing: 0) {
             stepLine
             if command && (!tool.command.isEmpty || tool.tail?.isEmpty == false) {
                 ConversationStepTail(command: tool.command, lines: tool.tail ?? [])
-                    .padding(.leading, flush ? 14 : 24)
-                    .padding(.trailing, flush ? 0 : 10)
+                    .padding(.leading, 14)
                     .padding(.bottom, 8)
             }
         }
@@ -86,7 +82,7 @@ struct ConversationToolRow: View, Equatable {
 
     private var words: Text {
         stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed,
-                  retried: tool.retried, plain: plain)
+                  retried: tool.retried)
     }
 
     private var spoken: String {
@@ -110,7 +106,7 @@ struct ConversationCalls: View, Equatable {
     var commands = false
     let live: Bool
     let onOpenPath: (String) -> Void
-    /// The thought that came with them, at the line's end in the compact chat.
+    /// The thought that came with them, at the line's end.
     var thought: ConversationTool?
 
     static func == (a: Self, b: Self) -> Bool {
@@ -156,14 +152,14 @@ struct ConversationCalls: View, Equatable {
 
 /// A step line's words: what was done in the secondary color, what on, and how it
 /// went, in red when that's a failure. A `retried` one, a failure a later run of the
-/// same step put right, recedes: its subject secondary, the rest tertiary. A `plain`
-/// line sits right among the agent's words, so all of it is quieter than they are.
+/// same step put right, recedes: all but its subject tertiary. The line sits right
+/// among the agent's words, so all of it is quieter than they are.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       failed: Bool, retried: Bool = false, plain: Bool = false) -> Text {
+                       failed: Bool, retried: Bool = false) -> Text {
     var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
     if !subject.isEmpty {
         let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
-        text = text + Text(" ") + (retried || plain ? words.foregroundStyle(.secondary) : words)
+        text = text + Text(" ") + words.foregroundStyle(.secondary)
     }
     if !note.isEmpty {
         let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)

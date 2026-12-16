@@ -42,6 +42,20 @@ pub(super) fn terminals_frame(app: &AppHandle, hub: &RemoteHub, project: &str) -
     json!({ "t": "terminals", "project": project, "terminals": project_terminals(app, hub, project) })
 }
 
+/// Puts on each agent's status what its tab is called, for a phone listing a
+/// project whose terminals it hasn't fetched.
+pub(crate) fn name_agent_tabs(project: &mut Value, name_of: impl Fn(&str) -> Option<String>) {
+    for list in ["statusEntries", "seenEntries"] {
+        let entries = project.get_mut(list).and_then(Value::as_array_mut);
+        for entry in entries.into_iter().flatten() {
+            let pane = entry.get("paneID").and_then(Value::as_str);
+            if let Some(name) = pane.and_then(&name_of) {
+                entry["tab"] = json!(name);
+            }
+        }
+    }
+}
+
 /// Adds the conversation each terminal's tab runs, as the desktop reported it,
 /// for a paired Mac. One that opened the project after the agent started never
 /// heard it say, and without it the tab there is a plain terminal: no model
@@ -259,6 +273,24 @@ mod tests {
             json!({ "provider": "claude", "sessionId": "s-1" })
         );
         assert!(terminals[1].get("agentSession").is_none());
+    }
+
+    #[test]
+    fn an_agent_carries_its_tabs_name_once_it_is_known() {
+        let mut project = json!({
+            "statusEntries": [{ "paneID": "api-1" }, { "paneID": "api-2" }, {}],
+            "seenEntries": [{ "paneID": "api-1" }],
+        });
+        name_agent_tabs(&mut project, |pane| {
+            (pane == "api-1").then(|| "Fix login".to_string())
+        });
+        assert_eq!(
+            project,
+            json!({
+                "statusEntries": [{ "paneID": "api-1", "tab": "Fix login" }, { "paneID": "api-2" }, {}],
+                "seenEntries": [{ "paneID": "api-1", "tab": "Fix login" }],
+            })
+        );
     }
 
     #[test]

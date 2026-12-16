@@ -3003,7 +3003,7 @@ pub fn remote_project_roots() -> Vec<(String, SshSettings)> {
 }
 
 /// Saved project order from settings (`projectOrder`).
-fn project_order() -> Vec<String> {
+pub(crate) fn project_order() -> Vec<String> {
     load_settings()
         .get("projectOrder")
         .and_then(|v| v.as_array())

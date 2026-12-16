@@ -3,19 +3,10 @@ import type { SidebarAgentRow } from "./sidebarAgents";
 import { detectAICLI } from "./slashCommands";
 import type { TerminalTargetInfo } from "./store/terminalTargets";
 import { collectPersistedTabs, getProjectTerminals, type PersistedPaneNode } from "./terminals";
+import type { ProjectTab } from "./types";
 
 /** A pinned tab that runs an agent. */
-export interface PinnedAgentTab {
-  /** The live terminal, or null for a tab whose project isn't open here. */
-  id: string | null;
-  /** The tab's own id across restarts. */
-  key: string;
-  title: string;
-  /** The agent CLI the tab launches: "claude", "codex"… */
-  cli: string;
-  /** Its agent was quit and the tab is a plain shell now. */
-  ended: boolean;
-}
+export type PinnedAgentTab = Omit<ProjectTab, "pinned">;
 
 /** What `sidebarAgentRows` needs to list a project's pinned tabs. */
 export interface PinnedTabs {
@@ -43,14 +34,23 @@ function savedPinnedTabs(panes: PersistedPaneNode | undefined): PinnedAgentTab[]
 }
 
 /** A project's pinned agent tabs: the live ones its open tab strip publishes
- *  (`targets`), else those its saved tabs list. */
+ *  (`targets`), else those the connected computer it's on listed (`hosted`),
+ *  else those its saved tabs list. */
 export function pinnedAgentTabsOf(
   project: string,
   targets: readonly TerminalTargetInfo[] | undefined,
+  hosted?: readonly ProjectTab[],
 ): Pick<PinnedTabs, "tabs" | "live"> {
+  if (!targets && hosted) {
+    return { tabs: hosted.filter((t) => t.pinned && t.cli), live: hosted.some((t) => t.id !== null && t.cli) };
+  }
   if (!targets) return { tabs: savedPinnedTabs(getProjectTerminals(project).panes), live: false };
+  // An agent quit before its project opened here never says so to this window.
+  const quit = new Set(hosted?.flatMap((t) => (t.ended ? [t.id] : [])));
   const tabs = targets.flatMap((t) =>
-    t.pinned && t.agent ? [{ id: t.id, key: t.historyKey, title: t.label, cli: t.agent, ended: t.ended === true }] : [],
+    t.pinned && t.agent
+      ? [{ id: t.id, key: t.historyKey, title: t.label, cli: t.agent, ended: t.ended === true || quit.has(t.id) }]
+      : [],
   );
   return { tabs, live: true };
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { followHostTabs, withHostTabs, withReplacedHostTabs, withoutHostTabs } from "./hostTabs";
 import { type PaneLeaf, type PaneNode, makePaneLeaf, makeTerminal } from "../../paneTree";
+import { hostTerminalsOf } from "../../peer/hostTerminals";
+import { remoteTabOf } from "../../remoteTabs";
 
 const leaf = (node: PaneNode) => node as PaneLeaf;
 
@@ -57,6 +59,20 @@ describe("withHostTabs", () => {
       ["c-1", "claude --resume c-1"],
       ["x-1", "codex resume x-1"],
     ]);
+  });
+
+  // Its start command stays on the host, and the sidebar keeps a pinned tab
+  // listed only when it knows an agent runs there.
+  it("knows which agent the host runs in a tab, from the first listing or a later one", () => {
+    const listed = (cli: string) => hostTerminalsOf([{ id: "peer-aaaaaaaa-lpm-7", label: "Review", pinned: true, cli }]);
+    const agentIn = (tree: PaneNode) =>
+      remoteTabOf(leaf(tree).tabs[0], { localSessions: true, sessionsReachable: true }).cli;
+    const { tree } = withHostTabs(null, null, listed("codex"));
+    expect(agentIn(tree)).toBe("codex");
+    const shell = withHostTabs(null, null, listed("")).tree;
+    expect(agentIn(shell)).toBe("");
+    expect(agentIn(followHostTabs(shell, listed("claude"), ["peer-aaaaaaaa-lpm-7"]))).toBe("claude");
+    expect(followHostTabs(tree, listed("codex"), ["peer-aaaaaaaa-lpm-7"])).toBe(tree);
   });
 
   it("falls back to the first pane when focus points nowhere", () => {

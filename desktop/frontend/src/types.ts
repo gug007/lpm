@@ -315,6 +315,10 @@ export interface ProjectInfo {
   statusEntries: StatusEntry[];
   // Finished agents already opened, kept until archived (status/seen.rs).
   seenEntries?: StatusEntry[];
+  // On a connected computer's project: its agents' tabs, in tab order, the
+  // pinned ones without a terminal while that computer hasn't opened it
+  // (peer/projectTabs.ts).
+  tabs?: ProjectTab[];
   // A connected computer that isn't answering: what its agents do now isn't
   // known, whatever the two lists above hold.
   statusUnknown?: boolean;
@@ -350,6 +354,20 @@ export interface ProjectInfo {
   copyPorts?: number;
   // How far this copy's ports moved.
   portOffset?: number;
+}
+
+/** An agent's tab, as the sidebar lists it. */
+export interface ProjectTab {
+  /** The live terminal, or null for a tab whose project isn't open. */
+  id: string | null;
+  /** The tab's own id across restarts. */
+  key: string;
+  title: string;
+  /** The agent CLI the tab launches: "claude", "codex"… */
+  cli: string;
+  /** Its agent was quit and the tab is a plain shell now. */
+  ended: boolean;
+  pinned: boolean;
 }
 
 // What a project's new Claude sessions use, as written by the project menu.
@@ -932,6 +950,9 @@ export interface StatusEntry {
   // When this state began.
   timestamp: number;
   paneID?: string;
+  // What the tab it ran in was called, on a connected computer's agent that lost
+  // its terminal.
+  tab?: string;
   // When the agent picked the turn up, carried across the states within it —
   // absent when the turn's start was never seen. See status.rs.
   turnStart?: number;

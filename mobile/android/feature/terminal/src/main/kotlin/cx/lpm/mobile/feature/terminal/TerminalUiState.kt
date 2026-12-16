@@ -6,7 +6,6 @@ import cx.lpm.mobile.core.data.terminals.SavedAgentTab
 import cx.lpm.mobile.core.data.terminals.TerminalEnding
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
-import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.ConversationViewMode
 import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.HandoffAgent
@@ -47,7 +46,6 @@ data class TerminalUiState(
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
     val viewMode: TerminalViewMode = TerminalViewMode.Conversation,
-    val conversationDensity: ConversationDensity = ConversationDensity.Compact,
     val conversationView: ConversationViewMode = ConversationViewMode.Normal,
     val connectionReady: Boolean = true,
     /** What the phone kept of the tab, while the Mac is away. */

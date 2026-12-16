@@ -8,13 +8,11 @@ import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
-import cx.lpm.mobile.core.model.ConversationStepJoins
 import cx.lpm.mobile.core.model.PinnableMessage
 
 /**
  * One row of an agent's conversation. [live] while the agent is at work or waiting: a
- * call without its result is going on now. [readMark] goes on a reply's line, and [joins]
- * on steps cut from a longer run.
+ * call without its result is going on now. [readMark] goes on a reply's line.
  */
 @Composable
 internal fun ConversationRowView(
@@ -26,8 +24,7 @@ internal fun ConversationRowView(
     stoppedAfter: Int? = null,
     preview: String? = null,
     meter: ConversationMeterState? = null,
-    readMark: SessionReadMark? = null,
-    joins: ConversationStepJoins? = null
+    readMark: SessionReadMark? = null
 ) {
     when (row) {
         is ConversationRow.Steps -> ConversationStepsRow(
@@ -35,8 +32,7 @@ internal fun ConversationRowView(
             live,
             actions,
             modifier,
-            preview,
-            joins
+            preview
         )
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)

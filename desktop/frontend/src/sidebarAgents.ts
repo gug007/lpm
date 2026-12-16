@@ -108,7 +108,7 @@ export function projectAgentRows(
     return {
       key: entry.key,
       state: agentStateOf(entry.value),
-      title: tabTitles[entry.paneID ?? ""] || (!entry.paneID && pastNames[entry.key]) || provider,
+      title: tabTitles[entry.paneID ?? ""] || (!entry.paneID && (pastNames[entry.key] || entry.tab)) || provider,
       provider,
       terminalId: entry.paneID || null,
       since: turn?.since ?? null,

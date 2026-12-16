@@ -88,7 +88,7 @@ pub(crate) fn edit(app: &AppHandle, args: &Value) -> Result<Value, String> {
     let op: Op =
         serde_json::from_value(args.clone()).map_err(|e| format!("bad folder edit: {e}"))?;
     if let Op::Copies { order } = &op {
-        let current = project_order();
+        let current = config::project_order();
         config::merge_settings(json!({ "projectOrder": reorder_copies(&current, order) }))?;
     } else {
         let (mut order, mut wrap) = crate::remote::load_sidebar_layout()?;
@@ -104,18 +104,6 @@ pub(crate) fn edit(app: &AppHandle, args: &Value) -> Result<Value, String> {
     let _ = app.emit("projects-changed", ());
     let _ = app.emit("sidebar-changed", ());
     Ok(layout())
-}
-
-fn project_order() -> Vec<String> {
-    config::load_settings()
-        .get("projectOrder")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 fn apply(

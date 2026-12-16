@@ -3038,6 +3038,9 @@ struct StatusEntry: Identifiable {
     // The terminal this status belongs to; empty when the reporting agent didn't
     // name one (older servers, or a status raised outside a pane).
     let paneID: String
+    // What that terminal's tab is called, for a project whose terminals this phone
+    // hasn't fetched.
+    let tab: String
     // When the agent picked the turn up, carried across the states within it — 0
     // when the turn's start was never seen.
     let turnStart: Int
@@ -3058,6 +3061,7 @@ struct StatusEntry: Identifiable {
         priority = o["priority"] as? Int ?? 0
         timestamp = o["timestamp"] as? Int ?? 0
         paneID = o["paneID"] as? String ?? ""
+        tab = o["tab"] as? String ?? ""
         turnStart = o["turnStart"] as? Int ?? 0
         endedAt = o["endedAt"] as? Int ?? 0
         seenAt = o["seenAt"] as? Int ?? 0

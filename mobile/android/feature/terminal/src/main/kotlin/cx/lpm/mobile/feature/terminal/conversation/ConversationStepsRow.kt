@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.model.ConversationRow
-import cx.lpm.mobile.core.model.ConversationStepJoins
 import cx.lpm.mobile.core.model.edits
 import cx.lpm.mobile.core.model.work
 
@@ -31,7 +30,7 @@ internal fun StepOpen(open: Boolean) {
 }
 
 /**
- * A run of steps in the conversation's list: its card, or one line for what it came to
+ * A run of steps in the conversation's list: its lines, or one line for what it came to
  * once the agent has written past it in the turn it's on. A run with a step the reader has
  * open by then stays as it is, rather than shut on what they read.
  */
@@ -41,8 +40,7 @@ internal fun ConversationStepsRow(
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    preview: String? = null,
-    joins: ConversationStepJoins? = null
+    preview: String? = null
 ) {
     val open = remember { OpenSteps() }
     val folds = remember(row.over) { row.over && open.count == 0 }
@@ -57,7 +55,7 @@ internal fun ConversationStepsRow(
         )
     } else {
         CompositionLocalProvider(LocalOpenSteps provides open) {
-            ConversationStepsCard(row, live, actions, modifier, preview, joins)
+            ConversationStepsCard(row, live, actions, modifier, preview)
         }
     }
 }

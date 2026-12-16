@@ -27,9 +27,9 @@ import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * A line of the compact chat's run of steps: its step, with the thought that came with it
- * at the end of the line, "24s" beside a brain, which opens to the thought's words under
- * the line when the transcript kept them. The desktop's ConversationThoughtLine.
+ * A line of a run of steps: its step, with the thought that came with it at the end of the
+ * line, "24s" beside a brain, which opens to the thought's words under the line when the
+ * transcript kept them. The desktop's ConversationThoughtLine.
  */
 @Composable
 internal fun ConversationThoughtLine(

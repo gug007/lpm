@@ -150,8 +150,7 @@ internal fun ConversationAgentChat(
                             ConversationRowView(
                                 row.row,
                                 live = working,
-                                actions = actions,
-                                joins = row.joins
+                                actions = actions
                             )
                         }
                     }

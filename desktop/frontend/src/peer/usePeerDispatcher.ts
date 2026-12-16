@@ -4,6 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { PeerDispatchReply } from "../../bridge/commands";
 import { IS_MIRROR_WINDOW } from "../mirror";
 import { useAppStore } from "../store/app";
+import type { ProjectInfo } from "../types";
+import { withProjectTabs } from "./projectTabs";
 import { START_TERMINAL_CMDS } from "./router";
 
 // A peer spawned a terminal on this host via the generic dispatcher (the pty is
@@ -81,7 +83,8 @@ export function usePeerDispatcher(): void {
           try {
             adoptPeerTerminal(cmd, args, value);
           } catch {}
-          return PeerDispatchReply(reqId, true, value ?? null);
+          const answer = cmd === "list_projects" ? withProjectTabs(value as ProjectInfo[]) : value;
+          return PeerDispatchReply(reqId, true, answer ?? null);
         })
         .catch((err) => PeerDispatchReply(reqId, false, String(err)));
     })

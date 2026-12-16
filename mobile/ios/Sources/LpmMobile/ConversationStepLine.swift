@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// A line of a steps card that opens to more below it, tinted red when it failed and
-/// wasn't `retried`, or a call inside an opened line. In the compact chat the thought
-/// that came with the step sits at the line's end, a control of its own, its words
-/// opening under it.
+/// A step's line that opens to more below it, tinted red when it failed and wasn't
+/// `retried`, or a call inside an opened line. The thought that came with the step sits
+/// at the line's end, a control of its own, its words opening under it.
 struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: View>: View {
     let state: ConversationTool.State
     let running: Bool
@@ -101,8 +100,7 @@ extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView 
 }
 
 /// A step's line and what opens under it, tinted red when it failed, or a call inside
-/// an opened line. On a plain line, the compact chat's, its mark lines up with the
-/// words around it.
+/// an opened line. On a plain line its mark lines up with the words around it.
 struct ConversationStepBox<Content: View>: View {
     @Environment(\.plainSteps) private var plain
     var nested = false

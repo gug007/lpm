@@ -2,13 +2,12 @@ import SwiftUI
 
 /// A finished turn's work behind one line, "Worked 4m 12s" and then what it came
 /// to a part a kind, each with its icon and spaced apart: "1 agent", "read 3",
-/// "edited 5", "ran 2". It opens to its rows below it. The compact chat draws the
-/// line as a plain one, as it does steps. Steps of a turn still going have no time to
-/// say; theirs says the lines their edits came to.
+/// "edited 5", "ran 2". It opens to its rows below it. The line is a plain one, as
+/// steps are. Steps of a turn still going have no time to say; theirs says the lines
+/// their edits came to.
 struct ConversationWorkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.detailedChat) private var detailed
-    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let id: String
     let work: ConversationWork
     var edits: ConversationEditsSum?
@@ -18,7 +17,6 @@ struct ConversationWorkRow: View {
     private var expanded: Bool {
         detailed ? !actions.shut.wrappedValue.contains(id) : actions.opened.wrappedValue.contains(id)
     }
-    private var compact: Bool { density == .compact }
     private var worked: String? {
         guard edits == nil else { return nil }
         return work.worked.map { "Worked \(formatDuration(Int($0.rounded())))" } ?? "Worked"
@@ -63,7 +61,7 @@ struct ConversationWorkRow: View {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     ConversationMark(state: work.allFailed ? .failed : .done, running: false)
-                        .environment(\.plainSteps, compact)
+                        .environment(\.plainSteps, true)
                     // Two lines on a phone, where one would hide most of what the work did.
                     line
                         .font(.subheadline)
@@ -72,10 +70,7 @@ struct ConversationWorkRow: View {
                     ConversationChevron(expanded: expanded)
                 }
                 .frame(minHeight: 24)
-                .padding(.horizontal, compact ? 0 : 10)
-                .padding(.vertical, compact ? 3 : 7)
-                .background(compact ? Color.clear : Color.primary.opacity(0.05),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 3)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -89,7 +84,7 @@ struct ConversationWorkRow: View {
                     ForEach(Array(work.rows.enumerated()), id: \.element.id) { index, row in
                         ConversationRowView(row: row, live: live, actions: actions).equatable()
                             .id(row.id)
-                            .spaced(spaceAbove(index > 0 ? work.rows[index - 1] : nil, row, compact: compact))
+                            .spaced(spaceAbove(index > 0 ? work.rows[index - 1] : nil, row))
                     }
                 }
                 .modifier(ConversationWorkRail())

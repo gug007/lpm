@@ -127,8 +127,6 @@ internal fun TerminalRoute(
         // Terminal and Chat, in the "…" menu and on the composer's key bar.
         val views = TerminalViewChoice(
             mode = state.viewMode,
-            density = state.conversationDensity,
-            onPickDensity = viewModel::setConversationDensity,
             view = state.conversationView,
             onPickView = viewModel::setConversationView,
             onPick = viewModel::setViewMode
@@ -260,7 +258,7 @@ internal fun TerminalRoute(
                 conversation = {
                     val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf<String?>(null) }
-                    ConversationTheme(state.conversationDensity, state.conversationView) {
+                    ConversationTheme(state.conversationView) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
                             background = state.look.theme.backgroundColor,

@@ -6,7 +6,7 @@ struct ConversationStepOpen: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
 }
 
-/// A run of steps in the conversation's list: its card, or one line for what it came
+/// A run of steps in the conversation's list: its lines, or one line for what it came
 /// to once the agent has written past it in the turn it's on. A run with a step the
 /// reader has open by then stays as it is, rather than shut on what they read.
 struct ConversationStepsRow: View {
@@ -15,7 +15,6 @@ struct ConversationStepsRow: View {
     let over: Bool
     let live: Bool
     var preview: String?
-    var joins: ConversationStepJoins?
     let actions: ConversationRowActions
     @State private var reading = false
 
@@ -27,7 +26,7 @@ struct ConversationStepsRow: View {
                                 edits: ConversationEditsSum(calls.filter { $0.tool?.what == "edit" && $0.tool?.state == .done }),
                                 live: live, actions: actions)
         } else {
-            ConversationStepsCard(steps: steps, live: live, preview: preview, joins: joins, actions: actions)
+            ConversationStepsCard(steps: steps, live: live, preview: preview, actions: actions)
                 .onPreferenceChange(ConversationStepOpen.self) { open in
                     if !over { reading = open }
                 }

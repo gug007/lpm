@@ -51,7 +51,7 @@ struct ConversationAgentChat: View {
                                 ConversationRowView(row: row, live: shown.live,
                                                     open: opened.contains(row.id) || shut.contains(row.id), next: false,
                                                     stoppedAfter: shown.stopped[row.id], preview: nil,
-                                                    joins: drawn.joins, actions: actions)
+                                                    actions: actions)
                                     .equatable()
                             }
                             .id(row.id)

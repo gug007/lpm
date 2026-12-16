@@ -1,8 +1,8 @@
 package cx.lpm.mobile.core.model
 
 /**
- * A line of a run of steps in the compact chat: a step, and the [thought] that came with
- * it, shown at the line's end rather than on a line of its own.
+ * A line of a run of steps: a step, and the [thought] that came with it, shown at the
+ * line's end rather than on a line of its own.
  */
 data class ConversationStepLine(
     val step: ConversationStep,
@@ -49,8 +49,8 @@ data class ConversationStepLine(
         fun thoughtTime(verb: String): String? = THOUGHT_FOR.matchEntire(verb)?.groupValues?.get(1)
 
         /**
-         * Steps right under the words that said they'd take them, which the compact chat
-         * keeps close; [above] is the row over [row].
+         * Steps right under the words that said they'd take them, which are kept close;
+         * [above] is the row over [row].
          */
         fun hugsWords(above: ConversationRow?, row: ConversationRow): Boolean =
             row is ConversationRow.Steps && above.isWords

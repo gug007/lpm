@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -34,8 +35,14 @@ private const val LARGE_TEXT_LINES = 3
 private val PLAIN_FAILED_SHAPE = RoundedCornerShape(6.dp)
 
 /**
- * A line of a steps card, tinted red when its call failed, or a call inside an opened line.
- * In the compact chat's run of steps a line is plain, out to the words' edge.
+ * Inside a run of steps: its lines draw plain, not as a card's. Cards of their own
+ * (subagents, teammates) stay as they are.
+ */
+internal val LocalStepLines = staticCompositionLocalOf { false }
+
+/**
+ * A step's line, tinted red when its call failed, or a call inside an opened line. In a run
+ * of steps a line is plain, out to the words' edge.
  */
 @Composable
 internal fun StepBox(
