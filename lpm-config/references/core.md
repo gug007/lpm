@@ -257,6 +257,7 @@ copyCleanup: npm run db:drop -- "$LPM_PROJECT_NAME"
 - Join steps with `&&` so that a failed one stops the rest. A setup script that fails, or runs past 30 minutes, leaves the copy in place and starts nothing in it. A cleanup script that fails, or runs past 5 minutes, doesn't stop the delete; lpm says what it printed.
 - Put a script the whole team wants in the repo's `.lpm.yml`. The project file's own key wins over it, and `""` there turns the repo's off. lpm runs a script from `.lpm.yml` only after the user allows it in the app, and asks again when it changes.
 - A copy always uses its original's scripts, never ones its own branch brings. Copies of a pull request from a fork run neither. SSH projects have none.
+- `copySetup` also readies the folder that `lpm exec --with-changes` runs commands in, on a connected computer and on this one: before the first command there, and again once the script or a lockfile changes. Ignored files aren't there at first, so have the script install the dependencies too (`npm ci && …`). `LPM_PROJECT_NAME` is `<project>-run` then, and `LPM_ORIGINAL_ROOT` is set only where that computer has the project too. `copyCleanup` doesn't run for that folder. When the script fails, the command runs all the same.
 - Use an action instead for something to run on demand, and `worktreeFiles` for ignored files a worktree needs.
 
 ## Project detection

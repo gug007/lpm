@@ -12,6 +12,9 @@ use std::time::{Duration, SystemTime};
 
 /// The state the last run landed, which the next one starts from.
 const LANDED: &str = "refs/lpm/run";
+/// The code went with the connection it was sent on.
+pub(crate) const CODE_GONE: &str = "the code that was sent is gone. Run it again";
+
 /// Beside each folder, touched whenever it is used.
 const USED: &str = "used";
 const KEEP_UNUSED: Duration = Duration::from_secs(30 * 24 * 60 * 60);

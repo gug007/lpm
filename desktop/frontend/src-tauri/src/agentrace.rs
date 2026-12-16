@@ -1,8 +1,8 @@
 //! Which computer a command for any of them (agentany.rs) goes to: the order they
-//! are tried in, and the wait until one is free.
+//! are tried in, and the wait until one is free. Computers may join and leave
+//! that wait while it lasts.
 use crate::agentexec::TICK;
-use crate::runqueue::Turn;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -10,27 +10,27 @@ use std::time::{Duration, Instant};
 /// This computer, in `--on`, in `--prefer` and among the computers that ran one.
 pub(crate) const HERE: &str = "here";
 pub(crate) const STOPPED: &str = "lpm exec stopped, so nothing ran";
+pub(crate) const DENIED: &str = "the command was denied in lpm";
+pub(crate) const NONE_ON: &str =
+    "none of the computers switched on for this project can take work now. \
+    The user can switch another one on in the menu at the foot of the project in lpm";
 
-pub(crate) enum Won<R> {
-    Here(Turn),
-    There(usize, R),
-}
-
+/// What a computer says of the command it was asked to take; `R` is its turn there.
 pub(crate) enum Event<R> {
-    Won(Won<R>),
+    Won(R),
     /// Another run goes first there.
     Busy,
-    /// lpm asks whether the command may run on another computer.
+    /// lpm asks whether the command may run on it.
     Asking,
     Denied,
-    /// That computer can't take it after all.
+    /// It can't take it after all.
     Lost(String),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Spot {
-    Here,
-    There(usize),
+    /// It may take the command from now on.
+    Joined,
+    /// It may not any more, whatever it still says.
+    Left,
+    /// The user stopped the command, wherever it waits.
+    Stopped,
 }
 
 /// Computer (its slug, or [`HERE`]) → when it last took a run, as a count.
@@ -46,70 +46,118 @@ pub(crate) fn note_run(runs: &mut Runs, computer: &str) {
     runs.insert(computer.to_string(), next);
 }
 
-/// This computer, if it may be `here`, and the `others`, by slug: `prefer`
-/// first, then the one whose last run is the longest ago.
-pub(crate) fn order(here: bool, others: &[&str], prefer: &str, runs: &Runs) -> Vec<Spot> {
-    let name = |spot: &Spot| match spot {
-        Spot::Here => HERE,
-        Spot::There(i) => others[*i],
-    };
-    let mut spots: Vec<Spot> = here.then_some(Spot::Here).into_iter().collect();
-    spots.extend((0..others.len()).map(Spot::There));
-    spots.sort_by_key(|s| (name(s) != prefer, runs.get(name(s)).copied().unwrap_or(0)));
+/// The order to try `computers` in, as indexes: this one last when it is to be
+/// `spared`, then `prefer` first, then the one whose last run is the longest ago.
+pub(crate) fn order(computers: &[&str], prefer: &str, spared: bool, runs: &Runs) -> Vec<usize> {
+    let mut spots: Vec<usize> = (0..computers.len()).collect();
+    spots.sort_by_key(|i| {
+        let name = computers[*i];
+        (
+            spared && name == HERE,
+            name != prefer,
+            runs.get(name).copied().unwrap_or(0),
+        )
+    });
     spots
+}
+
+/// The computers a command may still go to, by index.
+struct Field<S> {
+    left: VecDeque<usize>,
+    open: Vec<usize>,
+    /// Another one was wanted when none was left.
+    wanting: bool,
+    start: S,
+}
+
+impl<S: FnMut(usize)> Field<S> {
+    fn step(&mut self) -> bool {
+        let Some(spot) = self.left.pop_front() else {
+            self.wanting = true;
+            return false;
+        };
+        self.wanting = false;
+        self.open.push(spot);
+        (self.start)(spot);
+        true
+    }
+
+    fn drop_out(&mut self, spot: usize) {
+        self.open.retain(|s| *s != spot);
+        self.left.retain(|s| *s != spot);
+    }
+
+    /// Whether one of them still may take it, the next one tried if need be.
+    fn goes_on(&mut self) -> bool {
+        !self.open.is_empty() || self.step()
+    }
 }
 
 /// Stand in line at the `spots`, the next one once those before it are busy or
 /// a question about one has been open for `patience`, until one is free. `say`
 /// passes a `PROGRESS` word on.
 pub(crate) fn race<R>(
-    spots: Vec<Spot>,
-    events: &Receiver<Event<R>>,
+    spots: Vec<usize>,
+    events: &Receiver<(usize, Event<R>)>,
     patience: Duration,
-    mut start: impl FnMut(Spot),
+    start: impl FnMut(usize),
     mut say: impl FnMut(&str) -> std::io::Result<()>,
-) -> Result<Won<R>, String> {
-    let mut left = spots.into_iter();
-    let mut open = 0;
-    let mut step = |open: &mut usize| match left.next() {
-        Some(spot) => {
-            *open += 1;
-            start(spot);
-            true
-        }
-        None => false,
+) -> Result<(usize, R), String> {
+    let mut field = Field {
+        left: spots.into(),
+        open: Vec::new(),
+        wanting: false,
+        start,
     };
-    step(&mut open);
+    field.step();
     let mut told = false;
     let mut asked: Option<Instant> = None;
     loop {
         if asked.is_some_and(|at| at.elapsed() >= patience) {
             asked = None;
-            step(&mut open);
+            field.step();
         }
         let word = match events.recv_timeout(TICK) {
-            Ok(Event::Won(won)) => return Ok(won),
-            Ok(Event::Denied) => return Err("the command was denied in lpm".into()),
-            Ok(Event::Asking) => {
+            Err(RecvTimeoutError::Timeout) => "tick",
+            Err(RecvTimeoutError::Disconnected) => return Err("the command was lost".into()),
+            Ok((_, Event::Stopped)) => return Err(crate::workruns::STOPPED.into()),
+            Ok((spot, Event::Joined)) => {
+                field.left.push_back(spot);
+                if field.wanting {
+                    field.step();
+                }
+                continue;
+            }
+            Ok((spot, Event::Left)) => {
+                field.drop_out(spot);
+                if !field.goes_on() {
+                    return Err(NONE_ON.into());
+                }
+                continue;
+            }
+            Ok((spot, _)) if !field.open.contains(&spot) => continue,
+            Ok((spot, Event::Won(turn))) => return Ok((spot, turn)),
+            Ok((_, Event::Denied)) => return Err(DENIED.into()),
+            Ok((_, Event::Asking)) => {
                 asked.get_or_insert_with(Instant::now);
                 "waiting"
             }
-            Ok(event) => {
-                if let Event::Lost(why) = event {
-                    open -= 1;
-                    if !step(&mut open) && open == 0 {
-                        return Err(why);
-                    }
-                } else if step(&mut open) {
+            Ok((_, Event::Busy)) => {
+                if field.step() || std::mem::replace(&mut told, true) {
                     continue;
+                }
+                "busy"
+            }
+            Ok((spot, Event::Lost(why))) => {
+                field.drop_out(spot);
+                if !field.step() && field.open.is_empty() {
+                    return Err(why);
                 }
                 if std::mem::replace(&mut told, true) {
                     continue;
                 }
                 "busy"
             }
-            Err(RecvTimeoutError::Timeout) => "tick",
-            Err(RecvTimeoutError::Disconnected) => return Err("the command was lost".into()),
         };
         say(word).map_err(|_| STOPPED)?;
     }

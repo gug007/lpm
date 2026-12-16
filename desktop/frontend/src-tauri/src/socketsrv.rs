@@ -247,6 +247,17 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
             crate::generate::cmd_agent_generate(args, app, peer, &mut writer)
         } else if first == "agent_signin" {
             crate::signin::cmd_agent_signin(args, app, peer, &mut writer)
+        } else if first == "agent_hint" {
+            // An automation's run has no one to allow its commands elsewhere.
+            if let Some(hint) = args
+                .first()
+                .filter(|_| !crate::runguard::from_run(peer))
+                .and_then(|project| crate::worksharing::hint(app, project))
+            {
+                let _ = writeln!(writer, "{hint}");
+            }
+            // The hook reads until the connection ends.
+            break;
         } else {
             let starting = crate::runguard_starts::before(&first, args, peer);
             let reply = process_command(&line, store, app);

@@ -6,6 +6,13 @@ export const WORK_SHARING_CHANGED = "work-sharing-changed";
 
 export type SharingState = "ready" | "offline" | "notAllowed" | "needsUpdate" | "otherSystem";
 
+// A command of the project (`lpm exec`), and for how long it had run when it was read.
+export interface WorkCommand {
+  id: number;
+  command: string;
+  ranMs: number;
+}
+
 // A computer that could take a project's heavy work (`lpm exec --on any`).
 export interface SharingComputer {
   id: string;
@@ -13,8 +20,24 @@ export interface SharingComputer {
   on: boolean;
   state: SharingState;
   platform: string;
-  running: string[];
+  running: WorkCommand[];
+  // The project's agents run commands there without being asked about.
+  always: boolean;
+  // Something can be done from here about its `state` (unblock).
+  canUse: boolean;
+  wake: "" | "waking" | "failed";
 }
+
+export interface SharedWork {
+  computers: SharingComputer[];
+  // The commands that wait for a free computer.
+  waiting: WorkCommand[];
+  // Letting the others go first while the first computer is on battery; null
+  // when it has none.
+  sparing: { on: boolean; onBattery: boolean } | null;
+}
+
+export const NO_WORK: SharedWork = { computers: [], waiting: [], sparing: null };
 
 export function canTakeWork(c: SharingComputer): boolean {
   return c.state === "ready";
@@ -30,21 +53,37 @@ export function isLastOn(c: SharingComputer, computers: SharingComputer[]): bool
   return on.length === 1 && on[0].id === c.id;
 }
 
-export function sharingLabel(computers: SharingComputer[]): string {
+// It goes last now, to spare its battery. Alone it takes the work all the same.
+export function isSpared(c: SharingComputer, { computers, sparing }: SharedWork): boolean {
+  if (c.id !== HERE || !sparing?.on || !sparing.onBattery) return false;
   const on = sharingOn(computers);
-  if (on.length === 0) return "No computer on";
-  return on.length === 1 ? `${on[0].name} only` : `${on.length} computers`;
+  return on.length > 1 && on.includes(c);
 }
 
-export function sharingSummary(computers: SharingComputer[]): string {
+export function sharingLabel({ computers, waiting }: SharedWork): string {
+  const on = sharingOn(computers);
+  let label = `${on.length} computers`;
+  if (on.length === 0) label = "No computer on";
+  else if (on.length === 1) label = `${on[0].name} only`;
+  return waiting.length > 0 ? `${label} · ${waiting.length} waiting` : label;
+}
+
+export function sharingSummary(work: SharedWork): string {
+  const { computers, waiting } = work;
+  const running = computers.reduce((sum, c) => sum + c.running.length, 0);
+  const busy = [running && `${running} running`, waiting.length && `${waiting.length} waiting`].filter(Boolean);
+  if (busy.length > 0) return busy.join(", ");
   const on = sharingOn(computers);
   if (on.length === 0) return "No computer that's on can take work now";
-  if (on.length === 1) return `All work runs on ${midSentence(on[0])}`;
+  if (on.length === 1) return `All work runs on ${midSentence(on[0].name)}`;
+  const spared = computers.find((c) => isSpared(c, work));
+  if (spared) return `${spared.name} is on battery, so it goes last`;
   return `Work is shared evenly between ${on.length} computers`;
 }
 
-function midSentence(c: SharingComputer): string {
-  return c.name === M.ThisMachine ? M.thisMachine : c.name;
+// A computer's name, as said inside a sentence.
+export function midSentence(name: string): string {
+  return name === M.ThisMachine ? M.thisMachine : name;
 }
 
 const SYSTEMS: Record<string, string> = { macos: "macOS", linux: "Linux", windows: "Windows" };
@@ -53,28 +92,39 @@ function systemName(platform: string): string {
   return SYSTEMS[platform] ?? platform;
 }
 
-// What the user can do about a computer that can't be used.
-export function sharingFix(c: SharingComputer): string | undefined {
-  if (c.state === "notAllowed") return `Settings → Connections → ${c.name} → Let agents here run commands there`;
-  if (c.state === "needsUpdate") return `Update lpm on ${c.name}`;
-  return undefined;
+// The button that makes a computer usable, and what it does in full.
+export function unblock(c: SharingComputer): { label: string; title: string } | null {
+  if (!c.canUse) return null;
+  switch (c.state) {
+    case "notAllowed":
+      return { label: "Allow", title: `Let agents here run commands on ${c.name}` };
+    case "offline":
+      return { label: "Wake", title: `Wake ${c.name} if it's asleep` };
+    case "otherSystem":
+      return { label: "Use anyway", title: `Use it when the project's commands run on ${systemName(c.platform)} too` };
+    default:
+      return null;
+  }
 }
 
-export function sharingStatus(c: SharingComputer, computers: SharingComputer[]): string {
-  if (c.running.length > 1) return `Running ${c.running.length} commands`;
-  if (c.running.length === 1) return `Running ${c.running[0]}`;
+// Why a computer can't take work now.
+export function unusableStatus(c: SharingComputer): string {
   switch (c.state) {
     case "offline":
-      return "Offline";
+      if (c.wake === "waking") return "Waking it…";
+      return c.wake === "failed" ? "Didn't wake" : "Offline";
     case "notAllowed":
-      return "Doesn't allow commands";
+      return "No commands yet";
     case "needsUpdate":
       return "Needs a newer lpm";
-    case "otherSystem": {
-      const here = computers.find((other) => other.id === HERE);
-      return `Runs ${systemName(c.platform)}, not ${systemName(here?.platform ?? "")}`;
-    }
     default:
-      return c.on ? "Ready" : "Not used for this project";
+      return systemName(c.platform);
   }
+}
+
+// What a computer that can take work does now, when it runs nothing.
+export function idleStatus(c: SharingComputer, work: SharedWork): string {
+  if (!c.on) return "Not used for this project";
+  if (isSpared(c, work)) return "On battery, used last";
+  return c.always ? "Ready, always allowed" : "Ready";
 }

@@ -20,6 +20,7 @@ use crate::ignoredrun::{self, AgentCopy, Outcome, Remote, Side};
 use crate::ignoredscan::FileRec;
 use crate::peerclient::PeerClientHub;
 use crate::runfolder::{self, changed_since, split_names, Sent};
+use crate::workruns::{self, Run};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -180,13 +181,15 @@ impl Code {
         )
     }
 
-    /// Send `sent` for the command `exec_id`: `PROGRESS sending <bytes> <total>`.
+    /// Send `sent` for the command `exec_id`, unless the user stops its `menu`
+    /// entry: `PROGRESS sending <bytes> <total>`.
     pub(crate) fn send<'a>(
         &'a self,
         sent: &'a Sent,
         hub: &'a PeerClientHub,
         slug: &'a str,
         exec_id: &str,
+        menu: &Run,
         w: &mut impl Write,
     ) -> Result<SentCode<'a>, String> {
         writeln!(w, "PROGRESS sending 0 0").map_err(|_| STOPPED)?;
@@ -212,6 +215,9 @@ impl Code {
         let pack = TempPath::try_from_path(packing::pack(root, code.sent.target(), &haves)?)
             .map_err(|e| e.to_string())?;
         each_piece(&pack, MAX_PACK_BYTES, |b64, done, total| {
+            if menu.stopped() {
+                return Err(workruns::STOPPED.to_string());
+            }
             let piece = json!({ "t": "agentWorkPut", "id": code.work_id, "b64": b64 });
             hub.peer_request(slug, CHUNK_TIMEOUT, piece)?;
             writeln!(w, "PROGRESS sending {done} {total}").map_err(|_| STOPPED.to_string())

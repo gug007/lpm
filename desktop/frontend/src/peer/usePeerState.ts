@@ -118,6 +118,8 @@ export interface PeerClient {
   lastSyncAt?: number;
   lastError?: string;
   autoSync?: boolean;
+  // The two never synced and nobody has chosen yet: ask before the first one.
+  autoSyncOffer?: boolean;
   // Reachability over SSH, when this peer is behind a forward: `sshHost` is the
   // destination and `tunnel` is up/connecting/down. Reported apart from
   // `connected` because a dead forward and a dead host look identical and are

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectsOnlyToMacs, isLinuxHost, managesHostInstall, peerNoun } from "./platform";
+import { connectsOnlyToMacs, isLinuxHost, managesHostInstall, peerNoun, sharedWords } from "./platform";
 
 describe("isLinuxHost", () => {
   it("splits Linux hosts from Macs", () => {
@@ -79,5 +79,14 @@ describe("connectsOnlyToMacs", () => {
   it("goes by what is paired once anything is", () => {
     expect(connectsOnlyToMacs([{ platform: "macos" }], false)).toBe(true);
     expect(connectsOnlyToMacs([{ platform: "macos" }, { platform: "windows", headless: false }], true)).toBe(false);
+  });
+});
+
+describe("sharedWords", () => {
+  it("says Macs only when both are", () => {
+    expect(sharedWords({ platform: "macos" }, true).plural).toBe("Macs");
+    expect(sharedWords({}, true).plural).toBe("Macs");
+    expect(sharedWords({ platform: "windows" }, true).plural).toBe("computers");
+    expect(sharedWords({ platform: "macos" }, false).plural).toBe("computers");
   });
 });

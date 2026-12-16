@@ -5,7 +5,8 @@ use super::*;
 
 /// A per-session key alone can't tell the tab's agent from one it launched:
 /// both report the same pane. The reporting pid is what places them in the
-/// process tree, so every hook that speaks for an agent must carry one.
+/// process tree, so every hook that speaks for an agent must carry one. The one
+/// that only asks what lpm has to say speaks for none.
 #[test]
 fn every_agent_hook_reports_the_pid_it_ran_under() {
     let dir = tempfile::tempdir().unwrap();
@@ -16,7 +17,7 @@ fn every_agent_hook_reports_the_pid_it_ran_under() {
         for e in entries.as_array().unwrap() {
             let cmd = e["hooks"][0]["command"].as_str().unwrap();
             assert!(
-                cmd.contains(" --reporter-pid=$PPID\""),
+                cmd.contains(" --reporter-pid=$PPID\"") || cmd.contains("agent_hint"),
                 "claude {ev}: {cmd}"
             );
         }
@@ -26,7 +27,10 @@ fn every_agent_hook_reports_the_pid_it_ran_under() {
     for (ev, entries) in v["hooks"].as_object().unwrap() {
         for e in entries.as_array().unwrap() {
             let cmd = e["hooks"][0]["command"].as_str().unwrap();
-            assert!(cmd.contains(" --reporter-pid=$PPID\""), "codex {ev}: {cmd}");
+            assert!(
+                cmd.contains(" --reporter-pid=$PPID\"") || cmd.contains("agent_hint"),
+                "codex {ev}: {cmd}"
+            );
         }
     }
 }
@@ -273,5 +277,68 @@ fn a_hook_that_holds_its_frame_back_still_exits_zero() {
             out.status.code()
         );
         assert!(out.stdout.is_empty(), "{shell} printed {:?}", out.stdout);
+    }
+}
+
+/// What the hint hook prints when the app answers `reply`, and what it asked.
+#[cfg(unix)]
+fn hinted(form: &str, payload: &str, reply: &'static str) -> (String, Option<String>) {
+    use std::io::{BufRead, BufReader, Write};
+    let dir = tempfile::tempdir().unwrap();
+    let sock = dir.path().join("s.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+    let app = std::thread::spawn(move || {
+        let (mut conn, _) = listener.accept().unwrap();
+        let mut asked = String::new();
+        BufReader::new(&conn).read_line(&mut asked).unwrap();
+        conn.write_all(reply.as_bytes()).unwrap();
+        asked
+    });
+    let mut child = std::process::Command::new("sh")
+        .args(["-c", form])
+        .env("LPM_SOCKET_PATH", &sock)
+        .env("LPM_PROJECT_NAME", "Bob's app")
+        .env("LPM_PANE_ID", "pane-1")
+        .env("HOME", dir.path())
+        .env_remove("TMUX")
+        .env_remove("CURSOR_VERSION")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(payload.as_bytes()).unwrap();
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "a hook never fails");
+    let quiet = !app.is_finished() && {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        !app.is_finished()
+    };
+    let asked = (!quiet).then(|| app.join().unwrap());
+    (String::from_utf8(out.stdout).unwrap(), asked)
+}
+
+#[cfg(unix)]
+#[test]
+fn an_agent_that_starts_reads_what_lpm_has_to_say() {
+    let start =
+        r#"{"session_id":"s1","cwd":"/x","hook_event_name":"SessionStart","source":"startup"}"#;
+    let claude: serde_json::Value =
+        serde_json::from_slice(&super::claude::merge_claude_hooks(b"{}").unwrap()).unwrap();
+    let codex: serde_json::Value =
+        serde_json::from_slice(&super::codex::merge_codex_hooks(b"{}").unwrap()).unwrap();
+    for (hooks, at) in [(claude, 1), (codex, 2)] {
+        let cmd = hooks["hooks"]["SessionStart"][at]["hooks"][0]["command"]
+            .as_str()
+            .unwrap();
+        let (said, asked) = hinted(cmd, start, "lpm: share it\n");
+        assert_eq!(said, "lpm: share it\n");
+        assert_eq!(asked.unwrap(), "agent_hint 'Bob'\"'\"'s app'\n");
+        assert_eq!(hinted(cmd, start, "ERROR: unknown command\n").0, "");
+        assert_eq!(hinted(cmd, start, "").0, "", "nothing to say");
+        let resumed = start.replace("startup", "resume");
+        let (said, asked) = hinted(cmd, &resumed, "lpm: share it\n");
+        assert!(said.is_empty() && asked.is_none(), "told when it started");
     }
 }

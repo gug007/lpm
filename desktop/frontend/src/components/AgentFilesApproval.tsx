@@ -32,10 +32,12 @@ export function AgentFilesApproval() {
   const active = requests[0] ?? null;
   if (!active) return null;
 
-  const answer = (decision: "deny" | "once" | "tab") => {
+  const answer = (decision: "deny" | "once" | "tab" | "project") => {
     void PeerAgentAnswer(active.id, decision);
     setRequests((cur) => cur.filter((r) => r.id !== active.id));
   };
+
+  const always = active.kind === "run" && active.projectGrant;
 
   return (
     <Modal
@@ -49,7 +51,12 @@ export function AgentFilesApproval() {
         <button type="button" onClick={() => answer("deny")} className={BUTTON}>
           Deny
         </button>
-        {active.tabGrant && (
+        {always && (
+          <button type="button" onClick={() => answer("project")} className={BUTTON}>
+            Always in this project
+          </button>
+        )}
+        {active.tabGrant && !always && (
           <button type="button" onClick={() => answer("tab")} className={BUTTON}>
             Allow for this tab
           </button>

@@ -1,6 +1,6 @@
 // Codex: lpm's hooks in $CODEX_HOME/hooks.json, with the hooks feature switched
 // on and the entries trusted in its config.toml.
-use super::sh::{send_cmd, Hook, SID_SED};
+use super::sh::{hint_cmd, send_cmd, Hook, SID_SED};
 use super::{append_hook, strip_hooks_json_at, strip_lpm_hooks, write_remote_file, Agent, MARKER};
 use crate::hookform::HookForm;
 use serde_json::{json, Map, Value};
@@ -158,8 +158,8 @@ pub(super) fn merge_codex_hooks(data: &[u8]) -> Option<Vec<u8>> {
     merge_codex_hooks_in(data, &HookForm::Shell)
 }
 
-/// The Codex events lpm reports on. In the CLI form one SessionStart run sends
-/// both the status and the resume id the sh form splits across two entries.
+/// The Codex events lpm reports on. In the CLI form one SessionStart run does
+/// all that the sh form splits across its entries.
 pub(super) const CODEX_EVENTS: [&str; 12] = [
     "SessionStart",
     "PreCompact",
@@ -232,15 +232,20 @@ fn codex_shell_events() -> Vec<(&'static str, Vec<Value>)> {
     let permission = codex_permission_request_cmd();
 
     // Each event maps to its ordered list of hook entries. SessionStart carries
-    // two: the status ping plus the resume-capture hook that reports Codex's
-    // real session id back to the socket (Codex has no --session-id-at-launch).
+    // three: the status ping, the resume-capture hook that reports Codex's real
+    // session id back to the socket (Codex has no --session-id-at-launch), and
+    // what lpm has to tell the agent.
     // PostToolUse flips Waiting back to Running once a tool (or an answered
     // request_user_input) completes. A PermissionRequest is only announced once
     // no PostToolUse has said the call went ahead without asking (socketsrv.rs).
     vec![
         (
             "SessionStart",
-            vec![codex_entry(&set_running), codex_entry(&set_resume)],
+            vec![
+                codex_entry(&set_running),
+                codex_entry(&set_resume),
+                codex_entry(&hint_cmd(codex_root_gate())),
+            ],
         ),
         ("UserPromptSubmit", vec![codex_entry(&set_running)]),
         ("PreToolUse", vec![codex_entry(&pre_tool)]),

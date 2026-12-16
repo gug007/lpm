@@ -19,12 +19,7 @@ const ROLLOUT_WINDOWS: [u64; 2] = [1 << 20, 16 << 20];
 
 pub(super) fn frames(event: &str, payload: &Value, env: &HookEnv) -> Vec<String> {
     let key = format!("codex_{}", env.pane);
-    // Codex runs the tab's hooks inside thread-spawned sub-agents too; their
-    // payloads carry `agent_id` and their turns end in SubagentStop, so only the
-    // root thread may speak for the tab's status. Its hidden memory-consolidation
-    // thread carries no `agent_id` and reports no Stop, but works in the memory
-    // folder under CODEX_HOME.
-    let root = payload.get("agent_id").is_none() && !in_codex_memories(payload, env);
+    let root = is_root(payload, env);
     let status = |value: &str| root.then(|| status_frame(&key, value, env));
     match event {
         "SessionStart" => status(CODEX_RUNNING)
@@ -70,6 +65,15 @@ pub(super) fn frames(event: &str, payload: &Value, env: &HookEnv) -> Vec<String>
         }
         _ => Vec::new(),
     }
+}
+
+/// Codex runs the tab's hooks inside thread-spawned sub-agents too; their
+/// payloads carry `agent_id` and their turns end in SubagentStop, so only the
+/// root thread may speak for the tab's status. Its hidden memory-consolidation
+/// thread carries no `agent_id` and reports no Stop, but works in the memory
+/// folder under CODEX_HOME.
+pub(super) fn is_root(payload: &Value, env: &HookEnv) -> bool {
+    payload.get("agent_id").is_none() && !in_codex_memories(payload, env)
 }
 
 fn in_codex_memories(payload: &Value, env: &HookEnv) -> bool {

@@ -32,7 +32,12 @@ fn claude_cli_form_covers_the_sh_forms_events_in_exec_form() {
     let sh: Value = serde_json::from_slice(&merge_claude_hooks(b"{}").unwrap()).unwrap();
     let exec: Value =
         serde_json::from_slice(&merge_claude_hooks_in(b"{}", &cli()).unwrap()).unwrap();
-    assert_eq!(events_and_matchers(&exec), events_and_matchers(&sh));
+    let mut shell = events_and_matchers(&sh);
+    for (_, matchers) in &mut shell {
+        // One run does what the sh form splits into an entry each.
+        matchers.dedup();
+    }
+    assert_eq!(events_and_matchers(&exec), shell);
     for (event, entries) in exec["hooks"].as_object().unwrap() {
         let hook = &entries[0]["hooks"][0];
         assert_eq!(hook["type"], "command");

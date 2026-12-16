@@ -7,11 +7,15 @@
 // rest of that tab's life. What the command prints comes back as it prints it,
 // and when `lpm exec` goes away the command there is stopped. With
 // `--with-changes` the code it runs on goes first (agentcode.rs).
-use crate::agentapprove::{self, Caller, Decision, Kind, Request, What};
+use crate::agentapprove::{self, Caller, Decision, Request, What};
+use crate::agentbatch::Part;
 use crate::agentcode::Code;
+use crate::agentrace::DENIED;
 use crate::peerclient::{take_computer, Computer, PeerClientHub};
 use crate::runfolder::Sent;
-use crate::worksharing;
+use crate::runsetup::Setup;
+use crate::workruns::{self, Run};
+use crate::{agentgrant, worksharing};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::Deserialize;
@@ -46,6 +50,14 @@ pub(crate) struct Ask {
     pub(crate) bring: Vec<String>,
     /// The computer `--on any` tries first.
     pub(crate) prefer: String,
+    /// `--on any` doesn't run it again when the connection to one is lost.
+    pub(crate) once: bool,
+    #[serde(flatten)]
+    pub(crate) part: Part,
+    /// The command and what to bring back as they were written, when this is only
+    /// a part of them: a person is asked about all of it.
+    #[serde(skip)]
+    pub(crate) whole: Option<(String, Vec<String>)>,
 }
 
 impl Ask {
@@ -57,11 +69,14 @@ impl Ask {
     }
 }
 
-/// The code that goes with a command, and the turn it already has, if any.
+/// The code that goes with a command, what readies the folder it lands in, and
+/// the turn it already has, if any.
 pub(crate) struct Along<'a> {
     pub(crate) code: &'a Code,
     pub(crate) sent: &'a Sent,
+    pub(crate) setup: Option<&'a Setup>,
     pub(crate) turn: Option<&'a str>,
+    pub(crate) run: &'a Run,
 }
 
 pub(crate) fn parse(args: &[String]) -> Result<Ask, String> {
@@ -73,6 +88,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Ask, String> {
     if ask.command.trim().is_empty() {
         return Err("say what to run after --".into());
     }
+    ask.part.check()?;
     Ok(ask)
 }
 
@@ -80,6 +96,10 @@ enum Event {
     Out(&'static str, Vec<u8>),
     /// It waits for another run there, which runs this command.
     Queued(String),
+    /// Its turn came.
+    Started,
+    /// The user stopped it in lpm.
+    Stopped,
     Done(Result<Value, String>),
 }
 
@@ -105,18 +125,19 @@ pub(crate) fn route_output(v: &Value) {
     }
 }
 
-/// An `agentExecState` frame: the command hasn't started, and why.
+/// An `agentExecState` frame: the command hasn't started, and why, or now has.
 pub(crate) fn route_state(v: &Value) {
     let id = v["id"].as_str().unwrap_or_default();
-    if v["state"] != "queued" {
-        return;
-    }
+    let event = match v["state"].as_str() {
+        Some("queued") => Event::Queued(v["behind"].as_str().unwrap_or_default().to_string()),
+        Some("started") => Event::Started,
+        _ => return,
+    };
     if let Some(tx) = running().lock().unwrap().get(id) {
-        let behind = v["behind"].as_str().unwrap_or_default();
-        let _ = tx.send(Event::Queued(behind.to_string()));
-        return;
+        let _ = tx.send(event);
+    } else if matches!(event, Event::Queued(_)) {
+        crate::agentlook::route_busy(id, v["short"] == true);
     }
-    crate::agentany::route_busy(id, v["short"] == true);
 }
 
 /// `NAME[:PATH]`: the computer, and the folder there the command starts in
@@ -147,7 +168,7 @@ fn target(on: &str, computers: Vec<Computer>) -> Result<(Computer, String), Stri
     if !computer.policy.run {
         return Err(format!(
             "agents here can't run commands on {} yet. In lpm, open Settings → Connections → {} \
-             and turn on letting this computer's agents run commands there",
+             and turn on agents working on both",
             computer.name, computer.name
         ));
     }
@@ -177,56 +198,81 @@ fn code_target(on: &str, computers: Vec<Computer>) -> Result<Computer, String> {
 
 /// The question whether `ask` may run in `cwd` on `computer`.
 pub(crate) fn request(
+    app: &AppHandle,
     who: &Caller,
     ask: &Ask,
     computer: &Computer,
     cwd: &str,
-    code: Option<&Code>,
+    code: Option<(&Code, Option<&Setup>)>,
 ) -> Request {
+    let (command, brings) = ask.whole.clone().unwrap_or_else(|| {
+        let brings = code.map(|(code, _)| code.bring.clone());
+        (ask.command.clone(), brings.unwrap_or_default())
+    });
     let run = What::Run {
-        command: ask.command.clone(),
+        command,
         cwd: format!("{}:{cwd}", computer.name),
-        code: code.map(|c| c.root.clone()),
-        brings: code.map(|c| c.bring.clone()).unwrap_or_default(),
+        code: code.map(|(code, _)| code.root.clone()),
+        brings,
+        setup: code.and_then(|(_, setup)| setup.map(|s| s.command.clone())),
+        parts: ask.part.of(),
     };
-    Request::new(who, &ask.project, &computer.name, run, true)
+    let mut req = Request::new(who, &ask.project, &computer.name, run, true);
+    if let Some(project) = agentgrant::offered(app, who, computer) {
+        req.project = project;
+        req.project_grant = true;
+    }
+    req
 }
 
-/// A person's yes, unless the tab was already allowed to run commands there.
+/// A person's yes, unless the tab or its project was already allowed to run
+/// commands there.
 fn approve(
     app: &AppHandle,
     w: &mut impl Write,
     computer: &Computer,
     ask: &Ask,
     cwd: &str,
-    code: Option<&Code>,
+    code: Option<(&Code, Option<&Setup>)>,
     who: &Caller,
 ) -> Result<(), String> {
-    if who.granted(Kind::Run, &computer.slug) {
+    if agentgrant::granted(app, who, computer) {
         return Ok(());
     }
-    let req = request(who, ask, computer, cwd, code);
+    let req = request(app, who, ask, computer, cwd, code);
+    let project = req.project.clone();
     let _ = writeln!(w, "PROGRESS waiting");
     let decision = agentapprove::ask(app, req)?;
     if decision == Decision::Deny {
-        return Err("the command was denied in lpm".into());
+        return Err(DENIED.into());
     }
-    who.keep(decision, Kind::Run, &computer.slug);
+    agentgrant::keep(app, who, decision, computer, &project);
     Ok(())
 }
 
 /// Run the command there, passing on what it prints: `PROGRESS out|err <hex>`,
 /// and `PROGRESS queued <hex>` while another run there goes first. Ends the
-/// command there when `lpm exec` stops listening.
+/// command there when `lpm exec` stops listening or the user stops its `menu` entry.
 fn run_there(
     app: &AppHandle,
     w: &mut impl Write,
     slug: &str,
     id: &str,
     mut frame: Value,
+    menu: Option<&Run>,
 ) -> Result<Value, String> {
     let (tx, rx) = channel();
     running().lock().unwrap().insert(id.to_string(), tx.clone());
+    if let Some(menu) = menu {
+        let tx = tx.clone();
+        menu.on_stop(move || {
+            let _ = tx.send(Event::Stopped);
+        });
+        if menu.stopped() {
+            running().lock().unwrap().remove(id);
+            return Err(workruns::STOPPED.into());
+        }
+    }
     frame["t"] = json!("agentExec");
     frame["id"] = json!(id);
     let (app2, slug2) = (app.clone(), slug.to_string());
@@ -234,20 +280,31 @@ fn run_there(
         let hub = app2.state::<PeerClientHub>();
         let _ = tx.send(Event::Done(hub.peer_request(&slug2, LONGEST, frame)));
     });
+    let stop = |why: &str| {
+        let frame = json!({ "t": "agentExecKill", "id": id }).to_string();
+        let _ = app.state::<PeerClientHub>().send_waiting(slug, frame);
+        Err(why.to_string())
+    };
     let result = loop {
         let sent = match rx.recv_timeout(TICK) {
             Ok(Event::Out(stream, bytes)) => {
                 writeln!(w, "PROGRESS {stream} {}", hex::encode(&bytes))
             }
-            Ok(Event::Queued(behind)) => writeln!(w, "PROGRESS queued {}", hex::encode(behind)),
+            Ok(Event::Queued(behind)) => {
+                menu.iter().for_each(|m| m.waits());
+                writeln!(w, "PROGRESS queued {}", hex::encode(behind))
+            }
+            Ok(Event::Started) => {
+                menu.iter().for_each(|m| m.runs_on(slug));
+                Ok(())
+            }
+            Ok(Event::Stopped) => break stop(workruns::STOPPED),
             Ok(Event::Done(result)) => break result,
             Err(RecvTimeoutError::Timeout) => writeln!(w, "PROGRESS tick"),
             Err(RecvTimeoutError::Disconnected) => break Err("the command was lost".into()),
         };
         if sent.and_then(|_| w.flush()).is_err() {
-            let stop = json!({ "t": "agentExecKill", "id": id }).to_string();
-            let _ = app.state::<PeerClientHub>().send_waiting(slug, stop);
-            break Err("lpm exec stopped, so the command was stopped too".into());
+            break stop("lpm exec stopped, so the command was stopped too");
         }
     };
     running().lock().unwrap().remove(id);
@@ -291,17 +348,25 @@ fn run(
         (computer, cwd, None)
     };
     let who = agentapprove::caller(app, peer, &ask.pane);
-    let just_code = code.as_ref().map(|(code, _)| code);
-    if let Some(code) = just_code {
-        ask.set_project(app, &who, code);
-    }
-    approve(app, w, &computer, &ask, &cwd, just_code, &who)?;
-    let along = code.as_ref().map(|(code, sent)| Along {
-        code,
-        sent,
+    let Some((code, sent)) = code else {
+        if let Some(project) = worksharing::tab_project(app, &who) {
+            ask.project = project;
+        }
+        approve(app, w, &computer, &ask, &cwd, None, &who)?;
+        return run_on(app, w, &computer, &ask, &cwd, None, &who);
+    };
+    ask.set_project(app, &who, &code);
+    let setup = Setup::of(&ask.project, &code.root, &sent);
+    let what = Some((&code, setup.as_ref()));
+    approve(app, w, &computer, &ask, &cwd, what, &who)?;
+    let along = Along {
+        code: &code,
+        sent: &sent,
+        setup: setup.as_ref(),
         turn: None,
-    });
-    run_on(app, w, &computer, &ask, &cwd, along, &who)
+        run: &Run::new(app, &ask.project, &ask.command),
+    };
+    run_on(app, w, &computer, &ask, &cwd, Some(along), &who)
 }
 
 /// Run the allowed command on `computer`: the reply `lpm exec` reads.
@@ -317,19 +382,25 @@ pub(crate) fn run_on(
     let hub = app.state::<PeerClientHub>();
     let id = uuid::Uuid::new_v4().to_string();
     let mut frame = json!({ "command": ask.command, "cwd": cwd });
-    let _running = along
-        .is_some()
-        .then(|| worksharing::running(app, &ask.project, &computer.slug, &ask.command));
+    let menu = along.as_ref().map(|along| along.run);
     let sent = match along {
-        Some(Along { code, sent, turn }) => {
-            let sent = code.send(sent, hub.inner(), &computer.slug, &id, w)?;
+        Some(Along {
+            code,
+            sent,
+            setup,
+            turn,
+            run,
+        }) => {
+            run.runs_on(&computer.slug);
+            let sent = code.send(sent, hub.inner(), &computer.slug, &id, run, w)?;
             frame["work"] = sent.work();
             frame["work"]["turn"] = json!(turn);
+            frame["work"]["setup"] = json!(setup.map(Setup::frame));
             Some(sent)
         }
         None => None,
     };
-    let result = run_there(app, w, &computer.slug, &id, frame);
+    let result = run_there(app, w, &computer.slug, &id, frame, menu);
     let (code, error) = match &result {
         Ok(v) => (v["code"].as_i64(), None),
         Err(e) => (None, Some(e.clone())),

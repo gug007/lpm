@@ -1084,7 +1084,7 @@ export const ROWS = {
     id: "connections.peers",
     label: "Connections",
     description: "Control another machine's projects from this one",
-    keywords: ["peer", "remote", "mac", "linux", "server", "host", "nearby", "discover", "agent", "copy files", "lpm cp", "run commands", "lpm exec"],
+    keywords: ["peer", "remote", "mac", "linux", "server", "host", "nearby", "discover", "agent", "copy files", "lpm cp", "run commands", "lpm exec", "config", "sync", "access"],
   },
   "connections.tailscale": {
     kind: "row",

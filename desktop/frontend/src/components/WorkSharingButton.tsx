@@ -15,7 +15,9 @@ const MENU_WIDTH = 372;
 // The footer's button for which computers take the project's heavy work, there
 // only once a connected one lets agents here run commands on it.
 export function WorkSharingButton({ projectName, active }: { projectName: string; active: boolean }) {
-  const { computers, setOn } = useWorkSharing(projectName, active);
+  const controls = useWorkSharing(projectName, active);
+  const { work, refresh } = controls;
+  const { computers } = work;
   const [open, setOpen] = useState(false);
   const menu = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
     open,
@@ -41,7 +43,11 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
     <div ref={menu.triggerRef}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // Whether it is on battery comes with no event of its own.
+          if (!open) void refresh();
+          setOpen(!open);
+        }}
         aria-expanded={open}
         aria-haspopup="dialog"
         title="Computers that run this project's heavy work"
@@ -52,14 +58,14 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
         <span className={busy ? "text-[var(--accent-blue-text)]" : undefined}>
           <ComputersIcon />
         </span>
-        <span className="max-w-[160px] truncate">{sharingLabel(computers)}</span>
+        <span className="max-w-[240px] truncate">{sharingLabel(work)}</span>
         <ChevronDownIcon />
       </button>
       {open &&
         menu.style &&
         createPortal(
           <div ref={menu.panelRef} style={menu.style} className="z-50">
-            <WorkSharingMenu computers={computers} onChange={setOn} />
+            <WorkSharingMenu controls={controls} />
           </div>,
           document.body,
         )}

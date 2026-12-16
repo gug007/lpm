@@ -605,8 +605,11 @@ export function PeerHostSetAgentFiles(...args: any[]): Promise<any>;
 export function PeerAgentFilesSet(...args: any[]): Promise<any>;
 export function PeerAgentRequests(...args: any[]): Promise<any>;
 export function AgentMentionComputers(): Promise<import("../src/computerMentions").MentionComputer[]>;
-export function WorkSharing(project: string): Promise<import("../src/workSharing").SharingComputer[]>;
+export function WorkSharing(project: string): Promise<import("../src/workSharing").SharedWork>;
 export function SetWorkSharing(project: string, id: string, on: boolean): Promise<void>;
+export function WorkSharingUse(project: string, id: string): Promise<void>;
+export function SetWorkSparing(project: string, on: boolean): Promise<void>;
+export function StopWork(project: string, ids: number[]): Promise<void>;
 export function PeerAgentAnswer(...args: any[]): Promise<any>;
 export function GenerateRequests(): Promise<import("../src/generate").GenerateRequest[]>;
 export function GenerateAnswer(

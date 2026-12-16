@@ -50,7 +50,7 @@ Holds both roles behind one shared in-memory lock:
   "peers": [
     { "slug": "abcd1234", "alias": "Studio", "host": "100.64.0.5", "port": 8766,
       "deviceId": "uuid", "token": "raw-token", "tlsFp": "hex-sha256", "enabled": true,
-      "autoSync": false, "platform": "linux", "headless": true }
+      "autoSync": false, "autoSyncAt": 0, "platform": "linux", "headless": true }
   ]
 }
 ```
@@ -581,8 +581,11 @@ without a commit in between.
 The host keeps, per paired device, what that device's agents may do —
 `agentFiles: { files, scope }`, `files` `"off"` / `"read"` / `"write"` and
 `scope` `"projects"` (its lpm projects) / `"home"` (its home folder too); absent
-= off — and enforces it on every frame. Pairing again starts from nothing. Nothing inside the host's own `~/.lpm`
-is ever reachable. `ready` carries the device's policy as `agentFiles: { files,
+= off — and enforces it on every frame. A device paired for the first time starts
+with everything on (`"write"`, `"home"`, `run`), since a paired client may already
+run anything here; a headless Linux host, which has no screen to turn it off on,
+starts with nothing. Pairing again keeps what the device had. Nothing inside the
+host's own `~/.lpm` is ever reachable. `ready` carries the device's policy as `agentFiles: { files,
 scope }`, and the host pushes `{ "t": "agentPolicy", "policy": { files, scope } }`
 when it changes.
 
@@ -662,7 +665,9 @@ went away) sends `agentExecKill`.
 repository the agent is in, sent first as the objects the host lacks: a snapshot
 commit on `head` when something is uncommitted, as for a handoff. Ignored files
 stay on the client. Held to the same `run` permission and the same yes as a plain
-command; "for this tab" covers both.
+command; "for this tab" and "always in this project" cover both. The second is kept
+with the project's computers below (`agentgrant.rs`) and ends when the computer is
+switched off for the project.
 
 The code lands in a folder of lpm's own, never in a project of the user's:
 `<cache folder>/lpm/runs/<key>/<name>` (`runs` in the data folder when `LPM_DIR`
@@ -683,8 +688,15 @@ for 30 days.
   on that code, in its folder `sub`; `cwd` is only for show. These runs take turns
   across every paired computer, and with this one's own `--on any` runs. One that
   waits hears what goes first as `{ "t": "agentExecState", "id", "state":
-  "queued", "behind": "<command>" }`, and `agentExecKill` takes it out of the
-  line.
+  "queued", "behind": "<command>" }`, and `"state": "started"` once its turn
+  came; `agentExecKill` takes it out of the line, and one that comes before its
+  `agentExec` holds too.
+- `work.setup: { command, key, project, sub }` is the project's setup script for
+  its copies (`runsetup.rs`). The host runs it in the folder's `sub` first, with
+  `LPM_PROJECT_NAME` (`<project>-run`) and, when it has the project too,
+  `LPM_ORIGINAL_ROOT`, unless the folder already had it with the same `key`, a
+  hash of the script and the repository's lockfiles. What it prints comes as
+  stderr. When it fails the command runs all the same, and it runs again next time.
 - With `keep`, the `result` also holds `results: { root, changed, error? }`,
   `changed` being the files that no longer read as they were sent (ignored ones
   left out), and the run keeps its turn. Until `{ "t": "agentWorkDone", "id",
@@ -692,19 +704,26 @@ for 30 days.
   that computer may read `root` with `agentManifest` and `agentRead` whatever its
   `files` setting says.
 
-`--on any` (client `agentany.rs` and `agentrace.rs`, host `peer/agentturn.rs`,
+`--on any` (client `agentany.rs`, `agentlook.rs` and `agentrace.rs`, host `peer/agentturn.rs`,
 same feature) picks the computer before it sends anything, out of this one and
-each connected one with the same `hostPlatform` that allows it. The command stands
+each connected one with the same `hostPlatform` that allows it, or with another one
+that the user chose to use anyway. The command stands
 in one's line and, once that one is busy or a question about it has been open for
 30 seconds, in the next one's too; the first turn wins and the rest are given
 back. The one that has gone longest without a run from here is tried first, or the
-one `--prefer` names. A computer short of memory (`memroom.rs`) gives no turn until
+one `--prefer` names; this one goes last while it is on battery and the user spares
+it. A computer short of memory (`memroom.rs`) gives no turn until
 it has room, or for 15 minutes; when all of them are, the command runs on this one.
-`--on here` is this computer's line alone.
+A computer that connects or is switched on meanwhile joins the race, and one that
+goes or is switched off leaves it; a command that already runs there finishes. When
+the connection is lost while one runs, the command starts over on a free computer, at
+most twice, unless `--once` was given. `--on here` is this computer's line alone.
+`--parts N` is N such commands that share their code and one answer (`agentbatch.rs`).
 
 The user can switch computers off for a project in the menu at its foot
-(`worksharing.rs`, kept in `~/.lpm/work-sharing.json` on the computer the project is
-on, one choice for a project and its copies). `--on any` leaves those out, this
+(`worksharing.rs`; `workchoice.rs` keeps it in `~/.lpm/work-sharing.json` on the
+computer the project is on, one choice for a project and its copies), and stop what
+runs or waits (`workruns.rs`). `--on any` leaves those out, this
 computer included, and fails when none is left; `--on NAME` and `--on here` don't
 look at it. `work-sharing-changed` is forwarded to a computer showing the project.
 
@@ -714,8 +733,8 @@ just as it would on another one, and results are copied back by the same rules.
 
 - `{ "t": "agentTurnWait", "id", "command" }` → `{}` once it is this command's
   turn, however long that takes. `agentExecState` with the turn's `id` says it is
-  waiting, with `"short": true` when that is for memory. `agentExec`'s `work.turn` then names it, and the command doesn't stand
-  in line again.
+  waiting, with `"short": true` when that is for memory. `agentExec`'s `work.turn`
+  then names it, and the command doesn't stand in line again.
 - `{ "t": "agentTurnDone", "id" }` — gives the turn, or the place in line, back.
   So does the connection going.
 
@@ -1104,18 +1123,22 @@ until then they stay where they are and the rest of the sync runs as before.
 
 ### Auto sync
 
-Per peer, config sync can run unattended (opt-in, off by default — the peer's
-`autoSync` flag in peer.json). A client-side engine (`autosync.rs`) drives the same
-`sync_run` the manual button uses — never a separate protocol. The host needs no
-auto-sync code: it answers the sync frames and forwards its config-change events as
-always.
+Per peer, config sync can run unattended (the peer's `autoSync` flag in peer.json).
+It is meant to be on: with a machine it never synced with, and where nobody chose
+yet (`autoSync` false, `autoSyncAt` and `lastSyncAt` 0), the app shows once what the
+first sync would change and turns it on at a yes (`FirstSyncPrompt.tsx`); a no turns
+it off. Linux hosts aren't asked about. A machine paired again keeps its answer. A
+client-side engine (`autosync.rs`) drives the same `sync_run` the manual button uses
+— never a separate protocol. The host needs no auto-sync code: it answers the sync
+frames and forwards its config-change events as always.
 
 **Triggers** (each coalesces into a per-peer "wants to sync" flag):
 
 - **Local change** — the config watcher's own debounced projects/templates
   classification also nudges every auto-enabled peer.
 - **Remote change** — a forwarded `projects-changed` / `templates-changed` event
-  for a peer nudges that peer.
+  for a peer nudges that peer, unless that machine syncs its own edits: it shares the
+  switch below, it is on, and it is connected here (`syncswitch::sends_its_own_changes`).
 - **Connect** — a peer session reaching `ready` (feature flags stored) nudges it
   and clears its backoff.
 - **Anti-entropy** — every enabled+connected auto peer is nudged every 30 minutes,
@@ -1144,8 +1167,17 @@ normal small push right after a pull, spaced by the rate floor.
 resolved as a both-sides change). The frontend toasts only on a conflict (kept the
 newer change, backup saved) or an error (throttled per peer); clean runs are silent.
 
-**Dual driver.** Both Macs may enable auto-sync for each other. That stays stable:
-the conflict resolver is symmetric (both pick the same winner) and digests converge,
+**One switch for two machines.** Either side alone keeps both in step, so a machine
+says where its switch stands whenever the two connect and when someone flips it, and
+the later choice wins (`peerclient/syncswitch.rs`): `{ "t": "autoSync", "on", "at" }`,
+`at` in millis, goes either way over any of their connections, and `ready` carries the
+host's as `autoSync: { on, at }` (null while nobody chose there, or when the host
+doesn't open this client). A machine that predates it ignores the frame and keeps its
+own switch.
+
+**Dual driver.** Both Macs may enable auto-sync for each other. Each then syncs its
+own edits, and both still run on connect and every 30 minutes. That stays stable: the
+conflict resolver is symmetric (both pick the same winner) and digests converge,
 so runs are idempotent — once a change has propagated, the follow-up runs on both
 sides compute empty plans and stop.
 

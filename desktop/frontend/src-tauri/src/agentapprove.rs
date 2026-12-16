@@ -2,7 +2,8 @@
 // computer (agentcp.rs, agentexec.rs). The agent waits here while lpm shows
 // what it would do; "for this tab" is remembered against the tab's shell, so it
 // ends with the tab and is never handed to a process outside it, and a copy's
-// yes never lets the tab run commands.
+// yes never lets the tab run commands. A yes for the whole project is kept with
+// the project's computers (agentgrant.rs).
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,6 +47,12 @@ pub(crate) enum What {
         code: Option<String>,
         #[serde(skip_serializing_if = "Vec::is_empty")]
         brings: Vec<String>,
+        /// The script that may run there before it (runsetup.rs).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        setup: Option<String>,
+        /// How many parts the command is split into (agentbatch.rs).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        parts: Option<u32>,
     },
 }
 
@@ -92,6 +99,8 @@ pub(crate) struct Request {
     /// Whether "for this tab" may be offered: the tab is known and nothing in
     /// the request always asks.
     pub tab_grant: bool,
+    /// Whether a yes for every agent in the project may be offered (agentgrant.rs).
+    pub project_grant: bool,
 }
 
 impl Request {
@@ -116,6 +125,7 @@ impl Request {
                 String::new()
             },
             tab_grant: known && grantable,
+            project_grant: false,
         }
     }
 }
@@ -125,6 +135,8 @@ pub(crate) enum Decision {
     Deny,
     Once,
     Tab,
+    /// For commands, and every agent in the tab's project.
+    Project,
 }
 
 struct Pending {
@@ -292,12 +304,13 @@ pub fn peer_agent_requests() -> Vec<Request> {
         .collect()
 }
 
-/// Answer request `id`: "deny", "once" or "tab".
+/// Answer request `id`: "deny", "once", "tab" or "project".
 #[tauri::command]
 pub fn peer_agent_answer(app: AppHandle, id: String, decision: String) -> Result<(), String> {
     let decision = match decision.as_str() {
         "once" => Decision::Once,
         "tab" => Decision::Tab,
+        "project" => Decision::Project,
         _ => Decision::Deny,
     };
     take_answer(&id, decision)?;
@@ -314,10 +327,10 @@ fn take_answer(id: &str, decision: Decision) -> Result<(), String> {
         return Err("that request is gone".into());
     };
     let p = list.remove(i);
-    let decision = if decision == Decision::Tab && !p.req.tab_grant {
-        Decision::Once
-    } else {
-        decision
+    let decision = match decision {
+        Decision::Tab if !p.req.tab_grant => Decision::Once,
+        Decision::Project if !p.req.project_grant => Decision::Once,
+        decision => decision,
     };
     let _ = p.answer.try_send(decision);
     Ok(())
@@ -361,6 +374,8 @@ mod tests {
             cwd: "Studio:~".into(),
             code: None,
             brings: Vec::new(),
+            setup: None,
+            parts: None,
         };
         let v = serde_json::to_value(Request::new(&who, "app", "Studio", run, true)).unwrap();
         assert_eq!(v["kind"], "run");
@@ -399,6 +414,8 @@ mod tests {
             cwd: "Studio:~".into(),
             code: None,
             brings: Vec::new(),
+            setup: None,
+            parts: None,
         };
         let req = Request::new(&who, "app", "Studio", run, false);
         let id = req.id.clone();
@@ -418,12 +435,39 @@ mod tests {
     }
 
     #[test]
+    fn a_yes_for_the_project_holds_only_where_it_was_offered() {
+        for (offered, wanted) in [(true, Decision::Project), (false, Decision::Once)] {
+            let who = Caller {
+                tab: Some(("tab-project".into(), 12)),
+                agent: "Claude".into(),
+            };
+            let run = What::Run {
+                command: "npm test".into(),
+                cwd: "Studio:~".into(),
+                code: None,
+                brings: Vec::new(),
+                setup: None,
+                parts: None,
+            };
+            let mut req = Request::new(&who, "app", "Studio", run, true);
+            req.project_grant = offered;
+            let id = req.id.clone();
+            let (tx, rx) = sync_channel(1);
+            pending().lock().unwrap().push(Pending { req, answer: tx });
+            take_answer(&id, Decision::Project).unwrap();
+            assert_eq!(rx.try_recv().unwrap(), wanted);
+        }
+    }
+
+    #[test]
     fn the_notice_names_the_command_and_where_it_runs() {
         let run = What::Run {
             command: "npm test".into(),
             cwd: "Studio:~".into(),
             code: None,
             brings: Vec::new(),
+            setup: None,
+            parts: None,
         };
         let (title, body) = run.notice("Studio");
         assert_eq!(title, "An agent wants to run a command");

@@ -53,20 +53,21 @@ pub fn is_socket(path: &Path) -> bool {
 }
 
 /// Send every line on one connection, then wait (bounded) for the replies so
-/// the frames land in order before the agent fires its next hook.
-pub fn deliver(socket: &Path, lines: &[String]) {
+/// the frames land in order before the agent fires its next hook. Returns them.
+pub fn deliver(socket: &Path, lines: &[String]) -> String {
+    let mut replies = Vec::new();
     let Ok(mut stream) = UnixStream::connect(socket) else {
-        return;
+        return String::new();
     };
     let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
     let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
     let mut message = lines.join("\n");
     message.push('\n');
-    if stream.write_all(message.as_bytes()).is_err() {
-        return;
+    if stream.write_all(message.as_bytes()).is_ok() {
+        let _ = stream.shutdown(Shutdown::Write);
+        let _ = stream.read_to_end(&mut replies);
     }
-    let _ = stream.shutdown(Shutdown::Write);
-    let _ = stream.read_to_end(&mut Vec::new());
+    String::from_utf8_lossy(&replies).into_owned()
 }
 
 #[cfg(unix)]

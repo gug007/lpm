@@ -1,10 +1,6 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { MoreVerticalIcon } from "../icons";
-import { ContextMenuShell } from "../ui/ContextMenuShell";
-import { ContextMenuItem } from "../ui/ContextMenuItem";
-
-const MENU_WIDTH = 176;
+import { RowMenuPanel } from "./RowMenuPanel";
 
 export interface RowMenuItem {
   label: string;
@@ -15,11 +11,6 @@ export interface RowMenuItem {
 
 // The row actions that shouldn't sit inline: they're rare, or destructive, and
 // spelled out next to an on/off switch they read as equally routine as it.
-//
-// The panel is portaled to the body because the settings pane animates in, and
-// an animated transform makes the pane the containing block for anything fixed
-// inside it — the menu would be positioned against the pane and then clipped
-// away by the scroll container, i.e. the button would look dead.
 export function RowMenu({ items, ariaLabel }: { items: RowMenuItem[]; ariaLabel: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
@@ -40,24 +31,7 @@ export function RowMenu({ items, ariaLabel }: { items: RowMenuItem[]; ariaLabel:
       >
         <MoreVerticalIcon />
       </button>
-      {anchor &&
-        createPortal(
-          <ContextMenuShell anchor={anchor} align="end" minWidth={MENU_WIDTH} onClose={() => setAnchor(null)}>
-            {items.map((item) => (
-              <ContextMenuItem
-                key={item.label}
-                label={item.label}
-                disabled={item.disabled}
-                destructive={item.destructive}
-                onClick={() => {
-                  setAnchor(null);
-                  item.onClick();
-                }}
-              />
-            ))}
-          </ContextMenuShell>,
-          document.body,
-        )}
+      {anchor && <RowMenuPanel anchor={anchor} items={items} onClose={() => setAnchor(null)} />}
     </>
   );
 }

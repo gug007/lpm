@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PeerSyncStatus } from "../../bridge/commands";
+import { PeerSetAutoSync, PeerSyncStatus } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { subscribePeerGlobalEvent } from "./route";
 import type { PeerClient } from "./usePeerState";
@@ -25,6 +25,8 @@ export interface SyncPreview {
   slug: string;
   name: string;
   items: SyncItem[];
+  // Opened by turning sync on, so the two stay in sync once this one ran.
+  keeps: boolean;
 }
 
 export function syncPill(peer: PeerClient, diff: SyncDiff | undefined): SyncPill {
@@ -53,6 +55,26 @@ export function autoSyncHint(p: PeerClient): string | null {
   return null;
 }
 
+// Whether the two can be kept in sync from now on.
+export function canKeepInSync(p: PeerClient): boolean {
+  return p.enabled && p.connected && !!p.supportsSync2;
+}
+
+export function configSyncSummary(
+  p: PeerClient,
+  diff: SyncDiff | undefined,
+  name: string,
+  noun: string,
+): string {
+  const hint = autoSyncHint(p);
+  if (hint) return hint;
+  if (p.connected && !p.supportsSync2) return `Needs a newer lpm on ${name}.`;
+  if (diff?.error) return `Couldn't compare the two: ${diff.error}`;
+  if (p.autoSync) return `Projects, settings and skills. ${lastSyncedText(p)}.`;
+  if (!p.connected) return `Off. You can turn it on once ${name} is connected.`;
+  return `Off. Each ${noun} keeps its own projects, settings and skills.`;
+}
+
 export function skippedSkillsText(names: string[] | undefined): string | null {
   if (!names?.length) return null;
   const list = names.map((name) => `/${name}`).join(", ");
@@ -69,6 +91,12 @@ export function lastSyncedText(p: PeerClient): string {
 
 export function canSyncNow(p: PeerClient, diff: SyncDiff | undefined, busy: string | null): boolean {
   return p.enabled && p.connected && !!p.supportsSync && busy !== p.slug && (diff?.items?.length ?? 0) > 0;
+}
+
+// What a sync with the machine `slug` would change right now.
+export async function compareConfig(slug: string): Promise<{ items: SyncItem[]; skippedSkills?: string[] }> {
+  const res = (await PeerSyncStatus(slug)) as { items?: SyncItem[]; skippedSkills?: string[] } | null;
+  return { items: res?.items ?? [], skippedSkills: res?.skippedSkills };
 }
 
 // What differs between this machine and each peer it can sync with, kept fresh
@@ -93,9 +121,7 @@ export function usePeerSync(peers: PeerClient[]) {
       },
     }));
     try {
-      const res = (await PeerSyncStatus(slug)) as { items: SyncItem[]; skippedSkills?: string[] };
-      const items = res?.items ?? [];
-      const skippedSkills = res?.skippedSkills;
+      const { items, skippedSkills } = await compareConfig(slug);
       setDiffs((d) => ({ ...d, [slug]: { loading: false, items, error: null, skippedSkills } }));
       return items;
     } catch (err) {
@@ -152,13 +178,16 @@ export function usePeerSync(peers: PeerClient[]) {
     return () => offs.forEach((off) => off());
   }, [refreshAll]);
 
+  // `keeps` is for turning sync on: two that already match just start.
   const syncNow = useCallback(
-    async (peer: PeerClient) => {
+    async (peer: PeerClient, keeps = false) => {
       setBusy(peer.slug);
       try {
         const items = await load(peer.slug);
         if (items && items.length > 0) {
-          setPreview({ slug: peer.slug, name: peer.alias || peer.host, items });
+          setPreview({ slug: peer.slug, name: peer.alias || peer.host, items, keeps });
+        } else if (items && keeps) {
+          await PeerSetAutoSync(peer.slug, true);
         }
       } finally {
         setBusy(null);

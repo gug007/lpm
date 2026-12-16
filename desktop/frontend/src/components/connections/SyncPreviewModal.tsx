@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, RefreshCw, Trash2, X } from "lucide-react";
 import { Modal } from "../ui/Modal";
-import { PeerSyncRun } from "../../../bridge/commands";
+import { PeerSetAutoSync, PeerSyncRun } from "../../../bridge/commands";
 import { MACHINE as M } from "../../machineWords";
 
 export interface SyncItem {
@@ -101,6 +101,7 @@ export function SyncPreviewModal({
   peerName,
   slug,
   items,
+  keeps = false,
   onClose,
   onSynced,
 }: {
@@ -108,8 +109,10 @@ export function SyncPreviewModal({
   peerName: string;
   slug: string;
   items: SyncItem[];
-  onClose: () => void;
-  onSynced: () => void;
+  // This sync turns on keeping the two in step.
+  keeps?: boolean;
+  onClose: (synced: boolean) => void;
+  onSynced?: () => void;
 }) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SyncRunResult | null>(null);
@@ -119,7 +122,7 @@ export function SyncPreviewModal({
     if (running) return;
     setResult(null);
     setError(null);
-    onClose();
+    onClose(result !== null);
   };
 
   const confirm = async () => {
@@ -127,8 +130,9 @@ export function SyncPreviewModal({
     setError(null);
     try {
       const r = (await PeerSyncRun(slug, items)) as SyncRunResult;
+      if (keeps) await PeerSetAutoSync(slug, true);
       setResult(r);
-      onSynced();
+      onSynced?.();
     } catch (err) {
       setError(String(err));
     } finally {
@@ -155,12 +159,14 @@ export function SyncPreviewModal({
         </div>
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
-            Sync config with{" "}
+            {keeps ? "Keep the same config as" : "Sync config with"}{" "}
             <span className="font-mono text-[var(--text-secondary)]">{peerName}</span>
           </h3>
           <p className="mt-1 text-[12px] leading-snug text-[var(--text-muted)]">
             The newer copy of each item wins, and when an item changed on both {M.plural} the newer change
             is kept. A full backup of each {M.noun}&#39;s config is taken first.
+            {keeps &&
+              ` After this, changes on either ${M.noun} sync by themselves; turn that off in Settings → Connections.`}
           </p>
         </div>
         <button
@@ -252,7 +258,7 @@ export function SyncPreviewModal({
           disabled={running}
           className="rounded-lg px-4 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
         >
-          {result ? "Done" : "Cancel"}
+          {result ? "Done" : keeps ? "Not now" : "Cancel"}
         </button>
         {!result && (
           <button

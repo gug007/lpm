@@ -1,3 +1,5 @@
+import { machineWords } from "../machineWords";
+import { isMac } from "../platform";
 import type { PeerClient } from "./usePeerState";
 
 type PeerRole = Pick<PeerClient, "platform" | "headless">;
@@ -31,6 +33,11 @@ export function peerNoun(peer: PeerRole): PeerNoun {
   if (isLinuxHost(peer)) return "server";
   if (!peer.platform || peer.platform === "macos") return "Mac";
   return "computer";
+}
+
+// What copy calls this computer and `other` together: Macs only when both are.
+export function sharedWords(other: PeerRole, thisIsMac: boolean = isMac) {
+  return machineWords(thisIsMac && peerNoun(other) === "Mac");
 }
 
 // Whether what this computer connects to reads as Macs: every one listed, since

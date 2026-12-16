@@ -14,7 +14,7 @@ use crate::copy_script_run;
 use serde::Serialize;
 use serde_norway::Value as Yaml;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
@@ -209,6 +209,17 @@ pub(crate) fn set_up(original: &str, copy: &str, copy_root: &Path) -> Result<(),
             config::project_display_name(copy)
         )
     })
+}
+
+/// The script `name`'s copies run when they are made, with the original's folder.
+/// None when there is none to run, or it isn't allowed to.
+pub(crate) fn setup_command(name: &str) -> Option<(PathBuf, String)> {
+    if opted_out(name) {
+        return None;
+    }
+    let (root, scripts) = scripts_of(&config::original_of(name)).ok()??;
+    let script = scripts.setup;
+    (!script.command.is_empty() && !script.held).then(|| (root.into(), script.command))
 }
 
 /// Why a copy made now starts without its setup script, for whoever can't see

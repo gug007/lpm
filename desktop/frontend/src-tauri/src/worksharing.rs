@@ -1,123 +1,45 @@
-//! Which computers take a project's heavy work (`lpm exec --on any`,
-//! agentany.rs), chosen in the menu at the foot of the project. Every computer
-//! that could take it does until it is switched off there, so only those are
-//! kept. A project and its copies share one choice.
+//! The menu at the foot of a project about who runs its heavy work (`lpm exec
+//! --on any`, agentany.rs): every computer that could, with what it runs, the
+//! commands that wait, and why another one can't be used now. What the user
+//! chooses there is kept by workchoice.rs, and the commands are workruns.rs's.
 //!
 //! Only lpm's own screens change it, never the socket an agent talks to.
 use crate::agentapprove::Caller;
 use crate::agentrace::HERE;
-use crate::lpm_commands_layout as saved;
 use crate::peerclient::{self, Computer, PeerClientHub};
+use crate::workchoice::{self, Choice};
+use crate::workruns::{self, Command, CHANGED_EVENT};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
 
-/// With the project whose menu it is, or nothing when it may be any.
-pub(crate) const CHANGED_EVENT: &str = "work-sharing-changed";
-
-/// Project → the computers switched off for it, by slug or [`HERE`].
-type Off = BTreeMap<String, BTreeSet<String>>;
-
-fn path() -> PathBuf {
-    crate::config::lpm_dir().join("work-sharing.json")
+/// The project of the tab `who` runs in, when its code is on this computer.
+pub(crate) fn tab_project(app: &AppHandle, who: &Caller) -> Option<String> {
+    let (pane, _) = who.tab.as_ref()?;
+    crate::pty::project_of(&app.state::<crate::pty::PtyState>(), pane).filter(|p| is_local(p))
 }
 
-fn load(path: &Path) -> Off {
-    saved::read(Some(path))
-}
-
-fn edit(path: &Path, change: impl Fn(&mut Off)) -> Result<(), String> {
-    saved::rewrite(Some(path), &mut |all: &mut Off| {
-        change(all);
-        all.retain(|_, off| !off.is_empty());
-    })
-    .map_err(|e| format!("couldn't save the choice: {e}"))
-}
-
-fn switch(path: &Path, project: &str, id: &str, on: bool) -> Result<(), String> {
-    edit(path, |all| {
-        let off = all.entry(project.to_string()).or_default();
-        if on {
-            off.remove(id);
-        } else {
-            off.insert(id.to_string());
-        }
-    })
-}
-
-/// The computers switched off for `project`, or for the one it is a copy of.
-pub(crate) fn off_for(project: &str) -> BTreeSet<String> {
-    load(&path())
-        .remove(&crate::config::original_of(project))
-        .unwrap_or_default()
-}
-
-/// Drop the choice of a project that is gone.
-pub(crate) fn forget(project: &str) {
-    if let Err(e) = edit(&path(), |all| {
-        all.remove(project);
-    }) {
-        eprintln!("warning: work sharing: {e}");
-    }
+/// An SSH project's agents run on its server, which has no lpm to ask.
+fn is_local(project: &str) -> bool {
+    crate::config::project_root(project).is_ok_and(|(_, remote)| !remote)
 }
 
 /// The project a command is for: its tab's, or the one in the repository it ran in.
 pub(crate) fn project_of(app: &AppHandle, who: &Caller, root: &str) -> Option<String> {
-    let of_tab = who
-        .tab
-        .as_ref()
-        .and_then(|(pane, _)| crate::pty::project_of(&app.state::<crate::pty::PtyState>(), pane));
-    of_tab
-        .filter(|project| crate::config::project_root(project).is_ok())
-        .or_else(|| crate::adopt::project_at_root(root))
+    tab_project(app, who).or_else(|| crate::adopt::project_at_root(root))
 }
 
-struct Run {
-    id: u64,
-    project: String,
-    computer: String,
-    command: String,
+/// The choice for `project` is another one now: its menu shows it, and the
+/// commands that wait go by it.
+pub(crate) fn changed(app: &AppHandle, project: &str) {
+    let _ = app.emit(CHANGED_EVENT, crate::config::original_of(project));
+    crate::agentlook::recheck();
 }
 
-static RUNS: Mutex<Vec<Run>> = Mutex::new(Vec::new());
-
-/// One command of a project's, shown in its menu until dropped.
-pub(crate) struct Running {
-    app: AppHandle,
-    id: u64,
-    project: String,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        RUNS.lock().unwrap().retain(|r| r.id != self.id);
-        let _ = self.app.emit(CHANGED_EVENT, &self.project);
-    }
-}
-
-pub(crate) fn running(app: &AppHandle, project: &str, computer: &str, command: &str) -> Running {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let project = crate::config::original_of(project);
-    RUNS.lock().unwrap().push(Run {
-        id,
-        project: project.clone(),
-        computer: computer.to_string(),
-        command: command.to_string(),
-    });
-    let _ = app.emit(CHANGED_EVENT, &project);
-    Running {
-        app: app.clone(),
-        id,
-        project,
-    }
-}
-
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct SharingComputer {
     /// Its slug, or [`HERE`] for the one lpm runs on.
     id: String,
@@ -128,85 +50,119 @@ pub struct SharingComputer {
     state: &'static str,
     platform: String,
     /// The commands of this project it runs now.
-    running: Vec<String>,
+    running: Vec<Command>,
+    /// The project's agents run commands there without being asked about.
+    always: bool,
+    /// Whether [`work_sharing_use`] can do something about `state`.
+    can_use: bool,
+    /// How waking it goes: "waking", "failed", or nothing.
+    wake: &'static str,
+}
+
+/// Sparing the computer lpm runs on while it is on battery.
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Sparing {
+    on: bool,
+    on_battery: bool,
+}
+
+/// What the menu shows.
+#[derive(Serialize, Debug, Default)]
+pub struct WorkSharing {
+    /// Empty when there is nothing to choose.
+    computers: Vec<SharingComputer>,
+    waiting: Vec<Command>,
+    /// None on a computer without a battery.
+    sparing: Option<Sparing>,
 }
 
 pub(crate) const READY: &str = "ready";
 const OTHER_SYSTEM: &str = "otherSystem";
+const OFFLINE: &str = "offline";
+const NOT_ALLOWED: &str = "notAllowed";
 
-/// Whether `c` can take a command of this computer's without being named: what
-/// runs here may not run on another system.
-pub(crate) fn state_of(c: &Computer) -> &'static str {
-    if !c.platform.is_empty() && c.platform != crate::peer::platform_id() {
+/// Whether `c` can take a command of this computer's without being named. What
+/// runs here may not run on another system, so one has to be chosen for that.
+pub(crate) fn state_of(c: &Computer, choice: &Choice) -> &'static str {
+    let other = !c.platform.is_empty() && c.platform != crate::peer::platform_id();
+    if other && !choice.anyway.contains(&c.slug) {
         OTHER_SYSTEM
     } else if !c.connected {
-        "offline"
+        OFFLINE
     } else if !c.takes_code || c.platform.is_empty() {
         "needsUpdate"
     } else if !c.policy.run {
-        "notAllowed"
+        NOT_ALLOWED
     } else {
         READY
     }
 }
 
-/// Whether any of them could share the work, now or once it is back.
-fn any_to_choose(computers: &[Computer]) -> bool {
-    computers
-        .iter()
-        .any(|c| c.policy.run && state_of(c) != OTHER_SYSTEM)
-}
-
 /// Every computer the menu lists, this one first. None when there is nothing to
-/// choose, unless one of them is switched off and may need switching back on.
+/// choose, unless the user chose something that may need undoing. `wake` says
+/// whether one can be woken, and how that goes.
 fn listed(
     computers: &[Computer],
-    off: &BTreeSet<String>,
-    running: impl Fn(&str) -> Vec<String>,
+    choice: &Choice,
+    running: &[(String, Command)],
+    wake: impl Fn(&str) -> (bool, &'static str),
 ) -> Vec<SharingComputer> {
     let row = |id: &str, name: &str, state, platform: &str| SharingComputer {
         id: id.to_string(),
         name: name.to_string(),
-        on: !off.contains(id),
+        on: choice.is_on(id),
         state,
         platform: platform.to_string(),
-        running: running(id),
+        running: running
+            .iter()
+            .filter(|(on, _)| on == id)
+            .map(|(_, command)| command.clone())
+            .collect(),
+        always: choice.always.contains(id),
+        can_use: false,
+        wake: "",
     };
     let mut rows = vec![row(HERE, "", READY, crate::peer::platform_id())];
-    rows.extend(
-        computers
-            .iter()
-            .map(|c| row(&c.slug, &c.name, state_of(c), &c.platform)),
-    );
-    if !any_to_choose(computers) && rows.iter().all(|r| r.on) {
+    rows.extend(computers.iter().map(|c| {
+        let state = state_of(c, choice);
+        let (can_wake, wake) = wake(&c.slug);
+        SharingComputer {
+            can_use: match state {
+                OFFLINE => can_wake,
+                state => [OTHER_SYSTEM, NOT_ALLOWED].contains(&state),
+            },
+            wake: if state == OFFLINE { wake } else { "" },
+            ..row(&c.slug, &c.name, state, &c.platform)
+        }
+    }));
+    if !computers.iter().any(|c| c.policy.run) && rows.iter().all(|r| r.on) {
         return Vec::new();
     }
     rows
 }
 
 #[tauri::command(async)]
-pub fn work_sharing(hub: State<'_, PeerClientHub>, project: String) -> Vec<SharingComputer> {
-    let computers = peerclient::computers(hub.inner());
-    let mut all = load(&path());
-    if all.is_empty() && !any_to_choose(&computers) {
-        return Vec::new();
+pub fn work_sharing(hub: State<'_, PeerClientHub>, project: String) -> WorkSharing {
+    let hub = hub.inner();
+    let computers = peerclient::computers(hub);
+    if !computers.iter().any(|c| c.policy.run) && !workchoice::any() || !is_local(&project) {
+        return WorkSharing::default();
     }
-    // An SSH project's agents run on its server, which has no lpm to ask.
-    if !crate::config::project_root(&project).is_ok_and(|(_, remote)| !remote) {
-        return Vec::new();
+    let (running, waiting) = workruns::of(&crate::config::original_of(&project));
+    let choice = workchoice::of(&project);
+    let sparing = crate::keepawake_hold::battery_level().map(|_| Sparing {
+        on: workchoice::spares_on_battery(),
+        on_battery: !crate::keepawake_hold::on_power(),
+    });
+    WorkSharing {
+        computers: listed(&computers, &choice, &running, |slug| hub.waking(slug)),
+        waiting,
+        sparing,
     }
-    let original = crate::config::original_of(&project);
-    let running = |id: &str| {
-        let runs = RUNS.lock().unwrap();
-        let mine = runs
-            .iter()
-            .filter(|r| r.project == original && r.computer == id);
-        mine.map(|r| r.command.clone()).collect()
-    };
-    let off = all.remove(&original).unwrap_or_default();
-    listed(&computers, &off, running)
 }
 
+/// Use computer `id` for `project`'s heavy work, or stop using it.
 #[tauri::command(async)]
 pub fn set_work_sharing(
     app: AppHandle,
@@ -215,22 +171,113 @@ pub fn set_work_sharing(
     on: bool,
 ) -> Result<(), String> {
     crate::config::project_root(&project)?;
-    let original = crate::config::original_of(&project);
-    switch(&path(), &original, &id, on)?;
-    let _ = app.emit(CHANGED_EVENT, original);
+    workchoice::switch(&project, &id, on)?;
+    changed(&app, &project);
     Ok(())
+}
+
+/// Do what keeps computer `id` from taking `project`'s work: let this one's
+/// agents run commands there, wake it, or use it though its system is another one.
+#[tauri::command(async)]
+pub fn work_sharing_use(app: AppHandle, project: String, id: String) -> Result<(), String> {
+    crate::config::project_root(&project)?;
+    let hub = app.state::<PeerClientHub>();
+    let computers = peerclient::computers(hub.inner());
+    let computer = computers.iter().find(|c| c.slug == id);
+    let computer = computer.ok_or("that computer isn't connected to this one any more")?;
+    match state_of(computer, &workchoice::of(&project)) {
+        OTHER_SYSTEM => {
+            workchoice::use_anyway(&project, &id)?;
+            changed(&app, &project);
+            Ok(())
+        }
+        OFFLINE => hub.wake(&id),
+        NOT_ALLOWED => {
+            peerclient::peer_agent_files_set(app.clone(), hub, id, None, None, Some(true))
+                .map(|_| ())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Let the others go first while this computer is on battery, for every project.
+/// `project` is only the one whose menu it was chosen in.
+#[tauri::command(async)]
+pub fn set_work_sparing(app: AppHandle, project: String, on: bool) -> Result<(), String> {
+    crate::config::project_root(&project)?;
+    workchoice::spare_on_battery(on)?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
+}
+
+/// Stop the commands `ids` of `project`, running or waiting.
+#[tauri::command(async)]
+pub fn stop_work(app: AppHandle, project: String, ids: Vec<u64>) {
+    let original = crate::config::original_of(&project);
+    workruns::stop(&original, &ids);
+    let _ = app.emit(CHANGED_EVENT, original);
+}
+
+/// What an agent in `project` is told when it starts, in one line: nothing unless
+/// another computer can take the project's work now.
+pub(crate) fn hint(app: &AppHandle, project: &str) -> Option<String> {
+    if !is_local(project) {
+        return None;
+    }
+    let computers = peerclient::computers(app.state::<PeerClientHub>().inner());
+    hint_for(&computers, &workchoice::of(project))
+}
+
+/// How the line starts, so a hook passes on nothing else the socket may answer.
+pub(crate) const HINT: &str = "lpm:";
+
+fn hint_for(computers: &[Computer], choice: &Choice) -> Option<String> {
+    let names: Vec<&str> = computers
+        .iter()
+        .filter(|c| state_of(c, choice) == READY && choice.is_on(&c.slug))
+        .map(|c| c.name.as_str())
+        .collect();
+    if names.is_empty() {
+        return None;
+    }
+    let who = match (choice.here(), names.len()) {
+        (true, _) => format!("this computer and {}", names.join(", ")),
+        (false, _) => names.join(", "),
+    };
+    Some(
+        format!(
+            "{HINT} the user shares this project's heavy work between their computers ({who}). \
+             Run long builds and test suites, simulators and emulators with `lpm exec --on any \
+             --with-changes -- COMMAND` instead of directly: the first free computer takes it, on a \
+             copy of the code as it is now, and `--bring PATH` copies results back. Split a long \
+             test suite with `--parts N`, e.g. `lpm exec --on any --with-changes --parts 4 -- npm \
+             test -- --shard={{part}}/{{parts}}`. Quick commands, dev servers and anything that must \
+             change files here run as usual. What the user or the project's instructions say about \
+             where to run things comes first. `lpm exec --help` has the rest."
+        )
+        .replace(['\n', '\r'], " "),
+    )
 }
 
 /// How long changes to the computers may settle before the menus hear of them.
 const SETTLE: Duration = Duration::from_millis(250);
 
-/// Tell the menus, a paired computer's too, when one of the computers can take
-/// work or no longer can. Most of what `peer-state-changed` says, such as how
+/// What a menu shows of a computer: whether it can take work, how waking it
+/// goes, its slug and its name.
+type Seen = (
+    (&'static str, bool, bool),
+    (bool, &'static str),
+    String,
+    String,
+);
+
+/// Tell the menus, a paired computer's too, and the commands that wait when one
+/// of the computers can take work or no longer can. Most of what `peer-state-changed` says, such as how
 /// good a connection is, isn't in them. It runs on the thread that emits it,
 /// which may be busy with the hub, so the computers are read on another one.
 pub(crate) fn watch_computers(app: &AppHandle) {
     static PENDING: AtomicBool = AtomicBool::new(false);
-    static SEEN: Mutex<Vec<(&str, String, String)>> = Mutex::new(Vec::new());
+    static SEEN: Mutex<Vec<Seen>> = Mutex::new(Vec::new());
     let handle = app.clone();
     app.listen("peer-state-changed", move |_| {
         if PENDING.swap(true, Ordering::AcqRel) {
@@ -240,14 +287,20 @@ pub(crate) fn watch_computers(app: &AppHandle) {
         std::thread::spawn(move || {
             std::thread::sleep(SETTLE);
             PENDING.store(false, Ordering::Release);
-            let now: Vec<_> = peerclient::computers(app.state::<PeerClientHub>().inner())
+            let hub = app.state::<PeerClientHub>();
+            let now: Vec<_> = peerclient::computers(hub.inner())
                 .into_iter()
-                .map(|c| (state_of(&c), c.slug, c.name))
+                .map(|c| {
+                    let state = (state_of(&c, &Choice::default()), c.connected, c.policy.run);
+                    (state, hub.waking(&c.slug), c.slug, c.name)
+                })
                 .collect();
             let mut seen = SEEN.lock().unwrap();
             if *seen != now {
                 *seen = now;
+                drop(seen);
                 let _ = app.emit(CHANGED_EVENT, ());
+                crate::agentlook::recheck();
             }
         });
     });

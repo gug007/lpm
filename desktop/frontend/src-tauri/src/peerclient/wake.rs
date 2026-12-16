@@ -37,7 +37,19 @@ impl PeerClientHub {
         self.inner.wakes.lock().unwrap().remove(slug);
     }
 
-    fn wake(&self, slug: &str) -> Result<(), String> {
+    /// Whether `slug` can be woken from here, and how that goes: "waking",
+    /// "failed", or nothing.
+    pub(crate) fn waking(&self, slug: &str) -> (bool, &'static str) {
+        let can = self.peer_entry(slug).is_some_and(|entry| can_wake(&entry));
+        let how = match self.wake_state(slug) {
+            Some(Wake::Trying) => "waking",
+            Some(Wake::Failed) => "failed",
+            None => "",
+        };
+        (can, how)
+    }
+
+    pub(crate) fn wake(&self, slug: &str) -> Result<(), String> {
         let entry = self.peer_entry(slug).ok_or("no such peer")?;
         if !can_wake(&entry) {
             return Err(format!("lpm doesn't know how to wake {}", entry.alias));

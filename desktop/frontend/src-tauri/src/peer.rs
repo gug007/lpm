@@ -188,7 +188,7 @@ const FORWARDED_EVENTS: &[&str] = &[
     // Keep awake changed here, so a Mac showing this machine's says so.
     crate::keepawake_session::CHANGED_EVENT,
     // Which computers share a project's heavy work, or what one of them runs, changed.
-    crate::worksharing::CHANGED_EVENT,
+    crate::workruns::CHANGED_EVENT,
     // Shown on the Mac as that computer's own heads-up, never forwarded again.
     crate::keepawake_headsup::HEADS_UP_EVENT,
     // CI on a commit pushed here, shown on the Mac as this computer's.
@@ -246,7 +246,7 @@ pub(crate) struct PeerDevice {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub host_id: String, // the device's own hostId, so a machine paired both ways lists once; empty until a build that sends it pairs or connects
     #[serde(default, skip_serializing_if = "crate::agentfiles::Policy::is_off")]
-    pub agent_files: crate::agentfiles::Policy, // what its agents may copy here, and where (agentfiles.rs); absent = nothing
+    pub agent_files: crate::agentfiles::Policy, // what its agents may do here (agentfiles.rs); absent = nothing
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -342,6 +342,8 @@ pub(crate) struct PeerEntry {
     pub last_sync_at: i64, // millis of the last successful config sync, 0 = never
     #[serde(default)]
     pub auto_sync: bool, // keep config in sync automatically (Phase 4); old peer.json loads as false
+    #[serde(default)]
+    pub auto_sync_at: i64, // millis of the last time someone chose `auto_sync`, on either machine; 0 = nobody has (peerclient/syncswitch.rs)
     #[serde(default)]
     pub platform: String, // the remote's "macos" / "linux" / "windows". Empty until its next connect re-reports it
     #[serde(default)]
@@ -518,6 +520,20 @@ impl PeerHub {
 
     fn host_config(&self) -> HostConfig {
         self.inner.config.lock().unwrap().host.clone()
+    }
+
+    /// Send `frame` to every connection of the paired Mac `device_id`; false when
+    /// it has none, or none with room for it.
+    pub(crate) fn send_to_device(&self, device_id: &str, frame: &str) -> bool {
+        let clients = self.inner.clients.lock().unwrap();
+        let mut sent = false;
+        for c in clients
+            .values()
+            .filter(|c| !c.guest && c.device_id == device_id)
+        {
+            sent |= c.tx.try_send(frame.to_string()).is_ok();
+        }
+        sent
     }
 
     pub(crate) fn host_id(&self) -> String {
@@ -853,19 +869,8 @@ fn cancel_nudge(app: &AppHandle, id: &str) {
     }
 }
 
-/// Send `frame` to every connection of the paired Mac `device_id`; false when it
-/// has none, or none with room for it.
 pub(crate) fn send_to_device(app: &AppHandle, device_id: &str, frame: &str) -> bool {
-    let hub = app.state::<PeerHub>();
-    let clients = hub.inner.clients.lock().unwrap();
-    let mut sent = false;
-    for c in clients
-        .values()
-        .filter(|c| !c.guest && c.device_id == device_id)
-    {
-        sent |= c.tx.try_send(frame.to_string()).is_ok();
-    }
-    sent
+    app.state::<PeerHub>().send_to_device(device_id, frame)
 }
 
 /// Whether a paired machine is connected here now.
@@ -1426,6 +1431,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                         "phoneServerId": crate::remote::phone_server_id(app),
                         "hostAddrs": invite_hosts(&hub.host_config()),
                         "agentFiles": agentfiles::policy_of(hub, id),
+                        "autoSync": crate::peerclient::syncswitch::for_device(app, id),
                         "features": host_features() }))
                     .to_string(),
                 ));
@@ -1476,7 +1482,8 @@ fn normalize_code(s: &str) -> String {
 /// touches `pairing_code` — a tap-to-approve pairing has no code to consume.
 /// `replaces` names the record a Mac pairing again had here: it goes, and its
 /// slug carries over, so that Mac replaces its entry for this one instead of
-/// listing it twice.
+/// listing it twice. What its agents may do here carries over too: pairing again
+/// must not turn back on what someone here turned off.
 fn mint_device(
     hub: &PeerHub,
     name: &str,
@@ -1486,9 +1493,12 @@ fn mint_device(
     let mut cfg = hub.inner.config.lock().unwrap();
     let token = gen_token();
     let previous = replaces.and_then(|id| cfg.host.devices.iter().position(|d| d.id == id));
-    let slug = match previous {
-        Some(i) => cfg.host.devices.remove(i).slug_assigned,
-        None => gen_slug(&cfg.host.devices),
+    let (slug, agent_files) = match previous {
+        Some(i) => {
+            let old = cfg.host.devices.remove(i);
+            (old.slug_assigned, old.agent_files)
+        }
+        None => (gen_slug(&cfg.host.devices), agentfiles::starting_policy()),
     };
     let device = PeerDevice {
         id: uuid::Uuid::new_v4().to_string(),
@@ -1497,6 +1507,7 @@ fn mint_device(
         slug_assigned: slug.clone(),
         created_at: crate::status::now_millis(),
         platform: platform.chars().take(16).collect(),
+        agent_files,
         ..Default::default()
     };
     let id = device.id.clone();
@@ -1921,6 +1932,8 @@ fn handle_msg(
         // on the invoke denylist; these frames reach only the fields its Settings
         // view shows for this machine (peersettings.rs).
         "settingsGet" | "settingsSet" => crate::peersettings::handle(app, out, t, &v),
+        // The paired Mac's config-sync switch was flipped: the two share one.
+        "autoSync" => crate::peerclient::syncswitch::take_from_device(app, device_id, &v),
         // An agent on the paired Mac copying files from or to this machine, held
         // to what this machine allows that Mac (peer/agentfiles.rs).
         "agentPolicySet" | "agentResolve" | "agentManifest" | "agentRead" | "agentWrite"
@@ -3141,6 +3154,7 @@ mod tests {
                 enabled: true,
                 last_sync_at: 0,
                 auto_sync: true,
+                auto_sync_at: 9,
                 platform: "linux".into(),
                 headless: Some(false),
                 version: "1.2.3".into(),
@@ -3187,6 +3201,7 @@ mod tests {
         assert_eq!(back.peers[0].tls_fp.as_deref(), Some("deadbeef"));
         assert!(back.peers[0].enabled);
         assert!(back.peers[0].auto_sync);
+        assert_eq!(back.peers[0].auto_sync_at, 9);
         // A removal is told to its machine across restarts, and one this machine
         // made is still answered as such.
         assert_eq!(back.host.revoked, ["d0"]);
@@ -3704,6 +3719,13 @@ mod tests {
         assert_eq!(hub.host_config().pairing_code, "AAAA-BBBB");
         assert_eq!(hub.host_config().devices.len(), 1);
 
+        // Its agents may work here from the start; off stays off below.
+        assert_eq!(
+            hub.host_config().devices[0].agent_files,
+            crate::agentfiles::Policy::OPEN
+        );
+        hub.inner.config.lock().unwrap().host.devices[0].agent_files = Default::default();
+
         // A code-based pair still consumes it, and records what the joiner is.
         assert!(pair_device(&hub, "AAAA-BBBB", "Studio", "linux", None).is_some());
         assert!(hub.host_config().pairing_code.is_empty());
@@ -3716,6 +3738,12 @@ mod tests {
         assert_eq!(hub.host_config().devices.len(), 2);
         assert!(hub.host_config().devices.iter().any(|d| d.id == again));
         assert!(hub.host_config().devices.iter().all(|d| d.id != id));
+        let again = hub
+            .host_config()
+            .devices
+            .into_iter()
+            .find(|d| d.id == again);
+        assert!(again.unwrap().agent_files.is_off());
 
         *TEST_CONFIG_PATH.lock().unwrap() = None;
         let _ = std::fs::remove_file(&tmp);

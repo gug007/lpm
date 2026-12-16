@@ -1,7 +1,8 @@
 // Host half of an agent's copy: an agent on a paired computer reads or writes
-// files here, held to what this machine allows that computer. Off until someone
-// turns it on; then inside this machine's projects, or its home folder too, and
-// never inside lpm's own folder, where the pairing tokens live.
+// files here, held to what this machine allows that computer: nothing, or inside
+// this machine's projects, or its home folder too, and never inside lpm's own
+// folder, where the pairing tokens live. On from pairing; a person there still
+// allows each copy, and the switch on either computer turns it off.
 //
 // The bytes travel the way a sync's do (ignoredhost.rs): a root every frame
 // names, project-relative paths, pieces landed beside their place and swapped in
@@ -23,6 +24,17 @@ pub(crate) const SERVED_EVENT: &str = "agent-files-served";
 /// A copy asks for hundreds of frames, and listing the roots reads every
 /// project's config.
 const ROOTS_TRUST: Duration = Duration::from_secs(10);
+
+/// What a computer paired just now may do here. It can already open every project
+/// and run anything here, so this widens nothing. A server starts closed: it has
+/// no screen that shows the switch.
+pub(super) fn starting_policy() -> Policy {
+    if cfg!(target_os = "linux") && crate::sys::headless() {
+        Policy::default()
+    } else {
+        Policy::OPEN
+    }
+}
 
 pub(super) fn policy_of(hub: &PeerHub, device_id: &str) -> Policy {
     hub.inner
@@ -50,11 +62,7 @@ fn set_policy(hub: &PeerHub, device_id: &str, policy: Policy) -> Result<(), Stri
     };
     save_config(&snapshot)?;
     let frame = json!({ "t": "agentPolicy", "policy": policy }).to_string();
-    for conn in hub.inner.clients.lock().unwrap().values() {
-        if conn.device_id == device_id && !conn.guest {
-            let _ = conn.tx.try_send(frame.clone());
-        }
-    }
+    hub.send_to_device(device_id, &frame);
     Ok(())
 }
 

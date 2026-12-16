@@ -1860,6 +1860,15 @@ export function WorkSharing(project) {
 export function SetWorkSharing(project, id, on) {
   return invoke("set_work_sharing", { project, id, on });
 }
+export function WorkSharingUse(project, id) {
+  return invoke("work_sharing_use", { project, id });
+}
+export function SetWorkSparing(project, on) {
+  return invoke("set_work_sparing", { project, on });
+}
+export function StopWork(project, ids) {
+  return invoke("stop_work", { project, ids });
+}
 export function PeerAgentAnswer(id, decision) {
   return invoke("peer_agent_answer", { id, decision });
 }

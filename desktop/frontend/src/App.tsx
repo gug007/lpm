@@ -41,6 +41,7 @@ import { AgentFilesApproval } from "./components/AgentFilesApproval";
 import { FloatingCards } from "./components/FloatingCards";
 import { QuitGuardHost } from "./components/QuitGuardHost";
 import { CloseGuardHost } from "./components/CloseGuardHost";
+import { FirstSyncPrompt } from "./components/connections/FirstSyncPrompt";
 import { PairRequestDialog } from "./components/connections/PairRequestDialog";
 import { FileViewerHost } from "./components/FileViewerHost";
 import { InstructionsDialogHost } from "./components/InstructionsDialogHost";
@@ -481,6 +482,7 @@ export default function App() {
       <QuitGuardHost />
       <CloseGuardHost />
       <PairRequestDialog />
+      <FirstSyncPrompt peers={peerState.peers} />
       <TabShareHosts />
       <FileViewerHost />
       <InstructionsDialogHost />

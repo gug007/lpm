@@ -12,13 +12,14 @@
 // its turn first and runs in that code's folder (agentwork.rs).
 use super::agentfiles::{policy_of, SERVED_EVENT};
 use super::{agentwork, result_frame, PeerHub};
+use crate::runsetup;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Stdio};
+use std::process::{Child, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -37,12 +38,20 @@ fn running() -> &'static Mutex<HashMap<Key, Option<u32>>> {
     RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Stops that came before their command: the two are sent from different threads.
+/// Most are for one that was over already, so only the last few are kept.
+static EARLY: Mutex<VecDeque<Key>> = Mutex::new(VecDeque::new());
+const EARLY_MOST: usize = 64;
+
 /// A command's entry in [`running`], there until it is over.
 struct Listed(Key);
 
 impl Listed {
     fn new(key: Key) -> Self {
-        running().lock().unwrap().insert(key.clone(), None);
+        let mut list = running().lock().unwrap();
+        if !EARLY.lock().unwrap().contains(&key) {
+            list.insert(key.clone(), None);
+        }
         Listed(key)
     }
 
@@ -79,6 +88,24 @@ fn stop(pid: u32) {
     crate::proctree::hang_up_tree_async(pid as i32);
 }
 
+fn kill(key: Key) {
+    let mut list = running().lock().unwrap();
+    let stopped = list.remove(&key);
+    if stopped.is_none() {
+        let mut early = EARLY.lock().unwrap();
+        early.push_back(key);
+        if early.len() > EARLY_MOST {
+            early.pop_front();
+        }
+    }
+    drop(list);
+    match stopped {
+        Some(Some(pid)) => stop(pid),
+        Some(None) => agentwork::recheck(),
+        None => {}
+    }
+}
+
 /// Stop every command the connection `conn_id` was running here.
 pub(crate) fn drop_conn(conn_id: u64) {
     let pids: Vec<u32> = {
@@ -103,12 +130,7 @@ pub(super) fn handle(
 ) {
     let id = v["id"].as_str().unwrap_or_default().to_string();
     if t == "agentExecKill" {
-        let stopped = running().lock().unwrap().remove(&(conn_id, id));
-        match stopped {
-            Some(Some(pid)) => stop(pid),
-            Some(None) => agentwork::recheck(),
-            None => {}
-        }
+        kill((conn_id, id));
         return;
     }
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
@@ -156,11 +178,18 @@ fn folder(raw: &str) -> Result<PathBuf, String> {
     }
 }
 
+type Env = BTreeMap<&'static str, String>;
+
+/// As `lpm exec` sets it for a run on its own computer (cli/src/exec_here.rs): a
+/// run that a command starts in turn would wait for that command.
+const IN_TURN: &str = "LPM_EXEC_IN_TURN";
+
 /// The command runs in a subshell so an `exit` in it ends only the subshell:
 /// exiting the interactive login shell itself makes bash print "logout".
-fn spawn(command: &str, cwd: &Path) -> std::io::Result<Child> {
+fn spawn(command: &str, cwd: &Path, env: &Env) -> std::io::Result<Child> {
     let mut cmd = crate::shellpath::login_line(cwd, &format!("( {command}\n)"));
-    cmd.stdin(Stdio::null())
+    cmd.envs(env)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(unix)]
@@ -241,6 +270,65 @@ fn drain(done: &Receiver<()>) {
     let _ = done.recv_timeout(LINGER);
 }
 
+/// Run `command` to its end, sending what it prints as the `streams` named for
+/// its stdout and stderr.
+fn follow(
+    command: &str,
+    cwd: &Path,
+    env: &Env,
+    streams: [&'static str; 2],
+    out: &SyncSender<String>,
+    listed: &Listed,
+) -> Result<ExitStatus, String> {
+    let id = &listed.0 .1;
+    let mut child =
+        spawn(command, cwd, env).map_err(|e| format!("couldn't start the command: {e}"))?;
+    if !listed.started(child.id()) {
+        stop(child.id());
+    }
+    let (done, ended) = channel();
+    if let Some(pipe) = child.stdout.take() {
+        pass_on(pipe, out.clone(), id.clone(), streams[0], done.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        pass_on(pipe, out.clone(), id.clone(), streams[1], done);
+    }
+    let status = child.wait();
+    listed.ended();
+    drain(&ended);
+    status.map_err(|e| e.to_string())
+}
+
+/// Run the setup script a folder still needs, saying so on the command's stderr.
+/// The command runs even when that fails: it may not need what the script does.
+fn set_up(
+    landed: &agentwork::Landed,
+    out: &SyncSender<String>,
+    listed: &Listed,
+) -> Result<(), String> {
+    let Some(setup) = &landed.setup else {
+        return Ok(());
+    };
+    let say = |line: &str| {
+        let _ = out.send(out_frame(&listed.0 .1, "e", format!("{line}\n").as_bytes()));
+    };
+    say(&setup.said());
+    let cwd = setup.runs_in(&landed.folder);
+    let mut env = setup.env();
+    env.insert(IN_TURN, "1".into());
+    setup.begins(&landed.folder);
+    let status = follow(&setup.command, &cwd, &env, ["e", "e"], out, listed);
+    if !listed.wanted() {
+        return Err(STOPPED.into());
+    }
+    match status {
+        Ok(status) if status.success() => setup.is_done(&landed.folder),
+        Ok(_) => say(runsetup::FAILED),
+        Err(e) => say(&format!("{} {e}", runsetup::FAILED)),
+    }
+    Ok(())
+}
+
 fn run(
     app: &AppHandle,
     out: &SyncSender<String>,
@@ -255,13 +343,13 @@ fn run(
     }
     let landed = match agentwork::claim(&from.device, from.conn_id, v)? {
         Some(work) => {
-            let behind = |what: &str| {
-                let _ = out.send(
-                    json!({ "t": "agentExecState", "id": id, "state": "queued", "behind": what })
-                        .to_string(),
-                );
+            let state = |state: &str, behind: &str| {
+                let frame = json!({ "t": "agentExecState", "id": id, "state": state,
+                    "behind": behind });
+                let _ = out.send(frame.to_string());
             };
-            let landed = work.land(command, &|| listed.wanted(), behind)?;
+            let landed = work.land(command, &|| listed.wanted(), |what| state("queued", what))?;
+            state("started", "");
             Some(landed.ok_or(STOPPED)?)
         }
         None => None,
@@ -270,25 +358,16 @@ fn run(
         Some(landed) => landed.cwd.clone(),
         None => folder(v["cwd"].as_str().unwrap_or_default())?,
     };
-    let mut child = spawn(command, &cwd).map_err(|e| format!("couldn't start the command: {e}"))?;
-    if !listed.started(child.id()) {
-        stop(child.id());
-    }
     let cwd_text = cwd.to_string_lossy().into_owned();
     let entry = json!({ "side": "host", "machine": from.machine, "op": "run", "command": command,
         "cwd": cwd_text });
     let _ = app.emit(SERVED_EVENT, &entry);
-    let (done, ended) = channel();
-    if let Some(pipe) = child.stdout.take() {
-        pass_on(pipe, out.clone(), id.to_string(), "o", done.clone());
+    let mut env = Env::new();
+    if let Some(landed) = &landed {
+        set_up(landed, out, listed)?;
+        env.insert(IN_TURN, "1".into());
     }
-    if let Some(pipe) = child.stderr.take() {
-        pass_on(pipe, out.clone(), id.to_string(), "e", done);
-    }
-    let status = child.wait();
-    listed.ended();
-    drain(&ended);
-    let status = status.map_err(|e| e.to_string())?;
+    let status = follow(command, &cwd, &env, ["o", "e"], out, listed)?;
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&status);
     #[cfg(not(unix))]
@@ -314,141 +393,5 @@ fn run(
 const STOPPED: &str = "the command was stopped before it ran";
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_shells_job_control_notices_are_dropped_and_nothing_else() {
-        let mut n = Notices::default();
-        let first = n.pass(b"bash: cannot set terminal process group (-1): Inappropriate ioctl for device\nbash: no job");
-        assert!(first.is_empty());
-        let rest = n.pass(b" control in this shell\nreal error\nmore");
-        assert_eq!(rest, b"real error\nmore");
-        assert_eq!(n.pass(b"!"), b"!");
-        let mut quiet = Notices::default();
-        assert!(quiet.pass(b"partial").is_empty());
-        assert_eq!(quiet.rest(), b"partial");
-    }
-
-    fn printed(rx: &std::sync::mpsc::Receiver<String>) -> (String, String) {
-        let mut out = (String::new(), String::new());
-        for frame in rx.try_iter() {
-            let v: Value = serde_json::from_str(&frame).unwrap();
-            let text = String::from_utf8(B64.decode(v["d"].as_str().unwrap()).unwrap()).unwrap();
-            assert_eq!(v["id"], "c1");
-            if v["s"] == "o" {
-                out.0.push_str(&text);
-            } else {
-                out.1.push_str(&text);
-            }
-        }
-        out
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_command_prints_both_streams_and_ends_with_its_code() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut child = spawn("pwd; echo oops >&2; exit 3", dir.path()).unwrap();
-        let (tx, rx) = std::sync::mpsc::sync_channel(64);
-        let (done, ended) = channel();
-        pass_on(
-            child.stdout.take().unwrap(),
-            tx.clone(),
-            "c1".into(),
-            "o",
-            done.clone(),
-        );
-        pass_on(child.stderr.take().unwrap(), tx, "c1".into(), "e", done);
-        assert_eq!(child.wait().unwrap().code(), Some(3));
-        drain(&ended);
-        let (out, err) = printed(&rx);
-        let name = dir
-            .path()
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
-        assert!(out.trim_end().ends_with(&name), "{out}");
-        assert!(err.ends_with("oops\n"), "{err}");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_background_process_holding_the_output_open_does_not_hold_the_answer() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut child = spawn("sleep 30 & echo started", dir.path()).unwrap();
-        let (tx, rx) = std::sync::mpsc::sync_channel(64);
-        let (done, ended) = channel();
-        pass_on(child.stdout.take().unwrap(), tx, "c1".into(), "o", done);
-        let pid = child.id();
-        assert!(child.wait().unwrap().success());
-        let started = std::time::Instant::now();
-        drain(&ended);
-        assert!(started.elapsed() < LINGER + Duration::from_secs(1));
-        assert!(printed(&rx).0.contains("started"));
-        crate::osproc::kill_group(pid, true);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn stopping_a_command_ends_what_it_started_too() {
-        use std::io::BufRead;
-        let dir = tempfile::tempdir().unwrap();
-        let mut child = spawn("sleep 30 & echo \"bg=$!\"; wait", dir.path()).unwrap();
-        let stdout = child.stdout.take().unwrap();
-        let bg: u32 = std::io::BufReader::new(stdout)
-            .lines()
-            .map_while(Result::ok)
-            .find_map(|l| l.strip_prefix("bg=").and_then(|n| n.trim().parse().ok()))
-            .unwrap();
-        running()
-            .lock()
-            .unwrap()
-            .insert((77, "c1".into()), Some(child.id()));
-        drop_conn(77);
-        let started = std::time::Instant::now();
-        child.wait().unwrap();
-        let grace = Duration::from_millis(crate::proctree::TERM_TIMEOUT_MS);
-        assert!(started.elapsed() < grace + Duration::from_secs(2));
-        std::thread::sleep(Duration::from_millis(200));
-        assert!(
-            !crate::osproc::is_alive(bg),
-            "the background sleep was stopped with it"
-        );
-        assert!(running().lock().unwrap().is_empty());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_stopped_command_goes_no_further_down_its_line() {
-        let dir = tempfile::tempdir().unwrap();
-        let marker = dir.path().join("went-on");
-        let line = format!("echo up; sleep 30; touch '{}'", marker.display());
-        let mut child = spawn(&line, dir.path()).unwrap();
-        let mut lines =
-            std::io::BufRead::lines(std::io::BufReader::new(child.stdout.take().unwrap()));
-        assert!(lines.any(|l| l.is_ok_and(|l| l == "up")));
-        std::thread::sleep(Duration::from_millis(300));
-        stop(child.id());
-        child.wait().unwrap();
-        drop(lines);
-        std::thread::sleep(Duration::from_millis(300));
-        assert!(!marker.exists(), "the line went on after it was stopped");
-    }
-
-    #[test]
-    fn a_folder_must_be_there() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            folder(&dir.path().to_string_lossy()).unwrap(),
-            std::fs::canonicalize(dir.path()).unwrap()
-        );
-        assert!(folder(&dir.path().join("nope").to_string_lossy()).is_err());
-        assert!(folder("relative/path").is_err());
-        assert!(folder("").unwrap().is_absolute(), "the home folder");
-        let file = dir.path().join("f");
-        std::fs::write(&file, "x").unwrap();
-        assert!(folder(&file.to_string_lossy()).is_err());
-    }
-}
+#[path = "agentexec_tests.rs"]
+mod tests;

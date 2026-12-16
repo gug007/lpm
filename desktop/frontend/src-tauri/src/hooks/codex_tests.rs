@@ -61,9 +61,9 @@ fn codex_install_adds_resume_hook_on_session_start() {
         waiting.contains("codex_$LPM_PANE_ID Waiting"),
         "PermissionRequest must set Waiting: {waiting}"
     );
-    // SessionStart holds the status ping AND the resume-capture hook.
+    // SessionStart holds the status ping, the resume-capture hook and the hint.
     let start = v["hooks"]["SessionStart"].as_array().unwrap();
-    assert_eq!(start.len(), 2, "SessionStart should carry two lpm hooks");
+    assert_eq!(start.len(), 3, "SessionStart should carry three lpm hooks");
     let has_resume = start.iter().any(|e| {
         e["hooks"][0]["command"]
             .as_str()

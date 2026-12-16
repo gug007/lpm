@@ -106,17 +106,17 @@ describe("AnotherComputerScreen", () => {
     expect(text).toContain("Same network");
     expect(text).toContain("Your computers");
     expect(text).toContain("Office PC");
-    expect(text).not.toContain("Config sync");
+    expect(text).not.toContain("Same config");
 
     act(() => button("Office PC").click());
 
-    expect(container.textContent).toContain("Open its projects here");
-    expect(container.textContent).toContain("Config sync");
+    expect(container.textContent).toContain("Agents work on both computers");
+    expect(container.textContent).toContain("Same config on both computers");
   });
 
   it("lists a computer paired both ways once", async () => {
     command("PeerState").mockResolvedValue({
-      host: { ...HOST, devices: [{ id: "d1", name: "Office PC", hostId: "office" }, { id: "d2", name: "Air" }] },
+      host: { ...HOST, enabled: true, devices: [{ id: "d1", name: "Office PC", hostId: "office" }, { id: "d2", name: "Air" }] },
       peers: [OFFICE],
     });
     emit("peer-state-changed");
@@ -127,8 +127,50 @@ describe("AnotherComputerScreen", () => {
     expect(container.textContent).toContain("Air");
 
     act(() => button("Office PC").click());
-    act(() => button("Remove access").click());
+    act(() => button("More…").click());
+    act(() => button("Stop it opening this", false).click());
     expect(document.body.textContent).toContain("Remove access for Office PC");
+  });
+
+  it("switches agents on both ways at once, and shows what a sync would change first", async () => {
+    const item = { kind: "global", name: "settings.json", direction: "toRemote", localMtime: 1, remoteMtime: 0 };
+    command("PeerSyncStatus").mockResolvedValue({ items: [item] });
+    command("PeerState").mockResolvedValue({
+      host: { ...HOST, enabled: true, devices: [{ id: "d1", name: "Office PC", hostId: "office" }] },
+      peers: [
+        { ...OFFICE, supportsAgentFiles: true, supportsAgentExec: true, supportsSync: true, supportsSync2: true },
+      ],
+    });
+    emit("peer-state-changed");
+    await flush();
+    act(() => button("Office PC").click());
+
+    const flip = (label: string) =>
+      act(async () => document.querySelector<HTMLButtonElement>(`[role="switch"][aria-label="${label}"]`)!.click());
+    await flip("Agents work on both computers");
+    expect(command("PeerAgentFilesSet")).toHaveBeenCalledWith("aaaa1111", "write", "home", true);
+    expect(command("PeerHostSetAgentFiles")).toHaveBeenCalledWith("d1", "write", "home", true);
+
+    await flip("Same config on both computers");
+    expect(document.body.textContent).toContain("settings.json");
+    expect(command("PeerSetAutoSync")).not.toHaveBeenCalled();
+    command("PeerSyncRun").mockResolvedValue({ applied: 0, pushed: 1, errors: [] });
+    await act(async () => button("Sync 1 item").click());
+    expect(command("PeerSetAutoSync")).toHaveBeenCalledWith("aaaa1111", true);
+  });
+
+  it("pauses a computer from its menu and brings it back", async () => {
+    act(() => button("Office PC").click());
+    act(() => button("More…").click());
+    await act(async () => button("Pause connection").click());
+    expect(command("PeerSetEnabled")).toHaveBeenCalledWith("aaaa1111", false);
+
+    peers([{ ...OFFICE, enabled: false, connected: false }]);
+    emit("peer-state-changed");
+    await flush();
+    expect(container.textContent).not.toContain("Agents work on both");
+    await act(async () => button("Resume").click());
+    expect(command("PeerSetEnabled")).toHaveBeenCalledWith("aaaa1111", true);
   });
 
   it("leaves Linux hosts to the Server screen", async () => {

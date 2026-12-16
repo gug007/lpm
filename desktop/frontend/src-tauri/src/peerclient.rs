@@ -29,6 +29,7 @@ mod agentfiles;
 mod phone;
 mod removal;
 mod share;
+pub(crate) mod syncswitch;
 mod wake;
 pub(crate) use agentfiles::{
     computers, names_computer, peer_agent_files_set, reach_name, take_computer, Computer,
@@ -40,6 +41,7 @@ pub(crate) use share::{
     peer_joined_shares, peer_share_ask_type, peer_share_join, peer_share_join_cancel,
     peer_share_leave, JoinedShare,
 };
+pub(crate) use syncswitch::peer_set_auto_sync;
 pub(crate) use wake::peer_wake;
 
 const POLL: Duration = Duration::from_millis(25);
@@ -176,6 +178,7 @@ struct PeerConn {
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     supports_agent_code: AtomicBool,  // ...on the code they have here (agentcode.rs)
+    shares_sync_switch: AtomicBool, // its config-sync switch and ours are one (peerclient/syncswitch.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
@@ -262,6 +265,7 @@ impl PeerConn {
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
             supports_agent_code: AtomicBool::new(false),
+            shares_sync_switch: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
             keeps_terminals: AtomicBool::new(false),
             agent_policy: Mutex::new(Default::default()),
@@ -567,6 +571,7 @@ impl PeerClientHub {
                     "lastSyncAt": p.last_sync_at,
                     "lastError": last_error,
                     "autoSync": p.auto_sync,
+                    "autoSyncOffer": syncswitch::offered(p),
                     "platform": p.platform,
                     "headless": p.headless,
                     "sshHost": p.ssh.destination(),
@@ -697,7 +702,8 @@ impl PeerClientHub {
 
     /// After pairing, the entry `slug` is the one for its machine: any other
     /// for the same machine (paired before, under another slug) goes, so the
-    /// machine and its projects aren't listed twice.
+    /// machine and its projects aren't listed twice. What was chosen about its
+    /// config sync stays.
     fn keep_newest(&self, slug: &str) -> Result<(), String> {
         let replaced: Vec<String> = {
             let mut cfg = self.inner.config.lock().unwrap();
@@ -707,6 +713,12 @@ impl PeerClientHub {
                 .map(|&i| cfg.peers[i].slug.clone())
                 .filter(|s| s != slug)
                 .collect();
+            let before = drop_at.last().map(|&i| cfg.peers[i].clone());
+            if let (Some(before), Some(now)) =
+                (before, cfg.peers.iter_mut().rfind(|p| p.slug == slug))
+            {
+                syncswitch::carry_over(now, &before);
+            }
             let mut i = 0;
             cfg.peers.retain(|_| {
                 i += 1;
@@ -902,6 +914,7 @@ impl PeerClientHub {
                 enabled: true,
                 last_sync_at: 0,
                 auto_sync: false,
+                auto_sync_at: 0,
                 platform: s("hostPlatform"),
                 headless: reply.get("hostHeadless").and_then(Value::as_bool),
                 version: s("hostVersion"),
@@ -2388,6 +2401,13 @@ fn apply_host_report(p: &mut PeerEntry, ready: &Value) -> bool {
     true
 }
 
+/// A server running lpm with nobody at it, as `isLinuxHost` reads it in the app.
+/// One that doesn't say whether it is headless is: until lpm shipped as a Linux
+/// desktop app, every one of them was.
+pub(crate) fn is_linux_host(p: &PeerEntry) -> bool {
+    p.platform == "linux" && p.headless != Some(false)
+}
+
 /// Whether lpm on this peer is ours to update or remove over SSH. Never on a
 /// Linux or Windows desktop: its lpm came from a package, and the host installer
 /// would put a second app beside it on the same `~/.lpm`. Every other peer keeps
@@ -2396,7 +2416,7 @@ fn apply_host_report(p: &mut PeerEntry, ready: &Value) -> bool {
 pub(crate) fn manages_host_install(p: &PeerEntry) -> bool {
     match p.platform.as_str() {
         "windows" => false,
-        "linux" => p.headless != Some(false),
+        "linux" => is_linux_host(p),
         _ => true,
     }
 }
@@ -2644,6 +2664,12 @@ fn connect_session(
         }
     }
     let _ = ws.flush();
+    if !guest {
+        conn.shares_sync_switch
+            .store(rv.get("autoSync").is_some(), Ordering::Relaxed);
+        syncswitch::take(hub, &conn.slug, &rv["autoSync"]);
+        syncswitch::announce(hub, &conn.slug);
+    }
     emit_state_changed(hub);
     crate::hostautoupdate::nudge();
 
@@ -2880,6 +2906,12 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
         }
         // The host changed what this Mac's agents may copy there.
         "agentPolicy" => agentfiles::note_policy(conn, app, &v["policy"]),
+        // The config-sync switch was flipped there: the two machines share one.
+        "autoSync" => {
+            if let Some(app) = app {
+                syncswitch::take(&app.state::<PeerClientHub>(), slug, &v);
+            }
+        }
         // What a command an agent here runs there printed.
         "agentExecOut" => crate::agentexec::route_output(&v),
         "agentExecState" => crate::agentexec::route_state(&v),
@@ -3032,7 +3064,9 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                 // other Mac edited its projects/templates or wrote session memory,
                 // so an auto-enabled peer reconciles shortly after. Lossy forwarding
                 // only ever delays this (the connect + anti-entropy triggers are the
-                // safety net).
+                // safety net). When that Mac keeps the two in sync as well, it syncs
+                // its own edits, and a second run from here would only read every
+                // project and skill on both again.
                 if matches!(
                     name,
                     "projects-changed"
@@ -3041,8 +3075,10 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                         | crate::lpm_commands_cmds::CHANGED_EVENT
                         | crate::lpm_commands_folds::CHANGED_EVENT
                 ) {
-                    if let Some(engine) = autosync_engine(Some(app)) {
-                        engine.notify_remote_change(slug);
+                    if !syncswitch::sends_its_own_changes(app, conn) {
+                        if let Some(engine) = autosync_engine(Some(app)) {
+                            engine.notify_remote_change(slug);
+                        }
                     }
                 }
             }
@@ -3303,6 +3339,7 @@ pub(crate) fn add_peer_blocking(
             enabled: true,
             last_sync_at: 0,
             auto_sync: false,
+            auto_sync_at: 0,
             // Left for the auth below to fill: `start_conn` runs immediately and
             // every `ready` reports it, so this takes the same back-fill path as
             // an entry paired before hosts sent a platform at all.
@@ -3538,34 +3575,6 @@ pub async fn peer_reconnect(hub: State<'_, PeerClientHub>, slug: String) -> Resu
     }
     hub.stop_conn(&slug, "reconnecting");
     hub.start_conn(&slug);
-    emit_state_changed(&hub);
-    Ok(hub.peers_state())
-}
-
-/// Turn unattended config sync on or off for one peer. Persisted in peer.json; the
-/// engine gates on it. Switching on reconciles the peer now (if it's eligible); the
-/// engine keeps it in sync thereafter.
-#[tauri::command]
-pub async fn peer_set_auto_sync(
-    app: AppHandle,
-    hub: State<'_, PeerClientHub>,
-    slug: String,
-    enabled: bool,
-) -> Result<Value, String> {
-    {
-        let mut cfg = hub.inner.config.lock().unwrap();
-        if let Some(p) = cfg.peers.iter_mut().find(|p| p.slug == slug) {
-            p.auto_sync = enabled;
-        }
-        let snapshot = cfg.clone();
-        drop(cfg);
-        peer::save_config(&snapshot)?;
-    }
-    if enabled {
-        if let Some(engine) = autosync_engine(Some(&app)) {
-            engine.notify_auto_enabled(&slug);
-        }
-    }
     emit_state_changed(&hub);
     Ok(hub.peers_state())
 }

@@ -78,6 +78,7 @@ mod agent_usage_detail;
 mod agent_usage_machines;
 mod agent_usage_merge;
 mod agentany;
+mod agentbatch;
 mod agentapprove;
 mod agentbrowser;
 mod agentchildren;
@@ -90,6 +91,8 @@ mod agentfiles;
 mod agentkind;
 mod agentmentions;
 mod agentnest;
+mod agentgrant;
+mod agentlook;
 mod agentrace;
 mod agentturn;
 mod aigen;
@@ -479,6 +482,7 @@ mod runfolder;
 mod runguard;
 mod runguard_starts;
 mod runqueue;
+mod runsetup;
 #[cfg(windows)]
 mod runjob;
 mod secrets;
@@ -626,6 +630,8 @@ mod winfocus;
 mod winhandoff;
 #[cfg(windows)]
 mod winpath;
+mod workchoice;
+mod workruns;
 mod worksharing;
 mod worktree_files;
 mod wsl;
@@ -659,7 +665,9 @@ use agent_usage::*;
 use agent_usage_machines::agent_usage_machines;
 use agentapprove::{peer_agent_answer, peer_agent_requests};
 use agentmentions::agent_mention_computers;
-use worksharing::{set_work_sharing, work_sharing};
+use worksharing::{
+    set_work_sharing, set_work_sparing, stop_work, work_sharing, work_sharing_use,
+};
 use aigen::*;
 use aigen_limit::use_ai_account;
 use aigen_split::generate_commit_split;

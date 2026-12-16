@@ -8,6 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+/// A turn went with the connection that waited for it.
+pub(crate) const TURN_GONE: &str = "its turn there is gone. Run it again";
+
 /// How often a computer short of memory looks again.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// How long one keeps a run off while it is short of memory. Past this they may

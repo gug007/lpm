@@ -67,7 +67,7 @@ fn claude_session_start_reports_provider_aware_session_id() {
     install_claude_hooks_at(&path).unwrap();
     let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let start = v["hooks"]["SessionStart"].as_array().unwrap();
-    assert_eq!(start.len(), 1);
+    assert_eq!(start.len(), 2, "and what lpm tells the agent");
     let cmd = start[0]["hooks"][0]["command"].as_str().unwrap();
     assert!(cmd.contains("session_id"), "{cmd}");
     assert!(

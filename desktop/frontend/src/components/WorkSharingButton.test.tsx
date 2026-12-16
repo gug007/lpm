@@ -2,16 +2,27 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SharingComputer } from "../workSharing";
+import type { SharedWork, SharingComputer, WorkCommand } from "../workSharing";
 
 const bridge = vi.hoisted(() => ({
   rows: [] as SharingComputer[],
+  waiting: [] as WorkCommand[],
+  sparing: null as SharedWork["sparing"],
   list: vi.fn(),
   set: vi.fn(),
+  use: vi.fn(),
+  spare: vi.fn(),
+  stop: vi.fn(),
   events: new Map<string, (changed: string | null) => void>(),
   peers: null as null | ((peers: { slug: string; alias: string }[]) => void),
 }));
-vi.mock("../../bridge/commands", () => ({ WorkSharing: bridge.list, SetWorkSharing: bridge.set }));
+vi.mock("../../bridge/commands", () => ({
+  WorkSharing: bridge.list,
+  SetWorkSharing: bridge.set,
+  WorkSharingUse: bridge.use,
+  SetWorkSparing: bridge.spare,
+  StopWork: bridge.stop,
+}));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, cb: (changed: string | null) => void) => {
     bridge.events.set(name, cb);
@@ -41,8 +52,12 @@ const row = (id: string, over: Partial<SharingComputer> = {}): SharingComputer =
   state: "ready",
   platform: "macos",
   running: [],
+  always: false,
+  canUse: false,
+  wake: "",
   ...over,
 });
+const command = (id: number, text: string, ranMs = 0): WorkCommand => ({ id, command: text, ranMs });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -53,7 +68,12 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   bridge.rows = [row("here"), row("mini"), row("air", { state: "offline" })];
-  bridge.list.mockReset().mockImplementation(async () => bridge.rows);
+  bridge.waiting = [];
+  bridge.sparing = null;
+  bridge.list
+    .mockReset()
+    .mockImplementation(async () => ({ computers: bridge.rows, waiting: bridge.waiting, sparing: bridge.sparing }));
+  for (const call of [bridge.use, bridge.spare, bridge.stop]) call.mockReset().mockResolvedValue(undefined);
   bridge.set.mockReset().mockImplementation(async (_p: string, id: string, on: boolean) => {
     bridge.rows = bridge.rows.map((r) => (r.id === id ? { ...r, on } : r));
   });
@@ -70,6 +90,8 @@ const pill = () => container.querySelector("button");
 const menu = () => document.querySelector('[role="dialog"]');
 const changed = (project: string | null) =>
   act(async () => bridge.events.get("work-sharing-changed")!(project));
+const button = (label: string) =>
+  [...menu()!.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!;
 const toggles = () => [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
 
 describe("WorkSharingButton", () => {
@@ -110,12 +132,57 @@ describe("WorkSharingButton", () => {
   it("follows what the computers run while the project is on screen", async () => {
     await render();
     await act(async () => pill()!.click());
-    bridge.rows = [row("here"), row("mini", { running: ["npm test"] })];
+    bridge.rows = [row("here"), row("mini", { running: [command(7, "npm test", 72_000)] })];
     await changed("web");
-    expect(menu()!.textContent).toContain("Running npm test");
+    expect(menu()!.textContent).toContain("1:12 · npm test");
+    await act(async () => button("Stop it on mini").click());
+    expect(bridge.stop).toHaveBeenCalledWith("web", [7]);
     await render("web", false);
     expect(menu()).toBeNull();
     expect(bridge.events.size).toBe(0);
+  });
+
+  it("shows what waits, and cancels it", async () => {
+    bridge.waiting = [1, 2, 3, 4].map((n) => command(n, `npm test ${n}`));
+    await render();
+    expect(pill()!.textContent).toBe("2 computers · 4 waiting");
+    await act(async () => pill()!.click());
+    expect(menu()!.textContent).toContain("npm test 1npm test 2and 2 more");
+    await act(async () => button("Cancel all").click());
+    expect(bridge.stop).toHaveBeenCalledWith("web", [1, 2, 3, 4]);
+  });
+
+  it("makes a computer usable from the menu", async () => {
+    bridge.rows = [row("here"), row("mini"), row("studio", { state: "notAllowed", canUse: true })];
+    await render();
+    await act(async () => pill()!.click());
+    bridge.use.mockImplementation(async () => {
+      bridge.rows = [row("here"), row("mini"), row("studio")];
+    });
+    await act(async () => button("Allow: studio").click());
+    expect(bridge.use).toHaveBeenCalledWith("web", "studio");
+    expect(toggles()).toHaveLength(3);
+  });
+
+  it("says when a computer couldn't be made usable", async () => {
+    bridge.rows = [row("here"), row("mini", { state: "notAllowed", canUse: true })];
+    bridge.use.mockRejectedValue("it didn't answer");
+    await render();
+    await act(async () => pill()!.click());
+    await act(async () => button("Allow: mini").click());
+    expect(toast.error).toHaveBeenCalledWith("Couldn't use mini: it didn't answer");
+    expect(button("Allow: mini").disabled).toBe(false);
+  });
+
+  it("spares this computer on battery, when it has one", async () => {
+    await render();
+    await act(async () => pill()!.click());
+    expect(menu()!.textContent).not.toContain("on battery");
+    bridge.sparing = { on: false, onBattery: true };
+    await changed(null);
+    await act(async () => button("Spare this Mac on battery").click());
+    expect(bridge.spare).toHaveBeenCalledWith("web", true);
+    expect(menu()!.textContent).toContain("This Mac is on battery, so it goes last");
   });
 
   it("reads its list again only for its own project, and not while hidden", async () => {

@@ -74,7 +74,7 @@ export const DEVICES_AREA: FeatureArea = {
     },
     {
       title: "Config sync between computers",
-      body: "Compare and sync lpm settings, global config, global skills, and presets between paired machines, with a preview and a backup first, or keep them in sync automatically.",
+      body: "Paired computers keep the same lpm settings, global config, global skills, and presets. You see what the first sync would change before it runs, a backup is kept, and one switch turns it off.",
       note: "Syncs lpm setup, never your source code.",
     },
     {

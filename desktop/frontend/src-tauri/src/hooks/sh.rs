@@ -116,6 +116,21 @@ pub(super) fn send_cmd(frame: &str) -> String {
     .line()
 }
 
+/// What lpm has to say to an agent that starts, such as that the project's heavy
+/// work is shared between computers (worksharing.rs). Unlike every other hook it
+/// prints: at SessionStart the agent reads that as context. `read` keeps the
+/// payload in `$h`. A resumed session was told when it started, and an SSH host's
+/// agents run where no lpm can share anything. Only a line that is lpm's own word
+/// is passed on, never an error the socket may answer, and without a working
+/// `nc -U` there is none.
+pub(super) fn hint_cmd(read: &str) -> String {
+    let recover = crate::sockdeliver::env_recover_group();
+    let start = crate::worksharing::HINT;
+    format!(
+        r#"{read} case "$h" in *\"source\":\"resume\"*) exit 0;; esac; {recover} case "$LPM_SOCKET_PATH" in */.lpm/fwd/*) exit 0;; esac; {PROJECT_ARG} {{ [ -S "$LPM_SOCKET_PATH" ] && [ -n "$LPM_PROJECT_NAME" ] && [ -n "$LPM_PANE_ID" ] && printf '%s\n' "agent_hint '$pq'" | nc -w1 -U "$LPM_SOCKET_PATH" | grep '^{start}'; }} 2>/dev/null; :; {MARKER}"#
+    )
+}
+
 /// Captures the payload's `session_id` into `$sid`, so a frame can key the
 /// status by the agent's own session — `<prefix>${sid:-$LPM_PANE_ID}`. Keying by
 /// session id means one session's Running->Done/Error/clear shares a key even if

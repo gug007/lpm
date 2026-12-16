@@ -43,6 +43,13 @@ pub(crate) struct Policy {
 }
 
 impl Policy {
+    /// Everything the Connections switch turns on.
+    pub(crate) const OPEN: Policy = Policy {
+        access: Access::Write,
+        scope: Scope::Home,
+        run: true,
+    };
+
     pub(crate) fn is_off(&self) -> bool {
         self.access == Access::Off && !self.run
     }

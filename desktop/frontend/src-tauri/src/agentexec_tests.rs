@@ -61,8 +61,10 @@ fn a_waiting_command_hears_what_goes_first() {
     running().lock().unwrap().insert("q1".into(), tx);
     route_state(&json!({ "id": "q1", "state": "queued", "behind": "./gradlew check" }));
     route_state(&json!({ "id": "q1", "state": "later", "behind": "x" }));
+    route_state(&json!({ "id": "q1", "state": "started" }));
     running().lock().unwrap().remove("q1");
     assert!(matches!(rx.try_recv(), Ok(Event::Queued(b)) if b == "./gradlew check"));
+    assert!(matches!(rx.try_recv(), Ok(Event::Started)));
     assert!(rx.try_recv().is_err());
 }
 

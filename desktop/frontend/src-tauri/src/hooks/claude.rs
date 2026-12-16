@@ -1,7 +1,7 @@
 // Claude Code: lpm's hooks in its settings.json — ~/.claude's, the config dir
 // the login profile exports, and each lpm account's own copy — plus the check
 // Settings shows for them.
-use super::sh::{sid_prep, Hook, SID_SED};
+use super::sh::{hint_cmd, sid_prep, Hook, SID_SED};
 use super::{
     append_hook, changed_json, has_marker, strip_hooks_json_at, strip_lpm_hooks, write_remote_file,
     Agent, MARKER,
@@ -243,6 +243,8 @@ pub(super) fn merge_claude_hooks_in(data: &[u8], form: &HookForm) -> Option<Vec<
     let set_resume = claude_resume_cmd();
 
     append_hook(hooks, "SessionStart", claude_hook(&set_resume, ""));
+    let hint = hint_cmd(&format!("{NOT_UNDER_CURSOR} h=$(cat);"));
+    append_hook(hooks, "SessionStart", claude_hook(&hint, ""));
     append_hook(
         hooks,
         "UserPromptSubmit",

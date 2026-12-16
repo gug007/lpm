@@ -42,6 +42,7 @@ import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
 import { usageCommands } from "./commands/usage";
 import { todoCommands } from "./commands/todos";
+import { workSharingCommands } from "./commands/workSharing";
 import { DEFAULTS } from "./defaults";
 
 export type CommandMap = Record<string, (args: Record<string, unknown>) => unknown>;
@@ -91,6 +92,7 @@ export const HANDLERS: CommandMap = {
   ...todoCommands,
   ...handoffCommands,
   ...globalConfigCommands,
+  ...workSharingCommands,
 };
 
 const warned = new Set<string>();

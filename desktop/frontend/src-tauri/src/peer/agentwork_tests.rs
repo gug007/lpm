@@ -23,6 +23,7 @@ fn arrived(root: &str, folder: &Path, device: &str, id: &str) -> Value {
         Incoming {
             device: device.into(),
             conn_id: 900,
+            repo: "none/here".into(),
             folder: folder.to_path_buf(),
             pack,
             touched_at: crate::status::now_millis(),
@@ -72,6 +73,25 @@ fn a_run_starts_in_its_folder_and_holds_its_turn_until_its_results_are_copied() 
     next.join().unwrap();
     assert!(!readable("mac-a", &real));
     assert!(!folder.join("app/report.txt").exists());
+}
+
+#[test]
+fn a_folder_is_set_up_once_for_the_same_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = sender(&dir.path().join("here"));
+    let folder = dir.path().join("runs/k/proj");
+    let land = |id: &str, key: &str| {
+        let mut frame = arrived(&root, &folder, "mac-a", id);
+        frame["work"]["setup"] =
+            json!({ "command": "npm ci", "key": key, "project": "app", "sub": "" });
+        let work = claim("mac-a", 900, &frame).unwrap().unwrap();
+        work.land("npm test", &|| true, |_| {}).unwrap().unwrap()
+    };
+    assert!(land("s1", "k1").setup.is_some());
+    let setup = land("s2", "k1").setup.expect("it hasn't worked yet");
+    setup.is_done(&folder);
+    assert!(land("s3", "k1").setup.is_none());
+    assert!(land("s4", "k2").setup.is_some(), "the packages changed");
 }
 
 #[test]

@@ -10,7 +10,9 @@
 //!
 //! A hook must never get in the agent's way, so this prints nothing and the
 //! caller exits 0 whatever happens: Claude Code reads exit 2 as "block this tool
-//! call" and adds SessionStart stdout to the model's context.
+//! call". The one thing printed is what the app has to tell an agent that starts
+//! (hint.rs), since Claude Code and Codex add SessionStart stdout to the model's
+//! context.
 //!
 //! Adding an agent: a module mapping its events to the frames its sh hooks send,
 //! and its arm in `frames` (the full list is in desktop src-tauri/src/hooks). An
@@ -20,6 +22,7 @@ mod claude;
 mod codex;
 mod cursor;
 mod gemini;
+mod hint;
 mod plugin;
 mod transport;
 
@@ -135,6 +138,9 @@ pub fn run(args: &[String]) {
     };
     if let Some(socket) = socket {
         deliver(&socket, &lines);
+    }
+    if let Some(hint) = hint::at_start(agent, event, &payload, &env) {
+        println!("{hint}");
     }
 }
 

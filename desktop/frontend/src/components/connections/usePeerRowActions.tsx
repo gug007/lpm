@@ -44,7 +44,11 @@ export function usePeerRowActions({
   live: boolean;
   status: ReactNode;
   quickAction: ReactNode;
-  menu: RowMenuItem[];
+  // `upkeep` and `removal` are only for a machine we manage over SSH.
+  upkeep: RowMenuItem[];
+  rename: RowMenuItem;
+  disconnect: RowMenuItem;
+  removal: RowMenuItem[];
   dialogs: ReactNode;
 } {
   const live = peer.enabled && peer.connected;
@@ -248,7 +252,7 @@ export function usePeerRowActions({
       </button>
     ) : null;
 
-  const menu: RowMenuItem[] = [
+  const upkeep: RowMenuItem[] = [
     ...(reachable
       ? [
           {
@@ -271,24 +275,24 @@ export function usePeerRowActions({
           },
         ]
       : []),
-    { label: "Rename…", onClick: () => setRenaming(true) },
-    { label: "Disconnect…", destructive: true, onClick: () => onRemove(peer) },
-    // Only for a machine we can reach: taking lpm off someone else's Mac isn't
-    // ours to do, and there is no way to do it there anyway.
-    ...(reachable
-      ? [
-          {
-            label: "Remove lpm from this host…",
-            destructive: true,
-            disabled: installing || removing,
-            onClick: () => {
-              setPurgeData(false);
-              setConfirmingRemoval(true);
-            },
-          },
-        ]
-      : []),
   ];
+  const rename: RowMenuItem = { label: "Rename…", onClick: () => setRenaming(true) };
+  const disconnect: RowMenuItem = { label: "Disconnect…", destructive: true, onClick: () => onRemove(peer) };
+  // Only for a machine we can reach: taking lpm off someone else's Mac isn't
+  // ours to do, and there is no way to do it there anyway.
+  const removal: RowMenuItem[] = reachable
+    ? [
+        {
+          label: "Remove lpm from this host…",
+          destructive: true,
+          disabled: installing || removing,
+          onClick: () => {
+            setPurgeData(false);
+            setConfirmingRemoval(true);
+          },
+        },
+      ]
+    : [];
 
   const dialogs = (
     <>
@@ -374,7 +378,10 @@ export function usePeerRowActions({
       </>
     ),
     quickAction,
-    menu,
+    upkeep,
+    rename,
+    disconnect,
+    removal,
     dialogs,
   };
 }

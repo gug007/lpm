@@ -62,8 +62,8 @@ const NULL: string[] = [
   "save_work_statuses", "send_job_followup", "set_attention_badge", "set_auto_pull",
   "set_browser_bounds", "set_browser_theme", "set_claude_account", "set_claude_account_choice",
   "set_claude_pool", "set_clipboard_text", "set_openai_key", "set_project_label", "share_png_image",
-  "set_work_sharing", "set_work_status", "start_clone_project", "start_tts", "start_watching_project", "stop_all",
-  "stop_job_run", "stop_restarting_service", "stop_service", "stop_tts", "stop_watching_project", "sync_project_cancel",
+  "set_work_sharing", "set_work_sparing", "set_work_status", "start_clone_project", "start_tts", "start_watching_project", "stop_all",
+  "stop_job_run", "stop_restarting_service", "stop_service", "stop_tts", "stop_watching_project", "stop_work", "sync_project_cancel",
   "take_over_job_run", "tailnet_set_enabled", "tailnet_sign_in", "tailnet_sign_out", "tailnet_state",
   "take_share_join_link", "take_open_link", "telegram_connect", "telegram_disconnect", "telegram_remove_chat",
   "telegram_status", "telegram_test", "terminal_claude_account",
@@ -71,7 +71,7 @@ const NULL: string[] = [
   "terminal_unpresent_control", "terminal_unsent_text", "test_job_check", "trash_project", "uninstall_app",
   "uninstall_kokoro", "update_agent_skill", "use_ai_account", "vault_import_key", "voice_to_text_cancel",
   "video_setup_install", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
-  "write_memory_session",
+  "write_memory_session", "work_sharing_use",
   "restart_services", "schedule_update", "scheduled_update", "take_update_note",
 ];
 
@@ -85,7 +85,7 @@ const EMPTY_LIST: string[] = [
   "message_history_query",
   "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
   "remote_take_run_actions", "search_branches", "signin_offers", "telegram_find_chats",
-  "video_setup_check", "wsl_distros", "unclaimed_terminals", "work_sharing",
+  "video_setup_check", "wsl_distros", "unclaimed_terminals",
 ];
 
 const FALSE: string[] = [

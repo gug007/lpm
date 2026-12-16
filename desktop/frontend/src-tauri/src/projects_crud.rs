@@ -1659,7 +1659,7 @@ fn remove_one(
     };
     crate::portforward::stop_project_forwards(app, name); // tunnels + poller + suggestions
     crate::sshsync::remove_project_sync(app, name); // watcher + local cache dir
-    crate::worksharing::forget(name);
+    crate::workchoice::forget(name);
 
     if is_duplicate {
         if info.as_ref().is_some_and(|i| i.worktree) {

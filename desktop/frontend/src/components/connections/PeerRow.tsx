@@ -23,7 +23,7 @@ export function PeerRow({
   refresh: () => Promise<void>;
   appVersion?: string;
 }) {
-  const { name, live, status, quickAction, menu, dialogs } = usePeerRowActions({
+  const { name, live, status, quickAction, upkeep, rename, disconnect, removal, dialogs } = usePeerRowActions({
     peer,
     onRemove,
     refresh,
@@ -50,7 +50,7 @@ export function PeerRow({
           <HostDiskLine slug={peer.slug} connected={peer.connected} />
         </div>
         {quickAction}
-        <RowMenu ariaLabel={`Options for ${name}`} items={menu} />
+        <RowMenu ariaLabel={`Options for ${name}`} items={[...upkeep, rename, disconnect, ...removal]} />
         <Toggle
           enabled={peer.enabled}
           aria-label={`Connect to ${name}`}

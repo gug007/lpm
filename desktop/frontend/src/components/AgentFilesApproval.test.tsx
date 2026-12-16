@@ -119,6 +119,22 @@ describe("AgentFilesApproval", () => {
     expect(text).toContain("android/report\nshots");
   });
 
+  it("offers a yes for the whole project in place of the tab", async () => {
+    await show(runRequest({ projectGrant: true }));
+    expect(document.body.textContent).toContain("Always lets agents in lpm run any command on Studio.");
+    expect(button("Allow for this tab")).toBeUndefined();
+    act(() => button("Always in this project")?.click());
+    expect(mocks.answer).toHaveBeenCalledWith("r1", "project");
+  });
+
+  it("shows the setup script and the parts", async () => {
+    await show(runRequest({ setup: "npm ci", parts: 8, command: "npm test -- --shard={part}/{parts}" }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Firstnpm ci");
+    expect(text).toContain("setup script runs before the command when it's needed");
+    expect(text).toContain("8, each on the first free computer");
+  });
+
   it("says when a program outside lpm's terminals asks", async () => {
     await show(request({ agent: "", project: "", tabGrant: false, pulling: false, files: 3 }));
     expect(document.body.textContent).toContain(

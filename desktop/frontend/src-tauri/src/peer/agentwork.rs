@@ -8,8 +8,10 @@ use super::agentfiles::{policy_of, project_roots};
 use super::{agentturn, result_frame, PeerHub};
 use crate::handoffhost::{append_piece, MAX_PACK_BYTES};
 use crate::ignoredhost::str_arg;
+use crate::runfolder::CODE_GONE;
 use crate::runfolder::{self, Sent};
-use crate::runqueue::{Turn, HEAVY};
+use crate::runqueue::{Turn, HEAVY, TURN_GONE};
+use crate::runsetup::Setup;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +27,7 @@ const TTL_MS: i64 = 10 * 60 * 1000;
 struct Incoming {
     device: String,
     conn_id: u64,
+    repo: String,
     folder: PathBuf,
     pack: PathBuf,
     touched_at: i64,
@@ -119,6 +122,7 @@ fn open(device: &str, conn_id: u64, v: &Value) -> Result<Value, String> {
     let incoming = Incoming {
         device: device.to_string(),
         conn_id,
+        repo: repo.to_string(),
         folder,
         pack,
         touched_at: crate::status::now_millis(),
@@ -133,15 +137,13 @@ fn put(device: &str, v: &Value) -> Result<Value, String> {
         let incoming = list
             .get_mut(str_arg(v, "id"))
             .filter(|i| i.device == device)
-            .ok_or(EXPIRED)?;
+            .ok_or(CODE_GONE)?;
         incoming.touched_at = crate::status::now_millis();
         incoming.pack.clone()
     };
     append_piece(&pack, str_arg(v, "b64"), MAX_PACK_BYTES)?;
     Ok(json!({}))
 }
-
-const EXPIRED: &str = "the code that was sent is gone. Run it again";
 
 /// The code a command runs on, as its `agentExec` frame names it.
 pub(super) struct Work {
@@ -150,6 +152,7 @@ pub(super) struct Work {
     /// Where in the folder the command starts.
     sub: String,
     keep: bool,
+    setup: Option<Setup>,
     /// Its turn, when it waited for one before it sent the code.
     turn: Option<Turn>,
 }
@@ -160,6 +163,8 @@ pub(super) struct Landed {
     pub(super) cwd: PathBuf,
     target: String,
     keep: bool,
+    /// The setup script this folder still needs.
+    pub(super) setup: Option<Setup>,
     turn: Turn,
 }
 
@@ -175,16 +180,18 @@ pub(super) fn claim(device: &str, conn_id: u64, v: &Value) -> Result<Option<Work
     let mut list = arriving();
     let id = str_arg(work, "id");
     if list.get(id).is_none_or(|i| i.device != device) {
-        return Err(EXPIRED.into());
+        return Err(CODE_GONE.into());
     }
-    let incoming = list.remove(id).ok_or(EXPIRED)?;
+    let incoming = list.remove(id).ok_or(CODE_GONE)?;
     drop(list);
     let turn = match str_arg(work, "turn") {
         "" => None,
-        turn => Some(agentturn::take(conn_id, turn).ok_or("its turn there is gone. Run it again")?),
+        turn => Some(agentturn::take(conn_id, turn).ok_or(TURN_GONE)?),
     };
+    let setup = Setup::from_frame(&work["setup"], || project_like(&incoming.repo));
     Ok(Some(Work {
         incoming,
+        setup,
         sent: Sent {
             head: str_arg(work, "head").to_string(),
             snapshot: Some(str_arg(work, "snapshot").to_string()).filter(|s| !s.is_empty()),
@@ -224,6 +231,7 @@ impl Work {
             cwd,
             target: self.sent.target().to_string(),
             keep: self.keep,
+            setup: self.setup.filter(|setup| setup.is_due(folder)),
             turn,
         }))
     }

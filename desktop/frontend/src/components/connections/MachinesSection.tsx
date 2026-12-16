@@ -46,7 +46,8 @@ export function MachinesSection({
   const [revoking, setRevoking] = useState<PeerHostDevice | null>(null);
   const [pairingBusy, setPairingBusy] = useState(false);
   const connect = usePeerConnect({ peers, host, refresh, cancelOnUnmount: cancelPairingOnLeave });
-  const sync = usePeerSync(macs);
+  // Comparing reads every project and skill on both, so only for the open row.
+  const sync = usePeerSync(macs.filter((p) => p.slug === open));
   const entries = machineEntries(macs, host.devices);
   const pairing = !!host.pairing;
 
@@ -103,6 +104,7 @@ export function MachinesSection({
               syncDiff={sync.diffs[peer.slug]}
               syncBusy={sync.busy}
               onSyncNow={() => void sync.syncNow(peer)}
+              onKeepInSync={() => sync.syncNow(peer, true)}
               onDisconnect={setDisconnecting}
               onRemoveAccess={setRevoking}
               onAllow={() => void startPairing()}
@@ -117,7 +119,6 @@ export function MachinesSection({
                 hostEnabled={host.enabled}
                 onRemoveAccess={setRevoking}
                 onPasteInvite={pasteInvite}
-                refresh={refresh}
               />
             )
           ),
@@ -215,6 +216,7 @@ export function MachinesSection({
         slug={sync.preview?.slug ?? ""}
         peerName={sync.preview?.name ?? ""}
         items={sync.preview?.items ?? []}
+        keeps={sync.preview?.keeps}
         onClose={sync.closePreview}
         onSynced={() => void sync.refreshAll()}
       />

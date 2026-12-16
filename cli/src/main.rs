@@ -21,6 +21,8 @@ mod cp;
 mod copyports;
 mod exec;
 mod exec_here;
+mod exec_output;
+mod exec_parts;
 mod focus;
 mod generate;
 mod duplicate;
@@ -347,8 +349,8 @@ made from here or into here."
     #[command(
         long_about = "Copy a file or folder between this computer and one it connects to. \
 Write the other computer's side as NAME:PATH, NAME being any part of its name only it has, as \
-`lpm connections` lists it. That computer decides what this one's agents may copy there \
-(nothing, until someone allows it), and lpm asks you before anything moves. Keys, credentials \
+`lpm connections` lists it. That computer decides whether this one's agents may copy there \
+(the switch in its row under Settings → Connections), and lpm asks you before anything moves. Keys, credentials \
 and files that run on their own always ask again. A folder lands inside an existing folder \
 under its own name; existing files are only replaced with --force."
     )]
@@ -372,20 +374,28 @@ as it prints it. Write the computer as NAME, NAME being any part of its name onl
 otherwise; PATH may start with ~). One quoted command is run by the shell there as written, so \
 it may hold && or a pipe; several words are run as one command, each word kept whole. Nothing \
 is passed on stdin. That computer decides whether this one's agents may run commands there \
-(nothing, until someone allows it), and lpm asks you before each one runs, or once for the rest \
-of the tab. Exits with the command's exit code; stopping lpm exec stops the command there.\n\n\
+(the switch in its row under Settings → Connections), and lpm asks you before each one runs, until you allow \
+them all for the tab or the project. Exits with the command's exit code; stopping lpm exec stops the command there.\n\n\
 With --with-changes the command runs on the code you have here: the Git repository this folder is \
 in, uncommitted changes included, goes to a folder lpm keeps there for it, and the command starts \
 in this same folder of it. Files git ignores stay here, and what the command leaves in ignored \
-folders there (installed packages, build output) is kept for the next run. These runs take turns on \
-the other computer. --bring copies files the command made or changed back to the same place here.\n\n\
+folders there (installed packages, build output) is kept for the next run. The project's setup script \
+(copySetup in its config), when it has one, runs there first, and again once its package lists change. \
+These runs take turns on the other computer. --bring copies files the command made or changed back to the same place here.\n\n\
 --on any, with --with-changes, runs the command on the first free computer: this one, or any \
-connected one with the same system that allows commands. These runs go one at a time on each, so \
+connected one that allows commands and has the same system, or another one the user chose there. These runs go one at a time on each, so \
 several started together spread over all of them. When more than one is free they take turns, and \
 one that is short of memory is passed over. The user can switch computers off for a project in the \
-menu at its foot in the app, and those take no part. --prefer NAME tries that computer first, and --on here \
+menu at its foot in the app, and those take no part; they can also have this one go last while it is on \
+battery. When the connection to a computer is lost, the command starts over on another one: add --once \
+for one that must not run twice, such as a deploy. --prefer NAME tries that computer first, and --on here \
 is this one alone, in turn with the rest. A run on this computer also gets its own copy of the \
-code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs no allowing."
+code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs no allowing.\n\n\
+--parts N splits one command, such as a test suite, over those computers: it runs N times, with {part} \
+and {parts} in it and in --bring replaced by the numbers, e.g. lpm exec --on any --with-changes \
+--parts 4 -- npm test -- --shard={part}/{parts}. lpm asks once for all of them. Each part says how it \
+ended and where, a failed one with all it printed, and the last line is the total. Exits with the \
+first failed part's exit code."
     )]
     Exec {
         /// The computer, and optionally the folder there: NAME or NAME:PATH. With
@@ -404,6 +414,15 @@ code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs n
         /// With --on any, the computer to use when it is free: NAME, or "here".
         #[arg(long, value_name = "NAME", requires = "with_changes")]
         prefer: Option<String>,
+        /// With --on any, run the command this many times (2 to 64), each on the first
+        /// free computer: {part} and {parts} in it stand for the numbers.
+        #[arg(long, value_name = "N", requires = "with_changes",
+            value_parser = clap::value_parser!(u32).range(2..=64))]
+        parts: Option<u32>,
+        /// With --on any, don't run the command again on another computer when the
+        /// connection to the one that ran it is lost.
+        #[arg(long, requires = "with_changes")]
+        once: bool,
         /// Print one JSON object with the exit code and everything printed, at the end.
         #[arg(long)]
         json: bool,
@@ -920,6 +939,8 @@ fn main() -> ExitCode {
             with_changes,
             bring,
             prefer,
+            parts,
+            once,
             json,
             command,
         } => {
@@ -927,6 +948,8 @@ fn main() -> ExitCode {
                 changes: with_changes,
                 bring: &bring,
                 prefer: prefer.as_deref(),
+                parts,
+                once,
             };
             exec::run(&ctx, &on, &command, along, json)
         }

@@ -1,20 +1,21 @@
 import { PeerSetEnabled } from "../../../bridge/commands";
 import type { PeerClient, PeerHostDevice } from "../../peer/usePeerState";
-import type { SyncDiff } from "../../peer/usePeerSync";
+import { autoSyncHint, canSyncNow, type SyncDiff } from "../../peer/usePeerSync";
+import { MACHINE as M } from "../../machineWords";
 import { usePeerRowActions } from "./usePeerRowActions";
 import { MachineRowShell } from "./MachineRowShell";
+import { AgentsBothLine } from "./AgentsBothLine";
+import { ConfigSyncLine } from "./ConfigSyncLine";
 import { DetailLine } from "./DetailLine";
-import { KeepAwakeLine } from "./KeepAwakeLine";
-import { AccessLine } from "./AccessLine";
-import { AgentFilesLine } from "./AgentFilesLine";
-import { AgentFilesHereLine } from "./AgentFilesHereLine";
-import { AgentRunThereLine } from "./AgentRunThereLine";
-import { AgentRunHereLine } from "./AgentRunHereLine";
-import { PeerSyncLines } from "./PeerSyncLines";
-import { Toggle } from "../ui/Toggle";
+import { KeepAwakeLink } from "./KeepAwakeLink";
+import { MoreLink } from "./MoreLink";
+import { RowLink } from "./RowLink";
+import { RowLinks } from "./RowLinks";
+import type { RowMenuItem } from "./RowMenu";
+import { SECONDARY_BUTTON } from "../mobile/styles";
 
 // A computer this one opens, and — when it opens this one too — that direction
-// in the same row.
+// in the same row: two switches for what the two share, and the rest as links.
 export function PeerMachineRow({
   peer,
   device,
@@ -26,6 +27,7 @@ export function PeerMachineRow({
   syncDiff,
   syncBusy,
   onSyncNow,
+  onKeepInSync,
   onDisconnect,
   onRemoveAccess,
   onAllow,
@@ -35,20 +37,37 @@ export function PeerMachineRow({
   open: boolean;
   onToggle: () => void;
   hostEnabled: boolean;
+  // An invite is out already, so letting it open this one is pasting that there.
   pairing: boolean;
   refresh: () => Promise<void>;
   syncDiff: SyncDiff | undefined;
   syncBusy: string | null;
   onSyncNow: () => void;
+  onKeepInSync: () => Promise<void>;
   onDisconnect: (peer: PeerClient) => void;
   onRemoveAccess: (device: PeerHostDevice) => void;
   onAllow: () => void;
 }) {
-  const { name, live, status, quickAction, menu, dialogs } = usePeerRowActions({
+  const { name, live, status, quickAction, upkeep, rename, disconnect, removal, dialogs } = usePeerRowActions({
     peer,
     onRemove: onDisconnect,
     refresh,
   });
+  const setEnabled = (on: boolean) => void PeerSetEnabled(peer.slug, on).then(refresh);
+  const syncsItself = !!peer.autoSync && !autoSyncHint(peer);
+
+  const more: RowMenuItem[] = [
+    ...(canSyncNow(peer, syncDiff, syncBusy) && !syncsItself
+      ? [{ label: "Sync config now…", onClick: onSyncNow }]
+      : []),
+    ...(!device && !pairing ? [{ label: `Let it open ${M.thisMachine}…`, onClick: onAllow }] : []),
+    ...(peer.enabled ? [{ label: "Pause connection", onClick: () => setEnabled(false) }] : []),
+    ...(device
+      ? [{ label: `Stop it opening ${M.thisMachine}…`, destructive: true, onClick: () => onRemoveAccess(device) }]
+      : []),
+    ...upkeep,
+    ...removal,
+  ];
 
   return (
     <>
@@ -61,52 +80,30 @@ export function PeerMachineRow({
         open={open}
         onToggle={onToggle}
       >
-        <DetailLine
-          title="Open its projects here"
-          subtitle={
-            !peer.enabled
-              ? "Off — turn on to show its projects here"
-              : live
-                ? "Its projects show in your sidebar"
-                : "Its projects show here once it's reachable"
-          }
-        >
-          <Toggle
-            enabled={peer.enabled}
-            aria-label={`Open ${name}'s projects here`}
-            onChange={(v) => void PeerSetEnabled(peer.slug, v).then(refresh)}
-          />
-        </DetailLine>
-        {peer.enabled && live && <KeepAwakeLine slug={peer.slug} name={name} />}
-        {peer.enabled && live && peer.supportsAgentFiles && <AgentFilesLine peer={peer} refresh={refresh} />}
-        {peer.enabled && live && peer.supportsAgentExec && <AgentRunThereLine peer={peer} refresh={refresh} />}
-        <AccessLine
-          device={device}
-          hostEnabled={hostEnabled}
-          pairing={pairing}
-          onRemoveAccess={onRemoveAccess}
-          onAllow={onAllow}
-        />
-        {device && <AgentFilesHereLine device={device} refresh={refresh} />}
-        {device && <AgentRunHereLine device={device} refresh={refresh} />}
-        <PeerSyncLines peer={peer} diff={syncDiff} busy={syncBusy} onSyncNow={onSyncNow} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 py-2.5">
-          {menu.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.onClick}
-              disabled={item.disabled}
-              className={`text-[12px] font-medium underline-offset-2 hover:underline disabled:opacity-50 ${
-                item.destructive
-                  ? "text-[var(--accent-red-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {item.label}
+        {peer.enabled ? (
+          <>
+            <AgentsBothLine name={name} peer={peer} device={device} hostEnabled={hostEnabled} />
+            <ConfigSyncLine
+              name={name}
+              peer={peer}
+              diff={syncDiff}
+              checking={syncBusy === peer.slug}
+              onTurnOn={onKeepInSync}
+            />
+          </>
+        ) : (
+          <DetailLine title="Paused" subtitle="Its projects don't show here, and nothing syncs.">
+            <button type="button" onClick={() => setEnabled(true)} className={SECONDARY_BUTTON}>
+              Resume
             </button>
-          ))}
-        </div>
+          </DetailLine>
+        )}
+        <RowLinks>
+          <RowLink {...rename} />
+          {live && <KeepAwakeLink slug={peer.slug} name={name} />}
+          {more.length > 0 && <MoreLink items={more} />}
+          <RowLink {...disconnect} />
+        </RowLinks>
       </MachineRowShell>
       {dialogs}
     </>
