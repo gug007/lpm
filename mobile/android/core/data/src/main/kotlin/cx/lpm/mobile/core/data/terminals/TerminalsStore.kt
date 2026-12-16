@@ -236,16 +236,17 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         client?.claim(id)
     }
 
-    /** Told of each composed message that went out. */
-    var onSubmitted: ((id: String, text: String) -> Unit)? = null
+    /** Told of each composed message that went out, and whether its chat stays where it is. */
+    var onSubmitted: ((id: String, text: String, stay: Boolean) -> Unit)? = null
 
     /**
      * Send a composed message through the web view (which wraps it as a bracketed
      * paste when the program enabled that, then submits). False — so the composer
      * keeps the text — when it can't go out now: no live link (keystrokes are never
-     * replayed), a link still being checked, or no screen showing the terminal.
+     * replayed), a link still being checked, or no screen showing the terminal. With
+     * [stay], the terminal's chat doesn't scroll to it.
      */
-    fun submit(id: String, text: String): Boolean {
+    fun submit(id: String, text: String, stay: Boolean = false): Boolean {
         val screen = screens.current(id)
         if (!session.state.value.isReady || client?.isVerifying == true ||
             screen == null
@@ -257,7 +258,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             tabs.any { it.id == id && it.cli == "opencode" }
         }
         screen.submit(if (opencode) shutFileList(text) else text)
-        onSubmitted?.invoke(id, text)
+        onSubmitted?.invoke(id, text, stay)
         return true
     }
 

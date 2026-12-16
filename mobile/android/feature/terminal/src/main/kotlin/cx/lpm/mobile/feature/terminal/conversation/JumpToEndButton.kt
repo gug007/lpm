@@ -38,14 +38,16 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Back to the end of a list the reader scrolled up from, with how many entries came in
- * since they left it and the [newest] of them in a few words.
+ * since they left it and the [newest] of them in a few words, or what became of a prompt
+ * [sent] from up there.
  */
 @Composable
 internal fun JumpToEndButton(
     count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    newest: String? = null
+    newest: String? = null,
+    sent: SentNote? = null
 ) {
     val colors = LpmTheme.colors
     val target = remember { TouchTarget() }
@@ -58,6 +60,17 @@ internal fun JumpToEndButton(
         ""
     }
     val note = newest?.takeIf { it.isNotEmpty() }
+    val sentWords = sent?.let {
+        stringResource(
+            if (it ==
+                SentNote.Sent
+            ) {
+                R.string.conversation_sent
+            } else {
+                R.string.conversation_not_reached
+            }
+        )
+    }
     Row(
         modifier = modifier
             .padding(4.dp)
@@ -70,12 +83,13 @@ internal fun JumpToEndButton(
             )
             .clearAndSetSemantics {
                 contentDescription = label
-                stateDescription = listOfNotNull(new.ifEmpty { null }, note).joinToString(": ")
+                stateDescription =
+                    sentWords ?: listOfNotNull(new.ifEmpty { null }, note).joinToString(": ")
             }
             .glass(CircleShape, colors, pressed = pressed)
             .border(1.dp, colors.label.copy(alpha = 0.08f), CircleShape)
             .defaultMinSize(minWidth = 36.dp, minHeight = 36.dp)
-            .padding(horizontal = if (count > 0) 13.dp else 0.dp),
+            .padding(horizontal = if (count > 0 || sent != null) 13.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -85,7 +99,23 @@ internal fun JumpToEndButton(
             tint = colors.label,
             modifier = Modifier.size(16.dp)
         )
-        if (new.isNotEmpty()) {
+        if (sentWords != null) {
+            val failed = sent == SentNote.Failed
+            Icon(
+                painter = painterResource(
+                    if (failed) DesignR.drawable.ic_error else DesignR.drawable.ic_check
+                ),
+                contentDescription = null,
+                tint = if (failed) colors.red else colors.green,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = sentWords,
+                style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                color = if (failed) colors.red else colors.label,
+                maxLines = 1
+            )
+        } else if (new.isNotEmpty()) {
             Text(
                 text = buildAnnotatedString {
                     append(new)

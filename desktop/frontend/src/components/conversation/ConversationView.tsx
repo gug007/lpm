@@ -64,6 +64,7 @@ import { KeptFolds } from "./keptFolds";
 import { useChatFolds } from "./useChatFolds";
 import { ConversationKeptContext } from "./useKept";
 import { usePromptQuotes } from "./usePromptQuotes";
+import { NO_TURNS, useSentPrompts } from "./useSentPrompts";
 
 interface ConversationViewProps {
   /** The live terminal, whose screen holds the agent's question. */
@@ -123,12 +124,18 @@ export function ConversationView({
   const [endedOn, setEndedOn] = useState<string>();
   if (!feed.live && last && endedOn !== last.id) setEndedOn(last.id);
   const working = feed.live && last?.id !== endedOn;
+  const [unfolded, setUnfolded] = useState(NO_TURNS);
   const forksKey = forkMarksKey(forks ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
   const forkMarks = useMemo(() => forks ?? [], [forksKey]);
   const rows = useMemo(
-    () => conversationRows(working ? withoutQuestion(list.items) : list.items, working, { splitAt: firstNewId, forks: forkMarks }),
-    [list.items, working, firstNewId, forkMarks],
+    () =>
+      conversationRows(working ? withoutQuestion(list.items) : list.items, working, {
+        splitAt: firstNewId,
+        forks: forkMarks,
+        unfolded,
+      }),
+    [list.items, working, firstNewId, forkMarks, unfolded],
   );
   const focus = useChatView() === "focus";
   const plan = useMemo(() => (working && !focus ? livePlan(list.items) : null), [working, focus, list.items]);
@@ -205,14 +212,10 @@ export function ConversationView({
     rowsPlace,
     focus ? isSaid : undefined,
   );
-  const { jumpToEnd, leaveEnd } = scroll;
+  const { leaveEnd } = scroll;
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
-  const shownPending = useRef(0);
-  // A prompt just sent brings the reader back to the end, to watch it land.
-  useLayoutEffect(() => {
-    if (pending.length > shownPending.current) jumpToEnd();
-    shownPending.current = pending.length;
-  }, [pending.length, jumpToEnd]);
+  const liveTurn = working ? list.items.findLast(startsTurn)?.id : undefined;
+  const sentNote = useSentPrompts(pending, scroll, liveTurn, setUnfolded);
   const findable = active && focused && !agentOpen;
   const { find, focusKey, focusField } = useChatFind(scroller, rows, rowsPlace, leaveEnd, findable);
   const revealed = find.searching;
@@ -368,6 +371,7 @@ export function ConversationView({
                 <ConversationJumpButton
                   count={scroll.newCount}
                   latest={newestShown && entryLabel(newestShown)}
+                  note={sentNote}
                   onClick={scroll.jumpToEnd}
                 />
               )}

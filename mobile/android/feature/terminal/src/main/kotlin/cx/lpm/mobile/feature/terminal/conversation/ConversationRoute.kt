@@ -285,7 +285,8 @@ internal fun ConversationRoute(
                     readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
                         ?.removePrefix(readPrefix),
                     reveal = reveal,
-                    pins = pinsModel.actions
+                    pins = pinsModel.actions,
+                    onHoldTurns = viewModel::holdTurns
                 )
             }
             opened?.let { agent ->

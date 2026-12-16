@@ -19,6 +19,16 @@ object ShellCommand {
     fun isShell(language: String): Boolean = language.lowercase() in languages
 
     /**
+     * What Run in Terminal types for a block, or nothing where it isn't offered: a shell
+     * block, or one of plain text that reads as commands and isn't a file's.
+     */
+    internal fun offered(code: String, language: String, file: CodeFile?): String {
+        val runs = isShell(language) ||
+            (file == null && MarkdownBlock.isPlainText(language) && PlainCommands.reads(code))
+        return if (runs) commands(code) else ""
+    }
+
+    /**
      * The commands a block holds. A session shown with "$ " prompts gives the lines
      * after them, and the lines that continue one, but not their output.
      */

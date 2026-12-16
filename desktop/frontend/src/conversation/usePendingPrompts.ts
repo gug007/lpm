@@ -28,9 +28,9 @@ export function usePendingPrompts(
 
   useEffect(
     () =>
-      onPromptSent(terminalId, (text) => {
+      onPromptSent(terminalId, (text, stay) => {
         const queued = liveRef.current && listRef.current.items.length > 0;
-        setPending((was) => [...was, { id: `pending:${nextId++}`, text, at: Date.now(), queued }]);
+        setPending((was) => [...was, { id: `pending:${nextId++}`, text, at: Date.now(), queued, ...(stay && { stay }) }]);
       }),
     [terminalId],
   );

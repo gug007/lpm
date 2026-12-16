@@ -105,7 +105,8 @@ fun ConversationRow.Companion.rows(
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
     splitAt: String? = null,
-    forks: List<ConversationForkMark> = emptyList()
+    forks: List<ConversationForkMark> = emptyList(),
+    unfolded: Set<String> = emptySet()
 ): List<ConversationRow> {
     val rows = mutableListOf<ConversationRow>()
     val forked = ConversationForkPlacer(forks)
@@ -121,7 +122,7 @@ fun ConversationRow.Companion.rows(
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
         val turn = markFailures(items.subList(start, starts.getOrElse(n + 1) { items.size }))
-        val finished = n < starts.lastIndex || !live
+        val finished = (n < starts.lastIndex || !live) && turn.first().id !in unfolded
         val prompt = turn.first().takeIf { it.startsTurn }
         forked.before(turn).mapTo(rows) { ConversationRow.Fork(it) }
         val promptAt = prompt?.at

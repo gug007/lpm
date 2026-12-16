@@ -1,16 +1,16 @@
-import { useContext, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import { Check, Copy, FileText, Play } from "lucide-react";
 import { copyToClipboard } from "../copyToClipboard";
 import { useConfirmFlash } from "../hooks/useConfirmFlash";
 import type { CodeFile } from "./codeBlockInfo";
-import { CodeOpenContext, CodeRunContext, isShellLang, shellCommand } from "./codeRun";
+import { CodeOpenContext, CodeRunContext, blockCommand } from "./codeRun";
 
 const BUTTON =
   "flex h-6 items-center gap-1 rounded px-1.5 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]";
 
 // Over every code block, always in sight: what it's written in and the file it
-// shows, then Run in terminal for a shell block where a project is at hand,
-// Open for a file the block names where it can open, and Copy. `children` go
+// shows, then Run in terminal for a block of commands where a project is at
+// hand, Open for a file the block names where it can open, and Copy. `children` go
 // ahead of them all.
 export function CodeBlockHeader({
   code,
@@ -29,7 +29,7 @@ export function CodeBlockHeader({
 
   const copy = () => void copyToClipboard(code).then((ok) => ok && flashCopied());
 
-  const command = run && isShellLang(lang) ? shellCommand(code) : "";
+  const command = useMemo(() => (run ? blockCommand(code, lang, file) : ""), [run, code, lang, file]);
   const where = file && (file.line ? `${file.raw}:${file.line}` : file.raw);
   return (
     <div

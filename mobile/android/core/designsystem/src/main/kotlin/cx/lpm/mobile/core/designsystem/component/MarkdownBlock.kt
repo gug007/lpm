@@ -37,7 +37,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
     /** A fence of plain words, with no language or a text one, which reading aloud reads. */
     val isPlainText: Boolean
-        get() = (kind as? Kind.Code)?.language?.lowercase() in plainTextLanguages
+        get() = (kind as? Kind.Code)?.let { isPlainText(it.language) } == true
 
     companion object {
         /** The markers of a task list's items, `- [x]` and `- [ ]`. */
@@ -189,6 +189,9 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
         private val plainTextLanguages = setOf("", "text", "txt", "plain", "plaintext")
         private val proseLanguages = plainTextLanguages + setOf("markdown", "md")
+
+        internal fun isPlainText(language: String): Boolean =
+            language.lowercase() in plainTextLanguages
 
         /** A fence holds words rather than code when the language it opens with is a prose one. */
         private fun code(opening: String): Kind.Code {

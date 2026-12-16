@@ -139,6 +139,9 @@ class ConversationViewModel @AssistedInject constructor(
     private val promptAhead = ConversationPromptAhead()
     private val drawnRows = ConversationDrawnRows()
 
+    /** The turns the reader stayed in as they sent a prompt, which don't fold. */
+    private val held = MutableStateFlow(emptySet<String>())
+
     /** The agent's status once it's held for [ConversationPace.WAIT_MS]; null while it changes. */
     private val settled = MutableStateFlow<Boolean?>(null)
 
@@ -147,7 +150,7 @@ class ConversationViewModel @AssistedInject constructor(
             MutableStateFlow(ConversationUiState(connected = false))
         } else {
             combine(
-                combine(conversations.state, conversations.seen.visits, forks, ::shown)
+                combine(conversations.state, conversations.seen.visits, forks, held, ::shown)
                     .distinctUntilChanged(),
                 conversations.state.map(::fetched).distinctUntilChanged(),
                 combine(
@@ -168,7 +171,8 @@ class ConversationViewModel @AssistedInject constructor(
                         shown(
                             conversations.state.value,
                             conversations.seen.visits.value,
-                            terminals?.state?.value?.let(::forksOf).orEmpty()
+                            terminals?.state?.value?.let(::forksOf).orEmpty(),
+                            held.value
                         ),
                         fetched(conversations.state.value),
                         Status(
@@ -190,15 +194,27 @@ class ConversationViewModel @AssistedInject constructor(
     private data class Shown(
         val list: ConversationList,
         val visit: ConversationSeen.Visit?,
-        val forks: List<ConversationForkMark>
+        val forks: List<ConversationForkMark>,
+        val unfolded: Set<String>
     ) {
         val firstNew by lazy { visit?.firstNew(list.items) }
         private val finished by lazy {
-            ConversationRow.rows(list.items, splitAt = firstNew, forks = forks)
+            ConversationRow.rows(
+                list.items,
+                splitAt = firstNew,
+                forks = forks,
+                unfolded = unfolded
+            )
         }
         private val going by lazy {
             val items = ConversationAsk.withoutQuestion(list.items)
-            ConversationRow.rows(items, live = true, splitAt = firstNew, forks = forks)
+            ConversationRow.rows(
+                items,
+                live = true,
+                splitAt = firstNew,
+                forks = forks,
+                unfolded = unfolded
+            )
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
@@ -212,12 +228,19 @@ class ConversationViewModel @AssistedInject constructor(
     private fun shown(
         conversations: ConversationState,
         visits: Map<String, ConversationSeen.Visit>,
-        forks: List<ConversationForkMark>
+        forks: List<ConversationForkMark>,
+        unfolded: Set<String>
     ) = Shown(
         list = conversations.lists[target.terminal] ?: ConversationList(),
         visit = visits[target.terminal],
-        forks = forks
+        forks = forks,
+        unfolded = unfolded
     )
+
+    /** Keeps [turns] from folding; none once the reader is back at the end. */
+    fun holdTurns(turns: Set<String>) {
+        held.value = turns
+    }
 
     private fun tab(terminals: TerminalsState): TerminalInfo? =
         terminals.terminals[target.project]?.firstOrNull { it.id == target.terminal }
@@ -372,6 +395,7 @@ class ConversationViewModel @AssistedInject constructor(
             compacted = shown.compacted,
             preview = if (working) shown.preview else null,
             paced = pace.live,
+            liveTurn = if (working) list.items.lastOrNull { it.startsTurn }?.id else null,
             agent = agent,
             projectLabel = status.projects.projectLabel(target.project),
             ask = ask,

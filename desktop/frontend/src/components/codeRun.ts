@@ -1,5 +1,6 @@
 import { createContext, type ReactNode } from "react";
-import type { CodeFile } from "./codeBlockInfo";
+import { isPlainTextLang, type CodeFile } from "./codeBlockInfo";
+import { readsAsCommands } from "./plainCommands";
 
 // What a shell block's Run in terminal does where a project is at hand: with
 // none, a block offers Copy alone.
@@ -46,4 +47,11 @@ export function shellCommand(code: string): string {
     continued = command.trimEnd().endsWith("\\");
   }
   return kept.join("\n").trim();
+}
+
+// What Run in terminal types for a block, or nothing where it isn't offered: a
+// shell block, or one of plain text that reads as commands and isn't a file's.
+export function blockCommand(code: string, lang: string, file?: CodeFile): string {
+  const runs = isShellLang(lang) || (!file && isPlainTextLang(lang) && readsAsCommands(code));
+  return runs ? shellCommand(code) : "";
 }

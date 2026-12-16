@@ -3,7 +3,7 @@ import UIKit
 
 /// A fenced block of Markdown under its header, always in sight: what it's written
 /// in and the file it shows, then Wrap for code with a long line, Run in Terminal for
-/// a shell block where `run` is given, Open for a file that `link` can open, and Copy.
+/// a block of commands where `run` is given, Open for a file that `link` can open, and Copy.
 /// The paths its lines name that `link` can open take a tap, and look as they did.
 /// A long one folds to its first lines behind a fade that says how many it has. A
 /// diagram's code is drawn, with a button for the code. As the desktop's code blocks
@@ -156,8 +156,8 @@ struct MarkdownCodeBlock: View {
                 .frame(minHeight: 32)
                 .accessibilityAddTraits(wrapsLines ? .isSelected : [])
             }
-            if let run, ShellCommand.isShell(language) {
-                let command = ShellCommand.commands(code)
+            if let run {
+                let command = ShellCommand.offered(code, language: language, file: file)
                 if !command.isEmpty {
                     Button("Run in Terminal") {
                         Haptics.tap()

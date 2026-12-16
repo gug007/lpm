@@ -98,6 +98,11 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "sync-ignored-files": [MAC_MINI_PATH],
   "stop-mac-sleeping-while-agents-run": [MAC_MINI_PATH],
   "agents-other-computer": [MAC_MINI_PATH, LINUX_HOST_PATH],
+  "claude-code-codex-multiple-computers": [
+    docsPath("other-computers"),
+    MAC_MINI_PATH,
+    LINUX_HOST_PATH,
+  ],
 };
 
 const LABELS = new Map<string, Omit<Reading, "href">>([

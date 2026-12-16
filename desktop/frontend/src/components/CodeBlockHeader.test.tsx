@@ -86,6 +86,20 @@ describe("CodeBlockHeader", () => {
     expect(button("Copy")).toBeDefined();
   });
 
+  it("offers a command left without a language, as an agent often leaves it", async () => {
+    const run = vi.fn();
+    const command = "pnpm db:apply packages/db/drizzle/0193_new_words.sql";
+    for (const fence of ["```", "```text"]) {
+      await show(`${fence}\n${command}\n\`\`\``, run);
+      await act(async () => button("Run in terminal")!.click());
+      expect(run).toHaveBeenLastCalledWith(command);
+    }
+    await show("```\nThanks for the report.\n```", run);
+    expect(button("Run in terminal")).toBeUndefined();
+    await show('```text title="notes.txt"\nnpm test\n```', run);
+    expect(button("Run in terminal")).toBeUndefined();
+  });
+
   it("names the file a fence gives, and opens it at its line where it can", async () => {
     const open = vi.fn();
     await show("```ts:src/auth/session.ts:40\nconst a = 1;\n```", null, { open });

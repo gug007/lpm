@@ -7406,5 +7406,171 @@
    114.9,
    "Press Command Shift B in lpm to try it."
   ]
+ ],
+ "claude-code-codex-multiple-computers": [
+  [
+   0.5,
+   "When Claude Code or Codex runs a full test suite or a big build,"
+  ],
+  [
+   5.4,
+   "it can tie up your whole computer."
+  ],
+  [
+   7.8,
+   "In lpm, they can share that work between all the computers you have."
+  ],
+  [
+   12.9,
+   "First, open Settings, then Connections. Add your other Mac here,"
+  ],
+  [
+   18.5,
+   "with lpm open on both."
+  ],
+  [
+   21.3,
+   "Once it's connected, open its row,"
+  ],
+  [
+   23.9,
+   "and turn on Agents work on both Macs."
+  ],
+  [
+   26.7,
+   "With that on, go back to your project,"
+  ],
+  [
+   29.1,
+   "and look at the bottom."
+  ],
+  [
+   31.2,
+   "Click the new button that says 2 computers."
+  ],
+  [
+   33.7,
+   "These are the computers that take this project's heavy work."
+  ],
+  [
+   37.2,
+   "It's shared evenly between the ones that are on."
+  ],
+  [
+   39.8,
+   "Next, start Claude, and ask for something heavy,"
+  ],
+  [
+   43.5,
+   "like the full end-to-end test suite."
+  ],
+  [
+   46.1,
+   "You don't have to explain your setup."
+  ],
+  [
+   48.6,
+   "lpm tells each new session which computers it can use,"
+  ],
+  [
+   52.2,
+   "so Claude splits the tests into four parts by itself."
+  ],
+  [
+   56,
+   "The first time, lpm asks before anything runs on your other Mac."
+  ],
+  [
+   60.9,
+   "Your code goes along, including changes you haven't committed."
+  ],
+  [
+   64.5,
+   "If you're happy with that,"
+  ],
+  [
+   66.5,
+   "click Always in this project, and it won't ask again."
+  ],
+  [
+   70.7,
+   "A minute later, open the menu again."
+  ],
+  [
+   73.5,
+   "Each Mac is running one part, and two more are waiting."
+  ],
+  [
+   77.4,
+   "When a Mac finishes its part, it takes the next one."
+  ],
+  [
+   80.9,
+   "And if you change your mind, you can stop any of them right here."
+  ],
+  [
+   84.8,
+   "When all four are done, Claude gets one result:"
+  ],
+  [
+   88.5,
+   "every part passed, and you can see which computer ran it."
+  ],
+  [
+   92.4,
+   "Want your own Mac left alone?"
+  ],
+  [
+   95,
+   "Open the menu, and switch off This Mac."
+  ],
+  [
+   98,
+   "Now the heavy work goes to the Mac Studio only."
+  ],
+  [
+   101.5,
+   "If you only mind when you're unplugged,"
+  ],
+  [
+   103.8,
+   "there's Spare this Mac on battery."
+  ],
+  [
+   105.8,
+   "The others go first until it's plugged in."
+  ],
+  [
+   108.5,
+   "You can add a Linux server too."
+  ],
+  [
+   111.4,
+   "Choose Use anyway, if your project's commands also run on Linux."
+  ],
+  [
+   116.1,
+   "Codex works the same way."
+  ],
+  [
+   119.1,
+   "Start Codex, and ask for a production build."
+  ],
+  [
+   122.8,
+   "This time, the whole build runs on the Mac Studio,"
+  ],
+  [
+   126,
+   "so your own Mac stays free."
+  ],
+  [
+   128.4,
+   "When it's done, the finished build is copied back into your project, ready to use."
+  ],
+  [
+   133.8,
+   "So the next time an agent has something heavy to run, all your computers can help."
+  ]
  ]
 }

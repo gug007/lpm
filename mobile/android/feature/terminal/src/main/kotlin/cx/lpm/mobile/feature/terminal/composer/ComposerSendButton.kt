@@ -33,7 +33,7 @@ private val DuplicateCopies = 2..10
 
 /**
  * Send, with a long-press menu: hold the prompt until the agent at work is done
- * ([onQueue]), save it as a draft, or run it in several
+ * ([onQueue]), send it with the chat left where it's being read ([onStay]), save it as a draft, or run it in several
  * duplicates of the project at once (this terminal being the first copy). A prompt
  * that asks for an [answer] other than text goes out on that answer's mark in the
  * answer accent. With [videoSubjects], video is on and nothing is typed: Send asks
@@ -52,7 +52,8 @@ internal fun ComposerSendButton(
     answer: AnswerKind? = null,
     videoSubjects: VideoSubjects? = null,
     onVideo: (VideoSubject) -> Unit = {},
-    onQueue: (() -> Unit)? = null
+    onQueue: (() -> Unit)? = null,
+    onStay: (() -> Unit)? = null
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = LpmTheme.colors
@@ -119,6 +120,14 @@ internal fun ComposerSendButton(
                     )
                 }
             } else {
+                if (onStay != null) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.composer_send_without_scrolling),
+                        icon = painterResource(DesignR.drawable.ic_menu_book),
+                        onClick = onStay,
+                        enabled = canSend
+                    )
+                }
                 if (onQueue != null) {
                     ContextMenuItem(
                         title = stringResource(R.string.composer_send_when_done),

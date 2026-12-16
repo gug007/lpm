@@ -9,6 +9,14 @@ enum ShellCommand {
 
     static func isShell(_ language: String) -> Bool { languages.contains(language.lowercased()) }
 
+    /// What Run in Terminal types for a block, or nothing where it isn't offered: a
+    /// shell block, or one of plain text that reads as commands and isn't a file's.
+    static func offered(_ code: String, language: String, file: CodeFile?) -> String {
+        let runs = isShell(language)
+            || (file == nil && MarkdownBlock.isPlainText(language) && PlainCommands.reads(code))
+        return runs ? commands(code) : ""
+    }
+
     /// The commands a block holds. A session shown with "$ " prompts gives the
     /// lines after them, and the lines that continue one, but not their output.
     static func commands(_ code: String) -> String {

@@ -115,6 +115,15 @@ describe("conversationRows", () => {
     expect(conversationRows(items, true, { now, splitAt: "e2" }).map((row) => row.id)).toEqual(["p", "steps:e1", "steps:e2"]);
   });
 
+  it("draws a turn the reader is in as it was while it went on", () => {
+    const items = [prompt("p"), text("t0"), tool("e1", "edit"), tool("x1", "run"), text("t")];
+    const then = [...items, prompt("q"), tool("e2", "edit")];
+    const live = conversationRows(items, true, { now });
+    const unfolded = new Set(["p"]);
+    expect(conversationRows(then, true, { now, unfolded }).slice(0, live.length)).toEqual(live);
+    expect(conversationRows(items, false, { now, unfolded })).toEqual(live);
+  });
+
   it("folds a finished turn's work up to its answer, and leaves the live one open", () => {
     const items = [
       prompt("p", 0),

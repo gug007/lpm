@@ -303,6 +303,7 @@ targets:
       - Sources/LpmMobile/MarkdownCodeBlock.swift
       - Sources/LpmMobile/MarkdownDiagram.swift
       - Sources/LpmMobile/ShellCommand.swift
+      - Sources/LpmMobile/PlainCommands.swift
       - Sources/LpmMobile/Haptics.swift
       - Sources/LpmMobile/ScrollReveal.swift
     # Linked by name: the extension point's context class lives here, and an

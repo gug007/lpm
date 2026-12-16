@@ -338,6 +338,13 @@ const LESSONS = {
       "A kanban board for your AI coding agents: see which agent needs you, which is still working, what's left to review and to ship, and what's done.",
     uploadDate: "2026-12-13T09:00:00+00:00",
   },
+  "claude-code-codex-multiple-computers": {
+    id: "TfRiVOWrGQo",
+    name: "Let Claude Code and Codex Use Multiple Computers for Heavy Builds and Tests",
+    description:
+      "Let Claude Code and Codex run heavy builds and test suites on more than one computer, so your own Mac stays free while they work.",
+    uploadDate: "2026-12-16T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

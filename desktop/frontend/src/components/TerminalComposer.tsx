@@ -213,6 +213,7 @@ import { ComposerAskBanner } from "./ComposerAskBanner";
 import { ComposerQueue } from "./ComposerQueue";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
+import { sendWithoutScrolling } from "../conversation/pending";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { useDictatedDrafts } from "./useDictatedDrafts";
 import type { ComposerLaunch } from "../composerLaunch";
@@ -1404,10 +1405,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // Hand a prompt to the terminal, or to the agent a launchpad's input starts.
   // `sentId`: the prompt tab it was typed in, which notes a dictated one.
-  const submitHere = async (text: string, images: Record<string, string>, sentId?: string): Promise<boolean> => {
+  // `stay`: the chat isn't scrolled down to it.
+  const submitHere = async (text: string, images: Record<string, string>, sentId?: string, stay = false): Promise<boolean> => {
     if (launch) return launch.start(text, images);
     const payload = await buildPayloadForHere(text, images);
-    if (!onSubmit(payload)) return false;
+    if (!(stay ? sendWithoutScrolling(() => onSubmit(payload)) : onSubmit(payload))) return false;
     if (sentId !== undefined && takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
     agentStop.sent({ text, images });
     return true;
@@ -1418,7 +1420,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // the recall ring, record durable history, then clear the field. Shared by the
   // manual ↵ send and the run-in-duplicates "copy #1" send, which fires the same
   // prompt into this terminal while the dialog spins up the extra copies.
-  const deliverPrompt = async (text: string, images: Record<string, string>): Promise<boolean> => {
+  const deliverPrompt = async (text: string, images: Record<string, string>, stay = false): Promise<boolean> => {
     const editor = editorRef.current;
     if (!editor) return false;
     // A model switch has the agent's picker open and drives it with raw keys; a
@@ -1433,7 +1435,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (sending.current.has(sentId)) return false;
     sending.current.add(sentId);
     try {
-      if (!(await submitHere(text, images, sentId))) return false;
+      if (!(await submitHere(text, images, sentId, stay))) return false;
       noteSlashSent(text);
       settleSent(sentId, editor, text, images);
       return true;
@@ -1471,7 +1473,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (value.trim()) void deliverAnswer(value, Object.fromEntries(imagePaths.current), true);
   };
 
-  const send = async () => {
+  const send = async (stay = false) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
     const value = serializeEditor(editor);
@@ -1496,12 +1498,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (forwardTo || answer.kind) {
-      if ((await deliverPrompt(wrapPrompt(value), images)) && !forwardTo) answer.sent(value);
+      if ((await deliverPrompt(wrapPrompt(value), images, stay)) && !forwardTo) answer.sent(value);
       return;
     }
     const run = slashCli ? lpmRun.match(value) : null;
-    if (run) return runLpmCommand(run.name, run.args, images);
-    await deliverPrompt(value, images);
+    if (run) return runLpmCommand(run.name, run.args, images, stay);
+    await deliverPrompt(value, images, stay);
   };
 
   const sendVideoSubject = async (subject: VideoSubject) => {
@@ -1511,7 +1513,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // `/name args` for one of the user's lpm skills: the agent runs it as a skill
   // when it can, else it gets the prompt with the arguments filled in. One still
   // unfilled puts the prompt in the input instead, to finish by hand.
-  const runLpmCommand = async (name: string, args: string, images: Record<string, string>) => {
+  const runLpmCommand = async (name: string, args: string, images: Record<string, string>, stay: boolean) => {
     const expanded = await lpmRun.expand(name, args, slashCli ?? undefined);
     if (!expanded) return;
     if (expanded.missing.length > 0) {
@@ -1519,7 +1521,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       toast.info(missingNote(expanded.missing));
       return;
     }
-    await deliverPrompt(expanded.text, images);
+    await deliverPrompt(expanded.text, images, stay);
   };
 
   // Fire a message chosen from the history popover straight at the terminal,
@@ -2520,6 +2522,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       void saveCurrentDraft();
       return;
     }
+    // ⌘⇧↵ sends and leaves the chat where it's being read. With no chat over
+    // the terminal there's nothing to keep in place, and it stays a new line.
+    if (inChat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !isImeComposing(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      void send(true);
+      return;
+    }
     // ⌥↵ opens Send later for the prompt, ⌥⇧↵ queues it for when the agent is
     // done. Checked before plain ↵ and ⇧↵, which would otherwise take the
     // Option chords as a send or a new line.
@@ -2901,6 +2911,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             label: launch?.label,
             onSend: () => void send(),
             onSaveDraft: () => void saveCurrentDraft(),
+            onSendInPlace: inChat ? () => void send(true) : undefined,
             // A video or an image is asked of this tab's agent, not kept for later.
             saveTodo: !prompting || answer.kind
               ? undefined

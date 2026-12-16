@@ -402,13 +402,14 @@ class ConversationStore(private val session: MacSession) : SessionStore {
      * takes it only once it gets to it. Past that it never reached the agent, and
      * says so until it's put away.
      */
-    fun noteSent(terminal: String, text: String) {
+    fun noteSent(terminal: String, text: String, stay: Boolean = false) {
         session.stores.filterIsInstance<StopAgentStore>().singleOrNull()?.sent(terminal)
         val project = watched[terminal]?.project ?: return
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
         val busy = isWorking(project, terminal) &&
             state.value.lists[terminal]?.items?.isNotEmpty() == true
-        val pending = PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy)
+        val pending =
+            PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy, stay = stay)
         edit(terminal) { it.copy(sending = it.sending + pending) }
         session.scope.launch {
             do {

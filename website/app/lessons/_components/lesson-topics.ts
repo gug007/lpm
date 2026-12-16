@@ -121,6 +121,10 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   "claude-code-website-login": { topic: "agents", title: "Let agents sign in to websites" },
   "lpm-board-every-agent": { topic: "agents", title: "See every agent on one board" },
   "lpm-agent-kanban": { topic: "agents", title: "Take agent work from review to done" },
+  "claude-code-codex-multiple-computers": {
+    topic: "devices",
+    title: "Share heavy work between your computers",
+  },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

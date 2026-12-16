@@ -65,6 +65,8 @@ data class ConversationUiState(
      * without its result is going on now.
      */
     val paced: Boolean = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou,
+    /** The prompt of the turn going on now. */
+    val liveTurn: String? = null,
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
     /**

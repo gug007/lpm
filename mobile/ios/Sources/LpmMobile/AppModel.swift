@@ -1835,12 +1835,13 @@ final class AppModel {
     /// the running program enabled that) and appends a CR to submit. Returns
     /// false — so the composer keeps the text — when it can't go out now: no live
     /// link (keystrokes are never replayed later), a link still being checked
-    /// after the app came back, or no screen showing the terminal.
-    func submit(_ id: String, _ text: String) -> Bool {
+    /// after the app came back, or no screen showing the terminal. With `stay`, the
+    /// terminal's chat doesn't scroll to it.
+    func submit(_ id: String, _ text: String, stay: Bool = false) -> Bool {
         guard connection == .ready, client?.isVerifying != true, endedTerminals[id] == nil,
               let screen = terminalScreens.current(id) else { return false }
         screen.submit(runsOpenCode(id) ? OpenCodePrompt.shutFileList(text) : text)
-        conversations.noteSent(id, text)
+        conversations.noteSent(id, text, stay: stay)
         return true
     }
 

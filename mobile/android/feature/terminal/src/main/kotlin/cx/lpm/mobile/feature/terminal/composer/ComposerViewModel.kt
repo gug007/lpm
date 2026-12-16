@@ -109,8 +109,8 @@ class ComposerViewModel @AssistedInject constructor(
 
         override fun replace(text: String) = replaceText(text)
 
-        override fun send() {
-            sendComposed(onSend = null, askReply(null))
+        override fun send(way: SendWay) {
+            sendComposed(onSend = null, askReply(null), way)
         }
     }
 
@@ -367,7 +367,12 @@ class ComposerViewModel @AssistedInject constructor(
      * (an automation's reply), else into the terminal, or while the agent's question
      * waits, into its text box. True when it went out.
      */
-    fun send(onSend: ((String) -> Unit)? = null): Boolean {
+    fun send(onSend: ((String) -> Unit)? = null): Boolean = send(onSend, SendWay.Now)
+
+    /** Sends, with the chat left where it's being read. */
+    fun sendWithoutScrolling(): Boolean = send(onSend = null, SendWay.Staying)
+
+    private fun send(onSend: ((String) -> Unit)?, way: SendWay): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
         if (resend.pending) return false
         pushInput(input.text.toString())
@@ -376,7 +381,7 @@ class ComposerViewModel @AssistedInject constructor(
         if (onSend == null && composer != null) {
             resend.send(composer) { store.edit(null) }?.let { return it }
         }
-        return sendAs(onSend, askReply(onSend))
+        return sendAs(onSend, askReply(onSend), way)
     }
 
     /** Claude went back to before the prompt composer tab [tab] edits: it goes in its place. */
@@ -397,11 +402,15 @@ class ComposerViewModel @AssistedInject constructor(
         if (input.text.toString() != text) input.setTextAndPlaceCursorAtEnd(text)
     }
 
-    private fun sendAs(onSend: ((String) -> Unit)?, reply: AskReply): Boolean {
+    private fun sendAs(
+        onSend: ((String) -> Unit)?,
+        reply: AskReply,
+        way: SendWay = SendWay.Now
+    ): Boolean {
         // While the agent's question waits, a typed `/name` is its answer as written.
         val runsCommand = reply == AskReply.Prompt && answers.kind == null && lpmCommandsHere()
-        if (runsCommand && lpmCommands.runTyped(slashRows(), terminalCli())) return true
-        return sendComposed(onSend, reply)
+        if (runsCommand && lpmCommands.runTyped(slashRows(), terminalCli(), way)) return true
+        return sendComposed(onSend, reply, way)
     }
 
     /** The message box goes back to what it held before the edit. */
@@ -437,14 +446,14 @@ class ComposerViewModel @AssistedInject constructor(
     fun sendWhenDone(): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
         if (!queue.canQueue()) return false
-        return sendComposed(onSend = null, AskReply.Prompt, whenDone = true)
+        return sendComposed(onSend = null, AskReply.Prompt, SendWay.WhenDone)
     }
 
     /** [reply] is what the message does while the agent's question waits, read once per Send. */
     private fun sendComposed(
         onSend: ((String) -> Unit)?,
         reply: AskReply,
-        whenDone: Boolean = false
+        way: SendWay = SendWay.Now
     ): Boolean {
         pushInput(input.text.toString())
         val composer = store?.current
@@ -464,10 +473,10 @@ class ComposerViewModel @AssistedInject constructor(
                 false
             }
 
-            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend, whenDone, reply)
+            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend, way, reply)
 
             is SendState.DroppedFailures ->
-                deliver(answers.outgoing(state.body), onSend, whenDone, reply).also { sent ->
+                deliver(answers.outgoing(state.body), onSend, way, reply).also { sent ->
                     if (sent) warning.value = R.string.composer_dropped_failures
                 }
         }
@@ -496,16 +505,16 @@ class ComposerViewModel @AssistedInject constructor(
     private fun slashRows() = terminals?.state?.value.slashRows(target)
 
     /**
-     * With [whenDone], the prompt waits on the Mac for the agent at work to finish;
+     * Sent [SendWay.WhenDone], the prompt waits on the Mac for the agent at work to finish;
      * sent while the Mac is away, it waits above the composer instead.
      */
     private fun deliver(
         body: String,
         onSend: ((String) -> Unit)?,
-        whenDone: Boolean = false,
+        way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend)
     ): Boolean {
-        if (!dispatch(body, onSend, whenDone, reply)) return false
+        if (!dispatch(body, onSend, way, reply)) return false
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
@@ -524,20 +533,20 @@ class ComposerViewModel @AssistedInject constructor(
     private fun dispatch(
         body: String,
         onSend: ((String) -> Unit)?,
-        whenDone: Boolean = false,
+        way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend),
         waits: Boolean = true
     ): Boolean {
-        if (!whenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
+        if (way != SendWay.WhenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
         when {
-            whenDone -> queue.queue(body)
+            way == SendWay.WhenDone -> queue.queue(body)
 
             reply != AskReply.Prompt -> {
                 warning.value = null
                 return askAnswer.hold()
             }
 
-            sendNow(body, onSend) -> noteSent(body)
+            sendNow(body, onSend, stay = way == SendWay.Staying) -> noteSent(body)
 
             waits && waiting.queueIfAway(body) -> Unit
 
@@ -549,7 +558,7 @@ class ComposerViewModel @AssistedInject constructor(
         return true
     }
 
-    private fun sendNow(text: String, onSend: ((String) -> Unit)?): Boolean {
+    private fun sendNow(text: String, onSend: ((String) -> Unit)?, stay: Boolean): Boolean {
         if (onSend != null) {
             onSend(text)
             return true
@@ -557,7 +566,7 @@ class ComposerViewModel @AssistedInject constructor(
         val agent = conversations?.state?.value?.openAgents?.get(target.termId)
             ?.takeIf { inChat.value && it.working && terminalCli() == "claude" }
         val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
-        return terminals?.submit(target.termId, sent) == true
+        return terminals?.submit(target.termId, sent, stay) == true
     }
 
     /** /rewind or /status sent while the tab shows its chat, which answers it there. */

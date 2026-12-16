@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlarmClock, ListChecks, ListEnd } from "lucide-react";
+import { AlarmClock, BookOpen, ListChecks, ListEnd } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { useOverlay } from "../store/overlay";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
@@ -22,6 +22,9 @@ export interface SendSplitButtonProps {
   busy: boolean;
   onSend: () => void;
   onSaveDraft: () => void;
+  // Send it and leave the chat scrolled where it is, where the prompt goes to a
+  // chat that would otherwise scroll down to it.
+  onSendInPlace?: () => void;
   // File the prompt under this project's to-dos instead of sending it;
   // `hint` says where it goes.
   saveTodo?: { run: () => void; hint: string };
@@ -54,11 +57,11 @@ const MAX_DUPES = 10;
 
 // The composer's send control: a split button whose primary half sends the
 // prompt (unchanged ↵ behaviour) and whose caret half opens a menu to send it
-// when the agent is done or later, save it as a draft or a to-do, send it to another tab,
+// without scrolling the chat, when the agent is done or later, save it as a draft or a to-do, send it to another tab,
 // or run it across several parallel duplicates instead. The
 // menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -156,6 +159,18 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
               />
             ) : (
               <>
+                {onSendInPlace && (
+                  <ContextMenuItem
+                    label="Send without scrolling"
+                    description="Stay where you're reading in the chat"
+                    icon={<BookOpen size={13} strokeWidth={1.5} />}
+                    shortcut={enterHint({ meta: true, shift: true })}
+                    onClick={() => {
+                      setOpen(false);
+                      onSendInPlace();
+                    }}
+                  />
+                )}
                 {sendWhenDone && (
                   <ContextMenuItem
                     label="Send when done"

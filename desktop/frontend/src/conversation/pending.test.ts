@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { notePromptSent, onPromptSent, sentText, settlePending, type PendingPrompt } from "./pending";
+import { notePromptSent, sendWithoutScrolling, onPromptSent, sentText, settlePending, type PendingPrompt } from "./pending";
 import type { ConversationItem } from "./types";
 
 const prompt = (id: string, text = id): ConversationItem => ({ id, kind: "prompt", text });
@@ -73,7 +73,22 @@ describe("notePromptSent", () => {
     notePromptSent("t2", "go");
     stop();
     notePromptSent("t1", "again");
-    expect(here.mock.calls).toEqual([["go"]]);
+    expect(here.mock.calls).toEqual([["go", false]]);
     expect(there).not.toHaveBeenCalled();
+  });
+
+  it("marks only the prompt sent without scrolling, even when its delivery fails", () => {
+    const here = vi.fn();
+    const stop = onPromptSent("t1", here);
+    expect(sendWithoutScrolling(() => (notePromptSent("t1", "stay"), true))).toBe(true);
+    notePromptSent("t1", "go");
+    expect(() =>
+      sendWithoutScrolling(() => {
+        throw new Error("gone");
+      }),
+    ).toThrow("gone");
+    notePromptSent("t1", "again");
+    stop();
+    expect(here.mock.calls).toEqual([["stay", true], ["go", false], ["again", false]]);
   });
 });

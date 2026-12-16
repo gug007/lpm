@@ -182,7 +182,7 @@ struct MarkdownBlock: Identifiable {
 
     /// A fence of plain words, with no language or a text one, which reading aloud reads.
     var isPlainText: Bool {
-        if case .code(_, let language, _) = kind { return Self.plainTextLanguages.contains(language.lowercased()) }
+        if case .code(_, let language, _) = kind { return Self.isPlainText(language) }
         return false
     }
 }
@@ -307,6 +307,8 @@ extension MarkdownBlock {
 
     private static let plainTextLanguages: Set<String> = ["", "text", "txt", "plain", "plaintext"]
     private static let proseLanguages = plainTextLanguages.union(["markdown", "md"])
+
+    static func isPlainText(_ language: String) -> Bool { plainTextLanguages.contains(language.lowercased()) }
 
     /// A fence that holds words rather than code, by the language that opens it.
     private static func codeKind(_ opening: String) -> Kind {

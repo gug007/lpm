@@ -364,7 +364,8 @@ class ComposerUiTest {
                     menuUseful = true,
                     onSend = { events += "send" },
                     onSaveDraft = { events += "draft" },
-                    onRunInDuplicates = { events += "dup:$it" }
+                    onRunInDuplicates = { events += "dup:$it" },
+                    onStay = { events += "stay" }
                 )
             }
         }
@@ -374,6 +375,11 @@ class ComposerUiTest {
         }
         compose.onNodeWithText("Save as draft").performClick()
         assertEquals(listOf("send", "draft"), events)
+        compose.onNodeWithContentDescription("Send", useUnmergedTree = true).performTouchInput {
+            longClick()
+        }
+        compose.onNodeWithText("Send without scrolling").performClick()
+        assertEquals(listOf("send", "draft", "stay"), events)
     }
 
     @Test

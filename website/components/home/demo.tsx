@@ -227,6 +227,10 @@ const LESSON_CAPTION: Record<
     heading: "Take agent work from review to done",
     blurb: "A short video: answer an agent on its card, commit its work with an AI message, push it or merge its pull request, and mark it done.",
   },
+  "claude-code-codex-multiple-computers": {
+    heading: "Share heavy work between your computers",
+    blurb: "A short video: Claude Code splits a test suite between two Macs, Codex builds on the other one, and you choose which computers help.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

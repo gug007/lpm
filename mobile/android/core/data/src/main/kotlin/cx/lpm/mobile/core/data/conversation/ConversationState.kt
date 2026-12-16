@@ -97,7 +97,9 @@ data class PendingPrompt(
     val id: String,
     val text: String,
     val queued: Boolean = false,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** Sent without scrolling: the reader stays where they are. */
+    val stay: Boolean = false
 )
 
 /** What a tool call's opened line shows. */

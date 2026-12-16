@@ -111,12 +111,18 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 //   an hour after what came before;
 // - where this chat and a fork of it part (`forks`), a mark before the first
 //   turn after the split.
-// The last turn counts as finished only once the agent isn't `live`. A run of
+// The last turn counts as finished only once the agent isn't `live`, and one of
+// `unfolded`, by the entry it starts at, not at all: the reader is in it. A run of
 // steps breaks at `splitAt`, so the reader's "New" divider can go between two.
 export function conversationRows(
   items: ConversationItem[],
   live: boolean,
-  { splitAt, now = Date.now(), forks = [] }: { splitAt?: string; now?: number; forks?: ForkMark[] } = {},
+  {
+    splitAt,
+    now = Date.now(),
+    forks = [],
+    unfolded,
+  }: { splitAt?: string; now?: number; forks?: ForkMark[]; unfolded?: ReadonlySet<string> } = {},
 ): ConversationRow[] {
   const rows: ConversationRow[] = [];
   const forked = forkPlacer(forks);
@@ -128,7 +134,7 @@ export function conversationRows(
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
     const turn = markFailures(items.slice(start, starts[n + 1] ?? items.length));
-    const finished = n < starts.length - 1 || !live;
+    const finished = (n < starts.length - 1 || !live) && !unfolded?.has(turn[0].id);
     const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
     rows.push(...forked.before(turn).map(forkRow));
     if (prompt?.at !== undefined && lastAt !== undefined) {

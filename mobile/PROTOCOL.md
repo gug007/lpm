@@ -1207,7 +1207,12 @@ with the block's commands as `typed`, then the new tab opens on the phone as
 one from New Tab does. A block that shows a session with `$ ` prompts gives the
 lines after the prompts, and the lines that continue one (after a trailing
 `\`), without the output between them; any other block gives its text as it is,
-trimmed. The desktop's own Run opens the tab on screen there.
+trimmed. A block with no language, or a plain-text one (`text`, `txt`, `plain`,
+`plaintext`), offers it too when it names no file and reads as commands: it
+opens at a `$ ` prompt, or each of its lines, twelve at most, starts with a
+known tool or a `./script` and reads as neither a sentence nor output
+(`plainCommands.ts`, `PlainCommands.swift` and `PlainCommands.kt` hold the same
+rule). The desktop's own Run opens the tab on screen there.
 
 **The New Tab sheet** offers what the desktop's empty project offers: a
 terminal, then the project's actions that open an agent — a `terminal` action

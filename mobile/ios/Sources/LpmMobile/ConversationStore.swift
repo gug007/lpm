@@ -62,6 +62,8 @@ struct PendingPrompt: Identifiable, Equatable {
     let text: String
     /// Sent while the agent was busy with a turn: it takes it when it gets to it.
     let queued: Bool
+    /// Sent without scrolling: the reader stays where they are.
+    var stay = false
     /// Never showed up in the conversation: it didn't reach the agent.
     var failed = false
 }
@@ -340,12 +342,12 @@ final class ConversationStore {
     /// Shows a prompt sent from here until the transcript has it: an agent at work
     /// takes it only once it gets to it. Past that it never reached the agent, and
     /// says so until it's put away.
-    func noteSent(_ terminal: String, _ text: String) {
+    func noteSent(_ terminal: String, _ text: String, stay: Bool = false) {
         model?.stopping.remove(terminal)
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
         let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
-        let prompt = PendingPrompt(text: text, queued: busy)
+        let prompt = PendingPrompt(text: text, queued: busy, stay: stay)
         lists[terminal, default: ConversationList()].sending.append(prompt)
         Task { [weak self] in
             repeat {

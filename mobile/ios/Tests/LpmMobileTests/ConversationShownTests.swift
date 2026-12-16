@@ -56,6 +56,16 @@ final class ConversationShownTests: XCTestCase {
         XCTAssertEqual(done.rows.map(\.id), ["p", "work:p", "a"])
     }
 
+    func testATurnItsReaderStayedInFoldsOnlyOnceTheyAreBackAtTheEnd() {
+        let cache = ConversationShownCache()
+        let going = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts"), answer("a")]
+        let next = going + [prompt("p2")]
+        let working = cache.shown(going, live: true, firstNew: nil, unfolded: ["p"]).rows
+        XCTAssertEqual(cache.shown(next, live: true, firstNew: nil, unfolded: ["p"]).rows.map(\.id),
+                       working.map(\.id) + ["p2"])
+        XCTAssertEqual(cache.shown(next, live: true, firstNew: nil).rows.map(\.id), ["p", "work:p", "a", "p2"])
+    }
+
     func testTheQuestionAnAgentWaitsOnIsNoRowWhileItsTurnIsOn() {
         let question = ConversationItem(["id": "q", "kind": "tool", "what": "other", "verb": "Asking",
                                          "subject": "Which one?", "state": "running"])!

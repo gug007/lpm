@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enterHint } from "../shortcutHints";
 import { videoSubjects } from "../videoSubjects";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 
@@ -60,5 +61,29 @@ describe("SendSplitButton with video on and an empty field", () => {
     act(() => rows[1].click());
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "changes" }));
     expect(document.querySelector("[role=menu]")).toBeNull();
+  });
+});
+
+describe("Send without scrolling", () => {
+  const item = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>("[role=menu] button")).find((b) =>
+      b.textContent?.includes("Send without scrolling"),
+    );
+
+  it("is in the menu where the prompt goes to a chat, with its keys", () => {
+    const onSendInPlace = vi.fn();
+    const { caret } = render({ disabled: false, answer: null, onSendInPlace });
+    act(() => caret.click());
+    expect(item()?.textContent).toContain(enterHint({ meta: true, shift: true }));
+    act(() => item()!.click());
+    expect(onSendInPlace).toHaveBeenCalledOnce();
+    expect(document.querySelector("[role=menu]")).toBeNull();
+  });
+
+  it("isn't offered with no chat to keep in place", () => {
+    const { caret } = render({ disabled: false, answer: null });
+    act(() => caret.click());
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+    expect(item()).toBeUndefined();
   });
 });

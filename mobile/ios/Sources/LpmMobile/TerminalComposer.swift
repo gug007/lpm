@@ -96,6 +96,10 @@ struct TerminalComposer: View {
     /// While the agent works, Send's menu can have a prompt wait on the Mac for it
     /// to finish; Send itself puts it into the turn, as the terminal does.
     private var canQueue: Bool { onSend == nil && terminalTools && model.promptQueues(termId, project: project) }
+    /// Send takes the chat to its end; its menu can leave the reader where they are.
+    private var canStay: Bool {
+        onSend == nil && viewMode?.wrappedValue == .conversation && askTarget == nil && editing == nil && !expandingCommand
+    }
     private var queuedHere: [QueuedPrompt] {
         let tab = model.terminals[project]?.first { $0.id == termId }?.tabKey ?? termId
         return model.queued.items(project: project, tabKey: tab)
@@ -945,8 +949,13 @@ struct TerminalComposer: View {
     }
 
     @ViewBuilder private func sendMenuItems(_ answerKind: AnswerKind?) -> some View {
+        if canStay {
+            Button { sendTyped(.staying) } label: { Label("Send without scrolling", systemImage: "book") }
+                .disabled(!canSend)
+        }
+
         if canQueue && askTarget == nil {
-            Button { sendComposed(whenDone: true) } label: { Label("Send when done", systemImage: "text.badge.plus") }
+            Button { sendComposed(.whenDone) } label: { Label("Send when done", systemImage: "text.badge.plus") }
                 .disabled(!canSend)
         }
 
@@ -1026,13 +1035,13 @@ struct TerminalComposer: View {
 
     /// Sending `/name args` for one of the user's lpm commands sends its prompt
     /// instead, filled in by the Mac.
-    private func sendTyped() {
+    private func sendTyped(_ way: SendWay = .now) {
         if !answerOn, askTarget == nil, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text),
            let cmd = lpmCommand(run.name), askReply == .prompt {
-            runLpmCommand(cmd.name, args: run.args)
+            runLpmCommand(cmd.name, args: run.args, way)
             return
         }
-        sendComposed()
+        sendComposed(way)
     }
 
     private func openHistory(_ filter: HistoryScreen.Filter) {
@@ -1053,27 +1062,31 @@ struct TerminalComposer: View {
         focused = true
     }
 
-    private func sendComposed(whenDone: Bool = false, approve: Bool = false) {
+    /// How a prompt goes out: now, now with the chat left where it's being read, or once
+    /// the agent at work is done.
+    private enum SendWay { case now, staying, whenDone }
+
+    private func sendComposed(_ way: SendWay = .now, approve: Bool = false) {
         switch sendState {
         case .empty:
             if videoIdle { sendVideo(VideoSubject.defaultSubject) }
         case .pending:
             toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
         case .ready(let body):
-            sendBody(body, whenDone: whenDone, approve: approve)
+            sendBody(body, way, approve: approve)
         case .droppedFailures(let body):
             toast = ComposerToast(text: "Some attachments failed to upload and were left out.")
-            sendBody(body, whenDone: whenDone, approve: approve)
+            sendBody(body, way, approve: approve)
         }
     }
 
-    private func sendBody(_ body: String, whenDone: Bool, approve: Bool) {
+    private func sendBody(_ body: String, _ way: SendWay, approve: Bool) {
         if let askTarget { return deliverAnswer(askTarget, body, approve: approve) }
-        if !whenDone, case .answer(let target) = askReply {
+        if way != .whenDone, case .answer(let target) = askReply {
             _ = model.agentDialogs.answers.start(target.option, of: target.read, agent: target.agent)
             return deliverAnswer(target, body, approve: false)
         }
-        deliver(outgoing(body), whenDone: whenDone)
+        deliver(outgoing(body), way)
     }
 
     /// What a message sent now does while the agent waits on a question this
@@ -1102,8 +1115,8 @@ struct TerminalComposer: View {
 
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
-    private func deliver(_ body: String, whenDone: Bool = false) {
-        guard dispatch(body, whenDone: whenDone) else { return }
+    private func deliver(_ body: String, _ way: SendWay = .now) {
+        guard dispatch(body, way) else { return }
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -1125,11 +1138,11 @@ struct TerminalComposer: View {
     }
 
     /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
-    private func dispatch(_ body: String, whenDone: Bool = false) -> Bool {
-        if whenDone {
+    private func dispatch(_ body: String, _ way: SendWay = .now) -> Bool {
+        if way == .whenDone {
             model.queued.queue(project: project, terminal: termId, text: body)
         } else {
-            switch sendNow(body) {
+            switch sendNow(body, stay: way == .staying) {
             case .sent:
                 store.noteSent(body, label: label)
             case .held:
@@ -1162,7 +1175,7 @@ struct TerminalComposer: View {
     /// Types a prompt into the terminal. While the agent waits on a question this
     /// message box knows of, it's held instead: pasted there, Enter would pick the
     /// highlighted answer.
-    private func sendNow(_ text: String) -> SendNow {
+    private func sendNow(_ text: String, stay: Bool = false) -> SendNow {
         if let onSend {
             onSend(text)
             return .sent
@@ -1181,7 +1194,7 @@ struct TerminalComposer: View {
             return .held
         }
         let text = forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
-        return model.submit(termId, text) ? .sent : .offline
+        return model.submit(termId, text, stay: stay) ? .sent : .offline
     }
 
     /// /rewind or /status sent while the tab shows its chat, which answers it there.
@@ -1239,11 +1252,11 @@ struct TerminalComposer: View {
     /// A run goes to the agent as a skill when it can start one, else as its
     /// prompt with every variable given, like a typed message; one still unfilled
     /// leaves the prompt in the input to finish by hand.
-    private func runLpmCommand(_ name: String, args: String) {
+    private func runLpmCommand(_ name: String, args: String, _ way: SendWay) {
         expandLpmCommand(name, args: args) { expanded in
             store.text = expanded.text
             if expanded.missing.isEmpty {
-                sendComposed()
+                sendComposed(way)
             } else {
                 toast = ComposerToast(text: LpmCommandRules.missingNote(expanded.missing))
                 focused = true

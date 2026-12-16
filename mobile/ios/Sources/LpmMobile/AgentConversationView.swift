@@ -44,6 +44,7 @@ struct AgentConversationView: View {
     /// The ones shut in the detailed view, which draws them open.
     @State private var shut: Set<String> = []
     @State private var cache = ConversationShownCache()
+    @State private var stay = ConversationStay()
     @State private var promptAhead = ConversationPromptAhead()
     /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
     @State private var settled: Bool?
@@ -69,7 +70,7 @@ struct AgentConversationView: View {
         let forks = source.agent == nil
             ? model.terminals[source.project]?.first { $0.id == source.terminal }?.forks ?? [] : []
         let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew, forks: forks,
-                                as: mode, opened: opened, shut: shut)
+                                unfolded: stay.turns, as: mode, opened: opened, shut: shut)
         let newRow = shown.newRow
         let named = providerMeta(model.conversationProvider(source)).short
         let actions = ConversationRowActions(source: source, links: shown.links,
@@ -131,33 +132,34 @@ struct AgentConversationView: View {
         let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : ConversationPinsBar.room
         let line = placed.isEmpty ? room : room + 1
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                            returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, newest: shown.newest,
+                            returnToEnd: list.sending.contains { !$0.failed && !$0.stay },
+                            entries: shown.entries, newest: shown.newest, sent: stay.note(list.sending),
                             start: newRow, reveal: reveal, above: room, drawnAs: mode.rawValue,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
-            VStack(alignment: .leading, spacing: 14) {
-                LazyVStack(alignment: .leading, spacing: conversationRowGap) {
-                    if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
-                    ForEach(Array(shown.drawn.enumerated()), id: \.element.id) { index, drawn in
-                        let row = drawn.row
-                        let above = index > 0 ? shown.drawn[index - 1] : nil
-                        // Steps under the "New" divider aren't right under the words.
-                        let space = drawn.joinsAbove ? 0
-                            : spaceAbove(above?.row, row, startsNew: row.id == newRow)
-                        ConversationPlacedRow(row: drawn, above: above, space: space, startsNew: row.id == newRow) {
-                            // Only the row with the previewed edit is given it, so a new
-                            // one leaves the others as they are.
-                            ConversationRowView(row: row, live: shown.live,
-                                                open: opened.contains(row.id) || shut.contains(row.id),
-                                                next: row.id == last, last: row.id == shown.reply,
-                                                stoppedAfter: shown.stopped[row.id],
-                                                preview: preview.flatMap { row.holds($0) ? $0 : nil },
-                                                actions: actions)
-                                .equatable()
-                        }
-                        .id(row.id)
-                        .tracked(row.id, at: line, by: top)
+            LazyVStack(alignment: .leading, spacing: conversationRowGap) {
+                if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
+                ForEach(Array(shown.drawn.enumerated()), id: \.element.id) { index, drawn in
+                    let row = drawn.row
+                    let above = index > 0 ? shown.drawn[index - 1] : nil
+                    // Steps under the "New" divider aren't right under the words.
+                    let space = drawn.joinsAbove ? 0
+                        : spaceAbove(above?.row, row, startsNew: row.id == newRow)
+                    ConversationPlacedRow(row: drawn, above: above, space: space, startsNew: row.id == newRow) {
+                        // Only the row with the previewed edit is given it, so a new
+                        // one leaves the others as they are.
+                        ConversationRowView(row: row, live: shown.live,
+                                            open: opened.contains(row.id) || shut.contains(row.id),
+                                            next: row.id == last, last: row.id == shown.reply,
+                                            stoppedAfter: shown.stopped[row.id],
+                                            preview: preview.flatMap { row.holds($0) ? $0 : nil },
+                                            actions: actions)
+                            .equatable()
                     }
+                    .id(row.id)
+                    .tracked(row.id, at: line, by: top)
                 }
+                // In the list too: a change under it has the rows above measured again, which
+                // moves them under a reader up there.
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
                 if shown.reply == nil, !shown.working, !shown.live, !ahead, !list.items.isEmpty, list.sending.isEmpty {
                     ConversationReadMarkLine(source: source)
@@ -200,10 +202,13 @@ struct AgentConversationView: View {
                                         reveal: $reveal))
         .overlay { placeholder(list, live: live) }
         // What was opened to read the turns before a new prompt shuts, so it doesn't
-        // push the new turn down.
+        // push the new turn down. A reader who stayed up there is still reading it.
         .onChange(of: list.items.last(where: \.isPrompt)?.id) { was, now in
-            if was != nil, now != nil { opened.removeAll() }
+            if was != nil, now != nil, !stay.on { opened.removeAll() }
         }
+        .modifier(ConversationStayLayer(sending: list.sending, seesEnd: seesEnd,
+                                        live: shown.working ? list.items.last(where: \.startsTurn)?.id : nil,
+                                        stay: $stay))
         .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
                                           busy: agent?.state == .working, surface: surface,
                                           onOpenPath: onOpenPath, onCompose: onCompose))

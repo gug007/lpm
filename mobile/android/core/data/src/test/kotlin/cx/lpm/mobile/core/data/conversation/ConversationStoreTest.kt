@@ -349,6 +349,17 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a prompt sent without scrolling says the reader stays`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        assertTrue(f.h.terminals.submit(TERM, "a"))
+        assertTrue(f.h.terminals.submit(TERM, "b", stay = true))
+        assertEquals(listOf(false, true), f.list.sending.map { it.stay })
+    }
+
+    @Test
     fun `a queued prompt outlasts the list sent again, until a prompt brings it`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())

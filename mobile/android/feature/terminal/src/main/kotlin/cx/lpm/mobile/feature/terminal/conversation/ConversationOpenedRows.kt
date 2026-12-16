@@ -67,17 +67,23 @@ internal val LocalOpenedRows = staticCompositionLocalOf<ConversationOpenedRows?>
  * Gives [content] a conversation's opened rows. When the newest prompt, [newestPrompt],
  * is a new one, they all shut, so what was opened to read the turns before doesn't push
  * the new turn down; null, as in an agent's own chat, never shuts them. Another view of the
- * chat picked draws every fold its own way.
+ * chat picked draws every fold its own way. A reader who stayed up there as they sent it is
+ * still [reading] them.
  */
 @Composable
-internal fun ProvideOpenedRows(newestPrompt: String?, content: @Composable () -> Unit) {
+internal fun ProvideOpenedRows(
+    newestPrompt: String?,
+    reading: Boolean = false,
+    content: @Composable () -> Unit
+) {
     val mode = LocalConversationView.current
     val opened = rememberSaveable(mode, saver = ConversationOpenedRows.Saver) {
         ConversationOpenedRows()
     }
     val was = remember { mutableStateOf(newestPrompt) }
     LaunchedEffect(newestPrompt, opened) {
-        if (was.value != null && newestPrompt != null && was.value != newestPrompt) opened.clear()
+        val new = was.value != null && newestPrompt != null && was.value != newestPrompt
+        if (new && !reading) opened.clear()
         was.value = newestPrompt
     }
     CompositionLocalProvider(LocalOpenedRows provides opened, content = content)

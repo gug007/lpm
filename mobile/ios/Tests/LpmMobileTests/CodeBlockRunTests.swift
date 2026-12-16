@@ -56,6 +56,54 @@ final class CodeBlockRunTests: XCTestCase {
         XCTAssertEqual(ShellCommand.commands(session), "git status\ndocker run \\\n    -p 80:80 nginx")
     }
 
+    /// The desktop's plainCommands.test.ts.
+    func testPlainTextThatReadsAsCommandsIsTold() {
+        let commands = [
+            "pnpm db:apply packages/db/drizzle/0193_new_words.sql",
+            "cd web && pnpm install\npnpm dev",
+            "npm run dev   # starts the dev server",
+            "# install the tools\nbrew install jq\n\nmake build",
+            "git commit -m \"Fix the login, and add a test.\"",
+            "NODE_ENV=production sudo node server.js",
+            "docker run \\\n  -p 80:80 \\\n  nginx",
+            "docker build .",
+            "cd ..",
+            "./gradlew check",
+            "./scripts/deploy.sh",
+            "$ anything goes\nits output",
+        ]
+        for code in commands { XCTAssertTrue(PlainCommands.reads(code), code) }
+        let others = [
+            "",
+            "Thanks for the report.",
+            "make sure the server is running",
+            "go to Settings",
+            "docker is not installed",
+            "git push failed.",
+            "npm ERR! code ELIFECYCLE",
+            "npm warn deprecated glob@7",
+            "node\npnpm\ndocker",
+            "node 20\npnpm 9.1.0",
+            "git     version control",
+            "pnpm test\n12 passed",
+            "./src/auth.ts\n./src/session.ts",
+            "# only a note",
+            "$ 50 a month",
+            "GET /api/users 200",
+            Array(repeating: "npm test", count: 13).joined(separator: "\n"),
+        ]
+        for code in others { XCTAssertFalse(PlainCommands.reads(code), code) }
+    }
+
+    func testACommandLeftWithoutALanguageRunsUnlessItIsAFiles() {
+        XCTAssertEqual(ShellCommand.offered("npm test", language: "", file: nil), "npm test")
+        XCTAssertEqual(ShellCommand.offered("$ npm test\n> 12 passed", language: "Text", file: nil), "npm test")
+        XCTAssertEqual(ShellCommand.offered("Thanks!", language: "", file: nil), "")
+        XCTAssertEqual(ShellCommand.offered("npm test", language: "ts", file: nil), "")
+        let file = CodeFile(raw: "notes.txt", line: 0, col: 0)
+        XCTAssertEqual(ShellCommand.offered("npm test", language: "text", file: file), "")
+    }
+
     func testTheMacIsAskedForAPlainTerminalWithTheCommandTyped() throws {
         let frame = Wire.newTerminal(project: "web", typed: "npm test")
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: Any])

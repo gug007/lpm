@@ -169,6 +169,12 @@ internal fun ComposerHost(
             full = false
         }
     }
+    val sendStaying = {
+        if (viewModel.sendWithoutScrolling()) {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            full = false
+        }
+    }
     val sendWhenDone = {
         if (viewModel.sendWhenDone()) {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -364,6 +370,9 @@ internal fun ComposerHost(
                             answer = state.answerKind,
                             videoSubjects = state.videoSubjects.takeIf { state.videoIdle },
                             onVideo = sendVideo,
+                            onStay = sendStaying.takeIf {
+                                inChat && state.ask == null && state.composer.editing == null
+                            },
                             onQueue = sendWhenDone.takeIf {
                                 mode.onSend == null && state.queue.canQueue && state.ask == null
                             },

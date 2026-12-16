@@ -8,6 +8,11 @@ export interface Lesson {
 // lists them. The lesson-publish skill prints the entry to add at the top.
 export const LESSONS: readonly Lesson[] = [
   {
+    id: "TfRiVOWrGQo",
+    title: "Let Claude Code and Codex Use Multiple Computers for Heavy Builds and Tests",
+    published: "2026-12-16",
+  },
+  {
     id: "5ywd3YtNf8A",
     title: "A Kanban Board for Your AI Coding Agents (Claude Code, Codex) | lpm",
     published: "2026-12-13",

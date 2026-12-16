@@ -26,6 +26,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     var entries: [String]?
     /// The newest of them, in a few words, for that button.
     var newest: String?
+    /// What became of a prompt sent from up there, which that button says first.
+    var sent: ConversationSentNote?
     /// A view to open on rather than the end, put at the top. One less than a
     /// screen from the end leaves the end in view.
     var start: String?
@@ -129,7 +131,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .overlay(alignment: .bottom) {
                 if entries != nil, !atEnd, heading == nil {
-                    JumpToEndButton(count: unseen, newest: newest) { toEnd(proxy) }
+                    JumpToEndButton(count: unseen, newest: newest, sent: sent) { toEnd(proxy) }
                         .padding(.horizontal, 24)
                         .padding(.bottom, 10)
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
@@ -151,6 +153,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .onChange(of: follow) { _, _ in
                 guard follows else { return }
+                // Laying it out can move the content before the scroll below does, which
+                // isn't the reader leaving the end.
+                pinnedAt = .now
                 // Once the new output is laid out: a lazy stack sizes a row only after
                 // it's there, so the end isn't where it will be until then.
                 DispatchQueue.main.async {

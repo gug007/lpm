@@ -17,6 +17,12 @@ interface CatalogEntry {
 // What the Lessons page and the footer under each terminal know about every
 // lesson beyond its title. The lesson-publish skill prints the entry to add.
 const CATALOG: Record<string, CatalogEntry> = {
+  "TfRiVOWrGQo": {
+    topic: "devices",
+    name: "Share heavy work between your computers",
+    seconds: 143,
+    learn: "Let Claude Code and Codex run long tests and builds on your other computers too, so this one stays free.",
+  },
   "5ywd3YtNf8A": {
     topic: "agents",
     name: "Take agent work from review to done",

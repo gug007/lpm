@@ -1,5 +1,6 @@
-import { ArrowDown } from "lucide-react";
+import { AlertCircle, ArrowDown, Check } from "lucide-react";
 import { FLOATING_PILL, FLOATING_SURFACE } from "./conversationScope";
+import type { SentNote } from "./useSentPrompts";
 
 const PILL = `${FLOATING_PILL} bottom-3 h-7 max-w-[calc(100%-2rem)] gap-1.5 text-[var(--text-primary)]`;
 const PADDED = "pl-2.5 pr-3";
@@ -8,22 +9,26 @@ const PADDED = "pl-2.5 pr-3";
 const PLAIN = `${FLOATING_SURFACE} group hover:border-[color-mix(in_srgb,var(--text-primary)_30%,transparent)] hover:bg-[var(--bg-active)]`;
 
 // Back to the newest entry, saying what's there: how many came in since the
-// reader scrolled up, and the newest.
+// reader scrolled up, and the newest. A prompt sent from up there without
+// scrolling lands out of sight, so for a moment it says that it went, or until
+// the reader sees to it, that it didn't.
 export function ConversationJumpButton({
   count,
   latest,
+  note = null,
   onClick,
 }: {
   count: number;
   latest?: string;
+  note?: SentNote;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      aria-label="Scroll to latest"
+      aria-label={note === "failed" ? "Message didn't reach the agent. Scroll to latest" : "Scroll to latest"}
       onClick={onClick}
-      className={`${PILL} ${PLAIN} ${count > 0 ? PADDED : "w-7 justify-center"}`}
+      className={`${PILL} ${PLAIN} ${count > 0 || note ? PADDED : "w-7 justify-center"}`}
     >
       <ArrowDown
         size={14}
@@ -31,8 +36,24 @@ export function ConversationJumpButton({
         aria-hidden="true"
         className="shrink-0 transition-transform group-hover:translate-y-[1.5px] motion-reduce:transition-none"
       />
-      {count > 0 && <span className="shrink-0 tabular-nums">{count} new</span>}
-      {count > 0 && latest && <span className="min-w-0 truncate font-normal text-[var(--text-secondary)]">· {latest}</span>}
+      {note === "sent" && (
+        <span className="flex shrink-0 items-center gap-1">
+          <Check size={13} aria-hidden="true" className="text-[var(--accent-green-text)]" />
+          Sent
+        </span>
+      )}
+      {note === "failed" && (
+        <span className="flex shrink-0 items-center gap-1 text-[var(--accent-red-text)]">
+          <AlertCircle size={13} aria-hidden="true" />
+          Didn't reach the agent
+        </span>
+      )}
+      {!note && count > 0 && (
+        <>
+          <span className="shrink-0 tabular-nums">{count} new</span>
+          {latest && <span className="min-w-0 truncate font-normal text-[var(--text-secondary)]">· {latest}</span>}
+        </>
+      )}
     </button>
   );
 }

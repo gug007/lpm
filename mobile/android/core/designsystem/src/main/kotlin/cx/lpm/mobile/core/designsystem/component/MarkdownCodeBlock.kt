@@ -64,8 +64,8 @@ import kotlinx.coroutines.launch
 /**
  * A fenced block of markdown under its header, always in sight (iOS `MarkdownCodeBlock`):
  * what it's written in and the [file] it shows, then Wrap for code with a long line, Run
- * in Terminal for a shell block where [run] is given, Open for a file that [link] names a
- * place for (opened through [onLink]), and Copy. The paths its lines name that [link]
+ * in Terminal for a block of commands where [run] is given, Open for a file that [link]
+ * names a place for (opened through [onLink]), and Copy. The paths its lines name that [link]
  * names a place for take a tap, and look as they did. A long one folds to its first lines
  * behind a fade that says how many it has. A diagram's code is drawn, with a button for
  * the code. As the desktop's code blocks have them. Code keeps its lines and scrolls
@@ -235,10 +235,8 @@ private fun CodeHeader(
             Spacer(Modifier.weight(1f))
         }
         extra()
-        val command = if (run != null && ShellCommand.isShell(language)) {
-            ShellCommand.commands(code)
-        } else {
-            ""
+        val command = remember(run != null, code, language, file) {
+            if (run != null) ShellCommand.offered(code, language, file) else ""
         }
         if (run != null && command.isNotEmpty()) {
             HeaderButton(stringResource(R.string.markdown_code_run)) { run(command) }

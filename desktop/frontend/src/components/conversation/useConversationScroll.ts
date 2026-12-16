@@ -17,6 +17,9 @@ export interface ConversationScroll {
   newCount: number;
   onScroll: () => void;
   jumpToEnd: () => void;
+  /** Prompts land without taking the reader to the end, until they go there.
+   *  False when they're at it, with no place to keep. */
+  stay: () => boolean;
   /** After the reader is brought to something above the end. */
   leaveEnd: () => void;
   /** After the rows got taller or shorter, so the end stays in view. */
@@ -40,6 +43,7 @@ export function useConversationScroll(
   const [atEnd, setAtEnd] = useState(true);
   const [leftAt, setLeftAt] = useState<string | null>(null);
   const following = useRef(true);
+  const staying = useRef(false);
   const lastTop = useRef(0);
   const placed = useRef(false);
   const lastId = items[items.length - 1]?.id;
@@ -67,10 +71,11 @@ export function useConversationScroll(
       firstId !== shownFirst.current && items.findIndex((item) => item.id === shownFirst.current) > 0;
     shownFirst.current = firstId;
     if (grewOnTop) return;
-    // A prompt just sent brings the reader back to the end, to watch it land.
+    // A prompt just sent brings the reader back to the end, to watch it land,
+    // unless they sent one to stay where they are.
     if (lastPrompt !== shownPrompt.current) {
       shownPrompt.current = lastPrompt;
-      if (placed.current) following.current = true;
+      if (placed.current && !staying.current) following.current = true;
     }
     if (placed.current && following.current) toEnd();
   }, [scroller, items, follow, firstId, lastPrompt, toEnd]);
@@ -128,14 +133,18 @@ export function useConversationScroll(
     else if (top < lastTop.current) following.current = false;
     lastTop.current = top;
     const end = following.current;
+    if (end) staying.current = false;
     setAtEnd(end);
     setLeftAt((was) => (end ? null : (was ?? lastId ?? null)));
   }, [scroller, lastId]);
 
   const jumpToEnd = useCallback(() => {
     following.current = true;
+    staying.current = false;
     toEnd();
   }, [toEnd]);
+
+  const stay = useCallback(() => (staying.current = !following.current), []);
 
   // Told at once: the list growing before the scroll is heard of would put the
   // reader back at the end.
@@ -173,5 +182,5 @@ export function useConversationScroll(
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
   const newCount = from === -1 ? 0 : items.slice(from + 1).filter(counts).length;
-  return { atEnd, newCount, onScroll, jumpToEnd, leaveEnd, onRowsResize };
+  return { atEnd, newCount, onScroll, jumpToEnd, stay, leaveEnd, onRowsResize };
 }

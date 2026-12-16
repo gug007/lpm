@@ -27,7 +27,7 @@ internal interface CommandField {
     fun replace(text: String)
 
     /** Sends what the field holds now, as Send does. */
-    fun send()
+    fun send(way: SendWay = SendWay.Now)
 }
 
 /**
@@ -83,19 +83,23 @@ internal class ComposerLpmCommands(
     }
 
     /** Runs the field's `/name args` when it names one of the user's [commands], else false. */
-    fun runTyped(commands: List<SlashCommand>, cli: String): Boolean {
+    fun runTyped(commands: List<SlashCommand>, cli: String, way: SendWay = SendWay.Now): Boolean {
         val run = lpmRunOf(field.text, commands) ?: return false
-        run(run.name, run.args, cli)
+        run(run.name, run.args, cli, way)
         return true
     }
 
     // It goes to the agent as a skill when the agent can start one, else as its prompt
     // like a typed message, every variable given; one still unfilled leaves the prompt
     // in the field to finish by hand.
-    private fun run(name: String, args: String, cli: String) = expand(name, args, cli) { expanded ->
+    private fun run(name: String, args: String, cli: String, way: SendWay) = expand(
+        name,
+        args,
+        cli
+    ) { expanded ->
         field.replace(expanded.text)
         if (expanded.missing.isEmpty()) {
-            field.send()
+            field.send(way)
         } else {
             mutableNotice.value =
                 CommandNotice.FillIn(expanded.missing.joinToString(", ") { "{{$it}}" })

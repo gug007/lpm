@@ -66,6 +66,18 @@ class ConversationTurnsTest {
         rows(items, live).map { it.id }
 
     @Test
+    fun `a turn the reader stayed in folds only once they're back at the end`() {
+        val going = listOf(prompt("p"), tool("r", "read"), tool("s", "search"), text("a"))
+        val next = going + prompt("p2")
+        assertEquals(
+            ids(going, live = true) + "p2",
+            ConversationRow.rows(next, live = true, zone, today, unfolded = setOf("p"))
+                .map { it.id }
+        )
+        assertEquals(listOf("p", "work:p", "a", "p2"), ids(next, live = true))
+    }
+
+    @Test
     fun `folds a run of reads and searches, and leaves one on its own`() {
         val items = listOf(
             prompt("p"),

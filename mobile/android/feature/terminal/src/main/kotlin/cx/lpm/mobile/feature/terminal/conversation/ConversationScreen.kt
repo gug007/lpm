@@ -71,7 +71,8 @@ internal fun conversationSurface(background: Color): Color =
  * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
  * on screen. [meter] goes on the newest compacted notice. [reading] follows a reply
  * read aloud, the one in row [readingRow]. Each new [reveal] brings its row to the top.
- * [pins] keeps the messages pinned.
+ * [pins] keeps the messages pinned. [onHoldTurns] hears the turns not to fold, as the
+ * reader stayed in them when they sent a prompt.
  */
 @Composable
 internal fun ConversationScreen(
@@ -84,9 +85,11 @@ internal fun ConversationScreen(
     reading: ReadingFollow? = null,
     readingRow: String? = null,
     reveal: ConversationReveal? = null,
-    pins: ConversationPinActions = remember { ConversationPinActions() }
+    pins: ConversationPinActions = remember { ConversationPinActions() },
+    onHoldTurns: (Set<String>) -> Unit = {}
 ) {
     val colors = LpmTheme.colors
+    val stay = remember { ConversationStay() }
     // A touch between the rows isn't one for the terminal underneath.
     Box(
         modifier
@@ -94,7 +97,10 @@ internal fun ConversationScreen(
             .background(conversationSurface(background))
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
-        ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
+        ProvideOpenedRows(
+            remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id },
+            reading = stay.on
+        ) {
             Rows(
                 rememberViewed(state),
                 actions,
@@ -103,7 +109,9 @@ internal fun ConversationScreen(
                 reading,
                 readingRow,
                 reveal,
-                pins
+                pins,
+                stay,
+                onHoldTurns
             )
         }
         // Over the empty list, so what the agent asks before it starts takes taps.
@@ -135,7 +143,9 @@ private fun Rows(
     reading: ReadingFollow?,
     readingRow: String?,
     reveal: ConversationReveal?,
-    pins: ConversationPinActions
+    pins: ConversationPinActions,
+    stay: ConversationStay,
+    onHoldTurns: (Set<String>) -> Unit
 ) {
     val state = viewed.state
     val list = rememberLazyListState()
@@ -146,7 +156,7 @@ private fun Rows(
     val pinning = rememberConversationPinning(state, pins, follow.above)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
-    val sending by rememberUpdatedState(state.sending.any { !it.failed })
+    val sending by rememberUpdatedState(state.sending.any { !it.failed && !it.stay })
     val seen by rememberUpdatedState(onReadUpTo)
     // Only scrolling decides where the reader is.
     LaunchedEffect(follow) {
@@ -161,6 +171,7 @@ private fun Rows(
             follow.leftAt = if (now) null else entries.lastOrNull()?.id
         }
     }
+    FollowStay(stay, state, follow, onHoldTurns)
     // Sending takes the reader back to the end, wherever they are. Launched, as a scroll
     // another one cuts short ends whoever waits on it.
     LaunchedEffect(follow) {
@@ -375,6 +386,7 @@ private fun Rows(
             JumpToEndButton(
                 count = count,
                 newest = viewed.newest.takeIf { count > 0 },
+                sent = stay.note(state.sending),
                 onClick = { scope.launch { follow.toEnd() } }
             )
         }

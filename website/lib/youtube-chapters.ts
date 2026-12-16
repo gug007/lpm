@@ -509,4 +509,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [103, "Done"],
     ],
   },
+  "claude-code-codex-multiple-computers": {
+    seconds: 143,
+    chapters: [
+      [0, "Connect your computers"],
+      [26, "See which computers help"],
+      [39, "Split a test suite"],
+      [92, "Choose who does the work"],
+      [116, "Build with Codex"],
+    ],
+  },
 };

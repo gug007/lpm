@@ -15,13 +15,28 @@ export interface PendingPrompt {
   failed?: boolean;
   /** A command whose panel is up in the agent's terminal. */
   panel?: boolean;
+  /** Sent without scrolling: the reader stays where they are as it lands. */
+  stay?: boolean;
 }
 
 // A path that starts a message has more slashes to come.
 export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
 
-type Listener = (text: string) => void;
+type Listener = (text: string, stay: boolean) => void;
 const listeners = new Map<string, Set<Listener>>();
+
+let staying = false;
+
+// Delivers a prompt that leaves the reader where they are in the chat. The
+// delivery notes the prompt before it returns, so the mark covers that one alone.
+export function sendWithoutScrolling<T>(deliver: () => T): T {
+  staying = true;
+  try {
+    return deliver();
+  } finally {
+    staying = false;
+  }
+}
 
 function isAttachedImage(part: string): boolean {
   const trimmed = part.trim();
@@ -43,7 +58,7 @@ export function notePromptSent(terminalId: string, input: string | string[]): vo
   if (!set?.size) return;
   const text = sentText(input);
   if (!text) return;
-  for (const listener of set) listener(text);
+  for (const listener of set) listener(text, staying);
 }
 
 export function onPromptSent(terminalId: string, listener: Listener): () => void {

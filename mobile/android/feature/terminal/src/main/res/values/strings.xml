@@ -94,6 +94,7 @@
     <string name="conversation_searched">Searched %1$s</string>
     <string name="conversation_read_searched">%1$s, searched %2$s</string>
     <string name="conversation_jump">Scroll to Latest</string>
+    <string name="conversation_sent">Sent</string>
     <string name="conversation_new">New</string>
     <string name="conversation_new_spoken">New since you last looked</string>
     <string name="conversation_today">Today</string>
@@ -392,6 +393,7 @@
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>
     <string name="composer_shell_command">Shell command</string>
+    <string name="composer_send_without_scrolling">Send without scrolling</string>
     <string name="composer_send_when_done">Send when done</string>
     <plurals name="composer_queued_header">
         <item quantity="one">%1$d queued for when %2$s is done</item>

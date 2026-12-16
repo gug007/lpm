@@ -85,11 +85,11 @@ extension ConversationRow {
     /// - a day divider where the date changes, and a gap where a prompt comes over
     ///   an hour after what came before.
     /// - a rule where this chat and a fork of it part (`ConversationForkPlacer`).
-    /// The last turn counts as finished only once the agent isn't `live`. A run of
-    /// steps breaks at `splitAt`, so the reader's "New" divider can go between two.
+    /// The last turn counts as finished only once the agent isn't `live`, and one in
+    /// `unfolded`, by its first entry, not even then. A run of steps breaks at `splitAt`, so the reader's "New" divider can go between two.
     static func rows(_ items: [ConversationItem], live: Bool = false, now: Date = .now,
                      splitAt: String? = nil, forks: [ConversationForkMark] = [],
-                     calendar: Calendar = .current) -> [ConversationRow] {
+                     unfolded: Set<String> = [], calendar: Calendar = .current) -> [ConversationRow] {
         var rows: [ConversationRow] = []
         var drawer = RowDrawer(calendar: calendar, today: calendar.startOfDay(for: now), splitAt: splitAt)
         var forked = ConversationForkPlacer(forks)
@@ -97,7 +97,7 @@ extension ConversationRow {
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
             let turn = markFailures(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)]))
-            let finished = n < starts.count - 1 || !live
+            let finished = (n < starts.count - 1 || !live) && !unfolded.contains(turn[0].id)
             let prompt = turn[0].startsTurn ? turn[0] : nil
             rows += forked.before(turn).map(ConversationRow.fork)
             if let prompt, let at = prompt.at, let lastAt {

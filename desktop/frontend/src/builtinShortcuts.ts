@@ -81,6 +81,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
     shortcuts: [
       { id: "toggle-input", label: "Show or hide the input", description: "Under the focused terminal", keys: cmd("i") },
       { id: "newline", label: "New line", description: "Without sending", keys: enterHint({ shift: true }) },
+      { id: "send-in-place", label: "Send without scrolling", description: "The chat stays where you're reading", keys: enterHint({ meta: true, shift: true }) },
       { id: "send-later", label: "Send later", description: "Pick a time to send the message", keys: enterHint({ alt: true }) },
       { id: "send-when-done", label: "Send when done", description: "Sends once the agent finishes its turn", keys: enterHint({ alt: true, shift: true }) },
       { id: "agent-mode", label: "Switch the agent's mode", description: "Plan, accept edits and the rest, as in the terminal", keys: chordLabel({ key: "Tab", shift: true }) },
