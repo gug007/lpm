@@ -1,6 +1,5 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
@@ -19,10 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,9 +57,11 @@ private const val LARGE_TEXT_LINES = 4
 /**
  * A finished turn's work behind one line, "Worked 4m 12s" and then what it came to a part
  * a kind, each with its icon and spaced apart: "1 agent", "read 3", "edited 5", "ran 2".
- * It opens to its rows below it. The compact chat draws the line plain, as it does steps.
- * Steps of a turn still going have no time to say; theirs says the lines their [edits]
- * came to.
+ * It opens to its rows below it, which in the detailed view are the list's own. The line is
+ * a plain one, as steps are. Steps still failed are counted on it, so a failure never folds
+ * into a clean-looking turn: quietly where the agent got past them, as most are part of how
+ * it works, and in red where nothing worked after. Steps of a turn still going have no time
+ * to say; theirs says the lines their [edits] came to.
  */
 @Composable
 internal fun ConversationWorkRow(
@@ -76,8 +73,8 @@ internal fun ConversationWorkRow(
     edits: ConversationEditsSum? = null
 ) {
     val colors = LpmTheme.colors
-    val compact = compactChat()
-    val (expanded, toggle) = rememberOpenedRow(id)
+    val detailed = detailedChat()
+    val (expanded, toggle) = rememberOpenedWork(id)
     val seconds = work.worked
     val worked = when {
         edits != null -> null
@@ -98,7 +95,6 @@ internal fun ConversationWorkRow(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
         Row(
             Modifier
-                .then(if (compact) Modifier else Modifier.clip(RoundedCornerShape(10.dp)))
                 .clickable(interactionSource = null, indication = null, role = Role.Button) {
                     toggle()
                 }
@@ -109,27 +105,24 @@ internal fun ConversationWorkRow(
                             add(part.text)
                             if (part.kind == ConversationWorkPart.Kind.Edited) add(changes)
                         }
-                        add(work.fixedLabel)
-                        add(work.failedLabel)
+                        add(work.failures.fixedLabel)
+                        add(work.failures.failedLabel)
                     }
                     contentDescription = said.filterNotNull().joinToString(", ")
                     stateDescription = state
                 }
                 .fillMaxWidth()
-                .then(
-                    if (compact) Modifier else Modifier.background(colors.label.copy(alpha = 0.05f))
-                )
-                .padding(
-                    horizontal = if (compact) 0.dp else 10.dp,
-                    vertical = if (compact) 3.dp else 7.dp
-                )
+                .padding(vertical = 3.dp)
                 .heightIn(min = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val failed = work.failedLabel
-            val fixed = work.fixedLabel
-            ConversationMark(if (work.allFailed) MarkTone.Failed else MarkTone.Done)
+            val failed = work.failures.failedLabel
+            val fixed = work.failures.fixedLabel
+            ConversationMark(
+                if (work.allFailed) MarkTone.Failed else MarkTone.Done,
+                plain = true
+            )
             // Parts are set apart by an em space, and kept whole with no-break spaces, so
             // the line wraps between parts and never inside one.
             Text(
@@ -150,7 +143,11 @@ internal fun ConversationWorkRow(
                         }
                     }
                     if (fixed != null) piece(colors.tertiaryLabel) { append(fixed) }
-                    if (failed != null) piece(colors.red) { append(failed) }
+                    if (failed != null) {
+                        piece(if (work.failures.stuck) colors.red else colors.tertiaryLabel) {
+                            append(failed)
+                        }
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 style = LpmTheme.typography.subheadline,
@@ -160,15 +157,8 @@ internal fun ConversationWorkRow(
             )
             DisclosureChevron(Modifier.rotate(if (expanded) 90f else 0f))
         }
-        if (expanded) {
-            val rule = colors.label.copy(alpha = 0.09f)
-            Column(
-                Modifier
-                    .padding(start = 6.dp)
-                    .drawBehind { drawRect(rule, size = Size(1.dp.toPx(), size.height)) }
-                    .padding(start = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(ROW_GAP)
-            ) {
+        if (expanded && !detailed) {
+            Column(Modifier.workRail(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                 work.rows.forEachIndexed { at, inner ->
                     key(inner.id) {
                         ConversationRowView(
@@ -176,16 +166,12 @@ internal fun ConversationWorkRow(
                             live = live,
                             actions = actions,
                             modifier = Modifier.gapAbove(
-                                rowGapAbove(work.rows.getOrNull(at - 1), inner, compact)
+                                rowGapAbove(work.rows.getOrNull(at - 1), inner)
                             )
                         )
                     }
                 }
             }
-        } else if (work.failed.isNotEmpty()) {
-            // A step still failed shows while the turn is shut, so a failure never
-            // folds into a clean-looking turn.
-            ConversationRowView(ConversationRow.Steps(work.failed), live = live, actions = actions)
         }
     }
 }

@@ -25,7 +25,8 @@ tags: [demo, config, projects]
 - extendedWaitUntil:
     visible: "~/.ssh/id_ed25519"
     timeout: 5000
-- assertVisible: "deploy-staging"
+- scrollUntilVisible:
+    element: "deploy-staging"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-host-picked

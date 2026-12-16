@@ -2,7 +2,10 @@ use super::*;
 use serde_json::json;
 
 fn said(text: &str, by_claude: bool) -> Passed {
-    Passed { text: text.to_string(), by_claude }
+    Passed {
+        text: text.to_string(),
+        by_claude,
+    }
 }
 
 #[test]

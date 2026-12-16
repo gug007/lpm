@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.projects.menu
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
@@ -58,6 +59,7 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
                 icon = painterResource(R.drawable.ic_merge)
             )
         }
+        PrReviewItems(state, actions)
         if (state.canShowHistory) {
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.git_history),
@@ -95,6 +97,47 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
             enabled = changed > 0
         )
     }
+}
+
+/**
+ * The pull requests waiting on your review, then on the branch's own pull request who
+ * reviews it and bringing its base branch in.
+ */
+@Composable
+private fun ColumnScope.PrReviewItems(state: ProjectMenuUiState, actions: GitMenuActions) {
+    if (state.canReviewPrs) {
+        val count = state.waitingReviews
+        ContextMenuItem(
+            title = stringResource(ProjectsR.string.git_waiting_review),
+            subtitle = if (count > 0) {
+                pluralStringResource(ProjectsR.plurals.git_waiting_review_count, count, count)
+            } else {
+                null
+            },
+            onClick = actions.waitingReview,
+            icon = painterResource(R.drawable.ic_pending_actions)
+        )
+    }
+    if (state.ownPr == null) return
+    ContextMenuItem(
+        title = stringResource(ProjectsR.string.git_reviewers),
+        onClick = actions.reviewers,
+        icon = painterResource(R.drawable.ic_group)
+    )
+    ContextMenuItem(
+        title = stringResource(ProjectsR.string.git_update_branch),
+        subtitle = if (state.updatingBranch) {
+            stringResource(ProjectsR.string.git_update_branch_running)
+        } else {
+            stringResource(
+                ProjectsR.string.git_update_branch_detail,
+                state.prBase.ifEmpty { stringResource(ProjectsR.string.git_update_branch_base) }
+            )
+        },
+        onClick = actions.updateBranch,
+        icon = painterResource(R.drawable.ic_merge),
+        enabled = !state.updatingBranch
+    )
 }
 
 /**

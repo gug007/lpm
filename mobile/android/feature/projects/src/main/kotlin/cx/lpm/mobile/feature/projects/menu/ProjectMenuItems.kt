@@ -27,6 +27,9 @@ import cx.lpm.mobile.feature.projects.R as ProjectsR
 class ProjectMenuActions(
     /** What an agent tab's screen shows; null when there's only its terminal. */
     val view: TerminalViewChoice? = null,
+    /** Mark that terminal's finished agent read, or unread again; null leaves the item out. */
+    val markRead: (() -> Unit)? = null,
+    val markUnread: (() -> Unit)? = null,
     /** Find in the terminal the menu sits over; null leaves the item out. */
     val find: (() -> Unit)? = null,
     /** Mark that terminal's paused agent finished; null leaves the item out. */
@@ -35,6 +38,8 @@ class ProjectMenuActions(
     val undoTurns: (() -> Unit)? = null,
     val start: (profile: String) -> Unit = {},
     val stop: () -> Unit = {},
+    /** The command running in the terminal the menu sits over; null leaves the item out. */
+    val tellWhen: TellWhenChoice? = null,
     val reviewChanges: () -> Unit = {},
     /** Null leaves the item out: the Mac can't answer it, or the project is on SSH. */
     val files: (() -> Unit)? = null,
@@ -56,9 +61,8 @@ class ProjectMenuActions(
 )
 
 /**
- * The project's "More" menu: View over an agent's tab, Find in Terminal, Mark as finished,
- * Undo last turn, Start/Stop, Review
- * Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
+ * The project's "More" menu: View over an agent's tab, Mark as Read or Unread, Find in
+ * Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
  * Account, Status, its profiles, then Rename, Configure and Terminal Settings.
  */
 @Composable
@@ -70,7 +74,28 @@ fun ColumnScope.ProjectMenuItems(
 ) {
     val running = project.running
     actions.view?.let { TerminalViewItems(it) }
-    if (actions.find != null || actions.finishPaused != null || actions.undoTurns != null) {
+    val terminalItems = listOf(
+        actions.markRead,
+        actions.markUnread,
+        actions.find,
+        actions.finishPaused,
+        actions.undoTurns
+    )
+    if (terminalItems.any { it != null }) {
+        actions.markRead?.let {
+            ContextMenuItem(
+                title = stringResource(ProjectsR.string.reply_mark_read),
+                onClick = it,
+                icon = painterResource(R.drawable.ic_drafts)
+            )
+        }
+        actions.markUnread?.let {
+            ContextMenuItem(
+                title = stringResource(ProjectsR.string.agent_mark_unread),
+                onClick = it,
+                icon = painterResource(R.drawable.ic_mark_email_unread)
+            )
+        }
         actions.find?.let {
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.menu_find_in_terminal),
@@ -106,6 +131,7 @@ fun ColumnScope.ProjectMenuItems(
             )
         )
     }
+    actions.tellWhen?.let { TellWhenMenuItem(it) }
     val changed = state.changedCount
     ContextMenuItem(
         title = stringResource(ProjectsR.string.menu_review_changes),
@@ -241,6 +267,9 @@ class GitMenuActions(
     val switchBranch: () -> Unit = {},
     val createPullRequest: () -> Unit = {},
     val history: () -> Unit = {},
+    val waitingReview: () -> Unit = {},
+    val reviewers: () -> Unit = {},
+    val updateBranch: () -> Unit = {},
     val auto: (GitAutoKind) -> Unit = {},
     val copyBranch: () -> Unit = {},
     val discard: () -> Unit = {}

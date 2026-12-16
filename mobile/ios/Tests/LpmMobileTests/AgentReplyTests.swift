@@ -31,23 +31,6 @@ final class AgentReplyTests: XCTestCase {
                        "See the docs and Cart page.")
     }
 
-    func testAReplyStaysWhileItsAgentGoesOn() {
-        let read = AgentReply(project: "web", row: row(.done), text: "Done.")
-        func now(_ state: AgentState, until: Int? = nil) -> AgentReply {
-            AgentReply(project: "web", row: ProjectAgentRow(
-                id: "claude_code_a", state: state, title: "Fix CI", provider: "Claude Code", terminalId: "t1",
-                since: 6_000, until: until, keys: ["claude_code_a"], seenAt: nil), text: nil)
-        }
-        let next = now(.done, until: 9_000)
-        XCTAssertEqual(ReplyShown(read, kept: nil), .reply(read, since: .nothing))
-        XCTAssertEqual(ReplyShown(read, kept: read), .reply(read, since: .nothing))
-        XCTAssertEqual(ReplyShown(now(.working), kept: read), .reply(read, since: .working))
-        XCTAssertEqual(ReplyShown(now(.needsYou), kept: read), .reply(read, since: .asked))
-        XCTAssertEqual(ReplyShown(next, kept: read), .reply(read, since: .newer(next)))
-        XCTAssertEqual(ReplyShown(now(.working), kept: nil), .waiting(now(.working)))
-        XCTAssertEqual(ReplyShown(nil, kept: read), .gone)
-    }
-
     func testPreviewFallsBackToTheState() {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).preview, "Finished")
         XCTAssertEqual(AgentReply(project: "web", row: row(.error), text: nil).preview, "Stopped with a problem")
@@ -64,9 +47,9 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).projectTitle, "web")
     }
 
-    func testOpensItsReplyByTerminal() {
+    func testOpensItsSession() {
         XCTAssertEqual(AgentReply(project: "web", row: row(.done), text: nil).route,
-                       .reply(project: "web", terminal: "t1"))
+                       .terminal(project: "web", id: "t1"))
     }
 
     func testAgeIsSinceItFinished() {
@@ -77,22 +60,6 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertEqual(reply.age(now: finished.addingTimeInterval(50 * 3600)), "2d")
         XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(20)), "just now")
         XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(6 * 60)), "6m ago")
-    }
-
-    func testAnAnswerBringsTheMediaItNames() {
-        let answer = RecentAnswer([
-            "text": "Here it is:\n/Users/me/Movies/demo/demo.mp4", "at": 5_000,
-            "media": [["path": "/Users/me/Movies/demo/demo.mp4", "kind": "video", "made": true,
-                       "duration": 42.5, "poster": "/Users/me/Movies/demo/thumbnail.jpg"],
-                      ["path": "/Users/me/shot.png", "kind": "image", "width": 800, "height": 600],
-                      ["path": "/Users/me/notes.txt", "kind": "text"]],
-        ])
-        XCTAssertEqual(answer.media.map(\.path), ["/Users/me/Movies/demo/demo.mp4", "/Users/me/shot.png"])
-        let placed = ConversationMedia.placed(answer.media)
-        XCTAssertEqual(placed.made.map(\.kind), [.video])
-        XCTAssertEqual(placed.made.first?.poster, "/Users/me/Movies/demo/thumbnail.jpg")
-        XCTAssertEqual(placed.named.map(\.path), ["/Users/me/shot.png"])
-        XCTAssertTrue(RecentAnswer(["text": "Done."]).media.isEmpty)
     }
 
     func testAnAnswerMatchesTheReplyKeptFromIt() {

@@ -11,11 +11,14 @@ struct ProjectDetail: View {
     @State private var renaming: TabRename?
     @State private var forkingIntoCopy: TerminalInfo?
     @State private var closingOthers: TerminalInfo?
+    @State private var sharing: TerminalInfo?
     @State private var closingBusy: TerminalInfo?
     @State private var openTerminal: TerminalInfo?
     @State private var activeBgRun: BackgroundRunInfo?
     @State private var logsForService: Service?
     @State private var newTabOpen = false
+    @State private var addingService = false
+    @State private var removingPlaceholder = false
     @State private var gitScreens = ProjectGitScreens()
     @State private var todoScreens = ProjectTodoScreens()
     @State private var usageRest = UsageRest()
@@ -96,12 +99,17 @@ struct ProjectDetail: View {
                 ProjectTabsSection(project: project.name, terminals: terminals, agents: agentByTerminal,
                                    creating: creating, renaming: $renaming,
                                    forkingIntoCopy: $forkingIntoCopy, closingOthers: $closingOthers,
-                                   closingBusy: $closingBusy,
+                                   closingBusy: $closingBusy, sharing: $sharing,
                                    onOpen: { openTerminal = $0 }, onSpawned: openSpawned, onNew: newTab)
             }
 
             if terminalsLoaded && !isEmpty && live.configError == nil {
                 ProjectGitSection(project: project.name, screens: gitScreens)
+            }
+
+            if live.configError == nil, let placeholder = live.placeholderService {
+                NoServicesSection(project: live, placeholder: placeholder,
+                                  adding: $addingService, removing: $removingPlaceholder)
             }
 
             if !live.allServices.isEmpty {
@@ -190,6 +198,7 @@ struct ProjectDetail: View {
         .navigationDestination(item: $openTerminal) { TerminalScreen(term: $0, project: live).environment(model) }
         .tabRenameAlert($renaming)
         .tabMenuConfirmations(forkingIntoCopy: $forkingIntoCopy, closingOthers: $closingOthers)
+        .shareTabSheet($sharing)
         .busyTabCloseConfirmation($closingBusy)
         .safeAreaInset(edge: .bottom) {
             let pending = model.pendingTabClose
@@ -208,6 +217,7 @@ struct ProjectDetail: View {
         .sheet(isPresented: $newTabOpen) {
             NewTabSheet(project: live, onOpen: openSpawned).environment(model)
         }
+        .noServicesSheets(project: live, adding: $addingService, removing: $removingPlaceholder)
         .projectMenuToolbar(project: live, git: gitScreens, onSpawnedTerminal: openSpawned)
         .projectTodoScreens($todoScreens, project: project.name)
         .onAppear {

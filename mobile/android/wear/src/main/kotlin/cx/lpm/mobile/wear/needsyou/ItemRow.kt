@@ -22,11 +22,12 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import cx.lpm.mobile.core.watch.WatchItem
 import cx.lpm.mobile.core.watch.waitedText
+import cx.lpm.mobile.wear.ui.AsOfText
 import cx.lpm.mobile.wear.ui.color
 import cx.lpm.mobile.wear.ui.icon
 import cx.lpm.mobile.wear.ui.label
 
-/** One notification in the list: what it waits on, the project and who asks, the question. */
+/** One item in the list: what it waits on, the project and who asks, the question. */
 @Composable
 fun ItemRow(item: WatchItem, now: Long, modifier: Modifier = Modifier) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
@@ -74,5 +75,6 @@ fun ItemRow(item: WatchItem, now: Long, modifier: Modifier = Modifier) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+        AsOfText(item.asOf, now)
     }
 }

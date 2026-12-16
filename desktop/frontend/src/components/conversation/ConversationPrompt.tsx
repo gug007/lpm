@@ -6,6 +6,7 @@ import { rewindsTo } from "../../conversation/rewindChoices";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationEntryActions, type EntryAction } from "./ConversationEntryActions";
 import { ConversationImage } from "./ConversationImage";
+import { ConversationPinMark } from "./ConversationPinMark";
 import { ConversationPromptBubble } from "./ConversationPromptBubble";
 import { ConversationPromptEdit } from "./ConversationPromptEdit";
 import { ConversationPromptOrigin } from "./ConversationPromptOrigin";
@@ -14,6 +15,7 @@ import { useConversationScope, useConversationState } from "./conversationScope"
 import { useConversationMenu } from "./useConversationMenu";
 import { editKey } from "./keptFolds";
 import { useKept } from "./useKept";
+import { useMessagePin } from "./useMessagePin";
 
 const ON_HOVER = "opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
 const SHOWN_ON_HOVER = `-my-1 ${ON_HOVER}`;
@@ -26,6 +28,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const [editing, setEditing] = useKept(editKey(item.id));
   const rewind = useConversationState((state) => state.rewind);
   const { onContextMenu, menu } = useConversationMenu();
+  const pin = useMessagePin(item);
   const said = item.text.trim() !== "";
   const edit = () => setEditing(true);
   const rewindHere = rewind && rewindsTo(item.text) ? () => rewind(item) : undefined;
@@ -55,17 +58,21 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
         ...(rewindHere ? [{ label: "Rewind to here", icon: History, onClick: rewindHere }] : []),
         ...(forkHere ? [{ label: "Fork session", icon: GitFork, onClick: forkHere }] : []),
         { label: "Save as skill", icon: BookmarkPlus, onClick: saveAsSkill },
+        ...(pin.action ? [pin.action] : []),
       ]
     : [];
   return (
     <div className="group/entry flex flex-col items-end gap-1 pl-[18%]">
-      <ConversationPromptBubble
-        id={item.id}
-        text={item.text}
-        prompt={item.id}
-        images={pictures}
-        onContextMenu={said ? onContextMenu : undefined}
-      />
+      <div data-entry={item.id} className="relative min-w-0 max-w-full">
+        <ConversationPinMark pin={pin} className="-left-6 top-3" />
+        <ConversationPromptBubble
+          id={item.id}
+          text={item.text}
+          prompt={item.id}
+          images={pictures}
+          onContextMenu={said ? onContextMenu : undefined}
+        />
+      </div>
       <div className="flex min-h-5 max-w-full items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
         {actions.length > 0 && <ConversationEntryActions inline className={SHOWN_ON_HOVER} actions={actions} />}
         {item.origin && <ConversationPromptOrigin origin={item.origin} />}
@@ -77,6 +84,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
         )}
       </div>
       {menu([
+        ...(pin.item ? [pin.item] : []),
         { label: "Copy", onClick: () => void copyToClipboard(item.text) },
         { label: "Edit and resend", onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", onClick: rewindHere }] : []),

@@ -6,7 +6,7 @@ import { queuedIn } from "../sendLater/queue";
 import { useSendLater } from "../store/sendLater";
 
 const ICON_BUTTON =
-  "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--composer-fg-muted)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]";
+  "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--composer-fg-muted)] hover:bg-[color-mix(in_srgb,var(--composer-fg)_8%,transparent)] hover:text-[var(--composer-fg)]";
 
 // The prompts sent to this tab while its agent worked, held until it finishes:
 // each can go back into the input, be taken off, or go into the turn now.
@@ -22,9 +22,9 @@ export function ComposerQueue({ historyKey, label }: { historyKey: string; label
       {items.map((item) => (
         <div
           key={item.id}
-          className="flex min-w-0 items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] py-0.5 pl-2.5 pr-1 text-[12.5px]"
+          className="flex min-w-0 items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--composer-fg)_5%,transparent)] py-0.5 pl-2.5 pr-1 text-[12.5px]"
         >
-          <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{promptPreview(item.text, 240)}</span>
+          <span className="min-w-0 flex-1 truncate text-[var(--composer-fg)]">{promptPreview(item.text, 240)}</span>
           <button type="button" title="Edit" aria-label="Edit" onClick={() => void editScheduled(item)} className={ICON_BUTTON}>
             <Pencil size={12} />
           </button>
@@ -34,7 +34,7 @@ export function ComposerQueue({ historyKey, label }: { historyKey: string; label
           <button
             type="button"
             onClick={() => sendScheduledNow(item)}
-            className="flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-medium text-[var(--accent-blue-text,var(--accent-blue))] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]"
+            className="flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-medium text-[var(--accent-blue-text)] hover:bg-[color-mix(in_srgb,var(--composer-fg)_8%,transparent)]"
           >
             <ArrowUp size={12} />
             Send now

@@ -2,7 +2,7 @@
 // details, and when the row is up. One choice for every conversation; More
 // always stays, since it holds the rest and the way back here.
 
-export const REPLY_BUTTONS = ["copy", "read", "quote"] as const;
+export const REPLY_BUTTONS = ["copy", "read", "quote", "pin"] as const;
 export const REPLY_DETAILS = ["worked", "files", "model", "effort", "tokens", "cost", "time"] as const;
 export const REPLY_FOOTER_SHOWS = ["always", "hover", "latest"] as const;
 
@@ -26,13 +26,14 @@ export interface ReplyFooter {
 const ITEMS: readonly ReplyFooterItem[] = [...REPLY_BUTTONS, ...REPLY_DETAILS];
 
 // What a turn took and would cost matters to whoever watches spend, and is
-// noise to everyone else.
-const OFF_BY_DEFAULT: readonly ReplyFooterItem[] = ["tokens", "cost"];
+// noise to everyone else. Pin is under More until it's wanted in the row.
+const OFF_BY_DEFAULT: readonly ReplyFooterItem[] = ["pin", "tokens", "cost"];
 
 export const REPLY_FOOTER_LABEL: Record<ReplyFooterItem, string> = {
   copy: "Copy",
   read: "Read aloud",
   quote: "Quote in reply",
+  pin: "Pin",
   worked: "Time worked",
   files: "Files changed",
   model: "Model",

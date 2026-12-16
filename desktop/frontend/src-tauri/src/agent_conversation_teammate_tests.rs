@@ -48,7 +48,10 @@ The map is an iframe, so **it can't** be captured.
     assert_eq!(message.color, "green");
     assert_eq!(message.summary, r#"Screenshot tool can't capture "maps""#);
     assert_eq!(message.state, TeammateState::Message);
-    assert_eq!(message.text, "The map is an iframe, so **it can't** be captured.");
+    assert_eq!(
+        message.text,
+        "The map is an iframe, so **it can't** be captured."
+    );
 }
 
 #[test]
@@ -59,7 +62,10 @@ fn a_session_that_stopped_says_why() {
 </teammate-message>"#,
     ]));
     assert_eq!(message.state, TeammateState::Failed);
-    assert_eq!(message.text, "API Error: Can't reach the API server (ENOTFOUND)");
+    assert_eq!(
+        message.text,
+        "API Error: Can't reach the API server (ENOTFOUND)"
+    );
 }
 
 #[test]
@@ -178,21 +184,18 @@ fn a_teammate_is_out_until_it_reports_and_its_call_says_nothing_meant_for_claude
         assert_eq!(call.note, AWAY);
         assert_eq!(call.agent.as_ref().unwrap().report, "");
     }
-    let finished = delivery(&[
-        r#"<teammate-message teammate_id="scout" color="blue">
+    let finished = delivery(&[r#"<teammate-message teammate_id="scout" color="blue">
 {"type":"idle_notification","from":"scout","idleReason":"available","result":"4 exported functions"}
-</teammate-message>"#,
-    ]);
-    parser.feed(&json!({"type": "user", "uuid": "m1", "message": {"content": finished}}).to_string());
+</teammate-message>"#]);
+    parser
+        .feed(&json!({"type": "user", "uuid": "m1", "message": {"content": finished}}).to_string());
     let scout = agent_call(&parser, "t1");
     assert_eq!(scout.note, "");
     assert_eq!(scout.agent.as_ref().unwrap().report, "4 exported functions");
     assert_eq!(agent_call(&parser, "t2").note, AWAY);
-    let failed = delivery(&[
-        r#"<teammate-message teammate_id="counter" color="green">
+    let failed = delivery(&[r#"<teammate-message teammate_id="counter" color="green">
 {"type":"idle_notification","from":"counter","idleReason":"failed","failureReason":"API Error"}
-</teammate-message>"#,
-    ]);
+</teammate-message>"#]);
     let during_a_turn = json!({
         "type": "attachment", "uuid": "m2",
         "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": failed},

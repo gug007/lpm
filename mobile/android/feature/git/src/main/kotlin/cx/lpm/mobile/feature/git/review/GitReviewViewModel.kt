@@ -16,11 +16,16 @@ import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.core.ui.diff.DiffLine
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.promptDiff
 import cx.lpm.mobile.feature.git.data.CommitDraft
+import cx.lpm.mobile.feature.git.data.DiffGapsState
+import cx.lpm.mobile.feature.git.data.DiffGapsStore
+import cx.lpm.mobile.feature.git.data.ReviewCommentsStore
 import cx.lpm.mobile.feature.git.data.ReviewDraftsState
 import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
@@ -94,8 +99,13 @@ class GitReviewViewModel @AssistedInject constructor(
     private val checks: GitChecksStore? = session?.store()
     private val branchKey = GitExtrasStore.branchKey(project)
     private val local = MutableStateFlow(ReviewLocal())
-    private val parses = DiffParses(viewModelScope, parseDispatcher)
-    private val branchParses = DiffParses(viewModelScope, parseDispatcher)
+    private val gaps: DiffGapsStore? = session?.store()
+    private val parses = DiffParses(viewModelScope, parseDispatcher) { path, fits ->
+        gaps?.shown(GitDiffKey(project, path), fits)
+    }
+    private val branchParses = DiffParses(viewModelScope, parseDispatcher) { path, fits ->
+        gaps?.shown(GitDiffKey(branchKey, path), fits)
+    }
     private val scopeKey: String get() = if (local.value.scope ==
         ReviewScope.Branch
     ) {
@@ -118,6 +128,16 @@ class GitReviewViewModel @AssistedInject constructor(
 
     /** The commit sheet's answers to a git hook that stopped the commit. */
     val hook = CommitHookCheck(project, git, extras) { draft.message.trim() to selectedPaths }
+
+    /** The comments on the changes' lines, and sending them to an agent. */
+    val comments = ReviewCommenting(
+        project,
+        key.terminal,
+        session?.store<ReviewCommentsStore>(),
+        git,
+        terminals,
+        prefs
+    )
     private val wraps: Boolean get() = prefs.bool(PreferenceKeys.GIT_REVIEW_WRAP) ?: true
     private val wrap = prefs.data.map { wraps }.distinctUntilChanged()
 
@@ -138,10 +158,12 @@ class GitReviewViewModel @AssistedInject constructor(
             }
                 ?.distinctUntilChanged() ?: flowOf(null)
         ) { t, pr -> t to pr },
-        local,
+        combine(local, comments.view, gaps?.state ?: flowOf(DiffGapsState()), ::Triple),
         combine(parses.parsed, branchParses.parsed) { p, bp -> p to bp },
         combine(wrap, away, ::Pair)
-    ) { (g, d, e), (t, pr), l, (p, bp), (w, away) -> build(g, d, e, t, pr, l, p, bp, w, away) }
+    ) { (g, d, e), (t, pr), (l, c, gaps), (p, bp), (w, away) ->
+        build(g, d, e, t, pr, l, c, ReviewAdditions(c.state.byKey, gaps), p, bp, w, away)
+    }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -150,16 +172,8 @@ class GitReviewViewModel @AssistedInject constructor(
 
     init {
         git?.let { store ->
-            viewModelScope.launch {
-                store.state.map { s ->
-                    s.diffs.filterKeys { it.project == project }.mapKeys { it.key.path }
-                }.distinctUntilChanged().collect(parses::update)
-            }
-            viewModelScope.launch {
-                store.state.map { s ->
-                    s.diffs.filterKeys { it.project == branchKey }.mapKeys { it.key.path }
-                }.distinctUntilChanged().collect(branchParses::update)
-            }
+            follow(store, project, parses)
+            follow(store, branchKey, branchParses)
             viewModelScope.launch {
                 store.state.map { it.commitTick[project] to it.snapshots[project]?.branch }
                     .distinctUntilChanged().drop(1).collect {
@@ -207,6 +221,19 @@ class GitReviewViewModel @AssistedInject constructor(
         }
     }
 
+    /** [into] parses the diffs kept under [key], with the gaps opened in them. */
+    private fun follow(store: GitStore, key: String, into: DiffParses) {
+        fun <T> Map<GitDiffKey, T>.byPath() =
+            filterKeys { it.project == key }.mapKeys { it.key.path }
+        viewModelScope.launch {
+            combine(
+                store.state.map { it.diffs.byPath() },
+                gaps?.state?.map { it.opened.byPath() } ?: flowOf(emptyMap()),
+                ::Pair
+            ).distinctUntilChanged().collect { (diffs, opened) -> into.update(diffs, opened) }
+        }
+    }
+
     private fun takeGenerated(generated: String) {
         val at = local.value.draftAtGenerate
         if (at != null && draft.message == at) {
@@ -222,6 +249,8 @@ class GitReviewViewModel @AssistedInject constructor(
         t: TerminalsState,
         openPr: OpenPullRequest?,
         l: ReviewLocal,
+        c: CommentsView,
+        additions: ReviewAdditions,
         parsed: Map<String, ParsedDiff>,
         branchParsed: Map<String, ParsedDiff>,
         wrap: Boolean,
@@ -237,6 +266,7 @@ class GitReviewViewModel @AssistedInject constructor(
             listed = l.scope != ReviewScope.Branch,
             focus = l.focus,
             parsed = parsed,
+            additions = additions,
             wrap = wrap,
             canDiscardFiles = git?.canDiscardFiles == true,
             canResolveConflicts = git?.canResolveConflicts == true,
@@ -248,10 +278,21 @@ class GitReviewViewModel @AssistedInject constructor(
             scope = l.scope,
             branchFiles = branch?.files?.size,
             branchBase = branch?.base.orEmpty(),
-            openPr = openPr
+            openPr = openPr,
+            comments = comments.bar(c.state, t),
+            commentHint = !c.commented
         )
         if (l.scope != ReviewScope.Branch) return ready
-        return branchReviewState(ready, project, g, d, e, l.branchFolds, branchParsed)
+        return branchReviewState(
+            ready,
+            project,
+            g,
+            d,
+            e,
+            l.branchFolds,
+            branchParsed,
+            additions
+        )
     }
 
     private val selectedPaths: List<String>
@@ -437,6 +478,20 @@ class GitReviewViewModel @AssistedInject constructor(
         val diff = if (result == null || result.binary) "" else promptDiff(result.diff)
         return AskContext(path, diff)
     }
+
+    /** A tap on a gap in a file's diff. The lines put back don't push its end past the cap. */
+    fun openGap(row: ReviewRow.Gap) {
+        if (uiState.value.rows.none { it is ReviewRow.ShowAll && it.path == row.path }) {
+            showAll(row.path)
+        }
+        gaps?.open(GitDiffKey(scopeKey, row.path), row.gap, row.last)
+    }
+
+    /** A tap on a line of [path], in the scope on screen. */
+    fun comment(path: String, line: DiffLine): ReviewCommentDraft? =
+        comments.start(scopeKey, path, line)
+
+    fun comment(existing: ReviewComment): ReviewCommentDraft = comments.edit(scopeKey, existing)
 
     /** Hand [prompt] to [terminal]: it goes in once the terminal's screen has seeded. */
     fun sendToAgent(terminal: TerminalInfo, prompt: String) {

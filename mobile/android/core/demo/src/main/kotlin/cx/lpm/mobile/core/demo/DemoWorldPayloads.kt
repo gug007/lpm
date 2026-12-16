@@ -200,6 +200,7 @@ internal fun DemoWorld.gitSnapshotPayload(project: String): Dict {
         "behind" to r.behind,
         "defaultBranch" to r.defaultBranch,
         "ghCli" to r.ghCli,
+        "canReviewPrs" to r.ghCli,
         "files" to r.files.map(::gitFileDict)
     )
     r.autoPulled?.let { d["autoPulled"] = it }

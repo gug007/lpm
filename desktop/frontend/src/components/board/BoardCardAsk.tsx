@@ -17,7 +17,7 @@ export function BoardCardAsk({ terminalId, dialog, onOpen }: BoardCardAskProps) 
   return (
     <div className="flex flex-col gap-1.5 border-t border-[var(--border)] px-3 py-2">
       {dialog.question && (
-        <div className="whitespace-pre-line break-words text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
+        <div className="whitespace-pre-wrap break-words text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
           {dialog.question}
         </div>
       )}

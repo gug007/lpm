@@ -56,6 +56,7 @@ pub fn start(app: &AppHandle) {
         let adopted = adopt_all(&app);
         restore_statuses(&app, &adopted);
         adoption_done();
+        crate::tell_when::restore(&app, &adopted);
     });
 }
 

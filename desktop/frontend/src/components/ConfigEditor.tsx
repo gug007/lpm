@@ -72,6 +72,9 @@ interface ConfigEditorProps {
   loadError?: string;
   // Opened from that error: at the line it names, or asking AI for a fix.
   startWith?: "line" | "fix";
+  // A drafted config to open in place of the saved one, unsaved; taken once.
+  draft?: string;
+  onDraftTaken?: () => void;
 }
 
 export function ConfigEditor({
@@ -81,6 +84,8 @@ export function ConfigEditor({
   isRemote = false,
   loadError,
   startWith,
+  draft,
+  onDraftTaken,
 }: ConfigEditorProps) {
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
@@ -90,7 +95,7 @@ export function ConfigEditor({
 
   const [target, setTarget] = useState<ConfigTarget>("user");
   const [mode, setMode] = useState<"form" | "yaml">(() =>
-    startWith ? "yaml" : (getSettings().configEditorMode ?? "form"),
+    startWith || draft !== undefined ? "yaml" : (getSettings().configEditorMode ?? "form"),
   );
   // Where the YAML editor opens, or moves to once open.
   const [goTo, setGoTo] = useState<{ line: number; col: number } | undefined>(() =>
@@ -174,6 +179,13 @@ export function ConfigEditor({
     void fixWithAI(userEditor, loadError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startWith, userEditor.loaded, loadError]);
+
+  useEffect(() => {
+    if (draft === undefined || !userEditor.loaded) return;
+    userEditor.setContent(draft);
+    onDraftTaken?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, userEditor.loaded]);
 
   const [aiOpen, setAiOpen] = useState(false);
 

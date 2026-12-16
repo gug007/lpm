@@ -31,6 +31,7 @@ extension DemoServer {
                                         "items": [[String: Any]](), "more": false, "reqId": o["reqId"] ?? ""]
             self?.pushAfter(0.25, reply)
         }
+        registerPinHandlers()
         register("rewindAgent") { [weak self] o in
             guard let self else { return }
             var reply: [String: Any] = ["t": "rewindAgent", "reqId": o["reqId"] ?? ""]
@@ -169,8 +170,12 @@ extension DemoServer {
     func conversationFrame(_ id: String, reset: Bool, items: [[String: Any]]) -> [String: Any] {
         var frame: [String: Any] = ["t": "conversation", "id": id, "project": demoTerminal(id)?.project ?? "", "ok": true,
                                     "reset": reset, "items": items]
-        if reset { frame["more"] = false }
+        if reset {
+            frame["more"] = false
+            frame["pins"] = world.conversationPins[id] ?? []
+        }
         if let usage = demoUsage(id) { frame["usage"] = usage }
+        if let mode = demoMode(id) { frame["mode"] = mode }
         return frame
     }
 

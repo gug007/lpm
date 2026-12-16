@@ -24,7 +24,7 @@ pub(super) fn available() -> bool {
 pub(super) fn reveal(app: &AppHandle, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, id) = (field("project"), field("id"));
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return json!({ "t": "revealTerminal", "ok": false, "project": project,
             "error": format!("Open the lpm app on your {MACHINE} to see this tab there.") });
     }
@@ -113,11 +113,16 @@ pub fn remote_open_on_phone(
     {
         return Ok(());
     }
-    let running = hub.inner.enabled.load(Ordering::Relaxed)
-        && hub.inner.running.load(Ordering::Relaxed);
+    let running =
+        hub.inner.enabled.load(Ordering::Relaxed) && hub.inner.running.load(Ordering::Relaxed);
     let push = make_push_device(&phone)
         .filter(|_| running && !phone.apns_token.is_empty())
-        .ok_or_else(|| format!("{} isn't set up for notifications from this {MACHINE}.", display_name(&phone)))?;
+        .ok_or_else(|| {
+            format!(
+                "{} isn't set up for notifications from this {MACHINE}.",
+                display_name(&phone)
+            )
+        })?;
     let tab = super::terminal_label(&app, &terminal_id).unwrap_or_else(|| "this tab".into());
     let label = crate::config::project_display_name(&project);
     let server_id = cfg.flavor_server_id();
@@ -131,12 +136,19 @@ pub fn remote_open_on_phone(
         crate::status::now_millis(),
     );
     let collapse_id = push_collapse_id(&server_id, &project, &push_key(&terminal_id));
-    send_alerts(&hub, cfg.effective_relay(), vec![push], plaintext, collapse_id);
+    send_alerts(
+        &hub,
+        cfg.effective_relay(),
+        vec![push],
+        plaintext,
+        collapse_id,
+        None,
+    );
     Ok(())
 }
 
 /// Send a frame on the phone's live connections. False when it has none.
-fn send_to_device(hub: &RemoteHub, device: &str, frame: &Value) -> bool {
+pub(super) fn send_to_device(hub: &RemoteHub, device: &str, frame: &Value) -> bool {
     let text = frame.to_string();
     let clients = hub.inner.clients.lock().unwrap();
     let mut sent = false;
@@ -153,7 +165,13 @@ mod tests {
     #[test]
     fn the_push_opens_the_tab_it_names() {
         let v: Value = serde_json::from_str(&push_payload(
-            "srv", "web", "Web", "lpm-3", "Claude", "MacBook Pro", 9,
+            "srv",
+            "web",
+            "Web",
+            "lpm-3",
+            "Claude",
+            "MacBook Pro",
+            9,
         ))
         .unwrap();
         assert_eq!(v["target"], "openTab");
@@ -184,7 +202,8 @@ mod tests {
         assert!(!reachable(&phone, false));
         phone.apns_token = "abc".into();
         assert!(!reachable(&phone, false));
-        phone.push_key = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+        phone.push_key =
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
         assert!(reachable(&phone, false));
     }
 }

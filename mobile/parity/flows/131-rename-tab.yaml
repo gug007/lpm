@@ -14,8 +14,9 @@ tags: [demo, terminal, projects]
 # On a terminal's screen the project menu's Rename names that tab.
 - tapOn: "More"
 - extendedWaitUntil:
-    visible: "Rename Tab…"
+    visible: "Review Changes.*"
     timeout: 5000
+- runFlow: subflows/scroll-project-menu.yaml
 - retry:
     maxRetries: 2
     commands:

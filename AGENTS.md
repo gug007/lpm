@@ -82,4 +82,7 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
   copies and their build output (in the `lpm-linux` Lima VM, then `sudo fstrim -av`
   so the Mac gets the space back), one-off simulators and emulators, repro folders.
   Keep the main checkout's build folders for incremental builds
+- Build lpm Link for iOS into `mobile/ios/build/DerivedData` only
+  (`-derivedDataPath build/DerivedData`), not a new folder per task: each one costs
+  1–2 GB. If a task needs its own, delete it when done
 - Don't commit or push unless asked

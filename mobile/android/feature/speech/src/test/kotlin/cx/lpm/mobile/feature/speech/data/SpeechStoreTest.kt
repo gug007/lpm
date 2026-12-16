@@ -287,12 +287,17 @@ class SpeechStoreTest {
         val f = SpeechFixture(this)
         f.toggle(DOC)
 
+        f.audio.resumesOnItsOwn = true
         f.store.onInterruptionBegan()
         assertEquals(Mode.Paused, f.store.state.value.mode)
+        assertEquals(true, f.nowPlaying.info?.resumes)
+        f.audio.resumesOnItsOwn = false
         f.store.onInterruptionEnded()
         assertEquals(Mode.Speaking, f.store.state.value.mode)
+        assertEquals(false, f.nowPlaying.info?.resumes)
         f.store.onRouteLost()
         assertEquals(Mode.Paused, f.store.state.value.mode)
+        assertEquals(false, f.nowPlaying.info?.resumes)
     }
 
     @Test

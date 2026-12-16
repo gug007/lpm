@@ -31,6 +31,9 @@ extension AppModel {
         c.onConversationPage = { [weak self] reqId, page, error in
             self?.conversations.deliverPage(reqId: reqId, page, error: error)
         }
+        c.onConversationPins = { [weak self] reqId, pins, error in
+            self?.conversations.deliverPins(reqId: reqId, pins, error: error)
+        }
         c.onConversationDetail = { [weak self] reqId, parts, error in
             self?.conversations.deliverDetail(reqId: reqId, parts, error: error)
         }

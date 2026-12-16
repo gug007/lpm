@@ -1,0 +1,51 @@
+# Start an agent from an issue: storefront's Git section lists its open issues, the
+# list opens with each issue's labels and who opened it, and "Start on #45" puts the
+# issue's text in the first prompt and offers a new worktree on the issue's branch
+# that closes it. Start opens the worktree it made, its agent tab with it.
+appId: cx.lpm.mobile
+name: 229-start-from-issue
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Issues.*3 open.*"
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-issues-row
+- tapOn: "Issues.*3 open.*"
+- extendedWaitUntil:
+    visible: ".*Cart badge keeps the old count after checkout.*"
+    timeout: 10000
+- assertVisible: ".*bug · opened by priyan.*"
+- assertVisible: ".*Split checkout into two steps.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-issues-list
+- tapOn: ".*Cart badge keeps the old count after checkout.*"
+- extendedWaitUntil:
+    visible: "Start on #45"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: ".*The badge reads the cart once.*"
+    timeout: 10000
+- assertVisible: "New worktree"
+- assertVisible: ".*45-cart-badge-keeps-the-old-count-after-checkout.*"
+- assertVisible: "Close #45 when the PR merges"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-start-sheet
+- tapOn: "Start"
+- extendedWaitUntil:
+    notVisible: "Start on #45"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "45-cart-badge-keeps-the-old-count-after-checkout.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-worktree

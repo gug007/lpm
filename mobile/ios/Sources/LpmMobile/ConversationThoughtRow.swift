@@ -4,17 +4,19 @@ import SwiftUI
 /// 31s" and the thought's first sentence, opening to the words when the transcript
 /// kept them. The desktop's ConversationThought.
 struct ConversationThoughtRow: View {
-    @Environment(\.plainSteps) private var plain
+    @Environment(\.detailedChat) private var detailed
     let tool: ConversationTool
     var nested = false
-    @State private var expanded = false
+    /// What the reader made of it; nil leaves it as the view of the chat draws it.
+    @State private var picked: Bool?
+    private var expanded: Bool { picked ?? detailed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if tool.thinking.isEmpty {
                 line
             } else {
-                Button { expanded.toggle() } label: {
+                Button { picked = !expanded } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         line
                         Spacer(minLength: 4)
@@ -27,10 +29,10 @@ struct ConversationThoughtRow: View {
                 if expanded { ConversationThinking(text: tool.thinking) }
             }
         }
-        .padding(.horizontal, nested || plain ? 0 : 10)
-        .padding(.vertical, nested ? 2 : plain ? 3 : 7)
+        .padding(.vertical, nested ? 2 : 3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .preference(key: ConversationStepOpen.self, value: expanded)
+        .preference(key: ConversationStepOpen.self, value: picked == true)
+        .onChange(of: detailed) { picked = nil }
     }
 
     private var line: some View {
@@ -47,7 +49,7 @@ struct ConversationThoughtRow: View {
                 .lineLimit(1)
                 .layoutPriority(1)
             if let gist = thoughtGist(tool.thinking) {
-                (Text("· ").foregroundStyle(.tertiary) + Text(gist))
+                (Text("· ").foregroundStyle(.tertiary) + Text(gist).foregroundStyle(.secondary))
                     .font(.subheadline)
                     .lineLimit(1)
             }

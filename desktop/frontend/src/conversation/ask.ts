@@ -51,6 +51,13 @@ export function sameQuestion(a: AgentDialog | null, b: AgentDialog | null): bool
   );
 }
 
+/** The live turn's entries without the question the agent waits on, which its card
+ *  and the working line before it say: the step comes back with the answer. */
+export function withoutQuestion(items: ConversationItem[]): ConversationItem[] {
+  const asking = askedSteps(items).filter((step) => step.verb === QUESTION_VERB);
+  return asking.length > 0 ? items.filter((item) => !asking.includes(item as ToolItem)) : items;
+}
+
 // How much of a long command the screen is sure to show.
 const NAMED_CHARS = 60;
 const squeeze = (text: string) => text.replace(/\s+/g, "");

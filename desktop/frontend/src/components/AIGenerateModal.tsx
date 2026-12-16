@@ -24,6 +24,8 @@ interface AIGenerateModalProps {
   scope: string;
   // The config the result would replace, for the review.
   current: string;
+  // The agent the button that opened it named.
+  startWith?: AICLI;
   onCancel: () => void;
   onGenerate: (cli: AICLI, extraPrompt: string, genId: string) => Promise<string>;
   onApply: (yaml: string, save: boolean) => void;
@@ -76,7 +78,15 @@ function CLIChip({
   );
 }
 
-export function AIGenerateModal({ open, scope, current, onCancel, onGenerate, onApply }: AIGenerateModalProps) {
+export function AIGenerateModal({
+  open,
+  scope,
+  current,
+  startWith,
+  onCancel,
+  onGenerate,
+  onApply,
+}: AIGenerateModalProps) {
   const [availability, setAvailability] = useState<main.AICLIAvailability | null>(null);
   const [cli, setCli] = useState<AICLI>("claude");
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
@@ -110,11 +120,11 @@ export function AIGenerateModal({ open, scope, current, onCancel, onGenerate, on
     checkAICLIs(scope)
       .then((a) => {
         setAvailability(a);
-        const firstAvailable = AI_CLI_OPTIONS.find((o) => a[o.value]);
-        if (firstAvailable) setCli(firstAvailable.value);
+        const first = startWith && a[startWith] ? startWith : AI_CLI_OPTIONS.find((o) => a[o.value])?.value;
+        if (first) setCli(first);
       })
       .catch((err) => setError(`Failed to check CLIs: ${err}`));
-  }, [open, scope]);
+  }, [open, scope, startWith]);
 
   const selectedAvailable = availability?.[cli] ?? false;
   const noneAvailable =

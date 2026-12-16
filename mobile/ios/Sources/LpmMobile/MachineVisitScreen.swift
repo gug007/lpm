@@ -52,5 +52,6 @@ private struct MachineVisitContent: View {
         .modifier(StartCheckSheets())
         .modifier(GenerateSheets())
         .modifier(SignInSheets())
+        .modifier(ShareKnockSheets())
     }
 }

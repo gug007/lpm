@@ -54,6 +54,7 @@ sealed interface WireTerminals {
             put("agent", launch.agent)
             putNonEmpty("model", launch.model)
             putNonEmpty("effort", launch.effort)
+            putNonEmpty("mode", launch.mode)
             putNonEmpty("prompt", launch.prompt)
         }
     }

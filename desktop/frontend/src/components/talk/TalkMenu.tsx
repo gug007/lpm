@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
+import { useOverlay } from "../../store/overlay";
 
 interface TalkMenuProps {
   // What the menu changes, for a screen reader.
@@ -20,6 +21,7 @@ interface TalkMenuProps {
 export function TalkMenu({ ariaLabel, listLabel = ariaLabel, multiple, width = 240, className, trigger, children }: TalkMenuProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  useOverlay(open);
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLButtonElement, HTMLDivElement>({
     open,
     onClose: close,

@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
 import cx.lpm.mobile.core.model.RepoIssue
+import cx.lpm.mobile.core.model.RepoIssueText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,7 +23,7 @@ class InboundGitTest {
     fun gitSnapshot() {
         val f = decode<Inbound.Git>(
             """{ "t": "git", "project": "storefront", "ok": true, "isRepo": true, "branch": "main", "detached": false,
-                 "hasUpstream": true, "ahead": 2, "behind": 1, "defaultBranch": "main", "ghCli": true,
+                 "hasUpstream": true, "ahead": 2, "behind": 1, "defaultBranch": "main", "ghCli": true, "canReviewPrs": true,
                  "files": [{ "path": "src/app.ts", "status": "modified", "staged": false, "stamp": "abc" },
                            { "path": "new.txt", "status": "untracked" }],
                  "autoPulled": { "count": 3, "branch": "main", "from": "a1", "to": "b2", "at": 1760000000000 } }"""
@@ -32,12 +33,14 @@ class InboundGitTest {
         assertEquals(listOf("src/app.ts", "new.txt"), snap.files.map { it.id })
         assertEquals("3 commits on main", snap.autoPulled!!.summary)
         assertNull(snap.aheadOfDefault)
+        assertTrue(snap.canReviewPrs)
         assertNull(f.error)
         val worktree = decode<Inbound.Git>(
             """{ "t": "git", "project": "storefront-2", "ok": true, "isRepo": true, "branch": "feat/x",
                  "hasUpstream": false, "defaultBranch": "main", "aheadOfDefault": 3 }"""
         )
         assertEquals(3, worktree.snapshot!!.aheadOfDefault)
+        assertFalse(worktree.snapshot.canReviewPrs)
         val notRepo =
             decode<Inbound.Git>(
                 """{ "t": "git", "project": "notes", "ok": true, "isRepo": false }"""
@@ -300,23 +303,31 @@ class InboundGitTest {
     @Test
     fun gitIssues() {
         assertEquals(
-            RepoIssuesReply("a", listOf(RepoIssue(45, "Cart badge", listOf("bug")))),
+            RepoIssuesReply(
+                "a",
+                listOf(RepoIssue(45, "Cart badge", listOf("bug"), "p", "45-cart-badge")),
+                reqId = "l1"
+            ),
             Inbound.parse(
-                """{ "t": "gitIssues", "project": "a", "ok": true, "issues": [
+                """{ "t": "gitIssues", "project": "a", "ok": true, "reqId": "l1", "issues": [
                      { "number": 45, "title": "Cart badge", "url": "https://x/45", "author": "p",
                        "labels": ["bug"], "branch": "45-cart-badge" }, { "title": "no number" }] }"""
             )
         )
         assertEquals(
-            RepoIssuesReply("a", null),
+            RepoIssuesReply("a", null, error = "no gh"),
             Inbound.parse("""{ "t": "gitIssues", "project": "a", "ok": false, "error": "no gh" }""")
+        )
+        assertEquals(
+            RepoIssuesReply("a", null, error = "Couldn't read the issues."),
+            Inbound.parse("""{ "t": "gitIssues", "project": "a", "ok": false }""")
         )
     }
 
     @Test
     fun gitIssue() {
         assertEquals(
-            RepoIssueReply("r1", "Issue #45:", null),
+            RepoIssueReply("r1", RepoIssueText("Issue #45:", "Work on it"), null),
             Inbound.parse(
                 """{ "t": "gitIssue", "project": "a", "number": 45, "reqId": "r1", "ok": true,
                      "issue": { "number": 45, "mention": "Issue #45:", "prompt": "Work on it" } }"""
@@ -325,6 +336,28 @@ class InboundGitTest {
         assertEquals(
             RepoIssueReply("r2", null, "Couldn't read the issue."),
             Inbound.parse("""{ "t": "gitIssue", "project": "a", "number": 45, "reqId": "r2" }""")
+        )
+    }
+
+    @Test
+    fun startFromIssue() {
+        assertEquals(
+            IssueStartReply("s1", "storefront-2", null),
+            Inbound.parse(
+                """{ "t": "startFromIssue", "number": 45, "reqId": "s1", "ok": true,
+                     "project": "storefront-2" }"""
+            )
+        )
+        assertEquals(
+            IssueStartReply("s2", null, "There's no issue #9 in this repository."),
+            Inbound.parse(
+                """{ "t": "startFromIssue", "number": 9, "reqId": "s2", "ok": false,
+                     "error": "There's no issue #9 in this repository." }"""
+            )
+        )
+        assertEquals(
+            IssueStartReply("s3", null, "Couldn't start the agent."),
+            Inbound.parse("""{ "t": "startFromIssue", "number": 9, "reqId": "s3" }""")
         )
     }
 

@@ -7,6 +7,7 @@ tags: [demo, usage]
 - tapOn: "Usage.*"
 - scrollUntilVisible:
     element: "Remind me when the weekly limit resets"
+    centerElement: true
     direction: DOWN
 - tapOn: "Remind me when the weekly limit resets"
 - extendedWaitUntil:

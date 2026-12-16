@@ -11,7 +11,10 @@
 //   with no second chime and the same alert on the phone.
 // - The question was answered: a look at the screen says at once when the next one
 //   takes its place.
-use crate::status::{now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING};
+use crate::agentkind::AgentKind;
+use crate::status::{
+    now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING,
+};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -65,9 +68,34 @@ pub fn wait_ends(
         return follow(app, asked, Some(working));
     }
     crate::socketsrv::publish(app, store, project, working);
-    if crate::remote::records_output(app) {
+    if crate::remote::sees_screens(app) {
         follow(app, asked, None);
     }
+}
+
+/// A window saw the Claude on `terminal_id`, reported at work, ask something. In
+/// auto mode it says nothing as it asks for an approval, only its reminder 6 s
+/// later.
+#[tauri::command(async)]
+pub fn agent_asks(app: AppHandle, terminal_id: String) {
+    let pty = app.state::<crate::pty::PtyState>();
+    let Some(project) = crate::pty::project_of(&pty, &terminal_id) else {
+        return;
+    };
+    let since_answer = now_millis() - answered_at(&terminal_id);
+    let store = app.state::<Arc<StatusStore>>();
+    for working in store.live_agent_entries_on(&project, &terminal_id) {
+        if at_work(&working, since_answer) && !crate::donehold::idle(&project, &working.key) {
+            let asked = asking(working.clone(), &working);
+            crate::socketsrv::publish(&app, &store, &project, asked);
+        }
+    }
+}
+
+fn at_work(entry: &StatusEntry, since_answer: i64) -> bool {
+    entry.value == STATUS_RUNNING
+        && AgentKind::of_key(&entry.key) == Some(AgentKind::Claude)
+        && since_answer >= REDRAW_MS
 }
 
 fn unanswered(asked: &StatusEntry, answered_at: i64) -> bool {
@@ -168,7 +196,10 @@ mod tests {
         assert!(ends_wait(&asked, &working));
         assert!(!ends_wait(&working, &working));
         assert!(!ends_wait(&asked, &asked));
-        assert!(!ends_wait(&asked, &entry("claude_code_s1", STATUS_RUNNING, "p-2")));
+        assert!(!ends_wait(
+            &asked,
+            &entry("claude_code_s1", STATUS_RUNNING, "p-2")
+        ));
         assert!(!ends_wait(
             &entry("build", STATUS_WAITING, "p-1"),
             &entry("build", STATUS_RUNNING, "p-1")
@@ -203,6 +234,18 @@ mod tests {
         let asked = claude(STATUS_WAITING);
         assert!(goes_on(&claude(STATUS_RUNNING), &asked, false));
         assert!(!goes_on(&asked, &asked, false));
+    }
+
+    #[test]
+    fn a_question_seen_on_screen_is_news_only_of_a_claude_at_work() {
+        assert!(at_work(&claude(STATUS_RUNNING), REDRAW_MS));
+        assert!(!at_work(&claude(STATUS_RUNNING), REDRAW_MS - 1));
+        assert!(!at_work(&claude(STATUS_WAITING), 60_000));
+        assert!(!at_work(&entry("codex_s1", STATUS_RUNNING, "p-1"), 60_000));
+        let working = claude(STATUS_RUNNING);
+        let asked = asking(working.clone(), &working);
+        assert_eq!(asked.value, STATUS_WAITING);
+        assert_eq!(asked.askers, [MAIN_ASKER]);
     }
 
     #[test]

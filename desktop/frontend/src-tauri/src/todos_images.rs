@@ -65,9 +65,10 @@ fn copy_in(dir: &Path, temp: &Path, root: &Path, src: &Path) -> Option<String> {
     let dest = match copy_of(dir, &bytes) {
         Some(same) => same,
         None => {
-            let ext = src
-                .extension()
-                .map_or_else(|| "png".into(), |e| e.to_string_lossy().to_ascii_lowercase());
+            let ext = src.extension().map_or_else(
+                || "png".into(),
+                |e| e.to_string_lossy().to_ascii_lowercase(),
+            );
             let dest = (1..)
                 .map(|n| dir.join(format!("image-{n}.{ext}")))
                 .find(|p| !p.exists())?;
@@ -80,11 +81,15 @@ fn copy_in(dir: &Path, temp: &Path, root: &Path, src: &Path) -> Option<String> {
 
 /// The copy the to-do already has of this image, so saving a paste again keeps one.
 fn copy_of(dir: &Path, bytes: &[u8]) -> Option<PathBuf> {
-    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| {
-        p.metadata()
-            .is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
-            && std::fs::read(p).is_ok_and(|b| b == bytes)
-    })
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.metadata()
+                .is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+                && std::fs::read(p).is_ok_and(|b| b == bytes)
+        })
 }
 
 /// A deleted to-do's images are kept a while from now, not from when they were
@@ -126,7 +131,10 @@ pub(crate) fn sweep_in(root: &Path, live: &HashSet<String>, retention: Duration)
 pub(crate) fn image_paths(text: &str) -> Vec<(Range<usize>, String)> {
     let mut found = Vec::new();
     let mut at = 0;
-    while let Some(start) = text[at..].find(|c: char| !c.is_whitespace()).map(|i| at + i) {
+    while let Some(start) = text[at..]
+        .find(|c: char| !c.is_whitespace())
+        .map(|i| at + i)
+    {
         let (end, path) = quoted(text, start).unwrap_or_else(|| {
             let end = text[start..]
                 .find(char::is_whitespace)

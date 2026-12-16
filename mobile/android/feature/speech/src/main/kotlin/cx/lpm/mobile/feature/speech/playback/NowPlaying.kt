@@ -21,5 +21,7 @@ data class NowPlayingInfo(
     /** The Mac's clip, whose skips move by 15 seconds instead of a sentence. */
     val seekable: Boolean = false,
     /** Catch up, whose skips move between replies and which can listen to one. */
-    val replies: Boolean = false
+    val replies: Boolean = false,
+    /** Paused by a call or another app's sound, and reading again once it ends. */
+    val resumes: Boolean = false
 )

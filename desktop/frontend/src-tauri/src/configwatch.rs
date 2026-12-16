@@ -134,6 +134,7 @@ pub fn start(app: AppHandle) {
             // this read generates is an open, which fold_event drops.
             let mut projects = d.projects;
             if d.settings {
+                crate::quiethours::recheck();
                 let (portable, sidebar) = settings_digests(&settings_path);
                 if settings_changed(settings_cache.as_deref(), portable.as_deref()) {
                     projects = true;

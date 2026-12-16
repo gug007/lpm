@@ -2,6 +2,7 @@
 //! (agent_conversation_feed.rs), asked for by the view on its own cadence. Each
 //! open view names a watch, so two panes showing one tab each get every change.
 use crate::agent_conversation_feed::{detail, image, page, Feed, DEFAULT_LIMIT};
+use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::remote_answers::AgentSession;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -95,14 +96,49 @@ pub fn agent_conversation_page(
     session_id: String,
     before: String,
     agent: Option<String>,
+    until: Option<String>,
 ) -> Result<Value, String> {
     page(
         &project_name,
         session(provider, session_id),
         agent.as_deref(),
         &before,
+        until.as_deref(),
         DEFAULT_LIMIT,
     )
+}
+
+/// Pins entry `item`, which says `text`, and gives back the conversation's pins.
+#[tauri::command(async)]
+pub fn agent_conversation_pin(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    item: String,
+    at: Option<i64>,
+    text: String,
+) -> Result<Vec<Pin>, String> {
+    let _ = project_name;
+    let session = AgentSession {
+        provider,
+        session_id,
+    };
+    pins::pin(&session, &item, at, &text)
+}
+
+#[tauri::command(async)]
+pub fn agent_conversation_unpin(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    item: String,
+) -> Result<Vec<Pin>, String> {
+    let _ = project_name;
+    let session = AgentSession {
+        provider,
+        session_id,
+    };
+    pins::unpin(&session, &item)
 }
 
 #[tauri::command(async)]
@@ -113,7 +149,12 @@ pub fn agent_conversation_detail(
     item: String,
     agent: Option<String>,
 ) -> Result<Value, String> {
-    detail(&project_name, session(provider, session_id), agent.as_deref(), &item)
+    detail(
+        &project_name,
+        session(provider, session_id),
+        agent.as_deref(),
+        &item,
+    )
 }
 
 #[tauri::command(async)]
@@ -125,5 +166,11 @@ pub fn agent_conversation_image(
     index: usize,
     agent: Option<String>,
 ) -> Result<Value, String> {
-    image(&project_name, session(provider, session_id), agent.as_deref(), &item, index)
+    image(
+        &project_name,
+        session(provider, session_id),
+        agent.as_deref(),
+        &item,
+        index,
+    )
 }

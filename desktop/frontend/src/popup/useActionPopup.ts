@@ -18,14 +18,15 @@ export interface ActionPopupState {
 // view: what it showed last comes back at once, and one older than the config's
 // `cache` is made again behind it; again on the config's interval, and on
 // demand. A slow answer that lands after it closed, or after a newer one, is
-// dropped.
+// dropped. `before` is what a tab drawn anew already had on show.
 export function useActionPopup(
   project: string,
   action: string,
   open: boolean,
   view: PopupView = "popup",
+  before: PopupContent | null = null,
 ): ActionPopupState {
-  const [content, setContent] = useState<PopupContent | null>(null);
+  const [content, setContent] = useState<PopupContent | null>(before);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const latest = useRef(0);

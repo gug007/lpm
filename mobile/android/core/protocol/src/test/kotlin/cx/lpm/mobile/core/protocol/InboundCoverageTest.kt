@@ -15,7 +15,8 @@ class InboundCoverageTest {
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "o", "exit",
         "duplicateProgress", "duplicate", "duplicateDefaults", "remove", "renameProject",
-        "setProjectAbout", "setCopyPorts", "linkIcon", "setWorkStatus", "setAutoPull",
+        "setProjectAbout", "setCopyPorts", "copyScripts", "setCopyScripts",
+        "allowCopyScripts", "linkIcon", "setWorkStatus", "setAutoPull", "file",
         "claudeAccounts",
         "setClaudeAccount", "sidebarCreateFolder",
         "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk",
@@ -40,7 +41,7 @@ class InboundCoverageTest {
         "stopService", "resumeSession", "revealTerminal", "openTab",
         "agentOptions", "agentSessions", "chatSearch", "listDir",
         "locatePath",
-        "answerAgent", "rewindAgent", "stopAgent", "agentStatus",
+        "answerAgent", "rewindAgent", "stopAgent", "setAgentMode", "agentStatus",
         "startCheck", "startFix",
         "liveActivity", "weeklyRecap", "limitReminders", "readUsage", "wake", "sidebar-changed",
         "sidebarPin",
@@ -56,16 +57,21 @@ class InboundCoverageTest {
         "actionApp",
         "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
         "gitReviewThreads", "gitReviewReply", "gitReviewResolve",
-        "gitIssues", "gitIssue", "writeFile", "generateRequests", "answerGenerate",
+        "gitIssues", "gitIssue", "startFromIssue", "writeFile", "generateRequests",
+        "answerGenerate",
         "signinRequests", "answerSignin", "stopSignins",
         "conversation", "conversationPage", "conversationDetail", "conversationImage",
+        "conversationPin", "conversationUnpin",
         "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
+        "terminalRun", "tellWhens", "tellWhen", "tellWhenDone",
         "todos", "queued", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
-        "mcpServersChanged"
+        "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
+        "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers",
+        "prSetReviewers", "prUpdateBranch"
     )
 
     // Replies only Android asks for: iOS registers for push with `apnsToken`.
@@ -73,7 +79,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(240, iosTypes.size)
+        assertEquals(263, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -94,10 +100,13 @@ class InboundCoverageTest {
             conversationParsers,
             talkParsers,
             runAfterParsers,
+            tellWhenParsers,
             todoParsers,
             queuedParsers,
             mcpParsers,
-            startCheckParsers
+            startCheckParsers,
+            tabShareParsers,
+            prReviewParsers
         )
         assertEquals(inboundParsers.size, tables.sumOf { it.size })
     }
@@ -112,7 +121,7 @@ class InboundCoverageTest {
     @Test
     fun unknownOrBrokenFramesAreNull() {
         assertNull(Inbound.parse("""{ "t": "unpaired" }"""))
-        assertNull(Inbound.parse("""{ "t": "file", "ok": true }"""))
+        assertNull(Inbound.parse("""{ "t": "folder", "ok": true }"""))
         assertNull(Inbound.parse("""{ "t": 3 }"""))
         assertNull(Inbound.parse("""{ "id": "x" }"""))
         assertNull(Inbound.parse("""["t", "pong"]"""))

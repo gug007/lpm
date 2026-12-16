@@ -119,3 +119,18 @@ fn bringing_copies_or_links_and_never_overwrites() {
         .file_type()
         .is_symlink());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_in_the_checkout_takes_no_file_out_of_it() {
+    let (_from, root) = repo();
+    let outside = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(outside.path(), dest.path().join("config")).unwrap();
+    let sources = [Path::new(&root)];
+
+    assert!(bring_one("config/master.key", &sources, dest.path(), false).is_err());
+    assert!(!outside.path().join("master.key").exists());
+    assert!(bring_one(".env", &sources, dest.path(), false).is_ok());
+    assert!(dest.path().join(".env").exists());
+}

@@ -40,7 +40,8 @@ class NewTabViewModelTest {
             """{"value":"opus","label":"Opus","efforts":[{"value":"","label":"Default"},""" +
             """{"value":"high","label":"High"}]}]},""" +
             """{"id":"codex","label":"Codex","models":[]},""" +
-            """{"id":"gemini","label":"Gemini","models":[]}]}"""
+            """{"id":"gemini","label":"Gemini","models":[],"modes":[""" +
+            """{"value":"","label":"Default"},{"value":"plan","label":"Plan First"}]}]}"""
 
     private val agentActions =
         """[{"name":"test","label":"Test","type":"command","cmd":"npm test"},""" +
@@ -56,7 +57,8 @@ class NewTabViewModelTest {
             LpmClient.AGENT_SESSIONS_FEATURE,
             LpmClient.ACTION_PROMPT_FEATURE
         ),
-        actions: String = "[]"
+        actions: String = "[]",
+        extra: String = ""
     ): Pair<TestSession, FakeSocket> {
         val t = TestSession(
             this,
@@ -64,7 +66,8 @@ class NewTabViewModelTest {
         )
         val socket = t.connectReady(features = features)
         socket.receive(
-            """{"t":"projects","projects":[{"name":"storefront","running":true,"actions":$actions}]}"""
+            """{"t":"projects","projects":[{"name":"storefront","running":true,""" +
+                """"actions":$actions$extra}]}"""
         )
         testScheduler.runCurrent()
         return t to socket
@@ -131,7 +134,7 @@ class NewTabViewModelTest {
             assertEquals(JsonPrimitive("high"), sent["effort"])
             assertEquals(JsonPrimitive("Fix the failing test"), sent["prompt"])
             assertEquals(
-                """{"agent":"claude","model":"opus","effort":"high"}""",
+                """{"agent":"claude","model":"opus","effort":"high","mode":""}""",
                 t.prefs.string(PreferenceKeys.NEW_TAB_LAST_PICK)
             )
             assertEquals("claude", t.prefs.string(PreferenceKeys.NEW_TAB_LAST_OPTION))
@@ -142,6 +145,38 @@ class NewTabViewModelTest {
             testScheduler.runCurrent()
             assertEquals(listOf("t9"), spawned.map { it.id })
         }
+
+    @Test
+    fun `an agent's mode goes with it and is remembered`() = runTest {
+        val (t, socket) = connected()
+        val vm = subscribed(t)
+        ready(socket)
+        vm.pickOption(vm.option("codex"))
+        testScheduler.runCurrent()
+        assertTrue(vm.uiState.value.modes.isEmpty())
+        vm.pickOption(vm.option("gemini"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("", "plan"), vm.uiState.value.modes.map { it.value })
+        vm.chooseMode("plan")
+        testScheduler.runCurrent()
+        assertTrue(vm.open {})
+        testScheduler.runCurrent()
+        assertEquals(JsonPrimitive("plan"), socket.sentOf("newTerminal").single()["mode"])
+        assertEquals(NewTabPick("gemini", mode = "plan"), NewTabPickMemory(t.prefs).load())
+    }
+
+    @Test
+    fun `an SSH project offers no mode and keeps the one remembered`() = runTest {
+        val (t, socket) = connected(extra = ""","isRemote":true""")
+        NewTabPickMemory(t.prefs).save(NewTabPick("gemini", mode = "plan"))
+        val vm = subscribed(t)
+        ready(socket)
+        assertTrue(vm.uiState.value.modes.isEmpty())
+        assertTrue(vm.open {})
+        testScheduler.runCurrent()
+        assertNull(socket.sentOf("newTerminal").single()["mode"])
+        assertEquals("plan", NewTabPickMemory(t.prefs).load().mode)
+    }
 
     @Test
     fun `a remembered agent waits for the Mac, then falls back to what it still offers`() =

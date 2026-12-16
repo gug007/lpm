@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 data object NeedsYouKey : NavKey
 
 @Serializable
+data object WorkingKey : NavKey
+
+@Serializable
 data class AnswerKey(val item: WatchItem) : NavKey
 
 @Serializable

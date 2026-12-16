@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.projects
 
 import cx.lpm.mobile.core.model.AutoPullMode
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
@@ -43,7 +44,9 @@ data class ProjectsState(
     val servicesRunning: Map<String, Boolean> = emptyMap(),
     /** The duplicate sheet's initial toggles, mirrored from the desktop's settings. */
     val duplicateDefaults: DuplicateOptions = DuplicateOptions(),
-    val duplicateProgress: DuplicateProgress? = null
+    val duplicateProgress: DuplicateProgress? = null,
+    /** project → the scripts its copies run, once read. */
+    val copyScripts: Map<String, CopyScripts> = emptyMap()
 ) {
     /** The Status menu: what the app ships with, then the user's own, in their order. */
     val workStatusMenu: List<WorkStatusChoice> get() = workStatusMenu(workStatuses, workStatusOrder)

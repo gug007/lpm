@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import { DetectServicePorts } from "../../bridge/commands";
 import { parseServicePorts, samePorts } from "../servicePorts";
 
+const POLL_MS = 3000;
+
 // Live TCP-listen ports per running service, polled while the project runs.
 // A freshly-started service hasn't bound its port yet, so the map fills in over
 // the first few polls. `running` flips the poller off (and clears) once stopped;
 // `serviceKey` (the joined running-service names) re-arms it when the set changes.
+// Nothing reads the map but this window's view, so a hidden window stops asking
+// and asks again the moment it shows.
 export function useServicePorts(
   projectName: string,
   running: boolean,
@@ -19,6 +23,7 @@ export function useServicePorts(
       return;
     }
     let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
 
     const poll = async () => {
       try {
@@ -30,12 +35,23 @@ export function useServicePorts(
         // the last known ports until the next tick.
       }
     };
+    const start = () => {
+      if (timer !== undefined || document.hidden) return;
+      void poll();
+      timer = setInterval(poll, POLL_MS);
+    };
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
 
-    poll();
-    const id = setInterval(poll, 3000);
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [projectName, running, serviceKey]);
 

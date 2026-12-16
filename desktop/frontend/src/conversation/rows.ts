@@ -1,5 +1,5 @@
 import { HOUR, startOfDay } from "../sendLater/time";
-import { markRetried } from "./failures";
+import { markFailures } from "./failures";
 import { forkPlacer, type ForkMark } from "./forkMarks";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { markOver } from "./stepsOver";
@@ -23,6 +23,12 @@ export type StepEntry =
 
 type Batch = "lookups" | "commands" | "edits";
 
+/** Whether more of the run some steps were cut from is right above or below them. */
+export interface StepJoins {
+  above: boolean;
+  below: boolean;
+}
+
 /** A finished turn's work, between its prompt and its answer, behind one line. */
 export interface TurnWork extends WorkTally {
   /** Seconds. */
@@ -30,7 +36,13 @@ export interface TurnWork extends WorkTally {
   rows: ConversationRow[];
 }
 
-export type ConversationRow =
+/** Where the detailed chat draws a row on its own that was inside another (`viewRows`). */
+interface RowPlace {
+  /** A finished turn's, under its work line. */
+  inWork?: true;
+}
+
+export type ConversationRow = RowPlace & (
   | {
       kind: "item";
       id: string;
@@ -51,6 +63,7 @@ export type ConversationRow =
       steps: StepEntry[];
       /** The agent has written past them, in a turn still going: they fold behind one line. */
       over?: true;
+      joins?: StepJoins;
     }
   | { kind: "agent"; id: string; item: ToolItem }
   /** Subagents sent off together, one after another with nothing between. */
@@ -58,12 +71,14 @@ export type ConversationRow =
   | { kind: "plan"; id: string; todos: Todo[] }
   /** A plan the agent put up for approval, as a document of its own. */
   | { kind: "proposal"; id: string; item: ToolItem }
-  | { kind: "work"; id: string; work: TurnWork }
+  /** `open` when what it holds is drawn under it as rows of their own. */
+  | { kind: "work"; id: string; work: TurnWork; open?: true }
   | { kind: "day"; id: string; day: number }
   | { kind: "gap"; id: string; hours: number }
   /** Where this chat and a fork of it part. */
   | { kind: "fork"; id: string; mark: ForkMark }
-  | { kind: "turnEnd"; id: string; end: TurnEnd };
+  | { kind: "turnEnd"; id: string; end: TurnEnd }
+);
 
 type PlanItem = ToolItem & { todos: Todo[] };
 
@@ -90,7 +105,8 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 // - a turn the reader stopped says, at the stop, the to-dos it had done, the
 //   files it had edited and what was next;
 // - a failed call that a later run of the same step in its turn put right is
-//   retried, the live turn's too, so it reads the same everywhere;
+//   retried, the live turn's too, so it reads the same everywhere, and one
+//   another step worked after is one the agent got past;
 // - a day divider where the date changes, and a gap where a prompt comes over
 //   an hour after what came before;
 // - where this chat and a fork of it part (`forks`), a mark before the first
@@ -111,7 +127,7 @@ export function conversationRows(
   const starts = items.flatMap((item, i) => (i === 0 || startsTurn(item) ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
-    const turn = markRetried(items.slice(start, starts[n + 1] ?? items.length));
+    const turn = markFailures(items.slice(start, starts[n + 1] ?? items.length));
     const finished = n < starts.length - 1 || !live;
     const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
     rows.push(...forked.before(turn).map(forkRow));
@@ -268,7 +284,7 @@ function batchOf(item: ToolItem, open: Batch | undefined, work: boolean): Batch 
   return item.what === "think" && open !== "edits" ? open : undefined;
 }
 
-const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
+export const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
 
 // A turn's closing words: the run of text that ends with its last. The agent
 // often writes them in more than one piece once its steps are done, and the

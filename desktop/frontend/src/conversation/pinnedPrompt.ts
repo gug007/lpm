@@ -1,5 +1,7 @@
 /** How tall the pinned prompt's bar is at no zoom, its line under it included. */
 export const PIN_HEIGHT = 33;
+/** Room above a row brought to the top. */
+export const ABOVE_ROW = 12;
 
 // A row brought to `line` can stop short of it by a fraction: WebKit scrolls
 // to whole pixels, and at a zoom the row's place isn't one.

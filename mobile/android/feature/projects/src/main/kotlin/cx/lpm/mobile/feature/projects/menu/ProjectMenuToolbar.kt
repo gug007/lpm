@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
@@ -37,6 +38,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.finishedAgent
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.CommandsKey
 import cx.lpm.mobile.core.navigation.GitAutoKey
@@ -46,9 +48,12 @@ import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.MemoryKey
 import cx.lpm.mobile.core.navigation.NotesKey
+import cx.lpm.mobile.core.navigation.PrInboxKey
+import cx.lpm.mobile.core.navigation.PrReviewersKey
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import cx.lpm.mobile.core.navigation.ProjectFilesKey
+import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
@@ -65,9 +70,10 @@ import kotlinx.coroutines.launch
  * for its actions when it has some, and the "…" menu (green while it runs, a
  * spinner while a Start/Stop is out), plus everything that menu opens. On a
  * terminal's screen ([terminal]) its Rename names that tab, [view] leads the menu on
- * an agent's, and [onFind] follows it while that tab is live here, then Mark as finished while
- * its agent is paused, then [onUndoTurns] where its agent shows no chat. [onSpawnedTerminal]
- * is told about a terminal an action run spawns.
+ * an agent's, then come Mark as Read or Mark as Unread once that agent finished, [onFind]
+ * while the tab is live here, Mark as finished while its agent is paused and [onUndoTurns]
+ * where its agent shows no chat. [onSpawnedTerminal] is told about a terminal an action run
+ * spawns.
  */
 @Composable
 fun ProjectMenuToolbar(
@@ -93,6 +99,7 @@ fun ProjectMenuToolbar(
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val checks by checksViewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(project) { viewModel.onAppear() }
     FollowChecks(checks, checksViewModel::load)
@@ -108,6 +115,13 @@ fun ProjectMenuToolbar(
     val paused = terminal?.takeIf { state.canFinishPaused }
         ?.let { agentRow(live, it.id, System.currentTimeMillis()) }
         ?.takeIf { it.pause != null }
+    val finished = terminal?.let { finishedAgent(live, it.id, System.currentTimeMillis()) }
+    val markRead = { read: Boolean ->
+        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        terminal?.id?.let { if (read) viewModel.markRead(it) else viewModel.markUnread(it) }
+        Unit
+    }
+    val askToNotify = rememberAskToNotify(viewModel::notificationsDenied)
     val actions = ProjectMenuActions(
         view = view,
         find = onFind,
@@ -118,9 +132,28 @@ fun ProjectMenuToolbar(
                 viewModel.finishPausedAgent(it)
             }
         },
+        markRead = if (finished != null && !finished.seen) {
+            { markRead(true) }
+        } else {
+            null
+        },
+        markUnread = if (finished != null && canMarkAgentUnread(finished, state.canMarkUnread)) {
+            { markRead(false) }
+        } else {
+            null
+        },
         start = viewModel::start,
         stop = { confirmRisky.stopProject(live.label) { viewModel.stop() } },
-        reviewChanges = { onNavigate(GitReviewKey(project, session)) },
+        tellWhen = terminal?.let { term ->
+            state.tells.run(term)?.let { run ->
+                TellWhenChoice(run.name, armed = state.tells.isArmed(term.id)) {
+                    if (viewModel.toggleTellWhen(run, term)) askToNotify()
+                }
+            }
+        },
+        reviewChanges = {
+            onNavigate(GitReviewKey(project, session, terminal = terminal?.id))
+        },
         files = if (state.canBrowseFiles) {
             { onNavigate(ProjectFilesKey(project, session = session)) }
         } else {
@@ -163,6 +196,16 @@ fun ProjectMenuToolbar(
             switchBranch = { onNavigate(GitBranchKey(project, session)) },
             createPullRequest = { onNavigate(GitPullRequestKey(project, session)) },
             history = { onNavigate(GitHistoryKey(project, session)) },
+            waitingReview = { onNavigate(PrInboxKey(project, session)) },
+            reviewers = {
+                state.ownPr?.let { onNavigate(PrReviewersKey(project, it.number, session)) }
+            },
+            updateBranch = {
+                state.ownPr?.let {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    viewModel.updateBranch(it)
+                }
+            },
             auto = { onNavigate(GitAutoKey(project, it.rawValue, session)) },
             copyBranch = {
                 val branch = state.branch
@@ -226,6 +269,9 @@ fun ProjectMenuToolbar(
             actionInputs = slots.actionInputs,
             onDismiss = { checksOpen = false }
         )
+    }
+    if (terminal != null) {
+        TerminalAlerts(alerts, viewModel::dismissError, viewModel::dismissNotice)
     }
     slots.claudeConsentPrompt(session, project)
     slots.actionRunner(session, project, onSpawnedTerminal)

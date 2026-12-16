@@ -14,8 +14,8 @@ import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.navigation.AutomationKey
-import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.core.navigation.HomeTab
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -64,10 +64,11 @@ internal fun NotificationOpenHost(
             session.switchTo(mac)
             return@LaunchedEffect
         }
-        // An `lpm generate` or `lpm signin` request shows itself once the Mac's list
-        // arrives.
+        // An `lpm generate` or `lpm signin` request, or someone at a shared tab's door,
+        // shows itself once the Mac's list arrives.
         if (open.kind == NotificationOpenTarget.Kind.Generate ||
-            open.kind == NotificationOpenTarget.Kind.SignIn
+            open.kind == NotificationOpenTarget.Kind.SignIn ||
+            open.kind == NotificationOpenTarget.Kind.Share
         ) {
             return@LaunchedEffect opens.clear(open)
         }
@@ -99,7 +100,7 @@ internal fun NotificationOpenHost(
 
             NotificationOpenTarget.Kind.Automation -> {
                 if (item == null) return@LaunchedEffect opens.clear(open)
-                navigator.reset(AutomationsKey(), AutomationKey(open.project, item))
+                navigator.reset(AutomationKey(open.project, item), tab = HomeTab.Automations)
             }
 
             NotificationOpenTarget.Kind.Recap -> navigator.reset(WeeklyRecapKey())
@@ -107,7 +108,8 @@ internal fun NotificationOpenHost(
             NotificationOpenTarget.Kind.Usage -> navigator.reset(UsageKey())
 
             NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Generate,
-            NotificationOpenTarget.Kind.SignIn, NotificationOpenTarget.Kind.Talk -> Unit
+            NotificationOpenTarget.Kind.SignIn, NotificationOpenTarget.Kind.Share,
+            NotificationOpenTarget.Kind.Talk -> Unit
 
             NotificationOpenTarget.Kind.Changes -> {
                 if (!known) return@LaunchedEffect run { awaited = open }

@@ -36,11 +36,14 @@ class DemoServer(
     init {
         registerProjectsHandlers()
         registerCopyPortsHandlers()
+        registerCopyScriptsHandlers()
         registerStartCheckHandlers()
         registerTerminalsHandlers()
         registerAgentHandlers()
+        registerModeHandlers()
         registerTalkHandlers()
         registerRunAfterHandlers()
+        registerTellWhenHandlers()
         registerTodoHandlers()
         registerFilesHandlers()
         registerTabMenuHandlers()
@@ -60,6 +63,7 @@ class DemoServer(
         registerGitExtrasHandlers()
         registerGitIssueHandlers()
         registerReviewThreadHandlers()
+        registerPrReviewHandlers()
         registerGitAutoHandlers()
         registerAutoPullHandlers()
         registerClaudeAccountHandlers()
@@ -75,6 +79,7 @@ class DemoServer(
         registerKeepAwakeHandlers()
         registerPowerHandlers()
         registerSignInStopHandlers()
+        registerTabShareHandlers()
         registerUploadHandlers()
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -34,8 +35,14 @@ private const val LARGE_TEXT_LINES = 3
 private val PLAIN_FAILED_SHAPE = RoundedCornerShape(6.dp)
 
 /**
- * A line of a steps card, tinted red when its call failed, or a call inside an opened line.
- * In the compact chat's run of steps a line is plain, out to the words' edge.
+ * Inside a run of steps: its lines draw plain, not as a card's. Cards of their own
+ * (subagents, teammates) stay as they are.
+ */
+internal val LocalStepLines = staticCompositionLocalOf { false }
+
+/**
+ * A step's line, tinted red when what it stands for [failed], or a call inside an opened
+ * line. In a run of steps a line is plain, out to the words' edge.
  */
 @Composable
 internal fun StepBox(
@@ -69,7 +76,8 @@ internal fun StepBox(
 /**
  * A step's line: its mark, its words, what [trailing] adds at its end, and a chevron that
  * turns as it opens. A [tone] says how it went, and is read out ahead of [spoken]. It
- * opens only when [enabled]. [aside] goes after the chevron, a control of its own beside
+ * opens only when [enabled]. [picked]: the reader opened it, rather than the view of the
+ * chat. [aside] goes after the chevron, a control of its own beside
  * the line's.
  */
 @Composable
@@ -80,13 +88,14 @@ internal fun StepLine(
     onLongClick: (() -> Unit)?,
     tone: MarkTone? = null,
     enabled: Boolean = true,
+    picked: Boolean = expanded,
     mark: @Composable () -> Unit = { tone?.let { ConversationMark(it) } },
     trailing: @Composable RowScope.() -> Unit = {},
     aside: (@Composable () -> Unit)? = null,
     words: @Composable RowScope.() -> Unit
 ) {
     val said = tone?.let { "${stringResource(it.word)}, $spoken" } ?: spoken
-    StepOpen(expanded)
+    StepOpen(picked)
     if (aside == null) {
         StepLineRow(expanded, said, onClick, onLongClick, enabled, mark, trailing, words = words)
     } else {

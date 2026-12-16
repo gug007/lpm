@@ -44,7 +44,8 @@ interface FilesTreeProps {
   changesOnly: boolean;
   // The whole working tree as one diff stack, in place of a single file.
   allChanges: boolean;
-  onAllChangesChange: (on: boolean) => void;
+  // Absent where that stack is all there is to show.
+  onAllChangesChange?: (on: boolean) => void;
   selectedPath: string | null;
   dirtyPaths: ReadonlySet<string>;
   query: string;
@@ -382,7 +383,7 @@ export function FilesTree({
           }
         }
       />
-      {changesOnly && !filtering && changes.status === "ready" && changes.files.length > 0 && (
+      {onAllChangesChange && changesOnly && !filtering && changes.status === "ready" && changes.files.length > 0 && (
         <FilesAllChangesRow
           count={changes.files.length}
           selected={allChanges}

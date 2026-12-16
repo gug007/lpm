@@ -1,6 +1,5 @@
 package cx.lpm.mobile.core.model
 
-import java.text.NumberFormat
 import java.time.LocalDate
 
 /**
@@ -172,24 +171,14 @@ data class ConversationTurnWork(
      */
     val parts: List<ConversationWorkPart> = emptyList(),
     val rows: List<ConversationRow> = emptyList(),
-    /** Calls still failed when the turn ended, shown without opening it. */
-    val failed: List<ConversationStep.Call> = emptyList(),
-    /** Failed calls a later run of the same step put right: retried. */
-    val fixed: Int = 0,
+    /** The calls that failed, counted on its line. */
+    val failures: ConversationFailures = ConversationFailures(),
     /** Calls the work made, thoughts aside. */
     val steps: Int = 0
 ) {
     /**
      * Whether none of the calls worked: one failure among calls that did is told by its
-     * red count, not by the line's mark.
+     * count, not by the line's mark.
      */
-    val allFailed: Boolean get() = failed.isNotEmpty() && failed.size == steps
-
-    /** "1 failed", while a call is. */
-    val failedLabel: String? get() = if (failed.isEmpty()) null else "${count(failed.size)} failed"
-
-    /** "1 retried": failures a later run of the same step put right. */
-    val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} retried"
-
-    private fun count(n: Int) = NumberFormat.getIntegerInstance().format(n)
+    val allFailed: Boolean get() = failures.failed > 0 && failures.failed == steps
 }

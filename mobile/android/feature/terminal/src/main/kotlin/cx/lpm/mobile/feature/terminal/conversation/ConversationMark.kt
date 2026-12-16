@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.feature.terminal.R
@@ -31,7 +32,8 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * How a call went, told by its shape as well as its colour, as on the desktop: a spinner
  * while it runs, then a check, a cross, a turning arrow for a failure a later run of the
- * same step put right, or a dash for one its agent stopped before it came back.
+ * same step put right, or a dash for one its agent stopped before it came back. On a plain
+ * line only what's running or failed has a colour.
  */
 internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: Int?) {
     Running(R.string.conversation_mark_running, null),
@@ -55,7 +57,7 @@ internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: In
 }
 
 @Composable
-internal fun ConversationMark(tone: MarkTone) {
+internal fun ConversationMark(tone: MarkTone, plain: Boolean = LocalStepLines.current) {
     val colors = LpmTheme.colors
     Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
         val icon = tone.icon
@@ -66,7 +68,7 @@ internal fun ConversationMark(tone: MarkTone) {
                 painter = painterResource(icon),
                 contentDescription = null,
                 tint = when (tone) {
-                    MarkTone.Done -> colors.green
+                    MarkTone.Done -> if (plain) colors.secondaryLabel else colors.green
                     MarkTone.Failed -> colors.red
                     else -> colors.secondaryLabel
                 },
@@ -76,23 +78,27 @@ internal fun ConversationMark(tone: MarkTone) {
     }
 }
 
-/** The desktop's turning arc; it holds still when animations are off. */
+/** The desktop's turning arc; it holds still when animations are off or in Battery Saver. */
 @Composable
 private fun ConversationSpinner(color: Color) {
-    val turn = rememberInfiniteTransition(label = "spinner").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            tween(SPIN_MS, easing = LinearEasing),
-            RepeatMode.Restart
-        ),
-        label = "turn"
-    )
+    val turn = if (LocalStillMotion.current) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "spinner").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                tween(SPIN_MS, easing = LinearEasing),
+                RepeatMode.Restart
+            ),
+            label = "turn"
+        )
+    }
     Canvas(
         Modifier
             .size(12.dp)
             .padding(1.dp)
-            .graphicsLayer { rotationZ = turn.value }
+            .graphicsLayer { rotationZ = turn?.value ?: 0f }
     ) {
         drawArc(
             color = color,

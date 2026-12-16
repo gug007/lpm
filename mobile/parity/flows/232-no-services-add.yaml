@@ -1,0 +1,57 @@
+appId: cx.lpm.mobile
+name: 232-no-services-add
+tags: [demo, config, services, projects]
+---
+# The first service takes the placeholder's place, even under the same name.
+- runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/open-more-menu.yaml
+- tapOn: "Add Project…"
+- extendedWaitUntil:
+    visible: "Folder on your Mac"
+    timeout: 5000
+- tapOn: "Folder on your Mac"
+- extendedWaitUntil:
+    visible: "Developer"
+    timeout: 5000
+- tapOn: "Developer"
+- extendedWaitUntil:
+    visible: "playground"
+    timeout: 5000
+- tapOn: "playground"
+- extendedWaitUntil:
+    visible: "No folders here."
+    timeout: 5000
+- tapOn: "Use This Folder"
+- extendedWaitUntil:
+    visible: "/Users/demo/Developer/playground"
+    timeout: 5000
+- tapOn: "Create"
+- extendedWaitUntil:
+    notVisible: "Folder on your Mac"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "playground"
+    centerElement: true
+    timeout: 10000
+- tapOn: "playground"
+- extendedWaitUntil:
+    visible: "No services found"
+    timeout: 5000
+- tapOn: "Add Service"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 5000
+- tapOn: "Name"
+- inputText: "dev"
+- tapOn: "npm run dev"
+- inputText: "mkdocs serve"
+- assertNotVisible: "Another service already uses that name."
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "No services found"
+    timeout: 5000
+- assertNotVisible: "Cancel"
+- assertVisible: "dev"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-service-added

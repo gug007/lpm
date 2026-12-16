@@ -36,10 +36,13 @@ extension ConversationEditPreview {
     static func previewed(_ items: [ConversationItem]) -> String? {
         for item in items.reversed() {
             if item.startsTurn { return nil }
-            if let tool = item.tool, tool.what == "edit", !tool.path.isEmpty, tool.state != .failed {
-                return item.id
-            }
+            if item.tool?.showsDiff == true { return item.id }
         }
         return nil
     }
+}
+
+extension ConversationTool {
+    /// An edit whose diff can show under its line.
+    var showsDiff: Bool { what == "edit" && !path.isEmpty && state != .failed }
 }

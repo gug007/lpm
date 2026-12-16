@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { add } from "./dates.mjs";
+import { signInProblem } from "./signin.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
 const DAYS = 30;
@@ -31,7 +32,9 @@ async function call(path, headers, signal, body) {
   return json;
 }
 
-async function read({ wrangler, ping, today }) {
+async function read({ wrangler, ping, today, until }) {
+  const problem = await signInProblem({ wrangler, ping, until });
+  if (problem) throw new Error(problem);
   const database = /"database_id":\s*"([^"]+)"/.exec(readFileSync(join(ping, "wrangler.jsonc"), "utf8"))[1];
   const signed = headers(wrangler, ping);
   const signal = AbortSignal.timeout(WITHIN);

@@ -38,7 +38,7 @@ export function withHostTabs(
   for (const t of terminals) {
     const label = t.label ? disambiguateLabel(next, t.label) : pickTerminalLabel(next);
     const tab = withHostSession(
-      makeTerminal(t.id, label, { pinned: t.pinned, emoji: t.emoji, fromHost: true }),
+      makeTerminal(t.id, label, { pinned: t.pinned, emoji: t.emoji, hostCli: t.cli, fromHost: true }),
       t,
     );
     next = mapPane(next, paneId, (p) => ({ ...p, tabs: [...p.tabs, tab] }));
@@ -105,7 +105,7 @@ export function withoutHostTabs(
 }
 
 // Brings the host's tabs here in line with the host: each takes the host's name,
-// pin and icon, and within every pane they stand in the host's order (`order`,
+// pin, icon and agent, and within every pane they stand in the host's order (`order`,
 // its full tab list). Tabs the host doesn't list keep their places. The same
 // tree comes back when nothing changed.
 export function followHostTabs(
@@ -146,8 +146,13 @@ function withHostNames(t: TerminalInstance, host: HostTerminal): TerminalInstanc
   const renamed = !!host.label && terminalDisplayLabel(t) !== host.label;
   const repinned = !!t.pinned !== host.pinned;
   const reiconed = (t.emoji || undefined) !== host.emoji;
-  if (!renamed && !repinned && !reiconed) return t;
-  const next: TerminalInstance = { ...t, emoji: host.emoji, pinned: host.pinned || undefined };
+  if (!renamed && !repinned && !reiconed && t.hostCli === host.cli) return t;
+  const next: TerminalInstance = {
+    ...t,
+    emoji: host.emoji,
+    pinned: host.pinned || undefined,
+    hostCli: host.cli,
+  };
   if (!renamed) return next;
   return {
     ...next,

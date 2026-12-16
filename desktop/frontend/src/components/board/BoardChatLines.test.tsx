@@ -9,6 +9,7 @@ vi.mock("../../hooks/useMiniViewScreen", () => ({
 }));
 
 import { EMPTY_LIST, type ConversationList } from "../../conversation/list";
+import type { ConversationItem, ToolState } from "../../conversation/types";
 import { BoardChatLines } from "./BoardChatLines";
 
 let host: HTMLDivElement;
@@ -43,5 +44,21 @@ describe("BoardChatLines", () => {
   it("says the chat can't be read when there's no terminal to show", () => {
     show({ ...EMPTY_LIST, error: "Disconnected" });
     expect(host.textContent).toBe("Couldn't read its chat");
+  });
+
+  it("colors only a step that's running or failed", () => {
+    const step = (id: string, state: ToolState): ConversationItem => ({
+      id,
+      kind: "tool",
+      what: "run",
+      verb: "Ran",
+      subject: "npm test",
+      state,
+    });
+    show({ ...EMPTY_LIST, loaded: true, items: [step("a", "done"), step("b", "failed"), step("c", "running")] });
+    const tone = (label: string) => host.querySelector(`[aria-label="${label}"]`)?.getAttribute("class");
+    expect(tone("Done")).toContain("--text-muted");
+    expect(tone("Failed")).toContain("--accent-red");
+    expect(tone("Running")).toContain("--accent-blue");
   });
 });

@@ -43,6 +43,7 @@ import { DownloadOsTabs } from "./download-os-tabs";
 import { DownloadSideCard } from "./download-side-card";
 import { DownloadTable } from "./download-table";
 import { SendLinkButton } from "./send-link-button";
+import { SmartScreenSteps } from "./smartscreen-steps";
 
 const BUILD_COUNT = Object.keys(DOWNLOAD_ENTRIES).length;
 
@@ -152,6 +153,9 @@ export function Downloads({
                 ),
               )}
             </div>
+            {platform === "windows-x64" && (
+              <SmartScreenSteps className="mt-3.5 rounded-[1.375rem] border border-gray-200 p-5 text-left sm:p-6 dark:border-gray-800" />
+            )}
             {recommended && (
               <button
                 type="button"

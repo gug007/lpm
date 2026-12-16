@@ -89,10 +89,6 @@ pub(crate) fn reported_agents() -> Value {
     reported().lock().unwrap().clone()
 }
 
-pub fn options_reply() -> Value {
-    json!({ "t": "agentOptions", "agents": reported().lock().unwrap().clone() })
-}
-
 pub(crate) fn text(v: &Value, key: &str) -> String {
     v.get(key)
         .and_then(Value::as_str)
@@ -112,6 +108,7 @@ pub fn launch_request(v: &Value) -> Option<Value> {
         "agent": agent,
         "model": text(v, "model"),
         "effort": text(v, "effort"),
+        "mode": text(v, "mode"),
         "prompt": v.get("prompt").and_then(Value::as_str).unwrap_or_default(),
     }))
 }

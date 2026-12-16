@@ -28,12 +28,23 @@ struct ProjectRunControl: View {
     let onAuto: (_ kind: GitAutoKind) -> Void
     let onDiscard: () -> Void
     let onChecks: () -> Void
+    /// The pull requests waiting on your review; nil leaves the item out.
+    var onWaitingReview: (() -> Void)? = nil
+    /// Who reviews the branch's pull request, and bringing its base branch in; nil
+    /// leaves them out.
+    var onReviewers: (() -> Void)? = nil
+    var onUpdateBranch: (() -> Void)? = nil
+    /// The terminal this menu sits over, if any.
+    var terminal: TerminalInfo? = nil
     /// Find in the terminal this menu sits over; nil leaves the row out.
     let onFind: (() -> Void)?
     /// Mark that terminal's paused agent finished; nil leaves the row out.
     let onFinishPaused: (() -> Void)?
     /// Undo one of that terminal's agent's turns, where it shows no chat; nil leaves the row out.
     var onUndoTurns: (() -> Void)? = nil
+    /// Marks that terminal's finished agent read, or unread again; nil leaves the row out.
+    var onMarkRead: (() -> Void)? = nil
+    var onMarkUnread: (() -> Void)? = nil
     /// What an agent tab's screen shows; nil when there's only its terminal.
     let viewMode: Binding<TerminalViewMode>?
     // On a terminal's screen Rename names that tab, not the project.
@@ -68,7 +79,13 @@ struct ProjectRunControl: View {
                 TerminalViewMenu(mode: viewMode)
                 Divider()
             }
-            if onFind != nil || onFinishPaused != nil || onUndoTurns != nil {
+            if onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil || onMarkUnread != nil {
+                if let onMarkRead {
+                    Button(action: onMarkRead) { Label("Mark as Read", systemImage: "envelope.open") }
+                }
+                if let onMarkUnread {
+                    Button(action: onMarkUnread) { Label("Mark as Unread", systemImage: "envelope.badge") }
+                }
                 if let onFind {
                     Button(action: onFind) { Label("Find in Terminal", systemImage: "magnifyingglass") }
                 }
@@ -89,6 +106,7 @@ struct ProjectRunControl: View {
                           systemImage: running ? "stop.fill" : "play.fill")
                 }
             }
+            if let terminal { TellWhenMenuItem(term: terminal) }
 
             Button(action: onReviewChanges) {
                 Label("Review Changes", systemImage: "checklist")
@@ -209,6 +227,26 @@ struct ProjectRunControl: View {
                     Label("Create Pull Request…", systemImage: "arrow.triangle.pull")
                 }
             }
+            if let onWaitingReview {
+                Button(action: onWaitingReview) {
+                    Label("Waiting for Your Review", systemImage: "person.crop.circle.badge.clock")
+                    if let count = model.prReview.waiting[name]?.count, count > 0 {
+                        Text(count == 1 ? "1 pull request" : "\(count) pull requests")
+                    }
+                }
+            }
+            if let onReviewers {
+                Button(action: onReviewers) {
+                    Label("Reviewers…", systemImage: "person.2")
+                }
+            }
+            if let onUpdateBranch {
+                Button(action: onUpdateBranch) {
+                    Label("Update Branch", systemImage: "arrow.triangle.merge")
+                    Text(updateBranchDetail)
+                }
+                .disabled(model.prReview.updating.contains { $0.project == name })
+            }
             if let onHistory {
                 Button(action: onHistory) {
                     Label("History", systemImage: "clock")
@@ -236,6 +274,11 @@ struct ProjectRunControl: View {
         } label: {
             Label("Git", systemImage: "arrow.trianglehead.branch")
         }
+    }
+
+    private var updateBranchDetail: String {
+        if model.prReview.updating.contains(where: { $0.project == name }) { return "Updating…" }
+        return "Bring in \(checks?.pr?.merge?.baseName ?? "the base branch")'s new commits"
     }
 
     /// While a run is going every item reopens its progress sheet, so the one

@@ -42,17 +42,22 @@ struct ConversationForkMark: Hashable, Identifiable {
 
     /// When the fork was made: its time today, else its day too.
     func when(now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = at.formatted(date: .omitted, time: .shortened)
-        if calendar.isDate(at, inSameDayAs: now) { return time }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(at, inSameDayAs: yesterday) {
-            return "Yesterday \(time)"
-        }
-        let thisYear = calendar.isDate(at, equalTo: now, toGranularity: .year)
-        let day = thisYear
-            ? at.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-            : at.formatted(.dateTime.month(.abbreviated).day().year())
-        return "\(day) \(time)"
+        conversationWhen(at, now: now, calendar: calendar)
     }
+}
+
+/// A moment in a chat: its time today, else its day too.
+func conversationWhen(_ at: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    let time = at.formatted(date: .omitted, time: .shortened)
+    if calendar.isDate(at, inSameDayAs: now) { return time }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(at, inSameDayAs: yesterday) {
+        return "Yesterday \(time)"
+    }
+    let thisYear = calendar.isDate(at, equalTo: now, toGranularity: .year)
+    let day = thisYear
+        ? at.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        : at.formatted(.dateTime.month(.abbreviated).day().year())
+    return "\(day) \(time)"
 }
 
 /// Hands each mark to the first turn after the split: a fork's own first turn, or

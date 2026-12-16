@@ -38,6 +38,17 @@ class AgentsTest {
     }
 
     @Test
+    fun `a row is called what its tab is, else what its status says, else its agent`() {
+        val named = entry("claude_code_a", "Running", 900_000, pane = "t1").copy(tab = "Fix login")
+        val bare = entry("claude_code_b", "Running", 800_000, pane = "t2")
+        val rows = { titles: Map<String, String> ->
+            projectAgentRows(project(named, bare), now, titles).map { it.title }
+        }
+        assertEquals(listOf("Fix login", "Claude Code"), rows(emptyMap()))
+        assertEquals(listOf("Renamed", "Claude Code"), rows(mapOf("t1" to "Renamed")))
+    }
+
+    @Test
     fun `a turn stopped beside background shells reads as working, paused`() {
         val paused = entry("claude_code_a", "Running", 900_000, pane = "t1", turnStart = 700_000)
             .copy(pausedAt = 940_000, shells = listOf("Run unit tests", "Run the linter"))

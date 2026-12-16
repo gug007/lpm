@@ -31,6 +31,16 @@ tags: [demo, terminal, composer]
     timeout: 5000
 - assertVisible: "Add Apple Pay.*"
 - takeScreenshot: 2-back-in-the-field
+# The sample run is too short for both, so the second one starts it again.
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
 - longPressOn: "Send"
 - extendedWaitUntil:
     visible: "Send when done"

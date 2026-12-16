@@ -1,6 +1,9 @@
 package cx.lpm.mobile.feature.projects.menu
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -69,6 +72,36 @@ class ProjectMenuItemsTest {
         assertEquals(listOf("review"), events)
     }
 
+    private fun showRunning(armed: Boolean) = compose.setContent {
+        LpmTheme {
+            Box {
+                ContextMenu(expanded = true, onDismissRequest = {}) {
+                    ProjectMenuItems(
+                        state = ProjectMenuUiState(),
+                        project = storefront,
+                        actions = ProjectMenuActions(
+                            tellWhen = TellWhenChoice("npm test", armed) { events += "tell" }
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aRunningCommandOffersToTellWhenItFinishes() {
+        showRunning(armed = false)
+        compose.onNodeWithText("npm test").assertExists()
+        compose.onNodeWithText("Tell Me When It Finishes").performClick()
+        assertEquals(listOf("tell"), events)
+    }
+
+    @Test
+    fun nothingRunningOffersNothingToTell() {
+        show(ProjectMenuUiState())
+        compose.onNodeWithText("Tell Me When It Finishes").assertDoesNotExist()
+    }
+
     @Test
     fun anAgentsTabLeadsWithItsView() {
         compose.setContent {
@@ -91,13 +124,13 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("View").assertExists()
         compose.onNodeWithText("Terminal").assertExists()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Layout").assertDoesNotExist()
+        compose.onNodeWithText("Chat View").assertDoesNotExist()
         compose.onNodeWithText("Chat").performClick()
         assertEquals(listOf("conversation"), events)
     }
 
     @Test
-    fun aConversationPicksItsLayout() {
+    fun aConversationPicksHowMuchWorkItShows() {
         compose.setContent {
             LpmTheme {
                 Box {
@@ -108,7 +141,7 @@ class ProjectMenuItemsTest {
                             actions = ProjectMenuActions(
                                 view = TerminalViewChoice(
                                     TerminalViewMode.Conversation,
-                                    onPickDensity = { events += it.rawValue }
+                                    onPickView = { events += it.rawValue }
                                 ) {}
                             )
                         )
@@ -116,12 +149,11 @@ class ProjectMenuItemsTest {
                 }
             }
         }
-        compose.onNodeWithText("Layout").assertExists()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Compact").assertExists()
-        compose.onNodeWithText("Layout").performClick()
-        compose.onNodeWithText("Comfortable").performClick()
-        assertEquals(listOf("comfortable"), events)
+        compose.onNodeWithText("Normal").assertExists()
+        compose.onNodeWithText("Chat View").performClick()
+        compose.onNodeWithText("Focus").performClick()
+        assertEquals(listOf("focus"), events)
     }
 
     @Test
@@ -152,6 +184,33 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("Find in Terminal").assertExists()
         compose.onNodeWithText("Mark as finished").performClick()
         assertEquals(listOf("finish"), events)
+    }
+
+    @Test
+    fun aFinishedAgentsTabMarksItReadOrUnread() {
+        var read by mutableStateOf(false)
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(
+                                markRead = { events += "read" }.takeIf { !read },
+                                markUnread = { events += "unread" }.takeIf { read }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Mark as Unread").assertDoesNotExist()
+        compose.onNodeWithText("Mark as Read").performClick()
+        read = true
+        compose.onNodeWithText("Mark as Read").assertDoesNotExist()
+        compose.onNodeWithText("Mark as Unread").performClick()
+        assertEquals(listOf("read", "unread"), events)
     }
 
     @Test

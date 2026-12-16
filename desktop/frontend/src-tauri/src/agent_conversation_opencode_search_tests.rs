@@ -8,7 +8,13 @@ fn prompts_and_replies_are_searched_and_what_tools_print_is_not() {
     let mut db = Db::new();
     let ran = json!({ "status": "completed", "content": [{ "type": "text", "text": "coupon" }] });
     let content = json!([tool("shell", ran), { "type": "text", "text": "The coupon \"HALF\" applies twice." }]);
-    db.put(SESSION, "msg_1", "user", 1, &prompt("Why is the COUPON applied twice?"));
+    db.put(
+        SESSION,
+        "msg_1",
+        "user",
+        1,
+        &prompt("Why is the COUPON applied twice?"),
+    );
     db.put(SESSION, "msg_2", "assistant", 2, &answer(content));
     db.put("ses_2", "msg_3", "user", 1, &prompt("Something else"));
     let transcripts = transcripts(Some(db.dir.path()), "/repo", 50);
@@ -24,8 +30,13 @@ fn prompts_and_replies_are_searched_and_what_tools_print_is_not() {
     assert_eq!(found.hits[0].session.provider, "opencode");
     assert_eq!(found.hits[0].session.title.as_deref(), Some("Fix the cart"));
     assert_eq!(found.searched, 2);
-    assert_eq!(search(&transcripts, "\"half\"", None, &|| false).hits.len(), 1);
-    assert!(search(&transcripts, "coupon", Some(SESSION), &|| false).hits.is_empty());
+    assert_eq!(
+        search(&transcripts, "\"half\"", None, &|| false).hits.len(),
+        1
+    );
+    assert!(search(&transcripts, "coupon", Some(SESSION), &|| false)
+        .hits
+        .is_empty());
 }
 
 #[test]

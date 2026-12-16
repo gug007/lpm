@@ -411,6 +411,10 @@ class LpmClient internal constructor(
         // The Mac stops an agent and takes the prompt it hands back out of its input box.
         const val STOP_AGENT_FEATURE = "stopAgent"
 
+        // The Mac starts agents in a permission mode, says the one Claude Code is in, and
+        // switches it.
+        const val AGENT_MODE_FEATURE = "agentMode"
+
         // The Mac undoes an agent's turn from the files lpm saved as it started.
         const val UNDO_TURN_FEATURE = "undoTurn"
 
@@ -448,6 +452,9 @@ class LpmClient internal constructor(
 
         // `stopSignins`: every agent browser closed and signed out, Always logins back on Ask.
         const val SIGNIN_STOP_FEATURE = "signinStop"
+
+        // `tabShares`, `shareTab` and `shareEdit`: sharing a tab with someone, from the phone.
+        const val TAB_SHARE_FEATURE = "tabShare"
 
         // `wake`: waking another paired machine.
         const val WAKE_FEATURE = "wake"
@@ -553,8 +560,15 @@ class LpmClient internal constructor(
         // comments still open on the pull request, answered and resolved from the phone.
         const val GIT_REVIEW_THREADS_FEATURE = "gitReviewThreads"
 
+        // `prReviewRequests`, `prReview`, `prFiles`, `prSubmitReview`, `prReviewers`,
+        // `prSetReviewers` and `prUpdateBranch`: reviewing pull requests from the phone.
+        const val PR_REVIEW_FEATURE = "prReview"
+
         // `gitIssues` and `gitIssue`: the repository's open issues.
         const val GIT_ISSUES_FEATURE = "gitIssues"
+
+        // `startFromIssue`: an agent started on an issue, in a worktree on its branch.
+        const val START_FROM_ISSUE_FEATURE = "startFromIssue"
 
         // `gitCheckLog`: why a check failed.
         const val GIT_CHECK_LOG_FEATURE = "gitCheckLog"
@@ -571,6 +585,9 @@ class LpmClient internal constructor(
         // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
         // `runAfter` frames.
         const val RUN_AFTER_FEATURE = "runAfter"
+
+        // `tellWhen`, `tellWhenCancel` and `tellWhenList`, and what runs in a terminal.
+        const val TELL_WHEN_FEATURE = "tellWhen"
 
         // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
         // `todos` push.
@@ -594,6 +611,9 @@ class LpmClient internal constructor(
 
         // `setCopyPorts`, and each copy's own ports in the project list.
         const val COPY_PORTS_FEATURE = "copyPorts"
+
+        // `copyScripts`, `setCopyScripts` and `allowCopyScripts`: what a project's copies run.
+        const val COPY_SCRIPTS_FEATURE = "copyScripts"
 
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."

@@ -56,6 +56,15 @@ final class ConversationShownTests: XCTestCase {
         XCTAssertEqual(done.rows.map(\.id), ["p", "work:p", "a"])
     }
 
+    func testTheQuestionAnAgentWaitsOnIsNoRowWhileItsTurnIsOn() {
+        let question = ConversationItem(["id": "q", "kind": "tool", "what": "other", "verb": "Asking",
+                                         "subject": "Which one?", "state": "running"])!
+        let items = [prompt("p"), read("r", "src/a.ts"), question]
+        let holds = { (shown: ConversationShown) in shown.rows.contains { $0.holds("q") } }
+        XCTAssertFalse(holds(ConversationShownCache().shown(items, live: true, firstNew: nil)))
+        XCTAssertTrue(holds(ConversationShownCache().shown(items, live: false, firstNew: nil)))
+    }
+
     func testAStatusWithNoEntriesAfterItIsTakenOnceItHolds() {
         let cache = ConversationShownCache()
         let items = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts"), answer("a")]
@@ -75,5 +84,19 @@ final class ConversationShownTests: XCTestCase {
         XCTAssertEqual(shown.entries, ["p", "r", "s"])
         XCTAssertEqual(shown.newest, "Read")
         XCTAssertNotNil(shown.links.url("b.ts"))
+    }
+
+    func testTheSessionEndsOnItsLastTurnsReply() {
+        func ends(_ items: [ConversationItem], live: Bool = false) -> String? {
+            ConversationShownCache().shown(items, live: live, firstNew: nil).reply
+        }
+        let first = [prompt("p"), read("r", "src/a.ts"), answer("a")]
+        let notice = ConversationItem(["id": "n", "kind": "notice", "notice": "error", "text": "Limit"])!
+        XCTAssertEqual(ends(first), "a")
+        XCTAssertEqual(ends(first + [notice]), "a")
+        XCTAssertEqual(ends(first + [prompt("q"), answer("b")]), "b")
+        XCTAssertNil(ends(first + [prompt("q"), read("s", "src/b.ts")]), "no reply in the last turn")
+        XCTAssertNil(ends(first + [prompt("q"), answer("b")], live: true), "still going")
+        XCTAssertNil(ends([]))
     }
 }

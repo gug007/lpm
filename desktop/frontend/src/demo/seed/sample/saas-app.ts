@@ -5,6 +5,7 @@ import { CALVER, DAY, HOUR, MINUTE } from "./clock";
 import { defineProject } from "./define";
 import { SAAS_APP_FILES } from "./saas-app-files";
 import { SAAS_APP_ISSUES } from "./saas-app-issues";
+import { SAAS_APP_PULLS } from "./saas-app-pulls";
 import { REVENUE_PAGE } from "./saas-pages";
 
 // Mirrors the seeded working-tree diff, so the Review tab shows exactly the
@@ -233,6 +234,7 @@ export const SAAS_APP: SeedProject = defineProject({
       { name: "release-2026-04", remote: "origin", ageMs: 5 * HOUR },
       { name: "main", remote: "origin", ageMs: 2 * HOUR },
     ],
+    pulls: SAAS_APP_PULLS,
     pr: {
       number: 42,
       title: "Add a 14-day trial to the billing flow",

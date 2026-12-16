@@ -93,7 +93,11 @@ fn changed(app: &AppHandle, project: &str, places: &places::Places) -> McpServer
     listed(places)
 }
 
-pub fn save_server(app: &AppHandle, project: &str, server: &ServerInput) -> Result<McpServers, String> {
+pub fn save_server(
+    app: &AppHandle,
+    project: &str,
+    server: &ServerInput,
+) -> Result<McpServers, String> {
     let places = places_for(project)?;
     save::save(&places, server)?;
     Ok(changed(app, project, &places))
@@ -133,7 +137,11 @@ pub fn get_mcp_server(project: String, key: String) -> Result<Form, String> {
 }
 
 #[tauri::command(async)]
-pub fn save_mcp_server(app: AppHandle, project: String, server: ServerInput) -> Result<McpServers, String> {
+pub fn save_mcp_server(
+    app: AppHandle,
+    project: String,
+    server: ServerInput,
+) -> Result<McpServers, String> {
     save_server(&app, &project, &server)
 }
 

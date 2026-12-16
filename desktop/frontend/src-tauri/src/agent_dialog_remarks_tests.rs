@@ -2,8 +2,10 @@
 // under its last dashed rule, above the question.
 use super::*;
 
-const SOLID: &str = "────────────────────────────────────────────────────────────────────────────────";
-const DASHED: &str = "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌";
+const SOLID: &str =
+    "────────────────────────────────────────────────────────────────────────────────";
+const DASHED: &str =
+    "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌";
 
 #[test]
 fn joins_a_warning_the_cli_wrapped_beside_its_gutter() {
@@ -105,11 +107,22 @@ fn has_none_when_only_the_question_is_under_the_last_rule() {
     ];
     let dialog = parse(&lines, 80).unwrap();
     assert!(dialog.remarks.is_empty());
-    assert!(serde_json::to_value(&dialog).unwrap().get("remarks").is_none());
+    assert!(serde_json::to_value(&dialog)
+        .unwrap()
+        .get("remarks")
+        .is_none());
 }
 
 #[test]
 fn has_none_without_a_dashed_rule() {
-    let lines = [SOLID, " Bash command", " ls", "", " Do you want to proceed?", " ❯ 1. Yes", "   2. No"];
+    let lines = [
+        SOLID,
+        " Bash command",
+        " ls",
+        "",
+        " Do you want to proceed?",
+        " ❯ 1. Yes",
+        "   2. No",
+    ];
     assert!(parse(&lines, 80).unwrap().remarks.is_empty());
 }

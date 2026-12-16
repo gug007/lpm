@@ -8,14 +8,16 @@ import { ContextMenuSubmenu } from "../ui/ContextMenuSubmenu";
 
 interface TabContinueOnSubmenuProps {
   projectName: string;
+  // A Codex or OpenCode conversation, which needs a computer that takes one.
+  byMemory?: boolean;
   onPick: (target: HandoffTarget) => void;
   onClose: () => void;
 }
 
-/** "Continue on ▸" for a Claude tab with a conversation to carry: the paired
+/** "Continue on ▸" for an agent tab with a conversation to carry: the paired
  *  computers its session can move to, or this one for a tab that runs on a
  *  paired computer. Absent when no computer is paired. */
-export function TabContinueOnSubmenu({ projectName, onPick, onClose }: TabContinueOnSubmenuProps) {
+export function TabContinueOnSubmenu({ projectName, byMemory = false, onPick, onClose }: TabContinueOnSubmenuProps) {
   const { state, loaded } = usePeerState();
   const projects = useAppStore((s) => s.projects);
   const project = projects.find((p) => p.name === projectName);
@@ -35,10 +37,10 @@ export function TabContinueOnSubmenu({ projectName, onPick, onClose }: TabContin
     />
   );
 
-  const home = handoffHome(project, projects, state.peers);
+  const home = handoffHome(project, projects, state.peers, byMemory);
   if (home) return row(home, `Continue on ${MACHINE.thisMachine}`, <Monitor size={12} />);
 
-  const targets = handoffTargets(project, projects, state.peers);
+  const targets = handoffTargets(project, projects, state.peers, byMemory);
   if (targets.length === 0) return null;
   return (
     <ContextMenuSubmenu label="Continue on" icon={<Monitor size={12} />}>

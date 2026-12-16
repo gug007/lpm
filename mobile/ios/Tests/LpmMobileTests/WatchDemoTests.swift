@@ -79,6 +79,14 @@ final class WatchDemoTests: XCTestCase {
         XCTAssertEqual(items[1].buttons.map(\.title), ["Publish", "Not yet"])
     }
 
+    /// The projects list as the phone reads it off the demo Mac.
+    @MainActor
+    func testAnAgentIsAtWorkFromTheStart() throws {
+        let gateway = try XCTUnwrap(DemoServer().world.project(named: "api-gateway"))
+        XCTAssertEqual(gateway.status.map(\.value), ["Running"])
+        XCTAssertLessThan(gateway.status[0].turnStart, asked)
+    }
+
     @MainActor
     func testAPressOnADemoAlertAnswersTheDemoMacAndTakesItAway() async throws {
         let (server, replies) = demo(waiting: true)

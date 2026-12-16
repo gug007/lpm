@@ -50,31 +50,6 @@ class AgentReplyTest {
     }
 
     @Test
-    fun aReplyStaysWhileItsAgentGoesOn() {
-        val read = AgentReply("web", row(AgentState.Done), "Done.")
-        fun now(state: AgentState, until: Long? = null) =
-            AgentReply("web", row(state).copy(since = 6_000, until = until), null)
-        val next = now(AgentState.Done, until = 9_000)
-        val working = now(AgentState.Working)
-        assertEquals(ReplyShown.Reply(read), ReplyShown.of(read, kept = null))
-        assertEquals(ReplyShown.Reply(read), ReplyShown.of(read, kept = read))
-        assertEquals(
-            ReplyShown.Reply(read, ReplyShown.Since.Working),
-            ReplyShown.of(working, kept = read)
-        )
-        assertEquals(
-            ReplyShown.Reply(read, ReplyShown.Since.Asked),
-            ReplyShown.of(now(AgentState.NeedsYou), kept = read)
-        )
-        assertEquals(
-            ReplyShown.Reply(read, ReplyShown.Since.Newer(next)),
-            ReplyShown.of(next, kept = read)
-        )
-        assertEquals(ReplyShown.Waiting(working), ReplyShown.of(working, kept = null))
-        assertEquals(ReplyShown.Gone, ReplyShown.of(null, kept = read))
-    }
-
-    @Test
     fun fallsBackToWhatTheTurnEndedOn() {
         assertEquals("Finished", AgentReply("p", row(AgentState.Done), null).preview)
         assertEquals("Stopped with a problem", AgentReply("p", row(AgentState.Error), null).preview)

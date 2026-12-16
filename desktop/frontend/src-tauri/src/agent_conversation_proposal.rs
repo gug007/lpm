@@ -41,7 +41,13 @@ fn hunk(file: &str, old: &str, new: &str) -> String {
             let line = file[..at].matches('\n').count() + 1;
             let after = format!("{}{new}{}", &file[start..at], &file[at + old.len()..end]);
             let below = file.get(end + 1..).unwrap_or_default();
-            (line, file[start..end].to_string(), after, &file[..start], below)
+            (
+                line,
+                file[start..end].to_string(),
+                after,
+                &file[..start],
+                below,
+            )
         }
         None => (1, old.to_string(), new.to_string(), "", ""),
     };
@@ -64,7 +70,10 @@ fn hunk(file: &str, old: &str, new: &str) -> String {
         .zip(new_lines[same..].iter().rev())
         .take_while(|(a, b)| a == b)
         .count();
-    let lead: Vec<&str> = rows(above).into_iter().chain(old_lines[..same].iter().copied()).collect();
+    let lead: Vec<&str> = rows(above)
+        .into_iter()
+        .chain(old_lines[..same].iter().copied())
+        .collect();
     let lead = &lead[lead.len().saturating_sub(CONTEXT)..];
     let trail: Vec<&str> = old_lines[old_lines.len() - same_end..]
         .iter()

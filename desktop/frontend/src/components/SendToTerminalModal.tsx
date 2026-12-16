@@ -222,10 +222,10 @@ export function SendToTerminalModal({
             <div className="flex items-baseline gap-1.5 px-4 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
               <span className="truncate">{group.projectLabel}</span>
               {group.projectName === sourceProject && (
-                <span className="shrink-0 normal-case tracking-normal opacity-70">this project</span>
+                <span className="shrink-0 normal-case tracking-normal">this project</span>
               )}
               {hostOf(group.projectName) && (
-                <span className="shrink-0 normal-case tracking-normal opacity-70">
+                <span className="shrink-0 normal-case tracking-normal">
                   on {hostOf(group.projectName)}
                 </span>
               )}

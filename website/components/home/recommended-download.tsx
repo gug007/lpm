@@ -17,6 +17,7 @@ import { eyebrow, note } from "./download-note";
 import { OsIcon } from "./os-icon";
 import { OtherDownloads } from "./other-downloads";
 import { SignedNote } from "./signed-note";
+import { SmartScreenSteps } from "./smartscreen-steps";
 
 type Props = {
   entry: DownloadEntry;
@@ -73,6 +74,9 @@ export function RecommendedDownload({
           Download {fileType(entry)}
         </DownloadLink>
       </div>
+      {platform === "windows-x64" && (
+        <SmartScreenSteps className="border-t border-gray-100 px-5 py-5 sm:px-6 dark:border-white/[0.06]" />
+      )}
       <p className="border-t border-gray-100 px-5 py-3 text-[13px] leading-relaxed text-gray-500 sm:px-6 dark:border-white/[0.06] dark:text-gray-400">
         {note(platform)}
       </p>

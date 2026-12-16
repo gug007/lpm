@@ -8,12 +8,13 @@ import {
 } from "./replyFooter";
 
 describe("replyFooterOf", () => {
-  it("shows every button and detail but tokens and cost, always, by default", () => {
+  it("shows every button and detail but pin, tokens and cost, always, by default", () => {
     const { shown, show } = replyFooterOf(undefined);
     expect(shown).toEqual({
       copy: true,
       read: true,
       quote: true,
+      pin: false,
       worked: true,
       files: true,
       model: true,

@@ -16,19 +16,19 @@ export interface ImportedTerminalTheme {
 
 const ANSI_KEYS = Object.keys(ansiColors) as (keyof typeof ansiColors)[];
 
-function rgb(color: string): [number, number, number] | null {
+export function rgb(color: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{6})$/i.exec(color.trim());
   if (!m) return null;
   const n = parseInt(m[1], 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function hex([r, g, b]: [number, number, number]): string {
+export function hex([r, g, b]: [number, number, number]): string {
   return `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 }
 
 // `a` with `amount` of `b` mixed in.
-function mix(a: string, b: string, amount: number): string {
+export function mix(a: string, b: string, amount: number): string {
   const x = rgb(a);
   const y = rgb(b);
   if (!x || !y) return a;

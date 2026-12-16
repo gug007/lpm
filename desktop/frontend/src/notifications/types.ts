@@ -31,6 +31,8 @@ export type NotificationEvent =
 export interface ToastOptions {
   id?: ToastId;
   description?: ReactNode;
+  /** Raw output, folded away under Details. */
+  details?: string;
   duration?: number;
   action?: ToastAction;
   cancel?: ToastAction;

@@ -1,6 +1,7 @@
 package cx.lpm.mobile
 
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -65,7 +66,8 @@ internal val pairingIssueCard: IssueCardSlot = { issue, handle ->
     IssueCardRoute(issue, handle = handle)
 }
 
-internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
+internal fun projectsSlots(navigator: Navigator, session: MacSession) = ProjectsSlots(
+    leadingRows = { HomeSidebarRows(session, navigator) },
     connectionStatusBar = { session -> ConnectionStatusBarRoute(session = session) },
     issueCard = { issue -> IssueCardRoute(issue) },
     usage = { UsageRowsRoute(onNavigate = navigator::navigate) },

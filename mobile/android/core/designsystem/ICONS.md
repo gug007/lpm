@@ -23,7 +23,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (nav back) | `arrow_back_ios_new` | 24 dp | `GlassIconButton` back | |
 | `chevron.down` | `keyboard_arrow_down` | 18 dp folder rows, 22 dp Mac switcher and submenu header | folder rows, Mac switcher, submenu header | |
 | `chevron.up.chevron.down` | `unfold_more` | 18 dp | `PickerRow` | |
-| `ellipsis` | `more_horiz` | 28 dp, 56 dp | "…" toolbar button; a reply's screen, "… Is Working" | "More" |
+| `ellipsis` | `more_horiz` | 28 dp | "…" toolbar button | "More" |
 | `plus` | `add` | 30 dp toolbar, 24 dp in rows, 22 dp stepper | "+", "New tab", stepper | "Add" |
 | `minus` | `remove` | 22 dp | stepper | |
 | `magnifyingglass` | `search` | 22 dp | `SearchField` | |
@@ -39,7 +39,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `arrow.trianglehead.branch` | `call_split` | 22 dp | Git | |
 | `brain` | `psychology` | 22 dp | Memory (`neurology` is closer but its path is too long for lint) | |
 | `note.text` | `article` | 22 dp | Notes | |
-| `clock.arrow.circlepath` | `history` | 22 dp | Automations | |
+| `clock.arrow.circlepath` | `history` | 22 dp, 26 dp in the bottom bar | Automations | |
 | `person.crop.circle` | `account_circle` | 22 dp | Claude Account | |
 | `face.smiling` | `sentiment_satisfied` | 22 dp | Status | |
 | `pencil` | `edit` | 22 dp | Rename… | |
@@ -101,7 +101,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `link` | `link` | 22 dp | "Pair Directly with …" | |
 | `plus.rectangle.on.folder` | `add_box` | 22 dp | Add Project… | |
 | `folder.badge.plus` | `create_new_folder` | 22 dp | New Folder…, New folder… | |
-| `folder` | `folder` | 22 dp menu and folder browser rows, 56 dp empty state | Move to folder, "No projects", Mac folders | |
+| `folder` | `folder` | 22 dp menu and folder browser rows, 26 dp in the bottom bar, 56 dp empty state | Move to folder, "No projects", Mac folders, the Projects tab | |
 | `folder.badge.minus` | `folder_off` | 22 dp | No folder | |
 | `plus.square.on.square` | `library_add` | 22–24 dp | Duplicate (menu, swipe) | |
 | `arrowshape.turn.up.right` | `forward` | 22 dp | a tab's Continue In | |
@@ -124,7 +124,6 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |
 | `return` (⏎ cap) | `keyboard_return` | 17 dp | terminal key bar ⏎ (the platform font's ⏎ is thin) | "⏎" |
 | `terminal` / `text.bubble` (key bar) | `terminal` / `chat_bubble` | 15 dp | an agent tab's key bar, beside "Terminal" / "Chat" | |
-| `questionmark.bubble` | `contact_support` | 56 dp | a reply's screen, "… Has a Question" | |
 | `doc.on.clipboard` | `content_paste` | 22 dp | "Paste Image" | |
 | `keyboard.chevron.compact.down` | `keyboard_hide` | 22 dp | key bar, closes the keyboard | "Hide keyboard" |
 | `wand.and.stars` | `auto_fix_high` | 15–22 dp | "Rewrite", default rewrite action | |
@@ -183,7 +182,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `doc.questionmark` | `unknown_document` | 56 dp | "Can't open this session" | |
 | `eye` (memory picker) | `visibility` | 17 dp | preview a saved session from the composer's memory picker | "Preview" |
 | `trash` (memory session bar) | `delete` | 24 dp | delete a session memory | "Delete session" |
-| `folder.fill` | `folder` (fill) | 20 dp | folder browser path bar | |
+| `folder.fill` | `folder` (fill) | 20 dp, 26 dp in the bottom bar | folder browser path bar, the Projects tab when it's up | |
 | `folder.badge.questionmark` | `folder_limited` | 56 dp | "Can't open that folder" | |
 | `exclamationmark.triangle` (largeTitle) | `warning` | 39 dp | "Couldn't load configuration" | |
 | `lock` (largeTitle) | `lock` | 39 dp | "Not available for this project" | |
@@ -253,12 +252,13 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `clock` / `play.fill` / `xmark` (Run after menu) | `schedule` / `play_arrow` (fill) / `close` | 22 dp | an action's long-press "Run After…", "Wait for Something Else…", the waiting header, "Run Now", "Don't Run" | |
 | `clock` (Run after chip, note) | `schedule` | 12 dp on the chip, 16 dp in the inputs sheet's note | a waiting action's "after CI" chip; "Runs once, after …" over its questions | |
 | `sparkle` / `bolt` (Run After rows) | `auto_awesome` (fill) / `bolt` | 22 dp | the Run After sheet's agent and action rows (CI rows use `CiStateIcon`) | |
+| `bell` / `bell.fill` (tell me when) | `notifications` / `notifications` (fill) | 22 dp in the menu, 20 dp on the run's sheet, 10 dp on the title | "Tell Me When It Finishes"; the title of a terminal it will tell of | "Tells you when it finishes" |
 | `sparkle` (@ menu Agents) | `auto_awesome` (fill) | 17 dp | the composer's @ menu rows for the project's other agents | |
-| `checklist` (To-dos) | `checklist` | 22 dp | the Projects "…" menu's To-dos row, an empty To-dos list | |
+| `checklist` (To-dos) | `checklist` | 26 dp in the bottom bar, 22 dp | the To-dos tab, an empty To-dos list | |
 | `square` / `checkmark.square.fill` / `square.inset.filled` (To-dos) | `check_box_outline_blank` / `check_box` (fill) / `select_check_box` | 22 dp | a to-do's box: waiting, done, waiting for review | "Mark Done", "Not Done" |
 | `play.fill` / `plus` / `arrow.up.to.line` (To-dos) | `play_arrow` (fill) / `add` / `vertical_align_top` | 14 dp on a 32 dp circle / 24 dp / 22 dp | a to-do's Run, New To-do, Move to Top | "Run", "New To-do" |
-| `rectangle.compress.vertical` | `density_small` | 22 dp | the "…" menu's View › Layout, while a tab shows its conversation | |
-| `brain.head.profile` (thought) | `psychology` | 12 dp | a thought's line in a conversation; in the compact chat, a thought at the end of its step's line, before its time | |
+| `rectangle.compress.vertical` | `density_small` | 22 dp | a prompt's menu in a conversation: Collapse All | |
+| `brain.head.profile` (thought) | `psychology` | 12 dp | a thought's line in a conversation; a thought at the end of its step's line, before its time | |
 | `arrow.down` / `bell.fill` (conversation) | `arrow_downward` / `notifications` (fill) | 16 dp | the conversation's jump back to the latest, and the same pill in amber while the agent needs you | "Scroll to Latest" |
 | `checklist` / `checkmark` (plan) | `checklist` / `check` | 18 dp / 16 dp | a conversation's to-do list card: its header, a done to-do | |
 | `cpu` (subagent) | `memory` | 18 dp | a subagent's card in a conversation | |
@@ -316,7 +316,9 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `clock` / `plus.square.on.square` / `sparkle` / `terminal` / `paperplane` / `play` / `stop` / `arrow.clockwise` / `bolt` (watch plan steps) | `schedule` / `library_add` / `auto_awesome` (fill) / `terminal` / `send` / `play_arrow` (fill) / `stop` (fill) / `refresh` / `bolt` | 16 dp in a plan, 18 dp in Recent | a Talk plan's rows and recent sentences | |
 | `bubble.left.and.text.bubble.right` (replies) | `forum` | 22 dp, 48 dp | the projects "…" menu's Messages, and Messages with no replies | |
 | `envelope.open` / `envelope.badge` (replies) | `drafts` / `mark_email_unread` | 22 dp | a reply's swipe and long-press Mark as Read / Mark as Unread | |
-| `speaker.wave.2.fill` (reply) | `volume_up` (fill) | 18 dp | a reply's Listen (a reply being read shows the "Reading" pill) | |
-| `checkmark` / `exclamationmark.triangle.fill` (reply state) | `check` / `warning` (fill) | 14 dp | a reply's "Done in 12m" or "Problem" chip | |
-| `checkmark.circle` (reply) | `check_circle` | 26 dp, 22 dp | a reply's Mark as Read, and "Read" once it is | |
-| `tray` (reply) | `inbox` | 48 dp | "Reply Gone" | |
+| `checkmark` (read mark) | `check` | 14 dp | Mark as Read on a finished session's last reply, and "Read" once it is | |
+| `envelope.open` / `envelope.badge` (terminal) | `drafts` / `mark_email_unread` | 22 dp | a terminal's "…" menu: Mark as Read / Mark as Unread | |
+| `person.crop.circle.badge.clock` | `pending_actions` | 22 dp | Git section and Git menu "Waiting for your review" | |
+| `doc.text.magnifyingglass` | `find_in_page` | 22 dp | a pull request's "Files changed" row | |
+| `text.bubble.fill` | `chat_bubble` (fill) | 13 dp | how many notes you left on a pull request's file | |
+| `checklist` / `pencil` / `hand.raised` / `wand.and.stars` / `exclamationmark.shield` (chat mode) | `checklist` / `edit` / `back_hand` / `auto_fix_high` / `gpp_maybe` | 24 dp in the header, 22 dp in its menu | a chat's Mode button and its choices: Plan First, Accept Edits, Ask First, Auto, any other | "Mode: Plan First" (as each is named) |

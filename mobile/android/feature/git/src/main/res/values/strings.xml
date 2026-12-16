@@ -161,6 +161,33 @@
     <string name="git_auto_open_pr">Open Pull Request</string>
 
     <!-- Ask agent -->
+    <string name="git_comment_hint">Tap a line to comment on it for the agent.</string>
+    <string name="git_comment_new">New Comment</string>
+    <string name="git_comment_edit">Edit Comment</string>
+    <string name="git_comment_delete">Delete Comment</string>
+    <string name="git_comment_footer">Your comments go to the agent together, each with its file and line.</string>
+    <string name="git_comment_where">%1$s, line %2$d</string>
+    <string name="git_comment_where_old">%1$s, old line %2$d</string>
+    <string name="git_comment_yours">Your comment</string>
+    <string name="git_comment_on_line">Your comment on line %1$d</string>
+    <string name="git_comment_on_changed">Your comment on code that changed since</string>
+    <string name="git_comment_spoken">%1$s: %2$s</string>
+    <string name="git_comment_edit_hint">Edits the comment</string>
+    <string name="git_comment_line_hint">Leaves a comment on this line</string>
+    <string name="git_comment_line_hint_edit">Edits your comment</string>
+    <plurals name="git_comments">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
+    <plurals name="git_comments_no_agent">
+        <item quantity="one">Start an agent to send it to</item>
+        <item quantity="other">Start an agent to send them to</item>
+    </plurals>
+    <string name="git_comments_send_to">Send to %1$s</string>
+    <string name="git_comments_more">More ways to send</string>
+    <string name="git_comments_send_section">Send to</string>
+    <string name="git_comments_copy">Copy as Prompt</string>
+    <string name="git_comments_discard">Discard Comments</string>
     <string name="git_ask_title">Ask Agent</string>
     <string name="git_ask_send">Send</string>
     <string name="git_ask_instruction">Instruction</string>

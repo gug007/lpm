@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.MAX_LISTED_ISSUES
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.ui.CiStateIcon
 import cx.lpm.mobile.core.ui.compactCount
@@ -53,6 +54,10 @@ internal fun ProjectGitSection(state: ProjectDetailUiState, actions: ProjectDeta
     val git = state.git?.takeIf { state.showsGit } ?: return
     val checks = state.checks
     LaunchedEffect(checks) { if (checks?.pr != null) actions.loadReview() }
+    LaunchedEffect(state.live) { if (state.live) actions.loadIssues() }
+    LaunchedEffect(state.live, git.canReviewPrs) {
+        if (state.live && git.canReviewPrs) actions.loadWaiting()
+    }
     ListSection(
         header = stringResource(R.string.detail_git),
         spacing = ListSectionSpacing.Compact
@@ -60,7 +65,41 @@ internal fun ProjectGitSection(state: ProjectDetailUiState, actions: ProjectDeta
         BranchRow(git, actions.openBranch)
         ChangesRow(git, actions.openChanges)
         state.review?.let { ReviewRow(it, actions.openReview) }
+        state.waiting?.let { WaitingRow(it.size, actions.openWaiting) }
         checks?.let { ChecksRow(it, actions.openChecks) }
+        state.issues?.let { IssuesRow(it.size, actions.openIssues) }
+    }
+}
+
+/** "Issues · 12 open": the repository's open issues, each one to start an agent on. */
+@Composable
+private fun IssuesRow(count: Int, onClick: () -> Unit) {
+    val open = when {
+        count == 0 -> stringResource(R.string.issues_none)
+        count >= MAX_LISTED_ISSUES -> stringResource(R.string.issues_open_most, MAX_LISTED_ISSUES)
+        else -> stringResource(R.string.issues_open, count)
+    }
+    GitSectionRow(
+        title = stringResource(R.string.issues_title),
+        trailingSpoken = open,
+        onOpen = onClick,
+        leading = { RowIcon(DesignR.drawable.ic_adjust) }
+    ) {
+        TrailingText(open)
+    }
+}
+
+/** "Waiting for your review · 2 pull requests". */
+@Composable
+private fun WaitingRow(count: Int, onClick: () -> Unit) {
+    val prs = pluralStringResource(R.plurals.git_waiting_review_count, count, count)
+    GitSectionRow(
+        title = stringResource(R.string.git_section_waiting),
+        trailingSpoken = prs,
+        onOpen = onClick,
+        leading = { RowIcon(DesignR.drawable.ic_pending_actions) }
+    ) {
+        TrailingText(prs)
     }
 }
 

@@ -158,4 +158,24 @@ class PushMacNoticeTest {
             PushMacNotice.parse(obj("""{"target":"openTab","title":"lpm","terminalId":"t"}"""))
         )
     }
+
+    @Test
+    fun `a command or action that finished opens its tab, or its project without one`() {
+        fun sent(tab: String) =
+            """{"serverId":"srv-1","target":"tellWhen","project":"lpm","projectLabel":"lpm",""" +
+                """"title":"lpm","body":"npm test succeeded after 5s.","ts":1,$tab""" +
+                """"key":"tellWhen:lpm-3"}"""
+        val notice = PushMacNotice(
+            serverId = "srv-1",
+            target = PushMacNotice.TELL_WHEN,
+            title = "lpm",
+            body = "npm test succeeded after 5s.",
+            key = "tellWhen:lpm-3",
+            project = "lpm",
+            terminalId = "lpm-3"
+        )
+        assertEquals(notice, PushMacNotice.parse(obj(sent(""""terminalId":"lpm-3","""))))
+        assertEquals(notice.copy(terminalId = null), PushMacNotice.parse(obj(sent(""))))
+        assertNull(PushMacNotice.parse(obj("""{"target":"tellWhen","title":"lpm"}""")))
+    }
 }

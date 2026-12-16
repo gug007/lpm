@@ -1,6 +1,8 @@
 import { STATUS_AGENTS } from "@/lib/app-facts";
+import { vsPath } from "@/lib/links";
+import type { ComparisonColumn, ComparisonRow } from "./comparison-table";
 
-export type ToolKey =
+type ToolKey =
   | "lpm"
   | "iterm2"
   | "tmux"
@@ -11,28 +13,19 @@ export type ToolKey =
   | "overmind"
   | "pm2";
 
-export type ToolCell = boolean | string;
-
-export type ToolColumn = {
-  key: ToolKey;
-  label: string;
-};
-
-export type ToolRow = { label: string } & Record<ToolKey, ToolCell>;
-
-export const TOOL_COLUMNS: ToolColumn[] = [
+export const TOOL_COLUMNS: ComparisonColumn<ToolKey>[] = [
   { key: "lpm", label: "lpm" },
-  { key: "iterm2", label: "iTerm2" },
-  { key: "tmux", label: "tmux" },
-  { key: "cmux", label: "cmux" },
-  { key: "conductor", label: "Conductor" },
+  { key: "iterm2", label: "iTerm2", href: vsPath("iterm2") },
+  { key: "tmux", label: "tmux", href: vsPath("tmux") },
+  { key: "cmux", label: "cmux", href: vsPath("cmux") },
+  { key: "conductor", label: "Conductor", href: vsPath("conductor") },
   { key: "compose", label: "Docker Compose" },
   { key: "foreman", label: "Foreman" },
   { key: "overmind", label: "Overmind" },
   { key: "pm2", label: "PM2" },
 ];
 
-export const TOOL_ROWS: ToolRow[] = [
+export const TOOL_ROWS: ComparisonRow<ToolKey>[] = [
   {
     label: "Has a desktop app, not just a command line",
     lpm: true,
@@ -83,9 +76,9 @@ export const TOOL_ROWS: ToolRow[] = [
   },
   {
     label: "Brings a crashed process back on its own",
-    lpm: false,
-    iterm2: false,
-    tmux: false,
+    lpm: "once you turn it on",
+    iterm2: "a profile setting",
+    tmux: "a hook you write",
     cmux: false,
     conductor: false,
     compose: "with a restart policy",

@@ -173,7 +173,7 @@ export function GlobalTerminalsView({
                 >
                   <TerminalIcon />
                   New Terminal
-                  <kbd className="ml-1 text-[10px] opacity-70">{chordLabel({ key: "t", meta: true })}</kbd>
+                  <kbd className="ml-1 text-[10px] opacity-85">{chordLabel({ key: "t", meta: true })}</kbd>
                 </NewTerminalButton>
               </div>
             </div>

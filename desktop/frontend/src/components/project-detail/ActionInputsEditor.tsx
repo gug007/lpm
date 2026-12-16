@@ -254,7 +254,7 @@ function QuestionRow({
         />
         <code
           title="Replaced with the answer when the command runs"
-          className="shrink-0 font-mono text-[11px] text-[var(--text-muted)] opacity-70"
+          className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]"
         >
           {`{{${input.key}}}`}
         </code>

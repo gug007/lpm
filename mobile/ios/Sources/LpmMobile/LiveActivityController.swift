@@ -50,6 +50,18 @@ final class LiveActivityController {
         shown[serverId] = snapshot
     }
 
+    /// The last push each Mac sent its Live Activity, an ended one included. One the app
+    /// wrote itself isn't among them: the app knew as much then.
+    nonisolated static func pushed() -> [String: LiveSnapshot] {
+        var last: [String: LiveSnapshot] = [:]
+        for activity in AgentActivity.activities {
+            guard let snapshot = LiveSnapshot.open(blob: activity.content.state.blob), let ts = snapshot.ts,
+                  ts > last[activity.attributes.serverId]?.ts ?? 0 else { continue }
+            last[activity.attributes.serverId] = snapshot
+        }
+        return last
+    }
+
     /// Live Activities were turned off: take every one down now.
     func endAll() async {
         for activity in AgentActivity.activities {

@@ -8,6 +8,9 @@ package cx.lpm.mobile.feature.speech.engine
 interface AudioSession {
     var listener: Listener?
 
+    /** Taken for a while by a call or another app: reading picks up again once it's back. */
+    val resumesOnItsOwn: Boolean
+
     fun activate()
 
     /** Hands the audio back to whatever was playing. */

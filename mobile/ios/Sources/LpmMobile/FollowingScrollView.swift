@@ -9,6 +9,8 @@ private let followSlack: CGFloat = 40
 private let aheadScreens: CGFloat = 3
 // How long the content may still move after this view scrolls to the end itself.
 private let ownScrollSpan: TimeInterval = 0.3
+// How many frames a view in a row may take to be drawn and scrolled to.
+private let withinFrames = 10
 
 /// A vertical scroll view over live output that keeps the newest line in view
 /// while the reader is at the end, and leaves them where they are once they
@@ -31,6 +33,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     var reveal: ConversationReveal?
     /// Room left over a row brought to the top, for a bar drawn across it.
     var above: CGFloat = 0
+    /// Changes when all that's listed is drawn another way: the end stays in view with
+    /// no scroll to see.
+    var drawnAs = ""
     /// Whether the end is on screen, each time that changes.
     var onSeesEnd: ((Bool) -> Void)?
     /// Given, it's called while the reader nears the start of `entries`, or all of it
@@ -55,6 +60,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     @State private var placedFirst: String?
     /// When this view last scrolled to the end itself. Read only off the body.
     @State private var pinnedAt = Date.distantPast
+    /// When `drawnAs` last changed. Read only off the body.
+    @State private var redrawnAt = Date.distantPast
     @State private var scroller = Scroller()
 
     private enum Heading { case end, start }
@@ -86,7 +93,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     placedRoom = now.room
                     defer { settle() }
                     let first = entries?.first
-                    if onNearStart != nil, first != placedFirst, placedFirst != nil, let old, !follows {
+                    // On its way to a row, there's no place to keep.
+                    if onNearStart != nil, first != placedFirst, placedFirst != nil, let old, !follows, heading == nil {
                         keepPlace(endAt: old.maxY, proxy)
                     }
                     placedFirst = first
@@ -97,7 +105,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     if let old, frame.height > old.height, frame.minY == old.minY, follows, heading == nil {
                         DispatchQueue.main.async {
                             guard follows, heading == nil, !readerScrolls else { return }
-                            pin(proxy, animated: true)
+                            pin(proxy, animated: Date.now.timeIntervalSince(redrawnAt) > ownScrollSpan)
                         }
                     }
                     // Turning the phone reflows the content and moves it too.
@@ -135,7 +143,11 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 if let id { open(at: id, proxy) }
             }
             .onChange(of: reveal) { _, asked in
-                if let asked { open(at: asked.id, proxy) }
+                if let asked { open(at: asked.id, within: asked.within, down: asked.at, proxy) }
+            }
+            .onChange(of: drawnAs) { _, _ in
+                redrawnAt = .now
+                if follows { pin(proxy, animated: false) }
             }
             .onChange(of: follow) { _, _ in
                 guard follows else { return }
@@ -242,26 +254,45 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
         }
     }
 
-    private func open(at id: String, _ proxy: ScrollViewProxy) {
+    /// To a row, or to the marker `within` it, a point tall.
+    private func open(at id: String, within: String? = nil, down: CGFloat? = nil, _ proxy: ScrollViewProxy) {
         heading = .start
         settle()
         DispatchQueue.main.async {
             proxy.scrollTo(id, anchor: .top)
+            if let within { return open(within: within, down: down ?? above, proxy) }
             DispatchQueue.main.async {
-                guard heading == .start else { return }
                 leaveAbove()
-                heading = nil
-                if let placed { atEnd = nearEnd(placed) }
-                settle()
-                endIfPast(proxy)
+                land(proxy)
             }
         }
+    }
+
+    /// Only a drawn view can be scrolled to, and its row is drawn a frame or more after
+    /// the list gets there, so it's asked for until the list has settled on it. The
+    /// anchor lines it up `down` from the top, as in `keepPlace`.
+    private func open(within id: String, down: CGFloat, _ proxy: ScrollViewProxy) {
+        Task {
+            for _ in 0..<withinFrames where heading == .start && !readerScrolls {
+                proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: down / max(viewportHeight - 1, 1)))
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            land(proxy)
+        }
+    }
+
+    private func land(_ proxy: ScrollViewProxy) {
+        guard heading == .start else { return }
+        heading = nil
+        if let placed { atEnd = nearEnd(placed) }
+        settle()
+        endIfPast(proxy)
     }
 
     /// Move the row just brought to the top `above` further down, short of the start.
     /// Stopped by the end, it didn't reach the top, and moving it would leave the end.
     private func leaveAbove() {
-        guard above > 0, let view = scroller.view else { return }
+        guard heading == .start, above > 0, let view = scroller.view else { return }
         let insets = view.adjustedContentInset
         let most = view.contentSize.height + insets.bottom - view.bounds.height
         guard view.contentOffset.y < most - 1 else { return }
@@ -302,7 +333,16 @@ private struct ScrollerFinder: UIViewRepresentable {
 /// A view to bring into a scroll view; asking for the same one again is another ask.
 struct ConversationReveal: Equatable {
     let id: String
+    /// A marker in it to go to, a point tall.
+    let within: String?
+    /// How far down the screen that goes, or over its top when less than nothing; nil is
+    /// right under the bar.
+    let at: CGFloat?
     private let ask = UUID()
 
-    init(_ id: String) { self.id = id }
+    init(_ id: String, within: String? = nil, at: CGFloat? = nil) {
+        self.id = id
+        self.within = within
+        self.at = at
+    }
 }

@@ -1806,6 +1806,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
   return (
     <aside
+      data-collapsed={collapsed || undefined}
       className={`relative flex shrink-0 flex-col bg-[var(--bg-sidebar)] transition-[width] duration-200 ${collapsed || selected !== null || showTerminals ? "" : "border-r border-[var(--border)]"}`}
       style={{ width: collapsed ? 0 : width, overflow: collapsed ? "hidden" : undefined }}
     >
@@ -2277,7 +2278,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
       <ClaudePoolBanner />
 
-      <SidebarUsage onOpen={onUsage} />
+      <SidebarUsage onOpen={onUsage} collapsed={collapsed} />
 
       <SidebarFooterNav
         showTerminals={showTerminals}

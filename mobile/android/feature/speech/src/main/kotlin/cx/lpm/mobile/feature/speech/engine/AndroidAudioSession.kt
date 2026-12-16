@@ -24,6 +24,7 @@ class AndroidAudioSession @Inject constructor(
     private val audio = context.getSystemService(AudioManager::class.java)
     private var request: AudioFocusRequest? = null
     private var resumeOnGain = false
+    override val resumesOnItsOwn get() = resumeOnGain
     private var silence: AudioTrack? = null
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -60,6 +61,7 @@ class AndroidAudioSession @Inject constructor(
     override fun deactivate() {
         val focus = request ?: return
         request = null
+        resumeOnGain = false
         silence?.release()
         silence = null
         audio.abandonAudioFocusRequest(focus)

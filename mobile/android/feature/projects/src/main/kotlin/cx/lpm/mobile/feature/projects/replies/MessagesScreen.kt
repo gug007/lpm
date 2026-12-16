@@ -83,7 +83,7 @@ fun MessagesRoute(
 
 /**
  * Every reply this Mac's agents left (iOS `MessagesScreen`), unread first, each opening
- * to read, with Mark All Read at the top where the Mac keeps what's read.
+ * its session, with Mark All Read at the top where the Mac keeps what's read.
  */
 @Composable
 fun MessagesScreen(

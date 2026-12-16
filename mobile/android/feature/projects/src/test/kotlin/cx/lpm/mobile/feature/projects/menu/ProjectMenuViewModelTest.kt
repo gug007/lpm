@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.projects.menu
 
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.client.sendInput
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.WorkState
 import cx.lpm.mobile.core.model.WorkStatusInput
@@ -14,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +47,38 @@ class ProjectMenuViewModelTest {
         assertEquals(1, state.unreadAutomations)
         assertTrue(state.branch.isNotEmpty())
         assertTrue(state.project?.running == true)
+    }
+
+    @Test
+    fun `the command in a terminal is told of once asked, and turned off again`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        val terminals = t.store<TerminalsStore>()
+        terminals.loadTerminals("storefront")
+        t.settle()
+        val shell = terminals.state.value.terminals.getValue("storefront")
+            .single { it.id == "demo-storefront-1" }
+        assertNull(vm.uiState.value.tells.run(shell))
+        t.session.client?.sendInput(shell.id, "npm test\r")
+        t.settle()
+        val run = checkNotNull(vm.uiState.value.tells.run(shell))
+        assertEquals("npm test", run.name)
+
+        assertFalse("Demo Mode asks for no permission", vm.toggleTellWhen(run, shell))
+        t.settle()
+        assertTrue(vm.uiState.value.tells.isArmed(shell.id))
+        vm.toggleTellWhen(run, shell)
+        t.settle()
+        assertFalse(vm.uiState.value.tells.isArmed(shell.id))
+
+        t.session.client?.sendInput(shell.id, "\u0003")
+        t.settle()
+        vm.toggleTellWhen(run, shell)
+        t.settle()
+        val told = vm.alerts.value.notice.orEmpty()
+        assertTrue(told, told.startsWith("npm test was stopped"))
+        vm.dismissNotice()
+        assertNull(vm.alerts.value.notice)
     }
 
     @Test

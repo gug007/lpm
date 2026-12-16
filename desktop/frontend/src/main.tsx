@@ -37,12 +37,14 @@ import { initSendLater } from "./store/sendLater";
 import { initTodos } from "./store/todos";
 import { initInterfaceSize } from "./interfaceSize";
 import { initInterfaceSizeMenu } from "./interfaceSizeMenu";
+import { initPageAway } from "./pageAway";
 
 const detachedProject = MIRROR_PROJECT;
 const surface = detachedProject ? "detached" : IS_QUICK_TERMINAL_WINDOW ? "quick-terminal" : "main";
 const root = createRoot(document.getElementById("root")!);
 
 applyPlatformClass();
+initPageAway();
 installBackTab();
 initScrollbarFade();
 initMenuEditEvents();

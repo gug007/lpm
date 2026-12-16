@@ -3,7 +3,7 @@
 // to add an hour: a toast in the app, a banner when nobody is at it, and a
 // notification on the phones. A connected computer's heads-up shows here too.
 use crate::notifychannels::NotificationEvent;
-use crate::statusnotify::{notify, should_notify};
+use crate::statusnotify::{notify_now, should_notify};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -56,9 +56,13 @@ fn reason_text(reason: &str) -> &'static str {
 }
 
 fn banner(app: &AppHandle, machine: &str, reason: &str, left_ms: i64) {
-    if should_notify(app, NotificationEvent::KeepAwake, crate::projectnotify::About::App) {
+    if should_notify(
+        app,
+        NotificationEvent::KeepAwake,
+        crate::projectnotify::About::App,
+    ) {
         let body = format!("{} Open lpm to add an hour.", reason_text(reason));
-        notify(app, &title(machine, left_ms), &body);
+        notify_now(app, &title(machine, left_ms), &body);
     }
 }
 

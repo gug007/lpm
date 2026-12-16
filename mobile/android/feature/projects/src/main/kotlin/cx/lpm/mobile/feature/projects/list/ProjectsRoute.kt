@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.projects.list
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -15,19 +16,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.AddProjectKey
-import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.MessagesKey
 import cx.lpm.mobile.core.navigation.ProjectKey
-import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.navigation.SettingsKey
 import cx.lpm.mobile.core.navigation.StatsKey
 import cx.lpm.mobile.core.navigation.TerminalKey
-import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
-import cx.lpm.mobile.feature.projects.replies.RepliesStripActions
 import cx.lpm.mobile.feature.projects.talk.TalkButton
 import cx.lpm.mobile.feature.projects.talk.TalkSheetHost
 import cx.lpm.mobile.feature.projects.talk.TalkViewModel
@@ -59,6 +56,11 @@ fun ProjectsRoute(
 
     // Whatever was opened on another machine is off screen once the list is back.
     LaunchedEffect(Unit) { viewModel.leaveVisit() }
+    // The other machines' links stay up while a list is on screen.
+    DisposableEffect(viewModel) {
+        viewModel.listAppeared(true)
+        onDispose { viewModel.listAppeared(false) }
+    }
     // With several machines saved, keep the switcher's "is it there?" fresh.
     val manyMacs = state.macs.size > 1
     LaunchedEffect(manyMacs) {
@@ -83,9 +85,7 @@ fun ProjectsRoute(
             onExitDemo = viewModel::exitDemo,
             modifier = modifier,
             menuActions = ProjectsMenuActions(
-                automations = { onNavigate(AutomationsKey()) },
                 messages = { onNavigate(MessagesKey()) },
-                todos = { onNavigate(TodosKey()) },
                 stats = { onNavigate(StatsKey()) },
                 usage = { onNavigate(UsageKey()) },
                 settings = { onNavigate(SettingsKey) },
@@ -194,11 +194,7 @@ fun ProjectsRoute(
                 null
             },
             slots = slots,
-            unreadReplies = unreadReplies,
-            repliesActions = RepliesStripActions(
-                open = { onNavigate(ReplyKey(it.project, it.terminal)) },
-                seeAll = { onNavigate(MessagesKey()) }
-            )
+            unreadReplies = unreadReplies
         )
         TalkSheetHost(reading = slots.messageReading)
 
@@ -215,9 +211,11 @@ fun ProjectsRoute(
                 duplicate = viewModel::duplicate,
                 setWorkStatus = viewModel::setWorkStatus,
                 setAbout = if (state.canEditAbout) viewModel::setAbout else null,
-                setCopyPorts = if (state.canSetCopyPorts) viewModel::setCopyPorts else null
+                setCopyPorts = if (state.canSetCopyPorts) viewModel::setCopyPorts else null,
+                copyScripts = viewModel.copyScriptsActions.takeIf { state.canSetCopyScripts }
             ),
             projects = state.projects,
+            copyScripts = state.copyScripts,
             onDismiss = {
                 if (dialog is ProjectsDialog.RemoveDuplicate) viewModel.endRemovalCheck()
                 dialog = null

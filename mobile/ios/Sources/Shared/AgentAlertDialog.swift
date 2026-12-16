@@ -67,15 +67,20 @@ struct AgentAlertDialog: Codable, Equatable {
     func category(offering actions: [String]) -> UNNotificationCategory? {
         let offered = Set(actions.compactMap(AgentAnswerAction.init(rawValue:)))
         guard offered.isSuperset(of: [.allow, .deny, .input]), let inputKey else { return nil }
-        let name = input.trimmingCharacters(in: .whitespaces)
         let tell = UNTextInputNotificationAction(
             identifier: AgentAnswerAction.input.identifier(option: inputKey),
-            title: (name.isEmpty ? "Tell the agent" : name) + "…", options: [.authenticationRequired],
+            title: inputTitle, options: [.authenticationRequired],
             icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
             textInputButtonTitle: "Send", textInputPlaceholder: "What to do instead…")
         return UNNotificationCategory(identifier: AlertCategories.prefix + id,
                                       actions: [tell, AgentAnswerAction.allowButton, AgentAnswerAction.denyButton],
                                       intentIdentifiers: [])
+    }
+
+    /// "Tell Claude…": the button that writes what to do instead.
+    var inputTitle: String {
+        let name = input.trimmingCharacters(in: .whitespaces)
+        return (name.isEmpty ? "Tell the agent" : name) + "…"
     }
 
     /// "Claude — Do you want to proceed?"

@@ -27,8 +27,8 @@ struct TalkButton: View {
     }
 }
 
-/// The Talk sheet, on the list rather than the toolbar button so a rebuilt bar
-/// doesn't take it down.
+/// The Talk sheet, presented above the tabs rather than by the toolbar button so a
+/// rebuilt bar doesn't take it down.
 struct TalkSheetPresenter: ViewModifier {
     @Environment(AppModel.self) private var model
 

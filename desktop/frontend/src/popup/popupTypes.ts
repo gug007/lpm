@@ -56,6 +56,8 @@ export interface PopupPageProps {
   // An app's page, when its tab is in view with nothing drawn over it. A page
   // out of view keeps running, parked off screen.
   shown?: boolean;
+  // An app's tab, whose page outlives the tab being drawn anew (see tabPages.ts).
+  tabId?: string;
   onFailure: (message: string) => void;
   // The page's `lpm.refresh()`.
   onRefresh?: () => void;

@@ -363,12 +363,16 @@ fn a_permission_prompts_no_takes_what_to_do_instead() {
     let shown = agent_dialog::fingerprint(&prompt);
     assert_eq!(
         check_input(&prompt, &shown, "2", "Use printf", false),
-        Ok(vec!["\x1b[B".into(), "\t".into(), "Use printf".into(), "\r".into()])
+        Ok(vec![
+            "\x1b[B".into(),
+            "\t".into(),
+            "Use printf".into(),
+            "\r".into()
+        ])
     );
     assert!(check_input(&prompt, &shown, "2", "Use printf", true).is_err());
     assert!(check_input(&prompt, &shown, "2", " ", false).is_err());
 }
-
 
 #[test]
 fn an_mcp_form_is_filled_in_only_while_it_is_the_form_the_phone_was_shown() {

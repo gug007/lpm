@@ -19,7 +19,7 @@ export function SaveButton({
       className={`${BTN_PRIMARY} inline-flex items-center gap-2`}
     >
       {saving ? "Saving…" : "Save"}
-      {!saving && <span className="text-[11px] opacity-55">{primaryHint("s")}</span>}
+      {!saving && <span className="text-[11px] opacity-70">{primaryHint("s")}</span>}
     </button>
   );
 }

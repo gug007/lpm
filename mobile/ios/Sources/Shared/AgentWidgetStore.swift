@@ -20,6 +20,11 @@ struct AgentWidgetRow: Codable, Equatable {
     /// Its question was answered from the widget, so the Mac's next clear is about that
     /// wait, not about the agent leaving the list.
     var answered: Bool? = nil
+    /// The project as the Mac's sidebar names it, where that isn't `project` itself.
+    var projectLabel: String? = nil
+
+    /// The agent, among its Mac's.
+    var identity: String { PushPayload.statusIdentity(project: project, statusKey: key) }
 
     func elapsed(now: Int) -> String? {
         since.map { shortDuration(millis: (until ?? now) - $0) }
@@ -35,6 +40,11 @@ struct AgentWidgetMac: Codable, Equatable {
     var rows: [AgentWidgetRow]
     /// Millis the phone last heard this Mac's agents.
     var seenAt: Int? = nil
+    /// Millis the phone last had the whole list, over the live link. A push since is
+    /// news of one agent, and says nothing of the others.
+    var listedAt: Int? = nil
+    /// Millis each agent taken off the list since was, by `AgentWidgetRow.identity`.
+    var cleared: [String: Int]? = nil
 }
 
 /// A row and the Mac it runs on, in the order the widget lists them.
@@ -90,6 +100,7 @@ enum AgentWidgetStore {
         update { macs in
             var seen = mac
             seen.seenAt = nowMillis()
+            seen.listedAt = seen.seenAt
             guard let index = macs.firstIndex(where: { $0.id == mac.id }) else {
                 macs.append(seen)
                 return true
@@ -144,6 +155,7 @@ enum AgentWidgetStore {
                 row.since = stamp
                 row.until = nil
             }
+            if let label = payload["projectLabel"] as? String, !label.isEmpty { row.projectLabel = label }
             row.ask = AgentWidgetAsk(push: payload)
             row.answered = nil
             if let existing { mac.rows[existing] = row } else { mac.rows.append(row) }
@@ -154,22 +166,26 @@ enum AgentWidgetStore {
         }
     }
 
-    /// A silent push withdrawing statuses the Mac cleared: their rows go too.
-    static func apply(clear entries: [[String: Any]], serverId: String?) {
+    /// A silent push withdrawing statuses the Mac cleared: their rows go too. Whether any did.
+    @discardableResult
+    static func apply(clear entries: [[String: Any]], serverId: String?) -> Bool {
         let gone = Set(entries.compactMap { entry -> String? in
             guard let project = entry["project"] as? String, let key = entry["key"] as? String else {
                 return nil
             }
             return PushPayload.statusIdentity(project: project, statusKey: key)
         })
-        guard !gone.isEmpty else { return }
-        update { macs in
+        guard !gone.isEmpty else { return false }
+        return update { macs in
             var changed = false
             for m in macs.indices where PushPayload.serverIdsMatch(macs[m].id, serverId) {
                 let left = macs[m].rows.withdrawing(gone)
                 guard left != macs[m].rows else { continue }
+                let now = nowMillis()
+                let removed = Set(macs[m].rows.map(\.identity)).subtracting(left.map(\.identity))
+                macs[m].cleared = removed.reduce(into: macs[m].cleared ?? [:]) { $0[$1] = now }
                 macs[m].rows = left
-                macs[m].seenAt = nowMillis()
+                macs[m].seenAt = now
                 changed = true
             }
             return changed
@@ -181,10 +197,17 @@ enum AgentWidgetStore {
         update { $0.settle(answer, outcome, now: nowMillis()) }
     }
 
+    /// How an answer sent from a notification, the Live Activity or the Watch went, on
+    /// the row of the wait it was for.
+    static func answered(_ wait: AgentWidgetWait, _ outcome: AgentWidgetAnswer.Outcome) {
+        update { $0.settle(wait, outcome, now: nowMillis()) }
+    }
+
     /// Read, change and write back under a file lock, so the app and the
-    /// notification extension never overwrite each other's change.
-    private static func update(_ change: (inout [AgentWidgetMac]) -> Bool) {
-        guard let url else { return }
+    /// notification extension never overwrite each other's change. Whether it changed.
+    @discardableResult
+    private static func update(_ change: (inout [AgentWidgetMac]) -> Bool) -> Bool {
+        guard let url else { return false }
         var changed = false
         var countsChanged = false
         var failure: NSError?
@@ -197,10 +220,11 @@ enum AgentWidgetStore {
             changed = (try? data.write(to: url, options: .atomic)) != nil
             countsChanged = changed && AgentCounts(macs) != counts
         }
-        guard changed else { return }
+        guard changed else { return false }
         WidgetCenter.shared.reloadTimelines(ofKind: kind)
         // The control shows only the counts, so a new title or time leaves it be.
         if countsChanged, #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: controlKind) }
+        return true
     }
 
     private static func nowMillis() -> Int {

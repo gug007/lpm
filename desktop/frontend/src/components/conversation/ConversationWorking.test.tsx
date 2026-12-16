@@ -41,8 +41,9 @@ describe("ConversationWorking", () => {
     );
 
     expect(container.querySelector(".sr-only")?.textContent).toBe("Reading");
-    const letters = [...container.querySelectorAll<HTMLElement>(".conversation-wave")];
+    const letters = [...container.querySelectorAll<HTMLElement>(".conversation-wave-lit")];
     expect(letters.map((letter) => letter.textContent).join("")).toBe("Reading");
+    expect(letters.map((letter) => letter.parentElement?.firstChild?.textContent).join("")).toBe("Reading");
     expect(letters[0].closest("[aria-hidden='true']")).not.toBeNull();
     const delays = letters.map((letter) => parseFloat(letter.style.animationDelay));
     expect(delays).toEqual([...delays].sort((a, b) => a - b));
@@ -81,5 +82,55 @@ describe("ConversationWorking", () => {
     expect(container.textContent).toMatch(/Working.*· ↓ 7\.1k tokens$/);
     draw(undefined);
     expect(container.textContent).not.toContain("tokens");
+  });
+
+  it("holds the wave still while the window is hidden and picks it up in step after", () => {
+    const wave = { startTime: null as number | null, pause: vi.fn() };
+    const getAnimations = vi.spyOn(HTMLElement.prototype, "getAnimations").mockReturnValue([wave as unknown as Animation]);
+    const setHidden = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+    };
+    act(() =>
+      root.render(
+        <ConversationWorking status={{ state: "working", since: null }} agent="claude" activity={{ verb: "Reading" }} />,
+      ),
+    );
+    expect(wave.startTime).toBe(0);
+
+    wave.startTime = 1234;
+    setHidden(true);
+    expect(wave.pause).toHaveBeenCalled();
+    expect(wave.startTime).toBe(1234);
+
+    setHidden(false);
+    expect(wave.startTime).toBe(0);
+    getAnimations.mockRestore();
+  });
+
+  it("holds the wave still under a subagent's chat, through a change of verb, and picks it up in step after", () => {
+    const wave = { startTime: null as number | null, pause: vi.fn() };
+    const getAnimations = vi.spyOn(HTMLElement.prototype, "getAnimations").mockReturnValue([wave as unknown as Animation]);
+    const draw = (verb: string, covered: boolean) =>
+      act(() =>
+        root.render(
+          <ConversationWorking
+            status={{ state: "working", since: null }}
+            agent="claude"
+            activity={{ verb }}
+            covered={covered}
+          />,
+        ),
+      );
+    draw("Reading", true);
+    expect(wave.pause).toHaveBeenCalled();
+    expect(wave.startTime).toBeNull();
+
+    draw("Editing", true);
+    expect(wave.startTime).toBeNull();
+
+    draw("Editing", false);
+    expect(wave.startTime).toBe(0);
+    getAnimations.mockRestore();
   });
 });

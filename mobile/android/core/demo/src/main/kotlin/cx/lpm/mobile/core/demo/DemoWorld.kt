@@ -62,6 +62,9 @@ internal class DemoWorld(val clock: Clock) {
         // An original's `copyPorts` (the step between copies' ports), and a copy's
         // `copySlot`, as their YAML would hold them (DemoCopyPorts).
         var copyPorts: Int? = null,
+        // An original's `copySetup` and `copyCleanup` (DemoCopyScripts).
+        var copySetup: String = "",
+        var copyCleanup: String = "",
         var copySlot: Int? = null,
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = null,
@@ -87,6 +90,14 @@ internal class DemoWorld(val clock: Clock) {
     var projects = mutableListOf<Project>()
     val claude = ClaudeDemo()
 
+    data class TerminalRun(
+        val run: String,
+        val name: String,
+        val startedAt: Long,
+        // How it went, once it's over.
+        var over: String? = null
+    )
+
     data class BgRunLine(val at: Double, val text: String)
 
     data class BgRun(
@@ -108,6 +119,13 @@ internal class DemoWorld(val clock: Clock) {
 
     // Actions waiting to run after something, as the Mac holds them (run_after.rs).
     val runAfterWaits = mutableListOf<Dict>()
+
+    // What the phone asked to be told the end of, as the Mac lists it (DemoTellWhen).
+    val tellWhenWaits = mutableListOf<Dict>()
+
+    // The command at work in each plain terminal, or the last one there.
+    val terminalRuns = mutableMapOf<String, TerminalRun>()
+    var terminalRunSeq = 0
 
     // Limit reminders set from the Usage screen.
     val limitReminders = mutableListOf<Dict>()
@@ -199,6 +217,8 @@ internal class DemoWorld(val clock: Clock) {
         var tabKey: String? = null,
         // A Claude tab whose turn stopped at a usage limit, as the Mac lists it.
         var limitStop: Dict? = null,
+        // The permission mode its Claude is in.
+        var mode: String = "default",
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: List<Dict> = emptyList(),
         // Waits for its agent, then closes.
@@ -206,6 +226,10 @@ internal class DemoWorld(val clock: Clock) {
     )
 
     val terminals = mutableMapOf<String, MutableList<Terminal>>() // project -> terminals
+
+    /** The tabs the demo Mac shares (DemoTabShare.kt). */
+    val tabShares = mutableListOf<DemoTabShare>()
+    var tabShareSeq = 0
 
     data class AgentAnswer(
         val text: String,
@@ -254,7 +278,7 @@ internal class DemoWorld(val clock: Clock) {
         // Per-branch ahead counts so a checkout restores the branch it left.
         var aheadByBranch: Map<String, Int> = emptyMap(),
         // The issue each branch was started from.
-        val issueByBranch: Map<String, Int> = emptyMap(),
+        var issueByBranch: Map<String, Int> = emptyMap(),
         // The last auto pull, as the raw wire dict, while it can be undone.
         var autoPulled: Dict? = null,
         // The copies Discard all kept, by the id its reply named for Undo.
@@ -285,6 +309,12 @@ internal class DemoWorld(val clock: Clock) {
 
     // storefront's open review comments, as Reply and Resolve leave them.
     var reviewThreads = DemoReviewThread.seed
+
+    // storefront's pull requests still waiting on your review (DemoPrReview.kt), who #42
+    // asks to review it, and whether #42 already has main's new commits.
+    val prWaiting = mutableListOf(418, 421)
+    var prReviewersAsked = listOf("samlee")
+    var prBranchUpdated = false
     val ciMergeWatch = mutableMapOf<String, Dict>() // project -> its armed Merge When Checks Pass
     val ciFixLoops = mutableMapOf<String, DemoFixLoop>() // project -> its Keep fixing run
     var ciFixLoopNextId = 1
@@ -321,6 +351,9 @@ internal class DemoWorld(val clock: Clock) {
     // phone watches.
     val conversations = mutableMapOf<String, MutableList<Dict>>()
     val conversationWatches = mutableSetOf<String>()
+
+    /** The messages pinned in each tab's conversation, in its order. */
+    val conversationPins = mutableMapOf<String, List<Dict>>()
 
     /** The subagents' own conversations watched, as "terminal/call". */
     val agentConversationWatches = mutableSetOf<String>()
@@ -482,6 +515,7 @@ internal class DemoWorld(val clock: Clock) {
         seedConfig()
         seedHistory(nowMs)
         seedSeenAgents(nowMs)
+        seedAgentAtWork(nowMs)
     }
 
     fun project(named: String): Project? = projects.firstOrNull { it.name == named }

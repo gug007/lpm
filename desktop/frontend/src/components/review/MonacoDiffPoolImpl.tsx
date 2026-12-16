@@ -29,6 +29,7 @@ import {
   isPathEditable,
   makeDiffModels,
   type DiffModels,
+  type FileDiffRequest,
   type FileDiffResult,
   type ReviewMode,
 } from "./reviewSource";
@@ -150,6 +151,8 @@ interface MonacoDiffPoolProps {
   files: ChangedFile[];
   mode: ReviewMode;
   baseBranch: string;
+  // The commit "base" reads up to, in place of HEAD.
+  head?: string;
   fontSize: number;
   // When false, non-added files render as a single-column inline diff. Added
   // files ignore this and always use the true-inline rendering (see attachSlot).
@@ -180,6 +183,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       files,
       mode,
       baseBranch,
+      head,
       fontSize,
       sideBySide = true,
       wordWrap = false,
@@ -262,7 +266,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const filesRef = useRef<ChangedFile[]>(files);
     const commentsForRef = useRef(commentsFor);
     commentsForRef.current = commentsFor;
-    const statusRef = useRef<Map<string, string>>(new Map());
+    const fileByPathRef = useRef<Map<string, ChangedFile>>(new Map());
     const saveRef = useRef<(path: string) => void>(() => {});
     const resolveRef = useRef<(path: string, kind: ConflictResolution) => void>(
       () => {},
@@ -278,11 +282,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     sideBySideRef.current = sideBySide;
     wordWrapRef.current = wordWrap;
     filesRef.current = files;
-    const statusMap = useMemo(
-      () => new Map(files.map((f) => [f.path, f.status])),
-      [files],
-    );
-    statusRef.current = statusMap;
+    fileByPathRef.current = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
+    const requestFor = useCallback((path: string): FileDiffRequest => {
+      const file = fileByPathRef.current.get(path);
+      return { path, status: file?.status, oldPath: file?.oldPath };
+    }, []);
     // The mounted rows, as an inclusive index range.
     const [view, setView] = useState({ first: 0, last: -1 });
     const viewRef = useRef(view);
@@ -325,7 +329,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
 
     const isEditable = useCallback(
       (path: string, binary: boolean) =>
-        isPathEditable(mode, statusRef.current.get(path), binary),
+        isPathEditable(mode, fileByPathRef.current.get(path)?.status, binary),
       [mode],
     );
 
@@ -377,8 +381,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         const batch = REVIEW_SOURCES[mode]
           .fetchDiffs(
             projectRoot,
-            missing.map((p) => ({ path: p, status: statusRef.current.get(p) })),
+            missing.map(requestFor),
             baseBranch,
+            head,
           )
           .catch(() => ({}) as Record<string, FileDiffResult>);
         for (const path of missing) {
@@ -392,7 +397,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           });
         }
       },
-      [projectRoot, mode, baseBranch, buildEntry],
+      [projectRoot, mode, baseBranch, head, requestFor, buildEntry],
     );
 
     // Lazily fetch a single file's diff and build its entry, sharing any in-flight
@@ -409,9 +414,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           try {
             diff = await REVIEW_SOURCES[mode].fetchDiff(
               projectRoot,
-              path,
+              requestFor(path),
               baseBranch,
-              statusRef.current.get(path),
+              head,
             );
           } catch {
             return null;
@@ -425,7 +430,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           if (inflightRef.current.get(path) === p) inflightRef.current.delete(path);
         }
       },
-      [projectRoot, mode, baseBranch, buildEntry],
+      [projectRoot, mode, baseBranch, head, requestFor, buildEntry],
     );
 
     // Where a slot's file body starts in the stack's content.
@@ -989,7 +994,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     // files backed by an editor (the visible window) are fetched now; the rest
     // are settled when an editor next attaches to them.
     const reconcile = useCallback(async (changedFiles?: string[] | null) => {
-      if (!activeRef.current) return;
+      // With a `head`, both sides are commits, which nothing here changes.
+      if (!activeRef.current || head) return;
       const changedSet = Array.isArray(changedFiles)
         ? new Set(changedFiles.map((p) => p.toLowerCase()))
         : null;
@@ -1022,7 +1028,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       try {
         map = await REVIEW_SOURCES[mode].fetchDiffs(
           projectRoot,
-          paths.map((path) => ({ path, status: statusRef.current.get(path) })),
+          paths.map(requestFor),
           baseBranch,
         );
       } catch {
@@ -1064,7 +1070,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         entry.diskBaseline = disk;
         entry.cleanVersionId = entry.models.modified.getAlternativeVersionId();
       }
-    }, [projectRoot, mode, baseBranch, isEditable, patchRow, holdLineOnScreen]);
+    }, [projectRoot, mode, baseBranch, head, requestFor, isEditable, patchRow, holdLineOnScreen]);
     reconcileRef.current = reconcile;
 
     useGitChanged(projectRoot, reconcile);
@@ -1083,7 +1089,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const disposeTheme = observeMonacoTheme(monaco);
       slotsRef.current = [];
       poolLiveRef.current = true;
-      take((path) => statusRef.current.has(path));
+      take((path) => fileByPathRef.current.has(path));
       if (!cancelled) setReady(true);
       return () => {
         cancelled = true;

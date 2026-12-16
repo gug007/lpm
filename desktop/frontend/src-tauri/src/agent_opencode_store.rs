@@ -92,7 +92,9 @@ impl Session {
     pub(crate) fn stamp(&self) -> Stamp {
         Stamp {
             db: std::fs::metadata(&self.db).ok().and_then(written),
-            log: std::fs::metadata(self.beside("-wal")).ok().and_then(written),
+            log: std::fs::metadata(self.beside("-wal"))
+                .ok()
+                .and_then(written),
             commits: self.commits(),
         }
     }

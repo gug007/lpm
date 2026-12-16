@@ -6,7 +6,8 @@ import { readLocalJson, writeLocalJson } from "../localJson";
 // (terminalTitles.ts), so a project on a server that went away, or one not
 // opened since lpm started, would otherwise name its agents only "Claude Code".
 // A project on another computer has that computer in its name, so its names
-// are kept apart from a same-named project here.
+// are kept apart from a same-named project here, and while it isn't open here
+// that computer sends them (peer/projectTabs.ts).
 
 const STORAGE_KEY = "lpm.tabTitles";
 

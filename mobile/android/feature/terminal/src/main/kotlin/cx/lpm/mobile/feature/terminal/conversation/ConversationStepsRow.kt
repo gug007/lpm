@@ -30,7 +30,7 @@ internal fun StepOpen(open: Boolean) {
 }
 
 /**
- * A run of steps in the conversation's list: its card, or one line for what it came to
+ * A run of steps in the conversation's list: its lines, or one line for what it came to
  * once the agent has written past it in the turn it's on. A run with a step the reader has
  * open by then stays as it is, rather than shut on what they read.
  */

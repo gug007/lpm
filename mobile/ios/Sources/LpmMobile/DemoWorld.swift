@@ -57,6 +57,9 @@ struct DemoWorld {
         // copy's `copySlot`, as their YAML would hold them (DemoCopyPorts).
         var copyPorts: Int? = nil
         var copySlot: Int? = nil
+        // An original's `copySetup` and `copyCleanup` (DemoCopyScripts).
+        var copySetup = ""
+        var copyCleanup = ""
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = nil
         var claudeAccounts: [String]? = nil
@@ -75,6 +78,14 @@ struct DemoWorld {
 
     var projects: [Project] = []
     var claude = ClaudeDemo()
+
+    struct TerminalRun {
+        var run: String
+        var name: String
+        var startedAt: Int
+        /// How it went, once it's over.
+        var over: String?
+    }
 
     struct BgRunLine {
         var at: Double
@@ -99,6 +110,11 @@ struct DemoWorld {
     var backgroundRuns: [BgRun] = []
     // Actions waiting to run after something, as the Mac holds them (run_after.rs).
     var runAfterWaits: [[String: Any]] = []
+    /// What the phone asked to be told the end of, as the Mac lists it (DemoTellWhen.swift).
+    var tellWhenWaits: [[String: Any]] = []
+    /// The command at work in each plain terminal, or the last one there.
+    var terminalRuns: [String: TerminalRun] = [:]
+    var terminalRunSeq = 0
     var limitReminders: [[String: Any]] = []
     // The Mac's to-dos (todos.rs), with the rev each change bumps.
     var todos = DemoTodo.seed()
@@ -189,6 +205,8 @@ struct DemoWorld {
         var tabKey: String?
         // A Claude tab whose turn stopped at a usage limit, as the Mac lists it.
         var limitStop: [String: Any]?
+        // The permission mode its Claude is in.
+        var mode = "default"
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: [[String: Any]] = []
         // Waits for its agent, then closes.
@@ -196,6 +214,9 @@ struct DemoWorld {
     }
 
     var terminals: [String: [Terminal]] = [:] // project -> terminals
+    /// The tabs the demo Mac shares (DemoTabShare.swift).
+    var tabShares: [DemoTabShare] = []
+    var tabShareSeq = 0
     // "<provider>:<sessionId>" -> the tab holding that conversation.
     var sessionTabs: [String: String] = ["claude:7c1e4f2a-tax": "demo-storefront-claude"]
 
@@ -214,6 +235,8 @@ struct DemoWorld {
     // phone watches.
     var conversations: [String: [[String: Any]]] = [:]
     var conversationWatches: Set<String> = []
+    /// The messages pinned in each tab's conversation, in its order.
+    var conversationPins: [String: [[String: Any]]] = [:]
     /// The subagents' own conversations watched, as "terminal/call".
     var agentConversationWatches: Set<String> = []
 
@@ -274,6 +297,9 @@ struct DemoWorld {
     var ciRerunAt: [String: Date] = [:] // project -> when its failed CI jobs were run again
     var ciMerged: Set<String> = [] // projects whose pull request was merged from the phone
     var reviewThreads = DemoReviewThread.seed // storefront's open review comments, as Reply and Resolve leave them
+    var prWaiting = [418, 421] // storefront's pull requests still waiting on your review (DemoPrReview.swift)
+    var prReviewersAsked = ["samlee"] // who #42 asks to review it
+    var prBranchUpdated = false // #42 already has main's new commits
     var ciMergeWatch: [String: [String: Any]] = [:] // project -> its armed Merge When Checks Pass
     var ciFixLoops: [String: DemoFixLoop] = [:] // project -> its Keep fixing until green run
     var ciFixLoopNextId = 1
@@ -445,6 +471,7 @@ struct DemoWorld {
         seedConfig()
         seedHistory(nowMs: nowMs)
         seedSeenAgents(nowMs: nowMs)
+        seedAgentAtWork(nowMs: nowMs)
     }
 
     private mutating func seedProjects() {
@@ -922,7 +949,7 @@ extension DemoWorld {
             "t": "git", "project": project, "ok": true,
             "isRepo": r.isRepo, "branch": r.branch, "detached": r.detached,
             "hasUpstream": r.hasUpstream, "ahead": r.ahead, "behind": r.behind,
-            "defaultBranch": r.defaultBranch, "ghCli": r.ghCli,
+            "defaultBranch": r.defaultBranch, "ghCli": r.ghCli, "canReviewPrs": r.ghCli,
             "files": r.files.map(gitFileDict),
         ]
         if let autoPulled = r.autoPulled { d["autoPulled"] = autoPulled }

@@ -16,6 +16,10 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.firstNew
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.SessionReadMark
+import cx.lpm.mobile.core.data.projects.canArchiveAgents
+import cx.lpm.mobile.core.data.projects.markSessionRead
+import cx.lpm.mobile.core.data.projects.markSessionUnread
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
@@ -29,6 +33,7 @@ import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.ChatCommand
+import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationForkMark
@@ -41,6 +46,7 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.OpenAgent
+import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -48,7 +54,10 @@ import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.finishedAgent
+import cx.lpm.mobile.core.model.lastReply
 import cx.lpm.mobile.core.model.livePlan
+import cx.lpm.mobile.core.model.oldestAt
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
@@ -188,7 +197,8 @@ class ConversationViewModel @AssistedInject constructor(
             ConversationRow.rows(list.items, splitAt = firstNew, forks = forks)
         }
         private val going by lazy {
-            ConversationRow.rows(list.items, live = true, splitAt = firstNew, forks = forks)
+            val items = ConversationAsk.withoutQuestion(list.items)
+            ConversationRow.rows(items, live = true, splitAt = firstNew, forks = forks)
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
@@ -354,6 +364,9 @@ class ConversationViewModel @AssistedInject constructor(
             showsImages = conversations?.showsImages == true,
             links = shown.links,
             newRow = newRow,
+            newEntry = shown.firstNew,
+            reply = ConversationRow.lastReply(rows),
+            readMark = readMark(shown, status.projects),
             plan = if (working) shown.plan else null,
             stopped = shown.stopped,
             compacted = shown.compacted,
@@ -366,6 +379,8 @@ class ConversationViewModel @AssistedInject constructor(
             screen = screen,
             heldUp = list.held,
             ahead = promptAhead.read(list.items, list.loaded, agent),
+            pins = list.pins,
+            placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more, list.items.oldestAt),
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }
@@ -390,6 +405,24 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun foldAgents(folded: Boolean) {
         conversations?.foldTray(target.terminal, folded)
+    }
+
+    private fun readMark(shown: Shown, projects: ProjectsState): SessionReadMark? =
+        SessionReadMark.of(
+            agent = projects.project(target.project)
+                ?.let { finishedAgent(it, target.terminal, clock.millis()) },
+            visit = shown.visit,
+            list = shown.list,
+            archives = this.projects?.canArchiveAgents == true
+        )
+
+    /** Marks the session's agent read, which reading it doesn't, or unread again. */
+    fun markRead(read: Boolean) {
+        if (read) {
+            session?.markSessionRead(target.terminal, target.project)
+        } else {
+            session?.markSessionUnread(target.terminal, target.project)
+        }
     }
 
     private fun agent(projects: ProjectsState): ProjectAgentRow? =

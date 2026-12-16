@@ -15,6 +15,7 @@ src = src.replace("import SwiftUI\n", "").replace("import UIKit", "import AppKit
 for old, new in [
     ("let gutter: AttributedString", "let gutter: NSAttributedString"),
     ("let code: AttributedString", "let code: NSAttributedString"),
+    ("var code: AttributedString", "var code: NSAttributedString"),
     ("let empty = AttributedString()", "let empty = NSAttributedString()"),
     ("gutter: AttributedString(gutter)", "gutter: gutter"),
     ("code: AttributedString(code)", "code: code"),

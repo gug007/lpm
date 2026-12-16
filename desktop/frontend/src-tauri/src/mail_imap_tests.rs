@@ -99,7 +99,8 @@ fn idling_hands_back_on_a_quiet_spell_and_hears_new_mail() {
     let mut imap = imap("+ idling\r\n* 413 EXI");
     imap.idle().unwrap();
     assert!(imap.news().unwrap().is_none());
-    imap.io.get_mut().said = Cursor::new(b"STS\r\n* 3 FETCH (FLAGS ())\r\na1 OK IDLE terminated\r\n".to_vec());
+    imap.io.get_mut().said =
+        Cursor::new(b"STS\r\n* 3 FETCH (FLAGS ())\r\na1 OK IDLE terminated\r\n".to_vec());
     assert_eq!(imap.news().unwrap(), Some(true));
     assert_eq!(imap.news().unwrap(), Some(false));
     imap.done().unwrap();

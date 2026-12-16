@@ -1,3 +1,4 @@
+import { detectedOs, usePlatform } from "@/lib/use-platform";
 import type { DemoLoad } from "./use-demo-frame";
 
 // The sample workspace's sidebar as the demo opens on it, in the seed's order
@@ -22,12 +23,18 @@ const WAITING = "rounded bg-[#2e2e2e] motion-safe:animate-pulse";
 const ARRIVE = "motion-safe:animate-[demo-load-arrive_0.35s_ease-out]";
 
 export function DemoSkeletonSidebar({ load }: { load: DemoLoad }) {
+  const platform = usePlatform();
+  const macWindow = platform === "ipad" || detectedOs(platform) === "macos";
   return (
     <div aria-hidden="true" className="hidden w-52 shrink-0 flex-col border-r border-[#2e2e2e] bg-[#1e1e1e] sm:flex lg:w-[260px]">
       <div className="flex h-11 shrink-0 items-center gap-2 px-[14px] pt-[7px]">
-        <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-        <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-        <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+        {macWindow && (
+          <>
+            <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+            <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+            <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+          </>
+        )}
       </div>
       <div className="h-[34px] shrink-0 pl-[18px] pt-[14px] text-xs font-medium uppercase leading-4 tracking-wider text-[#919191]">
         Projects

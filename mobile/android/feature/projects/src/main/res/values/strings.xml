@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Projects list -->
     <string name="projects_title">Projects</string>
     <string name="projects_updated">Updated %1$s</string>
@@ -12,13 +12,10 @@
     <string name="projects_none_hint">Add a folder on your Mac, clone a repository, or connect one over SSH.</string>
     <string name="projects_none_add">Add Project</string>
     <string name="projects_more">More</string>
-    <string name="projects_more_automations">More — automations have new messages</string>
+    <string name="projects_more_messages">More — unread messages</string>
     <string name="menu_automations">Automations</string>
-    <string name="menu_automations_count">Automations (%1$d)</string>
     <string name="menu_messages">Messages</string>
     <string name="menu_messages_count">Messages (%1$d)</string>
-    <string name="menu_todos">To-dos</string>
-    <string name="menu_todos_count">To-dos (%1$d)</string>
     <string name="menu_stats">Stats</string>
     <string name="menu_usage">Usage</string>
     <string name="menu_settings">Settings</string>
@@ -139,6 +136,7 @@
     <string name="remove_title">Remove duplicate?</string>
     <string name="project_remove_message">This deletes “%1$s” and its folder from disk. This can\'t be undone.</string>
     <string name="project_remove_worktree_message">This deletes “%1$s”: its worktree folder, everything inside it, and its branch %2$s. This can\'t be undone.</string>
+    <string name="project_remove_cleanup">Its cleanup script runs first: %1$s</string>
     <string name="project_remove_checking">Checking for unsaved work…</string>
     <string name="project_remove_unsaved">Work that exists only here:</string>
     <string name="project_remove_bullet">• %1$s</string>
@@ -207,6 +205,21 @@
     <string name="copy_ports_on">Every port moves up %1$s for each copy, so they run side by side. Applies to all of %2$s\'s copies.</string>
     <string name="copy_ports_fixed">uses %1$s itself</string>
     <string name="copy_ports_env">Each service gets $PORT, and $LPM_PORT_&lt;SERVICE&gt; for the others.</string>
+    <string name="duplicate_advanced">Advanced</string>
+    <string name="expanded">Expanded</string>
+    <string name="collapsed">Collapsed</string>
+    <string name="copy_scripts_none">No scripts</string>
+    <string name="copy_scripts_both">Setup and cleanup scripts</string>
+    <string name="copy_scripts_need_ok">The repo\'s scripts need your OK</string>
+    <string name="copy_scripts_held">The scripts in this repo\'s .lpm.yml don\'t run until you allow them.</string>
+    <string name="copy_scripts_allow">Allow</string>
+    <string name="copy_scripts_footer">Both run for every copy of %1$s, however it\'s made or deleted. $LPM_PROJECT_NAME is the copy\'s name and $LPM_ORIGINAL_ROOT is %1$s\'s folder.</string>
+    <string name="copy_setup_title">Setup script</string>
+    <string name="copy_setup_hint">Runs in the copy once it\'s made, before anything starts in it.</string>
+    <string name="copy_cleanup_title">Cleanup script</string>
+    <string name="copy_cleanup_hint">Runs in the copy just before it\'s deleted.</string>
+    <string name="copy_script_from_repo">From .lpm.yml</string>
+    <string name="copy_script_use_repo">Use the one in .lpm.yml</string>
     <string name="duplicate_run_one">Run on the copy</string>
     <plurals name="duplicate_run_many">
         <item quantity="one">Run on %1$d copy</item>
@@ -241,7 +254,7 @@
     <string name="menu_view">View</string>
     <string name="menu_view_terminal">Terminal</string>
     <string name="menu_view_conversation">Chat</string>
-    <string name="menu_view_layout">Layout</string>
+    <string name="menu_view_chat_view">Chat View</string>
     <string name="menu_find_in_terminal">Find in Terminal</string>
     <string name="menu_stop">Stop</string>
     <string name="menu_start">Start</string>
@@ -400,6 +413,10 @@
 
     <!-- Service editor -->
     <string name="service_add_title">Add Service</string>
+    <string name="no_services_title">No services found</string>
+    <string name="no_services_message">lpm looks for them in package.json, Procfile, compose and other project files.</string>
+    <string name="no_services_just_terminals">Just Terminals</string>
+    <string name="no_services_remove_failed">Couldn\'t remove the placeholder service</string>
     <string name="service_edit_title">Edit Service</string>
     <string name="service_loading">Loading service…</string>
     <string name="service_save_failed">Couldn\'t save service</string>
@@ -439,6 +456,8 @@
     <string name="new_tab_model_section">Model</string>
     <string name="new_tab_model">Model</string>
     <string name="new_tab_effort">Effort</string>
+    <string name="new_tab_mode_section">Mode</string>
+    <string name="new_tab_mode">Mode</string>
     <string name="new_tab_model_footer">Applies to this tab only.</string>
     <string name="new_tab_first_prompt">First prompt</string>
     <string name="new_tab_prompt_placeholder">Task for %1$s (optional)</string>
@@ -576,4 +595,82 @@
     <string name="talk_step">Step</string>
     <string name="talk_add_step">Add a step</string>
     <string name="talk_answer_reader">Talk</string>
+    <!-- Reviewing pull requests (iOS PrInboxScreen, PrReviewScreen, PrFilesScreen, PrReviewersSheet) -->
+    <string name="git_waiting_review">Waiting for Your Review</string>
+    <plurals name="git_waiting_review_count">
+        <item quantity="one">%d pull request</item>
+        <item quantity="other">%d pull requests</item>
+    </plurals>
+    <string name="git_section_waiting">Waiting for your review</string>
+    <string name="git_reviewers">Reviewers…</string>
+    <string name="git_update_branch">Update Branch</string>
+    <string name="git_update_branch_running">Updating…</string>
+    <string name="git_update_branch_detail">Bring in %1$s\'s new commits</string>
+    <string name="git_update_branch_base">the base branch</string>
+    <string name="pr_asking">Asking GitHub…</string>
+    <string name="pr_inbox_empty_title">Nothing waiting on you</string>
+    <string name="pr_inbox_empty_description">No open pull request in this repository asks for your review.</string>
+    <string name="pr_retry">Retry</string>
+    <string name="pr_loading_diff">Loading diff…</string>
+    <string name="pr_number">#%d</string>
+    <string name="pr_meta">#%1$d · %2$s · </string>
+    <string name="pr_draft">Draft</string>
+    <plurals name="pr_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="pr_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="pr_comments">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+    <string name="pr_open_github">Open on GitHub</string>
+    <string name="pr_branches">%1$s → %2$s</string>
+    <string name="pr_show_description">Shows the whole description</string>
+    <string name="pr_files_changed">Files changed</string>
+    <string name="pr_conversation">Conversation</string>
+    <string name="pr_reviewers">Reviewers</string>
+    <string name="pr_closed">This pull request is %s.</string>
+    <string name="pr_your_review">Your review</string>
+    <string name="pr_placeholder_approve">Leave a comment (optional)</string>
+    <string name="pr_placeholder_changes">What needs to change?</string>
+    <string name="pr_placeholder_comment">Leave a comment</string>
+    <plurals name="pr_notes_go">
+        <item quantity="one">%d note on a line goes with it</item>
+        <item quantity="other">%d notes on lines go with it</item>
+    </plurals>
+    <string name="pr_new_commits">New commits came in. Look at the files again before you send your review.</string>
+    <string name="pr_submit">Submit review</string>
+    <string name="pr_sending">Sending…</string>
+    <string name="pr_mine_footer">This is your pull request, so GitHub takes a comment but not an approval.</string>
+    <string name="pr_changes_footer">Say what needs to change.</string>
+    <plurals name="pr_files_more">
+        <item quantity="one">Showing the first %d files. Open the pull request on GitHub for the rest.</item>
+        <item quantity="other">Showing the first %d files. Open the pull request on GitHub for the rest.</item>
+    </plurals>
+    <string name="pr_binary">Binary file</string>
+    <string name="pr_too_big">This diff is too big to show here. Open the pull request on GitHub to read it.</string>
+    <string name="pr_renamed">Renamed from %s</string>
+    <string name="pr_no_changes">No changes to show</string>
+    <string name="pr_truncated">This diff is too long to show in full.</string>
+    <string name="pr_line_hint_new">Leaves a note on this line</string>
+    <string name="pr_line_hint_edit">Edits your note</string>
+    <string name="pr_file_show">Shows the file\'s changes</string>
+    <string name="pr_file_hide">Hides the file\'s changes</string>
+    <string name="pr_your_note">Your note</string>
+    <string name="pr_note_spoken">Your note on line %1$d: %2$s</string>
+    <string name="pr_note_hint">Edits it</string>
+    <string name="pr_note_where">%1$s, line %2$d</string>
+    <string name="pr_note_footer">Your notes go to GitHub with your review, each on its line.</string>
+    <string name="pr_note_delete">Delete Note</string>
+    <string name="pr_note_new">New Note</string>
+    <string name="pr_note_edit">Edit Note</string>
+    <string name="pr_no_comments_title">No comments yet</string>
+    <string name="pr_no_comments_description" tools:ignore="PluralsCandidate">Nobody has commented on #%d yet.</string>
+    <string name="pr_reviewers_search">Find someone</string>
+    <string name="pr_reviewers_none">GitHub lists nobody else who can review this repository.</string>
+    <string name="pr_reviewers_footer">Checked people are asked to review. GitHub tells them.</string>
 </resources>

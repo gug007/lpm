@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
-import cx.lpm.mobile.core.data.automations.AutomationsState
-import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
@@ -20,15 +18,19 @@ import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.allowCopyScripts
 import cx.lpm.mobile.core.data.projects.archiveAgent
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.canPinProjects
 import cx.lpm.mobile.core.data.projects.canSetCopyPorts
+import cx.lpm.mobile.core.data.projects.canSetCopyScripts
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
+import cx.lpm.mobile.core.data.projects.loadCopyScripts
 import cx.lpm.mobile.core.data.projects.markAgentSeen
 import cx.lpm.mobile.core.data.projects.markAgentUnread
+import cx.lpm.mobile.core.data.projects.saveCopyScripts
 import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.data.projects.setPinned
 import cx.lpm.mobile.core.data.projects.setProjectAbout
@@ -40,17 +42,16 @@ import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.tips.TipsStore
 import cx.lpm.mobile.core.data.tips.firstOpen
-import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
-import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.WorkStatusInput
+import cx.lpm.mobile.feature.projects.duplicate.CopyScriptsActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -77,11 +78,9 @@ class ProjectsViewModel @Inject constructor(
 ) : ViewModel() {
     private val projects: ProjectsStore = session.store()
     private val terminals: TerminalsStore = session.store()
-    private val automations: AutomationsStore = session.store()
     private val machines: MachineImporter = session.store()
     private val git: GitStore = session.store()
     private val dialogs: AgentDialogStore = session.store()
-    private val todos: TodosStore = session.store()
     private val icons: LinkIconStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val removing = MutableStateFlow<String?>(null)
@@ -90,11 +89,11 @@ class ProjectsViewModel @Inject constructor(
 
     val linkIcons: StateFlow<Map<String, SiteIcon>> = icons.icons
 
-    /** The replies not read yet, for the strip over the list and the More menu's count. */
-    val unreadReplies: StateFlow<List<AgentReply>> = session.store<AgentRepliesStore>().replies
-        .map { replies -> replies.filter { it.unread } }
+    /** How many replies aren't read yet, for the More menu's count. */
+    val unreadReplies: StateFlow<Int> = session.store<AgentRepliesStore>().replies
+        .map { replies -> replies.count { it.unread } }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val link: Flow<Pair<LinkState, LinkView>> =
         combine(session.link.state, session.link.views, ::Pair)
@@ -102,27 +101,13 @@ class ProjectsViewModel @Inject constructor(
     private val listed: Flow<Pair<ProjectsState, AgentDialogState>> =
         combine(projects.state, dialogs.state, ::Pair)
 
-    // Only the count the More menu shows, so editing a to-do doesn't rebuild the list.
-    private val todosOpen: Flow<Int?> =
-        todos.state.map { it.openCount.takeIf { _ -> it.available } }.distinctUntilChanged()
-
     private val extras: Flow<ListExtras> = combine(
         terminals.state,
-        automations.state,
         expanded,
         feeds.shownIds,
-        combine(tips.closed, todos.state, ::Pair)
-    ) { t, jobs, open, shown, (closed, todo) ->
-        ListExtras(
-            t.terminalTitles,
-            jobs,
-            open,
-            shown,
-            closed,
-            todo.openCount.takeIf {
-                todo.available
-            }
-        )
+        tips.closed
+    ) { t, open, shown, closed ->
+        ListExtras(t.terminalTitles, open, shown, closed)
     }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
@@ -153,11 +138,9 @@ class ProjectsViewModel @Inject constructor(
     /** What the list reads besides the session, the link and the projects. */
     private data class ListExtras(
         val titles: Map<String, Map<String, String>>,
-        val jobs: AutomationsState,
         val open: Map<String, Boolean>,
         val shownMachines: Set<String>,
-        val closedTips: Set<String>,
-        val todosOpen: Int?
+        val closedTips: Set<String>
     )
 
     private fun buildState(
@@ -171,7 +154,6 @@ class ProjectsViewModel @Inject constructor(
     ): ProjectsUiState {
         val ready = s.isReady
         val stale = link.listAsOf != null && !ready
-        val jobs = extras.jobs
         val inputs = RowInputs(
             terminalTitles = extras.titles,
             queued = link.queued,
@@ -222,9 +204,9 @@ class ProjectsViewModel @Inject constructor(
             canEditAbout = projects.canEditAbout,
             projects = p.projects,
             canSetCopyPorts = projects.canSetCopyPorts,
+            canSetCopyScripts = projects.canSetCopyScripts,
+            copyScripts = p.copyScripts,
             duplicateProgress = p.duplicateProgress,
-            automationsUnread = jobs.unread,
-            todosOpen = extras.todosOpen,
             workStatusMenu = p.workStatusMenu,
             pendingArchive = p.pendingAgentArchive,
             dialogFeedback = asks.feedback
@@ -323,12 +305,19 @@ class ProjectsViewModel @Inject constructor(
 
     fun setCopyPorts(project: Project, on: Boolean) = projects.setCopyPorts(project, on)
 
+    val copyScriptsActions = CopyScriptsActions(
+        projects::loadCopyScripts,
+        projects::saveCopyScripts,
+        projects::allowCopyScripts
+    )
+
     fun requestLinkIcon(link: AboutLink) = icons.request(link)
 
     /** Remove was asked for: read the copy's git status for what only it holds. */
     fun checkRemoval(project: Project) {
         removing.value = project.name
         git.load(project.name)
+        projects.loadCopyScripts(project)
     }
 
     fun endRemovalCheck() {
@@ -357,6 +346,8 @@ class ProjectsViewModel @Inject constructor(
     fun exitDemo() = session.exitDemo()
 
     fun toggleShown(macId: String) = feeds.toggle(macId)
+
+    fun listAppeared(appeared: Boolean) = feeds.listAppeared(appeared)
 
     fun addMachine() = session.beginAddMac()
 

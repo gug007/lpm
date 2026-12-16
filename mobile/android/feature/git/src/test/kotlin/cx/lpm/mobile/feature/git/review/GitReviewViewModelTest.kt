@@ -62,7 +62,7 @@ class GitReviewViewModelTest {
         assertEquals(state.headers.sumOf { it.added ?: 0 }, state.added)
         assertEquals(state.headers.sumOf { it.removed ?: 0 }, state.removed)
         assertEquals(22, state.headers.single { it.path == "lib/payments.ts" }.added)
-        assertEquals(DiffBlockKind.Hunk, state.blocks("lib/payments.ts").first().block.kind)
+        assertEquals(DiffBlockKind.Code, state.blocks("lib/payments.ts").first().block.kind)
         assertEquals(ReviewRow.CreatePullRequest, state.rows.last())
         assertEquals(4, state.selectedCount)
         assertTrue(state.commitFiles.all { it.selected })

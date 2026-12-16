@@ -17,6 +17,8 @@ import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
  */
 @Immutable
 class ProjectsSlots(
+    /** The rows over the projects in two panes: Automations and To-dos (`:app`). */
+    val leadingRows: @Composable () -> Unit = {},
     /**
      * The bar over a list for a connection problem this phone can fix, about the
      * screen's own session (`:feature:connection`).

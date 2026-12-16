@@ -100,10 +100,27 @@ fn png_of(image: *mut objc2::runtime::AnyObject) -> Option<Vec<u8>> {
 /// protocol, whose clip is in page coordinates (scroll included).
 #[cfg(windows)]
 pub(crate) fn capture(wv: &tauri::Webview, clip: Clip) -> Option<String> {
+    screenshot(wv, capture_params(clip))
+}
+
+/// The page as it shows now, as base64 JPEG.
+#[cfg(windows)]
+pub(crate) fn capture_visible(wv: &tauri::Webview) -> Option<String> {
+    let params = serde_json::json!({ "format": "jpeg", "quality": 90 });
+    screenshot(wv, params.to_string())
+}
+
+/// Only Windows needs one: macOS darkens the page itself (page_holes/macos.rs).
+#[cfg(not(windows))]
+pub(crate) fn capture_visible(_wv: &tauri::Webview) -> Option<String> {
+    None
+}
+
+#[cfg(windows)]
+fn screenshot(wv: &tauri::Webview, params: String) -> Option<String> {
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
     use windows_core::HSTRING;
 
-    let params = capture_params(clip);
     let (tx, rx) = mpsc::channel::<Option<String>>();
     let asked = wv.with_webview(move |pv| unsafe {
         let Ok(core) = pv.controller().CoreWebView2() else {

@@ -16,7 +16,7 @@ vi.mock("./sendToNewTab", () => ({
   startPromptInNewTab: app.start,
 }));
 
-import { fixTabs, preferredFixOption, startFix } from "./ciFix";
+import { fixTabs, preferredFixOption, startFix, startOption } from "./ciFix";
 import { loadRememberedChild } from "./components/splitPrimary";
 import { saveLaunchpadAction } from "./launchpadAgentActions";
 
@@ -76,6 +76,19 @@ describe("preferredFixOption", () => {
     expect(preferredFixOption(fixTabs("api"))?.id).toBe("codex-fast");
     app.projects = [{ name: "plain", actions: [] } as unknown as ProjectInfo];
     expect(preferredFixOption(fixTabs("plain"))?.id).toBe("codex");
+  });
+});
+
+describe("startOption", () => {
+  it("leaves the agent fixes start alone", () => {
+    withActions([claudeMax, codex]);
+    expect(startOption("web", fixTabs("web")[1].options[0], "look at this")).toBe(true);
+    expect(preferredFixOption(fixTabs("web"))?.id).toBe("claude-max:claude");
+  });
+
+  it("says when the action asks for something before it starts", () => {
+    withActions([worktree]);
+    expect(startOption("web", fixTabs("web")[0].options[0], "look at this")).toBe(false);
   });
 });
 

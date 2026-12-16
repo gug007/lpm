@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentDialog } from "../agentDialog";
-import { askedSteps, askTitle, diffCounts, optionText, stepAsked, waitingStep } from "./ask";
+import { askedSteps, askTitle, diffCounts, optionText, stepAsked, waitingStep, withoutQuestion } from "./ask";
 import type { ConversationItem, ToolItem } from "./types";
 
 const tool = (id: string, extra: Partial<ToolItem> = {}): ToolItem => ({
@@ -13,6 +13,19 @@ describe("waitingStep", () => {
     const items = [prompt("p"), tool("a"), tool("b", { state: "done" }), tool("c"), tool("d", { state: "done" })];
     expect(waitingStep(items)?.id).toBe("c");
     expect(waitingStep([tool("a"), prompt("p"), tool("b", { state: "done" })])).toBeUndefined();
+  });
+});
+
+describe("withoutQuestion", () => {
+  const question = tool("q", { what: "other", verb: "Asking", subject: "Which one?" });
+
+  it("leaves out the question the agent waits on, and no other step", () => {
+    expect(withoutQuestion([prompt("p"), tool("a"), question]).map((item) => item.id)).toEqual(["p", "a"]);
+  });
+
+  it("keeps one that was answered, or left behind in a turn before", () => {
+    const items = [prompt("p"), question, prompt("n"), { ...question, id: "r", verb: "Asked", state: "done" as const }];
+    expect(withoutQuestion(items)).toBe(items);
   });
 });
 

@@ -484,7 +484,8 @@ class GitStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    private fun announce(project: String, text: String) = notices.show(project, GitNotice(text))
+    /** A short confirmation on the project's screen ("Pulled", "Branch updated"). */
+    fun announce(project: String, text: String) = notices.show(project, GitNotice(text))
 
     private fun arm(op: String, project: String, millis: Long, fire: () -> Unit) =
         timeout.arm(gitTimeoutKey(op, project), millis, fire)

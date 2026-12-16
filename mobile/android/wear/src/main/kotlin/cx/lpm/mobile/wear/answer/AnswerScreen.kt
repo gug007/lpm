@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -16,10 +17,11 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import cx.lpm.mobile.core.watch.WatchButton
 import cx.lpm.mobile.core.watch.WatchItem
+import cx.lpm.mobile.wear.R
 import cx.lpm.mobile.wear.ui.WearColors
 
 /**
- * A notification opened from the list (iOS `AnswerView`): what it asks, then its buttons.
+ * An item opened from the list (iOS `AnswerView`): what it asks, then its buttons.
  * A press goes to the Mac through the phone; then a moment of "Sent", or why not.
  */
 @Composable
@@ -68,7 +70,19 @@ fun AnswerScreen(
                     )
                 }
             }
-            item { AnswerButtons(item, state.pressed, onPress) }
+            item {
+                if (item.buttons.isEmpty()) {
+                    Text(
+                        stringResource(R.string.wear_answer_on_phone),
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    AnswerButtons(item, state.pressed, onPress)
+                }
+            }
         }
     }
 }

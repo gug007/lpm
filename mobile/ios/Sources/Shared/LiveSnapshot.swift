@@ -78,6 +78,8 @@ struct LiveSnapshot: Codable, Equatable {
     var waiting: Int
     var working: Int
     var agents: [Agent]
+    /// When the Mac sent it, in millis; nil on the app's own reading.
+    var ts: Int?
 
     var lead: Agent? { agents.first }
 
@@ -94,6 +96,7 @@ struct LiveSnapshot: Codable, Equatable {
         waiting = try c.decodeIfPresent(Int.self, forKey: .waiting) ?? 0
         working = try c.decodeIfPresent(Int.self, forKey: .working) ?? 0
         agents = try c.decodeIfPresent([Agent].self, forKey: .agents) ?? []
+        ts = try c.decodeIfPresent(Int.self, forKey: .ts)
     }
 
     static func open(blob: String) -> LiveSnapshot? {

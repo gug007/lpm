@@ -4,12 +4,15 @@ import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
+import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTodo
+import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
 
@@ -39,6 +42,12 @@ data class ConversationUiState(
      * divider goes above it, and the screen opens there.
      */
     val newRow: String? = null,
+    /** That entry, which another view of the chat can draw in a row of its own. */
+    val newEntry: String? = newRow,
+    /** The reply the session ends on, whose line offers Mark as Read; null without one. */
+    val reply: String? = null,
+    /** What the session says of its finished agent. */
+    val readMark: SessionReadMark? = null,
     /** The to-do list the turn going on last left, pinned under the list. */
     val plan: List<ConversationTodo>? = null,
     /** How long each stopped turn ran, in seconds, by its notice. */
@@ -69,6 +78,10 @@ data class ConversationUiState(
     val heldUp: ConversationHeld? = null,
     /** The newest entry is a prompt the agent's status hasn't caught up with ([ConversationPromptAhead]). */
     val ahead: Boolean = false,
+    /** The messages pinned; null where the Mac can't keep them. */
+    val pins: List<ConversationPin>? = null,
+    /** The pins in the conversation's order, with the row each is in. */
+    val placed: List<PlacedPin> = emptyList(),
     val connected: Boolean = true
 ) {
     val working: Boolean get() = agent?.state == AgentState.Working
@@ -92,6 +105,14 @@ data class ConversationUiState(
                             (items.lastOrNull()?.startsTurn ?: true)
                         )
                 )
+
+    /** The grey lines show until the working line does, which tells of the same wait. */
+    val awaitingShown: Boolean get() = awaiting && !working
+
+    /** Mark as Read on a line of its own, under a session that ended without a reply. */
+    val marksReadAlone: Boolean
+        get() = readMark != null && reply == null && !paced && !ahead && items.isNotEmpty() &&
+            sending.isEmpty()
 
     val isEmpty: Boolean get() = rows.isEmpty() && sending.isEmpty()
 

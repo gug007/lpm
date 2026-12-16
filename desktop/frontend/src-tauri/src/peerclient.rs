@@ -11,6 +11,7 @@
 //
 // Style matches the rest of the codebase: std::thread + blocking tungstenite, one
 // thread per connection, no tokio in the connection path.
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::peer::{self, PeerEntry, SharedConfig};
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -18,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{self, SyncSender, TryRecvError};
+use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -42,6 +43,9 @@ pub(crate) use share::{
 pub(crate) use wake::peer_wake;
 
 const POLL: Duration = Duration::from_millis(25);
+/// How long the host stays quiet before the loop stops reading the socket
+/// itself (see `connect_session`): longer than the gaps in a stream.
+const LINGER: Duration = Duration::from_millis(250);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3); // per-candidate dial cap when pairing
 const FORGET_GRACE: Duration = Duration::from_millis(300); // for a last frame to leave before disconnecting
@@ -103,7 +107,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 19] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 20] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -119,6 +123,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 19] = [
     ("supportsHostJobs", |c| &c.supports_host_jobs),
     ("supportsPortTunnel", |c| &c.supports_port_tunnel),
     ("supportsHandoff", |c| &c.supports_handoff),
+    ("supportsHandoffMemory", |c| &c.supports_handoff_memory),
     ("supportsTabShare", |c| &c.supports_tab_share),
     ("supportsAgentFiles", |c| &c.supports_agent_files),
     ("supportsAgentExec", |c| &c.supports_agent_exec),
@@ -167,12 +172,13 @@ struct PeerConn {
     supports_limits: AtomicBool,      // host trades Claude usage limits (agent_limits_share.rs)
     supports_tab_share: AtomicBool,   // this Mac may share the host's tabs (tabshare/machines.rs)
     supports_handoff: AtomicBool, // host takes a session from here and gives one back (handoffhost.rs)
+    supports_handoff_memory: AtomicBool, // ...a Codex or OpenCode one too, as its session memory
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
-    host_home: Mutex<String>, // its home folder as it writes paths; empty when it didn't say
+    host_home: Mutex<String>,  // its home folder as it writes paths; empty when it didn't say
     // The phones this Mac is relaying to the host, by channel: where the frames
     // the host sends each one go.
     phones: Mutex<HashMap<u64, SyncSender<String>>>,
@@ -251,6 +257,7 @@ impl PeerConn {
             supports_limits: AtomicBool::new(false),
             supports_tab_share: AtomicBool::new(false),
             supports_handoff: AtomicBool::new(false),
+            supports_handoff_memory: AtomicBool::new(false),
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
@@ -272,6 +279,14 @@ impl PeerConn {
                 .map_err(|_| "peer send queue full".to_string()),
             None => Err(PEER_NOT_CONNECTED.to_string()),
         }
+    }
+
+    /// Wake the connection's loop. False once it has no queue: the link
+    /// dropped or was retired.
+    fn wake(&self) -> bool {
+        self.out.lock().unwrap().as_ref().is_some_and(|tx| {
+            !matches!(tx.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+        })
     }
 
     /// Queue a frame, waiting for room rather than dropping it: a tunnelled byte
@@ -608,6 +623,9 @@ impl PeerClientHub {
             .clone();
         conn.enabled.store(true, Ordering::SeqCst);
         let generation = conn.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        // A retired loop asleep on an idle link has to leave before the new
+        // session takes `out`, or its cleanup would drop that session too.
+        conn.wake();
         drop(conns);
         let hub = self.clone();
         let conn2 = conn.clone();
@@ -1031,6 +1049,15 @@ impl PeerClientHub {
         result.unwrap_or_else(|| Err(PEER_REQUEST_TIMED_OUT.to_string()))
     }
 
+    /// Whether the machine shares its own sidebar layout (hostfolders.rs), which
+    /// then is the order its projects show in here.
+    pub(crate) fn shares_layout(&self, slug: &str) -> bool {
+        let conns = self.inner.conns.lock().unwrap();
+        conns
+            .get(slug)
+            .is_some_and(|c| c.supports_host_folders.load(Ordering::Relaxed))
+    }
+
     /// Every enabled peer with whether it is up and can arm a phone pairing, for
     /// handing this Mac's machines to a phone (remote_machines.rs).
     pub(crate) fn phone_machines(&self) -> Vec<PhoneMachine> {
@@ -1188,6 +1215,15 @@ impl PeerClientHub {
             slug,
             |c| c.supports_handoff.load(Ordering::Relaxed),
             &format!("the other {MACHINE} needs to update lpm to continue a session there"),
+        )
+    }
+
+    /// Guard: the peer must also take a Codex or OpenCode session as its memory.
+    pub(crate) fn require_handoff_memory(&self, slug: &str) -> Result<(), String> {
+        self.require_feature(
+            slug,
+            |c| c.supports_handoff_memory.load(Ordering::Relaxed),
+            &format!("the other {MACHINE} needs to update lpm to continue this agent there"),
         )
     }
 
@@ -1848,8 +1884,27 @@ fn autosync_engine(app: Option<&AppHandle>) -> Option<crate::autosync::Engine> {
 
 // --- connection thread --------------------------------------------------------
 
+/// What a disconnected peers row shows: its error and its SSH forward's state.
+type Shown = (String, &'static str);
+
+impl PeerConn {
+    fn shown(&self) -> Shown {
+        let tunnel = self.tunnel.lock().unwrap().as_ref().map_or("", |t| t.state().as_str());
+        (self.last_error.lock().unwrap().clone(), tunnel)
+    }
+}
+
+/// Whether a dial that ended changes what the peers rows show. A machine that's
+/// away fails the same way every 30 s, and each `peer-state-changed` reloads the
+/// window's lists and every phone's machine list. A retired connection always
+/// tells: its row goes or starts over.
+fn shows_change(was_up: bool, retired: bool, told: Option<&Shown>, now: &Shown) -> bool {
+    was_up || retired || told != Some(now)
+}
+
 fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
     let mut backoff = BACKOFF_MIN;
+    let mut told: Option<Shown> = None;
     loop {
         if !conn.enabled.load(Ordering::SeqCst)
             || conn.generation.load(Ordering::SeqCst) != generation
@@ -1875,7 +1930,7 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
                 *conn.last_error.lock().unwrap() = e;
             }
         }
-        conn.connected.store(false, Ordering::Relaxed);
+        let was_up = conn.connected.swap(false, Ordering::Relaxed);
         conn.supports_sync.store(false, Ordering::Relaxed);
         conn.supports_sync2.store(false, Ordering::Relaxed);
         *conn.out.lock().unwrap() = None;
@@ -1885,10 +1940,14 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
         conn.phones.lock().unwrap().clear();
         crate::porttunnel::drop_client_conn(&conn.slug);
         conn.fail_pending(PEER_DISCONNECTED);
-        emit_state_changed(&hub);
-        if !conn.enabled.load(Ordering::SeqCst)
-            || conn.generation.load(Ordering::SeqCst) != generation
-        {
+        let retired = !conn.enabled.load(Ordering::SeqCst)
+            || conn.generation.load(Ordering::SeqCst) != generation;
+        let now = conn.shown();
+        if shows_change(was_up, retired, told.as_ref(), &now) {
+            emit_state_changed(&hub);
+        }
+        told = Some(now);
+        if retired {
             return;
         }
         std::thread::sleep(backoff);
@@ -2514,6 +2573,10 @@ fn connect_session(
         has_feature(crate::handoffhost::HANDOFF_FEATURE),
         Ordering::Relaxed,
     );
+    conn.supports_handoff_memory.store(
+        has_feature(crate::handoffhost::HANDOFF_MEMORY_FEATURE),
+        Ordering::Relaxed,
+    );
     conn.supports_agent_exec
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
     conn.supports_wake
@@ -2539,7 +2602,9 @@ fn connect_session(
     conn.connected.store(true, Ordering::Relaxed);
     hub.wake_over(&conn.slug);
     conn.last_error.lock().unwrap().clear();
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
+    let woken = conn.clone();
+    let watch =
+        InboundWatch::start(ws.get_ref().tcp(), move || woken.wake()).map_err(|e| e.to_string())?;
     // Re-subscribe every terminal the frontend currently has open, so a reconnect
     // transparently resumes them: each `sub` carries the offset already applied,
     // so a pane whose screen survived the drop gets only the bytes it missed.
@@ -2596,8 +2661,18 @@ fn connect_session(
     conn.health.reset();
     let mut last_ping = Instant::now();
     let mut last_heard = Instant::now();
-    let mut quick_until: Option<Instant> = None;
-    let mut quick = false;
+    // While the host sends something here (a terminal's output, a file's
+    // blocks), the loop reads the socket itself, waiting up to POLL for the
+    // next burst and sending what was queued in between, as it always did.
+    // Once the host is quiet for LINGER it hands the socket to `watch` and
+    // sleeps until a frame is queued for the host, the host sends again, or a
+    // second passes: an idle link wakes about once a second, and a busy one
+    // once per burst. A request of a run goes out at once (`write_out`), so the
+    // next one doesn't wait out POLL behind the ones before.
+    let mut pace = Pace::new(POLL);
+    let mut reading = true;
+    let mut woke = false;
+    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
     'main: loop {
         if !conn.enabled.load(Ordering::SeqCst)
             || conn.generation.load(Ordering::SeqCst) != generation
@@ -2606,13 +2681,15 @@ fn connect_session(
             let _ = ws.flush();
             return Ok(());
         }
+        if !reading && watch.arrived() {
+            reading = true;
+            let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
+        }
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
-                    if conn.in_run.swap(false, Ordering::Relaxed) {
-                        quick_until = Some(Instant::now() + crate::peer::QUICK_FOR);
-                    }
-                    if ws.write(Message::text(s)).is_err() {
+                    if write_out(&mut ws, conn, &mut pace, s).is_err() {
                         break 'main;
                     }
                 }
@@ -2624,10 +2701,7 @@ fn connect_session(
             break;
         }
         if last_ping.elapsed() >= PING_INTERVAL {
-            if ws
-                .write(Message::text(json!({ "t": "ping" }).to_string()))
-                .is_err()
-            {
+            if write_out(&mut ws, conn, &mut pace, json!({ "t": "ping" }).to_string()).is_err() {
                 break;
             }
             conn.health.pinged();
@@ -2636,37 +2710,101 @@ fn connect_session(
         if conn.health.changed() {
             emit_state_changed(hub);
         }
-        let _ = ws.flush();
-        // Quick for a moment after a request of a run goes out, so the next one
-        // goes out without waiting on POLL; a reply wakes the read by itself.
-        let want_quick = quick_until.is_some_and(|t| Instant::now() < t);
-        if want_quick != quick {
-            quick = want_quick;
-            let poll = if quick { crate::peer::QUICK_POLL } else { POLL };
-            let _ = ws.get_ref().tcp().set_read_timeout(Some(poll));
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
         }
-        match ws.read() {
-            Ok(msg) => {
-                last_heard = Instant::now();
-                if msg.is_close() {
-                    break;
-                }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        if is_revoked(txt) {
-                            return Err(peer::REVOKED.to_string());
-                        }
-                        handle_frame(conn, app.as_ref(), txt);
+        if reading && !pace.hurrying(Instant::now()) {
+            match ws.read() {
+                Ok(msg) => {
+                    last_heard = Instant::now();
+                    if !heard(conn, app.as_ref(), msg)? {
+                        break;
                     }
                 }
+                Err(WsError::Io(ref e))
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    if last_heard.elapsed() >= LINGER {
+                        reading = false;
+                        let _ = ws.flush();
+                        watch.resume();
+                    }
+                }
+                Err(_) => break,
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut => {}
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            continue;
+        }
+        if reading {
+            // In a hurry: only what is here already, so the queue isn't kept
+            // waiting on the next burst.
+            let _ = ws.get_ref().tcp().set_nonblocking(true);
+            let open = loop {
+                match ws.read() {
+                    Ok(msg) => {
+                        last_heard = Instant::now();
+                        match heard(conn, app.as_ref(), msg) {
+                            Ok(true) => {}
+                            other => break other,
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break Ok(true)
+                    }
+                    Err(_) => break Ok(false),
+                }
+            };
+            let _ = ws.get_ref().tcp().set_nonblocking(false);
+            if !open? {
+                break;
+            }
+            reading = false;
+            let _ = ws.flush();
+            watch.resume();
+        }
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if write_out(&mut ws, conn, &mut pace, s).is_err() {
+                    break;
+                }
+            }
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
+    Ok(())
+}
+
+/// Handle one message from the host: false once it closed the link, an error
+/// when it removed this machine.
+fn heard(conn: &Arc<PeerConn>, app: Option<&AppHandle>, msg: Message) -> Result<bool, String> {
+    if msg.is_close() {
+        return Ok(false);
+    }
+    if msg.is_text() {
+        if let Ok(txt) = msg.to_text() {
+            if is_revoked(txt) {
+                return Err(peer::REVOKED.to_string());
+            }
+            handle_frame(conn, app, txt);
+        }
+    }
+    Ok(true)
+}
+
+fn write_out(ws: &mut ClientWs, conn: &PeerConn, pace: &mut Pace, frame: String) -> Result<(), ()> {
+    if conn.in_run.swap(false, Ordering::Relaxed) {
+        pace.hurry(Instant::now(), crate::peer::QUICK_FOR);
+    }
+    ws.write(Message::text(frame)).map_err(|_| ())?;
+    pace.wrote();
     Ok(())
 }
 
@@ -2958,8 +3096,14 @@ pub(crate) fn parse_prefixed(id: &str) -> Option<(String, String)> {
 ///
 /// This RESTARTS lpm on that machine, which ends every agent running on it. The
 /// caller is responsible for having said so.
+/// `Ok(null)` when done, or `{ "needs": … }` when the host's sudo wants a
+/// password, which the caller asks for and sends back as `sudo_password`.
 #[tauri::command]
-pub async fn peer_update_host(hub: State<'_, PeerClientHub>, slug: String) -> Result<(), String> {
+pub async fn peer_update_host(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+    sudo_password: Option<String>,
+) -> Result<Value, String> {
     let hub = hub.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = {
@@ -2977,7 +3121,11 @@ pub async fn peer_update_host(hub: State<'_, PeerClientHub>, slug: String) -> Re
         if !target.is_set() {
             return Err("lpm can only update a host it reaches over SSH".into());
         }
-        crate::hostautoupdate::exclusive(&hub, &slug, || crate::peerssh::update(&target))
+        let password = sudo_password.as_deref().filter(|p| !p.is_empty());
+        let result = crate::hostautoupdate::exclusive(&hub, &slug, || {
+            crate::peerssh::update_with(&target, password)
+        });
+        crate::peersshsetup::host_job(&target, password, result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -2999,10 +3147,11 @@ pub async fn peer_uninstall_host(
     hub: State<'_, PeerClientHub>,
     slug: String,
     purge_data: bool,
+    sudo_password: Option<String>,
 ) -> Result<Value, String> {
     let hub_state = hub.inner().clone();
     let removal_slug = slug.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
         let (target, was_enabled) = {
             let cfg = hub_state.inner.config.lock().unwrap();
             let p = cfg
@@ -3021,8 +3170,9 @@ pub async fn peer_uninstall_host(
         // Before the ssh: the supervised forward keeps redialling a machine whose
         // app is being stopped, and its retries would race the removal.
         hub_state.stop_conn(&removal_slug, "removing lpm from this host");
+        let password = sudo_password.as_deref().filter(|p| !p.is_empty());
         let removed = crate::hostautoupdate::exclusive(&hub_state, &removal_slug, || {
-            crate::peerssh::uninstall(&target, purge_data)
+            crate::peerssh::uninstall(&target, purge_data, password)
         });
         // A removal that failed leaves a host that is still there and still ours
         // to talk to. Without this it would sit disconnected with nothing saying
@@ -3030,27 +3180,40 @@ pub async fn peer_uninstall_host(
         if removed.is_err() && was_enabled {
             hub_state.start_conn(&removal_slug);
         }
-        removed
+        crate::peersshsetup::host_job(&target, password, removed)
     })
     .await
     .map_err(|e| e.to_string())??;
+    if !outcome.is_null() {
+        return Ok(outcome);
+    }
     hub.drop_peer(&slug, "peer removed", Tell::Nothing)?;
     Ok(hub.peers_state())
 }
 
 /// Add a Linux host: reach it over SSH, install lpm if it isn't there, and pair
 /// through a forward — the flow that replaces "download a tarball, run three
-/// commands, copy a secret out of a terminal".
+/// commands, copy a secret out of a terminal". Each step is reported on
+/// `server-setup-progress` under `setup_id`; `answers` carries what the user
+/// was asked on an earlier run (see `peersshsetup`).
 #[tauri::command]
 pub async fn peer_add_ssh_host(
+    app: AppHandle,
     hub: State<'_, PeerClientHub>,
     target: crate::peertunnel::SshTarget,
     alias: String,
     install: bool,
+    answers: crate::peersshsetup::Answers,
+    setup_id: String,
 ) -> Result<Value, String> {
     let hub = hub.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::peerssh::add_host(&hub, &target, &alias, install)
+        let report = |p: crate::peersshsetup::Progress| {
+            let mut payload = serde_json::to_value(p).unwrap_or(Value::Null);
+            payload["id"] = json!(setup_id);
+            let _ = app.emit(crate::peersshsetup::PROGRESS_EVENT, payload);
+        };
+        crate::peersshsetup::add_host(&hub, &target, &alias, install, &answers, &report)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -3534,6 +3697,18 @@ fn local_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_machine_that_stays_away_tells_the_window_only_when_its_row_changes() {
+        let refused: Shown = ("connection refused".into(), "");
+        assert!(shows_change(false, false, None, &refused));
+        assert!(!shows_change(false, false, Some(&refused), &refused));
+        assert!(shows_change(false, false, Some(&refused), &("timed out".into(), "")));
+        assert!(shows_change(true, false, Some(&refused), &refused));
+        assert!(shows_change(false, true, Some(&refused), &refused));
+        let ssh: Shown = ("ssh exited with code 255".into(), "connecting");
+        assert!(shows_change(false, false, Some(&ssh), &(ssh.0.clone(), "down")));
+    }
 
     #[test]
     fn sub_frame_carries_from_only_once_an_offset_is_known() {

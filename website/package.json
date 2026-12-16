@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/build-demo-app.mjs --if-missing && next dev",
-    "build": "node scripts/build-demo-app.mjs && next build",
+    "build": "node scripts/check-config-docs.mjs && node scripts/check-fact-dates.mjs && node scripts/build-demo-app.mjs && next build",
     "demo-app": "node scripts/build-demo-app.mjs",
     "start": "next start",
     "lint": "eslint",

@@ -27,8 +27,10 @@ internal val emptyObject = JsonObject(emptyMap())
 internal val inboundParsers: Map<String, Parser> by lazy {
     sessionParsers + projectParsers + configParsers + terminalParsers + composerParsers +
         automationParsers + gitParsers + memoryNotesParsers + serviceParsers + commandParsers +
-        gitExtrasParsers + conversationParsers + talkParsers + runAfterParsers + todoParsers +
-        queuedParsers + mcpParsers + startCheckParsers
+        gitExtrasParsers + conversationParsers + talkParsers + runAfterParsers +
+        tellWhenParsers + todoParsers +
+        queuedParsers + mcpParsers + startCheckParsers + tabShareParsers +
+        prReviewParsers
 }
 
 internal fun decodeInbound(text: String): Inbound? {

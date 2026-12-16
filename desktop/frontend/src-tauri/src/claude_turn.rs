@@ -15,6 +15,7 @@
 // answer's first word stops Claude without a word in its transcript, and a
 // Claude killed mid-turn leaves one that reads as going on for good.
 use crate::agent_last_answer::{collect_tail, complete_lines, is_injected};
+use crate::agent_usage::timestamp_millis;
 use crate::agentkind::AgentKind;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -66,16 +67,7 @@ fn stop_key_since(pane: &str, since: i64) -> bool {
 /// that can't be told: not a Claude session key, a remote project, no
 /// transcript, or no record that says.
 fn transcript_says(project: &str, key: &str, account: Option<&str>) -> Option<bool> {
-    let session = key.strip_prefix(AgentKind::Claude.key_prefix())?;
-    if !crate::socketsrv::valid_session_id(session) {
-        return None;
-    }
-    let info = crate::config::spawn_info(project)
-        .ok()
-        .filter(|info| !info.is_remote)?;
-    let transcript = own_transcript(account, &info.root, session)
-        .or_else(|| crate::claude_dirs::find_transcript(&info.root, session).map(|(_, path)| path))
-        .or_else(|| profile_transcript(&info.root, session))?;
+    let transcript = transcript_of(project, key, account)?;
     let meta = std::fs::metadata(&transcript).ok()?;
     let stamp = (meta.len(), meta.modified().ok());
     if let Some(said) = read_before(&transcript, stamp) {
@@ -94,6 +86,94 @@ fn transcript_says(project: &str, key: &str, account: Option<&str>) -> Option<bo
     .flatten();
     remember(transcript, stamp, said);
     said
+}
+
+/// Looks several times a second for the prompt that takes over from a stopped
+/// turn: its transcript is found once, and read only as it changes.
+#[derive(Default)]
+pub struct QueueWatch {
+    since: i64,
+    transcript: Option<PathBuf>,
+    read: Option<(u64, Option<SystemTime>)>,
+}
+
+impl QueueWatch {
+    /// Whether a key pressed at `since` stopped the turn of the Claude session
+    /// behind `key` and a prompt queued behind it has started the next, which runs
+    /// no hook.
+    pub fn took_over(
+        &mut self,
+        project: &str,
+        key: &str,
+        account: Option<&str>,
+        since: i64,
+    ) -> bool {
+        if self.since != since {
+            *self = Self {
+                since,
+                ..Self::default()
+            };
+        }
+        if self.transcript.is_none() {
+            self.transcript = transcript_of(project, key, account);
+        }
+        let Some(transcript) = &self.transcript else {
+            return false;
+        };
+        let Ok(meta) = std::fs::metadata(transcript) else {
+            return false;
+        };
+        let stamp = Some((meta.len(), meta.modified().ok()));
+        if self.read == stamp {
+            return false;
+        }
+        self.read = stamp;
+        collect_tail(transcript, TAIL_BYTES, 1, |window, _| {
+            vec![took_over(window, since)]
+        })
+        .is_ok_and(|found| found.contains(&true))
+    }
+}
+
+fn took_over(window: &str, since: i64) -> bool {
+    let mut prompted = false;
+    for line in complete_lines(window).rev() {
+        let Ok(record) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if timestamp_millis(&record).is_some_and(|at| at < since) {
+            return false;
+        }
+        if record.get("type").and_then(Value::as_str) != Some("user")
+            || record.get("isSidechain") == Some(&Value::Bool(true))
+            || starts_no_turn(&record)
+        {
+            continue;
+        }
+        let Some(content) = record.pointer("/message/content") else {
+            continue;
+        };
+        if interrupted(content) {
+            return prompted;
+        }
+        prompted |= user_text(content).is_some();
+    }
+    false
+}
+
+/// The transcript of the session behind `key`. None for a key that isn't a
+/// Claude session's and a remote project.
+fn transcript_of(project: &str, key: &str, account: Option<&str>) -> Option<PathBuf> {
+    let session = key.strip_prefix(AgentKind::Claude.key_prefix())?;
+    if !crate::socketsrv::valid_session_id(session) {
+        return None;
+    }
+    let info = crate::config::spawn_info(project)
+        .ok()
+        .filter(|info| !info.is_remote)?;
+    own_transcript(account, &info.root, session)
+        .or_else(|| crate::claude_dirs::find_transcript(&info.root, session).map(|(_, path)| path))
+        .or_else(|| profile_transcript(&info.root, session))
 }
 
 /// Where the tab's own account keeps the session. A fork or a move to another

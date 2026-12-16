@@ -8,7 +8,7 @@ const ROWS = [
   },
   {
     label: "The login",
-    body: "Key-based SSH as root, or as a user with passwordless sudo, like the default ubuntu@ or debian@ login on most cloud images. lpm itself runs as root on the server. No password prompt can be answered during setup, so your key or ssh-agent has to be enough on its own.",
+    body: "SSH as root, or as a user who can use sudo, like the default ubuntu@ or debian@ login on most cloud images. lpm itself runs as root on the server. A key or ssh-agent is enough on its own. If the server asks for a password instead, for the login or for sudo, lpm asks you for it once during setup and doesn't keep it: a login password is used to add lpm's own key, which every later connection uses.",
   },
   {
     label: "Boot and containers",

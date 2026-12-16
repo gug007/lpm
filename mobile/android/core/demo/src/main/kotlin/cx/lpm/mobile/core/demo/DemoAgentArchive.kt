@@ -2,8 +2,8 @@ package cx.lpm.mobile.core.demo
 
 /**
  * Demo handlers for seen and archived agents (`agentArchive`), with the Mac's Keep
- * finished agents until archived on: opening a finished agent marks it seen, and it
- * stays listed until it's archived.
+ * finished agents until archived on: a finished agent marked read stays listed until
+ * it's archived.
  */
 internal fun DemoServer.registerAgentArchiveHandlers() {
     register("clearStatus") { o ->
@@ -164,25 +164,40 @@ internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
             "at" to stoppedAt
         )
     )
-    agentAnswers["demo-mobile-app-claude"] = mutableListOf(
-        DemoWorld.AgentAnswer(
-            text = "Settings now follows the system appearance, with its own override.\n\n" +
-                "- An **Appearance** row with System, Light and Dark\n" +
-                "- Colors come from the theme tokens, so nothing is hard-coded\n" +
-                "- Snapshot tests cover both themes\n\n" +
-                "Want me to add the same override to onboarding?",
-            at = nowMs - 9 * minute
+    fun answered(pane: String, prompt: String, endedAgo: Long, took: Long, reply: String) {
+        val ended = nowMs - endedAgo
+        conversations[pane] = mutableListOf(
+            mapOf(
+                "id" to "$pane/0",
+                "kind" to "prompt",
+                "text" to prompt,
+                "at" to ended - took
+            ),
+            mapOf("id" to "$pane/1", "kind" to "text", "text" to reply, "at" to ended)
         )
+        agentAnswers[pane] = mutableListOf(DemoWorld.AgentAnswer(text = reply, at = ended))
+    }
+    answered(
+        "demo-mobile-app-claude",
+        "Add dark mode to the settings screen",
+        endedAgo = 9 * minute,
+        took = 12 * minute + 11_000,
+        reply = "Settings now follows the system appearance, with its own override.\n\n" +
+            "- An **Appearance** row with System, Light and Dark\n" +
+            "- Colors come from the theme tokens, so nothing is hard-coded\n" +
+            "- Snapshot tests cover both themes\n\n" +
+            "Want me to add the same override to onboarding?"
     )
-    agentAnswers["demo-mobile-app-codex"] = mutableListOf(
-        DemoWorld.AgentAnswer(
-            text = "Removed 4 unused packages from package.json.\n\n" +
-                "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n" +
-                "- The lockfile is 1,200 lines shorter\n" +
-                "- Build and tests pass\n\n" +
-                "Nothing imports them any more, so this is safe to merge.",
-            at = nowMs - 41 * minute
-        )
+    answered(
+        "demo-mobile-app-codex",
+        "Remove dependencies nothing imports",
+        endedAgo = 41 * minute,
+        took = 95_000,
+        reply = "Removed 4 unused packages from package.json.\n\n" +
+            "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n" +
+            "- The lockfile is 1,200 lines shorter\n" +
+            "- Build and tests pass\n\n" +
+            "Nothing imports them any more, so this is safe to merge."
     )
     project("mobile-app")?.seen = listOf(
         seen(

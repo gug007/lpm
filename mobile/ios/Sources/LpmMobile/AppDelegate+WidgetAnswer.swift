@@ -23,12 +23,7 @@ extension AppDelegate {
     @MainActor
     private func send(_ answer: AgentWidgetAnswer) async -> String? {
         let sent = await answers.deliver(AgentAnswer(answer), live: answerLive)
-        let outcome: AgentWidgetAnswer.Outcome = switch sent {
-        case .sent: .sent
-        case .refused(let reason): .refused(reason)
-        case .failed(let reason): .unreachable(reason)
-        }
-        await Task.detached(priority: .userInitiated) { AgentWidgetStore.answered(answer, outcome) }.value
+        await Task.detached(priority: .userInitiated) { AgentWidgetStore.answered(answer, sent.forWidget) }.value
         return sent.failure
     }
 }

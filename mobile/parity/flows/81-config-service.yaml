@@ -38,6 +38,7 @@ tags: [demo, config, services]
 # An action row opens the action editor.
 - scrollUntilVisible:
     element: "Lint"
+    centerElement: true
 - tapOn: "Lint"
 - extendedWaitUntil:
     visible: "Edit Action"

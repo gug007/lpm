@@ -52,29 +52,29 @@ final class ConversationStepLinesTests: XCTestCase {
     private let words = ConversationRow.item(ConversationItem(["id": "w", "kind": "text", "text": "Checking the build."])!)
     private var steps: ConversationRow { .steps([tool("r")]) }
 
-    func testKeepsStepsRightUnderTheWordsThatCalledThemInTheCompactChatOnly() {
+    func testKeepsStepsRightUnderTheWordsThatCalledThemUnlessTheNewDividerIsBetween() {
         XCTAssertTrue(hugsWords(words, steps))
-        XCTAssertEqual(spaceAbove(words, steps, compact: true), 2)
-        XCTAssertEqual(spaceAbove(words, steps, compact: false), conversationRowGap)
+        XCTAssertEqual(spaceAbove(words, steps), 2)
+        XCTAssertEqual(spaceAbove(words, steps, startsNew: true), conversationRowGap)
     }
 
     func testKeepsStepsUnderAReplyCloseToo() {
         guard case .item(let text) = words else { return XCTFail() }
-        XCTAssertEqual(spaceAbove(.reply(text, lead: []), steps, compact: true), 2)
+        XCTAssertEqual(spaceAbove(.reply(text, lead: []), steps), 2)
     }
 
     func testLeavesMoreRoomAboveThePromptThatStartsTheNextTurn() {
         let prompt = ConversationRow.item(ConversationItem(["id": "p", "kind": "prompt", "text": "Ship it"])!)
-        XCTAssertEqual(spaceAbove(words, prompt, compact: false), 28)
-        XCTAssertEqual(spaceAbove(words, prompt, compact: true), 28)
-        XCTAssertEqual(spaceAbove(.day(Date(), first: "p"), prompt, compact: false), conversationRowGap)
-        XCTAssertEqual(spaceAbove(nil, prompt, compact: false), conversationRowGap)
+        XCTAssertEqual(spaceAbove(words, prompt), 28)
+        XCTAssertEqual(spaceAbove(words, prompt, startsNew: true), 28)
+        XCTAssertEqual(spaceAbove(.day(Date(), first: "p"), prompt), conversationRowGap)
+        XCTAssertEqual(spaceAbove(nil, prompt), conversationRowGap)
     }
 
     func testSpacesEverythingElseAsBefore() {
         XCTAssertFalse(hugsWords(steps, words))
-        XCTAssertEqual(spaceAbove(steps, words, compact: true), conversationRowGap)
-        XCTAssertEqual(spaceAbove(nil, steps, compact: true), conversationRowGap)
+        XCTAssertEqual(spaceAbove(steps, words), conversationRowGap)
+        XCTAssertEqual(spaceAbove(nil, steps), conversationRowGap)
         XCTAssertEqual(conversationRowGap, 14)
     }
 }

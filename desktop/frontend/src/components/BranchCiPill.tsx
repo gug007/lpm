@@ -41,7 +41,7 @@ export function BranchCiPill({ projectName, projectPath, branch, commit, ahead }
     >
       {checkStateIcon(summary.verdict)}
       <span>CI</span>
-      {summary.verdict !== "pass" && <span className="tabular-nums text-[var(--text-muted)]">{label}</span>}
+      {summary.verdict !== "pass" && <span className="tabular-nums text-[var(--composer-fg-muted)]">{label}</span>}
     </ChecksButton>
   );
 }

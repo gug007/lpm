@@ -3,8 +3,10 @@ import SwiftUI
 /// How a call went, told by its shape as well as its colour, as on the desktop:
 /// a spinner while it runs, then a check, a cross, a turning arrow for a failure a
 /// later run of the same step put right, or a dash for one its agent stopped before
-/// it came back.
+/// it came back. On a plain line only what's running or failed has a colour.
 struct ConversationMark: View {
+    @Environment(\.plainSteps) private var plain
+
     enum Tone {
         case running, done, failed, retried, stopped
 
@@ -42,7 +44,7 @@ struct ConversationMark: View {
         Group {
             switch tone {
             case .running: ConversationSpinner()
-            case .done: symbol("checkmark", .green)
+            case .done: symbol("checkmark", plain ? .secondary : .green)
             case .failed: symbol("xmark", .red)
             case .retried: symbol("arrow.counterclockwise", .secondary)
             case .stopped: symbol("minus", .secondary)
@@ -60,18 +62,18 @@ struct ConversationMark: View {
     }
 }
 
-/// The desktop's turning arc, held still when motion is reduced.
+/// The desktop's turning arc, held still when motion is reduced or in Low Power Mode.
 private struct ConversationSpinner: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: stillMotion)) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.75, lineCap: .round))
                 .padding(1)
-                .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
+                .rotationEffect(.degrees(stillMotion ? 0 : turn * 360))
         }
     }
 }

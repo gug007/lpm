@@ -17,7 +17,8 @@ export interface PendingPrompt {
   panel?: boolean;
 }
 
-export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z]/i.test(prompt.text);
+// A path that starts a message has more slashes to come.
+export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
 
 type Listener = (text: string) => void;
 const listeners = new Map<string, Set<Listener>>();

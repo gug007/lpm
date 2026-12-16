@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.link.ConnectivityNetworkMonitor
 import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.link.MacBrowser
@@ -315,6 +316,10 @@ object DataModule {
     @Provides
     @IntoSet
     fun gitExtrasStoreFactory(): SessionStore.Factory = SessionStore.Factory(::GitExtrasStore)
+
+    @Provides
+    @IntoSet
+    fun prReviewStoreFactory(): SessionStore.Factory = SessionStore.Factory(::PrReviewStore)
 
     @Provides
     @IntoSet

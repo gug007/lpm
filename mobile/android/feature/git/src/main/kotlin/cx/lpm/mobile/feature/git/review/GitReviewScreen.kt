@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -37,11 +36,12 @@ import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.ReviewComment
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
-import cx.lpm.mobile.core.ui.diff.DiffCodeBlock
 import cx.lpm.mobile.core.ui.diff.DiffColors
+import cx.lpm.mobile.core.ui.diff.DiffLine
 import cx.lpm.mobile.core.ui.diff.HunkSeparator
-import cx.lpm.mobile.core.ui.diff.WrappedDiffCodeBlock
 import cx.lpm.mobile.core.ui.diff.rememberDiffColors
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ui.GitNoticeBanner
@@ -80,7 +80,16 @@ class ReviewActions(
     /** "Abort merge", confirmed. */
     val abortMerge: () -> Unit = {},
     /** A conflicted file, opened at its first conflict. */
-    val openConflict: (GitConflictFile) -> Unit = {}
+    val openConflict: (GitConflictFile) -> Unit = {},
+    /** The unchanged lines left out at a gap, shown. */
+    val openGap: (ReviewRow.Gap) -> Unit = {},
+    /** A tap on a line of a file's changes: a new comment on it. */
+    val commentOn: (path: String, line: DiffLine) -> Unit = { _, _ -> },
+    val editComment: (ReviewComment) -> Unit = {},
+    val sendComments: (TerminalInfo) -> Unit = {},
+    /** The comments as the one message they'd go as, for Copy as Prompt. */
+    val commentsPrompt: () -> String = { "" },
+    val discardComments: () -> Unit = {}
 )
 
 /**
@@ -156,6 +165,14 @@ fun GitReviewScreen(
                 notice = state.notice,
                 modifier = Modifier.align(Alignment.TopCenter),
                 onUndo = actions.undoDiscard
+            )
+        }
+        state.comments?.let {
+            ReviewCommentsBar(
+                it,
+                onSend = actions.sendComments,
+                prompt = actions.commentsPrompt,
+                onDiscard = actions.discardComments
             )
         }
         if (headers.isNotEmpty() && state.scope == ReviewScope.Branch) {
@@ -252,7 +269,7 @@ private fun ReviewList(
                 }
             } else {
                 item(key = row.key, contentType = row::class) {
-                    ReviewItem(row, state.wrap, actions, colors)
+                    ReviewItem(row, state.wrap, state.commentHint, actions, colors)
                 }
             }
         }
@@ -260,19 +277,43 @@ private fun ReviewList(
 }
 
 @Composable
-private fun ReviewItem(row: ReviewRow, wrap: Boolean, actions: ReviewActions, colors: DiffColors) {
+private fun ReviewItem(
+    row: ReviewRow,
+    wrap: Boolean,
+    commentHint: Boolean,
+    actions: ReviewActions,
+    colors: DiffColors
+) {
     when (row) {
         is ReviewRow.MergeConflicts -> MergeConflictsCard(row, actions)
 
-        is ReviewRow.Summary -> ReviewSummary(row)
+        is ReviewRow.Summary -> ReviewSummary(row, commentHint)
 
         is ReviewRow.FileHeader -> Unit
 
-        is ReviewRow.Block -> when {
-            row.block.kind == DiffBlockKind.Hunk -> HunkSeparator(row.block)
-            wrap -> WrappedDiffCodeBlock(row.block, colors, Modifier.fillMaxWidth())
-            else -> DiffCodeBlock(row.block, colors, Modifier.fillMaxWidth())
+        is ReviewRow.LooseComment ->
+            ReviewCommentCard(row.comment, actions.editComment, loose = true)
+
+        is ReviewRow.Block -> if (row.block.kind == DiffBlockKind.Hunk) {
+            HunkSeparator(row.block)
+        } else {
+            CommentableDiffBlock(
+                row,
+                wrap,
+                colors,
+                onLine = { actions.commentOn(row.path, it) },
+                onEdit = actions.editComment
+            )
         }
+
+        is ReviewRow.Gap -> HunkSeparator(
+            gap = row.gap,
+            context = row.block?.hunkContext.orEmpty(),
+            indent = row.block?.indentHint ?: 0,
+            loading = row.step?.failed == false,
+            failed = row.step?.failed == true,
+            onOpen = { actions.openGap(row) }
+        )
 
         is ReviewRow.Note -> FileNoteRow(row.note, onRetry = { actions.retryDiff(row.path) })
 

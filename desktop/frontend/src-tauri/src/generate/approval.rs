@@ -76,7 +76,7 @@ pub(crate) fn ask(app: &AppHandle, req: Request, provider: Provider) -> Result<A
     let _ = app.emit(REQUEST_EVENT, &req);
     if !crate::statusnotify::window_attended(app) {
         let (title, body) = notice(&req);
-        crate::statusnotify::notify(app, &title, &body);
+        crate::statusnotify::notify_now(app, &title, &body);
     }
     crate::remote::push_generate_request(app, &req);
     rx.recv_timeout(WAIT).map_err(|_| {

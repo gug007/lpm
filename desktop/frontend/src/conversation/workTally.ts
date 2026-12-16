@@ -1,8 +1,8 @@
-import { failures } from "./failures";
+import { failures, type Failures } from "./failures";
 import type { ConversationItem, ToolItem } from "./types";
 
 /** What a finished turn's work came to, by kind of step. */
-export interface WorkTally {
+export interface WorkTally extends Failures {
   steps: number;
   agents: number;
   /** Reads, and searches, as calls. */
@@ -14,10 +14,6 @@ export interface WorkTally {
   ran: number;
   /** Calls of any other kind: a web fetch, an MCP tool. */
   other: number;
-  /** Calls still failed when the turn ended, shown without opening it. */
-  failed: ToolItem[];
-  /** Failed calls a later run of the same step put right. */
-  fixed: number;
 }
 
 export function tally(work: ConversationItem[]): WorkTally {

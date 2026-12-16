@@ -83,14 +83,24 @@ pub fn save(places: &Places, input: &ServerInput) -> Result<(), String> {
         }
     }
     let taken = |agent: Agent, scope: Scope| {
-        scan.found
-            .iter()
-            .any(|f| f.agent == agent && f.scope == scope && f.name == name && !previous.iter().any(|p| std::ptr::eq(*p, f)))
+        scan.found.iter().any(|f| {
+            f.agent == agent
+                && f.scope == scope
+                && f.name == name
+                && !previous.iter().any(|p| std::ptr::eq(*p, f))
+        })
     };
     if let Some((agent, _)) = targets.iter().find(|(a, s)| taken(*a, *s)) {
-        return Err(format!("{} already has a server named {name} there.", agent.label()));
+        return Err(format!(
+            "{} already has a server named {name} there.",
+            agent.label()
+        ));
     }
-    let base = if renamed { BTreeMap::new() } else { input.base.clone() };
+    let base = if renamed {
+        BTreeMap::new()
+    } else {
+        input.base.clone()
+    };
     for (agent, scope) in &targets {
         match agent {
             Agent::Claude => claude::upsert(places, *scope, name, &def, &base)?,
@@ -131,7 +141,12 @@ pub fn remove(places: &Places, key: &str, base: &BTreeMap<String, String>) -> Re
     Ok(())
 }
 
-pub fn set_enabled(places: &Places, key: &str, on: bool, agent: Option<Agent>) -> Result<(), String> {
+pub fn set_enabled(
+    places: &Places,
+    key: &str,
+    on: bool,
+    agent: Option<Agent>,
+) -> Result<(), String> {
     let (_, name) = parse_key(key)?;
     let scan = scan(places);
     let sources = sources_of(&scan, key)?;
@@ -143,7 +158,10 @@ pub fn set_enabled(places: &Places, key: &str, on: bool, agent: Option<Agent>) -
             "That server isn't there any more.".into()
         });
     }
-    let claude: Vec<&&Found> = targets.iter().filter(|f| f.agent == Agent::Claude).collect();
+    let claude: Vec<&&Found> = targets
+        .iter()
+        .filter(|f| f.agent == Agent::Claude)
+        .collect();
     if !claude.is_empty() {
         claude::set_disabled(places, name, !on)?;
         if on && claude.iter().any(|f| f.pending) {

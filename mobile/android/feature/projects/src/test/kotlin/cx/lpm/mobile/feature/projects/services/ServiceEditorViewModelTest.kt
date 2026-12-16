@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.projects.services
 
+import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.model.DuplicateOptions
@@ -80,5 +81,38 @@ class ServiceEditorViewModelTest {
         vm.edit { it.copy(name = "docs") }
         t.scheduler.runCurrent()
         assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `a new service is saved over the placeholder an empty folder got`() = runTest {
+        val t = demoSession()
+        t.store<ProjectConfigStore>().createProject("notes", "~/Developer/notes")
+        t.settle()
+        val projects = t.store<ProjectsStore>()
+        assertEquals("dev", projects.state.value.project("notes")?.placeholderService?.name)
+
+        val vm = editor(t, null, "notes")
+        assertEquals(emptyList<String>(), vm.uiState.value.otherServices)
+        vm.edit { it.copy(name = "dev", cmd = "mkdocs serve") }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.canSave)
+        vm.save()
+        t.settle(2_000)
+        val services = projects.state.value.project("notes")?.allServices
+        assertEquals(listOf("dev" to "mkdocs serve"), services?.map { it.name to it.configCmd })
+    }
+
+    @Test
+    fun `nothing of the placeholder is left under another name`() = runTest {
+        val t = demoSession()
+        t.store<ProjectConfigStore>().createProject("notes", "~/Developer/notes")
+        t.settle()
+        val vm = editor(t, null, "notes")
+        vm.edit { it.copy(name = "docs", cmd = "mkdocs serve") }
+        t.scheduler.runCurrent()
+        vm.save()
+        t.settle(2_000)
+        val services = t.store<ProjectsStore>().state.value.project("notes")?.allServices
+        assertEquals(listOf("docs"), services?.map { it.name })
     }
 }

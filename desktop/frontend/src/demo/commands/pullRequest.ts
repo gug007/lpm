@@ -1,7 +1,8 @@
 import type { CommandMap } from "../backend";
 import type { SeedPullRequest } from "../seed/types";
 import { emitEvent } from "../ipc";
-import { projectAt } from "./state";
+import { slugify } from "../../slugify";
+import { projectAt, type Project } from "./state";
 import type { BranchPull } from "../../branchWeb";
 import {
   PR_MERGE_WATCH_EVENT,
@@ -58,6 +59,12 @@ function info(pr: SeedPullRequest, state: Live): PullRequestInfo {
   };
 }
 
+/** The pull request of the branch checked out at `cwd`, as the footer has it. */
+export function branchPull(cwd: string): PullRequestInfo | null {
+  const found = find(cwd);
+  return found ? info(found.pr, found.state) : null;
+}
+
 function settle(path: string, state: Live, next: PrMergeWatch["state"]) {
   if (!state.watch) return;
   clearTimeout(state.timer);
@@ -65,11 +72,54 @@ function settle(path: string, state: Live, next: PrMergeWatch["state"]) {
   state.watch = null;
 }
 
+// What the sample's AI calls a branch, then the pull request it becomes: "lpm/Add
+// retries" and "update-billing-api" read as "Add retries" and "Update billing api".
+const branchName = (p: Project) => {
+  const file = p.git.changes[0]?.path.split("/").pop() ?? "files";
+  return `update-${slugify(file.replace(/\.[^.]+$/, ""))}`;
+};
+const prTitle = (p: Project) => {
+  const words = p.git.branch.replace(/^.*\//, "").replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+// The first number the sample's repositories haven't used.
+let nextNumber = 43;
+
 export const pullRequestCommands: CommandMap = {
-  branch_pull_request: ({ cwd }) => {
-    const found = find(cwd);
-    return found ? info(found.pr, found.state) : null;
+  generate_branch_name: ({ cwd }) => {
+    const p = projectAt(String(cwd));
+    return p ? branchName(p) : "";
   },
+  generate_pr_title: ({ cwd }) => {
+    const p = projectAt(String(cwd));
+    return p ? prTitle(p) : "";
+  },
+  generate_pr_description: ({ cwd }) => {
+    const p = projectAt(String(cwd));
+    return p ? `${prTitle(p)}.` : "";
+  },
+  create_pull_request: ({ cwd, title, base }) => {
+    const p = projectAt(String(cwd));
+    if (!p) throw new Error("No repository here.");
+    const number = nextNumber++;
+    const url = `https://github.com/acme/${p.parentName ?? p.name}/pull/${number}`;
+    p.git.pr = {
+      number,
+      title: String(title),
+      url,
+      base: String(base || "main"),
+      checks: [
+        { name: "build", workflow: "CI", state: "pending" },
+        { name: "test", workflow: "CI", state: "pending" },
+      ],
+      passAfterMs: 45_000,
+    };
+    live.delete(p.root);
+    emitEvent("git-changed", { path: p.root, files: null });
+    return url;
+  },
+  branch_pull_request: ({ cwd }) => branchPull(String(cwd)),
   branch_pulls: ({ cwd }): BranchPull[] => {
     const found = find(cwd);
     if (!found) return [];

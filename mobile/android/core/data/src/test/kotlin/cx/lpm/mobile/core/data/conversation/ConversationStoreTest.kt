@@ -8,9 +8,11 @@ import cx.lpm.mobile.core.data.testing.settleAlive
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -160,6 +162,90 @@ class ConversationStoreTest {
         )
         assertEquals(listOf("z"), f.ids)
         assertFalse(f.list.loadingEarlier)
+    }
+
+    private fun page(items: String, more: Boolean, reqId: String?) =
+        """{"t":"conversationPage","ok":true,"items":[$items],"more":$more,"reqId":"$reqId"}"""
+
+    @Test
+    fun `loads back to an entry in as many pages as it takes, then grows once`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push(prompt("d"), reset = true, more = true)
+        val there = async { f.store.loadBack(TERM, "api", "a") }
+        f.h.scheduler.runCurrent()
+        val first = f.socket.sentOf("conversationPage").single()
+        assertEquals("d" to "a", first.string("before") to first.string("until"))
+        f.receive(page(prompt("c"), true, first.string("reqId")))
+        assertEquals(listOf("d"), f.ids)
+        val second = f.socket.sentOf("conversationPage").last()
+        assertEquals("c", second.string("before"))
+        f.receive(page("${prompt("a")},${prompt("b")}", true, second.string("reqId")))
+        assertTrue(there.await())
+        assertEquals(listOf("a", "b", "c", "d"), f.ids)
+        assertTrue(f.list.more)
+    }
+
+    @Test
+    fun `shows the mode the Mac reads and switches it`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        fun mode(value: String) = """"mode":{"value":"$value","label":"$value","choices":[]}"""
+        fun frame(extra: String = "") =
+            """{"t":"conversation","id":"$TERM","project":"api","ok":true,"reset":false,""" +
+                """"items":[]$extra}"""
+        f.receive(frame("," + mode("default")))
+        assertEquals("default", f.list.mode?.now?.value)
+
+        val switch = async { f.store.setMode(TERM, "api", "plan") }
+        f.h.scheduler.runCurrent()
+        val sent = f.socket.sentOf("setAgentMode").single()
+        assertEquals(TERM, sent.string("terminalId"))
+        assertEquals("plan", sent.string("mode"))
+        f.receive(
+            """{"t":"setAgentMode","ok":true,${mode("plan")},"reqId":"${sent.string("reqId")}"}"""
+        )
+        assertNull(switch.await())
+        assertEquals("plan", f.list.mode?.now?.value)
+
+        val refused = async { f.store.setMode(TERM, "api", "default") }
+        f.h.scheduler.runCurrent()
+        val reqId = f.socket.sentOf("setAgentMode").last().string("reqId")
+        f.receive("""{"t":"setAgentMode","ok":false,"error":"Answer it first.","reqId":"$reqId"}""")
+        assertEquals("Answer it first.", refused.await())
+        assertEquals("plan", f.list.mode?.now?.value)
+
+        f.receive(frame())
+        assertNull(f.list.mode)
+    }
+
+    @Test
+    fun `pins a message and says why it couldn't`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        assertNull(f.list.pins)
+        val pinned = async { f.store.pin(TERM, "api", "a", 5, "Do it") }
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("conversationPin").single()
+        assertEquals("Do it", asked.string("text"))
+        f.receive(
+            """{"t":"conversationPin","ok":true,"pins":[{"id":"a","label":"Do it"}],""" +
+                """"reqId":"${asked.string("reqId")}"}"""
+        )
+        assertNull(pinned.await())
+        assertEquals(listOf(ConversationPin("a", label = "Do it")), f.list.pins)
+
+        val unpinned = async { f.store.unpin(TERM, "api", "a") }
+        f.h.scheduler.runCurrent()
+        val again = f.socket.sentOf("conversationUnpin").single()
+        f.receive(
+            """{"t":"conversationUnpin","ok":false,"error":"No","reqId":"${again.string(
+                "reqId"
+            )}"}"""
+        )
+        assertEquals("No", unpinned.await())
+        assertEquals(1, f.list.pins?.size)
     }
 
     @Test

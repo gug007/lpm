@@ -17,9 +17,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -40,10 +38,13 @@ import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.rememberTerminalWebController
 import cx.lpm.mobile.feature.terminal.composer.ComposerRoute
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
+import cx.lpm.mobile.feature.terminal.conversation.ConversationModeMenu
+import cx.lpm.mobile.feature.terminal.conversation.ConversationModeUiState
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
+import cx.lpm.mobile.feature.terminal.conversation.conversationModeViewModel
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
 import cx.lpm.mobile.feature.terminal.undo.UndoTurnHost
 import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
@@ -100,9 +101,12 @@ internal fun TerminalRoute(
         var pickingTurn by remember { mutableStateOf(false) }
         val undoTarget = ConversationTarget(terminal.id, terminal.project, key.session)
         val undoModel = undoTurnViewModel(undoTarget)
+        val modeModel = conversationModeViewModel(undoTarget)
+        val modeState by modeModel.uiState.collectAsStateWithLifecycle()
+        val mode = modeState.takeIf { state.showsConversation && state.keptAnswer == null }
+            ?: ConversationModeUiState()
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
         val openSpawned = { spawned: TerminalInfo ->
             viewModel.claimSpawned(spawned)
             navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
@@ -114,16 +118,6 @@ internal fun TerminalRoute(
         DisposableEffect(terminal.id) {
             viewModel.onScreen(terminal.id, shown = true)
             onDispose { viewModel.onScreen(terminal.id, shown = false) }
-        }
-        // Opening the terminal is the touch that sees it; a finish landing while it's
-        // open waits for the next touch, as on the desktop.
-        LaunchedEffect(Unit) { viewModel.markSeen() }
-        // Only while this screen is on top: a touch on a screen pushed over it isn't
-        // a look at it.
-        val seenOnTouch = remember(viewModel, lifecycle) {
-            {
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.markSeen()
-            }
         }
         val openPaths = { paths: List<String>, line: Int ->
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -140,8 +134,8 @@ internal fun TerminalRoute(
         // Terminal and Chat, in the "…" menu and on the composer's key bar.
         val views = TerminalViewChoice(
             mode = state.viewMode,
-            density = state.conversationDensity,
-            onPickDensity = viewModel::setConversationDensity,
+            view = state.conversationView,
+            onPickView = viewModel::setConversationView,
             onPick = viewModel::setViewMode
         )
             .takeIf { state.offersView }
@@ -192,10 +186,22 @@ internal fun TerminalRoute(
                         TerminalKey(agent.project, agent.terminalId)
                     )
                 },
-                modifier = modifier.observeTouches(seenOnTouch),
+                modifier = modifier,
+                besideMode = mode.mode != null,
                 trailing = {
                     val onFind = { findOpen = true }
                     val onUndoTurns = { pickingTurn = true }
+                    mode.mode?.let { now ->
+                        ConversationModeMenu(
+                            mode = now,
+                            switching = mode.switching,
+                            ready = state.connectionReady,
+                            onPick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                modeModel.pick(it)
+                            }
+                        )
+                    }
                     slots.projectMenu(
                         this,
                         project,
@@ -271,7 +277,7 @@ internal fun TerminalRoute(
                 conversation = {
                     val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf<String?>(null) }
-                    ConversationTheme(state.conversationDensity) {
+                    ConversationTheme(state.conversationView) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
                             background = state.look.theme.backgroundColor,
@@ -284,7 +290,12 @@ internal fun TerminalRoute(
                             slots = slots,
                             onReview = { path ->
                                 navigator.navigate(
-                                    GitReviewKey(key.project, key.session, focus = path)
+                                    GitReviewKey(
+                                        key.project,
+                                        key.session,
+                                        focus = path,
+                                        terminal = terminal.id
+                                    )
                                 )
                             },
                             projectPath = { path -> conversationProjectPath(path, git) },

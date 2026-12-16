@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.MacSession
@@ -20,6 +21,7 @@ import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.LaunchpadOption
 import cx.lpm.mobile.core.model.LaunchpadTab
 import cx.lpm.mobile.core.model.MergedPullRequest
+import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.conflicts
@@ -82,7 +84,13 @@ data class GitChecksUiState(
     val canKeepFixing: Boolean = false,
     /** The project's loop, running or lately ended. */
     val fixLoop: CiFixLoop? = null,
-    val fixLoopError: String? = null
+    val fixLoopError: String? = null,
+    /** The Mac brings the base branch's new commits into the pull request (`prUpdateBranch`). */
+    val canUpdateBranch: Boolean = false,
+    val updatingBranch: Boolean = false,
+    val updateError: String? = null,
+    /** What the last Update Branch did. */
+    val updated: String? = null
 ) {
     /** The pull request conflicts with its base and an agent can be told to resolve it. */
     val canResolve: Boolean
@@ -142,7 +150,7 @@ class GitChecksViewModel @AssistedInject constructor(
     private fun checksState(s: MacSession) = combine(
         s.store<GitChecksStore>().state,
         s.store<GitStore>().state,
-        s.state,
+        combine(s.state, s.store<PrReviewStore>().state) { _, pr -> pr },
         fixTabs(s, project, actionMemory),
         combine(
             fixer.step,
@@ -152,9 +160,10 @@ class GitChecksViewModel @AssistedInject constructor(
                 .distinctUntilChanged(),
             ::Triple
         )
-    ) { ci, git, _, tabs, (step, method, logs) ->
+    ) { ci, git, review, tabs, (step, method, logs) ->
         val snapshot = git.snapshots[project]
         val store = s.store<GitChecksStore>()
+        val pr = ci.results[project]?.pr?.let { PrKey(project, it.number) }
         GitChecksUiState(
             available = store.available,
             checks = ci.results[project],
@@ -178,8 +187,18 @@ class GitChecksViewModel @AssistedInject constructor(
             logErrors = logs.second,
             canKeepFixing = store.canKeepFixing,
             fixLoop = ci.loops[project],
-            fixLoopError = ci.loopErrors[project]
+            fixLoopError = ci.loopErrors[project],
+            canUpdateBranch = s.store<PrReviewStore>().available,
+            updatingBranch = pr != null && pr in review.updating,
+            updateError = pr?.let { review.updateErrors[it] },
+            updated = review.updated[project]
         )
+    }
+
+    /** Bring the base branch's new commits into the pull request; the answer shows under it. */
+    fun updateBranch() {
+        val number = uiState.value.checks?.pr?.number ?: return
+        session?.store<PrReviewStore>()?.updateBranch(PrKey(project, number))
     }
 
     fun load() {

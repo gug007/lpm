@@ -5,11 +5,16 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.allowCopyScripts
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canSetCopyPorts
+import cx.lpm.mobile.core.data.projects.canSetCopyScripts
+import cx.lpm.mobile.core.data.projects.loadCopyScripts
+import cx.lpm.mobile.core.data.projects.saveCopyScripts
 import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AboutLink
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
@@ -63,6 +68,27 @@ class DuplicateViewModel @AssistedInject constructor(
     fun setCopyPorts(project: Project, on: Boolean) {
         projects?.setCopyPorts(project, on)
     }
+
+    /** The scripts each project's copies run, as the Mac last said. */
+    val copyScripts: StateFlow<Map<String, CopyScripts>> = projects?.let { store ->
+        store.state
+            .map { it.copyScripts }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                store.state.value.copyScripts
+            )
+    } ?: MutableStateFlow(emptyMap())
+
+    /** Null when the Mac runs no scripts for copies. */
+    val scriptActions: CopyScriptsActions?
+        get() = projects?.takeIf { it.canSetCopyScripts }?.let { store ->
+            CopyScriptsActions(
+                store::loadCopyScripts,
+                store::saveCopyScripts,
+                store::allowCopyScripts
+            )
+        }
 
     fun duplicate(project: Project, options: DuplicateOptions) {
         projects?.duplicateProject(project, options)

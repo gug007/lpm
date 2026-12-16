@@ -68,7 +68,7 @@ pub(super) fn plan(out: &SyncSender<String>, app: &AppHandle, v: &Value) {
 }
 
 pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
-    let reply = if app.get_webview_window("main").is_none() {
+    let reply = if app.get_window("main").is_none() {
         json!({ "ok": false, "error": format!("Open the lpm app on your {MACHINE} to run a plan.") })
     } else {
         let ctx = context(app, TalkCan::ALL);

@@ -175,12 +175,13 @@ export default function LpmVsConductorPage() {
           PR from the same window.
         </p>
         <p>
-          The difference is everything around the agent. Conductor runs your
-          setup script and hands each workspace ten ports. lpm keeps the
-          project&apos;s services in a config, starts and stops them one by
-          one, checks their ports first, and marks each agent tab working,
-          needs you, done or a problem. And lpm has no paid plan at all: the
-          phone app and the automations come with the free download.
+          The difference is everything around the agent. Both can run your
+          setup script in each new checkout, and Conductor hands each workspace
+          ten ports. lpm keeps the project&apos;s services in a config, starts
+          and stops them one by one, checks their ports first, and marks each
+          agent tab working, needs you, done or a problem. And lpm has no paid
+          plan at all: the phone app and the automations come with the free
+          download.
         </p>
         <CodeBlock filename="Three agents, three checkouts">
           {`lpm start shop

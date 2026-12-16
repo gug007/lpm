@@ -51,8 +51,9 @@ static RETRY: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
-static LIMIT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\s*Continuing (?:automatically )?(.+?) · esc to cancel").unwrap());
+static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*Continuing (?:automatically )?(.+?) · esc to cancel").unwrap()
+});
 
 pub(crate) fn read(rows: &[String]) -> Option<Held> {
     let rows: Vec<&str> = rows.iter().map(|row| row.trim_end()).collect();
@@ -60,7 +61,11 @@ pub(crate) fn read(rows: &[String]) -> Option<Held> {
     let [.., top, bottom] = rules[..] else {
         return None;
     };
-    let above: Vec<&str> = rows[..top].iter().copied().filter(|row| !row.is_empty()).collect();
+    let above: Vec<&str> = rows[..top]
+        .iter()
+        .copied()
+        .filter(|row| !row.is_empty())
+        .collect();
     retry(&above[above.len().saturating_sub(NEAR)..]).or_else(|| limit(&rows[bottom + 1..]))
 }
 
@@ -74,7 +79,11 @@ fn retry(rows: &[&str]) -> Option<Held> {
 }
 
 fn held(said: &regex::Captures) -> Held {
-    let number = |at: usize| said.get(at).and_then(|n| n.as_str().parse().ok()).unwrap_or(0);
+    let number = |at: usize| {
+        said.get(at)
+            .and_then(|n| n.as_str().parse().ok())
+            .unwrap_or(0)
+    };
     Held::Retry {
         reason: said[1].to_string(),
         secs: number(2) * 60 + number(3),

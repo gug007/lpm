@@ -174,6 +174,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   // How far a clone started on the host has got, by the id this Mac gave it.
   "clone-progress",
   "duplicate-done",
+  // A copy deleted on the host left something behind: { name, message }.
+  "copy-cleanup-failed",
   "agent-session",
   "agent-session-ended",
   // A Claude session's model or level news: { sessionId }, a globally unique id.
@@ -202,6 +204,9 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "statusline-gen-progress",
   "ai-generate-output",
   "skill-gen-progress",
+  // A service pane's output, pushed only to the Mac whose window watches that
+  // project's logs (peerlogwatch.rs): { project, pane, content }.
+  "log-update",
 ]);
 
 // Scan a command's arguments (top level + one array level deep) for peer
@@ -255,6 +260,7 @@ function translateProject(slug: string, p: ProjectInfo): ProjectInfo {
     // the value), which is exactly why this looked like a tab-only bug.
     statusEntries: prefixPanes(slug, p.statusEntries),
     seenEntries: prefixPanes(slug, p.seenEntries),
+    ...(p.tabs && { tabs: p.tabs.map((t) => (t.id ? { ...t, id: prefixName(slug, t.id) } : t)) }),
   };
 }
 
@@ -316,6 +322,18 @@ function translateGalleryItem(slug: string, entry: unknown): unknown {
 function markPaths(slug: string, list: unknown): unknown {
   return Array.isArray(list) ? list.map((entry) => markPath(slug, entry)) : list;
 }
+
+// Every call that makes a copy of a project and answers with its name.
+const COPY_CMDS = new Set([
+  "duplicate_project",
+  "start_duplicate_project",
+  "duplicate_worktree_project",
+  "start_duplicate_worktree_project",
+  "check_out_pull_request",
+  "start_check_out_pull_request",
+  "duplicate_onto_pull_request",
+  "start_duplicate_onto_pull_request",
+]);
 
 // Every skills call that answers with both lists.
 const SKILL_LIST_CMDS = new Set([
@@ -458,16 +476,22 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
   }
   if (cmd === "create_agent_skill" && typeof result === "string") return prefixRoot(slug, result);
   if (MCP_LIST_CMDS.has(cmd)) return markMcpPaths(slug, result);
-  // Duplicate commands return freshly created host project name(s); prefix them
-  // so the client selects / marks / spawns against the id it can actually see.
-  if (
-    (cmd === "duplicate_project" ||
-      cmd === "start_duplicate_project" ||
-      cmd === "duplicate_worktree_project" ||
-      cmd === "start_duplicate_worktree_project") &&
-    typeof result === "string"
-  ) {
+  // Prefix the new host project's name so the client selects / marks / spawns against the id it can actually see.
+  if (COPY_CMDS.has(cmd) && typeof result === "string") {
     return prefixName(slug, result);
+  }
+  // Each pull request names the host project that has it checked out.
+  if (cmd === "project_pull_requests" && result && typeof result === "object") {
+    const { pulls } = result as { pulls?: unknown };
+    if (!Array.isArray(pulls)) return result;
+    return {
+      ...result,
+      pulls: pulls.map((pull: { checkedOutIn?: unknown }) =>
+        typeof pull.checkedOutIn === "string"
+          ? { ...pull, checkedOutIn: prefixName(slug, pull.checkedOutIn) }
+          : pull,
+      ),
+    };
   }
   // A batch duplicate answers with the copies' names, a batch removal with the
   // names it couldn't remove.
@@ -520,6 +544,7 @@ export function translatePeerEventPayload(
       }
       return payload;
     case "ci-fix-loop":
+    case "log-update":
       if (payload && typeof payload === "object") {
         const p = payload as { project?: unknown };
         if (typeof p.project === "string") {
@@ -529,6 +554,7 @@ export function translatePeerEventPayload(
       return payload;
     case "clone-done":
     case "duplicate-done":
+    case "copy-cleanup-failed":
       // { name: hostProjectName, ok, error } — prefix the name so a client
       // waiting on its remote clone/duplicate matches on the id it can see.
       if (payload && typeof payload === "object") {

@@ -5,19 +5,15 @@
 // The first look only takes stock, so what came in before lpm was watching says
 // nothing. Anyone can comment on a public repository, and a run acts with your
 // permissions, so only people with write access and bots count, and never you.
-use crate::githost::{origin_parts, Forge};
+use crate::githost::Forge;
 use crate::jobs::event_pulls::{self, News, PullRequestNews, PullRequestsWanted};
 use crate::jobs::event_runs;
 use crate::pr_watch_state::{Pull, RepoState, Review};
 use crate::pr_watch_text as text;
+use crate::repo_watch::{listeners, local_repos, Checkout, Turn, TICK};
 use std::collections::{HashMap, HashSet};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use tauri::AppHandle;
-
-const TICK: Duration = Duration::from_secs(15);
-const POLL_EVERY: Duration = Duration::from_secs(2 * 60);
-const MAX_WAIT: Duration = Duration::from_secs(30 * 60);
-const PROJECTS_EVERY: Duration = Duration::from_secs(5 * 60);
 
 pub fn start(app: AppHandle) {
     let _ = std::thread::Builder::new()
@@ -34,67 +30,14 @@ pub fn start(app: AppHandle) {
         });
 }
 
-/// A local project's folder in a repository.
-#[derive(Clone, Debug, PartialEq)]
-struct Checkout {
-    project: String,
-    /// The original it's a copy of, or itself: whose automations react.
-    family: String,
-    root: String,
-}
-
 #[derive(Default)]
 struct PrWatch {
-    repos: HashMap<String, Vec<Checkout>>,
-    repos_read: Option<Instant>,
     states: HashMap<String, Watched>,
 }
 
 struct Watched {
     state: RepoState,
-    next: Instant,
-    wait: Duration,
-}
-
-/// Every local checkout, by the repository its origin names.
-fn local_repos() -> HashMap<String, Vec<Checkout>> {
-    let archived = crate::project_archive::hidden_names();
-    let mut names = crate::config::project_names();
-    names.sort();
-    let mut repos: HashMap<String, Vec<Checkout>> = HashMap::new();
-    for project in names.into_iter().filter(|n| !archived.contains(n)) {
-        let Ok((root, false)) = crate::config::project_root(&project) else {
-            continue;
-        };
-        if crate::label_git::locate(&root).is_none() {
-            continue;
-        }
-        let url = crate::git::git_out(&root, &["remote", "get-url", "origin"]).unwrap_or_default();
-        let Some((host, path)) = origin_parts(&url) else {
-            continue;
-        };
-        let family = crate::config::peek_parent(&project).unwrap_or_else(|| project.clone());
-        repos
-            .entry(format!("{host}/{path}").to_lowercase())
-            .or_default()
-            .push(Checkout {
-                project,
-                family,
-                root,
-            });
-    }
-    repos
-}
-
-/// The projects of a repository whose automations react.
-fn listeners(checkouts: &[Checkout], wanted: &PullRequestsWanted) -> Vec<String> {
-    let mut families: Vec<String> = Vec::new();
-    for c in checkouts {
-        if wanted.wants(&c.family) && !families.contains(&c.family) {
-            families.push(c.family.clone());
-        }
-    }
-    families
+    turn: Turn,
 }
 
 /// The project already on `pull`'s branch: one of `family`'s copies first, then
@@ -123,33 +66,23 @@ fn checkout_on(
 
 impl PrWatch {
     fn tick(&mut self, app: &AppHandle, wanted: &PullRequestsWanted, now: Instant) {
-        if self
-            .repos_read
-            .is_none_or(|at| now.duration_since(at) >= PROJECTS_EVERY)
-        {
-            self.repos = local_repos();
-            self.repos_read = Some(now);
-        }
+        let repos = local_repos();
         let mut live: HashSet<&String> = HashSet::new();
-        for (id, checkouts) in &self.repos {
-            let families = listeners(checkouts, wanted);
+        for (id, checkouts) in repos.iter() {
+            let families = listeners(checkouts, |project| wanted.wants(project));
             if families.is_empty() {
                 continue;
             }
             live.insert(id);
             let watched = self.states.entry(id.clone()).or_insert_with(|| Watched {
                 state: RepoState::default(),
-                next: now,
-                wait: POLL_EVERY,
+                turn: Turn::new(now),
             });
-            if watched.next > now {
+            if !watched.turn.due(now) {
                 continue;
             }
-            watched.wait = match poll(app, &mut watched.state, checkouts, &families, wanted) {
-                Ok(()) => POLL_EVERY,
-                Err(_) => (watched.wait * 2).min(MAX_WAIT),
-            };
-            watched.next = now + watched.wait;
+            let polled = poll(app, &mut watched.state, checkouts, &families, wanted);
+            watched.turn.asked(polled.is_ok(), now);
         }
         self.states.retain(|id, _| live.contains(id));
     }
@@ -349,19 +282,5 @@ mod tests {
             on(&all, "web", &pull, &[("web", "main")]),
             Some("web".into())
         );
-    }
-
-    #[test]
-    fn a_repositorys_originals_listen_once_each() {
-        let all = [
-            checkout("web", "web"),
-            checkout("web-a1", "web"),
-            checkout("clone", "clone"),
-        ];
-        assert_eq!(
-            listeners(&all, &PullRequestsWanted::for_test(&["web"])),
-            vec!["web"]
-        );
-        assert!(listeners(&all, &PullRequestsWanted::for_test(&["other"])).is_empty());
     }
 }

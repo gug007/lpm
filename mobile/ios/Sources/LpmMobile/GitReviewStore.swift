@@ -106,6 +106,8 @@ final class GitReviewStore {
     // its own observable box so scrolling the review list doesn't re-parse a file's
     // diff on every body evaluation and one file's parse landing invalidates only
     // that file's section. A box's `parsed` is nil until its build lands.
+    /// The unchanged lines put back around those diffs' changes.
+    let gaps = DiffGapsStore()
     @ObservationIgnored private var parsedEntries: [String: ParsedEntry] = [:]
     // Projects whose review screen is open (watching), so a snapshot only triggers a
     // prefetch of every file's diff while the review screen is actually showing.
@@ -156,13 +158,16 @@ final class GitReviewStore {
     /// Build ParsedDiff (parse + syntax highlight) off the main thread, then publish
     /// it into the file's box — but only if the file's diff hasn't changed underneath
     /// us. Setting the box's `parsed` re-evaluates only that file's section.
-    private func buildParsedDiff(key: String, diff: String, ext: String) {
+    func buildParsedDiff(key: String, diff: String, ext: String) {
         let box = entry(for: key)
+        let opened = gaps.opened(key)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let parsed = ParsedDiff(diff, ext: ext)
+            let text = opened.flatMap { DiffExpansion.text(diff, file: $0.file, opened: $0.ranges) }
+            let parsed = ParsedDiff(text ?? diff, ext: ext)
             DispatchQueue.main.async {
                 guard let self, self.diffs[key]?.diff == diff else { return }
                 box.parsed = parsed
+                if opened != nil { self.gaps.shown(key, fits: text != nil) }
             }
         }
     }
@@ -200,12 +205,15 @@ final class GitReviewStore {
                 return
             }
             entry(for: key).parsed = nil
+            if let old = diffs[key], !result.binary {
+                model?.reviewComments.follow(project, path: path, from: old.diff, to: result.diff)
+            }
             diffs[key] = result
             diffError[key] = nil
             recordDiffStamp(project, path: path, key: key)
             noteViewedDiff(project, path: path, key: key, diff: result.diff)
             if !result.binary && !result.diff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                buildParsedDiff(key: key, diff: result.diff, ext: (path as NSString).pathExtension)
+                refreshGaps(project, path: path, diff: result.diff)
             }
         } else {
             diffError[key] = error ?? "Couldn't load the diff."

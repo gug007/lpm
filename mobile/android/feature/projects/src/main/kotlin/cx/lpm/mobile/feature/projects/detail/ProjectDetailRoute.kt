@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
+import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.stopProject
 import cx.lpm.mobile.core.model.Service
@@ -28,7 +29,9 @@ import cx.lpm.mobile.core.model.crashed
 import cx.lpm.mobile.core.model.endedServices
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitBranchKey
+import cx.lpm.mobile.core.navigation.GitIssuesKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.core.navigation.PrInboxKey
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.navigation.YamlConfigKey
@@ -39,7 +42,10 @@ import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.newtab.NewTabSheet
 import cx.lpm.mobile.feature.projects.review.PrReviewSheet
+import cx.lpm.mobile.feature.projects.services.ServiceEditorSheet
 import cx.lpm.mobile.feature.projects.services.ServiceLogsSheet
+import cx.lpm.mobile.feature.projects.share.ShareTabSheet
+import cx.lpm.mobile.feature.projects.share.shareTabViewModel
 import cx.lpm.mobile.feature.projects.ui.SessionAlertsHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,11 +69,17 @@ fun ProjectDetailRoute(
     var forkingIntoCopy by remember { mutableStateOf<TerminalInfo?>(null) }
     var closingOthers by remember { mutableStateOf<TerminalInfo?>(null) }
     var closingBusy by remember { mutableStateOf<TerminalInfo?>(null) }
+    var sharing by remember { mutableStateOf<TerminalInfo?>(null) }
+    val shareState by shareTabViewModel(key.session).uiState.collectAsStateWithLifecycle()
     var logsFor by remember { mutableStateOf<Service?>(null) }
     var newTabOpen by remember { mutableStateOf(false) }
     var checksOpen by remember { mutableStateOf(false) }
     var reviewOpen by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
+    var addingService by remember { mutableStateOf(false) }
+    var removingPlaceholder by remember { mutableStateOf(false) }
+    val configWrites by viewModel.configWrites.collectAsStateWithLifecycle()
+    LaunchedEffect(configWrites.mutationDoneToken) { removingPlaceholder = false }
     val scope = rememberCoroutineScope()
     val confirmRisky = LocalConfirmRisky.current
     val haptics = LocalHapticFeedback.current
@@ -133,6 +145,7 @@ fun ProjectDetailRoute(
                 if (viewModel.busyAgents(it.id) > 0) closingBusy = it else viewModel.close(it.id)
             },
             keepOpen = viewModel::keepOpen,
+            share = { sharing = it },
             showOnMac = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.showOnMac(it)
@@ -163,7 +176,11 @@ fun ProjectDetailRoute(
             openChanges = { onNavigate(GitReviewKey(key.project, key.session)) },
             openChecks = { checksOpen = true },
             openReview = { reviewOpen = true },
-            loadReview = viewModel::loadReview
+            loadReview = viewModel::loadReview,
+            openIssues = { onNavigate(GitIssuesKey(key.project, key.session)) },
+            loadIssues = viewModel::loadIssues,
+            openWaiting = { onNavigate(PrInboxKey(key.project, key.session)) },
+            loadWaiting = viewModel::loadWaiting
         ),
         menu = {
             ProjectMenuToolbar(
@@ -176,13 +193,29 @@ fun ProjectDetailRoute(
         },
         connectionStatusBar = { slots.connectionStatusBar(key.session) },
         todos = { slots.projectTodos(key.session, key.project) },
+        aboveServices = {
+            state.placeholder?.let { placeholder ->
+                NoServicesSection(
+                    onAddService = { addingService = true },
+                    onJustTerminals = {
+                        removingPlaceholder = true
+                        viewModel.removeService(placeholder.name)
+                    },
+                    removing = configWrites.mutationInFlight
+                )
+            }
+        },
         belowServices = { slots.backgroundRuns(key.session, key.project) },
         usage = { slots.projectUsage(key.session, key.project) },
         tabClaudeAccountMenu = { term, working ->
             slots.tabClaudeAccountMenu(this, key.session, term, working)
-        }
+        },
+        tabShares = shareState.shares
     )
 
+    sharing?.let { term ->
+        ShareTabSheet(term, key.session, onDismiss = { sharing = null })
+    }
     renaming?.let { term ->
         TabRenameAlert(
             term = term,
@@ -263,6 +296,25 @@ fun ProjectDetailRoute(
             crashed = state.project?.endedServices?.get(service.name)?.crashed == true,
             onSpawnedTerminal = openSpawned,
             actionInputs = slots.actionInputs
+        )
+    }
+    if (addingService) {
+        ServiceEditorSheet(
+            project = key.project,
+            editingKey = null,
+            session = key.session,
+            onDismiss = { addingService = false }
+        )
+    }
+    configWrites.mutationError?.takeIf { removingPlaceholder }?.let { error ->
+        LpmAlert(
+            title = stringResource(R.string.no_services_remove_failed),
+            message = error,
+            buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
+            onDismissRequest = {
+                removingPlaceholder = false
+                viewModel.dismissConfigError()
+            }
         )
     }
     SessionAlertsHost(

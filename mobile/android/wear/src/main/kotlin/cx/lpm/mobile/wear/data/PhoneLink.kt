@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 sealed interface AnswerOutcome {
     data object Sent : AnswerOutcome
 
-    /** Not sent, and the notification is gone: nothing is left to press. */
+    /** Not sent, and the item is gone: nothing is left to press. */
     data class NotSent(val reason: String) : AnswerOutcome
 
     /** Not sent this time; its buttons still answer. */
@@ -52,7 +52,7 @@ class PhoneLink @Inject constructor(
         mutableStatus.update { it.copy(loading = true) }
         if (store.glance.value == null) phone.lastGlance()?.let(store::keep)
         val reply = phone.send(WatchRequest.Items)
-        reply.items?.let(::keep)
+        keep(reply)
         mutableStatus.value = Status(problem = if (reply.items == null) reply.error else null)
     }
 
@@ -63,15 +63,17 @@ class PhoneLink @Inject constructor(
 
     /**
      * Press `button` on `item`. A press that didn't go through leaves the item to press
-     * again only while the phone still lists it.
+     * again only while the phone still lists it with that button.
      */
     suspend fun answer(item: WatchItem, button: WatchButton, text: String?): AnswerOutcome {
         wrist.confirm()?.let { return AnswerOutcome.Retry(it) }
         val reply = phone.send(WatchRequest.Answer(item.id, button.id, text))
-        reply.items?.let(::keep)
+        keep(reply)
         val error = reply.error ?: return AnswerOutcome.Sent
-        val listed = store.glance.value?.items.orEmpty().any { it.id == item.id }
-        return if (listed) AnswerOutcome.Retry(error) else AnswerOutcome.NotSent(error)
+        val offered = store.glance.value?.items.orEmpty().any { listed ->
+            listed.id == item.id && listed.buttons.any { it.id == button.id }
+        }
+        return if (offered) AnswerOutcome.Retry(error) else AnswerOutcome.NotSent(error)
     }
 
     suspend fun plan(text: String): WatchReply = phone.send(WatchRequest.TalkPlan(text))
@@ -84,7 +86,8 @@ class PhoneLink @Inject constructor(
         return phone.send(WatchRequest.TalkRun(plan.id))
     }
 
-    private fun keep(items: List<WatchItem>) {
-        store.keep(WatchGlance(items, System.currentTimeMillis()))
+    private fun keep(reply: WatchReply) {
+        val items = reply.items ?: return
+        store.keep(WatchGlance(items, System.currentTimeMillis(), reply.working))
     }
 }

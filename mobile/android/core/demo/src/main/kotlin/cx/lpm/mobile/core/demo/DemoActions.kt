@@ -40,7 +40,7 @@ internal fun DemoServer.registerActionHandlers() {
             )
         )
         push(mapOf("t" to "runAction", "ok" to true))
-        writeToTerminalAfter(1.0, id = id, text = commandOutput(cmd, project))
+        demoRunActionCommand(id, cmd, project)
     }
     register("runActionBackground") { o ->
         val project = o.string("project") ?: return@register
@@ -99,6 +99,7 @@ internal fun DemoServer.registerActionHandlers() {
         ) {
             run.cancelledAt = nowInterval()
         }
+        demoForgetCommand(runId)
         push(mapOf("t" to "cancelActionBackground", "ok" to true, "runId" to runId))
     }
     register("backgroundRuns") { o ->

@@ -145,9 +145,13 @@ agent's answers for the copy key (`answers`); `"agentConversation"` — an agent
 conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationPage`,
 `conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
 list (`conversationImage`); `"conversationAgents"` — a Claude Code subagent's own
-conversation, named with `agent` on those requests (An agent's conversation); `"restartTerminal"` — running an ended
+conversation, named with `agent` on those requests (An agent's conversation);
+`"conversationPins"` — messages pinned in it (`conversationPin`, `conversationUnpin`, and
+`until` on `conversationPage`); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
-`newTerminal` starting an agent; `"terminalTyped"` — `newTerminal` with a command `typed`
+`newTerminal` starting an agent; `"agentMode"` — an agent's permission mode: `modes` in
+`agentOptions`, `mode` on `newTerminal` and in `conversation` frames, and `setAgentMode`
+(An agent's mode); `"terminalTyped"` — `newTerminal` with a command `typed`
 at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
 `"chatSearch"` — `chatSearch`;
 `"actionPrompt"` — `runAction` with a `prompt`; `"gitConflicts"` — `git`'s `merge` and the
@@ -166,8 +170,12 @@ for secrets; `"gitBranchDiff"` — `gitBranchFiles` and `gitBranchDiffs`, the
 branch's changes since it left its base; `"gitPrDiscussion"` — `gitPrDiscussion`,
 the review on the open pull request; `"gitReviewThreads"` — `gitReviewThreads`,
 `gitReviewReply` and `gitReviewResolve`, the review comments still open on it;
+`"prReview"` — `prReviewRequests`, `prReview`, `prFiles`, `prSubmitReview`,
+`prReviewers`, `prSetReviewers` and `prUpdateBranch`, reviewing a teammate's pull
+request (GitHub only);
 `"gitIssues"` — `gitIssues` and `gitIssue`,
-the repository's open issues; `"gitCheckLog"` — `gitCheckLog`, the end of a
+the repository's open issues; `"startFromIssue"` — `startFromIssue`, an agent
+started on one of them; `"gitCheckLog"` — `gitCheckLog`, the end of a
 failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project file;
 `"startCheck"` — `startCheck` and `startFix`, what's missing before a project can
 start;
@@ -185,6 +193,8 @@ and `todoUpdate`, the day a to-do waits for; `"todoRunInTab"` — `tab` on `todo
 `"signinApproval"` — `signinRequests` and `answerSignin`, and the `signinRequests`
 push (see [Signing in to websites](#signing-in-to-websites));
 `"signinStop"` — `stopSignins` (see [Signing in to websites](#signing-in-to-websites));
+`"tabShare"` — `tabShares`, `shareTab` and `shareEdit`, and the `tabShares` and
+`shareTyped` pushes (see [Sharing a tab with someone](#sharing-a-tab-with-someone));
 `"listDir"` — browsing a project's folders (`listDir`); `"locatePath"` — where a path
 typed into Go to file leads (`locatePath`); the last five under
 [Agent tabs and files](#agent-tabs-and-files); `"tabMenu"` — `forkTerminal`,
@@ -202,7 +212,10 @@ desktop's weekly recap card (`weeklyRecap`); `"recapMonth"` — `weeklyRecap` wi
 `markStatusUnread` (see [Seen and archived agents](#seen-and-archived-agents)); `"finishPaused"` —
 `finishPaused`, Mark as finished on a paused agent; `"limitReminders"` —
 `limitReminders`, `setLimitReminder` and `clearLimitReminder` (see
-[Limit reminders](#limit-reminders)); `"wake"` — waking another paired machine (`wake`, see
+[Limit reminders](#limit-reminders)); `"tellWhen"` — `tellWhen`, `tellWhenCancel` and
+`tellWhenList`, the `terminalRun`, `tellWhens` and `tellWhenDone` frames, and the
+`tellWhen` push (see [Tell me when it finishes](#tell-me-when-it-finishes)), never on a
+`relay` connection; `"wake"` — waking another paired machine (`wake`, see
 [Waking a sleeping Mac](#waking-a-sleeping-mac)); `"projectPins"` — `pins` on every sidebar
 reply and `sidebarPin` (see [Sidebar folder ops](#sidebar-folder-ops)); `"gitHistory"` —
 `gitHistory`, `gitCommitFiles` and `gitCommitPatch` (see [Commit history](#commit-history));
@@ -413,7 +426,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "weeklyRecap", "week": "last"\|"this", "period": "week"\|"month"?, "fresh": bool? }` | `{ "t": "weeklyRecap", "ok": true, "week": "last"\|"this", "period": "week"\|"month", "recap": WeeklyRecap }` / `{ "t": "weeklyRecap", "ok": false, "week": "…", "period": "…", "error": "…" }` — the desktop's weekly recap ("My agents' week", or "My agents' month"): last week (the default) or this week so far, Monday to Sunday by the **Mac's** calendar, or with `period: "month"` last or this calendar month, added up over this Mac and every connected computer as the desktop's own card is. `period` defaults to `"week"`; send `"month"` only when `features` has `"recapMonth"`, since an older Mac ignores it and answers with a week and no `period`. Reads the agents' history and the user's commits, so it runs off the read loop and the reply arrives **asynchronously**; the Mac keeps a week's read for ten minutes, or until a paired computer that was offline for it connects, and `fresh: true` (pull to refresh) reads again. The phone draws the card itself from `recap` with the desktop's rules (see **WeeklyRecap**) and shares it as an image; no project name goes on the card. Only when `features` has `"weeklyRecap"` |
 | `{ "t": "limits" }` | `{ "t": "limits", "ok": true, "limits": AgentLimits, "claudeEnabled": bool, "now": unix MILLIS }` / `{ "ok": false, "error": "…" }` — the agent plan-usage meters (the desktop Usage page): how much of each tool's 5-hour and weekly window is used. Answered inline from an in-memory store, so it is fast and ordered. `claudeEnabled` is false when Claude reporting has not been switched on for this Mac — the phone must show "off on this Mac" rather than an empty spinner, because an off Mac never reports Claude windows at all. Codex needs no opt-in. `now` is the Mac's own clock when it built the frame; it anchors `updatedAt`, which the Mac stamps, and not `resetsAt`, which comes from the tool's own servers (see AgentLimits below) |
 | `{ "t": "ttsSpeak", "reqId": "<uuid>", "text": "…" }` | `{ "t": "ttsSpeak", "reqId": "<uuid>", "ok": true, "format": "aac"\|"mp3"\|"wav", "audio": "<base64>" }` / `{ "ok": false, "error": "…" }` — synthesizes `text` with the cloud voice picked in the Mac's Settings › Text to Speech (an OpenAI or Google model and voice; its OpenAI voice when Text to Speech uses Kokoro) and returns the whole clip as base64. `format` names it: `aac` from OpenAI's speech models and, on a Mac, Gemini and OpenAI Realtime; `mp3` from Google Cloud voices; `wav` from Gemini and Realtime on a Linux host. Both players read the format from the bytes. Slow (a network round trip per chunk, and long text is split across several), so the reply arrives on the out-queue rather than in order; `reqId` lets the phone drop the answer to a request it has already superseded. Requires that voice's key (OpenAI, Google Gemini or Google Cloud) saved on the Mac — without it the reply is `ok: false`. |
-| `{ "t": "jobs" }` | `{ "t": "jobs", "ok": true, "jobs": [JobInfo…] }` / `{ "ok": false, "error": "…" }` — every automation across local projects |
+| `{ "t": "jobs", "issueEvents"?: true }` | `{ "t": "jobs", "ok": true, "jobs": [JobInfo…] }` / `{ "ok": false, "error": "…" }` — every automation across local projects. A phone that words `issueLabeled` and `issueAssigned` events says so with `issueEvents`; one that doesn't gets such an automation's `schedule` as `{ "mode": "cron", "cron": "<its words>" }`, the only schedule it shows as written, since it would call any event it doesn't know an agent finishing |
 | `{ "t": "jobHistory", "project": "<name>", "jobId": "<id>" }` | `{ "t": "jobHistory", "project": "<name>", "jobId": "<id>", "ok": true, "entries": [JobHistoryEntry…] }` / `{ "ok": false, "error": "…" }` |
 | `{ "t": "jobLiveOutput", "project": "<name>", "jobId": "<id>" }` | `{ "t": "jobLiveOutput", "project": "<name>", "jobId": "<id>", "ok": true, "live": { "startedAt": N, "text": "…" }\|null }` / `{ "ok": false, "error": "…" }` |
 | `{ "t": "runJob", "project": "<name>", "jobId": "<id>" }` | `{ "t": "runJob", "project": "<name>", "jobId": "<id>", "ok": true }` / `{ "ok": false, "error": "…" }` |
@@ -430,7 +443,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "deleteJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "deleteCopies": bool }` | `{ "t": "deleteJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — remove the job from `source`'s layer file and forget its saved state (run history, pause override); `deleteCopies` also tears down the duplicates its runs left behind. Writes off the read loop; refreshes desktop + pushes `jobs-changed` like `saveJob` |
 | `{ "t": "terminals", "project": "<name>" }` | `{ "t": "terminals", "project": "<name>", "terminals": [Terminal…] }` — a project the Mac hasn't shown since lpm started has its saved tabs restored first (off screen), so the reply can take a few seconds |
 | `{ "t": "slash", "id": "<termId>", "project": "<name>" }` | `{ "t": "slash", "id": "<termId>", "commands": [SlashCommand…] }` — slash-command autocomplete; empty unless the terminal runs a known AI CLI (the frontend registers each terminal's CLI, detected from its launch command). When `features` has `"lpmCommands"`, the list holds the user's [lpm commands](#lpm-commands) too (`source: "lpm"`, with `folder` and `scope`), and an agent command whose name one of them takes is left out. Any row may carry `recentRuns` and `lastRunAt`, and a skill not made in lpm its `folder`; the phone [puts the rows in order](#lpm-commands) |
-| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's, for the phone's reply screen to show them as the conversation does; left out when it names none, and by a Mac that predates it. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
+| `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's; left out when it names none, and by a Mac that predates it. The phone doesn't show them. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
 | `{ "t": "upload", "id": "<termId>", "data": "<base64 blob>", "mime": "image/jpeg", "name": "<original filename>"?, "reqId": <any>? }` | `{ "t": "upload", "id": "<termId>", "ok": true, "path": "<on-Mac path>", "reqId": <any>? }` / `{ "ok": false, "error": "…", "reqId": <any>? }` — saves the blob to a temp file on the Mac (scp'd first for a remote pane); the phone drops the path into the composer, which pastes it so an agent loads it. With `name` the file is saved under its **original basename** (uniquified in a fresh temp subdir) and **any** `mime` is accepted — arbitrary files, not just images. Without `name` (image-only callers, unchanged) the file is keyed by `mime` (default `image/png`) like before. Runs on a worker thread (base64 decode + fs write + possible scp), so a large upload never stalls this connection's keystrokes/resizes — replies may therefore arrive **out of order**. Pass `reqId` (string or number) and it is echoed verbatim so the phone correlates each reply to its request by id rather than FIFO (FIFO desyncs permanently if a reply is lost on a socket drop). Omit `reqId` (older phones) → the reply omits it too, unchanged |
 | `{ "t": "uploadBegin", "id": "<termId>", "name": "<original filename>", "bytes": N, "reqId": <any> }` | `{ "t": "uploadBegin", "id": "<termId>", "ok": true, "uploadId": "<id>", "chunk": 1048576, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — starts the **chunked attach**, for a file too big for one `upload` frame (the phone uses it for every video and Files pick when `features` has `"fileUpload"`). The Mac opens an empty file under the name's basename in a fresh temp folder; over 1 GiB is refused here, before any bytes. `chunk` is the piece size to send. The same state machine takes a file from another Mac (`peeruploadhost.rs`) |
 | `{ "t": "uploadChunk", "id": "<termId>", "uploadId": "<id>", "offset": N, "b64": "<base64 piece>", "reqId": <any> }` | `{ "t": "uploadChunk", "id": "<termId>", "ok": true, "received": N, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — appends one piece. Pieces must arrive **in order** (`offset` = bytes received so far) and the Mac answers each on its own thread, so send the next only after this reply. A piece out of order or past `bytes` is refused and nothing is written. An upload untouched for 10 minutes is deleted |
@@ -456,7 +469,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "actionBgOutput", "project": "<name>", "runId": "<uuid>" }` | `{ "t": "actionBgOutput", "ok": true, "found": bool, "runId": "<uuid>", "project": "<name>", "label": "<action>", "startedAt": <unix>, "text": "<accumulated output>", "running": bool, "success": bool, "error": "…" }` — one poll of a background run's live output + terminal status (the phone polls every ~2s while `running`, mirroring `jobLiveOutput`). `found:false` once the run has been reaped (finished runs are retained ~5 min) or never existed |
 | `{ "t": "cancelActionBackground", "runId": "<uuid>" }` | `{ "t": "cancelActionBackground", "ok": true, "runId": "<uuid>" }` — reaps the run's process tree; a no-op if it already finished or is unknown |
 | `{ "t": "backgroundRuns", "project": "<name>" }` | `{ "t": "backgroundRuns", "ok": true, "project": "<name>", "runs": [{ "runId", "label", "startedAt", "running", "success", "error" }…] }` — running plus recently-finished background runs for the project (newest first), so a reconnecting phone can re-attach to a run it started before relaunch |
-| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "prompt"?: "<text>", "typed"?: "<command>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files). The new terminal appears on a subsequent `terminals` re-request |
+| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "mode"?: "<value>", "prompt"?: "<text>", "typed"?: "<command>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files). The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "closeTerminal", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeTerminal", "ok": true }` — owner-window relay; kills the terminal and removes its tab. Re-request `terminals` to refresh. The Mac doesn't ask, so the phone does when the tab's agent is mid-task (`Running` or `Waiting` in the project's status), as the desktop does: **Close Now** sends the close, **Close When Done** sends it with `whenDone: true` (only when `features` has `"closeWhenDone"`). The tab then stays, listed with `closesWhenDone`, and closes by itself once its agents report `Done` and it stands for a few seconds. A turn interrupted or stopped by an error, an agent that quits, a finish someone looks at and unsent text take the wait back: the tab stays, listed without it. A pinned tab isn't marked |
 | `{ "t": "revealTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "revealTerminal", "ok": true }` / `{ "t": "revealTerminal", "ok": false, "project": "<name>", "error": "…" }` — the phone's tab menu › **Show on <Mac>**: brings lpm's window forward on the Mac with the project open and the tab selected, in the project's own window when it's open in one. `ok: false` when lpm's window isn't open there ("Open the lpm app on your Mac to see this tab there."). Only when `features` has `"revealTab"`, which a headless Linux host never sends |
 | `{ "t": "keepTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "keepTerminal", "ok": true }` — relay; the desktop's tab menu › **Keep open**: takes back a close that waits. A tab that was to close with its whole pane keeps the pane open. Only for a terminal listed with `closesWhenDone` |
@@ -473,12 +486,15 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "closeOtherTerminals", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeOtherTerminals", "ok": true }` — relay; closes every other **unpinned** terminal of the project, in any of the desktop's panes, at once, and keeps `id`. Pinned tabs and the desktop's browser, files and other non-terminal tabs stay. Ask before sending it. With `whenDone: true` (only when `features` has `"closeWhenDone"`) those with an agent mid-task close once it is done instead. Only when `features` has `"tabMenu"` |
 | `{ "t": "duplicate", "name": "<name>", "count": N, "labels": ["<per-copy>"…], "abouts"?: ["<per-copy>"…], "groupName": "<folder>", "excludeUncommitted": bool, "reinstallDeps": bool, "pullLatest": bool, "runMode": "none"\|"action"\|"command", "action": "<actionName>", "command": "<cmd>", "prompt": "<text>" }` | Streams `{ "t": "duplicateProgress", "done": i, "total": N, "name": "<copy>" }` per copy as they're created, then a final `{ "t": "duplicate", "ok": true, "name": "<first>", "names": [...], "warning": "…"? }` / `{ "ok": false, "error": "…" }` — clones the project, mirroring the desktop modal. Rust creates each copy directly (works with no main window) with `labels[i]` as copy i's display label (blank → auto-named) and `abouts[i]` as its About (blank → none; only when `features` has `"projectAbout"`); `groupName` groups them under a sidebar folder (replicating the desktop's applySidebarLayout — writes groups.json + settings.json). The three git toggles default false (phone seeds `pullLatest` true from settings). **runMode** `action`/`command`: after creation, each copy's task is relayed to the main window (`remote-run-task`) which runs it in the copy's terminal (types the command, seeds the AI `prompt`) — **that step needs the desktop main window open**; if it's closed, copies are still made and the reply carries a `warning`. Copies also reach the phone via `projects-changed`. `name` = first copy; `names` = all created |
 | `{ "t": "duplicateDefaults" }` | `{ "t": "duplicateDefaults", "excludeUncommitted": bool, "reinstallDeps": bool, "pullLatest": bool }` — the desktop's persisted duplicate-modal toggle defaults (from `settings.json`), so the phone's duplicate modal opens with the same initial state. Fallbacks mirror the desktop: `excludeUncommitted`/`reinstallDeps` default false, `pullLatest` defaults true |
-| `{ "t": "remove", "name": "<name>" }` | `{ "t": "remove", "ok": true }` / `{ "ok": false, "error": "…" }` — tears down the project and, for a duplicate, deletes its folder from disk. Refuses an original that still has duplicates referencing it. The phone only offers this for duplicates |
+| `{ "t": "remove", "name": "<name>" }` | `{ "t": "remove", "ok": true, "warning": "…"? }` / `{ "ok": false, "error": "…" }` — tears down the project and, for a duplicate, runs its original's cleanup script (see `copyScripts`; up to 5 minutes), then deletes its folder from disk. `warning` is what went wrong in that script: the copy is gone all the same. Refuses an original that still has duplicates referencing it. The phone only offers this for duplicates |
 | `{ "t": "renameProject", "project": "<name>", "name": "<new label>" }` | `{ "t": "renameProject", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the project's display label, reusing the desktop's `set_project_label` (writes the project's own YAML; an empty `name` clears the label so it falls back to the project id). Emits the desktop's `projects-changed`, so the Mac's own window and every paired phone refresh the list |
 | `{ "t": "setProjectAbout", "project": "<name>", "about": "<text>" }` | `{ "t": "setProjectAbout", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the project's About, as the desktop's About… does (`set_project_about`: trimmed, line endings made `\n`, cut at 4,000 characters, written to the project's own YAML as `about`; empty removes it). Emits `projects-changed`. The phone shows the new About at once and asks for `projects` again on a failure. Only when `features` has `"projectAbout"` |
 | `{ "t": "linkIcon", "url": "<http(s) url>" }` | `{ "t": "linkIcon", "url": "<url>", "icon": "data:image/…;base64,…" \| null }` — the site's icon for an About link: the Mac fetches the site's `/favicon.ico`, else the icon its page names, and keeps it in `~/.lpm/link-icons` (30 days; a site without one is asked again after a day). The phone asks once per site a connection and keys icons by host and port. `null` leaves the link's letter. Only when `features` has `"linkIcon"`. Async (worker) |
 | `{ "t": "setWorkStatus", "project": "<name>", "status": { "state": "in_progress"\|"blocked"\|"done"\|"custom", "label": "…", "emoji": "…", "note": "…" }\|null }` | `{ "t": "setWorkStatus", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the person-set work status on a project (originals and duplicates alike), reusing the desktop's `set_work_status` (writes the project's own YAML under `~/.lpm/projects/`). A `null` or absent `status` clears it. `label`/`emoji` describe a `custom` status and are dropped for a built-in one; a `custom` with no `label` is rejected. `since` is stamped by the Mac: entering a different status restarts it, editing only the note or emoji keeps it. Emits the desktop's `projects-changed`, so the Mac's own window and every paired phone refresh the list |
 | `{ "t": "setCopyPorts", "project": "<name>", "step": N\|null }` | `{ "t": "setCopyPorts", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — the Duplicate sheet's **Give each copy its own ports**. `project` may be the original or any copy; the choice is the original's (`copyPorts` in its YAML). A `step` (100 for the switch, 1–65534 allowed) gives every copy and worktree the original's ports moved up by its number times the step (3000 → 3100, 3200…), and each service starts with `PORT`, `LPM_PORT_<SERVICE>` and `LPM_PORT_OFFSET`; copies made before are numbered in the order they were made. `null` puts every copy back on the original's ports. A copy picks up the change at its next start. Emits the desktop's `projects-changed`. Only for a Mac whose `features` has `"copyPorts"` |
+| `{ "t": "copyScripts", "project": "<name>" }` | `{ "t": "copyScripts", "project": "<name>", "ok": true, "scripts": { "setup": { "command": "…", "repo": "…", "held": false }, "cleanup": { … } } }` / `{ "ok": false, "error": "…" }` — the Duplicate sheet's **Advanced**: what runs in every copy of the project once it's made, and just before it's deleted. `project` may be the original or any copy. `command` is what runs, empty for nothing; `repo` is the one in the repo's `.lpm.yml`, empty when there's none; `held` is true while `command` is the repo's and nobody on the Mac has allowed it, so it doesn't run. Refused for an SSH project and for a copy of a pull request from a fork. Only when `features` has `"copyScripts"`, as are the next two |
+| `{ "t": "setCopyScripts", "project": "<name>", "setup": "…", "cleanup": "…" }` | `{ "t": "setCopyScripts", … }`, as `copyScripts` replies — saves both to the original's config, as the desktop's fields do: text equal to the repo's keeps following the repo's, and an empty one turns the repo's off. Sent when a field is left, and before `duplicate` |
+| `{ "t": "allowCopyScripts", "project": "<name>", "setup": "…", "cleanup": "…" }` | `{ "t": "allowCopyScripts", … }`, as `copyScripts` replies — lets the repo's scripts run, and nothing else its `.lpm.yml` runs by itself. `setup` and `cleanup` are the held ones as the phone showed them, empty for one that isn't held; refused when the repo's read differently by then. One that changes later is held again |
 | `{ "t": "setAutoPull", "project": "<name>", "value": true\|false\|null }` | `{ "t": "setAutoPull", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the project's own auto pull choice (originals, duplicates and worktrees alike), writing `autoPull` in the project's own YAML under `~/.lpm/projects/`. A `null` or absent `value` removes the key, so the project follows its parent or the Mac's `autoPullMode` again. Emits the desktop's `projects-changed`, so the Mac's own window and every paired phone refresh the list |
 | `{ "t": "claudeAccounts" }` | `{ "t": "claudeAccounts", "ok": true, "accounts": [ClaudeAccount…], "switching": ClaudeSwitching }` — what the desktop's project menu › Claude account submenu reads: every Claude login the Mac knows, the main login (`id: "default"`) first and then each account added in Settings › Accounts & usage › Claude, plus where automatic switching stands (see ClaudeAccount and ClaudeSwitching below). The phone shows its Claude Account menu only once an account beyond the main login exists, and never for an SSH project, whose agents run under the far host's login. Reading it opens every project file and each account's login, so the reply arrives on the out-queue. Usage per account comes from `limits` (keys `claude:<id>`) |
 | `{ "t": "readUsage", "account": "<id>" }` | `{ "t": "readUsage", "ok": true, "account": "<id>" }` / `{ "t": "readUsage", "ok": false, "account": "<id>", "error": "…" }` — a Usage card's **Read it now**: Claude reports an account's plan usage only inside a reply, so the Mac asks the account (`id` from `claudeAccounts`, `"default"` for the main login) for the smallest reply there is and records the windows it reports. The new reading arrives as `limits-changed`; the reply only says whether it worked, and `error` is a sentence for the card ("This account isn't signed in.", "Claude couldn't answer: …"). Takes a few seconds, so it answers on the out-queue. A second read of the same account while one runs fails with "Already reading this account." Only when `features` has `"readUsage"` |
@@ -488,7 +504,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "sidebarDeleteFolder", "name": "<folder>" }` | `{ "t": "sidebarDeleteFolder", "ok": true, "order": […], "groups": [ProjectFolder…] }` / `{ "ok": false, "error": "…" }` — deletes the folder; its member projects spill back into the top-level order at the folder's former slot (they are **not** removed) |
 | `{ "t": "sidebarMoveProject", "project": "<name>", "folder": "<folder>"\|null }` | `{ "t": "sidebarMoveProject", "ok": true, "order": […], "groups": [ProjectFolder…] }` / `{ "ok": false, "error": "…" }` — moves a project into the folder named `folder` (matched by name, **created** if it doesn't exist — the "New folder…" affordance), detaching it from wherever it currently sits; a `null`/absent `folder` moves it back out to the top level (ungrouped) |
 | `{ "t": "sidebarPin", "project": "<name>", "pinned": bool }` | `{ "t": "sidebarPin", "ok": true, "order": […], "groups": [ProjectFolder…], "pins": ["<name>"…] }` / `{ "ok": false, "error": "…" }` — the desktop's **Pin to top** (`pinned: true`, appended after the other pins) and **Unpin** (`pinned: false`). Writes the Mac's settings `pinnedProjects` exactly as the desktop does, so its sidebar shows the change at once. Only when `features` has `"projectPins"` |
-| `{ "t": "readFile", "project": "<name>", "path": "<relative path>" }` | `{ "t": "file", "project": "<name>", "path": "<path>", "ok": true, "content": "<utf-8 text>", "truncated": bool }` / `{ "ok": false, "error": "…" }` — reads a project file for the phone's file viewer. The path is resolved through symlinks and **confined to the project root** (a `..` or symlink escaping the root is rejected), the read is capped at ~1 MB (`truncated: true` when the file is longer), and **non-UTF-8 (binary) content is refused** with an error. fs work runs on a worker thread, so the reply arrives **asynchronously** via the out-queue |
+| `{ "t": "readFile", "project": "<name>", "path": "<relative path>" }` | `{ "t": "file", "project": "<name>", "path": "<path>", "ok": true, "content": "<utf-8 text>", "truncated": bool }` / `{ "ok": false, "error": "…" }` — reads a project file for the unchanged lines a diff leaves out, which the Changes screen puts back with a tap. The path is resolved through symlinks and **confined to the project root** (a `..` or symlink escaping the root is rejected), the read is capped at ~1 MB (`truncated: true` when the file is longer), and **non-UTF-8 (binary) content is refused** with an error. fs work runs on a worker thread, so the reply arrives **asynchronously** via the out-queue |
 | `{ "t": "fileChunk", "project": "<name>", "path": "<abs \| ~/… \| relative path>", "offset": N, "length": N, "page": "<token>"?, "reqId": <any> }` | `{ "t": "fileChunk", "ok": true, "reqId": <any>, "path": "<resolved abs path>", "projectPath": "<path in the project>", "size": N, "mtime": <ms since epoch>, "offset": N, "data": "<base64>" }` / `{ "t": "fileChunk", "ok": false, "reqId": <any>, "missing": bool, "error": "…" }` — one byte range of **any** file, for the phone's file preview (a path tapped in a terminal, or the eye button in the @-mention list). `~/…` and absolute paths resolve on their own; a relative path resolves against `project`'s root. **Not** confined to the project (unlike `readFile`) — a paired phone already drives a shell on this machine. `length` is capped at 1 MiB; a range past the end returns empty `data`. Every reply carries the file's current `size` + `mtime`, so the phone can tell the file changed between ranges and start over. `missing: true` marks a path that doesn't exist: a path read off the terminal can be a guess (a long path the agent CLI line-wrapped, rejoined), so the phone then tries its next reading. `projectPath` is where the file sits in `project`, `/`-separated as git and `mentions` list it (`""` when it is outside the project); the phone names the file by it for Diff, Mention and Copy Path. A Mac that predates it leaves it out, and the phone then counts only a relative path as the project's. SSH projects are refused (their files are on another machine). With `"page": "<token>"` (an action page's [`files`](#action-popups)), `path` is instead relative to that page's folder and confined to it, as the desktop serves a page's own files: a folder answers with its `index.html`, a path that leaves the folder through `..` or a link is refused (`missing: false`), and a token the Mac no longer knows (it restarted) is refused with "Open this page again to load its files.". Each range reads on its own worker thread, so replies arrive **out of order** — the phone keeps several ranges in flight, matches them by `reqId`, and re-asks a range whose reply was lost |
 | `{ "t": "writeFile", "project": "<name>", "path": "<relative or abs path>", "content": "<utf-8 text>", "base": "<sha256 hex>", "reqId": <any>? }` | `{ "t": "writeFile", "project": "<name>", "path": "<as sent>", "reqId": <any>?, "ok": true, "size": N, "mtime": <ms since epoch>, "sha256": "<hex>" }` / `{ …, "ok": false, "changed": bool, "error": "…" }` — saves an edit made in the phone's file preview. `base` is the SHA-256 of the bytes the phone opened; the file is written only while it still hashes to it, so a change made on the Mac meanwhile (an agent's) is never overwritten: `changed: true` says so, and the phone opens the file again. Only a UTF-8 text file inside the project (symlinks resolved, `.git` excluded), at most 1 MiB; SSH projects are refused. `sha256` is the new content's, the `base` of the next save. Only when `features` has `"writeFile"`. Inline |
 | `{ "t": "start", "name": "<name>", "profile": "" }` | `{ "t": "start", "ok": true }` / `{ "ok": false, "error": "…" }`. The optional `profile` starts exactly that profile's services (empty = the project's active/default set); the phone offers a "Start with profile" variant when `ProjectInfo.profiles` is non-empty |
@@ -522,7 +538,7 @@ identical to the desktop submenu, so behavior stays consistent across surfaces.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "git", "project": "<name>" }` | `{ "t": "git", "project": "<name>", "ok": true, "isRepo": bool, "branch": "…", "detached": bool, "hasUpstream": bool, "ahead": N, "behind": N, "defaultBranch": "…", "ghCli": bool, "files": [{ path, status, staged, stamp }…], "linesAdded": N, "linesRemoved": N, "autoPulled"?: { "count": N, "branch": "…", "from": "<sha>", "to": "<sha>", "at": unix MILLIS }, "aheadOfDefault"?: N, "merge"?: MergeState, "issue"?: N }` — the project's git status + changed files in one shot. `aheadOfDefault` is present only for a branch with no upstream that isn't the default branch (a fresh worktree's): its commits not on `defaultBranch`, the work that exists only there. `status` ∈ `added`\|`deleted`\|`renamed`\|`modified`\|`untracked`\|`conflicted` (an unmerged path, left by a merge, rebase or pull with conflicts). `stamp` is an **opaque change token** for the file's working-tree content: if a file's `stamp` is unchanged between two snapshots, its diff is unchanged and needn't be refetched (skip the `gitDiff` round-trip); treat an unknown or absent `stamp` as changed (older servers omit it, so always refetch then). `ghCli` reports whether the `gh` CLI is available (gates the "Open PR" affordance). `linesAdded`/`linesRemoved` total the lines the changed files add and remove, counted as the review screen diffs them (a tracked file against HEAD, an untracked file as wholly added, a binary file as nothing); the terminal header shows them beside the file count. Older Macs omit them, and the phone then shows the file count alone. `autoPulled` describes the last time lpm fast-forwarded the project by itself (`count` commits onto `branch`, HEAD moving from `from` to `to`, both 7-character short SHAs) and is present only while that auto pull can still be undone with `gitAutoPullUndo`. `merge` is there while a merge, pull or rebase left conflicts to work through (see **Merge conflicts** below). When the project isn't a git repo: `ok:true, isRepo:false` with empty/zero fields. On a bad project: `{ "ok": false, "error": "…" }`. Async (worker) `issue` is the issue the branch was started from (a worktree's "From issue…"), which a pull request from it closes; absent when there is none and from older Macs |
+| `{ "t": "git", "project": "<name>" }` | `{ "t": "git", "project": "<name>", "ok": true, "isRepo": bool, "branch": "…", "detached": bool, "hasUpstream": bool, "ahead": N, "behind": N, "defaultBranch": "…", "ghCli": bool, "canReviewPrs": bool, "files": [{ path, status, staged, stamp }…], "linesAdded": N, "linesRemoved": N, "autoPulled"?: { "count": N, "branch": "…", "from": "<sha>", "to": "<sha>", "at": unix MILLIS }, "aheadOfDefault"?: N, "merge"?: MergeState, "issue"?: N }` — the project's git status + changed files in one shot. `aheadOfDefault` is present only for a branch with no upstream that isn't the default branch (a fresh worktree's): its commits not on `defaultBranch`, the work that exists only there. `status` ∈ `added`\|`deleted`\|`renamed`\|`modified`\|`untracked`\|`conflicted` (an unmerged path, left by a merge, rebase or pull with conflicts). `stamp` is an **opaque change token** for the file's working-tree content: if a file's `stamp` is unchanged between two snapshots, its diff is unchanged and needn't be refetched (skip the `gitDiff` round-trip); treat an unknown or absent `stamp` as changed (older servers omit it, so always refetch then). `ghCli` reports whether the `gh` CLI is available (gates the "Open PR" affordance). `canReviewPrs` is `ghCli` for a repository on GitHub: the phone offers Waiting for Your Review and asks `prReviewRequests` only then (absent reads as `false`). `linesAdded`/`linesRemoved` total the lines the changed files add and remove, counted as the review screen diffs them (a tracked file against HEAD, an untracked file as wholly added, a binary file as nothing); the terminal header shows them beside the file count. Older Macs omit them, and the phone then shows the file count alone. `autoPulled` describes the last time lpm fast-forwarded the project by itself (`count` commits onto `branch`, HEAD moving from `from` to `to`, both 7-character short SHAs) and is present only while that auto pull can still be undone with `gitAutoPullUndo`. `merge` is there while a merge, pull or rebase left conflicts to work through (see **Merge conflicts** below). When the project isn't a git repo: `ok:true, isRepo:false` with empty/zero fields. On a bad project: `{ "ok": false, "error": "…" }`. Async (worker) `issue` is the issue the branch was started from (a worktree's "From issue…"), which a pull request from it closes; absent when there is none and from older Macs |
 | `{ "t": "gitDiff", "project": "<name>", "path": "<file>" }` | `{ "t": "gitDiff", "project": "<name>", "path": "<file>", "ok": true, "diff": "<unified diff>", "binary": bool, "truncated": bool }` — the unified diff (HEAD vs working tree) for one file, including untracked files. A binary file returns `binary:true, diff:""`. The diff is capped at ~400 KB, truncated at a line boundary with `truncated:true` when it exceeds that. Errors → `{ "ok": false, "error": "…" }`. Inline |
 | `{ "t": "gitDiffs", "project": "<name>", "paths": ["<file>"…] }` | `{ "t": "gitDiffs", "project": "<name>", "ok": true, "files": [{ "path": "<file>", "diff": "<unified diff>", "binary": bool, "truncated": bool }…] }` — **batch** form of `gitDiff`: one `files` entry per requested path (same order), each with the same `binary`/`truncated`/~400 KB-cap semantics as `gitDiff`. Fetched from a single `git diff HEAD -- <paths>` split per file (plus a per-file diff for untracked paths), so N files cost one round trip instead of N. A path whose diff couldn't be produced degrades to an entry `{ "path": "<file>", "error": "…" }` (no `diff`) rather than sinking the batch — the phone routes such an entry through its per-file error state. On a bad project the whole reply is `{ "ok": false, "error": "…" }`. Async (worker) |
 | `{ "t": "gitCommit", "project": "<name>", "message": "…", "files": ["<path>"…], "skipHooks"?: bool }` | `{ "t": "gitCommit", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…", "hookFailure"?: HookFailure }` — stages exactly the given files (resetting the index first) and commits them with `message`; `skipHooks` commits with `--no-verify`, only ever from the hook panel's Commit Without Hooks. When a git hook stopped the commit, `hookFailure` = `{ "hook": "pre-commit", "summary": "eslint · 3 errors in src/a.ts"\|null, "output": "<what it printed, colours taken out>", "changed": ["<picked files it rewrote and left unstaged>"…] }` comes with `error` (the same as text, for an older phone). The commit sheet then shows the desktop's hook panel in place of an alert: "The pre-commit hook stopped this commit", the summary, the output, "It rewrote <file> and left the change out of the commit." when `changed` isn't empty, **Fix with <agent>** rows (a new tab told what the hook printed and to commit the same files again with the hook running), **Try Again** ("Add the file it changed and commit" after a formatter), and **Commit Without Hooks** behind a confirmation. An older Mac sends only `error` |
@@ -548,8 +564,16 @@ identical to the desktop submenu, so behavior stays consistent across surfaces.
 | `{ "t": "gitReviewThreads", "project": "<name>", "number": <pr number> }` | `{ "t": "gitReviewThreads", "project": "<name>", "number": <n>, "ok": true, "threads": [ReviewThread…], "prompt": "<text>" }` / `{ …, "ok": false, "error": "…" }` — the review comments still open (unresolved) on pull request `number` (a GitLab merge request's iid), as the desktop's PR card lists them: `gh api graphql` `reviewThreads`, or GitLab's resolvable discussions. Each `ReviewThread` is `{ id, path, line: number\|null, outdated: bool, url, comments: [{ author, body, createdAt }…] }`, threads and comments oldest first; `id` names it in a reply or resolve; `outdated` says its lines have changed since. `prompt` is what an agent is told to address them all (empty with none). Only when `features` has `"gitReviewThreads"`. Async (worker) |
 | `{ "t": "gitReviewReply", "project": "<name>", "number": <n>, "thread": "<id>", "body": "<text>" }` | `{ "t": "gitReviewReply", "project": "<name>", "number": <n>, "thread": "<id>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — replies to an open review comment on GitHub (or GitLab) as the Mac's signed-in `gh` (`glab`) account; an empty `body` is refused. Ask `gitReviewThreads` again to show it. Only when `features` has `"gitReviewThreads"`. Async (worker) |
 | `{ "t": "gitReviewResolve", "project": "<name>", "number": <n>, "thread": "<id>" }` | `{ "t": "gitReviewResolve", "project": "<name>", "number": <n>, "thread": "<id>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — marks an open review comment resolved. Only when `features` has `"gitReviewThreads"`. Async (worker) |
-| `{ "t": "gitIssues", "project": "<name>", "fresh"?: bool }` | `{ "t": "gitIssues", "project": "<name>", "ok": true, "issues": [{ "number": N, "title", "url", "author", "labels": ["…"], "branch" }…] }` / `{ "ok": false, "error": "…" }` — the repository's open issues, newest first (100 at most), as the desktop's "@" menu lists them: read through `gh`, or `glab` for GitLab, and kept for two minutes unless `fresh`. `branch` is what a worktree started from the issue calls its branch. An error (no remote, a CLI that isn't installed or signed in) just leaves the menu without issues. Only when `features` has `"gitIssues"`. Async (worker) |
+| `{ "t": "gitIssues", "project": "<name>", "fresh"?: bool, "reqId"?: <any> }` | `{ "t": "gitIssues", "project": "<name>", "reqId"?: <any>, "ok": true, "issues": [{ "number": N, "title", "url", "author", "labels": ["…"], "branch" }…] }` / `{ "ok": false, "error": "…" }` — the repository's open issues, newest first (100 at most), as the desktop's "@" menu lists them: read through `gh`, or `glab` for GitLab, and kept for two minutes unless `fresh`. `branch` is what a worktree started from the issue calls its branch. An error (no remote, a CLI that isn't installed or signed in) just leaves the menu without issues. The phone's Issues list (Git › Issues) asks `fresh` with a `reqId`, echoed back, as it opens and when it's pulled down. Only when `features` has `"gitIssues"`. Async (worker) |
 | `{ "t": "gitIssue", "project": "<name>", "number": N, "reqId": <any> }` | `{ "t": "gitIssue", "project": "<name>", "number": N, "reqId": <any>, "ok": true, "issue": { "number": N, "title", "url", "mention", "prompt" } }` / `{ "number": N, "reqId": <any>, "ok": false, "error": "…" }` — one issue and its comments. Picking it in the "@" menu replaces the typed "@fragment" with `mention` verbatim, the fenced block the desktop puts there; `prompt` is what an agent started on the issue is told. Only when `features` has `"gitIssues"`. Async (worker) |
+| `{ "t": "startFromIssue", "project": "<name>", "number": N, "title": "…", "agent": "<id>", "model"?: "…", "effort"?: "…", "prompt": "…", "where": "worktree" \| "here", "closeIssue"?: bool, "reqId": <any> }` | `{ "t": "startFromIssue", "number": N, "reqId": <any>, "ok": true, "project": "<name>" }` / `{ "number": N, "reqId": <any>, "ok": false, "error": "…" }` — Git › Issues › an issue › Start: an agent on the issue, `prompt` its first prompt (the issue's `prompt` from `gitIssue`, as the user left it), `agent`, `model` and `effort` as `newTerminal` takes them. `where: "worktree"` makes a new worktree of the project, as the desktop's New worktree dialog does From issue…: its branch is the issue's `branch` (with `-2` and so on while that's taken), and unless `closeIssue` is `false` the branch is linked to the issue, so the `git` reply's `issue` names it and `gitCreatePr` closes it; `closeIssue: false` only names the branch. `"here"` starts the agent in the project itself. The reply comes once the worktree is made and the tab asked for; `project` is where the agent works (the new worktree's name), which the phone opens. The tab needs lpm's window open on the Mac, as `newTerminal` does. Only when `features` has `"startFromIssue"`. Async (worker) |
+| `{ "t": "prReviewRequests", "project": "<name>" }` | `{ "t": "prReviewRequests", "project": "<name>", "ok": true, "prs": [WaitingPr…] }` / `{ …, "ok": false, "error": "…" }` — the open pull requests in the project's GitHub repository that ask the Mac's signed-in `gh` account for its review (`gh pr list --search "review-requested:@me"`), most recently updated first, 50 at most. `WaitingPr` is `{ number, title, author, additions, deletions, changedFiles, isDraft, checks: "pass"\|"fail"\|"pending"\|"none" }`. A GitLab repository answers `ok: false`. The phone asks at most once a minute unless the list is open. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prReview", "project": "<name>", "number": N }` | `{ "t": "prReview", "project": "<name>", "number": N, "ok": true, "pr": PrDetails, "discussion": PrDiscussion\|null }` / `{ …, "ok": false, "error": "…" }` — one pull request opened for review, whichever branch the project has checked out. `PrDetails` is `{ number, title, url, body, author, additions, deletions, changedFiles, isDraft, state, headSha, base, head, checks, mine: bool, reviewers: [{ login, state: "approved"\|"changes"\|"commented"\|"waiting" }…] }`: `mine` says the viewer opened it (GitHub takes only a comment then), `headSha` is its latest commit, `reviewers` lists those asked (waiting) before those who reviewed, by their latest verdict. `discussion` is shaped as `gitPrDiscussion`'s. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prFiles", "project": "<name>", "number": N }` | `{ "t": "prFiles", "project": "<name>", "number": N, "ok": true, "files": [PrFile…], "more": bool, "commit": "<sha>" }` / `{ …, "ok": false, "error": "…" }` — the pull request's files as GitHub has them (`pulls/N/files`), without checking its branch out: `PrFile` is `{ path, previousPath?, status: "added"\|"modified"\|"deleted"\|"renamed", additions, deletions, diff, binary, truncated, tooBig }`, `diff` its hunks (each capped as `gitDiff` caps a file; `tooBig` once the reply passes 3 MiB). `more` says GitHub has more than the first 100. `commit` is the one these diffs are of: the phone leaves its review on it, so a push in the meantime can't move a note onto another line. When `prReview` then names another `headSha`, it asks for the files again and moves each note to where its line is now; a note whose line is gone, or can't be told from another, goes into the review's summary. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prSubmitReview", "project": "<name>", "number": N, "verdict": "comment"\|"approve"\|"changes", "body": "…", "commit": "<sha>", "notes": [{ "path", "line": N, "side": "RIGHT"\|"LEFT", "body" }…] }` | `{ "t": "prSubmitReview", "project": "<name>", "number": N, "ok": true, "verdict": "…" }` / `{ …, "ok": false, "error": "…" }` — sends the review as the Mac's `gh` account: Comment, Approve or Request changes, with its summary and a comment on each noted line (`side` `RIGHT` names the new file's line, `LEFT` a removed line's old one), left on `commit` when given, the one `prFiles` named. Request changes needs a `body`; Comment needs a `body` or a note. The phone sends it only on a live link, so a reconnect never sends it twice. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prReviewers", "project": "<name>", "number": N }` | `{ "t": "prReviewers", "project": "<name>", "number": N, "ok": true, "reviewers": { "requested": ["login"…], "reviewed": [{ login, state }…], "candidates": ["login"…] } }` / `{ …, "ok": false, "error": "…" }` — who reviews the branch's own pull request, and who else could: the repository's assignable people, the author left out, sorted. A team reads as `org/slug`. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prSetReviewers", "project": "<name>", "number": N, "add": ["login"…], "remove": ["login"…] }` | `{ "t": "prSetReviewers", "project": "<name>", "number": N, "ok": true }` / `{ …, "ok": false, "error": "…" }` — asks `add` to review and stops asking `remove` (`gh pr edit`). Sent only on a live link. Only when `features` has `"prReview"`. Async (worker) |
+| `{ "t": "prUpdateBranch", "project": "<name>", "number": N }` | `{ "t": "prUpdateBranch", "project": "<name>", "number": N, "ok": true, "upToDate": bool }` / `{ …, "ok": false, "error": "…" }` — merges the base branch's new commits into the pull request's branch on GitHub (`gh pr update-branch`), as the CI sheet's Update Branch does when GitHub says it's behind; the checks run again. Sent only on a live link. Only when `features` has `"prReview"`. Async (worker) |
 
 #### Claude limits on AI writing
 
@@ -1084,7 +1108,7 @@ opened through this Mac with a `relay` connection.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "machines" }` | `{ "t": "machines", "machines": [{ "slug": "<id>", "name": "…", "platform": "linux"\|"macos"\|"", "serverId": "<uuid>"\|"", "state": "ready"\|"offline"\|"update", "projects": [ProjectInfo…] }…] }` — every enabled connection. `name` is what this Mac's sidebar calls it. `serverId` is the one the machine sends phones on `paired`/`ready`, so a phone can skip a machine it already has; empty until this Mac has talked to a build of it that reports one. `state`: `ready` = this Mac is connected and can get a code; `offline` = not connected; `update` = its lpm predates arming a pairing on request. `projects` (only on a connected machine that answered, and only from a Mac that has it) is the machine's own list in the `projects` reply's shape, its names as the machine itself uses them, in the row order this Mac's sidebar shows. `relay: true` means the phone can open it through this Mac with a [`relay`](#handshake-first-frame-required-within-20s) connection, without pairing with it (absent on a Mac that predates relaying). The sidebar order holds each machine's slot as a `peer:<slug>` token. The Mac also pushes this frame unasked, debounced, whenever a machine connects, drops, or changes its projects or agent statuses. Async: waits up to 8s on each machine. A Mac that predates this request never replies |
+| `{ "t": "machines" }` | `{ "t": "machines", "machines": [{ "slug": "<id>", "name": "…", "platform": "linux"\|"macos"\|"", "serverId": "<uuid>"\|"", "state": "ready"\|"offline"\|"update", "projects": [ProjectInfo…] }…] }` — every enabled connection. `name` is what this Mac's sidebar calls it. `serverId` is the one the machine sends phones on `paired`/`ready`, so a phone can skip a machine it already has; empty until this Mac has talked to a build of it that reports one. `state`: `ready` = this Mac is connected and can get a code; `offline` = not connected; `update` = its lpm predates arming a pairing on request. `projects` (only on a connected machine that answered, and only from a Mac that has it) is the machine's own list in the `projects` reply's shape, its names as the machine itself uses them, in the row order this Mac's sidebar shows, each agent's status naming its `tab` when the machine's lpm says what its tabs are called. `relay: true` means the phone can open it through this Mac with a [`relay`](#handshake-first-frame-required-within-20s) connection, without pairing with it (absent on a Mac that predates relaying). The sidebar order holds each machine's slot as a `peer:<slug>` token. The Mac also pushes this frame unasked, debounced, whenever a machine connects, drops, or changes its projects or agent statuses. Async: waits up to 8s on each machine. A Mac that predates this request never replies |
 | `{ "t": "machinePair", "slug": "<id>" }` | `{ "t": "machinePair", "slug": "<id>", "ok": true, "code": "…", "hosts": ["…"], "port": N, "fingerprint": "<hex sha256>", "serverId": "<uuid>", "name": "…", "platform": "…" }` / `{ "t": "machinePair", "slug": "<id>", "ok": false, "error": "…" }` — has the machine arm a single-use pairing code (the same one its QR would carry, 10-minute expiry) and turns its phone server on. `hosts` leads with the address this Mac reaches it at (for a server reached over SSH, the SSH hostname), then the machine's own addresses; loopback is never included. `fingerprint` is the machine's certificate, to verify on the pairing connection like a QR's `f=`. Async: waits on the machine for up to 20s |
 
 ### Updating lpm
@@ -1167,7 +1191,10 @@ of its own whose command launches that CLI — in a **new** tab with that action
 label, emoji and colour; otherwise the CLI's bare command (`claude`, `codex`,
 `gemini`, `opencode`), labelled with the agent's `label`. `model` and `effort`
 are pinned as session-only flags, as the desktop's launch picker pins them
-(Claude Code and Codex; `""` leaves the agent's own default). A non-empty
+(Claude Code and Codex; `""` leaves the agent's own default). `mode`, one of the
+agent's `modes`, is pinned the same way, in place of a mode the project's button
+names and of a switch that skips every question (`--permission-mode plan` for
+Claude Code, `--approval-mode plan` for Gemini). A non-empty
 `prompt` is submitted once the agent is ready. An `agent` the Mac doesn't know
 opens a plain terminal.
 
@@ -1192,8 +1219,9 @@ item last run from it for `last-used`), a menu with no `primary` and no `cmd`
 of its own only opens. Picking one runs the action with `runAction` and the
 typed task as its `prompt`, after its inputs and confirmation. A project with
 no such action, or a Mac without `"actionPrompt"`, offers the bare agents of
-`agentOptions` instead, each with its model and effort, opened with
-`newTerminal`.
+`agentOptions` instead, each with its model, effort and mode, opened with
+`newTerminal`. Mode is left out on an SSH project: its agents run on the host,
+whose own versions the Mac can't ask.
 
 **Fixing CI** offers the same list, less the agent actions that start on a task
 of their own, since the failing checks are the task: an action with a
@@ -1212,7 +1240,7 @@ the title. Closed tabs with no transcript behind them aren't listed.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "agentOptions" }` | `{ "t": "agentOptions", "agents": [AgentOption…] }` — the agents a tab can start, in the desktop's order, with the models and levels its launch picker lists (see AgentOption below). `[]` until the Mac's main window has started. Inline |
+| `{ "t": "agentOptions" }` | `{ "t": "agentOptions", "agents": [AgentOption…] }` — the agents a tab can start, in the desktop's order, with the models and levels its launch picker lists (see AgentOption below). `[]` until the Mac's main window has started. Arrives on the out-queue, up to 2 s later the first time, while the Mac reads which modes each CLI takes (`modes`); when that takes longer the list comes without them, and once more with them |
 | `{ "t": "agentSessions", "project": "<name>", "search"?: "<text>", "limit"?: N }` | `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": true, "sessions": [AgentSession…], "hasMore": bool }` / `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": false, "error": "…" }` — one page, newest first. `search` and `limit` echo the request (`""` and 40 when it left them out): replies can land out of order, so drop one whose `search` isn't the query on screen. `search` matches titles and opening prompts on the Mac; `limit` defaults to 40 (clamped 1–500). `hasMore` means older ones exist: ask again with a bigger `limit`. Reading transcripts takes a while, so the reply arrives on the out-queue |
 | `{ "t": "chatSearch", "project": "<name>", "query": "<words>" }` | `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": true, "chats": [ChatSearchHit…], "searched": N, "more": bool }` / `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": false, "error": "…" }` — the project's Claude Code, Codex and OpenCode conversations that say the words in what was asked or answered (case ignored; tool calls and their output aren't searched), newest first, at most 3 places in each and 40 in all. Fewer than 2 characters finds nothing. `searched` is how many conversations were read and `more` means older ones were left unread. Replies can land out of order, so drop one whose `query` isn't the words on screen; a newer `chatSearch` from the phone stops the one before it, which then answers with what it had found. It reads transcripts, so the reply arrives on the out-queue. Each conversation's `session` is its `agentSessions` row, so it resumes and opens like one |
 | `{ "t": "resumeSession", "project": "<name>", "provider": "claude"\|"codex"\|"gemini"\|"opencode"\|"cursor", "sessionId": "<id>", "title": "<row title>" }` | `{ "t": "resumeSession", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "Open the lpm app on your Mac to resume a session." }` — relay; continues the conversation in a new tab behind whatever the Mac shows, exactly as picking it in the desktop's Resume session does: the tab history's own resume command and name when the project closed that tab, else `claude --resume <id>` / `codex resume <id>` / `gemini --resume <id>` / `opencode --session <id>` / `cursor-agent --resume <id>` named `title`. A Mac older than the last three ignores them, so the phone sends one only from a row that Mac listed. A conversation already open in a tab (its row's `openIn`) gets no second one — open that tab instead. The new terminal appears on a subsequent `terminals` re-request |
@@ -1266,11 +1294,13 @@ agent as written.
 |---|---|
 | `{ "t": "conversationWatch", "id": "<termId>", "project": "<name>", "limit"?: N }` | Pushes `conversation` frames: the newest `limit` entries at once (80 when left out, clamped 1–200, fewer when they come to more than about 512 KiB; the newest always goes out), then what changes, checked every 500 ms — nothing while the conversation is quiet. Watching the same terminal again starts over with a whole list. The watch belongs to the connection: it ends on `conversationUnwatch` or when the socket closes, so the phone sends it again after a reconnect |
 | `{ "t": "conversationUnwatch", "id": "<termId>" }` | — (no reply) |
-| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. Refused once `before` is no longer in the conversation. Worker thread |
+| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "until"?: "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. With `until` it goes back to that entry and 20 before it instead of `limit`, as many as fit in about 512 KiB: ask again from the first entry it brings until `until` is among them. Refused once `before` or `until` is no longer in the conversation. Worker thread |
+| `{ "t": "conversationPin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "at"?: N, "text": "…", "reqId": <any> }` | `{ "t": "conversationPin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — pins a `"prompt"` or `"text"` entry, for every device: `at` is the entry's and `text` all of the message's words, which the Mac makes the pin's `label` and `preview` from. A reply written in pieces is pinned by its last entry, with every piece's words. 50 a conversation at most. Only when `features` has `"conversationPins"`. Worker thread |
+| `{ "t": "conversationUnpin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationUnpin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` |
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld, "mode"?: ConversationMode, "pins"?: [ConversationPin…] }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1296,6 +1326,21 @@ under 20%, that opens a card: "Context", "N% left", a bar, "61k of 200k tokens u
 ("Claude plan, this week" · "N% used") when the phone has it, and "Claude compacts the
 conversation on its own when context runs low." (Codex by name for Codex). The newest
 compacted notice ends in "N% left now", which opens the same card.
+
+**ConversationPin**: `{ "id": "<entry id>", "at"?: N, "label": "…", "preview"?: "…" }` — a
+message the person pinned, oldest first: how it starts and goes on, without its Markdown.
+The computer keeps them with the session, so every device shows the same ones. Every
+`reset: true` frame carries them, `[]` when there are none, and so does the first frame
+after they change, with no entry needing to; keep the last ones a frame carried. A Mac
+that can't keep them never sends any, nor does an agent's own conversation (`agent`), and
+the phone then offers no Pin. While there are pins a bar across the top of the chat, in
+place of the line with the current prompt, shows the last one that starts above the top
+of the screen, or the last of all when none does: a tick for each, `label` over `preview`
+(its day and time without one), "2 of 3", and a list of them all to go to or unpin.
+Going to one brings its message to the top, tinted for a moment: an entry the phone
+doesn't have is paged back to with `until`, and one folded into a finished turn's work has
+the work opened. Pin and Unpin are first in a prompt's menu and in More under a reply, or a
+button beside it once Customize Footer switches it on.
 
 **ConversationHeld**: what holds Claude Code up now, which its transcript doesn't say, so
 the Mac reads it off the tab's screen (`agent_screen_held.rs`, the twin of the desktop's
@@ -1370,7 +1415,8 @@ predates it). And one of:
   todo as skipped, a pytest error as failed — else "exit N · <the last line it printed>"
   ("exit 1 · no such file", plain "exit N" when it printed nothing) for one that failed
   with a known exit code. Any other failed call's note is the last line of its error. A
-  failed step stays one line until it's opened: its note says why. A call has "denied",
+  failed step stays one line until it's opened: its mark is a red cross and its note says
+  why, as grey as any other note, with no red behind it. A call has "denied",
   "stopped" or "in the background" instead when that is what happened, and "denied · <what
   you said>" when it was refused with a note. A call still `running` in a
   conversation whose agent isn't working was never finished: draw it as stopped, worded
@@ -1379,6 +1425,8 @@ predates it). And one of:
   predates `past` leaves it out: keep `verb`. Each line's mark says how it went by its
   shape as well as its colour, and to a screen reader by name: a spinner while it runs
   ("Running"), a green check ("Done"), a red cross ("Failed"), a grey dash ("Stopped").
+  The agent's own question (`verb` "Asking") still `running` in the turn the agent is on
+  gets no line: its card and the Working line say it. The line comes with the answer.
   A to-do update (Claude Code's TodoWrite, TaskCreate, TaskUpdate) carries
   `"todos": [{ "text": "…", "state": "pending"|"active"|"done" }…]`, the whole list
   as that call left it. A subagent's call (Claude Code's Agent and Task, Codex's
@@ -1451,8 +1499,11 @@ predates it). And one of:
   kept out of a finished turn's fold under its prompt: "Proposed plan", where it stands
   ("Waiting for your approval" while `running` and the agent is at work, "Approved"
   once `done`, otherwise "Not approved"), the plan's first lines with Show All past
-  six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
-  it leaves `plan` out: the step stays a line.
+  six, Copy Plan, and Open Plan, which shows it whole full screen. Once it stops
+  waiting it folds to a line, "Plan", its title (its first words), "N steps" when its
+  steps are one numbered list, and where it stands, that opens to the whole plan with
+  Copy Plan and Open Plan. A Mac that predates it leaves `plan` out: the step stays a
+  line.
 - `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"|"background"`,
   `"resumed"?: true`, `"turn"?: TurnStats` — what happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error, or a `warning` the CLI gave in place of an answer, such as "Unknown command:
@@ -1498,9 +1549,11 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
   calls; a run still going says "Reading…" or "Searching…" through its last call.
   Two or more `"run"` calls that are over fold the same way, "Ran 6 commands". A failed
-  call in a run adds "· 1 failed" in red to its line (and one put right "· 1 retried",
-  muted), but the run's mark is a red cross only when every call in it failed: else it
-  says how the rest went. A finished turn's "Worked" line marks failure the same way.
+  call in a run adds "· 1 failed" to its line (and one put right "· 1 retried", muted),
+  muted too when another call of its turn worked after it, and in red when none did: the
+  one to look at. A thought and a to-do update don't count as work. The run's mark is a
+  red cross only when every call in it failed: else it says how the rest went. A finished
+  turn's "Worked" line tells failure the same way, and lists no failed step under it.
 - In a finished turn's folded work, two or more `"edit"` calls back to back that
   didn't fail are one line, a green check, "Edited 3 files" (files counted by `path`)
   and their lines +24 −2 added up, that opens to the edits. The turn the agent is on
@@ -1572,19 +1625,22 @@ Only when `features` has `"agentArchive"`. A finished agent (`Done` or `Error`) 
 three states, the desktop sidebar's and the phone's alike:
 
 - **New** — in `statusEntries`, as before: drawn in its state's color, notifies.
-- **Seen** — in `seenEntries`, with `seenAt`: opened at least once. Drawn muted (gray
-  name, gray mark, time kept) in its place among the project's agents. It notifies
+- **Seen** — in `seenEntries`, with `seenAt`: opened on the Mac or marked read. Drawn muted
+  (gray name, gray mark, time kept) in its place among the project's agents. It notifies
   nothing and counts for nothing; only the agent list shows it.
 - **Archived** — in neither list. The tab stays open and the agent keeps running.
 
-Opening an agent's terminal sends `clearStatus` as before; the Mac turns that into
-*seen* while its **Keep finished agents until archived** setting is on
+Opening an agent's terminal on the phone sends nothing, so it stays *new* here and on
+the Mac for whoever carries on there. While the agent is *new*, its last reply's line
+and the terminal's "…" menu offer **Mark as Read**, which sends `clearStatus`; the Mac
+turns that into *seen* while its **Keep finished agents until archived** setting is on
 (`keepFinishedAgents` in `projects`, on by default; read as off when a Mac too old to
-send it leaves it out). While it's off, opening a
-finished agent removes it as before, `markStatusSeen` archives, and the phone offers
-no Mark as Seen. The agent's
-next report on that tab (a new turn) drops its seen entry, so a tab never holds both.
-Closing the tab drops it too. The Mac archives a seen entry by itself once it has
+send it leaves it out). While it's off, `clearStatus` removes a finished agent as
+before, `markStatusSeen` archives, and the phone offers no Mark as Seen. Once marked,
+the line reads "Read" with an Undo, which is `markStatusUnread` and left out where the
+Mac didn't keep the agent, until the screen closes or the conversation goes on. The
+agent's next report on that tab (a new turn) drops its seen entry, so a tab never holds
+both. Closing the tab drops it too. The Mac archives a seen entry by itself once it has
 been seen longer than its **Archive seen agents automatically** setting, and archives
 every seen entry when the setting is switched off.
 
@@ -1596,17 +1652,16 @@ listed). When a project has more seen rows than `seenAgentsShown` (from `project
 
 A row that is `Done` or `Error`, new or seen, can be archived (`archiveStatus`, with
 every key the row stands for); a `Running` or `Waiting` row can't. A new row can be
-marked seen without opening it (`markStatusSeen`) and a seen one marked unread
+marked seen from the list (`markStatusSeen`) and a seen one marked unread
 (`markStatusUnread`). The phone holds an archive back for 5 seconds behind an Undo,
 hiding the row meanwhile, and sends `archiveStatus` only once that passes.
 
-The phone's **Replies** (a strip above the projects, while any is unread) and
-**Messages** (More → Messages) read each finished agent's answer without opening its
-tab: the answer comes from `answers` (`limit: 1`, the same ask that keeps a tab's last
-answer for while the Mac is away) or a finish's push. Unread there is *new* here and
-read is *seen*: reading an answer changes nothing, its Mark as Read is
-`markStatusSeen` and its Mark as Unread `markStatusUnread`, with the row's keys, so
-the Mac and the project show the same. A `Waiting` agent isn't listed: its question
+The phone's **Messages** (More → Messages) lists each finished agent with what it
+said, and opens its terminal: the answer comes from `answers` (`limit: 1`, the same ask
+that keeps a tab's last answer for while the Mac is away) or a finish's push. Unread
+there is *new* here and read is *seen*: its Mark as Read is `markStatusSeen` and its
+Mark as Unread `markStatusUnread`, with the row's keys, so the Mac and the project show
+the same. A `Waiting` agent isn't listed: its question
 shows, and is answered, under its project.
 
 ### Session memory
@@ -1931,6 +1986,42 @@ One reminder per limit and window; setting one again replaces it. Only when
 The Mac pushes the same `limitReminders` frame to every connected phone whenever the
 list changes (see Server-initiated pushes).
 
+### Tell me when it finishes
+
+The phone asks to hear, once, when the command running in a plain terminal ends, or an
+action running in the background: how it went when that is known, and how long it took.
+Only when `features` has `"tellWhen"`. A `relay` connection's `ready` never has it: that
+machine can't push to the phone.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "tellWhen", "project": "<name>", "terminal": "<termId>", "run": "<run>" }` | `{ "t": "tellWhen", "ok": true, "terminal": "<termId>" }`, then `tellWhens`. `run` is the one `terminalRun` named, so the Mac waits on that command and not the next. With `"over": true, "body": "…"` the command had ended by the time this arrived: nothing waits, and `body` says how it went. `"ok": false, "error": "…"` when the Mac knows nothing of it anymore |
+| `{ "t": "tellWhen", "project": "<name>", "runId": "<uuid>", "label": "<the button's label>" }` | The same for a background run (`runActionBackground`), with `runId` in place of `terminal`. `label` is what the news calls it |
+| `{ "t": "tellWhenCancel", "terminal": "<termId>" }` or `{ …, "runId": "<uuid>" }` | `{ "t": "tellWhenCancel", "ok": true }`, then `tellWhens` |
+| `{ "t": "tellWhenList" }` | `tellWhens`, after any news this phone couldn't be told, as `tellWhenDone` frames. Send it after every `ready` |
+| *(server push)* | `{ "t": "terminalRun", "id": "<termId>", "run": { "run", "name", "startedAt"? }\|null }` — what runs in a terminal this phone has open: after each `sub`, and when a command starts or ends there. `name` is the program and what it does ("npm test"), cut before the first flag, or `""` when the shell doesn't say; `startedAt` is in Unix milliseconds, absent when the Mac didn't see it start. Never an agent, and never a terminal on another host (an SSH project's) |
+| *(server push)* | `{ "t": "tellWhens", "waits": [{ "project", "name", "terminal" or "runId" }…] }` — everything this phone waits on. Replace the list |
+| *(server push)* | `{ "t": "tellWhenDone", "project", "terminal" or "runId", "title", "body", "ts", "tab": bool }` — it's over, while this phone shows the app. Show `title` and `body` as given; `tab` says the terminal is still there to open |
+
+The Mac waits once per phone and command, and only the phone that asked hears. With its
+app on screen it gets `tellWhenDone`; otherwise the `tellWhen` push, whatever its `notify`
+settings, since it asked for this one (its quiet hours still keep it silent). A phone the
+Mac can't push to hears it after its next `ready`, for a week. `body` is worded by the Mac:
+
+- "npm test succeeded after 2m 14s.", "npm test failed after 2m 14s: exit code 1.", and
+  "npm test was stopped after 12s." for Ctrl-C, a plain kill or a stopped action.
+- "npm test finished after 2m 14s." when nothing said how it went: a shell that doesn't
+  report its commands (anything but zsh and bash). Without a time when the Mac didn't see
+  it start.
+- "npm test was stopped after 12s: its tab was closed." A phone that closes the tab or
+  stops the action itself isn't told.
+- "npm test ended with its terminal." when the shell went with it.
+- "lpm closed before npm test finished." when lpm quits or crashes and the command goes
+  with it. One in a terminal that outlives lpm is waited on again once lpm is back, and if
+  it ended meanwhile the phone hears then, with "It ended while lpm was closed." added.
+
+The waits are in `~/.lpm/tell-when.json`.
+
 ### Images and speech
 
 An agent's `lpm generate` asks lpm for an image or an audio file, and lpm asks the
@@ -2074,6 +2165,68 @@ Once the Mac answers it says "Every agent browser on <Mac> is closed and signed 
 of every site.", adding "<n> “Always” login(s) went back to “Ask me each time”." when
 `changed` isn't 0.
 
+### Sharing a tab with someone
+
+The desktop's **Share tab…**: one tab of this machine opened to another person,
+who joins from lpm on their computer or from any browser with the link. They see
+the tab at this machine's size, only what it shows from then on, and type only
+while the host lets them. Everyone who opens the link asks first, and someone on
+this machine, a paired computer or a phone lets them in or denies them; up to 3
+can wait at once, each for 2 minutes. Shares live in this machine's memory only:
+one ends when it is stopped, its tab closes or lpm quits here. One made from the
+phone is the same share the desktop shows on the tab, so either can answer people
+or stop it. Only when `features` has `"tabShare"`.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "tabShares" }` | `{ "t": "tabShares", "shares": [TabShare…] }`. Inline |
+| `{ "t": "shareTab", "project": "<project as shown>", "id": "<termId>", "label": "<tab as shown>" }` | `{ "t": "shareTab", "id": "<as sent>", "ok": true, "shares": [TabShare…] }` / `{ …, "ok": false, "error": "…" }` — shares the tab, or answers with the share it already has, its label updated. `project` and `label` are what the invite greets with, as the phone names them (`""` for none). `error` is "This tab isn't running." or "Sharing needs someone at this machine to let guests in." Runs off the read loop |
+| `{ "t": "shareEdit", "share": "<share id>", "op": "stop"\|"canType"\|"respond"\|"guestCanType"\|"declineAsk"\|"removeGuest"\|"takeKeyboards", "canType": bool?, "request": "<waiting id>"?, "allow": bool?, "guest": "<guest id>"? }` | `{ "t": "shareEdit", "ok": true, "shares": [TabShare…] }` / `{ …, "ok": false, "error": "…" }` — `stop` ends the share for everyone in it and everyone waiting; `canType` sets what people let in from now on may do (those already in keep theirs); `respond` lets in (`allow: true`) or denies the person waiting with id `request`, letting them type as `canType` says, or as the share's `canType` when absent; `guestCanType` lets one guest type or takes it back, answering their ask; `declineAsk` is "Not now" to a guest's ask to type, and they can't ask again for 20 seconds; `removeGuest` ends one guest's place; `takeKeyboards` stops everyone typing. A change to a share or a person that is already gone answers `ok` with the list as it is. Runs off the read loop |
+
+**TabShare**: `{ "id": "<share id>", "terminalId": "<termId>", "project": "storefront"|"", "label": "claude", "canType": bool, "link": "https://lpm.cx/join#…", "qrLink": "https://lpm.cx/join#…"|null, "browser": bool, "guests": [ShareGuest…], "waiting": [ShareWaiting…] }`.
+`link` is what the person is sent: lpm.cx's join page, the invite in its fragment,
+which a browser never sends to the site. `browser` is true while the link also
+opens in a browser, through the share relay; only then is `qrLink` set, a shorter
+link with only what the browser's page reads, for a QR code a phone camera opens.
+**ShareGuest**: `{ "id", "name", "joinedAt": <ms>, "connected": bool, "canType": bool, "via": "lpm"|"browser", "asked": bool, "typedAt": <ms, 0 for never> }`.
+`asked` is true while they asked to type and nobody answered.
+**ShareWaiting**: `{ "id", "name", "code": "🦊 🌵 🎈 🚲"|"", "via": "lpm"|"browser" }`.
+`code` is four emoji the person asking sees too.
+
+The Mac pushes `{ "t": "tabShares", "shares": [TabShare…] }` to every connected
+phone whenever a share changes (made, someone waiting, let in, typing allowed,
+connected or gone, stopped), and `{ "t": "shareTyped", "share": "<share id>",
+"guest": "<guest id>", "at": <ms> }` at most every 2 seconds per guest while they
+type, which updates that guest's `typedAt`.
+
+The phone offers **Share Tab…** in a tab's menu, after Move To. It opens a sheet
+titled "Share <tab>", "<project> · from <Mac>" under it, and makes the share if
+the tab has none, putting the link on the clipboard. The sheet shows the link
+(Copy Link, Share Link…, and Show QR Code while `browser`), "People you let in can"
+Watch or Watch and Type (with "They can run commands on <Mac> from this tab. You
+can take it back any time." while typing is on), then the people: each one waiting
+with their four emoji, Deny and Let In, and each one let in with how they joined,
+Watching, Can type or Away, "Typing now" for 5 seconds after `typedAt`, a "Can
+type" switch, Remove, and "Asks to type" with Not Now and Let <name> Type. "Take
+Every Keyboard Back" shows while anyone can type, and Stop Sharing ends it. The
+sheet stays, its button reading Stopping…, until the Mac no longer lists the share,
+and closes by itself then, or when the share ends on the Mac. Not connected, it says
+the tab is still shared; the phone sends `stop` at the next `ready`, and again at
+every `ready` until the share is gone. With the sheet closed, someone waiting or
+asking to type comes up as a card over whatever is open, as the desktop's corner
+cards do: swiping it away leaves them waiting in the sheet.
+
+A phone that's away is pushed when someone asks to join or to type, when its
+registration says it can show one (`notify.share: true`, which phones from before
+this never send) and has `notify.waiting` on:
+`{ "serverId", "target": "share", "title", "body", "ts", "key": "share:<waiting id>" }`
+(`title` like "Sam wants to join claude", `body` like "From a browser ·
+storefront. They see 🦊 🌵 🎈 🚲"), or for asking to type the key
+`"share:ask:<guest id>"`, `title` "Ana asks to type in claude" and `body` "From lpm
+· storefront. Only Ana gets the keyboard, until you take it back." Show `title`
+and `body` as given; a tap opens the app on that Mac, which shows the card if they
+still wait.
+
 ### Waking a sleeping Mac
 
 When the active Mac stops answering (asleep, or not answering on the home network),
@@ -2131,7 +2284,7 @@ end-to-end encrypted, so the relay sees only opaque blobs and device tokens.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "apnsToken", "token": "<hex APNs device token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { "waiting": bool, "done": bool, "error": bool, "automationStarted": bool, "automationDone": bool, "automationError": bool, "weeklyRecap": bool, "ci": bool, "generate": bool, "signin": bool } }` | `{ "t": "apnsToken", "ok": true }` / `{ "t": "apnsToken", "ok": false, "error": "…" }` — registers (or refreshes) this device's push identity; sent after every successful `auth`, since the token can rotate, and re-sent immediately when the user changes notification preferences. A phone also sends `{ "t": "presence", "active": bool }` (no reply) when its app leaves or returns to the screen, and `active: false` right after `ready` if a connection comes up while it's away; every new connection starts out counted as on screen, and older phones that never send it keep today's behavior. `env` is the APNs environment the build's token belongs to (debug builds → `sandbox`, TestFlight/App Store → `production`). `key` is the phone-generated AES-256 push key; the phone keeps **one** push key (Keychain, shared with the notification extension) and registers the same key with every paired Mac, so the extension never has to guess which key decrypts. `notify` selects which agent and automation outcomes this device wants pushed; the desktop filters **before** sealing/sending, so a disabled kind never leaves the Mac. `notify.projects` (**optional**) is `{ "<project name>": "waiting"\|"off" }`: `"waiting"` lets only an agent waiting on the user (and an automation run asking a question) through for that project, `"off"` lets nothing through; a project it doesn't name gets everything the other fields allow, and a duplicate the map doesn't name follows the project it was made from. The phone sends one map to every Mac, so names another Mac doesn't have are ignored. Missing agent fields default to enabled for older phones; missing automation, `weeklyRecap`, `ci`, `generate` and `signin` fields default to disabled. All-false keeps the device registered with notifications off. Everything persists on the device record in `remote.json`. `ok` is **false** for three reasons: the payload failed validation (`error` says which field), the Mac holds no device record for this `deviceId`, or — since every write became a read-modify-write, below — the device is paired but the registration **could not be saved**, e.g. `remote.json` is unreadable or another writer holds the lock too long. In that last case the device stays paired and the socket stays up; only push registration is missing, and the phone's next `auth` re-sends it |
+| `{ "t": "apnsToken", "token": "<hex APNs device token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { "waiting": bool, "done": bool, "error": bool, "automationStarted": bool, "automationDone": bool, "automationError": bool, "weeklyRecap": bool, "ci": bool, "generate": bool, "signin": bool } }` | `{ "t": "apnsToken", "ok": true }` / `{ "t": "apnsToken", "ok": false, "error": "…" }` — registers (or refreshes) this device's push identity; sent after every successful `auth`, since the token can rotate, and re-sent immediately when the user changes notification preferences. A phone also sends `{ "t": "presence", "active": bool, "hold": true? }` (no reply) when its app leaves or returns to the screen, and `active: false` right after `ready` if a connection comes up while it's away; every new connection starts out counted as on screen, and older phones that never send it keep today's behavior. `env` is the APNs environment the build's token belongs to (debug builds → `sandbox`, TestFlight/App Store → `production`). `key` is the phone-generated AES-256 push key; the phone keeps **one** push key (Keychain, shared with the notification extension) and registers the same key with every paired Mac, so the extension never has to guess which key decrypts. `notify` selects which agent and automation outcomes this device wants pushed; the desktop filters **before** sealing/sending, so a disabled kind never leaves the Mac. `notify.projects` (**optional**) is `{ "<project name>": "waiting"\|"off" }`: `"waiting"` lets only an agent waiting on the user (and an automation run asking a question) through for that project, `"off"` lets nothing through; a project it doesn't name gets everything the other fields allow, and a duplicate the map doesn't name follows the project it was made from. The phone sends one map to every Mac, so names another Mac doesn't have are ignored. Missing agent fields default to enabled for older phones; missing automation, `weeklyRecap`, `ci`, `generate` and `signin` fields default to disabled. All-false keeps the device registered with notifications off. Everything persists on the device record in `remote.json`. `ok` is **false** for three reasons: the payload failed validation (`error` says which field), the Mac holds no device record for this `deviceId`, or — since every write became a read-modify-write, below — the device is paired but the registration **could not be saved**, e.g. `remote.json` is unreadable or another writer holds the lock too long. In that last case the device stays paired and the socket stays up; only push registration is missing, and the phone's next `auth` re-sends it |
 | `{ "t": "pushToken", "platform": "fcm"\|"apns", "token": "<push token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { …as apnsToken… } }` | `{ "t": "pushToken", "ok": true }` / `{ "t": "pushToken", "ok": false, "error": "…" }` — the same registration for any push platform, with the same timing, `key`, `notify` defaults, persistence and `ok` semantics as `apnsToken`. Android phones send it with `platform: "fcm"`, their FCM installation ID as `token`, and no `env` (FCM has none; one sent anyway is ignored). `platform: "apns"` takes an APNs token and `env` exactly as `apnsToken` does; iOS keeps sending `apnsToken`, which stays supported. Validation: an `fcm` token is 1–4096 characters of `A–Z a–z 0–9 _ : -`; an `apns` token is ≤200 hex characters with `env` `production` or `sandbox`; `key` must decode to 32 bytes; any other `platform` (or none) fails with `error: "invalid platform"`. A desktop that predates `pushToken` ignores it and never replies, so the phone treats a missing ack as not registered and sends it again on its next `auth` |
 
 **When the desktop pushes.** On an agent status transition to `Waiting`, `Done`,
@@ -2184,6 +2337,14 @@ Mac pushes the same way to every device with any notification on:
 `{ "serverId", "target": "keepAwake", "title", "body", "ts", "key": "keepAwake" }`
 (`title` like "Studio can sleep in 5 min"). Show `title` and `body` as given, and
 open that Mac's connection page, where Keep awake is, when it's tapped.
+
+A command or background action this phone asked about (see
+[Tell me when it finishes](#tell-me-when-it-finishes)) is pushed to that phone alone when
+it ends, if its app isn't on screen:
+`{ "serverId", "target": "tellWhen", "project", "projectLabel", "terminalId"?, "title", "body", "ts", "key": "tellWhen:<termId or runId>" }`
+(`title` is the project's name, `body` like "npm test failed after 2m 14s: exit code 1.").
+Show `title` and `body` as given, grouped with the project's other notifications, and open
+the terminal when it's tapped, or the project without a `terminalId`.
 
 When Sleep When Agents Finish fires, the Mac pushes the same way, just before it
 sleeps: `{ "serverId", "target": "keepAwake", "title", "body", "ts", "key": "power" }`
@@ -2263,7 +2424,15 @@ CryptoKit's `AES.GCM.SealedBox(combined:)` format.
 
 **Withdrawing notifications.** When a pushed status is cleared on the desktop
 (tab-click dismiss, pane close, agent moving on), the desktop sends a **silent
-background push** per registered device whose blob plaintext is:
+background push** to each registered device that may hold something about it —
+one it alerted about that entry (every device, for an entry from before the
+desktop started), or one linked while the entry was there. A device it alerted
+is sent the clear at once, since a silent push sent later could arrive after a
+newer alert about the same entry and take it back. A device that only linked
+up gets its clears gathered for about 2 s into one push, unless it's alerted
+about the entry first (the alert replaces the notification, by
+`apns-collapse-id` on iOS and the notification tag on Android). A push is split
+into more only when its clears wouldn't fit. Its blob plaintext is:
 ```
 { "serverId": "<uuid>", "clear": [ { "project": "<name>", "key": "<status entry key>" }… ] }
 ```
@@ -2707,6 +2876,27 @@ prompt's text. Anywhere else, and for a Mac without the feature, Stop is Esc in 
 frame. Claude at its prompt opens its rewind list on two Escs, so the phone takes no
 second Stop for 2.5 s unless a message went out since.
 
+#### An agent's mode
+
+Only when `features` has `"agentMode"`. Claude Code's permission mode is the one its
+screen names under its input box ("⏸ plan mode on"), which the Mac reads as the tab
+prints (`agent_screen_mode.rs`); its transcript says it only with the next prompt.
+
+**ConversationMode**: `{ "value": "plan", "label": "Plan First", "choices": [{ "value": "…", "label": "…" }…] }`
+— the mode now, and the ones to switch to. `value` is `"default"` (Ask First),
+`"acceptEdits"`, `"plan"`, `"auto"`, `"dontAsk"` or `"bypassPermissions"`. `choices` holds
+Ask First, Accept Edits and Plan First, and Auto once the tab has been in it, since not
+every account has it; never the two that stop asking. Every `conversation` frame carries
+it while the Mac can tell, and a frame without it (other than an `ok: false` one) says it
+can't, so keep only the newest frame's. It also comes alone, as `"reset": false, "items":
+[]`. While a question or a panel covers the input box it stays the last one read. Only
+Claude Code's chat has one, a subagent's own conversation never. The chat's header shows
+it as a button, whose menu switches it.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "setAgentMode", "project": "<name>", "terminalId": "<id>", "mode": "<one of choices>", "reqId"?: <any> }` | `{ "t": "setAgentMode", "ok": true, "mode": ConversationMode, "reqId": <any> }` / `{ "t": "setAgentMode", "ok": false, "error": "…", "reqId": <any> }` — the Mac presses ⇧⇥ in the tab, reading the mode back off the screen after each press, until it's the one asked for (`remote/agent_mode.rs`). Refused without a key pressed while Claude asks something or shows a panel, where ⇧⇥ is an answer, and for `"dontAsk"` and `"bypassPermissions"`. When Claude has no such mode it ends on the one it was in. The modes on the way are on for a moment each, as when a person presses ⇧⇥. Runs off the read loop and can take a second or two; `error` is a sentence to show |
+
 #### Undoing an agent's turn
 
 Only when `features` has `"undoTurn"`. lpm saves the files of an agent tab's Git
@@ -2837,7 +3027,7 @@ retires the activity token (APNs) or the push token (FCM).
 
 | Frame | Meaning |
 |---|---|
-| `{ "t": "o", "id": "<termId>", "d": "<utf-8 chunk>", "off": <streamOffset> }` | Terminal output. Feed straight into the terminal emulator. `off` is the terminal's byte-stream position **after** this chunk: drop a chunk whose `off` a seed already covered (seed and output share one socket, so they overlap), and when `off` minus the chunk's UTF-8 length runs past the offset already applied, output was dropped in transit — re-`sub` with `from` to fetch the gap instead of applying the chunk. |
+| `{ "t": "o", "id": "<termId>", "d": "<utf-8 chunk>", "off": <streamOffset> }` | Terminal output. Feed straight into the terminal emulator. `off` is the terminal's byte-stream position **after** this chunk: drop a chunk whose `off` a seed already covered (seed and output share one socket, so they overlap), and when `off` minus the chunk's UTF-8 length runs past the offset already applied, output was dropped in transit — re-`sub` with `from` to fetch the gap instead of applying the chunk. While a connection has said `presence` `active: false` with `hold: true`, the Mac holds its output (without `hold` it keeps sending: Android up to 1.101 could say it left while still on screen): on `active: true` it sends what was missed as one `o` frame before anything newer (an empty one at the current offset, to ask for a replay, once that scrolled out of the ring), at 256 KiB behind it sends what's missed so far, and it sends what's held before an `exit`. A connection's `conversationWatch` and `serviceLogsWatch` read nothing while it's away and send what changed on return, and its `gitWatch` sends one `git-changed` then for a tree that changed meanwhile. |
 | `{ "t": "exit", "id": "<termId>", "code": N, "gone": true? }` | The terminal's process exited. Also the reply to a `sub` for a terminal the Mac no longer has — it exited (a dropped `exit` frame) or lpm restarted since — with `code: -1, gone: true` and no seed. Keep the last output on screen but stop sending input; opening the terminal again re-asks. |
 | `{ "t": "projects-changed" }` | A project started/stopped/renamed. Re-request `projects`. |
 | `{ "t": "sidebar-changed" }` | The sidebar's folders, order or pins changed — on the Mac, from another phone, or in its files. Re-request `sidebar`. Older desktops never push it. |
@@ -2852,6 +3042,7 @@ retires the activity token (APNs) or the push token (FCM).
 | `{ "t": "generateRequests", "requests": [GenerateRequest…] }` | The `lpm generate` requests waiting for a yes changed. Replace the list. Only from a Mac whose `features` has `"generateApproval"`. |
 | `{ "t": "signinRequests", "requests": [SignInRequest…] }` | The `lpm signin` requests waiting on the person changed, or one moved on to another stage. Replace the list. Only from a Mac whose `features` has `"signinApproval"`. |
 | `{ "t": "limitReminders", "reminders": [LimitReminder…] }` | A limit reminder was set, cleared or fired, from the desktop or any phone. Replace the list. Only from a Mac whose `features` has `"limitReminders"`. |
+| `{ "t": "terminalRun" … }`, `{ "t": "tellWhens" … }`, `{ "t": "tellWhenDone" … }` | What runs in a terminal this phone has open, what it waits on, and the news when that's over. See [Tell me when it finishes](#tell-me-when-it-finishes). Only from a Mac whose `features` has `"tellWhen"`. |
 | `{ "t": "composerDraft", "id": "<termId>", "text": "…", "rev": N, "origin": "mac"\|"<deviceId>" }` | The terminal composer's active-input text changed on another surface. Apply it to that terminal's composer input (see composer draft sync below). `origin` is `"mac"` for a desktop-typed draft, else the deviceId of the phone that sent it — drop the frame when `origin` is your own deviceId (your echo). `rev` is monotonic; drop a frame whose `rev` is ≤ the last one applied for this terminal. |
 | `{ "t": "updateProgress", "phase": "checking"\|"downloading"\|"installing"\|"idle", "progress": N }` | A step of an lpm install on the Mac, whoever started it. See [Updating lpm](#updating-lpm). |
 | `{ "t": "updateScheduled", "scheduled": { "version", "stable", "waiting" }\|null }` | The install waiting for work to finish changed: asked for, what it waits for moved on, or it started or was called off (null). See [Updating lpm](#updating-lpm). |
@@ -3023,11 +3214,16 @@ schedule: { mode: "interval", everySecs: N, everyMaxSecs?, fromMinutes?, untilMi
             monthDays?: [N], lastDay?, shortMonths?: "last", nth?: "first"…"last", nthOf?: "mon"…|"day"|"weekday",
             onDates?: ["YYYY-MM-DD"] }
         | { mode: "manual" }
-        | { mode: "event", on: "ciFailed" | "serviceCrashed" | "agentFinished" | "prReviewed" | "prOpened" | "mailReceived",
+        | { mode: "event", on: "ciFailed" | "serviceCrashed" | "agentFinished" | "prReviewed" | "prOpened" | "mailReceived"
+                | "issueLabeled" | "issueAssigned",
             branches?: [string], services?: [string], from?: [string],
-            search?: string, account?: string, atMost: "commit" | "day" }
+            search?: string, account?: string, labels?: [string],
+            tracker?: "github" | "gitlab" | "linear", team?: string, atMost: "commit" | "day" }
                           // search and account narrow mailReceived: a Gmail search an
-                          // email has to match, and the mail account by name or address
+                          // email has to match, and the mail account by name or address.
+                          // labels are the ones an issue gets for issueLabeled; tracker
+                          // (left out: the repository's own) and a Linear team's key
+                          // say where issueLabeled and issueAssigned look
                           // started by something that happens, never by the clock:
                           // nextFireAt is null. Older Macs never send it
 lastRunAt: unix seconds | null
@@ -3298,6 +3494,13 @@ models: [ { value: string, label: string, efforts: [ { value: string, label: str
                       // levels are the ones those CLIs list on the Mac, so a model they
                       // gain shows here without an app release; an automation's model,
                       // typed by hand, takes its levels from here when the Mac lists it
+modes?: [ { value: string, label: string } ]
+                      // the permission modes it can start in, value "" (its own default)
+                      // first, then "plan" ("Plan First") and "acceptEdits" ("Accept
+                      // Edits"). Claude Code and Gemini, each only with the modes the CLI
+                      // installed on the Mac lists in its --help. Left out for an agent
+                      // that takes none, as Codex and OpenCode, and by a Mac without
+                      // "agentMode"
 ```
 
 **AgentSession** — one past conversation (`agentSessions`):
@@ -3431,12 +3634,18 @@ priority: int
 timestamp: int   // unix millis
 agentPID?: int
 paneID?: string
+tab?: string     // what that terminal's tab is called; only in the `projects` and `machines` replies (below)
 turnStart?: int  // unix millis the turn began; absent when never seen starting
 endedAt?: int    // unix millis the turn ended; absent while it runs
 seenAt?: int     // unix millis it was last opened; only on `seenEntries`
 pausedAt?: int   // unix millis the turn stopped; only on a paused "Running" (below)
 shells?: [string] // what each background shell it waits on is doing; with `pausedAt`
 ```
+
+`tab` names the rows of a project whose terminals the phone hasn't fetched, such as
+one on another machine; the names in a fetched `terminals` list win over it. Absent
+until the tab has a name there, and from a Mac that predates it: the row then shows
+the agent's own name.
 
 A **paused** turn: Claude stopped with background shells still running and sits idle
 until one ends and wakes it. Its entry stays `"Running"` (the finish is held back, so

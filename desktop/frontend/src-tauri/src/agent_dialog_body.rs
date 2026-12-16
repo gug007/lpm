@@ -116,6 +116,31 @@ pub(super) fn join_rows(rows: &[String]) -> String {
         .join("\n")
 }
 
+/// Rows of what the agent wrote back into its lines: only a row the CLI wrapped
+/// carries on the one above, so a list or code keeps its own.
+fn join_lines(rows: &[String], cols: usize) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let mut above: Option<&str> = None;
+    for row in rows {
+        let text = GUTTER.replace(row, "");
+        let said = text.trim();
+        if said.is_empty() {
+            above = None;
+            continue;
+        }
+        match (above, lines.last_mut()) {
+            (Some(above), Some(last)) if !LISTED.is_match(said) && wrapped(above, said, cols) => {
+                last.push(' ');
+                last.push_str(said);
+            }
+            _ if GUTTER.is_match(row) => lines.push(text.trim_end().to_string()),
+            _ => lines.push(said.to_string()),
+        }
+        above = Some(row);
+    }
+    lines.join("\n").trim().to_string()
+}
+
 /// Where the question sits in the body. Claude asks last, under the lines about
 /// what it asks — which can hold a "?" of their own, as a fetch's prompt does,
 /// or a gutter, as an MCP tool's description does — so a last gutter, or a last
@@ -162,13 +187,7 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, 
     let span = question_rows(body, cols);
     let in_question = |i: usize| span.is_some_and(|(start, end)| i >= start && i <= end);
     let question = span
-        .map(|(start, end)| {
-            let rows: Vec<String> = body[start..=end]
-                .iter()
-                .map(|row| GUTTER.replace(row, "").trim().to_string())
-                .collect();
-            join_rows(&rows)
-        })
+        .map(|(start, end)| join_lines(&body[start..=end], cols))
         .unwrap_or_default();
     let mut details: Vec<String> = body
         .iter()
@@ -191,13 +210,5 @@ pub(super) fn split_asked(body: &[String], cols: usize) -> (String, Vec<String>,
     if !split.0.is_empty() {
         return split;
     }
-    let mut rows = Vec::new();
-    for row in body {
-        let row = row.trim();
-        if LISTED.is_match(row) {
-            rows.push(String::new());
-        }
-        rows.push(row.to_string());
-    }
-    (join_rows(&rows), Vec::new(), Vec::new())
+    (join_lines(body, cols), Vec::new(), Vec::new())
 }

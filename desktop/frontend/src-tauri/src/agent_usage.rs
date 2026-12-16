@@ -170,6 +170,17 @@ impl ProjectMatcher {
         Self { roots }
     }
 
+    /// Changes whenever a project is added, removed, renamed or moved.
+    pub(crate) fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for project in &self.roots {
+            project.name.hash(&mut hasher);
+            project.root.hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
     pub(crate) fn project_for(&self, cwd: &str) -> Option<String> {
         if cwd.is_empty() {
             return None;

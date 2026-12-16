@@ -7,9 +7,10 @@ import kotlinx.serialization.json.JsonObject
  * A notification in the Mac's own words: a limit reminder that fired, which opens that
  * Mac's Usage screen, Keep awake about to let go, which opens that Mac's connection page,
  * CI on a commit pushed from it, which opens [project], an agent's `lpm generate`
- * waiting for a yes or `lpm signin` waiting on the person, which opens the app on that
- * Mac, where the request shows itself, or a tab sent with the Mac's Open on <phone>,
- * which opens [terminalId].
+ * waiting for a yes, `lpm signin` waiting on the person or someone at a shared tab's
+ * door, which opens the app on that Mac, where the request shows itself, a tab sent with the
+ * Mac's Open on <phone>, which opens [terminalId], or the command or action it was asked to
+ * tell the end of, which opens [terminalId] or [project].
  */
 data class PushMacNotice(
     val serverId: String?,
@@ -26,9 +27,14 @@ data class PushMacNotice(
         const val CI = "ci"
         const val GENERATE = "generate"
         const val SIGNIN = "signin"
+        const val SHARE = "share"
         const val OPEN_TAB = "openTab"
+        const val TELL_WHEN = "tellWhen"
 
-        private val TARGETS = setOf(USAGE, KEEP_AWAKE, CI, GENERATE, SIGNIN, OPEN_TAB)
+        private val TARGETS =
+            setOf(USAGE, KEEP_AWAKE, CI, GENERATE, SIGNIN, SHARE, OPEN_TAB, TELL_WHEN)
+        private val OF_PROJECT = setOf(CI, OPEN_TAB, TELL_WHEN)
+        private val OF_TERMINAL = setOf(OPEN_TAB, TELL_WHEN)
 
         fun parse(o: JsonObject): PushMacNotice? {
             val target = o.string("target")?.takeIf { it in TARGETS }
@@ -36,7 +42,7 @@ data class PushMacNotice(
             val title = o.string("title").orEmpty()
             val project = o.string("project")?.takeIf { it.isNotEmpty() }
             val terminalId = o.string("terminalId")?.takeIf { it.isNotEmpty() }
-            if (title.isEmpty() || (target in setOf(CI, OPEN_TAB) && project == null)) return null
+            if (title.isEmpty() || (target in OF_PROJECT && project == null)) return null
             if (target == OPEN_TAB && terminalId == null) return null
             return PushMacNotice(
                 serverId = o.string("serverId")?.takeIf { it.isNotEmpty() },
@@ -45,7 +51,7 @@ data class PushMacNotice(
                 body = o.string("body").orEmpty(),
                 key = o.string("key").orEmpty(),
                 project = project,
-                terminalId = terminalId.takeIf { target == OPEN_TAB }
+                terminalId = terminalId.takeIf { target in OF_TERMINAL }
             )
         }
     }

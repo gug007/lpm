@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FileCode2 } from "lucide-react";
 import { AddRepoSetup } from "../../../bridge/commands";
 import { useRepoSetupOffer } from "../../hooks/useRepoSetupOffer";
@@ -9,18 +9,20 @@ import { BarButton } from "../BarButton";
 interface RepoSetupBarProps {
   projectName: string;
   services: ServiceInfo[];
+  // Shown instead once the folder turns out to have no such file.
+  otherwise?: ReactNode;
 }
 
 // A folder another dev tool already runs (Solo's solo.yml, Claude's
 // .claude/launch.json, Paradev's .paradev/config.json): offers the services it
 // lists, and adds them only once the user says so, since they're the repo's own
 // commands.
-export function RepoSetupBar({ projectName, services }: RepoSetupBarProps) {
+export function RepoSetupBar({ projectName, services, otherwise = null }: RepoSetupBarProps) {
   const servicesKey = services.map((s) => `${s.name}=${s.configCmd ?? s.cmd}@${s.cwd}`).join("\n");
-  const { offer, notNow, clear } = useRepoSetupOffer(projectName, servicesKey);
+  const { offer, settled, notNow, clear } = useRepoSetupOffer(projectName, servicesKey);
   const [reviewing, setReviewing] = useState(false);
   const [adding, setAdding] = useState(false);
-  if (!offer) return null;
+  if (!offer) return settled ? otherwise : null;
   const count = offer.services.length;
   const noun = count === 1 ? "service" : "services";
 

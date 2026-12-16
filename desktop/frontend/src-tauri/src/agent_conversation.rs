@@ -306,9 +306,7 @@ pub(crate) fn locate(
         AgentProvider::Claude | AgentProvider::Codex => path.is_file(),
         AgentProvider::OpenCode => Session::at(path).is_some_and(|session| session.exists()),
     };
-    Ok(path
-        .filter(kept)
-        .map(|path| Transcript { provider, path }))
+    Ok(path.filter(kept).map(|path| Transcript { provider, path }))
 }
 
 enum Parser {
@@ -319,7 +317,9 @@ enum Parser {
 impl Parser {
     fn new(transcript: &Transcript) -> io::Result<Self> {
         Ok(match transcript.provider {
-            AgentProvider::Claude if transcript.subagent() => Parser::Claude(ClaudeParser::subagent()),
+            AgentProvider::Claude if transcript.subagent() => {
+                Parser::Claude(ClaudeParser::subagent())
+            }
             AgentProvider::Claude => Parser::Claude(ClaudeParser::default()),
             AgentProvider::Codex => Parser::Codex(CodexParser::default()),
             AgentProvider::OpenCode => return Err(io::ErrorKind::Unsupported.into()),

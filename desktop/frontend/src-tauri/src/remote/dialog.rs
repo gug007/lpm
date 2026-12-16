@@ -59,17 +59,36 @@ fn unreported(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
     on_screen(hub, terminal)
 }
 
-/// Whether the agent on `terminal` asks something on its screen now. False while
-/// no screens are kept, as with the phone server off.
+/// Long enough for a window that is drawing to read a screen.
+const WINDOW_WAIT: Duration = Duration::from_millis(500);
+
+/// Whether the agent on `terminal` asks something on its screen now. While no
+/// screens are kept, as with the phone server off, the window that draws the
+/// terminal says (src/conversation/screenAskRequests.ts); false without one.
 pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
-    app.try_state::<RemoteHub>()
-        .is_some_and(|hub| super::keeps_output(app, &hub) && unreported(&hub, terminal).is_some())
+    let kept = app
+        .try_state::<RemoteHub>()
+        .filter(|hub| super::keeps_output(app, hub));
+    if let Some(hub) = kept {
+        return unreported(&hub, terminal).is_some();
+    }
+    let asked = json!({ "terminalId": terminal });
+    crate::tab_requests::window_open(app)
+        && crate::tab_requests::ask_within(app, "screen-asks-request", asked, WINDOW_WAIT)
+            == Some(json!(true))
+}
+
+/// Whether `asks_on_screen` has a screen to read.
+pub(crate) fn sees_screens(app: &AppHandle) -> bool {
+    super::records_output(app) || crate::tab_requests::window_open(app)
 }
 
 /// How `terminal`'s screen ends, for a wait it shows no choice for.
 fn tail_on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
-    hub.on_screen(terminal, |grid| crate::agent_screen_tail::screen_tail(&grid.drawn_rows()))
-        .unwrap_or_default()
+    hub.on_screen(terminal, |grid| {
+        crate::agent_screen_tail::screen_tail(&grid.drawn_rows())
+    })
+    .unwrap_or_default()
 }
 
 fn dialog_json(dialog: &AgentDialog) -> Value {
@@ -157,7 +176,8 @@ fn check_form(
         writes.insert(0, off.into());
     }
     let moving = matches!(action, FormAction::Tab { .. } | FormAction::Step { .. });
-    if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty()) {
+    if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty())
+    {
         writes.insert(0, off.into());
     }
     Ok(writes)

@@ -29,6 +29,7 @@ import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentSwitchGroup
 import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.SwitchableAgent
+import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.model.stepAgent
 import cx.lpm.mobile.core.ui.BarConnectionLine
@@ -50,7 +51,7 @@ internal class TitleAgents(
 
 /**
  * A terminal screen's title: the tab's name, how long its agent has been at it
- * above, and the project's uncommitted changes below. The connection's status
+ * above (or the command the Mac will tell the end of), and the project's uncommitted changes below. The connection's status
  * takes the top line whenever the Mac isn't connected. While the Mac has other
  * agents, a tap lists them all, the ones waiting on you first, and a swipe across
  * the title moves to the next or the previous one.
@@ -60,6 +61,7 @@ internal fun TerminalTitle(
     label: String,
     statusLine: LinkStatusLine?,
     agent: AgentTiming?,
+    tells: TerminalRun?,
     git: GitSnapshot?,
     gitLoading: Boolean,
     agents: TitleAgents,
@@ -112,6 +114,7 @@ internal fun TerminalTitle(
             when {
                 statusLine != null -> BarConnectionLine(statusLine)
                 agent != null -> AgentLine(agent)
+                tells != null -> TerminalTellLine(tells)
             }
         }
         if (switches) {
@@ -135,14 +138,7 @@ private fun AgentLine(agent: AgentTiming) {
         else -> colors.secondaryLabel
     }
     val word = agent.state.label.takeUnless { agent.state == AgentState.Working }
-    val now by produceState(agent.until ?: System.currentTimeMillis(), agent) {
-        if (agent.until != null) return@produceState
-        while (true) {
-            delay(nextTick(value - agent.since))
-            value = System.currentTimeMillis()
-        }
-    }
-    val elapsed = formatDuration((now - agent.since).coerceAtLeast(0) / MILLIS_PER_SECOND)
+    val elapsed = elapsed(agent.since, agent.until)
     val pause = agent.pause
     Text(
         text = when {
@@ -154,6 +150,19 @@ private fun AgentLine(agent: AgentTiming) {
         color = textColor,
         maxLines = 1
     )
+}
+
+/** How long it has been since [since], ticking until it froze at [until]. */
+@Composable
+internal fun elapsed(since: Long, until: Long?): String {
+    val now by produceState(until ?: System.currentTimeMillis(), since, until) {
+        if (until != null) return@produceState
+        while (true) {
+            delay(nextTick(value - since))
+            value = System.currentTimeMillis()
+        }
+    }
+    return formatDuration((now - since).coerceAtLeast(0) / MILLIS_PER_SECOND)
 }
 
 private const val MILLIS_PER_SECOND = 1_000L

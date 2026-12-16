@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// One thing the agent did, on a line of a steps card that opens to what it was
+/// One thing the agent did, on a line that opens to what it was
 /// given and what came back. Equatable, so a call that changed leaves the card's
 /// other lines as they are.
 struct ConversationToolRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.plainSteps) private var plain
+    @Environment(\.detailedChat) private var detailed
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -16,7 +16,7 @@ struct ConversationToolRow: View, Equatable {
     /// It's the newest edit in the turn the agent is on: its diff shows under it.
     var previews = false
     var onReview: (String?) -> Void = { _ in }
-    /// The thought that came with it, at its line's end in the compact chat.
+    /// The thought that came with it, at its line's end.
     var thought: ConversationTool?
 
     /// A command the agent is still running, timed and followed under its line.
@@ -28,14 +28,11 @@ struct ConversationToolRow: View, Equatable {
     }
 
     var body: some View {
-        // Under the line's words, which a plain line has no padding before.
-        let flush = nested || plain
         VStack(alignment: .leading, spacing: 0) {
             stepLine
             if command && (!tool.command.isEmpty || tool.tail?.isEmpty == false) {
                 ConversationStepTail(command: tool.command, lines: tool.tail ?? [])
-                    .padding(.leading, flush ? 14 : 24)
-                    .padding(.trailing, flush ? 0 : 10)
+                    .padding(.leading, 14)
                     .padding(.bottom, 8)
             }
         }
@@ -45,8 +42,9 @@ struct ConversationToolRow: View, Equatable {
     }
 
     private var stepLine: some View {
-        ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
-                             spoken: spoken, nested: nested, thought: thought, link: link) { expanded in
+        let opens = detailed && tool.showsDiff
+        return ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
+                                    spoken: spoken, nested: nested, thought: thought, link: link, opens: opens) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -64,7 +62,8 @@ struct ConversationToolRow: View, Equatable {
             }
         } detail: {
             ConversationToolDetail(source: source, item: item, tool: tool,
-                                   file: ConversationDiffFile(source.project, tool), onOpenPath: onOpenPath)
+                                   file: ConversationDiffFile(source.project, tool), calm: opens,
+                                   onOpenPath: onOpenPath)
         } folded: {
             if previews {
                 ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
@@ -82,8 +81,7 @@ struct ConversationToolRow: View, Equatable {
     private var note: String { stopped ? [tool.note, "stopped"].filter { !$0.isEmpty }.joined(separator: " · ") : tool.note }
 
     private var words: Text {
-        stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed,
-                  retried: tool.retried)
+        stepWords(verb, subject: tool.subject, code: tool.code, note: note, retried: tool.retried)
     }
 
     private var spoken: String {
@@ -99,7 +97,7 @@ struct ConversationToolRow: View, Equatable {
 
 /// A run of calls on one line, opening to each of them: reads and searches ("Read 3
 /// files, searched twice"), or `commands` that are over, the way the terminal shows
-/// them ("Ran 6 commands · 1 failed").
+/// them ("Ran 6 commands · 1 failed"), in red only when nothing worked after.
 struct ConversationCalls: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
@@ -107,7 +105,7 @@ struct ConversationCalls: View, Equatable {
     var commands = false
     let live: Bool
     let onOpenPath: (String) -> Void
-    /// The thought that came with them, at the line's end in the compact chat.
+    /// The thought that came with them, at the line's end.
     var thought: ConversationTool?
 
     static func == (a: Self, b: Self) -> Bool {
@@ -117,18 +115,15 @@ struct ConversationCalls: View, Equatable {
 
     var body: some View {
         let steps = items.filter { $0.tool?.isThought == false }
-        let failed = steps.lazy.filter { $0.tool?.state == .failed && $0.tool?.retried == false }.count
-        let retried = steps.lazy.filter { $0.tool?.retried == true }.count
+        let failures = ConversationFailures(steps.compactMap(\.tool))
         let lastRunning = steps.last?.tool?.state == .running
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
-        let note = failed > 0 ? "\(failed) failed" : nil
-        let tried = retried > 0 ? "\(retried) retried" : nil
         // Failed only when none worked; a failure among calls that did shows in the count.
-        let allFailed = failed > 0 && failed == steps.count
+        let allFailed = failures.failed > 0 && failures.failed == steps.count
         ConversationStepLine(state: allFailed ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
-                             spoken: [label, note, tried].compactMap { $0 }.joined(separator: ", "),
+                             spoken: [label, failures.failedLabel, failures.fixedLabel].compactMap { $0 }.joined(separator: ", "),
                              thought: thought) { _ in
-            words(label, failed: note, retried: tried)
+            words(label, failures)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
@@ -142,28 +137,30 @@ struct ConversationCalls: View, Equatable {
         }
     }
 
-    /// "Ran 4 commands · 1 failed · 1 retried": failures still open in red, those a
-    /// later run of the same command put right in tertiary.
-    private func words(_ label: String, failed: String?, retried: String?) -> Text {
-        let text = stepWords(label, note: failed ?? "", failed: true)
-        guard let retried else { return text }
+    /// "Ran 4 commands · 1 failed · 1 retried", those a later run of the same command
+    /// put right in tertiary.
+    private func words(_ label: String, _ failures: ConversationFailures) -> Text {
+        let text = stepWords(label, note: failures.failedLabel ?? "", stuck: failures.stuck)
+        guard let retried = failures.fixedLabel else { return text }
         return text + Text(" · \(retried)").font(.subheadline).foregroundStyle(.tertiary)
     }
 }
 
 /// A step line's words: what was done in the secondary color, what on, and how it
-/// went, in red when that's a failure. A `retried` one, a failure a later run of the
-/// same step put right, recedes: its subject secondary, the rest tertiary.
+/// went, in red only when it's `stuck` on a failure nothing worked after. A step's own
+/// mark says that it failed. A `retried` one, a failure a later run of the same step put
+/// right, recedes: all but its subject tertiary. The line sits right among the agent's
+/// words, so all of it is quieter than they are.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       failed: Bool, retried: Bool = false) -> Text {
+                       stuck: Bool = false, retried: Bool = false) -> Text {
     var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
     if !subject.isEmpty {
         let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
-        text = text + Text(" ") + (retried ? words.foregroundStyle(.secondary) : words)
+        text = text + Text(" ") + words.foregroundStyle(.secondary)
     }
     if !note.isEmpty {
         let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)
-            : failed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
+            : stuck ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
         text = text + Text(" · \(note)").foregroundStyle(tone)
     }
     return text.font(.subheadline)
@@ -180,7 +177,17 @@ struct ConversationToolDetail: View {
     let tool: ConversationTool
     /// An edit's file, to head its change with; nil for any other call.
     var file: ConversationDiffFile?
+    /// It opened by itself: it loads once it's been near the screen a moment, so a fast
+    /// scroll doesn't ask for each one it passes, and holds the room its diff will take.
+    var calm = false
     let onOpenPath: (String) -> Void
+
+    private static let calmWait = Duration.milliseconds(120)
+    /// A diff's lines, as many as it shows before the rest is asked for, and their height.
+    private var room: CGFloat? {
+        guard calm, let added = tool.added, let removed = tool.removed else { return nil }
+        return CGFloat(min(24, added + removed)) * 16
+    }
 
     private var path: String { tool.path }
 
@@ -197,6 +204,7 @@ struct ConversationToolDetail: View {
             switch detail {
             case .loading, nil:
                 ProgressView().controlSize(.small).waitIn()
+                    .frame(minHeight: room, alignment: .top)
             case .failed(let error):
                 Text(error).font(.footnote).foregroundStyle(.red)
             case .parts(let found):
@@ -226,6 +234,12 @@ struct ConversationToolDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
+        .task(id: tool.state) {
+            if calm, detail == nil {
+                try? await Task.sleep(for: Self.calmWait)
+                guard !Task.isCancelled else { return }
+            }
+            await model.conversations.loadDetail(source, item)
+        }
     }
 }

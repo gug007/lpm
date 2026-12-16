@@ -10,11 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -38,7 +34,8 @@ internal fun ConversationThoughtRow(
     modifier: Modifier = Modifier,
     nested: Boolean = false
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val (picked, pick) = rememberPicked()
+    val expanded = picked ?: detailedChat()
     val gist = remember(tool.thinking) { thoughtGist(tool.thinking) }
     StepBox(nested = nested, failed = false, modifier = modifier) {
         if (tool.thinking.isEmpty()) {
@@ -54,8 +51,9 @@ internal fun ConversationThoughtRow(
             StepLine(
                 expanded = expanded,
                 spoken = listOfNotNull(tool.verb, gist).joinToString(", "),
-                onClick = { expanded = !expanded },
+                onClick = { pick(!expanded) },
                 onLongClick = null,
+                picked = picked == true,
                 mark = { ThoughtMark() }
             ) { ThoughtWords(tool.verb, gist) }
             if (expanded) ConversationThinking(tool.thinking)
@@ -97,7 +95,7 @@ private fun RowScope.ThoughtWords(verb: String, gist: String?) {
             },
             modifier = Modifier.weight(1f, fill = false),
             style = LpmTheme.typography.subheadline,
-            color = colors.label,
+            color = colors.secondaryLabel,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

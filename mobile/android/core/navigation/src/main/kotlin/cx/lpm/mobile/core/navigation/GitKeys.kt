@@ -8,13 +8,15 @@ import kotlinx.serialization.Serializable
 
 /**
  * "Review Changes": the project's uncommitted changes, opened on [focus] (a changed
- * file's path), scrolled to and expanded, when one is named.
+ * file's path), scrolled to and expanded, when one is named. [terminal] is the tab they
+ * were opened from, which comments on the changes go to first.
  */
 @Serializable
 data class GitReviewKey(
     val project: String,
     val session: SessionKey = SessionKey.Live,
-    val focus: String? = null
+    val focus: String? = null,
+    val terminal: String? = null
 ) : NavKey
 
 /** "Switch Branch…". */
@@ -54,3 +56,7 @@ data class GitCommitFileKey(
     val file: CommitFile,
     val session: SessionKey = SessionKey.Live
 ) : NavKey
+
+/** "Issues": the repository's open issues, each one to start an agent on. */
+@Serializable
+data class GitIssuesKey(val project: String, val session: SessionKey = SessionKey.Live) : NavKey

@@ -52,7 +52,9 @@ pub fn route(
         // A call starting answers nothing, and its report can land after the
         // question asked behind it: each hook delivers in the background. A
         // form is left to its own reports, which are all it takes.
-        Some(open) if incoming.tool && !open.form && open.askers.iter().any(|a| a == MAIN_ASKER) => {
+        Some(open)
+            if incoming.tool && !open.form && open.askers.iter().any(|a| a == MAIN_ASKER) =>
+        {
             Route::Ignore
         }
         Some(open) if open.sub_agent_asking() && incoming.value != STATUS_ERROR => {

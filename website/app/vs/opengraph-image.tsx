@@ -13,7 +13,7 @@ export default function Image() {
       "to run a Mac dev stack.",
     ],
     subline:
-      "Eight tools and lpm in one table, an honest verdict on each, and the row that goes against lpm.",
+      "Eight tools and lpm in one table, an honest verdict on each, and a second table for agent workspaces.",
     eyebrow: "Mac dev stacks · eight tools",
     platform: "Free · native on macOS",
   });

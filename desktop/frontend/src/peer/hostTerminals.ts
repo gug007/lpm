@@ -2,14 +2,15 @@ import { isAgentSessionProvider, isValidAgentSessionId, type AgentSessionRef } f
 import { isPeerName, peerRawName } from "./markers";
 
 // A terminal running on a peer host, as the host lists it for a project. The id
-// is peer-marked; the label is the host's tab name, absent when it has none, and
-// the agent session is the conversation the host's tab runs, from a host that
-// says.
+// is peer-marked; the label is the host's tab name, absent when it has none, the
+// cli is the agent the tab launches, absent for a shell, and the agent session is
+// the conversation the host's tab runs, from a host that says.
 export interface HostTerminal {
   id: string;
   label?: string;
   pinned: boolean;
   emoji?: string;
+  cli?: string;
   agentSession?: AgentSessionRef;
 }
 
@@ -63,6 +64,7 @@ function parseHostTerminal(value: unknown): HostTerminal | null {
     label?: unknown;
     pinned?: unknown;
     emoji?: unknown;
+    cli?: unknown;
     agentSession?: unknown;
   };
   if (typeof t.id !== "string" || !isPeerName(t.id)) return null;
@@ -70,8 +72,9 @@ function parseHostTerminal(value: unknown): HostTerminal | null {
   const label =
     typeof t.label === "string" && t.label && t.label !== peerRawName(t.id) ? t.label : undefined;
   const emoji = typeof t.emoji === "string" && t.emoji ? t.emoji : undefined;
+  const cli = typeof t.cli === "string" && t.cli ? t.cli : undefined;
   const agentSession = parseAgentSession(t.agentSession);
-  return { id: t.id, label, pinned: t.pinned === true, emoji, agentSession };
+  return { id: t.id, label, pinned: t.pinned === true, emoji, cli, agentSession };
 }
 
 // The host's terminals that should open as tabs here: everything it lists that

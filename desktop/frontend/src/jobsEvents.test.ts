@@ -132,6 +132,51 @@ describe("event schedules", () => {
     expect(validateJobDraft({ ...draft, everyProject: false })).toBeNull();
   });
 
+  it("write an issue event's labels, tracker and team, and read them back", () => {
+    const draft = eventDraft({
+      eventOn: "issueLabeled",
+      eventLabels: "agent, good first fix",
+      eventTracker: "linear",
+      eventTeam: " eng ",
+      eventBranches: "main",
+    });
+    const schedule = buildJobPayload(draft).schedule;
+    expect(schedule).toEqual({
+      on: "issueLabeled",
+      labels: ["agent", "good first fix"],
+      tracker: "linear",
+      team: "ENG",
+    });
+    const read = payloadToDraft({ label: "Fix issues", schedule, run: { prompt: "Fix it." } });
+    expect([read.eventOn, read.eventLabels, read.eventTracker, read.eventTeam]).toEqual([
+      "issueLabeled",
+      "agent, good first fix",
+      "linear",
+      "ENG",
+    ]);
+    const repo = eventDraft({ eventOn: "issueAssigned", eventLabels: "agent", eventTeam: "ENG" });
+    expect(buildJobPayload(repo).schedule).toEqual({ on: "issueAssigned" });
+  });
+
+  it("say which issues start the job", () => {
+    expect(formatSchedule({ mode: "event", on: "issueLabeled", labels: ["agent", "bug"], atMost: "commit" })).toBe(
+      "When an issue gets the agent or bug label",
+    );
+    expect(formatSchedule({ mode: "event", on: "issueAssigned", tracker: "linear", team: "ENG", atMost: "day" })).toBe(
+      "When an issue is assigned to me in Linear's ENG team, once a day",
+    );
+    expect(eventLimitOptions("issueLabeled")[0].label).toBe("Once per issue");
+  });
+
+  it("ask for a label, and where a global Linear automation runs", () => {
+    expect(validateJobDraft(eventDraft({ eventOn: "issueLabeled" }))).toBe("Pick the label an issue gets.");
+    const linear = eventDraft({ eventOn: "issueAssigned", eventTracker: "linear", everyProject: true });
+    expect(validateJobDraft(linear)).toBe(
+      "A Linear issue starts one run: pick the projects this automation runs in, or run it on its own.",
+    );
+    expect(validateJobDraft({ ...linear, eventTracker: "" })).toBeNull();
+  });
+
   it("split typed names on commas and drop blanks and repeats", () => {
     expect(splitNames(" main,, release ,main ")).toEqual(["main", "release"]);
   });

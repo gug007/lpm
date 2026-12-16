@@ -608,10 +608,7 @@ fn cmd_duplicate_project(
                 None,
                 issue
                     .as_ref()
-                    .map(|i| crate::issue_branch::IssueStart {
-                        number: i.number,
-                        title: i.title.clone(),
-                    })
+                    .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
                     .as_ref(),
             )
         } else {
@@ -632,7 +629,7 @@ fn cmd_duplicate_project(
                 w.flush()?;
             }
             Err(e) => {
-                err = Some(e);
+                err = Some(e.said());
                 break;
             }
         }
@@ -649,7 +646,7 @@ fn cmd_duplicate_project(
         let _ = app.emit("sidebar-changed", ());
     }
 
-    let mut warning: Option<String> = None;
+    let mut warning = crate::copy_scripts::setup_held_note(&name);
     let run_task = if run_action.is_some() {
         Some(serde_json::json!({
             "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
@@ -662,7 +659,7 @@ fn cmd_duplicate_project(
         None
     };
     if let Some(task) = run_task {
-        if app.get_webview_window("main").is_some() {
+        if app.get_window("main").is_some() {
             // Select the first copy so its ProjectDetail mounts and the queued
             // action actually fires — otherwise the task sits queued until the
             // user clicks the copy (unlike the in-app duplicate, which selects).
@@ -714,10 +711,11 @@ fn cmd_remove_project(args: &[String], app: &AppHandle) -> String {
     if positional.is_empty() {
         return "ERROR: usage: remove_project <project>".into();
     }
-    reply(crate::projects_crud::remove_project(
-        app.clone(),
-        positional[0].clone(),
-    ))
+    match crate::projects_crud::remove_project_noted(app.clone(), positional[0].clone()) {
+        Ok(Some(note)) => format!("OK {}", note.split_whitespace().collect::<Vec<_>>().join(" ")),
+        Ok(None) => "OK".into(),
+        Err(e) => format!("ERROR: {e}"),
+    }
 }
 
 fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
@@ -728,7 +726,7 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
     }
     let action = options.get("action").cloned().filter(|s| !s.is_empty());
     let command = options.get("command").cloned().filter(|s| !s.is_empty());
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return "ERROR: open the lpm app to run actions".into();
     }
     let prompt = options
@@ -1270,7 +1268,7 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         return "ERROR: usage: set_status <project> <key> <value> [--icon=X] [--color=X] [--priority=N] [--pid=N]".into();
     };
     let pane_id = store.current_pane(options.get("pane").map_or("", String::as_str));
-    let entry = StatusEntry {
+    let mut entry = StatusEntry {
         key,
         value: value.clone(),
         icon: options.get("icon").cloned().unwrap_or_default(),
@@ -1330,6 +1328,10 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             crate::dailyping::step(crate::dailyping::Step::Agent);
         }
         crate::tab_close::agent_reported(&entry.pane_id);
+        entry.fresh = value == crate::status::STATUS_RUNNING
+            && options.contains_key("prompt")
+            && !options.contains_key("wake")
+            && crate::donehold::stopped(store, project, &entry.key);
         if speaks_for_the_turn(&entry, answered, &options) {
             store.note_report(project, &entry.key);
         }
@@ -1373,7 +1375,11 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         }
         // A prompt submitted while the session is still busy queues behind the
         // turn instead of starting one; it is held for the Stop that ends that turn.
-        if store.queue_prompt(project, &entry.key) {
+        // One sent while it only waits beside background work starts a turn, and
+        // the finish held for the last one has nothing left to say.
+        if entry.fresh {
+            crate::donehold::cancel(project, &entry.key);
+        } else if store.queue_prompt(project, &entry.key) {
             return "OK".into();
         }
     }

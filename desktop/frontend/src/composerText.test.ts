@@ -14,6 +14,18 @@ describe("composerPlaceholder", () => {
     expect(composerPlaceholder({ label: "Terminal 2", agent: null, asked: true })).toBe("Run a command in Terminal 2…");
   });
 
+  it("says a prompt sent mid-turn joins what the agent is doing", () => {
+    expect(composerPlaceholder({ label: "Claude", agent: "Claude", started: true, midTurn: true })).toBe(
+      "Add to what Claude is doing…",
+    );
+    expect(composerPlaceholder({ label: "Claude", agent: "Claude", started: true, midTurn: true, asked: true })).toBe(
+      "Answer Claude…",
+    );
+    expect(composerPlaceholder({ label: "Claude", agent: "Claude", midTurn: true, answer: "image" })).toBe(
+      "Ask Claude for an image…",
+    );
+  });
+
   it("says a shell tab runs the line as a command", () => {
     expect(composerPlaceholder({ label: "Terminal 2", agent: null })).toBe("Run a command in Terminal 2…");
   });

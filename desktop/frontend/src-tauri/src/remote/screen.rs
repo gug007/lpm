@@ -77,7 +77,9 @@ mod tests {
         }
         let (replay, _) = hub.ring_seed("t1");
         assert!(crate::agent_dialog::read_screen(&replay, 96, 16).is_none());
-        let read = hub.on_screen("t1", crate::agent_dialog::read_grid).flatten();
+        let read = hub
+            .on_screen("t1", crate::agent_dialog::read_grid)
+            .flatten();
         let read = read.expect("the form, still on screen");
         assert_eq!(read.question, "Delete the staging database?");
         assert!(read.mcp_form.is_some());

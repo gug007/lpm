@@ -18,7 +18,7 @@ export function LogFilterChip({ label, count, on, onClick }: LogFilterChipProps)
       }`}
     >
       {label}
-      {count !== undefined && <span className="tabular-nums opacity-70">{count}</span>}
+      {count !== undefined && <span className="tabular-nums opacity-85">{count}</span>}
     </button>
   );
 }

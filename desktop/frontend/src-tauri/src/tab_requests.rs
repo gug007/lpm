@@ -28,13 +28,23 @@ fn open() -> (u64, Receiver<Value>) {
 
 /// Emits `event` with `payload` and the `request` its answer names, then waits
 /// for that answer. None when the window gives none in time.
-pub fn ask(app: &AppHandle, event: &str, mut payload: Value) -> Option<Value> {
+pub fn ask(app: &AppHandle, event: &str, payload: Value) -> Option<Value> {
+    ask_within(app, event, payload, WAIT)
+}
+
+/// `ask`, giving up after `wait`.
+pub fn ask_within(
+    app: &AppHandle,
+    event: &str,
+    mut payload: Value,
+    wait: Duration,
+) -> Option<Value> {
     let (request, answer) = open();
     payload["request"] = json!(request);
     let given = app
         .emit(event, payload)
         .is_ok()
-        .then(|| answer.recv_timeout(WAIT).ok())
+        .then(|| answer.recv_timeout(wait).ok())
         .flatten();
     waiting().lock().unwrap().remove(&request);
     given
@@ -44,11 +54,16 @@ pub fn ask(app: &AppHandle, event: &str, mut payload: Value) -> Option<Value> {
 /// at once instead of waiting out `ask`: a headless host never opens one, and
 /// the app may run with its main window closed.
 pub fn no_window(app: &AppHandle, to: &str) -> Option<String> {
-    windowless(
-        crate::sys::headless(),
-        app.get_webview_window("main").is_some(),
-        to,
-    )
+    windowless(crate::sys::headless(), main_open(app), to)
+}
+
+/// Whether a window here can answer.
+pub fn window_open(app: &AppHandle) -> bool {
+    !crate::sys::headless() && main_open(app)
+}
+
+fn main_open(app: &AppHandle) -> bool {
+    app.get_window("main").is_some()
 }
 
 fn windowless(headless: bool, main_open: bool, to: &str) -> Option<String> {

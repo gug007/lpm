@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.AgentWorkingSweep
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
@@ -92,6 +93,7 @@ private val Strip = AgentWorkingSweep + AgentWorkingSweep + AgentWorkingSweep + 
 
 @Composable
 fun sweepProgress(): () -> Float {
+    if (LocalStillMotion.current) return { 0f }
     val transition = rememberInfiniteTransition(label = "sweep")
     val progress = transition.animateFloat(
         initialValue = 0f,
@@ -124,6 +126,7 @@ fun Modifier.workingSweep(progress: () -> Float): Modifier =
 /** The desktop's "needs you" pulse: down to half strength and back every two seconds. */
 @Composable
 fun pulseAlpha(): () -> Float {
+    if (LocalStillMotion.current) return { 1f }
     val transition = rememberInfiniteTransition(label = "pulse")
     val alpha = transition.animateFloat(
         initialValue = 1f,

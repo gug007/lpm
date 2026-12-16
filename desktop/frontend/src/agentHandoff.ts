@@ -1,6 +1,6 @@
 import { agentSessionOf, type AgentSessionProvider } from "./agentSession";
 import type { TerminalInstance } from "./paneTree";
-import { memoryInvocation } from "./terminalMemory";
+import { continueFromMemory } from "./terminalMemory";
 import { AI_CLI_OPTIONS, type AICLI } from "./types";
 
 // A conversation another agent can continue: one lpm follows, whose
@@ -39,12 +39,7 @@ export function agentName(cli: string): string {
   return AI_CLI_OPTIONS.find((o) => o.value === cli)?.label ?? cli;
 }
 
-// The new agent's first message: the session by name for the lpm-memory skill,
-// and by path for an agent that doesn't have the skill.
+// The new agent's first message.
 export function handoffPrompt(agent: AICLI, from: string, saved: SavedHandoff): string {
-  return (
-    `${memoryInvocation(agent, saved.name).trimEnd()} ` +
-    `This work was handed over from ${agentName(from)} and saved to ${saved.path}. ` +
-    "Read it, then continue from its Current state and newest timeline entry."
-  );
+  return continueFromMemory(agent, saved, `This work was handed over from ${agentName(from)} and saved to`);
 }

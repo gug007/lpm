@@ -1,9 +1,11 @@
 import { useMemo } from "react";
-import { boardCards, boardProjects, type BoardCard, type BoardScope } from "../boardModel";
+import { useShallow } from "zustand/react/shallow";
+import { boardCards, boardProjects, endedAgentTabs, type BoardCard, type BoardScope } from "../boardModel";
 import { originalProjectName } from "../projectOriginal";
 import { useAppStore } from "../store/app";
 import { useBoard } from "../store/board";
 import { listedProjects } from "../store/openedArchive";
+import { useTerminalTargets } from "../store/terminalTargets";
 import type { ProjectInfo } from "../types";
 import { useAgentsByProject } from "./useAgentsByProject";
 
@@ -40,9 +42,12 @@ export function useBoardCards(): BoardCards {
   const scope = family ? chosen : "all";
   const inScope = useMemo(() => boardProjects(listed, family?.name ?? null, scope), [listed, family, scope]);
   const agentsByProject = useAgentsByProject(inScope);
+  // By its contents: tabs are published anew on every label change, and a new
+  // set would rebuild every card.
+  const ended = useTerminalTargets(useShallow((s) => endedAgentTabs(s.byProject)));
   const cards = useMemo(
-    () => boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort),
-    [inScope, agentsByProject, sort],
+    () => boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort, ended),
+    [inScope, agentsByProject, sort, ended],
   );
   const others = useMemo(() => {
     if (cards.length > 0 || scope === "all") return NO_PROJECTS;
@@ -51,9 +56,9 @@ export function useBoardCards(): BoardCards {
   }, [cards, scope, inScope, listed]);
   const agentsOfOthers = useAgentsByProject(others);
   return useMemo(() => {
-    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort);
+    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort, ended);
     return elsewhere.length > 0
       ? { cards: elsewhere, elsewhere: true, family, scope }
       : { cards, elsewhere: false, family, scope };
-  }, [cards, others, agentsOfOthers, sort, family, scope]);
+  }, [cards, others, agentsOfOthers, sort, ended, family, scope]);
 }

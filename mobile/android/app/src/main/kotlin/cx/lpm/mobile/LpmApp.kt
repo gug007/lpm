@@ -1,9 +1,7 @@
 package cx.lpm.mobile
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,20 +13,14 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.get
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
-import cx.lpm.mobile.core.designsystem.component.LocalSidebarToggle
-import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.PairingKey
-import cx.lpm.mobile.core.navigation.ProjectsKey
-import cx.lpm.mobile.core.navigation.SheetPresentation
 import cx.lpm.mobile.core.web.TerminalWebPool
 import cx.lpm.mobile.feature.actions.actionsEntries
 import cx.lpm.mobile.feature.automations.automationsEntries
@@ -53,6 +45,7 @@ import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.projectsEntries
+import cx.lpm.mobile.feature.projects.share.ShareKnockRoute
 import cx.lpm.mobile.feature.projects.startcheck.StartCheckSheetRoute
 import cx.lpm.mobile.feature.projects.ui.SessionAlertsHost
 import cx.lpm.mobile.feature.settings.settingsEntries
@@ -65,8 +58,8 @@ import cx.lpm.mobile.feature.usage.usageEntries
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * iOS `ContentView`: pairing until a Mac is saved, then the projects list, with the
- * connection sheets over both and "Add a machine" over the projects list.
+ * iOS `ContentView`: pairing until a Mac is saved, then the tabs, with the connection
+ * sheets over both and "Add a machine" over the tabs.
  */
 @Composable
 fun LpmApp(
@@ -81,13 +74,10 @@ fun LpmApp(
     LaunchedEffect(state.macs.isEmpty()) { session.presentPairLink() }
     LifecycleStartEffect(session) {
         session.cameOnScreen()
-        onStopOrDispose {
-            session.setInForeground(false)
-            session.suspendRecoveryDiscovery()
-        }
+        onStopOrDispose { session.leftScreen() }
     }
     if (state.macs.isEmpty()) {
-        RootStack(root = PairingKey, prefs = session.preferences, modifier = modifier) {
+        PairingStack(modifier) {
             pairingEntries(it, pairingIssueCard)
         }
         // A Mac that removed this phone leaves it here, saying so.
@@ -103,9 +93,9 @@ fun LpmApp(
         val context = LocalContext.current
         LaunchedEffect(Unit) { TerminalWebPool.prewarm(context) }
         LocalNetworkRequest(session)
-        RootStack(
-            root = ProjectsKey,
-            prefs = session.preferences,
+        HomeStack(
+            session = session,
+            mac = state.activeMacId,
             modifier = modifier,
             overlay = { navigator ->
                 VisitHost(session, navigator)
@@ -113,7 +103,7 @@ fun LpmApp(
                 NotificationOpenHost(session, opens, projectOpens, navigator)
             }
         ) { navigator ->
-            val projects = projectsSlots(navigator)
+            val projects = projectsSlots(navigator, session)
             projectsEntries(navigator, projects)
             terminalEntries(navigator, terminalSlots(navigator, projects))
             usageEntries(navigator)
@@ -141,50 +131,33 @@ fun LpmApp(
     if (state.macs.isNotEmpty()) {
         GenerateSheetRoute()
         SignInSheetRoute()
+        ShareKnockRoute()
     }
 }
 
+/** The pairing screens, the app's only ones while no Mac is saved. */
 @Composable
-private fun RootStack(
-    root: NavKey,
-    prefs: AppPreferences,
+private fun PairingStack(
     modifier: Modifier = Modifier,
-    overlay: @Composable (Navigator) -> Unit = {},
     entries: EntryProviderScope<NavKey>.(Navigator) -> Unit
 ) {
-    val backStack = rememberNavBackStack(root)
+    val backStack = rememberNavBackStack(PairingKey)
     val navigator = remember(backStack) { Navigator(backStack) }
     val sheets = remember { SheetSceneStrategy<NavKey>() }
-    val sidebar = rememberSidebarToggle(prefs).takeIf {
-        root == ProjectsKey && hasRoomForTwoPanes()
-    }
-    val twoPanes = sidebar != null
-    val panes = remember(twoPanes) { ProjectsPaneStrategy<NavKey>(twoPanes) }
-    val provider = entryProvider(
-        fallback = { key ->
-            NavEntry(key) { UnportedScreen(title = key.toString(), onBack = navigator::back) }
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = navigator::back,
+        sceneStrategies = listOf(sheets),
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator()
+        ),
+        entryProvider = entryProvider(fallback = { unportedEntry(it, navigator) }) {
+            entries(navigator)
         }
-    ) { entries(navigator) }
-    SideEffect {
-        navigator.besideList = twoPanes
-        navigator.isSheet = { provider(it).metadata[SheetPresentation] == true }
-    }
-    val open = if (twoPanes) navigator.openProject?.project else null
-    CompositionLocalProvider(
-        LocalOpenProject provides open,
-        LocalSidebarToggle provides sidebar
-    ) {
-        NavDisplay(
-            backStack = backStack,
-            modifier = modifier,
-            onBack = navigator::back,
-            sceneStrategies = listOf(sheets, panes),
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator()
-            ),
-            entryProvider = provider
-        )
-    }
-    overlay(navigator)
+    )
 }
+
+internal fun unportedEntry(key: NavKey, navigator: Navigator): NavEntry<NavKey> =
+    NavEntry(key) { UnportedScreen(title = key.toString(), onBack = navigator::back) }

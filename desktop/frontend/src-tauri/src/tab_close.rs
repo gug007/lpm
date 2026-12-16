@@ -40,7 +40,7 @@ pub fn cmd_close_tab(args: &[String], store: &StatusStore, app: &AppHandle) -> S
     else {
         return "ERROR: usage: close_tab --request-hex=<JSON>".into();
     };
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return format!("ERROR: open the lpm app on your {MACHINE} to close tabs");
     }
     let ptys = app.state::<PtyState>();

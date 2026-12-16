@@ -29,6 +29,6 @@ internal fun thoughtGist(thinking: String): String? {
     return cut.take(end).trim() + "…"
 }
 
-/** The compact chat's lines for [steps], a thought with words keeping its own. */
+/** The lines for [steps], a thought with words keeping its own. */
 internal fun stepLines(steps: List<ConversationStep>): List<ConversationStepLine> =
     ConversationStepLine.of(steps) { thoughtGist(it.thinking) }

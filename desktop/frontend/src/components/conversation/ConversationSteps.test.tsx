@@ -99,4 +99,41 @@ describe("ConversationSteps", () => {
     expect(mark()).toBe("Done");
     expect(container.textContent).toContain("Read 2 files· 1 failed");
   });
+
+  const tonesOf = (text: string) =>
+    [...container.querySelectorAll("span")].find((span) => span.textContent === text)?.className ?? "";
+  const markTone = (label: string) => container.querySelector(`[aria-label="${label}"]`)?.getAttribute("class") ?? "";
+
+  it("draws finished steps quieter than the agent's words when compact, with no green", () => {
+    useSettingsStore.setState({ chatDensity: "compact" });
+    show([{ kind: "tool", id: "r", item: run }]);
+    expect(tonesOf("Ran")).toContain("--text-faint");
+    expect(tonesOf("npm test")).toContain("--text-muted");
+    expect(markTone("Done")).toContain("--text-faint");
+  });
+
+  it.each(["compact", "comfortable"] as const)("reddens only the mark of a failed step, %s", (chatDensity) => {
+    useSettingsStore.setState({ chatDensity });
+    show([{ kind: "tool", id: "f", item: item("f", { subject: "npm test", state: "failed", note: "exit 1" }) }]);
+    expect(markTone("Failed")).toContain("--accent-red");
+    expect(tonesOf("· exit 1")).toContain(chatDensity === "compact" ? "--text-faint" : "--text-muted");
+    expect(container.innerHTML.split("--accent-red")).toHaveLength(2);
+  });
+
+  it("counts failures in red only while nothing worked after them", () => {
+    const calls = [item("a", { subject: "a" }), failing("b")];
+    show([{ kind: "commands", id: "cmds", calls }]);
+    expect(tonesOf("· 1 failed")).toContain("--accent-red-text");
+    const past = { ...failing("b"), gotPast: true as const };
+    show([{ kind: "commands", id: "cmds", calls: [calls[0], past] }]);
+    expect(tonesOf("· 1 failed")).not.toContain("--accent-red");
+  });
+
+  it("leaves the comfortable chat's cards as they were", () => {
+    useSettingsStore.setState({ chatDensity: "comfortable" });
+    show([{ kind: "tool", id: "r", item: run }]);
+    expect(tonesOf("Ran")).toContain("--text-secondary");
+    expect(tonesOf("npm test")).toContain("--text-primary");
+    expect(markTone("Done")).toContain("--accent-green");
+  });
 });

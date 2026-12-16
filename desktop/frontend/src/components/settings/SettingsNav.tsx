@@ -74,7 +74,7 @@ export function SettingsNav({
       {!searching &&
         groups.map((group) => (
           <div key={group.title} className="mb-2">
-            <div className="mb-1 mt-3 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)] opacity-70">
+            <div className="mb-1 mt-3 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)]">
               {group.title}
             </div>
             {group.items.map((item) => {

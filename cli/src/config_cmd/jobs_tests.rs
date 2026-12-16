@@ -136,8 +136,22 @@ fn an_event_schedule_is_checked_on_its_own_terms() {
     );
     let alone = "jobs:\n  a: { schedule: { on: mailReceived }, projects: [], run: { prompt: x } }\n";
     assert_eq!(errors(ConfigKind::Global, alone), Vec::<String>::new());
+    let issues = "root: /tmp\njobs:\n  a: { schedule: { on: issueLabeled, labels: [agent, 'good first fix'], tracker: linear, team: ENG }, run: { prompt: x } }\n";
+    assert_eq!(errors(ConfigKind::Project, issues), Vec::<String>::new());
+    let linear = "jobs:\n  a: { schedule: { on: issueAssigned, tracker: linear }, run: { prompt: x } }\n";
+    assert_eq!(
+        errors(ConfigKind::Global, linear),
+        vec!["config.jobs.a.projects: a Linear issue starts one run, so name the projects it runs in, or [] to run it on its own".to_string()]
+    );
+    let repo = "jobs:\n  a: { schedule: { on: issueAssigned }, run: { prompt: x } }\n";
+    assert_eq!(errors(ConfigKind::Global, repo), Vec::<String>::new());
     let cases = [
-        ("{ on: prMerged }", "config.jobs.a.schedule.on: expected one of: ciFailed, serviceCrashed, agentFinished, prReviewed, prOpened, mailReceived"),
+        ("{ on: prMerged }", "config.jobs.a.schedule.on: expected one of: ciFailed, serviceCrashed, agentFinished, prReviewed, prOpened, mailReceived, issueLabeled, issueAssigned"),
+        ("{ on: issueLabeled }", "config.jobs.a.schedule: name the label an issue gets (labels: agent)"),
+        ("{ on: issueAssigned, labels: [agent] }", "config.jobs.a.schedule.labels: goes with on: issueLabeled"),
+        ("{ on: ciFailed, tracker: linear }", "config.jobs.a.schedule.tracker: goes with on: issueLabeled, issueAssigned"),
+        ("{ on: issueAssigned, tracker: jira }", "config.jobs.a.schedule.tracker: expected one of: github, gitlab, linear"),
+        ("{ on: issueAssigned, team: ENG }", "config.jobs.a.schedule.team: goes with tracker: linear"),
         ("{ on: ciFailed, search: 'from:me' }", "config.jobs.a.schedule.search: goes with on: mailReceived"),
         ("{ on: mailReceived, account: [a, b] }", "config.jobs.a.schedule.account: expected text"),
         ("{ at: '09:00', search: 'from:me' }", "config.jobs.a.schedule.search: goes with on"),

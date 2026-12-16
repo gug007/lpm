@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionsState
 import cx.lpm.mobile.core.data.actions.ActionsStore
+import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.tellwhen.TellWhenState
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.model.SessionKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -12,15 +15,19 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class BackgroundRunUiState(
     val text: String = "",
     val status: RunStatus = RunStatus.Starting,
     /** Until its first poll a just-started run counts as running; a reaped one doesn't. */
-    val running: Boolean = true
+    val running: Boolean = true,
+    /** Tell Me When It Finishes shows, once the Mac has the run to wait on. */
+    val tells: Boolean = false,
+    /** The Mac will tell when it ends. */
+    val told: Boolean = false
 )
 
 /** One background run's live output (iOS `BackgroundRunSheet`), polled while it runs. */
@@ -31,16 +38,24 @@ class BackgroundRunViewModel @AssistedInject constructor(
     @Assisted private val sessionKey: SessionKey,
     sessions: MacSessions
 ) : ViewModel() {
-    private val store: ActionsStore? = sessions[sessionKey]?.store()
+    private val session: MacSession? = sessions[sessionKey]
+    private val store: ActionsStore? = session?.store()
+    private val tellWhen: TellWhenStore? = session?.store()
 
-    val uiState: StateFlow<BackgroundRunUiState> = (store?.state ?: flowOf(ActionsState()))
-        .map { s ->
-            BackgroundRunUiState(
-                text = s.outputs[runId]?.text.orEmpty(),
-                status = RunStatus.of(s, runId),
-                running = s.isRunning(runId)
-            )
-        }
+    val uiState: StateFlow<BackgroundRunUiState> = combine(
+        store?.state ?: flowOf(ActionsState()),
+        tellWhen?.state ?: flowOf(TellWhenState())
+    ) { s, tells ->
+        val output = s.outputs[runId]
+        val running = s.isRunning(runId)
+        BackgroundRunUiState(
+            text = output?.text.orEmpty(),
+            status = RunStatus.of(s, runId),
+            running = running,
+            tells = tells.available && running && output?.running == true,
+            told = tells.isArmed(runId)
+        )
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackgroundRunUiState())
 
     /** Poll the Mac every 2 s while the run goes; returns once it ends. */
@@ -50,6 +65,21 @@ class BackgroundRunViewModel @AssistedInject constructor(
 
     fun stop() {
         store?.cancel(runId)
+    }
+
+    /** Returns true once it waits on a real Mac, whose word may come as a notification. */
+    fun tellWhen(label: String, on: Boolean): Boolean {
+        val store = tellWhen ?: return false
+        if (!on) {
+            store.cancelAction(runId)
+            return false
+        }
+        store.tellAction(project, runId, label)
+        return session?.state?.value?.demoMode == false
+    }
+
+    fun notificationsDenied() {
+        tellWhen?.notificationsDenied()
     }
 
     @AssistedFactory

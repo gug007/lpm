@@ -3,8 +3,8 @@ import SwiftUI
 /// What a new tab starts with, as the desktop's empty project offers it: a plain
 /// terminal or the project's actions that open an agent, with a task for it, or a
 /// past conversation to pick up again. A project without such actions offers the
-/// agents the Mac can start, each with its model and effort. The pick (not the
-/// task) is remembered for next time.
+/// agents the Mac can start, each with its model, effort and permission mode. The
+/// pick (not the task) is remembered for next time.
 struct NewTabSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -12,7 +12,7 @@ struct NewTabSheet: View {
     let onOpen: (TerminalInfo) -> Void
 
     @State private var picked: String
-    /// The model and effort a bare agent starts with.
+    /// The model, effort and mode a bare agent starts with.
     @State private var pick: NewTabPick
     @State private var prompt = ""
     @State private var detent: PresentationDetent
@@ -32,12 +32,15 @@ struct NewTabSheet: View {
         options.map { launchpadTabs(model.canPromptActions ? project.actions : [], project: project.name, agents: $0) }
     }
     private var option: LaunchpadOption? { tabs?.flatMap(\.options).first { $0.id == picked } }
-    /// The agent a bare option starts, whose model and effort can be picked.
+    /// The agent a bare option starts, whose model, effort and mode can be picked.
     private var bareAgent: AgentOption? {
         guard let option, option.action == nil else { return nil }
         return options?.first { $0.id == option.agent }
     }
     private var chosenModel: AgentModelOption? { bareAgent?.models.first { $0.value == pick.model } }
+    /// The modes the bare agent takes. An SSH project's runs on its host, whose own
+    /// version the Mac can't ask.
+    private var modes: [AgentModeOption] { project.isRemote ? [] : bareAgent?.modes ?? [] }
     /// A remembered agent can't show as picked until the Mac says it still offers it.
     private var awaitingOptions: Bool { options == nil && picked != NewTabLastOption.terminal }
 
@@ -45,7 +48,7 @@ struct NewTabSheet: View {
         NavigationStack {
             Form {
                 startSection
-                if let bareAgent, !bareAgent.models.isEmpty {
+                if let bareAgent, !bareAgent.models.isEmpty || !modes.isEmpty {
                     modelSection(bareAgent)
                 }
                 if let option {
@@ -115,21 +118,29 @@ struct NewTabSheet: View {
 
     private func modelSection(_ agent: AgentOption) -> some View {
         Section {
-            Picker("Model", selection: Binding(
-                get: { pick.model },
-                set: { pick = pick.choosing(model: $0, effort: pick.effort, in: agent) }
-            )) {
-                ForEach(agent.models) { Text($0.label).tag($0.value) }
+            if !agent.models.isEmpty {
+                Picker("Model", selection: Binding(
+                    get: { pick.model },
+                    set: { pick = pick.choosing(model: $0, effort: pick.effort, in: agent) }
+                )) {
+                    ForEach(agent.models) { Text($0.label).tag($0.value) }
+                }
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.menu)
             if let chosenModel, chosenModel.efforts.count > 1 {
                 Picker("Effort", selection: $pick.effort) {
                     ForEach(chosenModel.efforts) { Text($0.label).tag($0.value) }
                 }
                 .pickerStyle(.menu)
             }
+            if !modes.isEmpty {
+                Picker("Mode", selection: $pick.mode) {
+                    ForEach(modes) { Text($0.label).tag($0.value) }
+                }
+                .pickerStyle(.menu)
+            }
         } header: {
-            SectionTitle(text: "Model")
+            SectionTitle(text: agent.models.isEmpty ? "Mode" : "Model")
         } footer: {
             Text("Applies to this tab only.")
         }
@@ -141,7 +152,7 @@ struct NewTabSheet: View {
     }
 
     /// The model pick follows the bare agent picked: one picked before keeps its
-    /// model and effort where the Mac still offers them, another starts on defaults.
+    /// model, effort and mode where the Mac still offers them, another starts on defaults.
     private func fitPick() {
         guard let options else { return }
         if let bareAgent, pick.agent != bareAgent.id {
@@ -158,7 +169,7 @@ struct NewTabSheet: View {
             let chosen = pick.resolved(in: options ?? [])
             chosen.save()
             return launch(AgentLaunch(agent: chosen.agent, model: chosen.model, effort: chosen.effort,
-                                      prompt: task))
+                                      mode: modes.isEmpty ? "" : chosen.mode, prompt: task))
         }
         if !gauntlet.begin(action) { run(inputValues: [:]) }
     }

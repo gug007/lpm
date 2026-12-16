@@ -58,7 +58,7 @@ extension DemoServer {
               let option = Self.demoAgentOptions.first(where: { $0["id"] as? String == agent }) else { return nil }
         return demoAgentTab(agent, label: option["label"] as? String ?? agent, id: id, project: project,
                             model: o["model"] as? String ?? "", effort: o["effort"] as? String ?? "",
-                            prompt: o["prompt"] as? String ?? "")
+                            mode: o["mode"] as? String ?? "", prompt: o["prompt"] as? String ?? "")
     }
 
     /// The tab a `runAction` with a `prompt` opens for an action that starts an
@@ -72,17 +72,21 @@ extension DemoServer {
     }
 
     private func demoAgentTab(_ agent: String, label: String, id: String, project: String,
-                              model: String, effort: String, prompt: String) -> DemoWorld.Terminal {
+                              model: String, effort: String, mode: String = "", prompt: String) -> DemoWorld.Terminal {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         var buffer = agentBanner(agent, project: project, model: model, effort: effort)
         if !prompt.isEmpty {
+            let reply = mode == "plan" ? "I'll read the relevant files and write a plan for you to OK before I change anything."
+                : "On it — I'll read the relevant files first, then make the change."
             buffer += "\(bold)>\(reset) \(prompt.replacingOccurrences(of: "\n", with: "\r\n  "))\r\n\r\n"
-                + "\(textDot) On it — I'll read the relevant files first, then make the change.\r\n\r\n"
+                + "\(textDot) \(reply)\r\n\r\n"
             demoConversationPrompt(id, prompt)
-            demoConversationText(id, "On it — I'll read the relevant files first, then make the change.")
+            demoConversationText(id, reply)
         }
         buffer += "\(bold)>\(reset) "
-        return agentTab(id: id, label: label, project: project, cli: agent, buffer: buffer)
+        var term = agentTab(id: id, label: label, project: project, cli: agent, buffer: buffer)
+        if !mode.isEmpty { term.mode = mode }
+        return term
     }
 
     private func agentTab(id: String, label: String, project: String, cli: String,
@@ -207,11 +211,11 @@ extension DemoServer {
     static let demoAgentOptions: [[String: Any]] = [
         ["id": "claude", "label": "Claude Code",
          "models": models([("", "Default"), ("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"),
-                           ("haiku", "Haiku")], max: true)],
+                           ("haiku", "Haiku")], max: true), "modes": demoLaunchModes],
         ["id": "codex", "label": "Codex",
          "models": models([("", "Default"), ("gpt-6.1-sol", "GPT-6.1 Sol"), ("gpt-6-astra", "GPT-6 Astra"),
                            ("gpt-5.5", "GPT-5.5")], max: false)],
-        ["id": "gemini", "label": "Gemini", "models": [] as [[String: Any]]],
+        ["id": "gemini", "label": "Gemini", "models": [] as [[String: Any]], "modes": demoLaunchModes],
         ["id": "opencode", "label": "OpenCode", "models": [] as [[String: Any]]],
     ]
 

@@ -11,10 +11,11 @@ const fromEnd = (item: ToolItem, part: Part) =>
   item.what === "run" && (part.label === "Output" || part.label === "Error");
 
 // What a step was given and returned. An edit's change goes under a header
-// that names its file, which then needs no part or button of its own.
-export function ConversationStepDetail({ item }: { item: ToolItem }) {
+// that names its file, which then needs no part or button of its own. `calm`
+// when it opened by itself: it's read once the reader isn't just passing by.
+export function ConversationStepDetail({ item, calm = false }: { item: ToolItem; calm?: boolean }) {
   const { openFile } = useConversationScope();
-  const { parts: read, error } = useStepParts(item);
+  const { parts: read, error } = useStepParts(item, calm);
   // A subagent started to work on its own reports after its call is over.
   const report = item.agent?.report;
   const parts =

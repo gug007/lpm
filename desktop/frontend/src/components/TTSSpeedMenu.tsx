@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSettingsStore } from "../store/settings";
+import { useOverlay } from "../store/overlay";
 import { useTTSStore } from "../store/tts";
 import { formatSpeed, TTSSpeedSlider } from "./TTSSpeedSlider";
 
@@ -33,6 +34,7 @@ export function TTSSpeedMenu({ className = "" }: { className?: string }) {
   } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useOverlay(open);
 
   useLayoutEffect(() => {
     if (!open) {

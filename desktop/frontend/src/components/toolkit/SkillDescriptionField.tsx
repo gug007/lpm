@@ -49,11 +49,7 @@ export function SkillDescriptionField({
   return (
     <ToolkitComposerField
       name="description"
-      label={
-        <>
-          Description <span className="opacity-70">— what it does, and when to use it</span>
-        </>
-      }
+      label="Description — what it does, and when to use it"
       value={value}
       onChange={onChange}
       seed={seed}

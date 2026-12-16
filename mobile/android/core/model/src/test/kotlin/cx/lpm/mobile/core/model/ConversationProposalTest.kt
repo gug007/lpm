@@ -50,6 +50,31 @@ class ConversationProposalTest {
         assertTrue(ConversationProposal.held((1..12).joinToString("\n") { "$it. step" }))
     }
 
+    private fun gist(plan: String) = ConversationProposal.gist(plan) { it.replace("`", "") }
+
+    @Test
+    fun namesThePlanByItsFirstWordsAndCountsItsSteps() {
+        assertEquals(
+            ConversationProposal.Gist("Ship v2", 2),
+            gist("# Ship `v2`\n\nWhy.\n\n1. Build\n   1. Lint\n2. Test")
+        )
+        assertEquals("Build", gist("1. Build\n2. Test").title)
+    }
+
+    @Test
+    fun leavesOutATitlesOwnWordForAPlan() {
+        assertEquals("ship it", gist("# Plan: ship it").title)
+        assertEquals("Ship it.", gist("## Implementation plan\n\nShip it.").title)
+        assertEquals("Planner fixes", gist("# Planner fixes").title)
+    }
+
+    @Test
+    fun countsNoStepsWhereTheNumbersStartOverOrSitInACodeBlock() {
+        assertEquals(0, gist("# Ship it\n1. Build\n2. Test\n\n## Later\n1. Tidy").steps)
+        assertEquals(0, gist("# Ship it\n```\n1. a\n2. b\n```").steps)
+        assertEquals("", gist("").title)
+    }
+
     @Test
     fun standsUnderItsPromptOutOfTheFinishedTurnsFold() {
         val items = listOf(

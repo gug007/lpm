@@ -57,7 +57,8 @@ export const opensNextTurn = (above: ConversationRow | undefined, row: Conversat
 
 /** The room above a row in the conversation's list. */
 export function spaceAbove(above: ConversationRow | undefined, row: ConversationRow, compact: boolean): string {
-  if (!above) return "";
+  if (!above || (row.kind === "steps" && row.joins?.above)) return "";
+  if (above.kind === "work" && above.open) return compact ? "pt-0.5" : "pt-2.5";
   if (opensNextTurn(above, row) || row.kind === "fork") return "pt-6";
   return compact && hugsWords(above, row) ? "pt-0.5" : "pt-2.5";
 }

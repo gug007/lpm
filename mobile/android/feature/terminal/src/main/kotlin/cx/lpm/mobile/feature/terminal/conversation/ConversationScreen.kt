@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
@@ -39,17 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
-import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.WorkingActivity
-import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -74,6 +71,7 @@ internal fun conversationSurface(background: Color): Color =
  * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
  * on screen. [meter] goes on the newest compacted notice. [reading] follows a reply
  * read aloud, the one in row [readingRow]. Each new [reveal] brings its row to the top.
+ * [pins] keeps the messages pinned.
  */
 @Composable
 internal fun ConversationScreen(
@@ -85,7 +83,8 @@ internal fun ConversationScreen(
     onReadUpTo: (String) -> Unit = {},
     reading: ReadingFollow? = null,
     readingRow: String? = null,
-    reveal: ConversationReveal? = null
+    reveal: ConversationReveal? = null,
+    pins: ConversationPinActions = remember { ConversationPinActions() }
 ) {
     val colors = LpmTheme.colors
     // A touch between the rows isn't one for the terminal underneath.
@@ -96,7 +95,16 @@ internal fun ConversationScreen(
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
         ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
-            Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
+            Rows(
+                rememberViewed(state),
+                actions,
+                meter,
+                onReadUpTo,
+                reading,
+                readingRow,
+                reveal,
+                pins
+            )
         }
         // Over the empty list, so what the agent asks before it starts takes taps.
         if (state.isEmpty) {
@@ -120,17 +128,22 @@ internal fun ConversationScreen(
  */
 @Composable
 private fun Rows(
-    state: ConversationUiState,
+    viewed: ConversationViewed,
     actions: ConversationActions,
     meter: ConversationMeterState,
     onReadUpTo: (String) -> Unit,
     reading: ReadingFollow?,
     readingRow: String?,
-    reveal: ConversationReveal?
+    reveal: ConversationReveal?,
+    pins: ConversationPinActions
 ) {
+    val state = viewed.state
     val list = rememberLazyListState()
     FollowReading(list, reading) { readingRow?.let { listIndexOf(state, it) } }
-    val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP, PinnedPrompt.room())
+    val pinned = state.placed.isNotEmpty()
+    val room = if (pinned) PINS_ROOM else PinnedPrompt.room()
+    val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP, room)
+    val pinning = rememberConversationPinning(state, pins, follow.above)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
     val sending by rememberUpdatedState(state.sending.any { !it.failed })
@@ -155,17 +168,24 @@ private fun Rows(
     }
     // Where the screen opens: what came in since the last look, at the top. Once, so a
     // turned screen stays where the reader took it.
-    val newRow = state.newRow
+    val newEntry = state.newEntry
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(newRow) {
-        val at = newRow?.takeIf { it != opened }?.let { listIndexOf(state, it) }
-            ?: return@LaunchedEffect
-        opened = newRow
+    LaunchedEffect(newEntry, state.newRow != null) {
+        if (newEntry == opened) return@LaunchedEffect
+        val at = state.newRow?.let { listIndexOf(state, it) } ?: return@LaunchedEffect
+        opened = newEntry
         follow.open(at)
     }
-    LaunchedEffect(reveal) {
-        reveal?.let { listIndexOf(state, it.id) }?.let { follow.open(it) }
-    }
+    HoldPlaceInViews(
+        list,
+        viewed.drawn,
+        viewed.all,
+        room,
+        atEnd = { follow.atEnd },
+        indexOf = { listIndexOf(state, it) },
+        onHold = { scope.launch { follow.held() } }
+    )
+    ConversationReveals(reveal, viewed, follow, ::listIndexOf)
     // Room taken by the keyboard or a question, or given back, keeps the end in view.
     LaunchedEffect(follow) {
         snapshotFlow { list.layoutInfo.viewportSize }.drop(1).collect {
@@ -235,10 +255,22 @@ private fun Rows(
         }
     }
     val lift = readingLift(reading)
-    val compact = compactChat()
-    Box(Modifier.fillMaxSize()) {
+    PinnedChat(
+        pinning,
+        bar = {
+            ConversationPins(
+                state,
+                viewed.pinnable,
+                list,
+                follow,
+                pinning,
+                pins,
+                ::listIndexOf
+            )
+        }
+    ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onGloballyPositioned { pinning.list = it },
             state = list,
             reverseLayout = true,
             contentPadding = PaddingValues(horizontal = SIDE_MARGIN, vertical = ROW_GAP),
@@ -260,7 +292,7 @@ private fun Rows(
                     }
                 }
             }
-            if (state.awaiting) {
+            if (state.awaitingShown) {
                 item(key = "awaiting") { ConversationAwaiting(Modifier.readable()) }
             }
             items(state.sending.asReversed(), key = { "sending:${it.id}" }) { prompt ->
@@ -279,23 +311,32 @@ private fun Rows(
                     onDismiss = { actions.onDismissSending(prompt.id) }
                 )
             }
+            if (state.marksReadAlone) {
+                item(key = "read") {
+                    Box(Modifier.readable(), contentAlignment = Alignment.CenterEnd) {
+                        state.readMark?.let { ConversationReadMark(it, actions.onMarkRead) }
+                    }
+                }
+            }
             state.plan?.let { todos ->
                 item(key = "plan") { ConversationPlanCard(todos, Modifier.readable()) }
             }
-            val rows = state.rows
+            val rows = viewed.drawn
             itemsIndexed(
                 rows.asReversed(),
-                key = { _, row -> row.id },
-                contentType = { _, row -> row::class }
-            ) { at, row ->
+                key = { _, drawn -> drawn.id },
+                contentType = { _, drawn -> drawn.row::class }
+            ) { at, drawn ->
+                val row = drawn.row
                 val above = rows.getOrNull(rows.lastIndex - at - 1)
-                Column(
-                    Modifier
-                        .readable()
-                        .gapAbove(rowGapAbove(above, row, compact && row.id != state.newRow)),
-                    verticalArrangement = Arrangement.spacedBy(ROW_GAP)
+                val startsNew = row.id == state.newRow
+                ConversationPlacedRow(
+                    drawn,
+                    above,
+                    gap = viewRowGapAbove(above, drawn, startsNew),
+                    modifier = Modifier.readable(),
+                    startsNew = startsNew
                 ) {
-                    if (row.id == state.newRow) ConversationNewDivider()
                     // Only the row with the previewed edit is given it, so a new one
                     // leaves the others as they are.
                     ConversationRowView(
@@ -305,7 +346,8 @@ private fun Rows(
                         next = !state.paced && row.id == state.items.lastOrNull()?.id,
                         stoppedAfter = state.stopped[row.id],
                         meter = meter.takeIf { row.id == state.compacted },
-                        preview = state.preview?.takeIf { row.holds(it) }
+                        preview = state.preview?.takeIf { row.holds(it) },
+                        readMark = state.readMark.takeIf { row.id == state.reply }
                     )
                 }
             }
@@ -329,17 +371,32 @@ private fun Rows(
             enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.85f),
             exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.85f)
         ) {
-            val count = unseen(state.items, follow.leftAt)
+            val count = viewed.unseen(follow.leftAt)
             JumpToEndButton(
                 count = count,
-                newest = state.items.lastOrNull()?.takeIf { count > 0 }?.preview(),
+                newest = viewed.newest.takeIf { count > 0 },
                 onClick = { scope.launch { follow.toEnd() } }
             )
         }
-        ConversationPinnedPromptOver(list, state.rows) { row ->
-            val at = listIndexOf(state, row)
-            if (at != null) scope.launch { follow.open(at) }
+        if (!pinned) {
+            ConversationPinnedPromptOver(list, state.rows) { row ->
+                val at = listIndexOf(state, row)
+                if (at != null) scope.launch { follow.open(at) }
+            }
         }
+    }
+}
+
+/** The list under its pins' [bar], whose coming and going leaves the end where it is. */
+@Composable
+private fun PinnedChat(
+    pinning: ConversationPinning,
+    bar: @Composable () -> Unit,
+    chat: @Composable BoxScope.() -> Unit
+) = CompositionLocalProvider(LocalPinning provides pinning) {
+    Column(Modifier.fillMaxSize()) {
+        bar()
+        Box(Modifier.weight(1f).fillMaxWidth(), content = chat)
     }
 }
 
@@ -356,42 +413,14 @@ private fun atWork(state: ConversationUiState) = state.agent?.takeIf { state.wor
 
 /**
  * The list index of the newest row: after the end, the status, the lines awaiting an
- * answer, what's sending and the plan pinned above it.
+ * answer, what's sending, Mark as Read on its own and the plan pinned above it.
  */
 private fun firstRowIndex(state: ConversationUiState): Int =
     1 + (if (atWork(state) != null) 1 else 0) +
-        (if (state.awaiting) 1 else 0) + state.sending.size + (if (state.plan != null) 1 else 0)
+        (if (state.awaitingShown) 1 else 0) + state.sending.size +
+        (if (state.marksReadAlone) 1 else 0) + (if (state.plan != null) 1 else 0)
 
 /** The list index of row [id], the list running newest first; null while it isn't loaded. */
 private fun listIndexOf(state: ConversationUiState, id: String): Int? =
     state.rows.indexOfFirst { it.id == id }.takeIf { it >= 0 }
         ?.let { at -> firstRowIndex(state) + state.rows.lastIndex - at }
-
-/** How many entries came in since the reader left the end. */
-private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {
-    val at = leftAt?.let { id -> items.indexOfLast { it.id == id } } ?: return 0
-    return if (at < 0) 0 else items.size - 1 - at
-}
-
-/** Above a conversation's oldest entry shown, while there are earlier ones to load. */
-@Composable
-internal fun ShowEarlier(
-    loading: Boolean,
-    enabled: Boolean,
-    onLoad: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        CapsuleButton(
-            text = stringResource(R.string.conversation_show_earlier),
-            onClick = onLoad,
-            enabled = !loading && enabled,
-            color = LpmTheme.colors.label,
-            leading = if (loading) {
-                { ActivityIndicator(size = ActivityIndicatorSize.Small) }
-            } else {
-                null
-            }
-        )
-    }
-}

@@ -21,9 +21,15 @@ import kotlinx.serialization.json.JsonPrimitive
 class ConversationSeen(private val prefs: AppPreferences) {
     /**
      * An open screen's conversation as it opened: what had been seen, and the newest
-     * entry once the Mac sent the list.
+     * entry once the Mac sent the list. [markedRead]: the session's last entry when the
+     * reader marked it read here.
      */
-    data class Visit(val seen: String?, val newest: String? = null, val screens: Int = 1)
+    data class Visit(
+        val seen: String?,
+        val newest: String? = null,
+        val markedRead: String? = null,
+        val screens: Int = 1
+    )
 
     private val mutable = MutableStateFlow<Map<String, Visit>>(emptyMap())
 
@@ -76,6 +82,11 @@ class ConversationSeen(private val prefs: AppPreferences) {
         prefs.setString(PreferenceKeys.CONVERSATION_SEEN, raw)
         stored = raw
         parsed = seen
+    }
+
+    /** Marked read when [at] was the session's last entry; null once that was taken back. */
+    fun markRead(terminal: String, at: String?) = mutable.update { visits ->
+        visits[terminal]?.let { visits + (terminal to it.copy(markedRead = at)) } ?: visits
     }
 
     private fun entry(terminal: String): String? = pairs().lastOrNull {

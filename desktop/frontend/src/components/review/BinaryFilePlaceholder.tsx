@@ -15,7 +15,7 @@ export function BinaryFilePlaceholder({
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
       <FileIcon size={22} />
       <span className="text-xs">{message}</span>
-      <span className="max-w-[80%] truncate text-[11px] text-[var(--text-muted)]/70">
+      <span className="max-w-[80%] truncate text-[11px] text-[var(--text-muted)]">
         {path}
       </span>
       {children}

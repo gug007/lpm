@@ -17,6 +17,7 @@ vi.mock("./files/FilesDiffEditor", () => ({
   FilesDiffEditor: (props: { original: string; value: string }) => mocks.diff(props),
 }));
 
+import { CheckAICLIs } from "../../bridge/commands";
 import { AIGenerateModal } from "./AIGenerateModal";
 
 const CURRENT = "name: shop\nactions:\n  deploy-staging: ./deploy.sh\n  seed: npm run seed\n  test: npm test\n";
@@ -74,6 +75,27 @@ describe("AIGenerateModal", () => {
     await act(async () => finish(GENERATED));
     await flush();
     expect(document.body.textContent).toContain("Review generated config");
+  });
+
+  it("starts with the agent the button that opened it named", async () => {
+    vi.mocked(CheckAICLIs).mockResolvedValueOnce({ claude: true, codex: true, gemini: false, opencode: false });
+    const onGenerate = vi.fn(() => Promise.resolve(GENERATED));
+    await act(async () =>
+      root.render(
+        <AIGenerateModal
+          open
+          scope="shop"
+          current={CURRENT}
+          startWith="codex"
+          onCancel={vi.fn()}
+          onGenerate={onGenerate}
+          onApply={vi.fn()}
+        />,
+      ),
+    );
+    await flush();
+    await act(async () => button("Generate").click());
+    expect(onGenerate).toHaveBeenCalledWith("codex", expect.any(String), expect.any(String));
   });
 
   it("reviews the result against the current config before applying it", async () => {

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.GitMergeMethod
@@ -77,7 +78,8 @@ class GitChecksViewModelTest {
                 SessionStore.Factory(::ActionsStore),
                 SessionStore.Factory(::GitChecksStore),
                 SessionStore.Factory(::GitStore),
-                SessionStore.Factory(::GitExtrasStore)
+                SessionStore.Factory(::GitExtrasStore),
+                SessionStore.Factory(::PrReviewStore)
             )
         )
         val socket = t.connectReady(

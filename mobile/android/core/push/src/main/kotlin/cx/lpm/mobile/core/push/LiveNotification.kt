@@ -33,10 +33,13 @@ internal object LiveNotification {
     const val ENDED = "liveEnded"
     const val MAC_ID = "liveMacId"
 
+    /** The Mac's own update, as it sent it, which the watch's list is read from. */
+    const val PUSHED = "livePushed"
+
     private const val LINGER_MS = 15 * 60 * 1000L
     private const val SEPARATOR = " · "
 
-    fun build(context: Context, card: LiveCard): Notification {
+    fun build(context: Context, card: LiveCard, pushed: String? = null): Notification {
         val open = context.openIntent("live|${card.macId}".hashCode(), card.openExtras())
         val atWork = context.getString(R.string.live_at_work)
         val lead = card.lead
@@ -51,7 +54,12 @@ internal object LiveNotification {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
             .setLocalOnly(true)
-            .addExtras(Bundle().apply { putBoolean(ENDED, card.ended) })
+            .addExtras(
+                Bundle().apply {
+                    putBoolean(ENDED, card.ended)
+                    putString(PUSHED, pushed)
+                }
+            )
         if (card.entries.isNotEmpty()) {
             builder.setStyle(
                 NotificationCompat.BigTextStyle().bigText(

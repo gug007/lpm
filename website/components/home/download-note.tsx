@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   DOWNLOAD_ENTRIES,
   GIT_FOR_WINDOWS_URL,
+  WINDOWS_CHECKSUM_ID,
   type DownloadPlatform,
 } from "@/lib/downloads";
 import type { Platform } from "@/lib/use-platform";
@@ -55,8 +56,11 @@ export function note(platform: Platform): ReactNode {
     case "windows-x64":
       return (
         <>
-          Not code-signed yet: if SmartScreen warns, choose More info, then Run
-          anyway. Needs{" "}
+          lpm&apos;s Windows beta isn&apos;t code-signed yet, so Windows asks.{" "}
+          <a href={`#${WINDOWS_CHECKSUM_ID}`} className={LINK}>
+            Check the file&apos;s SHA-256
+          </a>
+          . It also needs{" "}
           <a
             href={GIT_FOR_WINDOWS_URL}
             target="_blank"

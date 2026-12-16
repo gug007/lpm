@@ -8,27 +8,38 @@ import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
+import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
+import cx.lpm.mobile.core.data.projects.markSessionRead
+import cx.lpm.mobile.core.data.projects.markSessionUnread
 import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.session.SessionAlerts
+import cx.lpm.mobile.core.data.tellwhen.TellWhenState
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutoPulled
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.WorkStatusInput
 import dagger.assisted.Assisted
@@ -75,8 +86,21 @@ data class ProjectMenuUiState(
     val canManageCommands: Boolean = false,
     /** The Mac marks a paused agent finished (a terminal's Mark as finished). */
     val canFinishPaused: Boolean = false,
+    /** The Mac lists read agents, so one can go back to unread (a terminal's Mark as Unread). */
+    val canMarkUnread: Boolean = false,
     /** The Mac keeps a project's About (About…). */
-    val canEditAbout: Boolean = false
+    val canEditAbout: Boolean = false,
+    /** The Mac reviews pull requests through `gh` (Waiting for Your Review). */
+    val canReviewPrs: Boolean = false,
+    /** How many pull requests ask for your review; 0 until the Mac says. */
+    val waitingReviews: Int = 0,
+    /** The branch's open pull request on GitHub, for Reviewers… and Update Branch. */
+    val ownPr: PrKey? = null,
+    val updatingBranch: Boolean = false,
+    /** The base branch Update Branch brings in, when GitHub names it. */
+    val prBase: String = "",
+    /** What runs in the plain terminals, and what the Mac will tell the end of. */
+    val tells: TellWhenState = TellWhenState()
 )
 
 /**
@@ -101,11 +125,18 @@ class ProjectMenuViewModel @AssistedInject constructor(
         s.store<ProjectsStore>().state,
         s.store<GitStore>().state,
         s.store<AutomationsStore>().state,
-        s.store<GitAutoStore>().state,
-        s.state
-    ) { p, git, jobs, auto, _ ->
+        combine(
+            s.store<GitAutoStore>().state,
+            s.store<PrReviewStore>().state,
+            s.store<GitChecksStore>().state,
+            ::Triple
+        ),
+        combine(s.store<TellWhenStore>().state, s.state, ::Pair)
+    ) { p, git, jobs, (auto, review, ci), (tells, _) ->
         val live = p.project(project)
         val snapshot = git.snapshots[project]
+        val reviews = s.store<PrReviewStore>()
+        val pr = ci.results[project]?.pr?.takeIf { reviews.available && !it.isGitLab }
         ProjectMenuUiState(
             project = live,
             pending = project in p.pendingRun,
@@ -129,7 +160,14 @@ class ProjectMenuViewModel @AssistedInject constructor(
             canShowHistory = live != null && s.store<GitHistoryStore>().canShowHistory(live),
             canManageCommands = s.store<LpmCommandsStore>().available,
             canFinishPaused = s.store<ProjectsStore>().canFinishPausedAgents,
-            canEditAbout = s.store<ProjectsStore>().canEditAbout
+            canMarkUnread = s.store<ProjectsStore>().canArchiveAgents,
+            canEditAbout = s.store<ProjectsStore>().canEditAbout,
+            canReviewPrs = reviews.canReview(snapshot),
+            waitingReviews = review.waiting[project]?.size ?: 0,
+            ownPr = pr?.let { PrKey(project, it.number) },
+            updatingBranch = review.updating.any { it.project == project },
+            prBase = pr?.merge?.base.orEmpty(),
+            tells = tells
         )
     }
 
@@ -156,6 +194,30 @@ class ProjectMenuViewModel @AssistedInject constructor(
         val p = uiState.value.project ?: return
         projects?.stopProject(p)
     }
+
+    /** Returns true once it waits on a real Mac, whose word may come as a notification. */
+    fun toggleTellWhen(run: TerminalRun, terminal: TerminalInfo): Boolean {
+        val session = session ?: return false
+        val tellWhen = session.store<TellWhenStore>()
+        if (tellWhen.state.value.isArmed(terminal.id)) {
+            tellWhen.cancel(terminal.id)
+            return false
+        }
+        tellWhen.tell(run, terminal)
+        return !session.state.value.demoMode
+    }
+
+    fun notificationsDenied() {
+        session?.store<TellWhenStore>()?.notificationsDenied()
+    }
+
+    private val sessionAlerts = (sessions[sessionKey] ?: sessions.live).alerts
+
+    val alerts: StateFlow<SessionAlerts.Alerts> = sessionAlerts.alerts
+
+    fun dismissError() = sessionAlerts.dismissError()
+
+    fun dismissNotice() = sessionAlerts.dismissNotice()
 
     fun rename(name: String) {
         val p = uiState.value.project ?: return
@@ -185,12 +247,21 @@ class ProjectMenuViewModel @AssistedInject constructor(
 
     fun finishPausedAgent(row: ProjectAgentRow) = projects?.finishPausedAgent(row, project)
 
+    fun markRead(terminal: String) = session?.markSessionRead(terminal, project)
+
+    fun markUnread(terminal: String) = session?.markSessionUnread(terminal, project)
+
     fun setAutoPull(value: Boolean?) {
         if (value == uiState.value.project?.autoPull) return
         projects?.setAutoPull(project, value)
     }
 
     fun pull() = git?.pull(project)
+
+    /** Bring the base branch's new commits in; the answer shows as the project's notice. */
+    fun updateBranch(key: PrKey) {
+        session?.store<PrReviewStore>()?.updateBranch(key, fromMenu = true)
+    }
 
     fun push() = git?.push(project)
 

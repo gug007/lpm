@@ -30,7 +30,7 @@ export const ROWS: MatrixRow[] = [
   {
     label: "When one process dies",
     cells: [
-      "the others keep running; it stays down",
+      "the others keep running; with restart: on-crash it starts again",
       "the rest stop",
       "the rest stop, unless you pass -c or -r",
       "it is restarted",

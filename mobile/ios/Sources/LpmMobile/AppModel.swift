@@ -326,6 +326,8 @@ final class AppModel {
     // The duplicate modal's initial toggle state, mirrored from the desktop's
     // persisted settings so the phone's modal opens with matching defaults.
     var duplicateDefaults = DuplicateOptions()
+    // The scripts each project's copies run, by the project asked about.
+    var copyScripts: [String: CopyScripts] = [:]
     // Live progress of an in-flight duplicate batch (nil when idle).
     var duplicateProgress: DuplicateProgress?
     // A non-fatal notice to show once (e.g. copies made but a run task needs the
@@ -386,7 +388,7 @@ final class AppModel {
     @ObservationIgnored var pendingAgentPrompt: [String: String] = [:]
     // The finish each tab's answer was last asked for, by when it ended.
     @ObservationIgnored var keepingAnswers: [String: Int] = [:]
-    // This Mac's kept answers by terminal id, for Replies and Messages.
+    // This Mac's kept answers by terminal id, for Messages.
     var replyAnswers: [String: AgentAnswerStore.Answer] = [:]
     @ObservationIgnored var replyAnswersLoaded = false
 
@@ -424,6 +426,8 @@ final class AppModel {
     var generate = GenerateStore()
     // The `lpm signin` requests waiting on the live Mac (`model.signin`), same split.
     var signin = SignInStore()
+    // The tabs the live Mac shares with other people (`model.tabShares`).
+    var tabShares = TabShareStore()
     // The Talk button's request and its plan (`model.talk`), same split.
     var talk = TalkStore()
     // The weekly recap card (`model.weeklyRecap`), same split.
@@ -441,6 +445,10 @@ final class AppModel {
     var gitChecks = GitChecksStore()
     // The review's extras: secrets, branch scope, PR review, check logs, saves.
     var gitExtras = GitExtrasStore()
+    // Reviewing pull requests from the phone (`model.prReview`), same split.
+    var prReview = PrReviewStore()
+    // Comments on a project's changes for its agent (`model.reviewComments`), same split.
+    var reviewComments = ReviewCommentsStore()
     // The dialogs waiting agents show (`model.agentDialogs`), same split.
     var agentDialogs = AgentDialogStore()
     // The banner for another agent starting to wait while the app is open.
@@ -451,6 +459,8 @@ final class AppModel {
     var actionPopups = ActionPopupStore()
     // Actions waiting to run after something else (`model.runAfter`), same split.
     var runAfter = RunAfterStore()
+    // "Tell Me When It Finishes" (`model.tellWhen`), same split.
+    var tellWhen = TellWhenStore()
     // The Mac's to-dos (`model.todos`).
     var todos = TodosStore()
     // Prompts waiting on the Mac for their tab's agent to finish (`model.queued`).
@@ -555,6 +565,7 @@ final class AppModel {
         power.model = self
         generate.model = self
         signin.model = self
+        tabShares.model = self
         talk.model = self
         weeklyRecap.model = self
         startCheck.model = self
@@ -563,11 +574,14 @@ final class AppModel {
         gitHistory.model = self
         gitChecks.model = self
         gitExtras.model = self
+        prReview.model = self
+        reviewComments.model = self
         agentDialogs.model = self
         headsUp.model = self
         conversations.model = self
         actionPopups.model = self
         runAfter.model = self
+        tellWhen.model = self
         todos.model = self
         queued.model = self
         linkIcons.model = self
@@ -750,10 +764,10 @@ final class AppModel {
     /// migrate the connection to its fresh address — or reconnect the moment a
     /// restarted lpm advertises again. Each slow retry's hint extends a short
     /// window, so the browse spans the wait between retries but never outlives
-    /// them (and stops when the app backgrounds).
+    /// them. It runs only while the app is on screen.
     private func startRecoveryIfStale(_ s: LpmClient.State, from c: LpmClient) {
         guard case .failed(let hint) = s, LpmClient.isOfflineHint(hint),
-              c === client, !isVisit,
+              c === client, !isVisit, inForeground,
               let sid = linkRecord?.serverId, !sid.isEmpty else { return }
         if !recovering {
             recovering = true
@@ -978,6 +992,7 @@ final class AppModel {
         syncMachineFeeds()
         if active {
             machineFeeds.retryNow()
+            agentDialogs.cameOnScreen()
             if returning {
                 loadReplyAnswers()
                 macUpdate.noteForeground()
@@ -1540,6 +1555,8 @@ final class AppModel {
         generate.model = self
         signin = SignInStore()
         signin.model = self
+        tabShares = TabShareStore()
+        tabShares.model = self
         talk.handleConnectionReset()
         talk = TalkStore()
         talk.model = self
@@ -1558,6 +1575,11 @@ final class AppModel {
         gitExtras.handleConnectionReset()
         gitExtras = GitExtrasStore()
         gitExtras.model = self
+        prReview.handleConnectionReset()
+        prReview = PrReviewStore()
+        prReview.model = self
+        reviewComments = ReviewCommentsStore()
+        reviewComments.model = self
         agentDialogs = AgentDialogStore()
         agentDialogs.model = self
         headsUp.handleConnectionReset()
@@ -1569,12 +1591,15 @@ final class AppModel {
         actionPopups.model = self
         runAfter = RunAfterStore()
         runAfter.model = self
+        tellWhen = TellWhenStore()
+        tellWhen.model = self
         todos = TodosStore()
         todos.model = self
         queued = QueuedPromptsStore()
         queued.model = self
         linkIcons = LinkIconStore()
         linkIcons.model = self
+        copyScripts = [:]
         fileFetches.cancelAll()
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
@@ -1999,9 +2024,8 @@ final class AppModel {
         }
     }
 
-    /// Retire the finish or problem a terminal shows once the user is looking at
-    /// it, as clicking its tab does on the desktop. A wait stays: the agent is
-    /// still asking for something.
+    /// Retire the finish or problem a terminal shows, as clicking its tab does on the
+    /// desktop. A wait stays: the agent is still asking for something.
     func markTerminalSeen(project: String, paneId: String) {
         let entries = projects.first(where: { $0.name == project })?.statusEntries ?? []
         let seen = Set(entries.filter { $0.paneID == paneId && ($0.value == "Done" || $0.value == "Error") }
@@ -2634,18 +2658,21 @@ final class AppModel {
         keepAwake.handleConnectionReset()
         generate.handleConnectionReset()
         signin.handleConnectionReset()
+        tabShares.handleConnectionReset()
         talk.handleConnectionReset()
         agentLaunch.handleConnectionReset()
         projectFiles.handleConnectionReset()
         gitHistory.handleConnectionReset()
         gitChecks.handleConnectionReset()
         gitExtras.handleConnectionReset()
+        prReview.handleConnectionReset()
         fileFetches.handleConnectionReset()
         agentDialogs.handleConnectionReset()
         headsUp.handleConnectionReset()
         stops.failAll()
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
+        tellWhen.handleConnectionReset()
         todos.handleConnectionReset()
         queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
@@ -2864,6 +2891,7 @@ final class AppModel {
         wirePower(c)
         wireGenerate(c)
         wireSignIn(c)
+        wireTabShares(c)
         wireTalk(c)
         wireAutoPull(c)
         wireAgentArchive(c)
@@ -2875,15 +2903,18 @@ final class AppModel {
         wireGitHistory(c)
         wireGitChecks(c)
         wireGitExtras(c)
+        wirePrReview(c)
         wireAgentDialogs(c)
         wireGitDiscardFiles(c)
         wireGitConflicts(c)
         wireActionPopups(c)
         wireRunAfter(c)
+        wireTellWhen(c)
         wireTodos(c)
         wireQueued(c)
         wireAbout(c)
         wireCopyPorts(c)
+        wireCopyScripts(c)
         wireUndoTurn(c)
         wireMcpServers(c)
         wireRevealTab(c)
@@ -2941,8 +2972,10 @@ final class AppModel {
                 self.power.noteReady(features: c.hostFeatures)
                 self.generate.noteReady(features: c.hostFeatures)
                 self.signin.noteReady(features: c.hostFeatures)
+                self.tabShares.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
+                self.tellWhen.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)
                 self.queued.noteReady(features: c.hostFeatures)
                 // Demo Mode has no APNs identity and no relay — skip push registration.
@@ -3009,6 +3042,9 @@ final class AppModel {
         }
         c.onStopAgent = { [weak self] reqId, back, error in
             self?.stops.deliver(reqId: reqId, back, error: error)
+        }
+        c.onAgentMode = { [weak self] reqId, mode, error in
+            self?.conversations.deliverMode(reqId: reqId, mode, error: error)
         }
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)
@@ -3337,6 +3373,9 @@ final class AppModel {
         }
         c.onGitDiff = { [weak self] project, path, result, error in
             self?.git.applyDiff(project, path: path, result: result, error: error)
+        }
+        c.onFile = { [weak self] project, path, text in
+            self?.git.applyFile(project, path: path, text: text)
         }
         c.onGitDiffs = { [weak self] project, entries, error in
             // A whole-batch failure is project-resolution only (unreachable once a

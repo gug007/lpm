@@ -47,6 +47,7 @@ extension DemoServer {
                 reply["draft"] = ["text": draft.text, "rev": draft.rev]
             }
             self.push(reply)
+            self.pushTerminalRun(id)
             if term.cli.isEmpty { self.armDevLog(id) }
             else if !term.scriptStarted { self.startClaudeScript(id) }
         }
@@ -439,6 +440,10 @@ extension DemoServer {
 
     private func handleShellInput(_ id: String, _ d: String) {
         guard let term = demoTerminal(id), !term.exited else { return }
+        guard !demoRunsCommand(id) else {
+            if d.contains("\u{03}") { demoInterruptCommand(id) }
+            return
+        }
         let prompt = shellPrompt(term.project)
         var pending = term.pendingInput
         var echo = ""
@@ -501,8 +506,8 @@ extension DemoServer {
         case "git log":
             emit(id, gitLogOutput(project) + prompt)
         case "npm test", "npm t", "npm run test":
-            emit(id, "\r\n> \(project)@0.4.2 test\r\n> vitest run\r\n\r\n")
-            emitAfter(1.3, id, testResults() + prompt)
+            demoRunCommand(id, cmd, seconds: Self.demoTestSeconds,
+                           first: "\r\n> \(project)@0.4.2 test\r\n> vitest run\r\n\r\n", output: testResults())
         case "npm run dev":
             emit(id, "\r\n> \(project)@0.4.2 dev\r\n> next dev\r\n\r\n")
             emitAfter(0.9, id, " \(red)⨯\(reset) Port 3000 is already in use\r\n" + prompt)
@@ -591,7 +596,7 @@ extension DemoServer {
                 return nil
             }
             self.scheduleDevLogTick(id)
-            guard self.world.project(named: t.project)?.running == true else { return nil }
+            guard self.world.project(named: t.project)?.running == true, !self.demoRunsCommand(id) else { return nil }
             let chunk = "\r\u{1B}[2K" + self.devLogLines.randomElement()! + "\r\n"
                 + self.shellPrompt(t.project) + t.pendingInput
             self.appendBuffer(id, chunk)

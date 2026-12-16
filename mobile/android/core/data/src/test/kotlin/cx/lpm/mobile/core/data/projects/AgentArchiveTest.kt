@@ -72,7 +72,7 @@ class AgentArchiveTest {
     }
 
     @Test
-    fun `opening a finished agent keeps it as seen while the Mac does`() = runTest {
+    fun `a terminal's finished agent marked seen stays listed while the Mac keeps it`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectArchiving()
         settle()
@@ -85,22 +85,21 @@ class AgentArchiveTest {
     }
 
     @Test
-    fun `with Keep finished agents off, opening drops the agent and archiving still works`() =
-        runTest {
-            val h = SessionHarness(this)
-            val socket = h.connectArchiving(keep = false)
-            settle()
-            assertFalse(h.projects.state.value.keepFinishedAgents)
-            h.projects.markTerminalSeen("storefront", "t1")
-            assertEquals(listOf("claude_code_t2"), h.keys())
-            assertEquals(listOf("omp_t3"), h.keys(seen = true))
-            assertEquals("Done", socket.sentOf("clearStatus").single().string("value"))
-            h.projects.archiveAgent(h.row("omp_t3"), "storefront")
-            assertEquals(setOf("omp_t3"), h.projects.state.value.archivingAgentKeys("storefront"))
-        }
+    fun `with Keep finished agents off, marking it seen drops the agent`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectArchiving(keep = false)
+        settle()
+        assertFalse(h.projects.state.value.keepFinishedAgents)
+        h.projects.markTerminalSeen("storefront", "t1")
+        assertEquals(listOf("claude_code_t2"), h.keys())
+        assertEquals(listOf("omp_t3"), h.keys(seen = true))
+        assertEquals("Done", socket.sentOf("clearStatus").single().string("value"))
+        h.projects.archiveAgent(h.row("omp_t3"), "storefront")
+        assertEquals(setOf("omp_t3"), h.projects.state.value.archivingAgentKeys("storefront"))
+    }
 
     @Test
-    fun `a Mac without agentArchive drops finished agents on open`() = runTest {
+    fun `a Mac without agentArchive drops finished agents marked seen`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         socket.projects(status = listOf(entry("codex_t1", "Done", "t1")))

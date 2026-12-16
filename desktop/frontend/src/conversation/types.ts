@@ -3,6 +3,7 @@
 
 import type { GalleryChapter } from "../gallery/galleryModel";
 import type { TokenUsage } from "../types";
+import type { ChatPin } from "./chatPins";
 
 export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
 export type ToolState = "running" | "done" | "failed";
@@ -114,6 +115,8 @@ export interface ToolItem extends Entry {
   state: ToolState;
   /** On a failed call: a later run of the same step in its turn passed. */
   retried?: true;
+  /** On a failed call that wasn't: another step of its turn worked after it. */
+  gotPast?: true;
   /** On a to-do update: the whole list after it. */
   todos?: Todo[];
   /** On a subagent's call. */
@@ -174,6 +177,8 @@ export interface ConversationFrame {
   items?: ConversationItem[];
   more?: boolean;
   usage?: ConversationUsage;
+  /** The pinned messages, with a whole list and as they change; never from a host that keeps none. */
+  pins?: ChatPin[];
 }
 
 export interface ConversationPage {

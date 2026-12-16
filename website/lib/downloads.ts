@@ -181,6 +181,7 @@ export function formatReleaseDate(value: string | null): string | null {
 }
 
 export const GIT_FOR_WINDOWS_URL = "https://git-scm.com/downloads/win";
+export const WINDOWS_CHECKSUM_ID = "sha256-windows";
 
 export const CHECKSUM_COMMANDS: {
   os: DesktopOs;

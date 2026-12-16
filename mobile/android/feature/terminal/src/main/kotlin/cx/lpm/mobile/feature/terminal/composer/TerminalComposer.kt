@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.TerminalViewChoice
+import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 
@@ -98,7 +99,7 @@ internal fun TerminalComposer(
     full: Boolean = false,
     onToggleFull: () -> Unit = {},
     view: TerminalViewChoice? = null,
-    context: (@Composable (Modifier) -> Unit)? = null
+    gauge: (@Composable (ringOnly: Boolean) -> Unit)? = null
 ) {
     val composer = state.composer
     val compact = with(LocalDensity.current) {
@@ -195,7 +196,7 @@ internal fun TerminalComposer(
             full,
             onToggleFull,
             view,
-            context,
+            gauge,
             if (full) Modifier.weight(1f) else Modifier
         )
     }
@@ -214,7 +215,7 @@ private fun KeysAndInput(
     full: Boolean,
     onToggleFull: () -> Unit,
     view: TerminalViewChoice?,
-    context: (@Composable (Modifier) -> Unit)?,
+    gauge: (@Composable (ringOnly: Boolean) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val heightDp = with(LocalDensity.current) {
@@ -227,7 +228,6 @@ private fun KeysAndInput(
             modifier = slot,
             view = view,
             onReply = callbacks.onReply,
-            context = context,
             controls = callbacks.keyBar
         )
     }
@@ -245,7 +245,8 @@ private fun KeysAndInput(
             dictationStrip = dictationStrip,
             modifier = slot,
             full = full,
-            onToggleFull = onToggleFull
+            onToggleFull = onToggleFull,
+            gauge = gauge.takeIf { view?.mode == TerminalViewMode.Conversation }
         )
     }
     if (!state.terminalTools) {

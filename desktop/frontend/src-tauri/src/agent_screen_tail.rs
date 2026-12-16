@@ -40,7 +40,10 @@ fn drawn(row: &str) -> bool {
 fn barred_ask(rows: &[String]) -> Option<Vec<String>> {
     let barred = |row: &String| row.trim_start().starts_with('┃');
     let end = rows.iter().rposition(barred)? + 1;
-    let start = rows[..end].iter().rposition(|row| !barred(row)).map_or(0, |at| at + 1);
+    let start = rows[..end]
+        .iter()
+        .rposition(|row| !barred(row))
+        .map_or(0, |at| at + 1);
     let block = &rows[start..end];
     block
         .iter()
@@ -49,7 +52,9 @@ fn barred_ask(rows: &[String]) -> Option<Vec<String>> {
 }
 
 fn asks(row: &str) -> bool {
-    let picks = row.find(['↑', '↓']).is_some_and(|at| row[at..].contains("select"));
+    let picks = row
+        .find(['↑', '↓'])
+        .is_some_and(|at| row[at..].contains("select"));
     picks || row.contains(['△', '⇆']) || row.contains("esc dismiss")
 }
 

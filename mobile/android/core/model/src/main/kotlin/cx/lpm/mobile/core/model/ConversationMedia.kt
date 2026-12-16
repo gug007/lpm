@@ -49,11 +49,10 @@ data class ConversationMedia(
         }
 
         /** What an answer in pieces shows: lpm's work large under the words, the rest small, each file once. */
-        fun placed(items: List<ConversationItem>): Placed = placed(items.flatMap { it.media })
-
-        @JvmName("placedMedia")
-        fun placed(media: List<ConversationMedia>): Placed {
-            val (made, named) = media.distinctBy { it.path }.partition { it.made }
+        fun placed(items: List<ConversationItem>): Placed {
+            val (made, named) = items.flatMap { it.media }
+                .distinctBy { it.path }
+                .partition { it.made }
             return Placed(made, named)
         }
     }

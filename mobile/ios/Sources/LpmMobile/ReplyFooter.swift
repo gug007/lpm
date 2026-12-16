@@ -1,11 +1,11 @@
 import Foundation
 
 /// One of the buttons or details a turn's reply can show under it, as the desktop's
-/// reply footer has them (conversation/replyFooter.ts). Tokens and cost start off.
+/// reply footer has them (conversation/replyFooter.ts). Pin, tokens and cost start off.
 enum ReplyFooterItem: String, CaseIterable, Identifiable {
-    case copy, read, quote, worked, files, model, effort, tokens, cost, time
+    case copy, read, quote, pin, worked, files, model, effort, tokens, cost, time
 
-    static let buttons: [Self] = [.copy, .read, .quote]
+    static let buttons: [Self] = [.copy, .read, .quote, .pin]
     static let details: [Self] = [.worked, .files, .model, .effort, .tokens, .cost, .time]
 
     var id: String { rawValue }
@@ -15,6 +15,7 @@ enum ReplyFooterItem: String, CaseIterable, Identifiable {
         case .copy: return "Copy"
         case .read: return "Read Aloud"
         case .quote: return "Quote in Reply"
+        case .pin: return "Pin"
         case .worked: return "Time Worked"
         case .files: return "Files Changed"
         case .model: return "Model"
@@ -25,7 +26,7 @@ enum ReplyFooterItem: String, CaseIterable, Identifiable {
         }
     }
 
-    var shownByDefault: Bool { self != .tokens && self != .cost }
+    var shownByDefault: Bool { ![.pin, .tokens, .cost].contains(self) }
 }
 
 /// Which items a reply shows, kept on the phone for every conversation. More always

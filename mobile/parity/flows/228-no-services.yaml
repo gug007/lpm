@@ -1,0 +1,67 @@
+appId: cx.lpm.mobile
+name: 228-no-services
+tags: [demo, config, services, projects]
+---
+# An empty folder names nothing to run, so the Mac gives it a placeholder service:
+# the project says so, and offers a service or just terminals.
+- runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/open-more-menu.yaml
+- tapOn: "Add Project…"
+- extendedWaitUntil:
+    visible: "Folder on your Mac"
+    timeout: 5000
+- tapOn: "Folder on your Mac"
+- extendedWaitUntil:
+    visible: "Developer"
+    timeout: 5000
+- tapOn: "Developer"
+- extendedWaitUntil:
+    visible: "playground"
+    timeout: 5000
+- tapOn: "playground"
+- extendedWaitUntil:
+    visible: "No folders here."
+    timeout: 5000
+- tapOn: "Use This Folder"
+- extendedWaitUntil:
+    visible: "/Users/demo/Developer/playground"
+    timeout: 5000
+- tapOn: "Create"
+- extendedWaitUntil:
+    notVisible: "Folder on your Mac"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "playground"
+    centerElement: true
+    timeout: 10000
+- tapOn: "playground"
+- extendedWaitUntil:
+    visible: "No services found"
+    timeout: 5000
+- assertVisible: "lpm looks for them in package.json, Procfile, compose and other project files."
+- assertVisible: "Add Service"
+- assertVisible: "Just Terminals"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-no-services
+# Add Service opens the service editor over the project.
+- tapOn: "Add Service"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 5000
+- assertNotVisible: "Depends on"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-add-service
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Just Terminals"
+    timeout: 5000
+# Just Terminals takes the placeholder away, and the offer with it.
+- tapOn: "Just Terminals"
+- extendedWaitUntil:
+    notVisible: "No services found"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-just-terminals

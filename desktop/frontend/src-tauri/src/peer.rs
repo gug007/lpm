@@ -21,6 +21,7 @@
 // Security posture (v1) matches mobile: a per-device bearer token established by a
 // single-use pairing code, only sha256(token) stored, plaintext WebSocket bound
 // to loopback by default (LAN/tailnet is an explicit opt-in).
+use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::ptyring::PtyRings;
 use crate::sys::MACHINE;
 use crate::{config, pty};
@@ -50,19 +51,16 @@ pub(crate) use agentfiles::peer_host_set_agent_files;
 pub(crate) use ownership::push_control;
 
 pub(crate) use guest::serve_relayed;
-pub(crate) use guestlink::{drain, GuestLink, Incoming};
+pub(crate) use guestlink::{drain, Arrivals, GuestLink, Incoming};
 
 const DEFAULT_PORT: u16 = 8766; // mobile owns 8765
-const POLL: Duration = Duration::from_millis(25); // read-timeout / outbound-drain cadence
-/// The cadence for a while after a frame whose answer comes from another thread
-/// (a range read, an upload, a terminal's echo): it waits in the queue until
-/// the loop next drains it, which at POLL added tens of ms to every one of the
-/// hundreds of requests a video makes. Pings, acks and polls keep POLL.
-pub(crate) const QUICK_POLL: Duration = Duration::from_millis(2);
+const POLL: Duration = Duration::from_millis(25); // outbound cadence while frames keep coming
+/// How long frames go out at once after a frame whose answer comes from another
+/// thread (a range read, an upload, a terminal's echo), instead of waiting out
+/// POLL behind output already streaming: at POLL that added tens of ms to every
+/// one of the hundreds of requests a video makes. Pings, acks and polls don't.
 pub(crate) const QUICK_FOR: Duration = Duration::from_millis(300);
-/// A keystroke's echo is queued within a few ms (the terminal flushes after
-/// 4); waiting longer than that at QUICK_POLL would cost every keystroke a
-/// burst of wakeups for nothing.
+/// A keystroke's echo is queued within a few ms (the terminal flushes after 4).
 const ECHO_WITHIN: Duration = Duration::from_millis(10);
 
 thread_local! {
@@ -78,6 +76,7 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const OUT_QUEUE: usize = 1024; // per-client outbound depth; overflow drops (client re-seeds)
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(30); // webview-dispatch reply deadline
 const AGENT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for one running a coding agent
+const REMOVE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for deleting copies, whose cleanup scripts run first
 const TAILNET_DISPATCH_TIMEOUT: Duration = Duration::from_secs(90); // ...for a Tailscale sign-in
 const INSTALL_DISPATCH_TIMEOUT: Duration = Duration::from_secs(20 * 60); // ...for installing the voice engine
 const REPAINT_NUDGE: Duration = Duration::from_millis(80); // grace for a TUI to act on the nudge
@@ -97,6 +96,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::gitbringhost::GIT_BRING_FEATURE,
     crate::gitbringhost::GIT_FOLLOW_FEATURE,
     crate::handoffhost::HANDOFF_FEATURE,
+    crate::handoffhost::HANDOFF_MEMORY_FEATURE,
     crate::ignoredhost::IGNORED_SYNC_FEATURE,
     crate::gitwatchhost::GIT_WATCH_FEATURE,
     crate::porttunnel::PORT_TUNNEL_FEATURE,
@@ -159,6 +159,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     // How far a clone a Mac started here has got, keyed by the id that Mac chose.
     crate::clonerun::PROGRESS_EVENT,
     "duplicate-done",
+    // A copy deleted from a Mac left something behind there.
+    crate::copy_scripts::CLEANUP_FAILED_EVENT,
     // The host's folders changed, so a Mac showing them reads them again.
     "sidebar-changed",
     // An automation here ran, changed or was read, so a Mac listing it refreshes.
@@ -928,6 +930,7 @@ fn ensure_host_id(hub: &PeerHub) {
 /// generation retires any previous accept loop and connection threads.
 pub fn apply(hub: &PeerHub, app: &AppHandle) {
     let generation = hub.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    wake_conns(hub, None);
     let cfg = hub.host_config();
     let plan = listen::plan(&cfg, hub.inner.sharing.load(Ordering::SeqCst));
     hub.inner.enabled.store(cfg.enabled, Ordering::Relaxed);
@@ -1033,8 +1036,19 @@ pub fn stop(hub: &PeerHub) {
     hub.inner.listening.store(false, Ordering::Relaxed);
     hub.inner.guests_only.store(false, Ordering::Relaxed);
     hub.inner.running.store(false, Ordering::Relaxed);
+    wake_conns(hub, None);
     hub.inner.clients.lock().unwrap().clear();
     crate::mdns::withdraw_peer();
+}
+
+/// Wake the connection loops of `device`, or of every connection, so a
+/// retirement or a removal reaches them now rather than on their next idle tick.
+fn wake_conns(hub: &PeerHub, device: Option<&str>) {
+    for c in hub.inner.clients.lock().unwrap().values() {
+        if device.is_none_or(|d| c.device_id == d) {
+            let _ = c.tx.try_send(WAKE);
+        }
+    }
 }
 
 /// A tab here started or stopped being shared (tabshare.rs): its guests need the
@@ -1169,6 +1183,14 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
 
     let (tx, rx) = mpsc::sync_channel::<String>(OUT_QUEUE);
     let out = tx.clone();
+    let waker = tx.clone();
+    let Ok(watch) = InboundWatch::start(ws.get_ref().tcp(), move || {
+        !matches!(waker.try_send(WAKE), Err(TrySendError::Disconnected(_)))
+    }) else {
+        let _ = ws.close(None);
+        let _ = ws.flush();
+        return;
+    };
     let subs = Arc::new(Mutex::new(HashSet::new()));
     let missed_event = Arc::new(AtomicBool::new(false));
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -1182,9 +1204,13 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
             guest: false,
         },
     );
-    let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
-    let mut quick_until: Option<Instant> = None;
-    let mut quick = false;
+    // The loop sleeps until a frame is queued for the machine, the machine sends
+    // something (`watch`), or a second passes. What auth left buffered is read
+    // first.
+    let mut pace = Pace::new(POLL);
+    let mut inbound = true;
+    let mut woke = false;
+    let mut awake = None;
 
     'main: loop {
         if hub.inner.generation.load(Ordering::SeqCst) != generation {
@@ -1198,54 +1224,85 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
             }
             break;
         }
+        if inbound || watch.arrived() {
+            inbound = false;
+            loop {
+                let _ = ws.get_ref().tcp().set_nonblocking(true);
+                let read = ws.read();
+                let _ = ws.get_ref().tcp().set_nonblocking(false);
+                match read {
+                    Ok(msg) => {
+                        if msg.is_close() {
+                            break 'main;
+                        }
+                        if !msg.is_text() {
+                            continue;
+                        }
+                        let Ok(txt) = msg.to_text().map(str::to_string) else {
+                            continue;
+                        };
+                        if handle_msg(&mut ws, &txt, &hub, &app, &subs, &device_id, &out, conn_id)
+                            .is_err()
+                        {
+                            break 'main;
+                        }
+                        if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
+                            pace.hurry(Instant::now(), within);
+                        }
+                    }
+                    Err(WsError::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        break;
+                    }
+                    Err(_) => break 'main,
+                }
+            }
+            let _ = ws.flush();
+            watch.resume();
+            // Napped, this Mac would hand a terminal the machine shows its output
+            // in clumps seconds apart, so it stays awake while one is on screen.
+            let live = ownership::shows_any(&app, &device_id, &subs.lock().unwrap());
+            if live != awake.is_some() {
+                awake = live.then(crate::appnap::hold);
+            }
+        }
         loop {
             match rx.try_recv() {
+                Ok(s) if s.is_empty() => woke = true,
                 Ok(s) => {
                     if ws.write(Message::text(s)).is_err() {
                         break 'main;
                     }
+                    pace.wrote();
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => break 'main,
             }
         }
-        if missed_event.swap(false, Ordering::Relaxed)
-            && ws.write(Message::text(missed_events_frame())).is_err()
-        {
-            break 'main;
+        if missed_event.swap(false, Ordering::Relaxed) {
+            if ws.write(Message::text(missed_events_frame())).is_err() {
+                break 'main;
+            }
+            pace.wrote();
         }
-        let _ = ws.flush();
-        let want_quick = quick_until.is_some_and(|t| Instant::now() < t);
-        if want_quick != quick {
-            quick = want_quick;
-            let poll = if quick { QUICK_POLL } else { POLL };
-            let _ = ws.get_ref().tcp().set_read_timeout(Some(poll));
+        if pace.due(Instant::now()) {
+            let _ = ws.flush();
         }
-        match ws.read() {
-            Ok(msg) => {
-                if msg.is_close() {
+        // A wake the drain took may be the watch's: its bytes are read at the top.
+        if std::mem::take(&mut woke) {
+            continue;
+        }
+        match pace.wait(&rx) {
+            Woke::Frame(s) if !s.is_empty() => {
+                if ws.write(Message::text(s)).is_err() {
                     break;
                 }
-                if msg.is_text() {
-                    if let Ok(txt) = msg.to_text() {
-                        let txt = txt.to_string();
-                        if handle_msg(&mut ws, &txt, &hub, &app, &subs, &device_id, &out, conn_id)
-                            .is_err()
-                        {
-                            break;
-                        }
-                        if let Some(within) = ANSWER_SOON.with(|c| c.take()) {
-                            let until = Instant::now() + within;
-                            quick_until = Some(quick_until.map_or(until, |t| t.max(until)));
-                        }
-                    }
-                }
+                pace.wrote();
             }
-            Err(WsError::Io(ref e))
-                if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut => {}
-            Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => break,
-            Err(_) => break,
+            Woke::Frame(_) | Woke::Tick => {}
+            Woke::Gone => break,
         }
     }
 
@@ -1255,6 +1312,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     agentexec::drop_conn(conn_id); // stop the commands its agents were running here
     crate::gitwatchhost::drop_conn(conn_id); // stop watching folders for a gone follower
     crate::gitwatch::drop_conn(&app, conn_id); // and the projects its review panes watched
+    crate::peerlogwatch::drop_conn(conn_id); // and the service logs its windows showed
     crate::porttunnel::drop_host_conn(conn_id); // close the streams it had open here
     crate::remote::relayed::drop_conn(conn_id); // end the phones it was carrying here
                                                 // Release any terminal control this peer held so ownership transfers back to a
@@ -1538,7 +1596,7 @@ fn handle_pair_request(
         "peer-pair-request",
         json!({ "id": id, "name": name, "sas": sas }),
     );
-    if let Some(win) = app.get_webview_window("main") {
+    if let Some(win) = app.get_window("main") {
         let _ = win.show();
         let _ = win.set_focus();
     }
@@ -1786,14 +1844,13 @@ fn handle_msg(
             let args = v.get("args").cloned().unwrap_or_else(|| json!({}));
             if cmd == crate::gitwatch::START_CMD || cmd == crate::gitwatch::STOP_CMD {
                 answer_soon(QUICK_FOR);
-                let (app, out) = (app.clone(), out.clone());
-                std::thread::spawn(move || {
-                    let frame = match crate::gitwatch::serve_peer(&app, conn_id, &cmd, &args) {
-                        Ok(value) => result_frame(&req_id, true, value),
-                        Err(e) => result_frame(&req_id, false, Value::String(e)),
-                    };
-                    let _ = out.try_send(frame);
+                let app = app.clone();
+                answer_on_worker(out, req_id, move || {
+                    crate::gitwatch::serve_peer(&app, conn_id, &cmd, &args)
                 });
+            } else if crate::peerlogwatch::is_cmd(&cmd) {
+                let value = crate::peerlogwatch::serve(conn_id, out, &cmd, &args);
+                let _ = out.try_send(result_frame(&req_id, true, value));
             } else {
                 dispatch_invoke(hub, app, out, device_id, req_id, &cmd, args);
             }
@@ -1810,7 +1867,9 @@ fn handle_msg(
         // A session handed to this machine, or taken back from it (handoffhost.rs).
         // Dedicated frames again, gated on the handoff feature.
         "handoffOpen" | "handoffPut" | "handoffLand" | "handoffStop" | "handoffSession"
-        | "handoffAnchor" | "handoffClose" => crate::handoffhost::handle(app, out, t, &v),
+        | "handoffAnchor" | "handoffClose" | "handoffMemory" => {
+            crate::handoffhost::handle(app, out, t, &v)
+        }
         // Files of a project here — what git ignores, or any file the asking
         // Mac picked — listed, sent and taken in pieces (ignoredhost.rs). Same
         // shape again, gated on the ignoredSync feature.
@@ -1900,11 +1959,7 @@ fn handle_remote_pair(
     pair: impl FnOnce() -> Result<Value, String>,
 ) {
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
-    let frame = match pair() {
-        Ok(value) => result_frame(&req_id, true, value),
-        Err(e) => result_frame(&req_id, false, Value::String(e)),
-    };
-    let _ = out.try_send(frame);
+    let _ = out.try_send(answer_frame(&req_id, pair()));
 }
 
 /// Answer one config-sync request from a client. Digest/fetch are read-only;
@@ -2018,6 +2073,26 @@ pub(crate) fn result_frame(req_id: &Value, ok: bool, value: Value) -> String {
     json!({ "t": "result", "reqId": req_id, "ok": ok, "value": value }).to_string()
 }
 
+fn answer_frame(req_id: &Value, answer: Result<Value, String>) -> String {
+    match answer {
+        Ok(value) => result_frame(req_id, true, value),
+        Err(e) => result_frame(req_id, false, Value::String(e)),
+    }
+}
+
+/// Answers `req_id` with what `work` comes to, off the socket thread, which also
+/// carries the connection's terminals.
+fn answer_on_worker(
+    out: &SyncSender<String>,
+    req_id: Value,
+    work: impl FnOnce() -> Result<Value, String> + Send + 'static,
+) {
+    let out = out.clone();
+    std::thread::spawn(move || {
+        let _ = out.try_send(answer_frame(&req_id, work()));
+    });
+}
+
 /// Route one client `invoke`. Terminal I/O takes the Rust fast path; a denied
 /// command replies with an error; everything else is re-emitted into the host's
 /// own main-window webview and answered by `peer_dispatch_reply`.
@@ -2077,18 +2152,12 @@ fn dispatch_invoke(
     if cmd == crate::mediapeer::MEDIA_RANGE_CMD || cmd == crate::peerread::FILE_RANGE_CMD {
         answer_soon(QUICK_FOR);
         let media = cmd == crate::mediapeer::MEDIA_RANGE_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let served = if media {
+        answer_on_worker(out, req_id, move || {
+            if media {
                 crate::mediapeer::serve_host(&args)
             } else {
                 crate::peerread::serve_host(&args)
-            };
-            let frame = match served {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+            }
         });
         return;
     }
@@ -2097,13 +2166,8 @@ fn dispatch_invoke(
     // and answered here so a headless host can.
     if cmd == crate::portsall::LIST_CMD || cmd == crate::portsall::KILL_CMD {
         let kill = cmd == crate::portsall::KILL_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::portsall::serve_host(kill, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::portsall::serve_host(kill, &args)
         });
         return;
     }
@@ -2111,26 +2175,16 @@ fn dispatch_invoke(
     // socket thread since an SSH project's list is a round trip to its host.
     if let Some(kind) = crate::lpm_commands_cmds::peer_kind(cmd) {
         let app = app.clone();
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::lpm_commands_cmds::answer(&app, kind, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::lpm_commands_cmds::answer(&app, kind, &args)
         });
         return;
     }
     // MCP servers: the agents' own files, so a headless host has them too.
     if let Some(verb) = crate::remote_mcp_servers::peer_verb(cmd) {
         let app = app.clone();
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let frame = match crate::remote_mcp_servers::peer_answer(&app, verb, &args) {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+        answer_on_worker(out, req_id, move || {
+            crate::remote_mcp_servers::peer_answer(&app, verb, &args)
         });
         return;
     }
@@ -2149,29 +2203,28 @@ fn dispatch_invoke(
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
         let recap = cmd == crate::weekly_recap::RECAP_CMD;
-        let out = out.clone();
-        std::thread::spawn(move || {
-            let stats = if recap {
+        answer_on_worker(out, req_id, move || {
+            if recap {
                 crate::weekly_recap::local_recap(&week, period)
                     .and_then(|recap| serde_json::to_value(recap).map_err(|e| e.to_string()))
             } else {
                 crate::agent_usage::agent_usage_stats(days)
                     .and_then(|stats| serde_json::to_value(stats).map_err(|e| e.to_string()))
-            };
-            let frame = match stats {
-                Ok(value) => result_frame(&req_id, true, value),
-                Err(e) => result_frame(&req_id, false, Value::String(e)),
-            };
-            let _ = out.try_send(frame);
+            }
+        });
+        return;
+    }
+    // A paired Mac's sidebar reading the question an agent here waits on, or
+    // answering it: read off the screen in Rust, so a headless host answers too.
+    if crate::remote::peer_ask::is_cmd(cmd) {
+        let (app, cmd) = (app.clone(), cmd.to_string());
+        answer_on_worker(out, req_id, move || {
+            crate::remote::peer_ask::serve(&app, &cmd, &args)
         });
         return;
     }
     if let Some(r) = fast_path(app, device_id, cmd, &args) {
-        let frame = match r {
-            Ok(value) => result_frame(&req_id, true, value),
-            Err(e) => result_frame(&req_id, false, Value::String(e)),
-        };
-        let _ = out.try_send(frame);
+        let _ = out.try_send(answer_frame(&req_id, r));
         return;
     }
     if is_denied(cmd) {
@@ -2190,7 +2243,7 @@ fn dispatch_invoke(
         ));
         return;
     }
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         let _ = out.try_send(result_frame(
             &req_id,
             false,
@@ -2234,12 +2287,18 @@ const AGENT_COMMANDS: &[&str] = &[
 ];
 
 /// How long this host's page may take to answer `cmd` for a client: most answer
-/// at once; a coding agent, an install or a Tailscale sign-in take longer.
+/// at once; a coding agent, an install, a copy's cleanup script or a Tailscale
+/// sign-in take longer.
 pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
     if AGENT_COMMANDS.contains(&cmd) {
         AGENT_DISPATCH_TIMEOUT
     } else if matches!(cmd, "install_kokoro" | "uninstall_kokoro") {
         INSTALL_DISPATCH_TIMEOUT
+    } else if matches!(
+        cmd,
+        "remove_project" | "remove_project_cascade" | "remove_projects" | "trash_project"
+    ) {
+        REMOVE_DISPATCH_TIMEOUT
     } else if cmd == "tailnet_sign_in" {
         TAILNET_DISPATCH_TIMEOUT
     } else {
@@ -2496,6 +2555,8 @@ fn is_denied(cmd: &str) -> bool {
             | "open_browser"
             | "close_browser"
             | "hide_browser"
+            | "cut_pages"
+            | "page_still"
             | "keep_browsers"
             | "navigate_browser"
             | "set_browser_bounds"
@@ -2743,8 +2804,9 @@ fn remove_device(hub: &PeerHub, id: &str, block: bool) -> Result<(), String> {
         drop(cfg);
         save_config(&snapshot)?;
     }
-    // Drop any live connection for the revoked device (the poll loop also self-
-    // exits on its next tick via device_exists, telling the machine first).
+    // Drop any live connection for the revoked device: woken, its loop finds the
+    // device gone and tells the machine before it exits.
+    wake_conns(hub, Some(id));
     hub.inner
         .clients
         .lock()
@@ -3072,7 +3134,9 @@ mod tests {
                     user: "root".into(),
                     ..Default::default()
                 },
-                wake: vec![json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.1.5", "broadcast": "192.168.1.255" })],
+                wake: vec![
+                    json!({ "mac": "a4:83:e7:0b:1c:ff", "ip": "192.168.1.5", "broadcast": "192.168.1.255" }),
+                ],
             }],
             joined: Vec::new(),
             forgets: vec![crate::peerclient::PendingForget {

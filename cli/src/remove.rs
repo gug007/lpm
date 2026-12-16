@@ -8,6 +8,10 @@ use crate::control;
 use crate::error::{resolve_error, RunError};
 use crate::statussock::quote_arg;
 use serde_json::json;
+use std::time::Duration;
+
+/// A copy's cleanup script runs before its folder goes, for minutes at most.
+const REMOVE_REPLY: Duration = Duration::from_secs(15 * 60);
 
 /// Whether removal may proceed client-side. A local duplicate (non-empty
 /// parent) always may; anything else needs `--force`. Pure for tests.
@@ -32,19 +36,39 @@ pub fn run(ctx: &Ctx, name: &str, force: bool, as_json: bool) -> Result<(), RunE
     let file_name = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
     check_removal(ctx, &file_name, force)?;
 
-    control::send_command(ctx, &format!("remove_project {}", quote_arg(&file_name)))?;
+    let line = format!("remove_project {}", quote_arg(&file_name));
+    let reply = control::send_within(ctx, &line, REMOVE_REPLY)?;
+    let warning = cleanup_warning(&reply);
 
     if as_json {
-        crate::util::print_json(&json!({ "ok": true, "removed": file_name }));
+        crate::util::print_json(&json!({ "ok": true, "removed": file_name, "warning": warning }));
     } else {
         println!("removed {file_name}");
     }
+    if let Some(warning) = warning {
+        eprintln!("lpm: {warning}");
+    }
     Ok(())
+}
+
+/// What went wrong in the copy's cleanup script, which follows the app's `OK`.
+fn cleanup_warning(reply: &str) -> Option<&str> {
+    let note = reply.strip_prefix("OK")?.trim();
+    (!note.is_empty()).then_some(note)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_cleanup_script_follows_the_ok() {
+        assert_eq!(cleanup_warning("OK"), None);
+        assert_eq!(
+            cleanup_warning("OK Cleanup script failed in web-a1: it exited with code 1"),
+            Some("Cleanup script failed in web-a1: it exited with code 1")
+        );
+    }
 
     #[test]
     fn force_guard_decision() {

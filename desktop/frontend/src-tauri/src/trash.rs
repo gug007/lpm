@@ -19,6 +19,27 @@ set {ok, err} to fm's trashItemAtURL:u resultingItemURL:(missing value) |error|:
 if not ok then error (err's localizedDescription() as text)
 end run"#;
 
+#[cfg(all(unix, not(target_os = "macos")))]
+const TOOLS: &[(&str, &[&str])] = &[("gio", &["trash"]), ("trash-put", &[])];
+#[cfg(all(unix, not(target_os = "macos")))]
+const NO_TRASH: &str =
+    "This host has no Trash, so nothing was removed. Remove it on the host directly.";
+
+/// Fails where `move_to_trash` has no trash to move `path` to, for a caller with
+/// something to do first that can't be taken back.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn ensure_available(path: &Path) -> Result<(), String> {
+    if path.exists() && !TOOLS.iter().any(|(bin, _)| crate::sys::which(bin)) {
+        return Err(NO_TRASH.into());
+    }
+    Ok(())
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+pub fn ensure_available(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 /// Move `path` to the host's trash, using whichever tool the desktop stack
 /// provides. A host with none is an ERROR, never a fallback hard delete: the user
 /// consented to a recoverable move, so `rm -rf` is not an acceptable substitute.
@@ -27,7 +48,6 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
     if !path.exists() {
         return Ok(());
     }
-    const TOOLS: &[(&str, &[&str])] = &[("gio", &["trash"]), ("trash-put", &[])];
     for (bin, args) in TOOLS {
         if !crate::sys::which(bin) {
             continue;
@@ -48,7 +68,7 @@ pub fn move_to_trash(path: &Path) -> Result<(), String> {
             format!("move to Trash: {msg}")
         });
     }
-    Err("This host has no Trash, so nothing was removed. Remove it on the host directly.".into())
+    Err(NO_TRASH.into())
 }
 
 /// Move `path` to the macOS Trash. A path that is already gone counts as success

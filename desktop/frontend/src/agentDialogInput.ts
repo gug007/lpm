@@ -19,11 +19,13 @@ const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
 // Beside a preview, "Chat about this" is drawn past a rule without a number.
 const CHAT_ROW = /^(\s*[❯›▶]\s*|\s*)chat about this\s*$/i;
 const CANCEL_HINT = /\besc to cancel\b/i;
-const AMEND_HINT = /\btab to amend\b/i;
+export const AMEND_HINT = /\btab to amend\b/i;
 // What the hint says while one of those boxes is open.
 const OPEN_HINT = /^\s*(?:ctrl\+x ctrl\+k twice to stop background agents · )?esc to cancel\s*$/i;
 // The no's box, open: Codex draws a plain answer with these words.
 const AMENDED_NO = /^no, and tell \S+ what to do differently$/i;
+// Either box Tab opens on an answer.
+export const AMENDED = /^(?:yes|no), and tell \S+ what to do /i;
 const OWN_ANSWER = "Type something.";
 const PLAN_CHANGE = "Tell Claude what to change";
 const CHAT_LABEL = "Chat about this";

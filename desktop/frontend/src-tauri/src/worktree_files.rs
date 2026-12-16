@@ -41,10 +41,6 @@ pub struct WorktreeFileChoice {
     link: Vec<String>,
 }
 
-fn owner(name: &str) -> String {
-    config::peek_parent(name).unwrap_or_else(|| name.to_string())
-}
-
 fn safe_relative(path: &str) -> bool {
     let p = Path::new(path);
     !path.trim().is_empty() && p.components().all(|c| matches!(c, Component::Normal(_)))
@@ -136,7 +132,7 @@ pub fn worktree_files(name: String) -> Result<WorktreeFileChoice, String> {
         return Err("An SSH project has no worktrees.".into());
     }
     let found = candidates(&root);
-    let chosen = saved(&owner(&name)).unwrap_or_else(|| suggested(&found));
+    let chosen = saved(&config::original_of(&name)).unwrap_or_else(|| suggested(&found));
     Ok(WorktreeFileChoice {
         candidates: found,
         copy: chosen.copy,
@@ -177,7 +173,7 @@ pub fn set_worktree_files(
         return Err(format!("{bad} isn't a path inside the project."));
     }
     let files = WorktreeFiles { copy, link };
-    config::edit_project_yaml(&owner(&name), |doc| apply(doc, &files))?;
+    config::edit_project_yaml(&config::original_of(&name), |doc| apply(doc, &files))?;
     Ok(())
 }
 
@@ -193,6 +189,14 @@ fn link_file(from: &Path, to: &Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_file(from, to).or_else(|_| std::fs::copy(from, to).map(|_| ()))
 }
 
+/// Whether `folder` really is in `root`: a checked-out link can lead elsewhere.
+fn inside(folder: &Path, root: &Path) -> bool {
+    matches!(
+        (std::fs::canonicalize(folder), std::fs::canonicalize(root)),
+        (Ok(folder), Ok(root)) if folder.starts_with(&root)
+    )
+}
+
 fn bring_one(path: &str, sources: &[&Path], dest: &Path, link: bool) -> Result<(), String> {
     let target = dest.join(path);
     if target.symlink_metadata().is_ok() {
@@ -202,6 +206,10 @@ fn bring_one(path: &str, sources: &[&Path], dest: &Path, link: bool) -> Result<(
         return Ok(());
     };
     if let Some(parent) = target.parent() {
+        let existing = parent.ancestors().find(|folder| folder.exists());
+        if !existing.is_some_and(|folder| inside(folder, dest)) {
+            return Err(format!("{path}: its folder leads out of the worktree"));
+        }
         std::fs::create_dir_all(parent).map_err(|e| format!("{path}: {e}"))?;
     }
     let made = if link {

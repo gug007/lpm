@@ -58,7 +58,11 @@ pub(crate) fn move_services(
 /// in its env (copyports::launch_env), and a ready check that names one of the
 /// original's ports pointed at this copy's. Only the start path asks for this,
 /// so the service editor never reads these back into the config.
-pub(crate) fn launch(shift: Option<Shift>, moved: &Moved, services: &mut BTreeMap<String, ServiceFull>) {
+pub(crate) fn launch(
+    shift: Option<Shift>,
+    moved: &Moved,
+    services: &mut BTreeMap<String, ServiceFull>,
+) {
     let Some(shift) = shift else {
         return;
     };
@@ -95,7 +99,11 @@ pub(crate) fn with_free_slot<T>(original: &str, write: impl FnOnce(i64) -> T) ->
 
 fn free_slot(original: &str) -> i64 {
     let copies = config::duplicates_of(original).unwrap_or_default();
-    copyports::free_slot(copies.iter().filter_map(|copy| config::peek_copy_slot(copy)))
+    copyports::free_slot(
+        copies
+            .iter()
+            .filter_map(|copy| config::peek_copy_slot(copy)),
+    )
 }
 
 /// Gives a copy made before it had a slot one, in the order the copies were made.
@@ -108,7 +116,9 @@ fn fill_slots(original: &str) {
             continue;
         }
         let slot = free_slot(original);
-        let _ = config::edit_project_yaml(&copy, |doc| set_key(doc, "copySlot", Some(slot.into())));
+        let _ = config::edit_project_yaml(&copy, |doc| {
+            config::set_key(doc, "copySlot", Some(slot.into()))
+        });
     }
 }
 
@@ -116,24 +126,6 @@ fn made_at(name: &str) -> SystemTime {
     std::fs::metadata(config::project_path(name))
         .and_then(|m| m.created().or_else(|_| m.modified()))
         .unwrap_or(SystemTime::UNIX_EPOCH)
-}
-
-fn set_key(doc: &mut Yaml, key: &str, value: Option<Yaml>) -> Result<bool, String> {
-    let map = doc
-        .as_mapping_mut()
-        .ok_or_else(|| "The config file isn't valid.".to_string())?;
-    if map.get(key) == value.as_ref() {
-        return Ok(false);
-    }
-    match value {
-        Some(v) => {
-            map.insert(key.into(), v);
-        }
-        None => {
-            map.shift_remove(key);
-        }
-    }
-    Ok(true)
 }
 
 /// What `copyPorts` is written as: true for the usual step, else the step.
@@ -154,7 +146,8 @@ pub fn set_copy_ports(app: AppHandle, name: String, step: Option<i64>) -> Result
     config::validate_name(&name)?;
     let original = config::peek_parent(&name).unwrap_or(name);
     let value = copy_ports_value(step)?;
-    let changed = config::edit_project_yaml(&original, |doc| set_key(doc, "copyPorts", value))?;
+    let changed =
+        config::edit_project_yaml(&original, |doc| config::set_key(doc, "copyPorts", value))?;
     if step.is_some() {
         fill_slots(&original);
     }

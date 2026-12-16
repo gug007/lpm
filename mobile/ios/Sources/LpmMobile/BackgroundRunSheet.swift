@@ -17,6 +17,8 @@ struct BackgroundRunSheet: View {
     // running so the poll loop kicks in; a rejected start or a reap is terminal.
     private var running: Bool { startError == nil && !reaped && (snapshot?.running ?? true) }
     private var text: String { snapshot?.text ?? "" }
+    // Only once the Mac has the run, so it has something to wait on.
+    private var tells: Bool { model.tellWhen.available && !reaped && snapshot?.running == true }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +38,12 @@ struct BackgroundRunSheet: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { statusBar }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    statusBar
+                    if tells { TellWhenRunRow(run: run) }
+                }
+            }
             .navigationTitle(run.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

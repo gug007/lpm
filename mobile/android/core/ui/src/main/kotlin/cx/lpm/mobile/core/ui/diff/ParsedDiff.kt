@@ -23,7 +23,8 @@ data class EmphasisSpan(val start: Int, val end: Int, val added: Boolean)
 data class DiffBlock(
     val id: Int,
     val kind: DiffBlockKind,
-    val hunkLabel: String = "",
+    /** A hunk separator's: the unchanged lines left out there, and the code they're in. */
+    val gap: DiffGap? = null,
     val hunkContext: String = "",
     val indentHint: Int = 0,
     val gutter: String = "",
@@ -110,13 +111,16 @@ private class BlockBuilder(
         while (i < base.size) {
             val line = base[i]
             if (line.kind == DiffLineKind.Hunk) {
-                blocks += DiffBlock(
-                    id = blocks.size,
-                    kind = DiffBlockKind.Hunk,
-                    hunkLabel = line.hunkLabel,
-                    hunkContext = line.text,
-                    indentHint = line.indentHint
-                )
+                // Nothing to say where nothing was left out, as above a file's first line.
+                if (line.gap?.count != 0) {
+                    blocks += DiffBlock(
+                        id = blocks.size,
+                        kind = DiffBlockKind.Hunk,
+                        gap = line.gap,
+                        hunkContext = line.text,
+                        indentHint = line.indentHint
+                    )
+                }
                 i += 1
                 continue
             }

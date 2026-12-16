@@ -48,10 +48,15 @@ const PROSE = new Set([
   "does", "did", "has", "have", "had", "also", "there", "here", "after", "before", "because",
 ]);
 
-// `<file>`, `<branch-name>`: a placeholder to fill in, not something to run.
-const PLACEHOLDER = /<[^<>\s]+>|…|(?:^|\s)\.\.\.(?:\s|$)/;
+// An apostrophe inside a word, which prose has and a shell would read as a quote.
+const CONTRACTION = /[a-z]'(?:t|s|d|m|re|ve|ll)\b/i;
+
+// `<file>`, `<branch-name>`: a placeholder to fill in, not something to run. A
+// commit trailer's `<me@example.com>` is as it should be.
+const PLACEHOLDER = /<[^<>\s@]+>|…|(?:^|\s)\.\.\.(?:\s|$)/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const WRAPPERS = new Set(["sudo", "time", "nohup", "env", "command"]);
+export const MAX_COMMAND_CHARS = 2000;
 const SCRIPT = /^(?:\.{1,2}\/|bin\/)[\w.-]/;
 
 function programOf(words: string[]): { program: string; at: number } | null {
@@ -61,6 +66,11 @@ function programOf(words: string[]): { program: string; at: number } | null {
   if (!program) return null;
   if (PROGRAMS.has(program) || SCRIPT.test(program)) return { program, at };
   return null;
+}
+
+/** Whether the first word of `text` is a program people run in a project. */
+export function startsCommand(text: string): boolean {
+  return programOf(text.trim().split(/\s+/)) !== null;
 }
 
 function unquoted(text: string): string {
@@ -82,22 +92,27 @@ function withoutComment(text: string): string {
   return text;
 }
 
-/** The command `text` reads as, or null. `whole` holds a line with nothing to
- *  mark it as code (no colour, no backticks) to prose rules on top. */
-export function readCommand(text: string, whole = false): string | null {
-  const cmd = withoutComment(text).trim();
-  if (!cmd || cmd.length > 400 || cmd.includes("\n") || PLACEHOLDER.test(cmd)) return null;
+/** Whether `cmd`, with its comments already dropped, is a command. `whole` holds
+ *  a line with nothing to mark it as code (no colour, no backticks) to prose
+ *  rules on top. */
+export function isCommand(cmd: string, whole = false): boolean {
+  if (!cmd || cmd.length > MAX_COMMAND_CHARS || PLACEHOLDER.test(cmd)) return false;
   const words = cmd.split(/\s+/);
   const found = programOf(words);
-  if (!found) return null;
-  if (words.length - found.at === 1 && !ALONE.has(found.program) && !SCRIPT.test(found.program)) return null;
-  if (whole) {
-    // A sentence or a label: "make sure the build passes.", "Then run:".
-    if (/[A-Za-z0-9)'"`]\.$|:$/.test(cmd)) return null;
-    const plain = unquoted(cmd).toLowerCase().split(/\s+/);
-    if (plain.some((w) => PROSE.has(w.replace(/[,;!?]+$/, "")))) return null;
-  }
-  return cmd;
+  if (!found) return false;
+  if (words.length - found.at === 1 && !ALONE.has(found.program) && !SCRIPT.test(found.program)) return false;
+  if (!whole) return true;
+  // A sentence or a label: "make sure the build passes.", "Then run:".
+  if (/[A-Za-z0-9)'"`]\.$|:$/.test(cmd)) return false;
+  if (CONTRACTION.test(cmd.replace(/"(?:[^"\\]|\\.)*"/g, " "))) return false;
+  const plain = unquoted(cmd).toLowerCase().split(/\s+/);
+  return !plain.some((w) => PROSE.has(w.replace(/[,;!?]+$/, "")));
+}
+
+/** The command a single line of `text` reads as, or null. */
+export function readCommand(text: string, whole = false): string | null {
+  const cmd = withoutComment(text).trim();
+  return !cmd.includes("\n") && isCommand(cmd, whole) ? cmd : null;
 }
 
 interface Risk {
@@ -106,7 +121,7 @@ interface Risk {
 }
 
 const RISKS: Risk[] = [
-  { test: /(?:^|[;&|(]\s*|\b(?:sudo|xargs)\s+)rm\s/, reason: "Deletes files" },
+  { test: /(?:^|[;&|(\n]\s*|\b(?:sudo|xargs)\s+)rm\s/, reason: "Deletes files" },
   { test: /\bgit\s+(?:clean\s+-\w*f|reset\s+--hard|checkout\s+(?:--\s+)?\.(?:\s|$)|restore\s+\.(?:\s|$))/, reason: "Discards changes" },
   { test: /\bgit\s+push\b.*\s(?:--force(?:-with-lease)?|-f)\b/, reason: "Rewrites history on the remote" },
   { test: /\bgit\s+branch\s+-D\b/, reason: "Deletes a branch" },

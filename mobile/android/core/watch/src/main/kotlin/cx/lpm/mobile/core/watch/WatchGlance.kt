@@ -8,7 +8,12 @@ import kotlinx.serialization.Serializable
  * The phone also leaves one in the Data Layer whenever its list changes.
  */
 @Serializable
-data class WatchGlance(val items: List<WatchItem>, val updated: Long) {
+data class WatchGlance(
+    val items: List<WatchItem>,
+    val updated: Long,
+    /** The agents at work, for the list alone: the tile and complication show who needs you. */
+    val working: WatchWorking? = null
+) {
     /** The prompts and questions an agent or automation can't go on without. */
     val blocking: Int get() = items.count { it.kind.blocks }
 
@@ -23,20 +28,15 @@ data class WatchGlance(val items: List<WatchItem>, val updated: Long) {
 
         /**
          * A list the phone confirmed is news for the tile and complication even unchanged
-         * once a minute has passed: they stop showing an old list as old.
+         * once a minute has passed: they stop showing an old list as old. That the phone
+         * still knows of the same wait isn't.
          */
         fun isNews(old: WatchGlance?, items: List<WatchItem>, now: Long): Boolean =
-            old == null || old.items != items || now - old.updated > 60_000L
+            old == null || old.items.undated() != items.undated() || now - old.updated > 60_000L
+
+        private fun List<WatchItem>.undated() = map { it.copy(asOf = null) }
     }
 }
 
 /** How long an item has waited, short enough for the badge's row: "now", "9m", "3h", "2d". */
-fun waitedText(date: Long, now: Long): String {
-    val minutes = (now - date) / 60_000L
-    return when {
-        minutes < 1 -> "now"
-        minutes < 60 -> "${minutes}m"
-        minutes < 24 * 60 -> "${minutes / 60}h"
-        else -> "${minutes / (24 * 60)}d"
-    }
-}
+fun waitedText(date: Long, now: Long): String = WatchAge.text(date, now) ?: "now"

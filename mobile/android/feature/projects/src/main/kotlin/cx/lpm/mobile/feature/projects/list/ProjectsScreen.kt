@@ -41,14 +41,11 @@ import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
-import cx.lpm.mobile.feature.projects.replies.RepliesStrip
-import cx.lpm.mobile.feature.projects.replies.RepliesStripActions
 import cx.lpm.mobile.feature.projects.ui.TipCard
 import cx.lpm.mobile.feature.projects.ui.UndoBar
 import java.time.Instant
@@ -84,15 +81,14 @@ fun ProjectsScreen(
     onCloseTip: (AppTip) -> Unit = {},
     talkButton: (@Composable () -> Unit)? = null,
     slots: ProjectsSlots = ProjectsSlots(),
-    unreadReplies: List<AgentReply> = emptyList(),
-    repliesActions: RepliesStripActions = RepliesStripActions()
+    unreadReplies: Int = 0
 ) {
     Column(
         modifier
             .fillMaxSize()
             .background(LpmTheme.colors.systemGroupedBackground)
     ) {
-        ProjectsHeader(state, unreadReplies.size, menuActions, macActions, onExitDemo, talkButton)
+        ProjectsHeader(state, unreadReplies, menuActions, macActions, onExitDemo, talkButton)
         if (!state.listIsEmpty) slots.connectionStatusBar(SessionKey.Live)
         Box(
             Modifier
@@ -107,11 +103,9 @@ fun ProjectsScreen(
                     rowActions,
                     folderActions,
                     machineActions,
-                    onCloseTip,
-                    repliesActions
+                    onCloseTip
                 ),
-                slots = slots,
-                unreadReplies = unreadReplies
+                slots = slots
             )
             if (state.listIsEmpty) {
                 val issue = state.issue
@@ -172,12 +166,7 @@ private fun ProjectsHeader(
         LpmTopBar(
             leading = talkButton?.let { button -> { button() } },
             trailing = {
-                ProjectsMoreButton(
-                    automationsUnread = state.automationsUnread,
-                    repliesUnread = repliesUnread,
-                    todosOpen = state.todosOpen,
-                    actions = menuActions
-                )
+                ProjectsMoreButton(repliesUnread = repliesUnread, actions = menuActions)
             }
         ) {
             MacTitle(
@@ -204,8 +193,7 @@ private class ListActions(
     val rows: ProjectRowActions,
     val folders: FolderActions,
     val machines: MachineActions,
-    val closeTip: (AppTip) -> Unit,
-    val replies: RepliesStripActions
+    val closeTip: (AppTip) -> Unit
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -216,7 +204,6 @@ private fun ProjectsList(
     onRefresh: () -> Unit,
     actions: ListActions,
     slots: ProjectsSlots,
-    unreadReplies: List<AgentReply>,
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
@@ -235,10 +222,10 @@ private fun ProjectsList(
                     .heightIn(min = maxHeight)
                     .padding(top = ListTopPadding)
             ) {
+                slots.leadingRows()
                 state.tip?.let { tip ->
                     ListSection { TipCard(tip, onClose = { actions.closeTip(tip) }) }
                 }
-                if (unreadReplies.isNotEmpty()) RepliesStrip(unreadReplies, actions.replies)
                 if (state.pinned.isNotEmpty()) {
                     ListSection(
                         header = stringResource(ProjectsR.string.projects_pinned),

@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.CredentialStore
@@ -48,7 +49,9 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.startcheck.StartCheckStore
+import cx.lpm.mobile.core.data.tabshare.TabShareStore
 import cx.lpm.mobile.core.data.talk.TalkStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.OpenTabStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
@@ -126,6 +129,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::GitStore),
             SessionStore.Factory(::GitChecksStore),
             SessionStore.Factory(::GitExtrasStore),
+            SessionStore.Factory(::PrReviewStore),
             SessionStore.Factory(::GitHistoryStore),
             SessionStore.Factory(::GitAutoStore),
             SessionStore.Factory(::ServiceLogsStore),
@@ -148,8 +152,10 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },
             SessionStore.Factory(::WaitingHeadsUp),
+            SessionStore.Factory { TabShareStore(it, clock) },
             SessionStore.Factory(::TalkStore),
             SessionStore.Factory(::RunAfterStore),
+            SessionStore.Factory(::TellWhenStore),
             SessionStore.Factory(::TodosStore),
             SessionStore.Factory(::QueuedPromptsStore),
             SessionStore.Factory(::LinkIconStore),

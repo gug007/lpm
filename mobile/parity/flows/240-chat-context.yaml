@@ -1,0 +1,45 @@
+# How much of the agent's context is left shows in the chat's message box, beside the
+# microphone, and the key row keeps its width for the quick replies.
+appId: cx.lpm.mobile
+name: 240-chat-context
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 60000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Context .*% left"
+- takeScreenshot: 1-beside-the-mic
+# Sending the sample draft empties the box; a one-line message keeps only the ring.
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- extendedWaitUntil:
+    visible: "Dictate"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Context .*% left"
+- takeScreenshot: 2-empty
+- tapOn: "Message.*"
+- inputText: "Looks good"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-one-line
+- tapOn: "Context .*% left"
+- extendedWaitUntil:
+    visible: ".*used.*"
+    timeout: 5000
+- takeScreenshot: 4-card

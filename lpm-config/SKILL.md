@@ -50,6 +50,7 @@ When `lpm config resolve` is unavailable, inspect the YAML project files read-on
 | Hold dependents until a service is up | service `ready` (port, URL or log line) |
 | Bring a service back when it crashes | service `restart: on-crash` |
 | Run copies or worktrees side by side, each on its own ports | `copyPorts: true` on the original, plus `$PORT` in each service's `cmd` |
+| Run something in every new copy or worktree, or before one is deleted | `copySetup` and `copyCleanup` on the original or in `.lpm.yml` |
 | Ask for parameters | action `inputs` |
 | Default action plus alternatives | parent `cmd` plus nested `actions` |
 | Split button whose main segment repeats the last used option | parent `primary: last-used` plus nested `actions` |

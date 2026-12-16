@@ -317,6 +317,15 @@ export const ROWS = {
     description: "They wait until you stop typing in the message input, then show",
     keywords: ["toast", "composer", "typing", "quiet", "focus", "interrupt"],
   },
+  "notifications.quietHours": {
+    kind: "row",
+    tab: "notifications",
+    id: "notifications.quietHours",
+    reach: "attended",
+    label: "Quiet hours",
+    description: "Sounds and banners wait between two times, then arrive together",
+    keywords: ["do not disturb", "dnd", "night", "overnight", "sleep", "schedule", "silence", "mute", "snooze", "hold", "sound", "banner", "focus"],
+  },
   "notifications.appIconBadge": {
     kind: "row",
     tab: "notifications",

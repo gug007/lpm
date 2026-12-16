@@ -3,7 +3,6 @@ name: 202-todos
 tags: [demo, todos]
 ---
 - runFlow: subflows/enter-demo.yaml
-- runFlow: subflows/open-more-menu.yaml
 - tapOn: "To-dos.*"
 - extendedWaitUntil:
     visible: "Add retries to the Stripe webhook"

@@ -12,23 +12,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
@@ -58,15 +62,11 @@ internal fun ConversationWorkingLine(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ConversationWorkingMark(agent.provider, breathing = true)
-        Text(
-            text = waveText(
-                activity?.verb ?: AgentState.Working.label,
-                colors.secondaryLabel,
-                colors.label
-            ),
-            color = colors.secondaryLabel,
-            style = style.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1
+        WaveVerb(
+            verb = activity?.verb ?: AgentState.Working.label,
+            base = colors.secondaryLabel,
+            light = colors.label,
+            style = style.copy(fontWeight = FontWeight.SemiBold)
         )
         val subject = activity?.subject.orEmpty()
         if (subject.isNotEmpty()) {
@@ -105,10 +105,7 @@ internal fun ConversationWorkingLine(
     }
 }
 
-/**
- * What the turn has written so far: its own scope, so the wave redrawing the line each
- * frame leaves it be.
- */
+/** What the turn has written so far. */
 @Composable
 private fun WorkingTokens(tokens: Long, style: TextStyle) {
     val color = LpmTheme.colors.secondaryLabel
@@ -133,25 +130,52 @@ private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 /**
  * The desktop's wave on the Working line (iOS `ConversationWave`): each letter of
  * [verb] brightens from [base] to [light] in turn, one wave per breath of the mark.
+ * The lit letters are drawn over the laid-out text 30 times a second, as on iOS, so
+ * the wave moving neither recomposes the line nor measures it again.
  */
 @Composable
-private fun waveText(verb: String, base: Color, light: Color): AnnotatedString {
-    val time by rememberInfiniteTransition(label = "wave").animateFloat(
-        initialValue = 0f,
-        targetValue = WAVE_CYCLE_MS.toFloat(),
-        animationSpec = infiniteRepeatable(
-            tween(WAVE_CYCLE_MS, easing = LinearEasing),
-            RepeatMode.Restart
-        ),
-        label = "time"
-    )
-    return buildAnnotatedString {
-        verb.forEachIndexed { index, letter ->
-            withStyle(SpanStyle(color = lerp(base, light, waveLevel(time, index)))) {
-                append(letter)
-            }
-        }
+private fun WaveVerb(verb: String, base: Color, light: Color, style: TextStyle) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val time = if (LocalStillMotion.current) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "wave").animateFloat(
+            initialValue = 0f,
+            targetValue = WAVE_CYCLE_MS.toFloat(),
+            animationSpec = infiniteRepeatable(
+                tween(WAVE_CYCLE_MS, easing = LinearEasing),
+                RepeatMode.Restart
+            ),
+            label = "time"
+        )
     }
+    val frame = remember(time) {
+        time?.let { clock -> derivedStateOf { (clock.value / WAVE_FRAME_MS).toInt() } }
+    }
+    Text(
+        text = verb,
+        modifier = if (frame == null) {
+            Modifier
+        } else {
+            Modifier.drawWithContent {
+                drawContent()
+                val text = layout ?: return@drawWithContent
+                val now = frame.value * WAVE_FRAME_MS
+                for (index in verb.indices) {
+                    val level = waveLevel(now, index)
+                    if (level <= 0f) continue
+                    val box = text.getBoundingBox(index)
+                    clipRect(left = box.left, top = 0f, right = box.right, bottom = size.height) {
+                        drawText(text, color = light, alpha = level)
+                    }
+                }
+            }
+        },
+        color = base,
+        style = style,
+        maxLines = 1,
+        onTextLayout = { layout = it }
+    )
 }
 
 /**
@@ -177,7 +201,7 @@ internal fun ConversationWorkingMark(
     modifier: Modifier = Modifier
 ) {
     val mark = AgentMark.of(provider) ?: return
-    val breath = if (breathing) {
+    val breath = if (breathing && !LocalStillMotion.current) {
         rememberInfiniteTransition(label = "working-mark").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -206,6 +230,7 @@ internal fun ConversationWorkingMark(
 
 private const val BREATH_MS = 900
 private const val WAVE_CYCLE_MS = 1_800
+private const val WAVE_FRAME_MS = 1_000f / 30
 private const val WAVE_START_MS = 650
 private const val WAVE_STEP_MS = 60
 private const val WAVE_PEAK = 0.14f

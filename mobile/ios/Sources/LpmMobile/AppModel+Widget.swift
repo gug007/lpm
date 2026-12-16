@@ -15,7 +15,8 @@ extension AppModel {
                     AgentWidgetRow(project: project.name, key: $0.id, terminalId: $0.terminalId,
                                    title: $0.title, state: $0.state, since: $0.since, until: $0.until,
                                    ask: $0.state == .needsYou
-                                       ? agentWidgetAsk(terminal: $0.terminalId, key: $0.id, since: $0.since) : nil)
+                                       ? agentWidgetAsk(terminal: $0.terminalId, key: $0.id, since: $0.since) : nil,
+                                   projectLabel: project.label == project.name ? nil : project.label)
                 }
         }
         return AgentWidgetMac(id: agentWidgetId(record), name: record.displayName, rows: rows)
@@ -68,7 +69,13 @@ struct AgentWidgetPublisher: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .inactive, let mac else { return }
-                Task.detached(priority: .utility) { AgentWidgetStore.confirm(mac) }
+                // iOS kills an app it suspends with the file locked.
+                let hold = BackgroundHold("lpm.agent-widget")
+                hold.on = true
+                Task {
+                    await Task.detached(priority: .utility) { AgentWidgetStore.confirm(mac) }.value
+                    hold.on = false
+                }
             }
     }
 }

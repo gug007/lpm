@@ -33,9 +33,12 @@ import {
   makeFiles,
   makeAutomations,
   makeCommands,
+  makePull,
+  makePulls,
   makeTodos,
   makeApp,
   type AppTabSeed,
+  type PullTabSeed,
   isTerminalTab,
   collectPanes,
   collectTerminals,
@@ -56,6 +59,7 @@ import { IS_MIRROR_WINDOW } from "../../mirror";
 import { noteOpenedByOtherMac } from "../../peer/openedByOtherMac";
 import { nextId, appendTerminal, configLaunchCmds, foldAgentPrompt, reuseLaunch } from "./util";
 import { type StartedTab, type TerminalStartOpts } from "./types";
+import { pinLaunchMode } from "../../agentLaunchMode";
 import { pinLaunchCommand } from "../../agentLaunchModel";
 import { agentFolderRoots, withAgentFolders } from "../../agentFolders";
 import { DEFAULT_SHELL } from "../../shells";
@@ -187,7 +191,9 @@ export function useTabCreation({
       }
       await restoreSettled.current;
       const folders = agentFolderRoots(projectName);
-      cmd = withAgentFolders(pinLaunchCommand(cmd, opts?.launchModel), folders);
+      const pinned = (launch: string) =>
+        withAgentFolders(pinLaunchCommand(pinLaunchMode(launch, opts?.launchMode), opts?.launchModel), folders);
+      cmd = pinned(cmd);
       // When reuse is requested, find an existing live terminal tagged with
       // the same actionName. A dead session (process exited) falls through
       // so the user gets a fresh PTY instead of typing into a dead tab.
@@ -241,8 +247,8 @@ export function useTabCreation({
         }
         const launch = {
           ...started,
-          startCmd: withAgentFolders(pinLaunchCommand(started.startCmd, opts.launchModel), folders),
-          resumeCmd: withAgentFolders(pinLaunchCommand(started.resumeCmd, opts.launchModel), folders),
+          startCmd: pinned(started.startCmd),
+          resumeCmd: pinned(started.resumeCmd),
         };
         const term = makeTerminal(launch.id, label, {
           ...configLaunchCmds(launch),
@@ -543,6 +549,24 @@ export function useTabCreation({
     [addTerminal, forward],
   );
 
+  // Pull requests tabs have no PTY either — they render the project's open ones.
+  const addPullsToPane = useCallback(
+    (paneId?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("addPullsToPane", paneId);
+      addTerminal(makePulls(nextId("pulls")), paneId);
+    },
+    [addTerminal, forward],
+  );
+
+  // Nor do the tabs showing one pull request's changes.
+  const addPullToPane = useCallback(
+    (seed: PullTabSeed, paneId?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("addPullToPane", seed, paneId);
+      addTerminal(makePull(nextId("pull"), seed), paneId);
+    },
+    [addTerminal, forward],
+  );
+
   // App tabs have no PTY either — they render an action's page.
   const addAppToPane = useCallback(
     (seed: AppTabSeed, paneId?: string) => {
@@ -569,5 +593,7 @@ export function useTabCreation({
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addPullsToPane,
+    addPullToPane,
   };
 }

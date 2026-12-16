@@ -4,7 +4,9 @@ import {
   claudeSwitchCommand,
   codexChangeBanners,
   codexCurrentPick,
+  codexNewBanner,
   codexPickerView,
+  codexSlug,
   effortValueOf,
   findEffortRow,
   findModelRow,
@@ -45,6 +47,35 @@ const EFFORT_SCREEN = `  Select Reasoning Level for gpt-5.6-terra
   5. More reasoning…   Max and Ultra consume usage limits faster
 
   Press enter to confirm or esc to go back`;
+
+// Codex 0.178: display names for slugs, no numbers after 9, ↑/↓ where the list
+// runs on, and a footer naming what Enter does.
+const MODEL_SCREEN_178 = `  Select Model and Effort
+
+↑
+  5. GPT-6.1 Terra       Previous generation model for coding and everyday work.
+  6. GPT-6-Astra         Previous generation model for complex coding and
+                         professional work.
+  7. GPT-6-Sol           Legacy model for coding and everyday work.
+  8. GPT-6-Luna          Fast and affordable model for easier tasks.
+  9. GPT-5.6-Sol         Legacy model for coding and everyday work.
+      GPT-5.6-Terra      Legacy balanced model for agentic coding.
+      GPT-5.6-Luna       Legacy fast model for simpler tasks.
+›     GPT-5.5 (current)  Legacy coding model.
+
+  enter select · esc back`;
+
+const EFFORT_SCREEN_178 = `  Select Reasoning Level for GPT-6.1 Terra
+
+
+  1. Low               Fast responses with lighter reasoning
+  2. Medium (default)  Balances speed and reasoning depth for everyday tasks
+› 3. High (current)    Greater reasoning depth for complex problems
+  4. Extra high        Extra high reasoning depth for complex problems
+  5. Persistent        Keep working on long-running tasks
+  6. More reasoning…   Max and Ultra consume usage limits faster
+
+  enter default · s session · esc back`;
 
 // The banner names an older switch than the status line does, so a reading that
 // confuses the transcript's history for live state is visible in the result.
@@ -229,6 +260,85 @@ describe("codexPickerView", () => {
   });
 });
 
+describe("codexPickerView on Codex 0.178", () => {
+  it("reads a scrolled model list, counting on past the numbered rows", () => {
+    const view = codexPickerView(MODEL_SCREEN_178);
+    expect(view?.kind).toBe("model");
+    expect(view?.rows.map((r) => [r.index, r.label])).toEqual([
+      [5, "GPT-6.1 Terra"],
+      [6, "GPT-6-Astra"],
+      [7, "GPT-6-Sol"],
+      [8, "GPT-6-Luna"],
+      [9, "GPT-5.6-Sol"],
+      [10, "GPT-5.6-Terra"],
+      [11, "GPT-5.6-Luna"],
+      [12, "GPT-5.5"],
+    ]);
+    expect(view?.rows[7]).toMatchObject({ selected: true, current: true });
+    expect(view?.rows.filter((r) => r.selected)).toHaveLength(1);
+  });
+
+  it("reads a list scrolled past every numbered row", () => {
+    const rows = codexPickerView(`  Select Model and Effort
+
+↑
+      GPT-5.6-Terra      Legacy balanced model.
+›     GPT-5.6-Luna       Legacy fast model.
+
+  enter select · esc back`)?.rows;
+    expect(rows?.map((r) => r.label)).toEqual(["GPT-5.6-Terra", "GPT-5.6-Luna"]);
+    expect(moveKeys(rows ?? [], rows![0])).toBe("\x1b[A");
+  });
+
+  it("finds a model by the slug behind its display name", () => {
+    const rows = codexPickerView(MODEL_SCREEN_178)?.rows ?? [];
+    expect(findModelRow(rows, "gpt-6.1-terra")?.index).toBe(5);
+    expect(findModelRow(rows, "gpt-5.6-luna")?.index).toBe(11);
+    expect(findModelRow(rows, "gpt-6.2-sol")).toBeNull();
+    expect(codexSlug("GPT-6.1 Terra")).toBe("gpt-6.1-terra");
+  });
+
+  it("reads the effort list and the model it belongs to", () => {
+    const view = codexPickerView(EFFORT_SCREEN_178);
+    expect(view?.kind).toBe("effort");
+    expect(view?.model).toBe("gpt-6.1-terra");
+    expect(view?.rows.find((r) => r.selected)?.label).toBe("High");
+    expect(findEffortRow(view?.rows ?? [], "persistent")?.index).toBe(5);
+  });
+
+  it.each([
+    "enter select · esc back",
+    "enter default · s session · esc back",
+    "enter apply · s session · esc back",
+    "enter scope · s session · esc back",
+    "enter session · esc back",
+  ])("knows a picker is open by its footer: %s", (footer) => {
+    const view = codexPickerView(`  Advanced Reasoning
+  ⚠ Consumes usage limits faster
+
+
+  1. Max              For difficult problems
+› 2. Ultra (current)  For demanding work
+
+  ${footer}`);
+    expect(view?.kind).toBe("other");
+    expect(findEffortRow(view?.rows ?? [], "max")?.index).toBe(1);
+  });
+
+  it("reads the title over the notes Codex puts under it", () => {
+    const view = codexPickerView(`  Select Model and Effort
+  Warning: OpenAI base URL is overridden to https://proxy.example/v1. Selecting
+  models may not be supported or work properly.
+  Changes apply only to this session.
+
+
+› 1. GPT-5.5 (current)  Legacy coding model.
+
+  enter session · esc back`);
+    expect(view?.kind).toBe("model");
+  });
+});
+
 describe("row lookup", () => {
   const models = codexPickerView(MODEL_SCREEN)?.rows ?? [];
   const efforts = codexPickerView(EFFORT_SCREEN)?.rows ?? [];
@@ -295,6 +405,17 @@ describe("codexCurrentPick", () => {
     expect(codexCurrentPick("  Ready · main")).toBeNull();
   });
 
+  it("reads the display names Codex 0.178 prints, as slugs", () => {
+    expect(codexCurrentPick("  GPT-6.2-Sol medium · ~/dan/taucloud")).toEqual({
+      model: "gpt-6.2-sol",
+      effort: "medium",
+    });
+    expect(codexCurrentPick("  ~/x · GPT-6.1 Terra xhigh fast · main")).toEqual({
+      model: "gpt-6.1-terra",
+      effort: "xhigh",
+    });
+  });
+
   it("falls back to the welcome box when the status line is configured off", () => {
     expect(codexCurrentPick("│ model:     gpt-6-astra low   /model to change  │")).toEqual({
       model: "gpt-6-astra",
@@ -340,6 +461,35 @@ describe("codexChangeBanners", () => {
     ]);
   });
 
+  it("reads the banners of a switch that leaves Codex's default alone", () => {
+    expect(
+      codexChangeBanners(
+        [
+          "• Model changed to gpt-5.5 ultra for this conversation",
+          "• Model changed to gpt-6.2-sol high for this session only",
+          "• Model changed to gpt-5.6-terra high standard for this session only",
+          "• Model changed to codex-auto-fast for this session only",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      { model: "gpt-5.5", effort: "ultra" },
+      { model: "gpt-6.2-sol", effort: "high" },
+      { model: "gpt-5.6-terra", effort: "high" },
+      { model: "codex-auto-fast", effort: "" },
+    ]);
+  });
+
+  it("reads a banner wrapped by a narrow pane, and no further than its message", () => {
+    expect(
+      codexChangeBanners(
+        "• Model changed to gpt-6.3-astra ultra for\nthis conversation\n\n• Model changed to gpt-5.4\n\ndone",
+      ),
+    ).toEqual([
+      { model: "gpt-6.3-astra", effort: "ultra" },
+      { model: "gpt-5.4", effort: "" },
+    ]);
+  });
+
   it("ignores prose that only quotes the phrase mid-line", () => {
     expect(codexChangeBanners("I see the model changed to something else partway through")).toEqual(
       [],
@@ -347,5 +497,25 @@ describe("codexChangeBanners", () => {
     expect(codexChangeBanners("Because Model changed to gpt-5.5 low, the run restarted")).toEqual(
       [],
     );
+  });
+});
+
+describe("codexNewBanner", () => {
+  const a = { model: "gpt-5.5", effort: "low" };
+  const b = { model: "gpt-6-astra", effort: "max" };
+  const c = { model: "gpt-6-sol", effort: "high" };
+
+  it("finds a new banner whether or not older ones left the screen", () => {
+    expect(codexNewBanner([], [a])).toEqual(a);
+    expect(codexNewBanner([a], [a, b])).toEqual(b);
+    expect(codexNewBanner([a, b], [b, c])).toEqual(c);
+    expect(codexNewBanner([a, b, c], [a])).toEqual(a);
+  });
+
+  it("does not take the banners left on a scrolled screen for a new one", () => {
+    expect(codexNewBanner([a, b], [a, b])).toBeNull();
+    expect(codexNewBanner([a, b], [b])).toBeNull();
+    expect(codexNewBanner([a], [])).toBeNull();
+    expect(codexNewBanner([], [])).toBeNull();
   });
 });

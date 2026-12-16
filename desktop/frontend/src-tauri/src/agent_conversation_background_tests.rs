@@ -130,7 +130,13 @@ fn a_report_sent_as_a_message_stands_in_for_the_word_that_it_was() {
     let queued = json!({"type": "attachment", "attachment": {"type": "queued_command", "origin": handed["origin"]}});
     let stub = "<result>This agent's report was delivered to you as a message from \"a1\" (its SubagentHandback call). Read it there; it is not repeated here.\n</result>\n";
     let ended = notified("t1", "completed", "Agent \"List files\" finished", stub);
-    let launched = || sent_off("Agent", json!({"description": "List files"}), json!({"isAsync": true}));
+    let launched = || {
+        sent_off(
+            "Agent",
+            json!({"description": "List files"}),
+            json!({"isAsync": true}),
+        )
+    };
 
     let mut reports = HandedBack::default();
     reports.take(&handed);

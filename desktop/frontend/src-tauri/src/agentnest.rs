@@ -187,7 +187,19 @@ fn is_multiplexer(comm: &str) -> bool {
 /// with no shell between them — a Volta shim that spawns the real binary rather
 /// than exec'ing it, or Codex's background daemon under the `codex` that started
 /// it — and those are the tab's own agent, not one it launched.
+#[cfg(test)]
 fn nested_in_table(table: &Table, reporter: i32, pane_shell: i32) -> bool {
+    nested_walk(table, reporter, pane_shell, || pane_runs_agent(table, pane_shell))
+}
+
+/// The walk behind [`nested_in_table`] over just the reporter's path, asking
+/// `runs_agent` about the rest of the pane only when a multiplexer leaves it open.
+fn nested_walk(
+    table: &Table,
+    reporter: i32,
+    pane_shell: i32,
+    runs_agent: impl FnOnce() -> bool,
+) -> bool {
     if reporter <= 1 || pane_shell <= 1 {
         return false;
     }
@@ -216,7 +228,7 @@ fn nested_in_table(table: &Table, reporter: i32, pane_shell: i32) -> bool {
             None => multiplexed |= is_multiplexer(&proc.comm),
         }
         if proc.ppid <= 1 {
-            return !multiplexed || pane_runs_agent(table, pane_shell);
+            return !multiplexed || runs_agent();
         }
         pid = proc.ppid;
     }
@@ -239,9 +251,13 @@ pub fn is_nested_agent(reporter: i32, pane_shell: i32) -> bool {
     if reporter <= 1 || pane_shell <= 1 || reporter == pane_shell {
         return false;
     }
+    let runs_agent = || pane_runs_agent(&process_table(true), pane_shell);
+    if let Some(path) = path_table(reporter, pane_shell) {
+        return nested_walk(&path, reporter, pane_shell, runs_agent);
+    }
     let held = process_table(false);
     if held.contains_key(&reporter) {
-        return nested_in_table(&held, reporter, pane_shell);
+        return nested_walk(&held, reporter, pane_shell, || pane_runs_agent(&held, pane_shell));
     }
     // A reporter the snapshot has never seen is younger than the snapshot — and
     // a just-started agent is exactly the case this exists for. Its FIRST report
@@ -249,7 +265,8 @@ pub fn is_nested_agent(reporter: i32, pane_shell: i32) -> bool {
     // resume), and waving it through for want of a scan would miss it every
     // time: the scan that would have shown it was taken by the launching agent's
     // own report, moments earlier. Look again rather than assume.
-    nested_in_table(&process_table(true), reporter, pane_shell)
+    let fresh = process_table(true);
+    nested_walk(&fresh, reporter, pane_shell, || pane_runs_agent(&fresh, pane_shell))
 }
 
 /// The process that is the pane's own agent, for a report it made: the
@@ -262,16 +279,39 @@ pub fn pane_agent_pid(reporter: i32, pane_shell: i32) -> Option<i32> {
     if reporter == pane_shell {
         return None;
     }
-    up_to_shell(&table_with(reporter), reporter, pane_shell).flatten()
+    up_to_shell(&walk_table(reporter, pane_shell), reporter, pane_shell).flatten()
 }
 
 /// Whether `pid` runs inside the pane whose shell is `pane_shell`, and if so the
 /// agent on the way up, if one is: who to name when that pane asks for
 /// something. Unlike the reports above, an unknown path fails closed.
 pub fn pane_caller(pid: i32, pane_shell: i32) -> Option<Option<String>> {
-    let table = table_with(pid);
+    let table = walk_table(pid, pane_shell);
     let agent = up_to_shell(&table, pid, pane_shell)?;
     Some(agent.and_then(|a| agent_name(&table.get(&a)?.comm).map(str::to_string)))
+}
+
+/// Just the processes from `pid` up to `pane_shell`, read one at a time where the
+/// platform allows. None when it doesn't, or one on the way can't be read.
+fn path_table(pid: i32, pane_shell: i32) -> Option<Table> {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    return crate::procpath::ancestry(pid, pane_shell, MAX_DEPTH).map(|path| {
+        path.into_iter()
+            .map(|(pid, ppid, comm)| (pid, Proc { ppid, comm }))
+            .collect()
+    });
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = (pid, pane_shell);
+        None
+    }
+}
+
+/// A table that holds the walk from `pid` up to `pane_shell`.
+fn walk_table(pid: i32, pane_shell: i32) -> Arc<Table> {
+    path_table(pid, pane_shell)
+        .map(Arc::new)
+        .unwrap_or_else(|| table_with(pid))
 }
 
 /// The process table, scanned again when it doesn't know `pid` yet: a process

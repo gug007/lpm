@@ -634,3 +634,9 @@ neither `.env` nor `node_modules`" is superseded by this note.
 
 The `agent-duplicate-fanout` clip and its `screenRecordingJsonLd` are gone. `DemoSection` moved up into
 its place, between `FanOut` and the matrix; its tour already gave Codex a worktree of its own.
+
+## iPhone app on the App Store — 2026-12-16
+
+cmux.com links its iPhone app to the App Store (id6783338052) and still calls it a beta; it comes with
+Pro, $50 a month. The phone row and FAQ 2 say so in place of "on TestFlight". The README and
+cmux.com/docs/ios still say TestFlight. The other facts were re-read that day and hold.

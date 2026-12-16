@@ -65,7 +65,11 @@ sealed interface WireSession {
 
     fun ping(): String = frame("ping")
 
-    fun presence(active: Boolean): String = frame("presence") { put("active", active) }
+    /** `hold`: the Mac may keep output back while this phone is away. */
+    fun presence(active: Boolean): String = frame("presence") {
+        put("active", active)
+        put("hold", true)
+    }
 
     /**
      * Register (or refresh) this device's push identity. `key` is the base64
@@ -121,10 +125,11 @@ sealed interface WireSession {
         put("automationError", automationError)
         put("weeklyRecap", weeklyRecap)
         put("ci", ci)
-        // This app shows `lpm generate` and `lpm signin` requests; the Mac sends them
-        // only with `waiting` on.
+        // This app shows `lpm generate` and `lpm signin` requests, and people asking to
+        // join a shared tab; the Mac sends them only with `waiting` on.
         put("generate", true)
         put("signin", true)
+        put("share", true)
         putProjects(projects)
     }
 
@@ -267,6 +272,18 @@ sealed interface WireSession {
             put("project", project)
             put("terminalId", terminalId)
             put("prompt", prompt)
+            put("reqId", reqId)
+        }
+
+    /**
+     * Switch a tab's Claude Code to a permission [mode]. Only for a Mac whose `features`
+     * has "agentMode".
+     */
+    fun setAgentMode(project: String, terminalId: String, mode: String, reqId: String): String =
+        frame("setAgentMode") {
+            put("project", project)
+            put("terminalId", terminalId)
+            put("mode", mode)
             put("reqId", reqId)
         }
 

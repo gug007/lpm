@@ -1,7 +1,7 @@
 import { ALL_SERVICES, type PaneLeaf, type TerminalInstance } from "../../paneTree";
 
 // Tabs that ⌘⇧M / ⌘⇧K / ⌘⇧E / ⌘⇧J / ⌘⇧O, or a pane toolbar button, toggle on and off.
-export type UtilityTabKind = "memory" | "toolkit" | "files" | "automations" | "commands" | "todos";
+export type UtilityTabKind = "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls";
 
 // The header entry the toggle was pressed from — a terminal tab, or the service
 // log the pane was showing.

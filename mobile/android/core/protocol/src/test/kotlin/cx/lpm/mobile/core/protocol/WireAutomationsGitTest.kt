@@ -1,8 +1,12 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
+import cx.lpm.mobile.core.model.IssueStartPlace
+import cx.lpm.mobile.core.model.IssueStartRequest
+import cx.lpm.mobile.core.model.RepoIssue
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
@@ -10,7 +14,7 @@ import org.junit.Test
 class WireAutomationsGitTest {
     @Test
     fun automationReads() {
-        assertFrame("""{ "t": "jobs" }""", Wire.jobs())
+        assertFrame("""{ "t": "jobs", "issueEvents": true }""", Wire.jobs())
         assertFrame(
             """{ "t": "jobHistory", "project": "a", "jobId": "j" }""",
             Wire.jobHistory("a", "j")
@@ -111,6 +115,25 @@ class WireAutomationsGitTest {
             Wire.gitCreatePr("a", "Fix", "", closeIssue = false)
         )
         assertFrame("""{ "t": "gitIssues", "project": "a" }""", Wire.gitIssues("a"))
+        assertFrame(
+            """{ "t": "gitIssues", "project": "a", "fresh": true, "reqId": "l1" }""",
+            Wire.gitIssues("a", fresh = true, reqId = "l1")
+        )
+        assertFrame(
+            """{ "t": "startFromIssue", "project": "a", "number": 45, "title": "Cart badge",
+                 "agent": "claude", "model": "sonnet", "effort": "high", "prompt": "Fix it",
+                 "where": "worktree", "closeIssue": false, "reqId": "s1" }""",
+            Wire.startFromIssue(
+                IssueStartRequest(
+                    project = "a",
+                    issue = RepoIssue(45, "Cart badge", emptyList()),
+                    launch = AgentLaunch("claude", "sonnet", "high", "Fix it"),
+                    place = IssueStartPlace.Worktree,
+                    closesIssue = false
+                ),
+                "s1"
+            )
+        )
         assertFrame(
             """{ "t": "gitIssue", "project": "a", "number": 45, "reqId": "r1" }""",
             Wire.gitIssue("a", 45, "r1")

@@ -28,7 +28,7 @@ enum TerminalViewMode: String, CaseIterable, Identifiable {
 /// The "…" menu's View section.
 struct TerminalViewMenu: View {
     @Binding var mode: TerminalViewMode
-    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
+    @AppStorage(ConversationViewMode.storageKey) private var shows = ConversationViewMode.standard
 
     var body: some View {
         // Toggles rather than an inline picker, which would drop the heading.
@@ -39,10 +39,10 @@ struct TerminalViewMenu: View {
                 }
             }
             if mode == .conversation {
-                Picker(selection: $density) {
-                    ForEach(ConversationDensity.allCases) { Text($0.label).tag($0) }
+                Picker(selection: $shows) {
+                    ForEach(ConversationViewMode.allCases) { Text($0.label).tag($0) }
                 } label: {
-                    Label("Layout", systemImage: "rectangle.compress.vertical")
+                    Label("Chat View", systemImage: "eye")
                 }
                 .pickerStyle(.menu)
             }

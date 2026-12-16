@@ -52,10 +52,10 @@ pub fn agent_models() -> AgentModels {
     }
 }
 
-type FileStamp = (PathBuf, SystemTime, u64);
+pub(crate) type FileStamp = (PathBuf, SystemTime, u64);
 type CodexCache = Option<(FileStamp, Option<Vec<AgentModel>>)>;
 
-fn stamp(path: &Path) -> Option<FileStamp> {
+pub(crate) fn stamp(path: &Path) -> Option<FileStamp> {
     let path = std::fs::canonicalize(path).ok()?;
     let meta = std::fs::metadata(&path).ok()?;
     Some((path, meta.modified().ok()?, meta.len()))

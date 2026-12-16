@@ -6,7 +6,7 @@ import type { TextItem, ToolItem } from "./types";
 // Whether a row draws the same as before: entries the feed didn't change keep
 // their identity, so a view needn't draw them again.
 export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
-  if (a.kind !== b.kind || a.id !== b.id) return false;
+  if (a.kind !== b.kind || a.id !== b.id || a.inWork !== b.inWork) return false;
   switch (a.kind) {
     case "item":
       return (
@@ -25,11 +25,17 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
     case "plan":
       return a.todos === (b as typeof a).todos;
     case "steps":
-      return a.over === (b as typeof a).over && sameSteps(a.steps, (b as typeof a).steps);
+      return (
+        a.over === (b as typeof a).over &&
+        a.joins?.above === (b as typeof a).joins?.above &&
+        a.joins?.below === (b as typeof a).joins?.below &&
+        sameSteps(a.steps, (b as typeof a).steps)
+      );
     case "work": {
       // Its totals all come from the calls its rows hold.
       const other = (b as typeof a).work;
       return (
+        a.open === (b as typeof a).open &&
         a.work.worked === other.worked &&
         a.work.rows.length === other.rows.length &&
         a.work.rows.every((row, i) => sameRow(row, other.rows[i]))
@@ -62,7 +68,8 @@ function sameSteps(a: StepEntry[], b: StepEntry[]): boolean {
   );
 }
 
-// Whether entry `id` is in `row`, folded away or not.
+// Whether entry `id` is in `row`, folded away or not. A work line whose rows are
+// drawn under it leaves them to say.
 export function rowHolds(row: ConversationRow, id: string): boolean {
   switch (row.kind) {
     case "item":
@@ -79,7 +86,7 @@ export function rowHolds(row: ConversationRow, id: string): boolean {
         entry.kind === "tool" ? entry.item.id === id : entry.calls.some((call) => call.id === id),
       );
     case "work":
-      return row.work.rows.some((inner) => rowHolds(inner, id));
+      return !row.open && row.work.rows.some((inner) => rowHolds(inner, id));
     default:
       return false;
   }

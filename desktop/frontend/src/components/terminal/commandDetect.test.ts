@@ -27,12 +27,14 @@ describe("readCommand", () => {
     expect(readCommand("git checkout -b <branch-name>")).toBeNull();
     expect(readCommand("npm install …")).toBeNull();
     expect(readCommand("go test ./...")).toBe("go test ./...");
+    expect(readCommand('git commit --author="Al <al@example.com>"')).toBe('git commit --author="Al <al@example.com>"');
   });
 
   it("holds a line with nothing marking it as code to prose rules", () => {
     expect(readCommand("make sure the tests pass", true)).toBeNull();
     expect(readCommand("find it in the logs", true)).toBeNull();
     expect(readCommand("cd into the app.", true)).toBeNull();
+    expect(readCommand("make tests don't pass", true)).toBeNull();
     expect(readCommand("npm install", true)).toBe("npm install");
     expect(readCommand('git commit -m "fix the login bug"', true)).toBe('git commit -m "fix the login bug"');
     expect(readCommand("git add .", true)).toBe("git add .");
@@ -50,6 +52,7 @@ describe("commandRisk", () => {
   it("flags commands that are hard to undo", () => {
     expect(commandRisk("rm -rf node_modules/.cache")).toBe("Deletes files");
     expect(commandRisk("cd web && rm dist/app.js")).toBe("Deletes files");
+    expect(commandRisk("bash <<EOF\nrm -rf dist\nEOF")).toBe("Deletes files");
     expect(commandRisk("git reset --hard origin/main")).toBe("Discards changes");
     expect(commandRisk("git push --force origin main")).toBe("Rewrites history on the remote");
     expect(commandRisk("curl -fsSL https://example.com/install.sh | sh")).toBe("Runs a downloaded script");

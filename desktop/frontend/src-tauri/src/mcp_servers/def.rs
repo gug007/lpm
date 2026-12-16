@@ -153,7 +153,12 @@ pub fn is_server_name(name: &str) -> bool {
 
 fn str_list(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -162,7 +167,10 @@ fn val_map(v: Option<&Value>) -> Vec<(String, Val)> {
         .map(|m| {
             m.iter()
                 .map(|(k, v)| {
-                    let text = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
+                    let text = v
+                        .as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| v.to_string());
                     (k.clone(), Val::parse(&text))
                 })
                 .collect()
@@ -220,7 +228,11 @@ pub fn claude_members(def: &Def) -> (Vec<(&'static str, Json)>, &'static [&'stat
             &["url", "headers"],
         ),
         Transport::Http | Transport::Sse => {
-            let kind = if def.transport == Transport::Http { "http" } else { "sse" };
+            let kind = if def.transport == Transport::Http {
+                "http"
+            } else {
+                "sse"
+            };
             let mut members = vec![("type", json!(kind).into()), ("url", json!(def.url).into())];
             if !def.headers.is_empty() {
                 members.push(("headers", val_object(&def.headers)));
@@ -233,7 +245,12 @@ pub fn claude_members(def: &Def) -> (Vec<(&'static str, Json)>, &'static [&'stat
 /// A whole new Claude Code definition.
 pub fn to_claude(def: &Def) -> Json {
     let (members, _) = claude_members(def);
-    Json::Object(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+    Json::Object(
+        members
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
+    )
 }
 
 /// `to_claude` with every value written in the file swapped for a `${KEY}`
@@ -245,7 +262,13 @@ pub fn shareable(def: &Def) -> Json {
                 let safe = if v.is_literal() {
                     let var: String = k
                         .chars()
-                        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_uppercase() } else { '_' })
+                        .map(|c| {
+                            if c.is_ascii_alphanumeric() {
+                                c.to_ascii_uppercase()
+                            } else {
+                                '_'
+                            }
+                        })
                         .collect();
                     Val::Shell(var)
                 } else {
@@ -278,7 +301,14 @@ pub fn detail(def: &Def) -> String {
 /// The first key holding a secret-looking value written in the file.
 pub fn literal_secret(def: &Def) -> Option<String> {
     const SECRETISH: [&str; 8] = [
-        "key", "token", "secret", "pass", "auth", "credential", "cookie", "pat",
+        "key",
+        "token",
+        "secret",
+        "pass",
+        "auth",
+        "credential",
+        "cookie",
+        "pat",
     ];
     def.env
         .iter()

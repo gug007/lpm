@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.testing.TestSession
+import cx.lpm.mobile.feature.git.data.DiffGapsStore
+import cx.lpm.mobile.feature.git.data.ReviewCommentsStore
 import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -15,6 +17,8 @@ val ReviewStores: Set<SessionStore.Factory> =
     setOf(
         SessionStore.Factory(::GitStore),
         SessionStore.Factory(::ReviewDraftsStore),
+        SessionStore.Factory(::ReviewCommentsStore),
+        SessionStore.Factory(::DiffGapsStore),
         SessionStore.Factory(::GitExtrasStore),
         SessionStore.Factory(::GitChecksStore)
     )

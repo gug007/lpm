@@ -80,7 +80,7 @@ pub fn paused_summary(news: &StatusSound) -> String {
 }
 
 /// "45s", "4m 12s", "1h 5m". Under a second says nothing worth reading.
-fn took(ms: u64) -> Option<String> {
+pub(crate) fn took(ms: u64) -> Option<String> {
     let secs = ms / 1000;
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
     Some(match (h, m, s) {

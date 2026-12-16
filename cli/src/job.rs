@@ -506,7 +506,7 @@ fn humanize_schedule(schedule: &Value) -> String {
         Some("event") => {
             let on = schedule.get("on").and_then(Value::as_str).unwrap_or("—");
             let mut text = format!("on {on}");
-            for key in ["branches", "services"] {
+            for key in ["branches", "services", "labels"] {
                 let names = strings(key);
                 if !names.is_empty() {
                     text.push_str(&format!(" {}", names.join(",")));
@@ -522,6 +522,12 @@ fn humanize_schedule(schedule: &Value) -> String {
             }
             if !text_of("search").is_empty() {
                 text.push_str(&format!(" matching {}", text_of("search")));
+            }
+            if !text_of("tracker").is_empty() {
+                text.push_str(&format!(" on {}", text_of("tracker")));
+            }
+            if !text_of("team").is_empty() {
+                text.push_str(&format!(" team {}", text_of("team")));
             }
             if schedule.get("atMost").and_then(Value::as_str) == Some("day") {
                 text.push_str(" once a day");
@@ -578,6 +584,10 @@ mod tests {
         assert_eq!(
             humanize_schedule(&json!({ "mode": "event", "on": "mailReceived", "search": "from:northwind", "account": "Personal", "atMost": "commit" })),
             "on mailReceived in Personal matching from:northwind"
+        );
+        assert_eq!(
+            humanize_schedule(&json!({ "mode": "event", "on": "issueLabeled", "labels": ["agent", "bug"], "tracker": "linear", "team": "ENG", "atMost": "commit" })),
+            "on issueLabeled agent,bug on linear team ENG"
         );
     }
 

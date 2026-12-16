@@ -162,7 +162,7 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `carries the steps a finished turn left failed, and counts those put right`() {
+    fun `counts the steps a finished turn left failed, and those put right`() {
         fun run(id: String, subject: String, state: ConversationTool.State) = ConversationItem(
             id,
             Kind.Tool(ConversationTool("run", "Ran", subject, true, "", null, null, "", state))
@@ -176,10 +176,9 @@ class ConversationTurnsTest {
             text("t")
         )
         val work = (rows(items)[1] as ConversationRow.Work).work
-        assertEquals(listOf("x2"), work.failed.map { it.item.id })
-        assertEquals(1, work.fixed)
-        assertEquals("1 failed", work.failedLabel)
-        assertEquals("1 retried", work.fixedLabel)
+        assertEquals("1 failed", work.failures.failedLabel)
+        assertEquals("1 retried", work.failures.fixedLabel)
+        assertEquals(false, work.failures.stuck)
         assertEquals(false, work.allFailed)
         val none = rows(
             listOf(
@@ -188,8 +187,38 @@ class ConversationTurnsTest {
                 run("x2", "npm run lint", failed),
                 text("t")
             )
-        )[1]
-        assertEquals(true, (none as ConversationRow.Work).work.allFailed)
+        )[1] as ConversationRow.Work
+        assertEquals(true, none.work.allFailed)
+        assertEquals(true, none.work.failures.stuck)
+    }
+
+    @Test
+    fun `is stuck on a failure only while no step after it worked`() {
+        fun call(
+            id: String,
+            subject: String,
+            state: ConversationTool.State,
+            what: String = "run",
+            todos: List<ConversationTodo>? = null
+        ) = ConversationItem(
+            id,
+            Kind.Tool(
+                ConversationTool(what, "Ran", subject, true, "", null, null, "", state, todos)
+            )
+        )
+        fun stuck(vararg turn: ConversationItem) =
+            ConversationFailures.of(markFailures(turn.toList()).mapNotNull { it.tool }).stuck
+        val done = ConversationTool.State.Done
+        val failed = call("x1", "npm test", ConversationTool.State.Failed)
+        val worked = call("x2", "ls", done)
+        assertEquals(true, stuck(failed))
+        assertEquals(false, stuck(failed, worked))
+        assertEquals(true, stuck(worked, failed))
+        val lint = call("x3", "npm run lint", ConversationTool.State.Failed)
+        assertEquals(true, stuck(failed, worked, lint))
+        assertEquals(true, stuck(failed, call("k", "", done, what = "think")))
+        assertEquals(true, stuck(failed, call("d", "", done, "other", todos = emptyList())))
+        assertEquals(true, stuck(failed, call("x4", "ls", ConversationTool.State.Running)))
     }
 
     @Test
@@ -230,10 +259,12 @@ class ConversationTurnsTest {
         )
         assertEquals(false, retried(rows(later))["x1"])
         // A call stays failed; only how it draws changes.
-        val marked = markRetried(items)
+        val marked = markFailures(items)
         assertEquals(failed, marked[1].tool?.state)
         assertEquals(true, marked[1].tool?.retried)
-        assertTrue(marked[2] === items[2])
+        assertEquals(false, marked[1].tool?.gotPast)
+        assertEquals(true, marked[2].tool?.gotPast)
+        assertTrue(marked[3] === items[3])
     }
 
     @Test
@@ -568,6 +599,16 @@ class ConversationTurnsTest {
             replies.map { it.meta?.turn?.model }
         )
         assertEquals("b", ids(items.take(5), live = true).last())
+    }
+
+    @Test
+    fun `the session ends on its last turn's reply`() {
+        val turn = listOf(prompt("p1", 0), text("t1", 1))
+        assertEquals("t1", ConversationRow.lastReply(rows(turn)))
+        assertNull(ConversationRow.lastReply(rows(turn + prompt("p2", 2))))
+        assertNull(ConversationRow.lastReply(rows(turn + prompt("p2", 2) + edit("e1", 3))))
+        assertEquals("t1", ConversationRow.lastReply(rows(turn + notice("n"))))
+        assertNull(ConversationRow.lastReply(emptyList()))
     }
 
     @Test

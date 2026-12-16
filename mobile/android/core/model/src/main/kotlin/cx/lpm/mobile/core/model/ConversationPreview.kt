@@ -6,13 +6,12 @@ object ConversationPreview {
     fun edit(items: List<ConversationItem>): String? {
         for (item in items.asReversed()) {
             if (item.startsTurn) return null
-            val tool = item.tool ?: continue
-            if (tool.what == "edit" && tool.path.isNotEmpty() &&
-                tool.state != ConversationTool.State.Failed
-            ) {
-                return item.id
-            }
+            if (item.tool?.showsDiff == true) return item.id
         }
         return null
     }
 }
+
+/** An edit whose diff can show under its line. */
+val ConversationTool.showsDiff: Boolean
+    get() = what == "edit" && path.isNotEmpty() && state != ConversationTool.State.Failed

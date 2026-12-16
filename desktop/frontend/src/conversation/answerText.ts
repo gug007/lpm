@@ -7,7 +7,7 @@ export function answerText(text: string, lead?: string[]): string {
 
 /** Whether `row`, or a row folded inside it, is the answer that reads aloud as `text`. */
 export function holdsAnswer(row: ConversationRow, text: string): boolean {
-  if (row.kind === "work") return row.work.rows.some((inner) => holdsAnswer(inner, text));
+  if (row.kind === "work") return !row.open && row.work.rows.some((inner) => holdsAnswer(inner, text));
   return (
     row.kind === "item" &&
     row.item.kind === "text" &&

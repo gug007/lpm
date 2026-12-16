@@ -20,11 +20,12 @@ internal fun branchReviewState(
     d: ReviewDraftsState,
     e: GitExtrasState,
     folds: Folds,
-    parsed: Map<String, ParsedDiff>
+    parsed: Map<String, ParsedDiff>,
+    additions: ReviewAdditions
 ): GitReviewUiState {
     val branch = e.branchScopes[project]
-    val review =
-        reviewFiles(GitExtrasStore.branchKey(project), branch?.files.orEmpty(), g, d, folds, parsed)
+    val key = GitExtrasStore.branchKey(project)
+    val review = reviewFiles(key, branch?.files.orEmpty(), g, d, folds, parsed, additions)
     val overlay = when {
         branch != null && branch.files.isEmpty() -> if (branch.range == BranchScope.Range.SINCE) {
             ReviewOverlay.BranchNoCommits

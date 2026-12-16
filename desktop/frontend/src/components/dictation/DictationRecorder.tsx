@@ -22,7 +22,7 @@ export function DictationRecorder() {
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
-    <div ref={wrapRef} className="pointer-events-none fixed left-0 top-0 z-[95]">
+    <div ref={wrapRef} data-stays-open className="pointer-events-none fixed left-0 top-0 z-[95]">
       <div
         onMouseDown={keepFocus}
         className="dictation-capsule dictation-tone-app pointer-events-auto flex h-9 w-[300px] max-w-[calc(100vw-16px)] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] px-1 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45),0_2px_6px_-2px_rgba(0,0,0,0.12)]"

@@ -307,3 +307,23 @@ the tools' own docs and lpm's source that day; the hub keeps its own date.
 here: the hub now plays its own tour (`_components/demo-tour.ts`) in the same place: start saas-app,
 restart api, open auth-service, start it, open docs-site's Claude Code. `screenRecordingJsonLd` went
 with it. The clip showed old UI and real project names.
+
+## Agent workspaces tab, and the crash row — 2026-12-16
+
+- The table has two tabs: the dev-stack table, unchanged and still the default, and "Agent
+  workspaces" (`/vs#agent-workspaces`): lpm, Orca, Paradev, Solo, Conductor, cmux, Nimbalyst and
+  Emdash Classic. Both are in the HTML, so search engines read both. The open tab is the hash.
+- Every workspace fact comes from `lib/rival-facts.ts`, read from each tool's own site that day. The
+  date shown is the oldest `checked` of the seven. A cell says "none listed" or "not documented"
+  where the site says nothing; a cross only where the tool's docs rule it out (Orca "does not sell
+  managed VPS hosting").
+- The cloud row is there because it goes against lpm.
+- Emdash Classic gets fixes only (last release October 30, 2026); Emdash 2.0 has a waitlist and no
+  prices, so it has no column.
+- The crash row no longer concedes anything: lpm has had `restart: on-crash` since v0.7.86
+  (`autorestart.rs`). iTerm2 has a per-profile "After a session ends: Restart", and tmux can do it
+  with `remain-on-exit` and a `pane-died` hook. This replaces the ✗ cells in §4 and §6, and the
+  "one row goes against lpm" line on the page and its share image.
+- cmux's homepage now says terminals keep running when the app quits, while its README says only the
+  layout and scrollback come back. The "Services survive quitting" cell stays "reopens panes" until
+  the two agree.

@@ -1,9 +1,13 @@
+import { isMac } from "../platform";
+
 // macOS draws the close, minimise and zoom buttons into the space the app
 // leaves for them (tauri.conf.json trafficLightPosition); in a browser nothing
-// does, so the demo draws them there.
+// does, so the demo draws them there. Windows and Linux keep the window's own
+// title bar outside the app, and the app puts its menu where these would be.
 const COLORS = ["#ff5f57", "#febc2e", "#28c840"];
 
 export function drawWindowButtons(): void {
+  if (!isMac) return;
   const row = document.createElement("div");
   row.setAttribute("aria-hidden", "true");
   Object.assign(row.style, {

@@ -63,3 +63,34 @@ export const CLAUDE_ASK_ONE = [
   "",
   "  ↑/↓ to navigate · Enter to submit · ctrl+g to edit in Vim · Esc to cancel",
 ];
+
+// Captured from Claude Code 2.1.348 in a 128-column pane (2026-12-16): a question of
+// several paragraphs, with code and a list.
+export const CLAUDE_ASK_LINES = [
+  "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "  Ask · Totals",
+  "",
+  "  │ I looked at how the totals are worked out, and there are a few things that do not add up, so here is the part of the code",
+  "  │ that I think is wrong and what I would do about it:",
+  "  │",
+  "  │ ```js",
+  "  │ function total(cart) {",
+  "  │   for (const line of cart) {",
+  "  │     sum += line.price;",
+  "  │   }",
+  "  │   return sum;",
+  "  │ }",
+  "  │ ```",
+  "  │",
+  "  │ 1. Round once, at the very end, so that the price on the page always matches the price on the receipt and the card",
+  "  │ 2. Leave it",
+  "  │",
+  "  │ Which one do you want?",
+  "  ❯ 1. Round once",
+  "       At the end",
+  "    2. Leave it",
+  "       As now",
+  "    3. Type something else",
+  "",
+  "  ↑/↓ to navigate · enter to select · esc to cancel",
+];

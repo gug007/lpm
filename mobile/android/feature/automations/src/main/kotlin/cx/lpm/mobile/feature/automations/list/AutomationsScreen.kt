@@ -40,7 +40,7 @@ import cx.lpm.mobile.feature.automations.R as AutomationsR
 /** What the list's rows and bar do. */
 @Immutable
 class AutomationsActions(
-    val back: () -> Unit = {},
+    val back: (() -> Unit)? = {},
     val open: (AutomationJob) -> Unit = {},
     val create: () -> Unit = {},
     val edit: (AutomationJob) -> Unit = {},
@@ -75,11 +75,13 @@ fun AutomationsScreen(
         LpmTopBar(
             title = stringResource(AutomationsR.string.automations_title),
             leading = {
-                GlassIconButton(
-                    icon = painterResource(R.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(AutomationsR.string.back),
-                    onClick = actions.back
-                )
+                actions.back?.let { back ->
+                    GlassIconButton(
+                        icon = painterResource(R.drawable.ic_arrow_back_ios_new),
+                        contentDescription = stringResource(AutomationsR.string.back),
+                        onClick = back
+                    )
+                }
                 if (state.anyUnread) {
                     GlassCapsuleButton(
                         text = stringResource(AutomationsR.string.automations_mark_all_read),

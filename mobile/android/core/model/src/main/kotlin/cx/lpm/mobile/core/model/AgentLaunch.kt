@@ -4,16 +4,24 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * An agent the Mac can start in a new tab (one row of the `agentOptions` reply). An
- * agent without models has no model or effort control.
+ * agent without models has no model or effort control, and one without modes no mode
+ * control.
  */
-data class AgentOption(val id: String, val label: String, val models: List<AgentModelOption>) {
+data class AgentOption(
+    val id: String,
+    val label: String,
+    val models: List<AgentModelOption>,
+    /** The permission modes it can start in, its own default first. */
+    val modes: List<AgentModeOption> = emptyList()
+) {
     companion object {
         fun parse(o: JsonObject): AgentOption {
             val id = o.string("id").orEmpty()
             return AgentOption(
                 id = id,
                 label = o.string("label") ?: id,
-                models = o.list("models", AgentModelOption::parse)
+                models = o.list("models", AgentModelOption::parse),
+                modes = o.list("modes", AgentModeOption::parse)
             )
         }
     }
@@ -54,27 +62,42 @@ data class AgentLaunch(
     val agent: String = "",
     val model: String = "",
     val effort: String = "",
-    val prompt: String = ""
+    val prompt: String = "",
+    val mode: String = ""
 )
 
 /** The New Tab sheet's last pick, remembered app-wide. The prompt isn't kept. */
-data class NewTabPick(val agent: String = "", val model: String = "", val effort: String = "") {
+data class NewTabPick(
+    val agent: String = "",
+    val model: String = "",
+    val effort: String = "",
+    val mode: String = ""
+) {
     /**
      * This pick as the Mac offers things now: an agent it no longer offers is a shell,
-     * and a model or effort it no longer offers is that agent's default.
+     * and a model, effort or mode it no longer offers is that agent's default.
      */
     fun resolved(agents: List<AgentOption>): NewTabPick {
         val agent = agents.firstOrNull { it.id == this.agent } ?: return NewTabPick()
-        return NewTabPick(agent.id).choosing(model, effort, agent)
+        return choosing(model, effort, agent)
     }
 
-    /** The pick with `model` chosen, keeping `effort` when that model offers it. */
+    /**
+     * The pick with `model` chosen, keeping `effort` when that model offers it, and the
+     * mode while it's the same agent's. A Mac that says no modes leaves it for one that
+     * does.
+     */
     fun choosing(model: String, effort: String, agent: AgentOption): NewTabPick {
-        val chosen = agent.models.firstOrNull { it.value == model }
-            ?: agent.models.firstOrNull()
-            ?: return NewTabPick(agent.id)
-        val kept = chosen.efforts.firstOrNull { it.value == effort } ?: chosen.efforts.firstOrNull()
-        return NewTabPick(agent.id, chosen.value, kept?.value.orEmpty())
+        val chosen = agent.models.firstOrNull { it.value == model } ?: agent.models.firstOrNull()
+        val efforts = chosen?.efforts.orEmpty()
+        val kept = efforts.firstOrNull { it.value == effort } ?: efforts.firstOrNull()
+        val offered = agent.modes.isEmpty() || agent.modes.any { it.value == mode }
+        return NewTabPick(
+            agent = agent.id,
+            model = chosen?.value.orEmpty(),
+            effort = kept?.value.orEmpty(),
+            mode = if (this.agent == agent.id && offered) mode else ""
+        )
     }
 }
 

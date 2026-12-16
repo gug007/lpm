@@ -59,17 +59,23 @@ export function preferredFixOption(tabs: LaunchpadTab[]): LaunchpadOption | null
 
 /** Starts `option` in a new tab of `projectName` with `prompt` as its first
  *  message, and brings the project and that tab on screen. An action that asks
- *  for inputs or a confirmation asks them first. */
-export function startFix(projectName: string, option: LaunchpadOption, prompt: string): void {
-  saveFixPick(option);
+ *  for inputs or a confirmation asks them first, and then this answers false. */
+export function startOption(projectName: string, option: LaunchpadOption, prompt: string): boolean {
   const { action, group } = option;
   if (!action) {
     startPromptInNewTab(projectName, newTabAgent(option.agent).launch, prompt, {}, true);
-    return;
+    return true;
   }
   if (group) noteChildRun(projectName, group, action);
   const asks = !!action.inputs?.length || !!action.confirm;
   useAppStore
     .getState()
     .triggerRemoteAction(projectName, action.name, asks ? undefined : {}, !asks, { prompt, focus: true });
+  return !asks;
+}
+
+/** `startOption` for a fix, whose agent the next one-click fix starts too. */
+export function startFix(projectName: string, option: LaunchpadOption, prompt: string): void {
+  saveFixPick(option);
+  startOption(projectName, option, prompt);
 }

@@ -65,6 +65,7 @@ const ASK_INSTRUCTION: &str = "If you can't go on without a decision or informat
 pub(crate) mod ask;
 pub(crate) mod askform;
 mod event_happening;
+pub(crate) mod event_issues;
 pub(crate) mod event_mail;
 pub(crate) mod event_pulls;
 pub(crate) mod event_rounds;
@@ -256,6 +257,11 @@ struct ScheduleDef {
     search: String,
     #[serde(default)]
     account: String,
+    labels: Option<events::NameList>,
+    #[serde(default)]
+    tracker: String,
+    #[serde(default)]
+    team: String,
     #[serde(default, rename = "atMost")]
     at_most: String,
 }
@@ -1983,7 +1989,7 @@ fn run_check(
 /// fires (mirrors socketsrv.rs's duplicate relay).
 fn emit_or_park(app: &AppHandle, key: &str, target: &str, task: Value) -> Dispatch {
     let payload = json!({ "project": target, "task": task, "select": true });
-    if app.get_webview_window("main").is_some() {
+    if app.get_window("main").is_some() {
         let _ = app.emit("remote-run-task", payload);
         Dispatch::Ran
     } else {
@@ -2968,7 +2974,16 @@ fn pipeline_body(
             record: true,
         };
     }
-    if let Some(prev) = st.history.iter().rev().find_map(|h| h.copy.clone()) {
+    // Each issue's work is its own, so a copy made for another doesn't hold it up.
+    let own_work =
+        trigger == Trigger::Event && event_runs::pending_kind(key).is_some_and(|k| k.is_issue());
+    if let Some(prev) = st
+        .history
+        .iter()
+        .rev()
+        .find_map(|h| h.copy.clone())
+        .filter(|_| !own_work)
+    {
         if config::project_exists(&prev) {
             return Outcome {
                 result: SKIPPED_PENDING_COPY,
@@ -3048,13 +3063,18 @@ fn pipeline_body(
         runstep::copying(app, key);
         let dup = &job.duplicate;
         let result = if dup.worktree {
+            // A worktree for an issue is named from it, and closes it.
+            let issue = event
+                .as_ref()
+                .and_then(|e| e.issue.as_ref())
+                .map(|i| i.start());
             crate::projects_crud::duplicate_worktree_one(
                 app,
                 project,
                 CopyMarks::default(),
                 dup.reinstall_deps,
                 None,
-                None,
+                issue.as_ref(),
             )
         } else {
             crate::projects_crud::duplicate_one(
@@ -3069,7 +3089,14 @@ fn pipeline_body(
         };
         match result {
             Ok(c) => (c.clone(), Some(c)),
-            Err(e) => return err_outcome(format!("Couldn't duplicate the project: {e}")),
+            // The copy is there, so it's the run's to delete like any other.
+            Err(e) if e.made.is_some() => {
+                return Outcome {
+                    copy: e.made,
+                    ..err_outcome(e.message)
+                }
+            }
+            Err(e) => return err_outcome(format!("Couldn't duplicate the project: {}", e.message)),
         }
     } else {
         // Work on a pull request goes where its branch is already checked out.
@@ -4875,19 +4902,9 @@ fn job_config_path(source: &str, project: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// The layer file parsed as a YAML mapping, or an empty mapping when it is
-/// missing / unreadable / not a mapping (a fresh registry, say).
-fn read_yaml_doc(path: &Path) -> serde_norway::Value {
-    std::fs::read(path)
-        .ok()
-        .and_then(|b| serde_norway::from_slice::<serde_norway::Value>(&b).ok())
-        .filter(serde_norway::Value::is_mapping)
-        .unwrap_or_else(|| serde_norway::Value::Mapping(serde_norway::Mapping::new()))
-}
-
-/// Strict variant for read-modify-write: a missing file is a fresh mapping, but
-/// an existing file that fails to read or parse aborts, so a transiently
-/// malformed config is never silently replaced by just the jobs block.
+/// `config::read_yaml_doc`, strict for read-modify-write: a missing file is a
+/// fresh mapping, but an existing file that fails to read or parse aborts, so a
+/// transiently malformed config is never silently replaced by just the jobs block.
 fn read_yaml_doc_strict(path: &Path) -> Result<serde_norway::Value, String> {
     match std::fs::read(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -4921,7 +4938,7 @@ fn write_yaml_doc(path: &Path, doc: &serde_norway::Value) -> Result<(), String> 
 /// so the phone editor can seed an edit from the exact stored config.
 pub fn read_job_body(project: String, source: String, job_id: String) -> Result<Value, String> {
     let path = job_config_path(&source, &project)?;
-    let doc = read_yaml_doc(&path);
+    let doc = config::read_yaml_doc(&path);
     match doc.get("jobs").and_then(|j| j.get(job_id.as_str())) {
         Some(v) => serde_json::to_value(v).map_err(|e| e.to_string()),
         None => Err("This job no longer exists.".into()),
@@ -4932,7 +4949,7 @@ pub fn read_job_body(project: String, source: String, job_id: String) -> Result<
 /// what `lpm automations show` prints and `edit` starts from.
 pub fn read_job_yaml(project: String, source: String, job_id: String) -> Result<String, String> {
     let path = job_config_path(&source, &project)?;
-    let doc = read_yaml_doc(&path);
+    let doc = config::read_yaml_doc(&path);
     match doc.get("jobs").and_then(|j| j.get(job_id.as_str())) {
         Some(v) => serde_norway::to_string(v).map_err(|e| e.to_string()),
         None => Err("That automation doesn't exist.".into()),

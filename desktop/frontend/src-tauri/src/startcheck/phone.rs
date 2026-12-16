@@ -35,7 +35,7 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, verb: &str, v: &Value) 
 
 /// Does it, or has the main window run it in a tab. What it leaves to open.
 fn fix(app: &AppHandle, project: &str, profile: &str, id: &str) -> Result<Option<String>, String> {
-    if !id.starts_with("env:") && app.get_webview_window("main").is_none() {
+    if !id.starts_with("env:") && app.get_window("main").is_none() {
         return Err(format!("Open the lpm app on your {MACHINE} to run this."));
     }
     let fix = fix_start_item(app.clone(), project.into(), profile.into(), id.into())?;

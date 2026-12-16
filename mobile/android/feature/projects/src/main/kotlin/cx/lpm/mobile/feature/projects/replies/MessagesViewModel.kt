@@ -53,8 +53,8 @@ data class MessagesUiState(
 
 /**
  * Messages (iOS `MessagesScreen`): every reply this Mac's agents left, unread first,
- * each opening to read. Marking one read is the agent's seen state, the same as
- * opening its tab: it goes gray in its project and on the Mac too.
+ * each opening its session. Marking one read is the agent's seen state: it goes gray in
+ * its project and on the Mac too.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = MessagesViewModel.Factory::class)

@@ -15,10 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitSnapshot
 
@@ -116,12 +116,16 @@ fun BarConnectionLine(line: LinkStatusLine, modifier: Modifier = Modifier) {
         line.tone == LinkStatusLine.Tone.Problem -> DesignR.drawable.ic_error
         else -> DesignR.drawable.ic_bedtime
     }
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse),
-        label = "icon"
-    )
+    val pulse = if (line.pulse && !LocalStillMotion.current) {
+        rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse),
+            label = "icon"
+        )
+    } else {
+        null
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -131,7 +135,7 @@ fun BarConnectionLine(line: LinkStatusLine, modifier: Modifier = Modifier) {
             painter = painterResource(icon),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(10.dp).alpha(if (line.pulse) pulse else 1f)
+            modifier = Modifier.size(10.dp).graphicsLayer { alpha = pulse?.value ?: 1f }
         )
         Text(
             text = line.text,

@@ -137,6 +137,12 @@ extension DemoServer {
             self.push(["t": "services", "project": project, "ok": true,
                        "running": p.running, "services": services])
         }
+        register("readFile") { [weak self] o in
+            guard let self, let project = o["project"] as? String,
+                  let path = o["path"] as? String else { return }
+            self.push(["t": "file", "project": project, "path": path, "ok": true,
+                       "content": self.demoFileContent(project: project, path: path), "truncated": false])
+        }
         register("fileChunk") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let path = o["path"] as? String else { return }
@@ -319,8 +325,8 @@ extension DemoServer {
                            "error": "A project named “\(name)” already exists."])
                 return
             }
-            self.demoAddProject(name: name, copyOf: nil)
-            self.push(["t": "createProject", "ok": true, "name": name])
+            self.demoAddProject(name: name, copyOf: nil, empty: true)
+            self.push(["t": "createProject", "ok": true, "name": name, "services": []])
             self.pushAfter(0.1) { ["t": "projects-changed"] }
         }
         register("createSshProject") { [weak self] o in
@@ -485,8 +491,7 @@ extension DemoServer {
                 DemoWorld.Terminal(id: id, label: label, project: project,
                                    buffer: self.shellPrompt(project) + cmd + "\r\n"))
             self.push(["t": "runAction", "ok": true])
-            self.writeToTerminalAfter(1.0, id: id,
-                                      text: self.commandOutput(cmd: cmd, project: project))
+            self.demoRunActionCommand(id, cmd, project: project)
         }
         register("runActionBackground") { [weak self] o in
             guard let self, let project = o["project"] as? String,
@@ -529,6 +534,7 @@ extension DemoServer {
                    < self.world.backgroundRuns[idx].duration {
                 self.world.backgroundRuns[idx].cancelledAt = Date().timeIntervalSince1970
             }
+            self.demoForgetCommand(runId)
             self.push(["t": "cancelActionBackground", "ok": true, "runId": runId])
         }
         register("backgroundRuns") { [weak self] o in
@@ -618,7 +624,7 @@ extension DemoServer {
         ])
     }
 
-    private func commandOutput(cmd: String, project: String) -> String {
+    func commandOutput(cmd: String, project: String) -> String {
         let c = cmd.lowercased()
         let lines: [String]
         if c.contains("go test") {
@@ -653,9 +659,10 @@ extension DemoServer {
 
     // MARK: cross-domain hooks
 
-    /// Add a project to the world — a fresh empty project (`copyOf` nil) or a
-    /// duplicate of an existing one. Called by createProject/duplicate.
-    func demoAddProject(name: String, copyOf: String?) {
+    /// Add a project to the world — a fresh project (`copyOf` nil) or a duplicate
+    /// of an existing one. Called by createProject/duplicate. An `empty` folder
+    /// names nothing to run, so it gets the Mac's placeholder service.
+    func demoAddProject(name: String, copyOf: String?, empty: Bool = false) {
         guard world.projectIndex(name) == nil else { return }
         if let copyOf, var p = world.project(named: copyOf) {
             // A copy of a copy is another copy of the original, as on the Mac.
@@ -665,6 +672,8 @@ extension DemoServer {
             p.about = ""
             p.parentName = original
             p.copyPorts = nil
+            p.copySetup = ""
+            p.copyCleanup = ""
             p.copySlot = world.freeCopySlot(of: original)
             p.running = false
             p.activeProfile = ""
@@ -681,8 +690,9 @@ extension DemoServer {
         } else {
             world.projects.append(DemoWorld.Project(
                 name: name, label: name, running: false,
-                services: [DemoWorld.Svc(name: "dev", cmd: "npm run dev", port: 3000,
-                                         running: false)]))
+                services: [empty
+                    ? DemoWorld.Svc(name: "dev", cmd: "echo 'configure me'", port: 0, running: false)
+                    : DemoWorld.Svc(name: "dev", cmd: "npm run dev", port: 3000, running: false)]))
             world.sidebarOrder.append(name)
             demoCreateTerminals(project: name, copyOf: nil)
         }
@@ -758,12 +768,6 @@ extension DemoServer {
     private func writeToShellAfter(_ seconds: Double, project: String, text: String) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             self?.demoWriteToShell(project: project, text: text)
-        }
-    }
-
-    private func writeToTerminalAfter(_ seconds: Double, id: String, text: String) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            self?.demoWriteToTerminal(id: id, text: text)
         }
     }
 
@@ -859,108 +863,107 @@ extension DemoServer {
     }
     """
 
-    private static let checkoutFormTsx = #"""
+    private static let checkoutFormTsx = """
     "use client"
-
     import { useState } from "react"
-    import { z } from "zod"
-    import { createPaymentIntent } from "../lib/payments"
+    import { Button } from "@/components/ui/button"
+    import { Input } from "@/components/ui/input"
+    import { formatPrice } from "@/lib/format"
+    import { createPaymentIntent, type PaymentMethod } from "@/lib/payments"
+    import { PaymentMethodPicker } from "./PaymentMethodPicker"
 
-    const checkoutSchema = z.object({
-      email: z.string().email("Enter a valid email"),
-      name: z.string().min(2, "Enter the name on the card"),
-      card: z.string().regex(/^\d{16}$/, "Enter a 16-digit card number"),
-      expiry: z.string().regex(/^\d{2}\/\d{2}$/, "Use MM/YY"),
-      cvc: z.string().regex(/^\d{3,4}$/, "Enter the security code"),
-    })
+    type CheckoutFormProps = {
+      cart: Cart
+      onComplete: () => void
+    }
 
-    type Errors = Partial<Record<string, string>>
-
-    export function CheckoutForm({ total }: { total: number }) {
-      const [errors, setErrors] = useState<Errors>({})
+    export function CheckoutForm({ cart, onComplete }: CheckoutFormProps) {
+      const [email, setEmail] = useState("")
+      const [method, setMethod] = useState<PaymentMethod>("card")
       const [submitting, setSubmitting] = useState(false)
+      const [error, setError] = useState<string | null>(null)
 
-      async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+      async function handleSubmit(event: React.FormEvent) {
         event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const parsed = checkoutSchema.safeParse(Object.fromEntries(form))
-        if (!parsed.success) {
-          setErrors(Object.fromEntries(
-            parsed.error.issues.map(issue => [issue.path[0], issue.message]),
-          ))
-          return
-        }
-        setErrors({})
         setSubmitting(true)
+        setError(null)
         try {
-          await createPaymentIntent({ amount: total, email: parsed.data.email })
+          const intent = await createPaymentIntent(cart, method)
+          await submitOrder({ email, intent, items: cart.items })
+          onComplete()
+        } catch {
+          setError("Payment failed. Please try again.")
         } finally {
           setSubmitting(false)
         }
       }
 
       return (
-        <form onSubmit={onSubmit} className="grid gap-4">
-          <Field name="email" label="Email" error={errors.email} />
-          <Field name="name" label="Name on card" error={errors.name} />
-          <Field name="card" label="Card number" error={errors.card} inputMode="numeric" />
-          <div className="grid grid-cols-2 gap-4">
-            <Field name="expiry" label="Expiry" error={errors.expiry} placeholder="MM/YY" />
-            <Field name="cvc" label="CVC" error={errors.cvc} inputMode="numeric" />
-          </div>
-          <button type="submit" disabled={submitting} className="btn-primary">
-            {submitting ? "Processing…" : "Pay now"}
-          </button>
+        <form onSubmit={handleSubmit} className="grid gap-4">
+          <Input
+            type="email"
+            name="email"
+            label="Email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <PaymentMethodPicker value={method} onChange={setMethod} />
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Placing order…" : `Pay ${formatPrice(cart.total)}`}
+          </Button>
         </form>
       )
     }
-    """#
+    """
 
     private static let checkoutPageTsx = """
-    import { CheckoutForm } from "../../components/CheckoutForm"
-    import { OrderSummary } from "../../components/OrderSummary"
-    import { getCart } from "../../lib/cart"
+    import { CheckoutForm } from "@/components/CheckoutForm"
+    import { OrderSummary } from "@/components/OrderSummary"
+    import { getCart } from "@/lib/cart"
 
-    export const metadata = { title: "Checkout — storefront" }
+    export const metadata = { title: "Checkout" }
 
     export default async function CheckoutPage() {
       const cart = await getCart()
+
       return (
-        <main className="mx-auto max-w-2xl px-6 py-12">
-          <h1 className="text-2xl font-semibold">Checkout</h1>
-          <OrderSummary items={cart.items} total={cart.total} />
-          <CheckoutForm total={cart.total} />
+        <main className="mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]">
+          <section>
+            <h1 className="text-2xl font-semibold">Checkout</h1>
+            <CheckoutForm cart={cart} />
+          </section>
+          <OrderSummary cart={cart} />
         </main>
       )
     }
     """
 
     private static let paymentsTs = """
-    import { z } from "zod"
+    import type { Cart } from "./cart"
 
-    const intentResponse = z.object({
-      id: z.string(),
-      clientSecret: z.string(),
-      status: z.enum(["requires_confirmation", "succeeded"]),
-    })
+    export type PaymentMethod = "card" | "apple-pay"
 
-    export type PaymentIntent = z.infer<typeof intentResponse>
+    export type PaymentIntent = {
+      id: string
+      amount: number
+      method: PaymentMethod
+    }
 
-    export async function createPaymentIntent(input: { amount: number; email: string }) {
+    export async function createPaymentIntent(
+      cart: Cart,
+      method: PaymentMethod,
+    ): Promise<PaymentIntent> {
       const res = await fetch("/api/payments/intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ amount: cart.total, method }),
       })
-      if (!res.ok) throw new Error("Payment intent failed")
-      return intentResponse.parse(await res.json())
-    }
-
-    export function formatAmount(cents: number) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-      }).format(cents / 100)
+      if (!res.ok) throw new Error("Could not start the payment")
+      return res.json()
     }
     """
 
@@ -971,19 +974,18 @@ extension DemoServer {
 
     ## Getting started
 
-    - `npm install`
-    - `npm run dev` — web on :3000
-    - `npm run api` — API on :4000
+    ```sh
+    npm install
+    npm run dev
+    ```
 
-    ## Scripts
+    ## Payments
 
-    - `npm test` — run the unit tests
-    - `npm run lint` — lint the codebase
+    Checkout talks to the new payments module in `lib/payments.ts`. Set
+    `PAYMENT_API_KEY` in `.env.local` before testing the flow locally.
 
-    ## Structure
+    ## Deployment
 
-    - `app/` — routes (App Router)
-    - `components/` — UI components
-    - `lib/` — payments, cart, and API helpers
+    Merging to `main` deploys to production. `npm test` and `npm run lint` run first.
     """
 }

@@ -8,10 +8,12 @@ import {
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { toWindowPoints, useInterfaceZoom } from "../interfaceZoom";
+import { useLivePage } from "../pageHoles/useLivePage";
 import { isWindows } from "../platform";
 import { popupDocument } from "./popupDocument";
 import { hexColor } from "./popupTheme";
 import type { PopupPageProps } from "./popupTypes";
+import { keepTabPage, letTabPageGo, takeTabPage, type TabPage } from "./tabPages";
 import { useFollowRect, type Rect } from "./useFollowRect";
 import { usePageAsks } from "./usePageAsks";
 import { usePagePayload } from "./usePagePayload";
@@ -34,14 +36,13 @@ export function NativePopupFrame({
   payload,
   width,
   height,
-  shown = true,
+  shown: active = true,
+  tabId,
   onFailure,
   onRefresh,
 }: PopupPageProps) {
   const holeRef = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
   // The size the page last had on screen, kept while it's parked.
   const sizeRef = useRef<Rect | null>(null);
   const push = useMemo(
@@ -53,15 +54,24 @@ export function NativePopupFrame({
   );
   const first = usePagePayload(html, base, payload, push);
   const onAsk = usePageAsks(onRefresh);
+  // A card's page is part of a popup, which nothing opens over.
+  const inTab = first.view === "tab";
+  const page = useLivePage(inTab && opened ? `popup-${opened}` : null, holeRef, active);
+  const shown = inTab ? page.shown : active;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
 
   useEffect(() => {
     const hole = holeRef.current;
     if (!hole) return;
-    // A tab's page outlives the cards that open while it's up (see popup_view.rs).
-    const id = (first.view === "tab" ? "tab-" : "") + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
     const r = hole.getBoundingClientRect();
     const rect = { x: r.left, y: r.top, width: r.width, height: r.height };
-    sizeRef.current = rect;
+    const look = { html, base, mode: first.theme.mode };
+    const before = tabId ? takeTabPage(tabId, look) : null;
+    sizeRef.current = before && rect.width === 0 ? before.size : rect;
+    // A tab's page outlives the cards that open while it's up (see popup_view.rs).
+    const id =
+      before?.id ?? (first.view === "tab" ? "tab-" : "") + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
     let live = true;
     // A page that never finishes loading (its script stuck) is closed by the app.
     const offFailed = EventsOn("popup-view-failed", (failed?: { id?: string; error?: string }) => {
@@ -71,12 +81,17 @@ export function NativePopupFrame({
       if (asked?.id !== id) return;
       onAsk(asked.message, (reply) => void PopupViewReply(id, JSON.stringify(reply)).catch(() => {}));
     });
-    PopupViewOpen(
-      id,
-      popupDocument(html, { ...first, post: PAGE_POST + id }, base),
-      toWindowPoints(shownRef.current ? rect : parked(rect)),
-      hexColor(first.theme.colors.bg),
-    ).then(
+    const ready =
+      before?.ready ??
+      PopupViewOpen(
+        id,
+        popupDocument(html, { ...first, post: PAGE_POST + id }, base),
+        toWindowPoints(shownRef.current ? rect : parked(rect)),
+        hexColor(first.theme.colors.bg),
+      );
+    const held: TabPage = { id, ...look, size: rect, ready };
+    if (tabId) keepTabPage(tabId, held);
+    ready.then(
       () => live && setOpened(id),
       (err: unknown) => live && onFailure(`Couldn't open the page: ${err}`),
     );
@@ -85,9 +100,10 @@ export function NativePopupFrame({
       offFailed();
       offAsked();
       setOpened(null);
-      void PopupViewClose(id).catch(() => {});
+      if (tabId) letTabPageGo(tabId, { ...held, size: sizeRef.current ?? rect });
+      else void PopupViewClose(id).catch(() => {});
     };
-  }, [html, base, first, onFailure, onAsk]);
+  }, [tabId, html, base, first, onFailure, onAsk]);
 
   useEffect(() => {
     if (opened && !shown && sizeRef.current) {
@@ -113,5 +129,9 @@ export function NativePopupFrame({
     if (sizeRef.current) follow(sizeRef.current);
   }, [zoom, follow]);
 
-  return <div ref={holeRef} style={{ width, height }} />;
+  return (
+    <div ref={holeRef} style={{ width, height, background: page.backing }}>
+      {page.still && <img src={page.still} alt="" className="h-full w-full" />}
+    </div>
+  );
 }

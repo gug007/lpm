@@ -18,13 +18,19 @@ internal fun widgetAsk(push: JsonObject): AgentWidgetAsk? {
     val ts = push.numberLong("ts") ?: return null
     val offered = push.strings("actions").orEmpty().mapNotNull(AgentAnswerAction::of).toSet()
     if (offered.containsAll(listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny))) {
-        PushDialog.parse(push.obj("dialog"))?.let { return it.widgetAsk(ts) }
+        PushDialog.parse(push.obj("dialog"))?.let {
+            return it.widgetAsk(ts).offering(offered)
+        }
     }
     if (AgentAnswerAction.Pick !in offered) return null
-    return PushChoices.parse(push.obj("dialog"))?.widgetAsk(ts)
+    return PushChoices.parse(push.obj("dialog"))?.widgetAsk(ts)?.offering(offered)
 }
 
-private fun PushDialog.widgetAsk(ts: Long) = AgentWidgetAsk(
+private fun AgentWidgetAsk.offering(actions: Set<AgentAnswerAction>) =
+    if (AgentAnswerAction.Input in actions) this else copy(input = null)
+
+/** A permission prompt, as its alert or a live update carries it. */
+fun PushDialog.widgetAsk(ts: Long) = AgentWidgetAsk(
     id = id,
     ts = ts,
     question = question,
@@ -33,7 +39,8 @@ private fun PushDialog.widgetAsk(ts: Long) = AgentWidgetAsk(
         AgentWidgetAsk.Option(AgentWidgetAsk.Action.Allow, allowKey, "Allow"),
         AgentWidgetAsk.Option(AgentWidgetAsk.Action.Deny, "", "Deny")
     ),
-    written = inputKey != null
+    written = inputKey != null,
+    input = inputKey?.let { AgentWidgetAsk.Input(it, inputTitle) }
 )
 
 private fun PushChoices.widgetAsk(ts: Long) = AgentWidgetAsk(
@@ -44,7 +51,8 @@ private fun PushChoices.widgetAsk(ts: Long) = AgentWidgetAsk(
     options = choices.map {
         AgentWidgetAsk.Option(AgentWidgetAsk.Action.Pick, it.key, it.label)
     },
-    written = inputKey != null
+    written = inputKey != null,
+    input = inputKey?.let { AgentWidgetAsk.Input(it, inputTitle) }
 )
 
 /** An option pressed on the Agents widget, as its Mac takes it. */

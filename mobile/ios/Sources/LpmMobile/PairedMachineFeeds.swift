@@ -2,8 +2,8 @@ import Foundation
 import UIKit
 
 /// The other machines saved on this phone that are ticked in the title menu,
-/// kept connected while the projects list is up, so each one's projects and
-/// agents list as a section under the live Mac's own. A link only
+/// kept connected while the projects list is on screen, so each one's projects
+/// and agents list as a section under the live Mac's own. A link only
 /// reads the project list: it subscribes to no terminal and takes control of
 /// nothing, and it tells its Mac the phone is away, so that Mac still sends
 /// its notifications.
@@ -38,18 +38,58 @@ final class PairedMachineFeeds {
     private(set) var feeds: [UUID: Feed] = [:]
 
     @ObservationIgnored private var links: [UUID: FeedLink] = [:]
+    @ObservationIgnored private var wanted: [MacRecord] = []
+    @ObservationIgnored private var listShown = false
+    @ObservationIgnored private var listsUp = 0
+    @ObservationIgnored private var leaving: DispatchWorkItem?
 
-    /// Keep exactly `records` connected, opening the new ones and closing the rest.
+    /// How long the links stay up after the list goes off screen, for a quick look
+    /// at a project and back.
+    private static let leaveGrace: TimeInterval = 30
+
+    /// Keep `records` listed: connected while the list is on screen.
     func keep(_ records: [MacRecord]) {
-        let wanted = Dictionary(records.map { ($0.localId, $0) }, uniquingKeysWith: { a, _ in a })
-        for (id, link) in links where wanted[id] == nil {
+        wanted = records
+        connect()
+    }
+
+    /// A projects list came on screen or went off it. With none on screen, the
+    /// links close after a grace, and each section keeps what its machine last
+    /// listed until a list is back and it answers again.
+    func listAppeared(_ appeared: Bool) {
+        listsUp = max(0, listsUp + (appeared ? 1 : -1))
+        leaving?.cancel()
+        leaving = nil
+        guard listsUp == 0 else {
+            listShown = true
+            connect()
+            return retryNow()
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.leaving = nil
+            self.listShown = false
+            self.connect()
+        }
+        leaving = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.leaveGrace, execute: work)
+    }
+
+    /// Connect exactly the machines the list shows now, opening the new ones and
+    /// closing the rest.
+    private func connect() {
+        let listed = Dictionary(wanted.map { ($0.localId, $0) }, uniquingKeysWith: { a, _ in a })
+        let live = listShown ? listed : [:]
+        for (id, link) in links where live[id] == nil {
             link.stop()
             links[id] = nil
+        }
+        for id in feeds.keys where listed[id] == nil {
             feeds[id] = nil
         }
-        for (id, record) in wanted where links[id] == nil {
+        for (id, record) in live where links[id] == nil {
             guard let credential = Keychain.load(for: id) else { continue }
-            feeds[id] = Feed()
+            feeds[id] = Feed(projects: feeds[id]?.projects)
             let link = FeedLink(record: record, credential: credential) { [weak self] update in
                 self?.apply(id, update)
             }
@@ -175,7 +215,7 @@ private final class FeedLink {
         teardown()
         guard !stopped else { return }
         onUpdate(.state(.offline))
-        let delay = Self.retryDelays[min(failures, Self.retryDelays.count - 1)]
+        let delay = Self.retryDelays[min(failures, Self.retryDelays.count - 1)] * .random(in: 0.85...1.15)
         failures += 1
         let work = DispatchWorkItem { [weak self] in
             self?.retry = nil

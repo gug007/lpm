@@ -273,9 +273,7 @@ fn read_fields<S: AsRef<str>>(
         if indent(line) <= column.unwrap_or(0) {
             continue;
         }
-        if std::mem::take(&mut value_below)
-            && indent(line) <= column.unwrap_or(0) + VALUE_INDENT
-        {
+        if std::mem::take(&mut value_below) && indent(line) <= column.unwrap_or(0) + VALUE_INDENT {
             set_value(last, line.trim());
             continue;
         }
@@ -323,7 +321,11 @@ fn set_value(field: &mut McpFormField, shown: &str) {
     }
     let value = rest.unwrap_or(shown);
     let holds = value != "▾" && value != UNSET && value != PLACEHOLDER;
-    field.value = if holds { value.to_string() } else { String::new() };
+    field.value = if holds {
+        value.to_string()
+    } else {
+        String::new()
+    };
 }
 
 /// What names a form whatever is filled in on it, as `sameMcpForm` compares

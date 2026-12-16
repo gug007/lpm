@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// The card neighbouring steps share, a line each with a hairline between. The
-/// compact chat draws them as plain lines, as the terminal does, each thought at the
+/// Neighbouring steps as plain lines, as the terminal draws them, each thought at the
 /// end of the step it came with.
 struct ConversationStepsCard: View {
-    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let steps: [ConversationStep]
     let live: Bool
     /// The edit whose diff shows under its line.
@@ -12,27 +10,16 @@ struct ConversationStepsCard: View {
     let actions: ConversationRowActions
 
     var body: some View {
-        if density == .compact {
-            VStack(spacing: 0) {
-                ForEach(stepLines(steps)) { line in
-                    self.line(line.step, thought: line.thought?.tool)
-                }
+        VStack(spacing: 0) {
+            ForEach(stepLines(steps)) { line in
+                self.line(line.step, thought: line.thought?.tool)
             }
-            .environment(\.plainSteps, true)
-        } else {
-            VStack(spacing: 0) {
-                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                    if index > 0 { ConversationHairline() }
-                    line(step)
-                }
-            }
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
+        .environment(\.plainSteps, true)
     }
 
     @ViewBuilder
-    private func line(_ step: ConversationStep, thought: ConversationTool? = nil) -> some View {
+    private func line(_ step: ConversationStep, thought: ConversationTool?) -> some View {
         switch step {
         case .tool(let item):
             if let tool = item.tool, tool.isThought {
@@ -66,5 +53,18 @@ struct ConversationHairline: View {
             .fill(Color.primary.opacity(0.09))
             .frame(height: 1)
             .accessibilityHidden(true)
+    }
+}
+
+private struct PlainStepsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Steps draw as plain lines rather than as a card's: subagents and teammates keep
+    /// cards of their own.
+    var plainSteps: Bool {
+        get { self[PlainStepsKey.self] }
+        set { self[PlainStepsKey.self] = newValue }
     }
 }

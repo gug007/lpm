@@ -30,10 +30,13 @@ object Wire :
     WireConversation,
     WireTalk,
     WireRunAfter,
+    WireTellWhen,
     WireTodos,
     WireQueued,
     WireMcp,
-    WireStartCheck {
+    WireStartCheck,
+    WireTabShare,
+    WirePrReview {
     fun json(obj: JsonObject): String = obj.toString()
 
     /**

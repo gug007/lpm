@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.ComposerAction
 import cx.lpm.mobile.core.model.ControlOwner
 import cx.lpm.mobile.core.model.ConversationUpdate
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DictationEvent
 import cx.lpm.mobile.core.model.DirListing
@@ -75,6 +76,7 @@ import cx.lpm.mobile.core.protocol.AnswersReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
+import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.McpServersInbound
@@ -84,8 +86,13 @@ import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.StartCheckReply
 import cx.lpm.mobile.core.protocol.StartFixReply
+import cx.lpm.mobile.core.protocol.TabShareInbound
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
+import cx.lpm.mobile.core.protocol.TellWhenAnswer
+import cx.lpm.mobile.core.protocol.TellWhenDone
+import cx.lpm.mobile.core.protocol.TellWhenList
+import cx.lpm.mobile.core.protocol.TerminalRunFrame
 import cx.lpm.mobile.core.protocol.TodoList
 import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
 import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
@@ -279,9 +286,13 @@ abstract class LpmClientCallbacks {
     // The review's extras: secrets, branch scope, the PR review, check logs, saves.
     var onGitExtras: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
 
+    // Reviewing pull requests: the ones waiting on you, one opened, a review sent.
+    var onPrReview: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
+
     // An agent tab's conversation, its earlier entries, and what one tool call held.
     var onConversation: ((update: ConversationUpdate) -> Unit)? = null
     var onConversationPage: ((reply: ConversationPageReply) -> Unit)? = null
+    var onConversationPins: ((reply: ConversationPinsReply) -> Unit)? = null
     var onConversationDetail: ((reply: ConversationDetailReply) -> Unit)? = null
     var onConversationImage: ((reply: ConversationImageReply) -> Unit)? = null
 
@@ -294,6 +305,13 @@ abstract class LpmClientCallbacks {
     var onRunAfter: ((reply: RunAfterList) -> Unit)? = null
     var onRunAfterOptions: ((reply: RunAfterOptionsReply) -> Unit)? = null
     var onRunAfterArm: ((reply: RunAfterArmReply) -> Unit)? = null
+
+    // Tell Me When It Finishes: what runs in a terminal open here, everything the Mac
+    // will tell of, its answer to being asked, and the news.
+    var onTerminalRun: ((frame: TerminalRunFrame) -> Unit)? = null
+    var onTellWhens: ((reply: TellWhenList) -> Unit)? = null
+    var onTellWhen: ((reply: TellWhenAnswer) -> Unit)? = null
+    var onTellWhenDone: ((frame: TellWhenDone) -> Unit)? = null
 
     // To-dos: the Mac's whole list, as the answer to every change and as a push.
     var onTodos: ((reply: TodoList) -> Unit)? = null
@@ -382,6 +400,7 @@ abstract class LpmClientCallbacks {
     var onStartCheck: ((reply: StartCheckReply) -> Unit)? = null
     var onStartFix: ((reply: StartFixReply) -> Unit)? = null
     var onStopAgent: ((reqId: String, back: Boolean?) -> Unit)? = null
+    var onAgentMode: ((reply: Inbound.AgentMode) -> Unit)? = null
     var onUndoTurns: ((reply: UndoTurnsReply) -> Unit)? = null
     var onUndoTurnPlan: ((reply: UndoTurnPlanReply) -> Unit)? = null
     var onUndoTurn: ((reply: UndoTurnReply) -> Unit)? = null
@@ -432,7 +451,10 @@ abstract class LpmClientCallbacks {
     var onRenameProject: ((project: String, error: String?) -> Unit)? = null
     var onSetProjectAbout: ((project: String, error: String?) -> Unit)? = null
     var onSetCopyPorts: ((project: String, error: String?) -> Unit)? = null
+    var onCopyScripts: ((project: String, scripts: CopyScripts?, error: String?) -> Unit)? = null
+    var onRemoveWarning: ((warning: String) -> Unit)? = null
     var onLinkIcon: ((url: String, icon: String?) -> Unit)? = null
+    var onFile: ((project: String, path: String, text: String?) -> Unit)? = null
     var onSetWorkStatus: ((project: String, error: String?) -> Unit)? = null
     var onSetAutoPull: ((project: String, error: String?) -> Unit)? = null
     var onClaudeAccounts: ((accounts: ClaudeAccounts?) -> Unit)? = null
@@ -509,6 +531,7 @@ abstract class LpmClientCallbacks {
     // lpm commands: every reply and the `lpmCommandsChanged` push.
     var onLpmCommands: ((frame: LpmCommandsInbound) -> Unit)? = null
     var onMcpServers: ((frame: McpServersInbound) -> Unit)? = null
+    var onTabShares: ((frame: TabShareInbound) -> Unit)? = null
 
     // Notes replies, each carrying the keys its request was addressed by (out of order).
     var onNotesChats: ((project: String, chats: List<NoteChat>, error: String?) -> Unit)? = null

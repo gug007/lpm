@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { CHECKSUM_COMMANDS, formatSize } from "@/lib/downloads";
+import { CHECKSUM_COMMANDS, formatSize, WINDOWS_CHECKSUM_ID } from "@/lib/downloads";
 import type { ReleaseVerification } from "@/lib/release-verification";
 import { SafetyDisclosure } from "./safety-disclosure";
 import { TrackedAssetLink } from "./tracked-asset-link";
@@ -54,7 +54,8 @@ export function ReleaseChecksums({
         {release.assets.map((asset) => (
           <div
             key={asset.filename}
-            className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-black/20 px-3 py-2"
+            id={asset.os === "windows" ? WINDOWS_CHECKSUM_ID : undefined}
+            className="scroll-mt-72 rounded-lg target:ring-2 target:ring-gray-900 dark:target:ring-white border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-black/20 px-3 py-2"
           >
             <dt className="flex flex-wrap items-baseline justify-between gap-x-4">
               <TrackedAssetLink

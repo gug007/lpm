@@ -86,11 +86,20 @@ private fun eventText(job: AutomationJob): String {
             if (job.eventSearch.isNotEmpty()) append(" matching ${job.eventSearch}")
         }
 
-        else -> if (job.eventFrom.isEmpty()) {
+        "issueLabeled", "issueAssigned" -> if (job.eventOn == "issueAssigned") {
+            "When an issue is assigned to me${linearWords(job)}"
+        } else {
+            "When an issue gets the ${orWords(job.eventLabels)} label${linearWords(job)}"
+        }
+
+        "agentFinished" -> if (job.eventFrom.isEmpty()) {
             "When an agent finishes"
         } else {
             "When an agent finishes in ${orWords(job.eventFrom)}"
         }
+
+        // One a newer Mac knows.
+        else -> "On an event"
     }
     return if (job.eventAtMost == "day") "$text, once a day" else text
 }
@@ -98,6 +107,16 @@ private fun eventText(job: AutomationJob): String {
 /** "a PR", or "a PR into main or release": the branches name what it merges into. */
 private fun pullRequestWords(job: AutomationJob): String =
     if (job.eventBranches.isEmpty()) "a PR" else "a PR into ${orWords(job.eventBranches)}"
+
+/**
+ * " in Linear", or " in Linear's ENG team": where an issue event's issues are,
+ * when that isn't the repository itself.
+ */
+private fun linearWords(job: AutomationJob): String = when {
+    job.eventTracker != "linear" -> ""
+    job.eventTeam.isEmpty() -> " in Linear"
+    else -> " in Linear's ${job.eventTeam} team"
+}
 
 /** "a, b or c". */
 private fun orWords(words: List<String>): String {

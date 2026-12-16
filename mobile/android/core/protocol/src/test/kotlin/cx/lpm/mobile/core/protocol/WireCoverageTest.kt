@@ -17,7 +17,8 @@ class WireCoverageTest {
         "actionBgOutput", "cancelActionBackground", "backgroundRuns", "newTerminal",
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "duplicate",
         "duplicateDefaults", "remove", "renameProject", "setProjectAbout", "setCopyPorts",
-        "linkIcon",
+        "copyScripts", "setCopyScripts", "allowCopyScripts",
+        "linkIcon", "readFile",
         "setWorkStatus", "setAutoPull",
         "claudeAccounts", "setClaudeAccount", "sidebarCreateFolder", "sidebarRenameFolder",
         "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk", "start", "stop", "toggleService",
@@ -57,16 +58,19 @@ class WireCoverageTest {
         "sleepNow",
         "sleepWhenIdle", "launchLpm",
         "conversationWatch", "conversationUnwatch", "conversationPage", "conversationDetail",
+        "conversationPin", "conversationUnpin",
         "answers", "talkPlan", "talkRun", "runAfterList", "runAfterOptions", "runAfterArm",
-        "runAfterCancel", "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
+        "runAfterCancel", "tellWhen", "tellWhenCancel", "tellWhenList",
+        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
         "queued", "queuePrompt", "queuedSendNow", "queuedRemove",
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
-        "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled"
+        "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
+        "tabShares", "shareTab", "shareEdit", "prReviewRequests", "pr"
     )
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(244, iosBuilders.toSet().size)
+        assertEquals(258, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

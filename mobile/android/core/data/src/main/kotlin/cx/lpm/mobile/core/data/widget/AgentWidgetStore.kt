@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.model.AgentWidgetAnswer
 import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.model.AgentWidgetMac
 import cx.lpm.mobile.core.model.AgentWidgetRow
+import cx.lpm.mobile.core.model.AgentWidgetWait
 import cx.lpm.mobile.core.model.agentProviderLabel
 import cx.lpm.mobile.core.model.keepingAsks
 import cx.lpm.mobile.core.model.numberLong
@@ -69,7 +70,8 @@ class AgentWidgetStore internal constructor(
     private fun save(mac: AgentWidgetMac, confirming: Boolean) = update { macs ->
         val index = macs.indexOfFirst { it.id == mac.id }
         val kept = if (index < 0) mac else mac.keepingAsks(macs[index])
-        val seen = kept.copy(seenAt = now())
+        val at = now()
+        val seen = kept.copy(seenAt = at, listedAt = at)
         when {
             index < 0 -> macs + seen
             !confirming && macs[index].rows == seen.rows && macs[index].name == mac.name -> null
@@ -88,15 +90,22 @@ class AgentWidgetStore internal constructor(
         update { macs -> macs.with(news, now()) }
     }
 
-    /** A withdrawal of statuses the Mac cleared: their rows go too. */
-    fun apply(clear: PushClear) = update { macs ->
+    /** A withdrawal of statuses the Mac cleared: their rows go too. Whether any did. */
+    fun apply(clear: PushClear): Boolean = update { macs ->
         val next = macs.map { mac ->
             val rows = if (serverIdsMatch(mac.id, clear.serverId)) {
                 mac.rows.withdrawing { StatusIdentity(it.project, it.key) in clear.entries }
             } else {
                 mac.rows
             }
-            if (rows == mac.rows) mac else mac.copy(rows = rows, seenAt = now())
+            if (rows == mac.rows) return@map mac
+            val at = now()
+            val removed = mac.rows.map { it.identity } - rows.map { it.identity }.toSet()
+            mac.copy(
+                rows = rows,
+                seenAt = at,
+                cleared = mac.cleared + removed.associateWith { at }
+            )
         }
         next.takeIf { it != macs }
     }
@@ -106,12 +115,18 @@ class AgentWidgetStore internal constructor(
         macs.settled(answer, outcome, now()).takeIf { it != macs }
     }
 
+    /** How an answer sent from a notification or the watch went, on its wait's row. */
+    fun answered(wait: AgentWidgetWait, outcome: AgentWidgetAnswer.Outcome) = update { macs ->
+        macs.settled(wait, outcome, now()).takeIf { it != macs }
+    }
+
     @Synchronized
-    private fun update(change: (List<AgentWidgetMac>) -> List<AgentWidgetMac>?) {
-        val next = change(mutableMacs.value) ?: return
+    private fun update(change: (List<AgentWidgetMac>) -> List<AgentWidgetMac>?): Boolean {
+        val next = change(mutableMacs.value) ?: return false
         mutableMacs.value = next
         write(next)
         surface.refresh()
+        return true
     }
 
     private fun read(): List<AgentWidgetMac> = try {
@@ -141,6 +156,7 @@ class AgentWidgetStore internal constructor(
 private data class AgentPush(
     val macId: String,
     val project: String,
+    val projectLabel: String?,
     val key: String,
     val terminalId: String?,
     val tab: String,
@@ -156,6 +172,7 @@ private data class AgentPush(
             return AgentPush(
                 macId = o.string("serverId")?.takeIf { it.isNotEmpty() } ?: return null,
                 project = o.string("project")?.takeIf { it.isNotEmpty() } ?: return null,
+                projectLabel = o.string("projectLabel")?.takeIf { it.isNotEmpty() },
                 key = o.string("key")?.takeIf { it.isNotEmpty() } ?: return null,
                 terminalId = o.string("terminalId")?.takeIf { it.isNotEmpty() },
                 tab = o.string("terminal").orEmpty(),
@@ -193,7 +210,8 @@ private fun List<AgentWidgetMac>.with(news: AgentPush, now: Long): List<AgentWid
         },
         until = if (done) news.stamp else null,
         ask = news.ask,
-        answered = false
+        answered = false,
+        projectLabel = news.projectLabel ?: base.projectLabel
     )
     val rows = if (previous ==
         null

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The thought that came with a step, at the end of its line in the compact chat: a
-/// brain and how long it took ("24s"), which opens to the words when the transcript
-/// kept them. The desktop's ConversationThoughtLine.
+/// The thought that came with a step, at the end of its line: a brain and how long it
+/// took ("24s"), which opens to the words when the transcript kept them. The desktop's
+/// ConversationThoughtLine.
 struct ConversationThoughtChip: View {
     let tool: ConversationTool
     @Binding var open: Bool

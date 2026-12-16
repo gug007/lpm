@@ -199,6 +199,45 @@ pub(crate) fn set_text_key(doc: &mut serde_norway::Value, key: &str, wanted: &st
     true
 }
 
+/// Sets a key on a project's YAML, or removes it with None. False when nothing
+/// changed.
+pub(crate) fn set_key(
+    doc: &mut serde_norway::Value,
+    key: &str,
+    value: Option<serde_norway::Value>,
+) -> Result<bool, String> {
+    let map = doc
+        .as_mapping_mut()
+        .ok_or_else(|| "The config file isn't valid.".to_string())?;
+    if map.get(key) == value.as_ref() {
+        return Ok(false);
+    }
+    match value {
+        Some(v) => {
+            map.insert(key.into(), v);
+        }
+        None => {
+            map.shift_remove(key);
+        }
+    }
+    Ok(true)
+}
+
+/// A config file parsed as a YAML mapping, or an empty mapping when it is
+/// missing / unreadable / not a mapping (a fresh registry, say).
+pub(crate) fn read_yaml_doc(path: &std::path::Path) -> serde_norway::Value {
+    std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_norway::from_slice::<serde_norway::Value>(&b).ok())
+        .filter(serde_norway::Value::is_mapping)
+        .unwrap_or_else(|| serde_norway::Value::Mapping(serde_norway::Mapping::new()))
+}
+
+/// The project `name` is a copy of, or itself when it's no copy.
+pub(crate) fn original_of(name: &str) -> String {
+    peek_parent(name).unwrap_or_else(|| name.to_string())
+}
+
 /// config.PeekParent: a project's `parent_name`, or None when absent/empty/unreadable.
 pub fn peek_parent(name: &str) -> Option<String> {
     let y = parse_project_yaml(name).ok()?;
@@ -2693,7 +2732,12 @@ fn to_project_info(
     // no services -> no Start button.
     let parent_step = merge_parent_services_profiles(file_name, &mut services, &mut yaml.profiles);
     merge_repo_services_profiles(&root, is_remote, &mut services, &mut yaml.profiles);
-    let shift = project_shift(&yaml.parent_name, &yaml.copy_ports, &yaml.copy_slot, parent_step);
+    let shift = project_shift(
+        &yaml.parent_name,
+        &yaml.copy_ports,
+        &yaml.copy_slot,
+        parent_step,
+    );
     let moved = crate::copyports_app::move_services(shift, &mut services, &pinned);
     let all_names: Vec<String> = services.keys().cloned().collect();
     let recovered_state = if running {
@@ -2773,7 +2817,10 @@ fn to_project_info(
         .map(|(pname, names)| json!({ "name": pname, "services": names }))
         .collect();
 
-    let held = repo_trust::held(&root, is_remote);
+    let mut held = repo_trust::held(&root, is_remote);
+    if !yaml.parent_name.is_empty() {
+        crate::copy_scripts::drop_held_entries(&mut held);
+    }
     let mut info = json!({
         "name": file_name,
         "session": session,
@@ -2998,7 +3045,7 @@ pub fn remote_project_roots() -> Vec<(String, SshSettings)> {
 }
 
 /// Saved project order from settings (`projectOrder`).
-fn project_order() -> Vec<String> {
+pub(crate) fn project_order() -> Vec<String> {
     load_settings()
         .get("projectOrder")
         .and_then(|v| v.as_array())

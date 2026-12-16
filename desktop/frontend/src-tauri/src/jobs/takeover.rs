@@ -111,7 +111,7 @@ pub(crate) fn take_over(project: &str, job_id: &str) -> Result<Value, String> {
 
 /// `take_over` for a caller with no window of its own to open the tab in.
 pub(crate) fn take_over_in_app(app: &AppHandle, project: &str, job_id: &str) -> Result<(), String> {
-    if app.get_webview_window("main").is_none() {
+    if app.get_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {} to carry the run on in a terminal.",
             crate::sys::MACHINE

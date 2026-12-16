@@ -21,11 +21,13 @@ tags: [demo, projects, talk]
 - assertVisible: "1 step"
 - assertVisible: "Restart"
 - assertVisible: "storefront · every service"
-- assertVisible: "Nothing runs until you approve"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-steps-plan
-- tapOn: "Change"
+# The first Change is the whole plan's; this one is the step's.
+- tapOn:
+    text: "Change"
+    below: "Say what to change"
 - assertVisible: "Stop"
 - assertVisible: "Remove"
 - takeScreenshot: 2-step-menu

@@ -12,16 +12,13 @@ struct TerminalTarget: Hashable, Identifiable {
 
 /// A screen the projects list or a notification tap opens past a project's own.
 enum NotificationRoute: Hashable {
-    case automations
     case terminal(project: String, id: String)
     case automation(project: String, id: String)
     case weeklyRecap
     case changes(project: String)
     case usage
     case stats
-    case todos
     case messages
-    case reply(project: String, terminal: String)
 }
 
 // Root view: show pairing until at least one Mac is saved, then the projects list.
@@ -30,10 +27,9 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
-    // Nav path so a notification tap can deep-link straight to its destination.
-    // In two columns it is the detail column's, over the project picked there.
-    @State private var path = NavigationPath()
-    @State private var picked: String?
+    // The tab showing and each one's path, so a notification tap can deep-link
+    // straight to its destination.
+    @State private var place = HomePlace()
     // A notification target whose project the list doesn't have yet.
     @State private var awaitedProject: NotificationOpenTarget?
 
@@ -41,24 +37,24 @@ struct ContentView: View {
         Group {
             if model.macs.isEmpty {
                 NavigationStack { PairingView() }
-                    .modifier(SessionAlerts())
             } else if twoColumns {
-                ProjectsSplitView(selection: $picked, path: $path)
+                ProjectsSplitView(place: $place)
+                    .modifier(HomeSheets())
             } else {
-                NavigationStack(path: $path) { ProjectsView() }
+                HomeTabs(place: $place)
+                    .modifier(HomeSheets())
             }
         }
-        // A path built for one layout means nothing in the other; the project
-        // picked beside the list stays open on its own.
-        .onChange(of: twoColumns) { _, now in
-            var next = NavigationPath()
-            if !now, let picked { next.append(picked) }
-            path = next
+        .modifier(SessionAlerts())
+        .onChange(of: twoColumns) { _, now in place.columnsChanged(two: now) }
+        .onChange(of: model.homeTabs) { _, tabs in
+            if !tabs.contains(place.tab) { place.select(.projects) }
         }
         .modifier(ConnectionSheets())
         .modifier(StartCheckSheets())
         .modifier(GenerateSheets())
         .modifier(SignInSheets())
+        .modifier(ShareKnockSheets())
         .background { AgentWidgetPublisher() }
         .background { ShareDirectoryPublisher() }
         .background { LiveActivityPublisher() }
@@ -92,7 +88,10 @@ struct ContentView: View {
         .onChange(of: model.pendingNotificationTarget) { _, _ in consumePendingOpen() }
         .onChange(of: model.projectsLoaded) { _, _ in consumePendingOpen() }
         .onChange(of: model.talkOffered) { _, _ in consumePendingOpen() }
-        .onChange(of: model.activeMacId) { _, _ in consumePendingOpen() }
+        .onChange(of: model.activeMacId) { _, _ in
+            place.macChanged()
+            consumePendingOpen()
+        }
         .onChange(of: model.projects.map(\.name)) { _, _ in
             consumePendingOpen()
             if !model.demoMode { FocusProjects.remember(model.projects) }
@@ -128,14 +127,14 @@ struct ContentView: View {
                 model.pendingNotificationTarget = nil
                 return
             }
-            path = NavigationPath()
+            place.open(twoColumns: twoColumns)
             model.notificationOpens += 1
             model.switchTo(mac)
             return
         }
-        // An `lpm generate` or `lpm signin` request shows itself once the Mac's
-        // list arrives.
-        if target.kind == .generate || target.kind == .signin {
+        // An `lpm generate` or `lpm signin` request, or someone asking into a
+        // shared tab, shows itself once the Mac's list arrives.
+        if [.generate, .signin, .share].contains(target.kind) {
             model.notificationOpens += 1
             model.pendingNotificationTarget = nil
             return
@@ -147,11 +146,11 @@ struct ContentView: View {
             model.pendingNotificationTarget = nil
             return
         }
-        // Talk, asked for from Siri or Control Center: its sheet, on the projects
+        // Talk, asked for from Siri or Control Center: its sheet, over the projects
         // list, once the Mac can make plans.
         if target.kind == .talk {
             guard model.talkOffered else { awaitedProject = target; return }
-            if !twoColumns { path = NavigationPath() }
+            if !twoColumns { place.open(twoColumns: false) }
             model.talk.begin()
             model.notificationOpens += 1
             model.pendingNotificationTarget = nil
@@ -172,7 +171,7 @@ struct ContentView: View {
             routes = [.terminal(project: target.project, id: id)]
         case .automation:
             guard let id = target.itemId else { return }
-            routes = [.automations, .automation(project: target.project, id: id)]
+            routes = [.automation(project: target.project, id: id)]
         case .recap:
             routes = [.weeklyRecap]
         case .changes:
@@ -185,27 +184,27 @@ struct ContentView: View {
             guard known else { awaitedProject = target; return }
             project = target.project
             model.pendingNewTab = target.project
-        case .keepAwake, .generate, .signin, .talk:
+        case .keepAwake, .generate, .signin, .share, .talk:
             return
         }
-        var next = NavigationPath()
-        if twoColumns {
-            picked = project
-        } else if let project {
-            next.append(project)
-        }
-        for route in routes { next.append(route) }
-        path = next
+        var next = place
+        next.open(project: project, routes, twoColumns: twoColumns,
+                  offTerminal: model.headsUp.terminalOnScreen != nil)
         model.notificationOpens += 1
         model.pendingNotificationTarget = nil
+        guard !twoColumns, next.tab != place.tab else { return place = next }
+        // A screen put on a tab that isn't showing yet can come up blank, so the tab
+        // goes first and what's on it after.
+        place.select(next.tab)
+        DispatchQueue.main.async { place = next }
     }
 }
 
 struct ProjectsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.detailOpener) private var opener
-    /// In two columns: the project open beside the list.
-    var selection: Binding<String?>?
+    /// In two columns: what's open beside the list.
+    var selection: Binding<SidebarPick?>?
     @State private var expandedOverride: [String: Bool] = [:]
     @State private var showingSettings = false
     @State private var addingProject = false
@@ -365,11 +364,11 @@ struct ProjectsView: View {
     @ViewBuilder
     private func rowLink<Label: View>(_ name: String, @ViewBuilder label: () -> Label) -> some View {
         if let selection {
-            Button { selection.wrappedValue = name } label: {
+            Button { selection.wrappedValue = .project(name) } label: {
                 label().frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .tag(name)
+            .tag(SidebarPick.project(name))
         } else {
             NavigationLink(value: name, label: label)
         }
@@ -451,12 +450,10 @@ struct ProjectsView: View {
 
     var body: some View {
         let pinned = model.pinnedProjects
-        let unreadReplies = model.agentReplies().filter(\.unread)
+        let unreadMessages = model.agentReplies().count(where: \.unread)
         projectList {
+            if let selection { HomeSidebarRows(selection: selection) }
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
-            if !unreadReplies.isEmpty {
-                RepliesStrip(replies: unreadReplies)
-            }
             if !pinned.isEmpty {
                 Section("Pinned") {
                     ForEach(pinned) { pinnedLink($0) }
@@ -498,8 +495,7 @@ struct ProjectsView: View {
         .restsAtBottom($usageRest, present: !listIsEmpty && !model.currentUsageRows(at: .now).isEmpty,
                        ready: model.projectsLoaded) { await model.refreshProjects() }
         .feedsUsageRows()
-        .showsAgentEdges(rows: edgeRows, inView: rowsInView)
-        .modifier(TalkSheetPresenter())
+        .showsAgentEdges(rows: edgeRows, inView: rowsInView, overTabs: selection == nil)
         .safeAreaInset(edge: .bottom) {
             UndoBar(message: model.pendingAgentArchive?.message) { model.undoAgentArchive() }
         }
@@ -524,6 +520,8 @@ struct ProjectsView: View {
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
         // Whatever was opened on another machine is off screen once the list is back.
         .onAppear { model.leaveVisit() }
+        .onAppear { model.machineFeeds.listAppeared(true) }
+        .onDisappear { model.machineFeeds.listAppeared(false) }
         .onChange(of: model.notificationOpens) { _, _ in
             openTerminal = nil
             visiting = nil
@@ -545,15 +543,8 @@ struct ProjectsView: View {
                     // A menu row can't carry a badge, so the count rides in the
                     // label — the dot on the button is what says the menu is worth
                     // opening at all.
-                    menuLink(model.automationsUnread > 0
-                             ? "Automations (\(model.automationsUnread))" : "Automations",
-                             systemImage: "clock.arrow.circlepath", .automations)
-                    menuLink(unreadReplies.isEmpty ? "Messages" : "Messages (\(unreadReplies.count))",
+                    menuLink(unreadMessages > 0 ? "Messages (\(unreadMessages))" : "Messages",
                              systemImage: "bubble.left.and.text.bubble.right", .messages)
-                    if model.todos.available {
-                        menuLink(model.todos.openCount > 0 ? "To-dos (\(model.todos.openCount))" : "To-dos",
-                                 systemImage: "checklist", .todos)
-                    }
                     menuLink("Stats", systemImage: "chart.bar", .stats)
                     menuLink("Usage", systemImage: "speedometer", .usage)
                     Button { showingSettings = true } label: {
@@ -578,16 +569,14 @@ struct ProjectsView: View {
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.primary)
                         .overlay(alignment: .topTrailing) {
-                            if model.automationsUnread > 0 {
+                            if unreadMessages > 0 {
                                 Circle()
                                     .fill(Color.accentColor)
                                     .frame(width: 7, height: 7)
                                     .offset(x: 5, y: -5)
                             }
                         }
-                        .accessibilityLabel(model.automationsUnread > 0
-                                            ? "More — automations have new messages"
-                                            : "More")
+                        .accessibilityLabel(unreadMessages > 0 ? "More — unread messages" : "More")
                 }
             }
         }
@@ -620,13 +609,6 @@ struct ProjectsView: View {
         .animation(.default, value: model.projectsLoaded)
         .animation(.default, value: model.link.visibleIssue)
         .animation(.default, value: listAge)
-        .sheet(isPresented: Binding(get: { model.addingMac }, set: { model.addingMac = $0 }),
-               onDismiss: { model.cancelAddMac() }) {
-            NavigationStack {
-                PairingView(onCancel: { model.addingMac = false })
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-        }
         .confirmationDialog(
             "Remove duplicate?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -637,12 +619,15 @@ struct ProjectsView: View {
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { p in
             Text(CopyRemoval.message(for: p, snapshot: model.git.snapshots[p.name],
-                                     checking: model.git.loading.contains(p.name)))
+                                     checking: model.git.loading.contains(p.name),
+                                     cleanup: model.copyCleanup(p)))
         }
         .onChange(of: removing?.name) { _, name in
-            if let name { model.git.load(name) }
+            if let name {
+                model.git.load(name)
+                model.loadCopyScripts(name)
+            }
         }
-        .modifier(SessionAlerts())
         .sheet(item: $duplicating) { p in
             DuplicateOptionsView(project: p, defaults: model.duplicateDefaults) { options in
                 model.duplicateProject(p, options: options)
@@ -741,6 +726,7 @@ struct NotificationTerminalDestination: View {
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
+        .ownsBottomEdge()
         // Again after a Mac switch or a reconnect: switching clears the list this
         // waits on, and a bare `.task` would never ask for it again.
         .task(id: "\(model.activeMacId?.uuidString ?? "")-\(model.connection == .ready)") {

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="replies_title">Replies</string>
-    <string name="replies_see_all">See All</string>
     <string name="replies_unread">Unread</string>
     <string name="replies_meta">%1$s · %2$s</string>
     <string name="messages_title">Messages</string>
@@ -16,26 +14,5 @@
     <string name="messages_footer">Mark as Read clears it here, in the project and on your %1$s.</string>
     <string name="messages_none">No Replies</string>
     <string name="messages_none_hint">When an agent finishes, what it said shows here.</string>
-    <string name="reply_title">Reply</string>
-    <string name="reply_done_in">Done in %1$s</string>
-    <string name="reply_meta">%1$s · %2$s · %3$s</string>
-    <string name="reply_listen">Listen</string>
-    <string name="reply_not_here">This reply isn\'t on your %1$s yet. Open the tab to read it.</string>
     <string name="reply_mark_read">Mark as Read</string>
-    <string name="reply_mark_read_detail">Also clears it in %1$s and on your %2$s</string>
-    <string name="reply_read">Read</string>
-    <string name="reply_read_detail">Gray in %1$s and on your %2$s</string>
-    <string name="reply_open_tab">Open Tab in %1$s</string>
-    <string name="reply_open_tab_detail">Opening the tab marks it read too</string>
-    <string name="reply_since_working">%1$s is working on something new.</string>
-    <string name="reply_since_asked">%1$s has a question for you now.</string>
-    <string name="reply_since_newer">%1$s has a new reply.</string>
-    <string name="reply_since_show">Show</string>
-    <string name="reply_waiting_works">%1$s Is Working</string>
-    <string name="reply_waiting_works_hint">Its reply shows here when it\'s done.</string>
-    <string name="reply_waiting_asks">%1$s Has a Question</string>
-    <string name="reply_waiting_asks_hint">Open the tab to answer it.</string>
-    <string name="reply_waiting_open">Open Tab</string>
-    <string name="reply_gone">Reply Gone</string>
-    <string name="reply_gone_hint">Its agent was archived, or its tab was closed.</string>
 </resources>

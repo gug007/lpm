@@ -17,7 +17,7 @@ const FALLBACK_COLOR = {
   ctx: "text-[var(--text-muted)]",
 } as const;
 const GUTTER =
-  "shrink-0 select-none pl-2 text-right tabular-nums text-[var(--text-muted)] opacity-60";
+  "shrink-0 select-none pl-2 text-right tabular-nums text-[var(--text-muted)]";
 
 export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
   const rows = useMemo(() => parseDiffRows(diff), [diff]);

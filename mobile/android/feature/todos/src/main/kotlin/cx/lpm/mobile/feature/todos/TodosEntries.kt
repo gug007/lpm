@@ -6,13 +6,14 @@ import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.navigation.TodosKey
+import cx.lpm.mobile.core.navigation.isTabRoot
 
 /** The To-dos screen. */
 fun EntryProviderScope<NavKey>.todosEntries(navigator: Navigator) {
     entry<TodosKey> { key ->
         TodosRoute(
             key = key,
-            onBack = navigator::back,
+            onBack = if (key.isTabRoot) null else navigator::back,
             onOpenTab = { project, terminalId ->
                 navigator.navigate(TerminalKey(project, terminalId, key.session))
             },

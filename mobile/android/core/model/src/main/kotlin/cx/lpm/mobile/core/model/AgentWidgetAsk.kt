@@ -21,6 +21,8 @@ data class AgentWidgetAsk(
     val options: List<Option>,
     /** It can also be answered in words, which a widget has no field for. */
     val written: Boolean = false,
+    /** The box for those words, for the watch, which has a field. */
+    val input: Input? = null,
     /** Why the last answer didn't land. */
     val error: String? = null
 ) {
@@ -34,6 +36,10 @@ data class AgentWidgetAsk(
         val key: String,
         val label: String
     )
+
+    /** The text box an answer can be written in, and its button's name. */
+    @Serializable
+    data class Input(val key: String, val title: String)
 
     companion object {
         /** The most choices a question is answered from here with, as in its alert. */
@@ -135,25 +141,54 @@ fun List<AgentWidgetMac>.settled(
     if (mac.id != answer.macId || mac.rows.none { it.asks(answer) }) return@map mac
     mac.copy(
         rows = mac.rows.map { row ->
-            if (!row.asks(answer)) return@map row
-            when (outcome) {
-                AgentWidgetAnswer.Outcome.Sent -> row.copy(
-                    ask = null,
-                    answered = true,
-                    state = AgentState.Working,
-                    since = now,
-                    until = null
-                )
-
-                is AgentWidgetAnswer.Outcome.Refused ->
-                    row.copy(ask = row.ask?.copy(error = outcome.error, options = emptyList()))
-
-                is AgentWidgetAnswer.Outcome.Unreachable ->
-                    row.copy(ask = row.ask?.copy(error = outcome.error))
-            }
+            if (row.asks(answer)) row.settled(outcome, now) else row
         }
     )
 }
+
+/** The same for an answer pressed elsewhere, on the row still waiting as it was then. */
+fun List<AgentWidgetMac>.settled(
+    wait: AgentWidgetWait,
+    outcome: AgentWidgetAnswer.Outcome,
+    now: Long
+): List<AgentWidgetMac> = map { mac ->
+    val another = !wait.serverId.isNullOrEmpty() && wait.serverId != mac.id
+    if (another || mac.rows.none(wait::matches)) return@map mac
+    mac.copy(
+        rows = mac.rows.map { if (wait.matches(it)) it.settled(outcome, now) else it }
+    )
+}
+
+/**
+ * The wait an answer was for, when it didn't come from the widget: the agent, and the
+ * report its notification was about.
+ */
+data class AgentWidgetWait(
+    val serverId: String?,
+    val project: String,
+    /** The status entry key. */
+    val key: String,
+    val ts: Long
+) {
+    fun matches(row: AgentWidgetRow): Boolean = row.project == project && row.key == key &&
+        row.state == AgentState.NeedsYou && (row.since ?: 0) <= ts
+}
+
+private fun AgentWidgetRow.settled(outcome: AgentWidgetAnswer.Outcome, now: Long): AgentWidgetRow =
+    when (outcome) {
+        AgentWidgetAnswer.Outcome.Sent -> copy(
+            ask = null,
+            answered = true,
+            state = AgentState.Working,
+            since = now,
+            until = null
+        )
+
+        is AgentWidgetAnswer.Outcome.Refused ->
+            copy(ask = ask?.copy(error = outcome.error, options = emptyList(), input = null))
+
+        is AgentWidgetAnswer.Outcome.Unreachable -> copy(ask = ask?.copy(error = outcome.error))
+    }
 
 /**
  * What's left once the Mac withdrew the statuses [gone] names: their rows go, but for one

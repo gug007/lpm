@@ -27,19 +27,47 @@ sealed interface WireConversation {
             agent?.let { put("agent", it) }
         }
 
+    /** Back from [before] to the entry [until] when it's given, else the few before it. */
     fun conversationPage(
         id: String,
         project: String,
         before: String,
         reqId: String,
-        agent: String? = null
+        agent: String? = null,
+        until: String? = null
     ): String = frame("conversationPage") {
         put("id", id)
         put("project", project)
         put("before", before)
+        until?.let { put("until", it) }
         put("reqId", reqId)
         agent?.let { put("agent", it) }
     }
+
+    // A chat's pinned messages, from a Mac with "conversationPins".
+    fun conversationPin(
+        id: String,
+        project: String,
+        item: String,
+        at: Long?,
+        text: String,
+        reqId: String
+    ): String = frame("conversationPin") {
+        put("id", id)
+        put("project", project)
+        put("item", item)
+        at?.let { put("at", it) }
+        put("text", text)
+        put("reqId", reqId)
+    }
+
+    fun conversationUnpin(id: String, project: String, item: String, reqId: String): String =
+        frame("conversationUnpin") {
+            put("id", id)
+            put("project", project)
+            put("item", item)
+            put("reqId", reqId)
+        }
 
     fun conversationDetail(
         id: String,

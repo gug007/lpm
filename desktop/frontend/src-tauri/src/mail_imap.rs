@@ -92,7 +92,8 @@ pub(crate) fn connect(address: &str, password: &str) -> Result<Imap<Tls>, Error>
     let config = crate::sharerelaydial::tls_config().map_err(unreachable)?;
     let name = rustls::pki_types::ServerName::try_from(GMAIL.to_string())
         .map_err(|e| unreachable(e.to_string()))?;
-    let conn = rustls::ClientConnection::new(config, name).map_err(|e| unreachable(e.to_string()))?;
+    let conn =
+        rustls::ClientConnection::new(config, name).map_err(|e| unreachable(e.to_string()))?;
     let mut imap = Imap::new(rustls::StreamOwned::new(conn, tcp));
     imap.greeting()?;
     imap.login(address, password)?;
@@ -108,7 +109,10 @@ pub(crate) fn check(address: &str, password: &str) -> Result<(), Error> {
 }
 
 fn timed_out(e: &io::Error) -> bool {
-    matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
+    matches!(
+        e.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    )
 }
 
 fn closed() -> Error {
@@ -148,7 +152,10 @@ fn searched(replies: &[Reply]) -> Vec<u32> {
 }
 
 fn uid_set(uids: &[u32]) -> String {
-    uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+    uids.iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 impl<S: Read + Write> Imap<S> {
@@ -250,7 +257,11 @@ impl<S: Read + Write> Imap<S> {
             if reply.text.starts_with('+') {
                 return Ok(());
             }
-            if let Some(rest) = reply.text.strip_prefix(tag).and_then(|r| r.strip_prefix(' ')) {
+            if let Some(rest) = reply
+                .text
+                .strip_prefix(tag)
+                .and_then(|r| r.strip_prefix(' '))
+            {
                 return Err(Error::Said(rest.to_string()));
             }
         }
@@ -261,11 +272,17 @@ impl<S: Read + Write> Imap<S> {
         let mut untagged = Vec::new();
         loop {
             let reply = self.reply()?;
-            if let Some(rest) = reply.text.strip_prefix(tag).and_then(|r| r.strip_prefix(' ')) {
+            if let Some(rest) = reply
+                .text
+                .strip_prefix(tag)
+                .and_then(|r| r.strip_prefix(' '))
+            {
                 return match rest.strip_prefix("OK") {
                     Some(_) => Ok(untagged),
                     None => Err(Error::Said(
-                        rest.trim_start_matches("NO ").trim_start_matches("BAD ").to_string(),
+                        rest.trim_start_matches("NO ")
+                            .trim_start_matches("BAD ")
+                            .to_string(),
                     )),
                 };
             }
@@ -306,7 +323,10 @@ impl<S: Read + Write> Imap<S> {
     pub(crate) fn after(&mut self, last: u32) -> Result<Vec<u32>, Error> {
         let range = format!("{}:*", last.saturating_add(1));
         let replies = self.run(&[Atom("UID"), Atom("SEARCH"), Atom("UID"), Atom(&range)])?;
-        let mut uids: Vec<u32> = searched(&replies).into_iter().filter(|u| *u > last).collect();
+        let mut uids: Vec<u32> = searched(&replies)
+            .into_iter()
+            .filter(|u| *u > last)
+            .collect();
         uids.sort_unstable();
         uids.dedup();
         Ok(uids)
@@ -324,7 +344,10 @@ impl<S: Read + Write> Imap<S> {
         }
         args.extend([Atom("UID"), Atom(&set), Atom("X-GM-RAW"), Text(words)]);
         let replies = self.run(&args)?;
-        Ok(searched(&replies).into_iter().filter(|u| uids.contains(u)).collect())
+        Ok(searched(&replies)
+            .into_iter()
+            .filter(|u| uids.contains(u))
+            .collect())
     }
 
     /// The start of a message as it was sent, without marking it read.
@@ -353,7 +376,9 @@ impl<S: Read + Write> Imap<S> {
         if reply.text.starts_with("* BYE") {
             return Err(closed());
         }
-        Ok(Some(reply.text.starts_with("* ") && reply.text.ends_with(" EXISTS")))
+        Ok(Some(
+            reply.text.starts_with("* ") && reply.text.ends_with(" EXISTS"),
+        ))
     }
 
     pub(crate) fn done(&mut self) -> Result<(), Error> {

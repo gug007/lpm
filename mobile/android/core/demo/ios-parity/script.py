@@ -25,6 +25,7 @@ at(300, 'fileChunk', project='blog', path='README.md')
 at(300, 'fileChunk', project='blog', path='docs/data.json')
 at(300, 'fileChunk', project='blog', path='src/a.ts', offset=5)
 at(300, 'fileChunk', project='storefront', path='components/CheckoutForm.tsx')
+at(300, 'readFile', project='storefront', path='components/CheckoutForm.tsx'); at(300, 'readFile', project='blog')
 at(400, 'listDirs', path='~/Projects/'); at(400, 'listDirs', path='/'); at(400, 'listDirs', path='  ')
 at(400, 'listDirs', path='/Users'); at(400, 'listSshHosts')
 at(500, 'git', project='storefront'); at(500, 'git', project='nope')
@@ -130,6 +131,11 @@ at(3000, 'sub', id='demo-storefront-1')
 at(3050, 'in', id='demo-storefront-1', d='ls\r')
 at(3100, 'in', id='demo-storefront-1', d='git status\r')
 at(3150, 'in', id='demo-storefront-1', d='npm test\r')
+# Tell me when it finishes: asked while it runs, which takes no typing but Ctrl-C, and
+# again once it's over
+at(3160, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-1'); at(3160, 'tellWhenList')
+at(3170, 'in', id='demo-storefront-1', d='ls\r'); at(3190, 'in', id='demo-storefront-1', d='\x03')
+at(3195, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-1')
 at(3200, 'in', id='demo-storefront-1', d='echo hello world\r')
 at(3250, 'in', id='demo-storefront-1', d='foo bar\r')
 at(3300, 'in', id='demo-storefront-1', d='git log\r')
@@ -189,6 +195,16 @@ for item in ['payments', 'test', 'done', 'nope']:
     at(47400, 'conversationDetail', id='demo-storefront-claude', project='storefront',
        item='demo-storefront-claude/' + item, reqId='c-' + item)
 at(47400, 'conversationPage', id='demo-storefront-claude', project='storefront', before='demo-storefront-claude/ask', reqId='c-p')
+# two of its messages pinned, the later one first, and one taken off
+at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done',
+   at=1792089040000, text='Done — **checkout** is now a two-step flow:\n\n- **lib/payments.ts** — payments', reqId='c-1')
+at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask',
+   text='Implement the checkout redesign', reqId='c-2')
+at(47450, 'conversationUnpin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', reqId='c-3')
+# the mode its Claude is in, switched: to one it has, to one it can't offer, and in a tab without Claude
+at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='plan', reqId='m1')
+at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='auto', reqId='m2')
+at(47460, 'setAgentMode', project='mobile-app', terminalId='demo-mobile-app-codex', mode='plan', reqId='m3')
 # going back to before a prompt: one it doesn't hold, then one it does
 at(47500, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='nope', skip=0,
    restore='conversation', reqId='r1')
@@ -493,6 +509,11 @@ at(73100, 'setCopyPorts', project='storefront', step=None)
 at(73100, 'setCopyPorts', project='storefront', step=None)
 at(73200, 'projects')
 at(73300, 'setCopyPorts', project='storefront', step=100)
+# The scripts copies run: saved from a copy, they're storefront's
+at(73400, 'copyScripts', project='storefront')
+at(73400, 'setCopyScripts', project='feature-x', setup=' npm run db:create ', cleanup='npm run db:drop')
+at(73400, 'copyScripts', project='storefront'); at(73400, 'allowCopyScripts', project='storefront')
+at(73400, 'copyScripts', project='nope')
 # What the blog is missing before it can start, and its fixes
 at(74000, 'startCheck', project='storefront', profile=''); at(74000, 'startCheck', project='blog', profile='web')
 at(74100, 'startFix', project='blog', profile='', id='env:.env'); at(74200, 'startFix', project='blog', profile='', id='packages:')
@@ -760,6 +781,29 @@ at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
 at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
 at(620, 'gitReviewResolve', project='blog', number=42, thread='r4201')
 at(700, 'gitReviewThreads', project='storefront', number=42)
+# pull requests waiting on your review: listed, one opened with its files, reviews refused
+# and sent, the list again; and on storefront's own #42, reviewers and Update Branch twice
+for p in ['storefront', 'blog']:
+    at(700, 'prReviewRequests', project=p)
+for n in [418, 421, 7]:
+    at(700, 'prReview', project='storefront', number=n)
+    at(700, 'prFiles', project='storefront', number=n)
+at(700, 'prReview', project='blog', number=418)
+at(710, 'prSubmitReview', project='storefront', number=418, verdict='changes', body='  ', commit='', notes=[])
+at(710, 'prSubmitReview', project='storefront', number=418, verdict='comment', body='', commit='', notes=[])
+at(720, 'prSubmitReview', project='storefront', number=418, verdict='approve', body='Looks good.',
+   commit='9f2c41d7e8a3b6c5d4e1f0a9b8c7d6e5f4a3b2c1',
+   notes=[{'path': 'lib/webhooks/retry.ts', 'line': 6, 'side': 'RIGHT', 'body': 'Cap the jitter?'}])
+at(730, 'prSubmitReview', project='storefront', number=7, verdict='approve', body='', commit='', notes=[])
+at(740, 'prReviewRequests', project='storefront')
+at(740, 'prReviewers', project='storefront', number=42)
+at(740, 'prReviewers', project='storefront', number=418)
+at(750, 'prSetReviewers', project='storefront', number=42, add=['dana', 'priya', 'dana'], remove=['samlee'])
+at(750, 'prSetReviewers', project='blog', number=42, add=['dana'], remove=[])
+at(760, 'prReviewers', project='storefront', number=42)
+at(760, 'prUpdateBranch', project='storefront', number=42)
+at(3000, 'prUpdateBranch', project='storefront', number=42)
+at(3000, 'prUpdateBranch', project='storefront', number=418)
 # Keep fixing until green: two rounds, then green; and one stopped part-way
 at(20000, 'ciFixLoop', project='blog', on=True, agent='Claude Code')
 at(49000, 'gitChecks', project='blog')
@@ -888,6 +932,20 @@ at(97600, 'talkRun', reqId='tr15', plan={**TALK_STEPS, 'kind': 'parts', 'steps':
 at(97600, 'talkRun', reqId='tr16', plan={**TALK_STEPS, 'kind': 'parts', 'steps': [], 'parts': [
     {**TALK_AGENT, 'kind': 'send', 'tab': 'demo-storefront-2', 'when': 'at', 'at': 1792200000000},
     {**TALK_AGENT, 'project': 'blog', 'when': 'at', 'at': 1792200000000, 'repeat': 'daily'}]})
+# Tell me when it finishes: a whole run, turned off and on again, then a background
+# action, one stopped from here, and what's over already
+at(10000, 'in', id='demo-storefront-1', d='npm test\r')
+at(10100, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-2')
+at(10500, 'tellWhenCancel', terminal='demo-storefront-1'); at(10500, 'tellWhenCancel')
+at(11000, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-2')
+at(31000, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-2')
+at(31000, 'tellWhen', project='storefront', terminal='demo-storefront-1', run='demo-99')
+at(31000, 'tellWhen', project='storefront', runId='nope', label='Release')
+at(100050, 'tellWhen', project='api-gateway', runId='run-ra', label='🚀 Release')
+at(100750, 'runActionBackground', project='api-gateway', action='release', inputValues={}, runId='run-tw')
+at(100800, 'tellWhen', project='api-gateway', runId='run-tw')
+at(101200, 'cancelActionBackground', runId='run-tw')
+at(101500, 'tellWhen', project='api-gateway', runId='run-tw')
 # Run after: what an action can wait for (CI, agents at work, other actions running),
 # one wait per action (a new one taking its place), refusals, and ending one
 at(100000, 'runAfterList')
@@ -1035,6 +1093,42 @@ at(700, 'answers', id='demo-mobile-app-claude', project='mobile-app', limit=1, r
 at(700, 'answers', id='demo-mobile-app-codex', project='mobile-app', limit=0)
 at(700, 'answers', id='nope', project='mobile-app', reqId=4)
 at(107000, 'answers', id='demo-storefront-claude', project='storefront', limit=50, reqId='a2')
+# an agent started on an issue: refused for one the repository doesn't have, then in a
+# worktree on the issue's branch that closes it, and in the project itself
+at(108500, 'startFromIssue', project='blog', number=45, title='Cart badge', agent='claude', model='',
+   effort='', prompt='Work on issue #45', reqId='si1', closeIssue=True, where='worktree')
+at(108500, 'startFromIssue', project='storefront', number=9, title='Nope', agent='claude', model='',
+   effort='', prompt='Work on issue #9', reqId='si2', closeIssue=True, where='worktree')
+at(108600, 'startFromIssue', project='storefront', number=45,
+   title='Cart badge keeps the old count after checkout', agent='claude', model='sonnet', effort='high',
+   prompt='Work on issue #45: Cart badge keeps the old count after checkout', reqId='si3',
+   closeIssue=True, where='worktree')
+at(108600, 'startFromIssue', project='storefront', number=38, title='Split checkout into two steps',
+   agent='codex', model='', effort='', prompt='Work on issue #38', reqId='si4', closeIssue=False,
+   where='here')
+# sharing a tab: a moment after the link is made, Sam waits to be let in
+at(102700, 'tabShares')
+at(102700, 'shareTab', project='storefront', id='nope', label='Nope')
+at(102700, 'shareTab', project='blog', id='demo-blog-1', label='Terminal 1')
+at(102800, 'shareTab', project='blog', id='demo-blog-1', label='Server')
+at(104800, 'shareEdit', share='demo-share-1', op='respond', request='demo-waiting-2', allow=True)
+at(104900, 'shareEdit', share='demo-share-1', op='guestCanType', guest='demo-waiting-2', canType=True)
+at(105000, 'shareEdit', share='demo-share-1', op='declineAsk', guest='demo-waiting-2')
+at(105100, 'shareEdit', share='demo-share-1', op='takeKeyboards')
+at(105200, 'shareEdit', share='demo-share-1', op='canType', canType=True)
+at(105300, 'shareEdit', share='demo-share-1', op='removeGuest', guest='demo-waiting-2')
+at(105400, 'shareEdit', share='demo-share-1', op='respond', request='gone', allow=False)
+at(105500, 'shareEdit', share='demo-share-1', op='bogus')
+at(105600, 'shareEdit', share='demo-share-1', op='stop')
+at(105700, 'shareEdit', share='demo-share-1', op='stop')
+at(105800, 'tabShares')
+at(109500, 'projects')
+# an agent started in a mode, and the mode its chat says
+at(109700, 'newTerminal', project='blog', agent='claude', model='', effort='', mode='plan', prompt='Plan the archive page')
+at(109700, 'newTerminal', project='blog', agent='gemini', model='', effort='', mode='acceptEdits', prompt='')
+at(109700, 'terminals', project='blog')
+for id in ['demo-blog-5', 'demo-blog-6']:
+    at(109800, 'conversationWatch', id=id, project='blog')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

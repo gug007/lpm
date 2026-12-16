@@ -8,12 +8,16 @@ import cx.lpm.mobile.core.protocol.CheckLogReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
+import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.ConversationPush
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
+import cx.lpm.mobile.core.protocol.IssueStartReply
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.McpServersInbound
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
+import cx.lpm.mobile.core.protocol.PrReply
+import cx.lpm.mobile.core.protocol.PrWaitingReply
 import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RepoIssueReply
 import cx.lpm.mobile.core.protocol.RepoIssuesReply
@@ -25,8 +29,13 @@ import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.StartCheckReply
 import cx.lpm.mobile.core.protocol.StartFixReply
+import cx.lpm.mobile.core.protocol.TabShareInbound
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
+import cx.lpm.mobile.core.protocol.TellWhenAnswer
+import cx.lpm.mobile.core.protocol.TellWhenDone
+import cx.lpm.mobile.core.protocol.TellWhenList
+import cx.lpm.mobile.core.protocol.TerminalRunFrame
 import cx.lpm.mobile.core.protocol.TodoList
 import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
 import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
@@ -147,6 +156,7 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.Remove -> {
             val error = frame.error
             if (error != null) onActionError?.invoke(error) else onProjectsChanged?.invoke()
+            frame.warning?.let { onRemoveWarning?.invoke(it) }
         }
 
         is Inbound.ServiceOp -> {
@@ -160,7 +170,12 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.SetCopyPorts -> onSetCopyPorts?.invoke(frame.project, frame.error)
 
+        is Inbound.CopyScriptsReply ->
+            onCopyScripts?.invoke(frame.project, frame.scripts, frame.error)
+
         is Inbound.LinkIcon -> onLinkIcon?.invoke(frame.url, frame.icon)
+
+        is Inbound.File -> onFile?.invoke(frame.project, frame.path, frame.text)
 
         is Inbound.SetWorkStatus -> onSetWorkStatus?.invoke(frame.project, frame.error)
 
@@ -346,6 +361,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.StopAgent -> onStopAgent?.invoke(frame.reqId, frame.back)
 
+        is Inbound.AgentMode -> onAgentMode?.invoke(frame)
+
         is UndoTurnsReply -> onUndoTurns?.invoke(frame)
 
         is UndoTurnPlanReply -> onUndoTurnPlan?.invoke(frame)
@@ -472,6 +489,10 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
 
         is McpServersInbound -> onMcpServers?.invoke(frame)
 
+        is TabShareInbound -> onTabShares?.invoke(frame)
+
+        is PrReply, is PrWaitingReply -> onPrReview?.invoke(frame)
+
         is Inbound.NotesChats -> onNotesChats?.invoke(frame.project, frame.chats, frame.error)
 
         is Inbound.NotesCreateChat -> onNotesCreateChat?.invoke(
@@ -514,12 +535,14 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
 
         is SecretScanReply, is BranchFilesReply, is BranchDiffsReply, is PrDiscussionReply,
         is ReviewThreadsReply, is ReviewThreadChange, is RepoIssuesReply, is RepoIssueReply,
-        is CheckLogReply, is FileWriteReply ->
+        is IssueStartReply, is CheckLogReply, is FileWriteReply ->
             onGitExtras?.invoke(frame)
 
         is ConversationPush -> onConversation?.invoke(frame.update)
 
         is ConversationPageReply -> onConversationPage?.invoke(frame)
+
+        is ConversationPinsReply -> onConversationPins?.invoke(frame)
 
         is ConversationDetailReply -> onConversationDetail?.invoke(frame)
 
@@ -534,6 +557,14 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is RunAfterOptionsReply -> onRunAfterOptions?.invoke(frame)
 
         is RunAfterArmReply -> onRunAfterArm?.invoke(frame)
+
+        is TerminalRunFrame -> onTerminalRun?.invoke(frame)
+
+        is TellWhenList -> onTellWhens?.invoke(frame)
+
+        is TellWhenAnswer -> onTellWhen?.invoke(frame)
+
+        is TellWhenDone -> onTellWhenDone?.invoke(frame)
 
         is TodoList -> onTodos?.invoke(frame)
 

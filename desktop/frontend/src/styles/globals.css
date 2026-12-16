@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* In the components layer, so utilities on a toast's buttons can size them. */
 @import "../notifications/toastCard.css" layer(components);
+@import "./agentWorking.css";
 
 /* Linux and Windows keep the OS title bar, so nothing in the React chrome makes
    room for macOS traffic lights there. */
@@ -16,7 +17,7 @@
   --bg-active: #e8e8e8;
   --text-primary: #1a1a1a;
   --text-secondary: #525252;
-  --text-muted: #6b6b6b;
+  --text-muted: #666666;
   --border: #e5e5e5;
   --accent-green: #22c55e;
   --accent-red: #ef4444;
@@ -62,10 +63,11 @@
   --accent-stone-text: #44403c;
   --terminal-bg: #fafafa;
   --terminal-fg: #383a42;
+  --terminal-faint: color-mix(in srgb, var(--terminal-fg) 71%, var(--terminal-bg));
   --terminal-selection: rgba(0, 122, 204, 0.2);
   --terminal-cursor: #383a42;
   --terminal-header: #ececec;
-  --terminal-header-text: #6e6e6e;
+  --terminal-header-text: #616161;
   --terminal-header-hover: rgba(0, 0, 0, 0.06);
   --terminal-header-active: rgba(0, 0, 0, 0.1);
   --terminal-header-border: rgba(0, 0, 0, 0.32);
@@ -76,7 +78,7 @@
   --git-added: #587c0c;
   --git-untracked: #007100;
   --git-deleted: #ad0707;
-  --git-ignored: #8e8e90;
+  --git-ignored: var(--text-muted);
   /* The sidebar's "origin has new commits" count and its Pull button. */
   --origin-label: var(--accent-sky-text);
   --origin-fill: color-mix(in srgb, var(--text-primary) 5%, var(--bg-hover));
@@ -93,7 +95,7 @@
   --bg-active: #333333;
   --text-primary: #e5e5e5;
   --text-secondary: #b3b3b3;
-  --text-muted: #919191;
+  --text-muted: #9c9c9c;
   --border: #2e2e2e;
   --accent-green: #4ade80;
   --accent-red: #f87171;
@@ -139,10 +141,11 @@
   --accent-stone-text: #a8a29e;
   --terminal-bg: #1a1a1a;
   --terminal-fg: #cccccc;
+  --terminal-faint: color-mix(in srgb, var(--terminal-fg) 60%, var(--terminal-bg));
   --terminal-selection: #444444;
   --terminal-cursor: #cccccc;
   --terminal-header: #2d2d2d;
-  --terminal-header-text: #8e8e8e;
+  --terminal-header-text: #a5a5a5;
   --terminal-header-hover: rgba(255, 255, 255, 0.06);
   --terminal-header-active: rgba(255, 255, 255, 0.1);
   --terminal-header-border: rgba(255, 255, 255, 0.35);
@@ -153,7 +156,7 @@
   --git-added: #81b88b;
   --git-untracked: #73c991;
   --git-deleted: #c74e39;
-  --git-ignored: #8c8c8c;
+  --git-ignored: var(--text-muted);
   --origin-label: var(--accent-sky-text);
   --origin-fill: color-mix(in srgb, var(--text-primary) 7%, var(--bg-hover));
   --origin-fill-hover: color-mix(in srgb, var(--text-primary) 12%, var(--bg-hover));
@@ -186,8 +189,8 @@
    the app-chrome defaults. */
 .composer-terminal-surface {
   --composer-fg: var(--terminal-fg);
-  --composer-fg-secondary: color-mix(in srgb, var(--terminal-fg) 80%, var(--terminal-bg));
-  --composer-fg-muted: color-mix(in srgb, var(--terminal-fg) 65%, var(--terminal-bg));
+  --composer-fg-secondary: color-mix(in srgb, var(--terminal-fg) var(--terminal-secondary-share, 88%), var(--terminal-bg));
+  --composer-fg-muted: color-mix(in srgb, var(--terminal-fg) var(--terminal-muted-share, 76%), var(--terminal-bg));
   --composer-hover-bg: var(--terminal-header-hover);
   --composer-surface: color-mix(in srgb, var(--terminal-fg) 7%, var(--terminal-bg));
   --composer-active-bg: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
@@ -198,7 +201,8 @@
 
 /* The same for app chrome drawn straight on the terminal background (placeholders,
    the ended bar): a light app theme with a dark terminal theme would otherwise
-   put dark text on a dark panel. */
+   put dark text on a dark panel. The gray shares come from faintText.ts, which
+   keeps small text readable on any terminal theme. */
 /* Code's colours, for the background it's on: the app's light or dark, and in
    a terminal pane its theme's (`data-code-scheme`), which can be dark in a
    light app. Each token carries both (`tokenStyle` in highlight.ts). */
@@ -215,25 +219,46 @@
 
 .terminal-surface {
   --text-primary: var(--terminal-fg);
-  --text-secondary: color-mix(in srgb, var(--terminal-fg) 80%, var(--terminal-bg));
-  --text-muted: color-mix(in srgb, var(--terminal-fg) 60%, var(--terminal-bg));
+  --text-secondary: color-mix(in srgb, var(--terminal-fg) var(--terminal-secondary-share, 88%), var(--terminal-bg));
+  --text-muted: color-mix(in srgb, var(--terminal-fg) var(--terminal-muted-share, 76%), var(--terminal-bg));
   --bg-primary: var(--terminal-bg);
   --bg-hover: var(--terminal-header-hover);
   --border: color-mix(in srgb, var(--terminal-fg) 18%, transparent);
 }
 
 /* A tab's Conversation view, a whole pane of chrome on the terminal background:
-   its raised panels, greys that keep small text at 4.5:1 on them, and accent text
-   mixed toward the terminal's own text so it reads on a light or a dark terminal
-   theme alike. */
+   its raised panels and its faintest gray. */
 .conversation-surface {
-  --text-secondary: color-mix(in srgb, var(--terminal-fg) 88%, var(--terminal-bg));
-  --text-muted: color-mix(in srgb, var(--terminal-fg) 76%, var(--terminal-bg));
+  --text-faint: var(--terminal-faint);
   --bg-secondary: color-mix(in srgb, var(--terminal-fg) 8%, var(--terminal-bg));
   --bg-active: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
+}
+
+/* Accent text on the terminal background, mixed toward the terminal's own text so
+   it reads on a light or a dark terminal theme alike, in either app theme. */
+.conversation-surface,
+.composer-terminal-surface {
   --accent-green-text: color-mix(in srgb, var(--accent-green) 70%, var(--terminal-fg));
   --accent-red-text: color-mix(in srgb, var(--accent-red) 70%, var(--terminal-fg));
+  --accent-cyan-text: color-mix(in srgb, var(--accent-cyan) 70%, var(--terminal-fg));
+  --accent-blue-text: color-mix(in srgb, var(--accent-blue) 70%, var(--terminal-fg));
   --accent-amber-text: color-mix(in srgb, var(--accent-amber) 70%, var(--terminal-fg));
+  --accent-orange-text: color-mix(in srgb, var(--accent-orange) 70%, var(--terminal-fg));
+  --accent-teal-text: color-mix(in srgb, var(--accent-teal) 70%, var(--terminal-fg));
+  --accent-purple-text: color-mix(in srgb, var(--accent-purple) 70%, var(--terminal-fg));
+  --accent-pink-text: color-mix(in srgb, var(--accent-pink) 70%, var(--terminal-fg));
+  --accent-indigo-text: color-mix(in srgb, var(--accent-indigo) 70%, var(--terminal-fg));
+  --accent-slate-text: color-mix(in srgb, var(--accent-slate) 70%, var(--terminal-fg));
+  --accent-claude-text: color-mix(in srgb, var(--accent-claude) 70%, var(--terminal-fg));
+  --accent-yellow-text: color-mix(in srgb, var(--accent-yellow) 70%, var(--terminal-fg));
+  --accent-lime-text: color-mix(in srgb, var(--accent-lime) 70%, var(--terminal-fg));
+  --accent-emerald-text: color-mix(in srgb, var(--accent-emerald) 70%, var(--terminal-fg));
+  --accent-sky-text: color-mix(in srgb, var(--accent-sky) 70%, var(--terminal-fg));
+  --accent-violet-text: color-mix(in srgb, var(--accent-violet) 70%, var(--terminal-fg));
+  --accent-fuchsia-text: color-mix(in srgb, var(--accent-fuchsia) 70%, var(--terminal-fg));
+  --accent-rose-text: color-mix(in srgb, var(--accent-rose) 70%, var(--terminal-fg));
+  --accent-gray-text: color-mix(in srgb, var(--accent-gray) 70%, var(--terminal-fg));
+  --accent-stone-text: color-mix(in srgb, var(--accent-stone) 70%, var(--terminal-fg));
 }
 
 ::highlight(conversation-find) {
@@ -267,122 +292,6 @@ body {
 
 .app-drag {
   --app-draggable: drag;
-}
-
-.sidebar-shimmer,
-.sidebar-edge-working::before {
-  background: linear-gradient(
-    90deg,
-    var(--accent-blue),
-    #8b5cf6,
-    #ec4899,
-    #06b6d4,
-    #6366f1,
-    var(--accent-blue)
-  );
-}
-
-.sidebar-shimmer {
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation:
-    shimmer 4s ease-in-out infinite,
-    shimmer-glow 2s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 150% 50%;
-  }
-  100% {
-    background-position: 300% 50%;
-  }
-}
-
-@keyframes shimmer-glow {
-  0%,
-  100% {
-    filter: brightness(1);
-  }
-  50% {
-    filter: brightness(1.3);
-  }
-}
-
-/* The chat's Working line: each letter of the verb brightens in turn, one wave
-   per breath of the agent's mark (same 1.8s clock), in the text's own grays. */
-.conversation-wave {
-  color: var(--text-secondary);
-  animation: conversation-wave 1.8s ease-in-out infinite;
-}
-
-@keyframes conversation-wave {
-  0%,
-  40%,
-  100% {
-    color: var(--text-secondary);
-  }
-  14% {
-    color: var(--text-primary);
-  }
-}
-
-/* What the chat shows while it reads: something read at once never shows it,
-   where it would only flash. */
-.conversation-wait-in {
-  animation: terminal-drop-fade-in 160ms ease-out 200ms both;
-}
-
-@keyframes conversation-breathe {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(0.84);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .conversation-wave {
-    animation: none;
-  }
-}
-
-/* Icon companion to .sidebar-shimmer: SVG strokes can't take background-clip:
-   text, so cycle currentColor through the same palette on the same 4s clock,
-   phase-advanced slightly so hues appear at the icon before sweeping the label. */
-.sidebar-shimmer-icon {
-  color: var(--accent-blue);
-  animation:
-    shimmer-icon 4s ease-in-out -0.3s infinite,
-    shimmer-glow 2s ease-in-out infinite;
-}
-
-@keyframes shimmer-icon {
-  0%,
-  100% {
-    color: var(--accent-blue);
-  }
-  20% {
-    color: #8b5cf6;
-  }
-  40% {
-    color: #ec4899;
-  }
-  60% {
-    color: #06b6d4;
-  }
-  80% {
-    color: #6366f1;
-  }
 }
 
 .sidebar-waiting {
@@ -735,6 +644,19 @@ body {
   .settings-pane-in {
     animation: none;
   }
+}
+
+@keyframes pin-arrived {
+  0%,
+  45% {
+    background-color: color-mix(in srgb, var(--accent-blue) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.pin-arrived {
+  animation: pin-arrived 1.9s ease-out both;
 }
 
 @keyframes settings-search-flash {

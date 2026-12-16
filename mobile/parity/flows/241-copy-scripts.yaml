@@ -1,0 +1,43 @@
+# Duplicate's Advanced: the scripts every copy of storefront runs. The section is
+# closed each time the sheet opens, and what's typed is kept once the copy is made.
+appId: cx.lpm.mobile
+name: 241-copy-scripts
+tags: [demo, projects]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Advanced.*"
+- assertNotVisible: "Runs in the copy once it's made, before anything starts in it."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-advanced-closed
+- tapOn: "Advanced.*"
+- scrollUntilVisible:
+    element: "Both run for every copy of storefront.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-advanced-open
+- tapOn: "e.g. npm run db:create"
+- inputText: "npm run db:create"
+- tapOn: "Create 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-2"
+    timeout: 8000
+- longPressOn: "storefront-2"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- scrollUntilVisible:
+    element: ".*Setup script.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-kept-for-every-copy

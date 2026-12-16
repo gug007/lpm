@@ -39,6 +39,10 @@ const CONNECTIONS: Connection[] = [
     body: "Only if you connect a Gmail account in Settings › Mail accounts and an automation starts when an email arrives. While one does, the desktop app holds one encrypted connection to Gmail's mail server, signed in with the app password you made, which stays in your computer's secret store. It reads without marking anything, and what it reads goes only to the automation's run on your computer.",
   },
   {
+    what: "Linear",
+    body: "Only if you paste a Linear API key into an automation that starts on Linear issues. While one does, the desktop app asks Linear's API for new issues every two minutes with that key, which stays in your computer's secret store. What it reads goes only to the automation's run on your computer.",
+  },
+  {
     what: "Push alerts",
     body: (
       <>

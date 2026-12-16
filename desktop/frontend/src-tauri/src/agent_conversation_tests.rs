@@ -202,19 +202,29 @@ fn a_subagent_reads_as_a_conversation_of_its_own() {
         record
     };
     let records = [
-        side(json!({"type": "user", "uuid": "p", "message": {"role": "user", "content": "Find the callers"}})),
-        side(json!({"type": "user", "uuid": "r", "message": {"role": "user", "content": "<system-reminder>\nReport back.\n</system-reminder>"}})),
-        side(json!({"type": "assistant", "uuid": "a", "message": {"content": [
-            {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "src/app.ts"}},
-        ]}})),
+        side(
+            json!({"type": "user", "uuid": "p", "message": {"role": "user", "content": "Find the callers"}}),
+        ),
+        side(
+            json!({"type": "user", "uuid": "r", "message": {"role": "user", "content": "<system-reminder>\nReport back.\n</system-reminder>"}}),
+        ),
+        side(
+            json!({"type": "assistant", "uuid": "a", "message": {"content": [
+                {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "src/app.ts"}},
+            ]}}),
+        ),
         side(json!({"type": "user", "uuid": "u", "message": {"content": [
             {"type": "tool_result", "tool_use_id": "t1", "content": "ok"},
         ]}})),
-        side(json!({"type": "assistant", "uuid": "h", "message": {"content": [
-            {"type": "tool_use", "id": "t2", "name": "SubagentHandback", "input": {"message": "Two callers."}},
-        ]}})),
-        side(json!({"type": "user", "uuid": "m", "origin": {"kind": "human"}, "message": {"role": "user", "content":
-            "The user sent a new message while you were working:\nAlso the tests\n\nThis is how Claude Code surfaces messages."}})),
+        side(
+            json!({"type": "assistant", "uuid": "h", "message": {"content": [
+                {"type": "tool_use", "id": "t2", "name": "SubagentHandback", "input": {"message": "Two callers."}},
+            ]}}),
+        ),
+        side(
+            json!({"type": "user", "uuid": "m", "origin": {"kind": "human"}, "message": {"role": "user", "content":
+            "The user sent a new message while you were working:\nAlso the tests\n\nThis is how Claude Code surfaces messages."}}),
+        ),
     ];
     let path = subagents.join("agent-a1.jsonl");
     std::fs::write(&path, lines(&records)).unwrap();
@@ -230,5 +240,8 @@ fn a_subagent_reads_as_a_conversation_of_its_own() {
 
     let elsewhere = dir.path().join("s.jsonl");
     std::fs::write(&elsewhere, lines(&records)).unwrap();
-    assert!(Reader::open(claude(&elsewhere), 10).unwrap().items().is_empty());
+    assert!(Reader::open(claude(&elsewhere), 10)
+        .unwrap()
+        .items()
+        .is_empty());
 }

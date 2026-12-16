@@ -10,9 +10,11 @@ import type { ChangedFile } from "./useChangedFiles";
 interface FilesAllChangesProps {
   projectRoot: string;
   files: readonly ChangedFile[];
-  // The uncommitted files, or with "base" the branch's commits since `base`.
+  // The uncommitted files, or with "base" the branch's commits since `base`, or
+  // the commits from there to `head`.
   mode?: ReviewMode;
   base?: string;
+  head?: string;
   // Scrolls the stack to a file.
   ref?: Ref<MonacoDiffPoolHandle>;
   // Reader zoom as a factor of the configured editor font size.
@@ -41,6 +43,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
   files,
   mode = "working",
   base = "",
+  head,
   ref,
   zoom,
   sideBySide,
@@ -57,11 +60,11 @@ export const FilesAllChanges = memo(function FilesAllChanges({
   // Tree order — folders first, alphabetical — so the stack reads in the order
   // the rail lists it.
   const ordered = useMemo(() => {
-    const status = new Map(files.map((f) => [f.path, f.status]));
+    const byPath = new Map(files.map((f) => [f.path, f]));
     const items: Item[] = files.map((f) => ({ path: f.path, isDir: false }));
     return buildMatchTree(items)
       .filter((row) => !row.isDir)
-      .map((row) => ({ path: row.path, status: status.get(row.path) ?? "modified" }));
+      .map((row) => byPath.get(row.path) ?? { path: row.path, status: "modified" });
   }, [files]);
 
   return (
@@ -71,6 +74,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
       files={ordered}
       mode={mode}
       baseBranch={base}
+      head={head}
       fontSize={baseFontSize * zoom}
       sideBySide={sideBySide}
       wordWrap={wordWrap}

@@ -22,14 +22,14 @@ struct ConversationAwaiting: View {
 
 /// The agent's mark beside "Working", breathing while it works.
 struct ConversationWorkingMark: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StillMotion private var stillMotion
     let provider: String
     var breathing = true
 
     var body: some View {
         if let mark = AgentMark(provider) {
             let still = mark.frame(width: 13, height: 13).accessibilityHidden(true)
-            if breathing, !reduceMotion {
+            if breathing, !stillMotion {
                 still.phaseAnimator([false, true]) { view, full in
                     view.scaleEffect(full ? 1 : 0.84).opacity(full ? 1 : 0.5)
                 } animation: { _ in .easeInOut(duration: 0.9) }

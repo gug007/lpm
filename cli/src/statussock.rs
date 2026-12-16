@@ -141,8 +141,9 @@ pub fn request_within(socket_path: &Path, line: &str, timeout: Duration) -> Resu
 }
 
 /// Read timeout for a streaming request. Generous: a duplicate that reinstalls
-/// dependencies on each copy can run for minutes before the final line.
-const STREAM_TIMEOUT: Duration = Duration::from_secs(600);
+/// dependencies, or runs its project's setup script (held to 30 minutes), can
+/// go that long between lines.
+const STREAM_TIMEOUT: Duration = Duration::from_secs(40 * 60);
 
 /// Like [`request`], but for the streaming `duplicate_project` verb: `on_line`
 /// is invoked with the payload of each `PROGRESS <done> <total> <name>` line

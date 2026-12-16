@@ -75,6 +75,22 @@ struct ConversationPinnedPrompt: View {
 @Observable
 final class ConversationTopRow {
     var row: String?
+    /// Where it starts down the screen, less than nothing once that's over the top.
+    @ObservationIgnored var y: CGFloat = 0
+}
+
+extension View {
+    /// Keeps in `top` that this is the row `line` points down the screen, while it is.
+    func tracked(_ row: String, at line: CGFloat, by top: ConversationTopRow) -> some View {
+        onGeometryChange(for: CGFloat?.self) { proxy in
+            let frame = proxy.frame(in: .scrollView)
+            return frame.minY <= line && frame.maxY > line ? frame.minY : nil
+        } action: { y in
+            guard let y else { return }
+            top.y = y
+            if top.row != row { top.row = row }
+        }
+    }
 }
 
 /// Over the top of the conversation, the prompt of the turn whose row is at the top;

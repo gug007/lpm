@@ -30,8 +30,10 @@ const state = { live: false, revealed: false, rewind: vi.fn() } as never;
 
 const reply: ConversationItem = { id: "r1", kind: "text", text: "The migration **drops** the table first.", at: 0 };
 
+const folds = new KeptFolds();
+
 function Quotes({ items, children }: { items: ConversationItem[]; children: (q: ReturnType<typeof usePromptQuotes>) => React.ReactNode }) {
-  return <>{children(usePromptQuotes(items, [], { current: null }, "Claude"))}</>;
+  return <>{children(usePromptQuotes(items, [], [], folds, { current: null }, () => {}, "Claude"))}</>;
 }
 
 function show(node: React.ReactNode, items: ConversationItem[] = []) {

@@ -6,12 +6,13 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One of the buttons or details a turn's reply can show under it, as the desktop's
- * reply footer has them (conversation/replyFooter.ts). Tokens and cost start off.
+ * reply footer has them (conversation/replyFooter.ts). Pin, tokens and cost start off.
  */
 enum class ReplyFooterItem(val id: String, val label: String) {
     COPY("copy", "Copy"),
     READ("read", "Read Aloud"),
     QUOTE("quote", "Quote in Reply"),
+    PIN("pin", "Pin"),
     WORKED("worked", "Time Worked"),
     FILES("files", "Files Changed"),
     MODEL("model", "Model"),
@@ -20,10 +21,10 @@ enum class ReplyFooterItem(val id: String, val label: String) {
     COST("cost", "Cost"),
     TIME("time", "Time");
 
-    val shownByDefault: Boolean get() = this != TOKENS && this != COST
+    val shownByDefault: Boolean get() = this != PIN && this != TOKENS && this != COST
 
     companion object {
-        val buttons = listOf(COPY, READ, QUOTE)
+        val buttons = listOf(COPY, READ, QUOTE, PIN)
         val details = listOf(WORKED, FILES, MODEL, EFFORT, TOKENS, COST, TIME)
 
         fun of(id: String): ReplyFooterItem? = entries.firstOrNull { it.id == id }

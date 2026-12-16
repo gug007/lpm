@@ -75,7 +75,10 @@ class WireSessionTest {
             Wire.unpair("d-1", "tok", "p-1")
         )
         assertFrame("""{ "t": "ping" }""", Wire.ping())
-        assertFrame("""{ "t": "presence", "active": false }""", Wire.presence(active = false))
+        assertFrame(
+            """{ "t": "presence", "active": false, "hold": true }""",
+            Wire.presence(active = false)
+        )
     }
 
     @Test
@@ -84,7 +87,7 @@ class WireSessionTest {
             """{ "t": "apnsToken", "token": "ab", "env": "production", "key": "a2V5",
                  "notify": { "waiting": true, "done": false, "error": true, "automationStarted": false,
                              "automationDone": true, "automationError": true, "weeklyRecap": false,
-                             "ci": true, "generate": true, "signin": true } }""",
+                             "ci": true, "generate": true, "signin": true, "share": true } }""",
             Wire.apnsToken(
                 token = "ab",
                 env = "production",
@@ -107,7 +110,7 @@ class WireSessionTest {
             """{ "t": "pushToken", "platform": "fcm", "token": "f:A-b_1", "key": "a2V5",
                  "notify": { "waiting": true, "done": true, "error": false, "automationStarted": false,
                              "automationDone": true, "automationError": false, "weeklyRecap": true,
-                             "ci": false, "generate": true, "signin": true } }""",
+                             "ci": false, "generate": true, "signin": true, "share": true } }""",
             Wire.pushToken(
                 platform = "fcm",
                 token = "f:A-b_1",
@@ -212,6 +215,15 @@ class WireSessionTest {
             """{ "t": "stopAgent", "project": "api", "terminalId": "t-1", "prompt": "Fix it",
                  "reqId": "r-9" }""",
             Wire.stopAgent("api", "t-1", "Fix it", "r-9")
+        )
+    }
+
+    @Test
+    fun setAgentMode() {
+        assertFrame(
+            """{ "t": "setAgentMode", "project": "api", "terminalId": "t-1", "mode": "plan",
+                 "reqId": "r-3" }""",
+            Wire.setAgentMode("api", "t-1", "plan", "r-3")
         )
     }
 

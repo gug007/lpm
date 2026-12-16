@@ -11,10 +11,11 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"(?i)^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$")
+    re(
+        r"(?i)^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$",
+    )
 });
-static SOMETHING_ELSE: LazyLock<Regex> =
-    LazyLock::new(|| re(r"(?i)^type something else\.?$"));
+static SOMETHING_ELSE: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^type something else\.?$"));
 static CHAT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^chat about this$"));
 static APPROVE_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^\s*shift\+tab to approve with this feedback\s*$"));
@@ -23,7 +24,7 @@ static CHAT_ROW: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(\s*[❯›▶]\s*|\s*)chat about this\s*$"));
 static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
 // A permission prompt's yes and no open a text box on Tab.
-static AMEND_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btab to amend\b"));
+pub(super) static AMEND_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btab to amend\b"));
 // What the hint says while one of those boxes is open.
 static OPEN_HINT: LazyLock<Regex> = LazyLock::new(|| {
     re(r"(?i)^\s*(?:ctrl\+x ctrl\+k twice to stop background agents · )?esc to cancel\s*$")
@@ -32,6 +33,9 @@ static OPEN_HINT: LazyLock<Regex> = LazyLock::new(|| {
 static AMENDED_NO: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^no, and tell \S+ what to do differently$"));
 
+// Either box Tab opens on an answer.
+pub(super) static AMENDED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^(?:yes|no), and tell \S+ what to do "));
 const OWN_ANSWER: &str = "Type something.";
 const PLAN_CHANGE: &str = "Tell Claude what to change";
 const CHAT_LABEL: &str = "Chat about this";
@@ -100,7 +104,11 @@ pub(super) fn with_inputs<S: AsRef<str>>(
             } else {
                 let name = if approves { PLAN_CHANGE } else { OWN_ANSWER };
                 let mut text = std::mem::replace(&mut option.label, name.into());
-                let rest = if own { std::mem::take(&mut option.description) } else { String::new() };
+                let rest = if own {
+                    std::mem::take(&mut option.description)
+                } else {
+                    String::new()
+                };
                 if placeholder {
                     text.clear();
                 } else if !rest.is_empty() {

@@ -13,6 +13,7 @@ import { ConversationMarkdown } from "./ConversationMarkdown";
 import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationChangedFiles } from "./ConversationChangedFiles";
 import { ConversationNextSteps } from "./ConversationNextSteps";
+import { ConversationPinMark } from "./ConversationPinMark";
 import { ConversationReplyMeta } from "./ConversationReplyMeta";
 import { ConversationUndoTurn } from "./ConversationUndoTurn";
 import { copyAction } from "./copyAction";
@@ -24,6 +25,7 @@ import { createNextStepsFound, NextStepsContext } from "./nextStepsFound";
 import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
 import { useKept } from "./useKept";
+import { useMessagePin } from "./useMessagePin";
 import { useReadAloud } from "./useReadAloud";
 import { useReplyFooter } from "./useReplyFooter";
 
@@ -41,8 +43,10 @@ import { useReplyFooter } from "./useReplyFooter";
 // margin, holding the rest, so nothing covers their last line.
 export function ConversationAnswer({
   id,
+  at,
   text,
   lead,
+  leadIds,
   reply,
   latest,
   meta,
@@ -50,8 +54,10 @@ export function ConversationAnswer({
 }: {
   /** The entry's: keeps whether its changed files are open, and a fork from here ends with its turn. */
   id?: string;
+  at?: number;
   text: string;
   lead?: string[];
+  leadIds?: string[];
   reply?: boolean;
   /** The conversation's newest reply. */
   latest?: boolean;
@@ -65,6 +71,7 @@ export function ConversationAnswer({
   const { onContextMenu, onMore, fromMore, menu } = useConversationMenu();
   const shownText = () => (shown.current ? copyableText(shown.current).trim() : "") || whole;
   const readAloud = useReadAloud(shown, whole, scroller, origin);
+  const pin = useMessagePin({ id, at, text: whole }, leadIds);
   const { made, named } = replyMedia(media, resolve);
   const { src, open, viewer } = useMediaViewer([...made, ...named]);
   const copy: ConversationMenuItem = { label: "Copy", onClick: () => void copyToClipboard(shownText()) };
@@ -88,20 +95,33 @@ export function ConversationAnswer({
   const compact = useCompactChat();
   const gutter = compact && !reply;
   const inRow = gutter
-    ? { copy: false, read: false, quote: false }
-    : { copy: !reply || footer.shown.copy, read: !reply || footer.shown.read, quote: !reply || footer.shown.quote };
-  const tucked = [...(inRow.copy ? [] : [copy]), ...(readAloud && !inRow.read ? [readAloud] : []), ...(inRow.quote ? [] : [quoteIt])];
+    ? { copy: false, read: false, quote: false, pin: false }
+    : {
+        copy: !reply || footer.shown.copy,
+        read: !reply || footer.shown.read,
+        quote: !reply || footer.shown.quote,
+        pin: footer.shown.pin,
+      };
+  const pinIt = pin.item ? [pin.item] : [];
+  const tucked = [
+    ...(inRow.pin ? [] : pinIt),
+    ...(inRow.copy ? [] : [copy]),
+    ...(readAloud && !inRow.read ? [readAloud] : []),
+    ...(inRow.quote ? [] : [quoteIt]),
+  ];
   const waits =
     reply && footerWaits(footer.show, !!latest) && !fromMore && !customizing && !readAloud?.active
       ? " opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100"
       : "";
   return (
     <div
+      data-entry={id}
       onContextMenu={(e) => {
         if (!window.getSelection()?.toString()) onContextMenu(e);
       }}
       className={`group/entry relative min-w-0 text-[var(--text-primary)] ${compact ? "leading-normal" : "leading-[1.55]"}`}
     >
+      <ConversationPinMark pin={pin} />
       <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
         <NextStepsContext.Provider value={latest ? nextSteps : null}>
@@ -119,6 +139,7 @@ export function ConversationAnswer({
             ...(inRow.copy ? [copyAction(shownText)] : []),
             ...(readAloud && inRow.read ? [readAloud] : []),
             ...(inRow.quote ? [{ ...quoteIt, icon: Reply }] : []),
+            ...(pin.action && inRow.pin ? [pin.action] : []),
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
         />
@@ -141,7 +162,7 @@ export function ConversationAnswer({
       {menu(
         fromMore
           ? [...tucked, copyMarkdown, ...forks, ...(reply ? [customize] : [])]
-          : [copy, copyMarkdown, ...(readAloud ? [readAloud] : []), quoteIt, ...forks],
+          : [...pinIt, copy, copyMarkdown, ...(readAloud ? [readAloud] : []), quoteIt, ...forks],
       )}
       {panel}
     </div>

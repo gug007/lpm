@@ -151,7 +151,7 @@ export function StatusLineAppearanceSettings({
                   <span className="truncate text-[12px] font-medium">
                     {style.label}
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] opacity-70">
+                  <span className="shrink-0 font-mono text-[10px]">
                     {style.sample}
                   </span>
                 </button>

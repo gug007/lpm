@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -77,7 +78,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
         ServiceEditorUiState(
             editing = editingKey != null,
             draft = d,
-            otherServices = services.filter { it != editingKey },
+            otherServices = services.filter { it != savedOver(p?.project(project)) },
             runsOn = all.firstOrNull { it.name == editingKey && it.configPort != null }?.port,
             restartsNow = restartsNow(all),
             loading = !isSeeded && c.serviceBodyError == null,
@@ -108,6 +109,13 @@ class ServiceEditorViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * The service the save replaces: the one being edited, or for a new one the
+     * placeholder adding the folder wrote, so its name is free to take and nothing can
+     * depend on it.
+     */
+    private fun savedOver(p: Project?): String? = editingKey ?: p?.placeholderService?.name
+
     private fun allServices(): List<Service> =
         session?.store<ProjectsStore>()?.state?.value?.project(project)?.allServices.orEmpty()
 
@@ -132,7 +140,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
             project = project,
             key = state.draft.name.trimmingWhitespace(),
             payload = state.draft.payload(state.otherServices, state.restartsNow),
-            previousKey = editingKey
+            previousKey = savedOver(session?.store<ProjectsStore>()?.state?.value?.project(project))
         )
     }
 

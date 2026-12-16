@@ -1,0 +1,75 @@
+# New Tab starts an agent in a mode: Plan First has it write a plan to OK before it
+# changes anything. The chat's header says the mode, and a tap there switches it.
+appId: cx.lpm.mobile
+name: 236-agent-mode
+tags: [demo, terminal, agents, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "New tab"
+- extendedWaitUntil:
+    visible: "Claude Code"
+    timeout: 5000
+# Codex takes no mode.
+- tapOn: "Codex"
+- extendedWaitUntil:
+    visible: "Applies to this tab only."
+    timeout: 5000
+- assertVisible: "Effort.*"
+- assertNotVisible: "Mode(,.*)?"
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: "Mode(,.*)?"
+    timeout: 5000
+# The pickers show their values, "Default"; the third one is the mode's.
+- tapOn:
+    text: "Default"
+    index: 2
+- extendedWaitUntil:
+    visible: "Plan First"
+    timeout: 5000
+- assertVisible: "Accept Edits"
+- assertNotVisible: "Skip.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-modes
+- tapOn: "Plan First"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-plan-first
+- tapOn: "Task for Claude Code \\(optional\\)"
+- inputText: "Rate-limit the login route"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: ".*write a plan for you to OK.*"
+    timeout: 15000
+- assertVisible: "Mode: Plan First"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-chat-plans
+- tapOn: "Mode: Plan First"
+- extendedWaitUntil:
+    visible: "Ask First"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-switch
+- tapOn: "Accept Edits"
+- extendedWaitUntil:
+    visible: "Mode: Accept Edits"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-switched
+# The pick is remembered for the next tab.
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "New tab"
+- extendedWaitUntil:
+    visible: "Plan First"
+    timeout: 5000

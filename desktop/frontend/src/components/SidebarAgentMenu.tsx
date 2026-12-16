@@ -1,5 +1,6 @@
 import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pin, PinOff, Settings2, Users } from "lucide-react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
+import { isMovableAgent, moveAgent, movesByMemory } from "../agentMoves";
 import { FINISH_PAUSED_LABEL, PAUSED_LABEL } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";
@@ -7,6 +8,7 @@ import { peerSlugOf } from "../peer/markers";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { XIcon } from "./icons";
+import { TabContinueOnSubmenu } from "./terminal/TabContinueOnSubmenu";
 import { TabMoveToSubmenu } from "./terminal/TabMoveToSubmenu";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -78,6 +80,14 @@ export function SidebarAgentMenu({
           )}
           {agent.terminalId && (
             <TabMoveToSubmenu projectName={projectName} terminalId={agent.terminalId} onClose={onClose} />
+          )}
+          {agent.terminalId && isMovableAgent(agent.key) && (
+            <TabContinueOnSubmenu
+              projectName={projectName}
+              byMemory={movesByMemory(agent.key)}
+              onPick={(target) => void moveAgent(projectName, agent.terminalId!, target.slug)}
+              onClose={onClose}
+            />
           )}
           {agent.pinned !== undefined && (
             <ContextMenuItem

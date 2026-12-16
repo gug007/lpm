@@ -54,7 +54,7 @@ export function useBranchChanges(root: string, active: boolean): BranchChanges {
     try {
       const base = (await GitBranchBase(root)) as BranchBase | null;
       const raw = base ? ((await GitChangedFilesRef(root, base.rev)) as ChangedFile[]) : [];
-      const files = Array.isArray(raw) ? raw.map((f) => ({ path: f.path, status: f.status })) : [];
+      const files = Array.isArray(raw) ? raw.map(({ path, status, oldPath }) => ({ path, status, oldPath })) : [];
       next = { status: "ready", base: base ?? null, files };
     } catch (err) {
       next = { status: "error", message: String(err) };

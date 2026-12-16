@@ -26,6 +26,7 @@ import { Settings } from "./components/Settings";
 import { SettingsSubpage, settingsSubpageParent } from "./components/settings/SettingsSubpage";
 import { EmptyState, EmptyStateNoProjects } from "./components/EmptyState";
 import { ProjectsLoadFailed } from "./components/ProjectsLoadFailed";
+import { ProjectsLoadingSkeleton } from "./components/ProjectsLoadingSkeleton";
 import { FeedbackModal } from "./components/FeedbackModal";
 import { WeeklyRecapModal } from "./components/recap/WeeklyRecapModal";
 import { useWeeklyRecapToast } from "./components/recap/useWeeklyRecapToast";
@@ -91,7 +92,9 @@ import { useCiResultToasts } from "./hooks/useCiResultToasts";
 import { usePrMergeWatchEvents } from "./hooks/usePrMergeWatchEvents";
 import { useCiFixLoopEvents } from "./hooks/useCiFixLoopEvents";
 import { useServiceCrashAlerts } from "./hooks/useServiceCrashAlerts";
+import { useCopyCleanupFailures } from "./hooks/useCopyCleanupFailures";
 import { useKeepAwakeHeadsUp } from "./hooks/useKeepAwakeHeadsUp";
+import { useQuietHoursOver } from "./hooks/useQuietHoursOver";
 import { usePeerState } from "./peer/usePeerState";
 import { useSettingsMachine } from "./components/settings/useSettingsMachine";
 import { isSettingsView, useTrackSettingsReturn } from "./store/settingsReturn";
@@ -106,6 +109,7 @@ import { startSendLaterRunner } from "./sendLater/runner";
 import { openTab, startOpenLinks } from "./openLinks";
 import { startRevealRequests } from "./revealRequest";
 import { startSendRequests } from "./sendRequest";
+import { startScreenAskRequests } from "./conversation/screenAskRequests";
 import { startTabHistory } from "./tabHistoryRecorder";
 import { ClaudePoolConsentDialog } from "./components/ClaudePoolConsentDialog";
 import { ClaudeTabAccountQuestion } from "./components/ClaudeTabAccountQuestion";
@@ -214,6 +218,7 @@ export default function App() {
   useEffect(() => startOpenLinks(), []);
   useEffect(() => startRevealRequests(), []);
   useEffect(() => startSendRequests(), []);
+  useEffect(() => startScreenAskRequests(), []);
   useEffect(() => startTabHistory(), []);
   usePeerDispatcher();
   const { state: peerState, loaded: peersLoaded } = usePeerState();
@@ -223,6 +228,8 @@ export default function App() {
   usePeerRemovedNotices();
   useAgentFilesServedNotices();
   useKeepAwakeHeadsUp();
+  useQuietHoursOver();
+  useCopyCleanupFailures();
   useCiResultToasts();
   usePrMergeWatchEvents();
   useCiFixLoopEvents();
@@ -455,7 +462,7 @@ export default function App() {
             />
           )}
           {view === "projects" && !selectedProject && !selectedPeerGone && projects.length === 0 && (
-            projectsLoad === "loaded" ? <EmptyStateNoProjects /> : projectsLoad === "failed" ? <ProjectsLoadFailed /> : null
+            projectsLoad === "loaded" ? <EmptyStateNoProjects /> : projectsLoad === "failed" ? <ProjectsLoadFailed /> : <ProjectsLoadingSkeleton />
           )}
           {view === "projects" && !selectedProject && !selectedPeerGone && projects.length > 0 && (
             <EmptyState />

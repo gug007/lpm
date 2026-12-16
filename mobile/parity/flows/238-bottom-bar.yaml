@@ -1,0 +1,60 @@
+# The bottom bar: Projects, Automations and To-dos. Each tab keeps its place, a second
+# tap on the one that's up leads to its first screen, and the bar makes way for an
+# agent's composer.
+appId: cx.lpm.mobile
+name: 238-bottom-bar
+tags: [demo, projects, automations, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- assertVisible: "Automations.*"
+- assertVisible: "To-dos.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-projects
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "Automations.*"
+- extendedWaitUntil:
+    visible: "Nightly tests"
+    timeout: 5000
+- assertNotVisible: "Tabs"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-automations
+- tapOn: "To-dos.*"
+- extendedWaitUntil:
+    visible: "Up next"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-todos
+# Projects is where it was left, on the project's page; tapped again, at its list.
+- tapOn: "Projects"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "Projects"
+- extendedWaitUntil:
+    notVisible: "Tabs"
+    timeout: 5000
+- assertVisible: "Client Work.*"
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Automations.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-no-bar-in-a-session
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Automations.*"
+    timeout: 5000

@@ -66,7 +66,7 @@ export function WizardStep({
         {revealed ? (
           <div className="field-reveal mt-4 space-y-6">{children}</div>
         ) : teaser ? (
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)] opacity-80">
+          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
             {teaser}
           </p>
         ) : null}

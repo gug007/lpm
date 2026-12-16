@@ -28,7 +28,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "turnEnd":
       return <ConversationTurnEnd id={row.id} end={row.end} />;
     case "steps":
-      return <ConversationStepsRow id={row.id} steps={row.steps} over={row.over} />;
+      return <ConversationStepsRow id={row.id} steps={row.steps} over={row.over} joins={row.joins} />;
     case "agent":
       return <ConversationAgent item={row.item} />;
     case "agents":
@@ -38,6 +38,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "proposal":
       return <ConversationProposal item={row.item} />;
     case "work":
+      if (row.open) return <ConversationWork id={row.id} work={row.work} />;
       return (
         <ConversationWork id={row.id} work={row.work}>
           {row.work.rows.map((inner, i, rows) => (
@@ -56,7 +57,9 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
           <ConversationAnswer
             id={row.id}
             text={item.text}
+            at={item.at}
             lead={row.lead?.map((piece) => piece.text)}
+            leadIds={row.lead?.map((piece) => piece.id)}
             reply={row.reply}
             latest={row.latest}
             meta={row.meta}

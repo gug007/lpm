@@ -109,6 +109,9 @@ pub fn popup_view_open(
     .map_err(|e| format!("add_child: {e}"))?;
     let webview = app.get_webview(&label).ok_or("popup webview missing")?;
     crate::interface_size::zoom_new(&webview);
+    if is_tab_label(&label) {
+        crate::page_holes::opened(&webview);
+    }
     #[cfg(windows)]
     watch_load(&webview, app.clone());
     // Tauri only loads a `data:` page by navigating to it; the about:blank the
@@ -267,7 +270,7 @@ fn closed_first(label: String) {
     closed.insert(label);
 }
 
-fn is_tab_label(label: &str) -> bool {
+pub(crate) fn is_tab_label(label: &str) -> bool {
     label.starts_with(TAB_PREFIX)
 }
 

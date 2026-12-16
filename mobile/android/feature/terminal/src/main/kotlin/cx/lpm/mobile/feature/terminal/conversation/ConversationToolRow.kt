@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -19,18 +18,22 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationFailures
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.showsDiff
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.terminal.R
+import kotlinx.coroutines.delay
 
 /**
  * One thing the agent did, on a line of a steps card that opens to what it was given
- * and what came back. [nested] inside an opened run of calls, which is the line around it.
- * [aside] ends the line, a control of its own.
+ * and what came back. One that failed says so by its mark alone. [nested] inside an opened
+ * run of calls, which is the line around it. [aside] ends the line, a control of its own.
  */
 @Composable
 internal fun ConversationToolRow(
@@ -43,7 +46,9 @@ internal fun ConversationToolRow(
     previews: Boolean = false,
     aside: (@Composable () -> Unit)? = null
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val opens = detailedChat() && tool.showsDiff
+    val (picked, pick) = rememberPicked()
+    val expanded = picked ?: opens
     var menuOpen by remember { mutableStateOf(false) }
     val added = tool.added
     val removed = tool.removed
@@ -54,10 +59,17 @@ internal fun ConversationToolRow(
     val command = live && tool.isRunning && tool.what == "run"
     val since = item.at
     // Once more when the call ends: it has more to show then.
-    if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
+    if (expanded) {
+        LaunchedEffect(item.id, tool.state) {
+            // Opened by itself, it loads once it's been near the screen a moment, so a fast
+            // scroll doesn't ask for each one it passes.
+            if (opens && actions.detail(item) == null) delay(CALM_MS)
+            actions.onLoadDetail(item)
+        }
+    }
     StepBox(
         nested = nested,
-        failed = tone == MarkTone.Failed,
+        failed = false,
         modifier = modifier,
         menu = {
             ConversationStepMenu(
@@ -73,8 +85,9 @@ internal fun ConversationToolRow(
         StepLine(
             expanded = expanded,
             spoken = spoken,
-            onClick = { expanded = !expanded },
+            onClick = { pick(!expanded) },
             onLongClick = { menuOpen = true },
+            picked = picked == true,
             tone = tone,
             aside = withLink(tool, aside)
         ) {
@@ -102,7 +115,8 @@ internal fun ConversationToolRow(
                 tool.path,
                 actions.onOpenPath,
                 file = ConversationDiffFile.of(tool, actions.projectPath),
-                command = tool.what == "run"
+                command = tool.what == "run",
+                room = if (opens) diffRoom(tool) else 0.dp
             )
         } else if (previews) {
             ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))
@@ -113,8 +127,9 @@ internal fun ConversationToolRow(
 /**
  * A run of calls on one line, opening to each of them: reads and searches ("Read 3 files,
  * searched twice"), or commands that are over, the way the terminal shows them ("Ran 6
- * commands · 1 failed · 1 retried": failures still open in red, those a later run of the
- * same command put right in tertiary). [aside] ends the line, a control of its own.
+ * commands · 1 failed · 1 retried": in red only when nothing worked after a failure, those
+ * a later run of the same command put right in tertiary). [aside] ends the line, a control
+ * of its own.
  */
 @Composable
 internal fun ConversationCalls(
@@ -126,8 +141,7 @@ internal fun ConversationCalls(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val steps = run.items.mapNotNull { it.tool?.takeIf { tool -> !tool.isThought } }
-    val failed = steps.count { it.state == ConversationTool.State.Failed && !it.retried }
-    val retried = steps.count { it.retried }
+    val (failed, retried, stuck) = ConversationFailures.of(steps)
     val running = steps.lastOrNull()?.takeIf { it.isRunning }
     // Failed only when none worked; a failure among calls that did shows in the count.
     val allFailed = failed > 0 && failed == steps.size
@@ -167,7 +181,7 @@ internal fun ConversationCalls(
             aside = aside
         ) {
             Text(
-                text = stepWords(label, note = note, failed = true, tried = tried),
+                text = stepWords(label, note = note, stuck = stuck, tried = tried),
                 modifier = Modifier.weight(1f, fill = false),
                 style = LpmTheme.typography.subheadline,
                 maxLines = stepLineLimit(),
@@ -187,6 +201,12 @@ internal fun ConversationCalls(
     }
 }
 
+private const val CALM_MS = 120L
+
+/** About the height of an edit's diff: its lines, as many as show before the rest is asked for. */
+private fun diffRoom(tool: ConversationTool): Dp =
+    ((tool.added ?: 0) + (tool.removed ?: 0)).coerceAtMost(24).dp * 16
+
 internal val ConversationTool.isRunning: Boolean get() = state == ConversationTool.State.Running
 
 /** [aside] after the page the step made or changed, when it has one. */
@@ -205,24 +225,25 @@ private fun withLink(
 private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(
     verb(tool, stopped),
     note = note(tool, stopped),
-    failed = tool.state == ConversationTool.State.Failed,
     subject = tool.subject,
     code = tool.code,
     retried = tool.retried
 )
 
 /**
- * A step line's words: what was done, what on, and how it went, in red when that's a
- * failure, then [tried], how many failures were put right. A [retried] line, a failure a
- * later run of the same step put right, recedes: its subject secondary, the rest tertiary.
+ * A step line's words: what was done, what on, and how it went, in red only when it's
+ * [stuck] on a failure nothing worked after, then [tried], how many failures were put
+ * right. A [retried] line, a failure a later run of the same step put right, recedes: all
+ * but its subject tertiary. The line sits right among the agent's words, so all of it is
+ * quieter than they are.
  */
 @Composable
-private fun stepWords(
+internal fun stepWords(
     lead: String,
     note: String,
-    failed: Boolean,
     subject: String = "",
     code: Boolean = false,
+    stuck: Boolean = false,
     retried: Boolean = false,
     tried: String = ""
 ): AnnotatedString {
@@ -234,13 +255,13 @@ private fun stepWords(
             append(" ")
             withStyle(
                 SpanStyle(
-                    color = if (retried) colors.secondaryLabel else Color.Unspecified,
+                    color = colors.secondaryLabel,
                     fontFamily = if (code) FontFamily.Monospace else null
                 )
             ) { append(subject) }
         }
         if (note.isNotEmpty()) {
-            withStyle(SpanStyle(color = if (failed && !retried) colors.red else muted)) {
+            withStyle(SpanStyle(color = if (stuck) colors.red else muted)) {
                 append(" · $note")
             }
         }

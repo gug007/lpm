@@ -259,7 +259,11 @@ const UPDATE_LINK: &str = "Update lpm Link to do that from your phone.";
 
 /// One plan of the answer, with the projects it could mean while it names
 /// none; Err is the failure to reply with.
-fn read_one(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkPlan, Vec<String>), Value> {
+fn read_one(
+    v: &Value,
+    ctx: &TalkContext,
+    now: NaiveDateTime,
+) -> Result<(TalkPlan, Vec<String>), Value> {
     let kind = match text_of(v, "kind").as_str() {
         "send" if ctx.can.send => TalkKind::Send,
         "steps" if ctx.can.steps => TalkKind::Steps,
@@ -284,7 +288,11 @@ fn read_one(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkPla
 }
 
 /// Several plans from one sentence, each read as a plan of its own.
-fn read_parts(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkPlan, Vec<String>), Value> {
+fn read_parts(
+    v: &Value,
+    ctx: &TalkContext,
+    now: NaiveDateTime,
+) -> Result<(TalkPlan, Vec<String>), Value> {
     let said: Vec<&Value> = v["parts"].as_array().into_iter().flatten().collect();
     if said.len() > PARTS_MAX {
         return Err(failed(
@@ -292,7 +300,10 @@ fn read_parts(v: &Value, ctx: &TalkContext, now: NaiveDateTime) -> Result<(TalkP
             true,
         ));
     }
-    if said.iter().any(|p| matches!(text_of(p, "kind").as_str(), "parts" | "question")) {
+    if said
+        .iter()
+        .any(|p| matches!(text_of(p, "kind").as_str(), "parts" | "question"))
+    {
         return Err(failed("Ask that on its own.", true));
     }
     let mut parts = Vec::new();

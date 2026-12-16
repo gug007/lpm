@@ -392,7 +392,12 @@ pub fn message_history_clear(
             "DELETE FROM message_history WHERE favorite = 0 AND folder_id IS NULL AND is_draft = 0",
         );
         let mut args: Vec<SqlValue> = Vec::new();
-        sql.push_str(scope_clause(&scope, &project_name, &original_project, &mut args));
+        sql.push_str(scope_clause(
+            &scope,
+            &project_name,
+            &original_project,
+            &mut args,
+        ));
         conn.execute(&sql, params_from_iter(args))
             .map_err(|e| e.to_string())?;
         Ok(())

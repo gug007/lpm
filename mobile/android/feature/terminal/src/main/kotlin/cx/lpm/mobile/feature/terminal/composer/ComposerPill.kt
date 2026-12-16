@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +41,8 @@ import cx.lpm.mobile.core.ui.answerPlaceholder
 import cx.lpm.mobile.core.ui.dictation.DictationMicGap
 import cx.lpm.mobile.core.ui.dictation.DictationPreview
 import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.feature.terminal.conversation.GaugeRingWidth
+import cx.lpm.mobile.feature.terminal.conversation.GaugeWidth
 
 private val Corner = 24.dp
 private const val EXPAND_MS = 150
@@ -82,7 +86,8 @@ internal fun ComposerPill(
     dictationStrip: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
     full: Boolean = false,
-    onToggleFull: () -> Unit = {}
+    onToggleFull: () -> Unit = {},
+    gauge: (@Composable (ringOnly: Boolean) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -112,7 +117,17 @@ internal fun ComposerPill(
     val shell = state.runsAsShell(text)
     val sign = shell && !state.stripShown
     val signRoom = if (sign) shellSignWidth(measurer) + SignGap else 0.dp
-    val compactChrome = (if (micBeside) CompactChrome + MicRoom else CompactChrome) + signRoom
+    // The context gauge sits beside the mic, and gives way to a take and the shell sign.
+    // Beside a one-line message it's only its ring.
+    var gaugeShown by remember { mutableStateOf(false) }
+    val gauged = gauge?.takeIf { !state.stripShown && !sign }
+    val gaugeRoom = when {
+        gauged == null || !gaugeShown -> 0.dp
+        shown.isEmpty() -> GaugeWidth
+        else -> GaugeRingWidth
+    }
+    val compactChrome = (if (micBeside) CompactChrome + MicRoom else CompactChrome) +
+        signRoom + gaugeRoom
     val stripOverText = state.stripShown && shown.isNotBlank()
     val expanded = full || stripOverText || '\n' in shown || lines(compactChrome) > 1
     val showsToggle = full || (expanded && lines(ExpandedChrome) >= TOGGLE_LINES)
@@ -123,7 +138,7 @@ internal fun ComposerPill(
     val start by animateDpAsState(if (expanded) 6.dp else SideGutter, tween(EXPAND_MS), label = "s")
     val controlsEnd = if (micBeside) SideGutter + MicRoom else SideGutter
     val end by animateDpAsState(
-        if (expanded) 6.dp + toggleSpace else controlsEnd + signRoom,
+        if (expanded) 6.dp + toggleSpace else controlsEnd + signRoom + gaugeRoom,
         tween(EXPAND_MS),
         label = "e"
     )
@@ -195,7 +210,17 @@ internal fun ComposerPill(
         Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = controlsBottom)) {
             plusMenu()
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = controlsBottom)) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 6.dp, bottom = controlsBottom),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (gauged != null) {
+                Box(Modifier.onSizeChanged { gaugeShown = it.width > 0 }) {
+                    gauged(!expanded && shown.isNotEmpty())
+                }
+            }
             sendButton()
         }
         if (state.stripShown) {

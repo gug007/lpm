@@ -82,6 +82,7 @@ struct TerminalComposer: View {
     @State private var measuredTextHeight: CGFloat = 0
     @State private var expandedTextHeight: CGFloat = 0
     @State private var singleLineHeight: CGFloat = 0
+    @State private var gaugeShown = false
     @FocusState private var focused: Bool
 
     private var termId: String { store.termId }
@@ -316,6 +317,18 @@ struct TerminalComposer: View {
     /// Room the one-line field leaves for the shell sign beside its buttons.
     private var shellRoom: CGFloat { shellSign ? ComposerShellSign.width + 8 : 0 }
 
+    /// The conversation whose context gauge sits beside the mic, which gives way to a take
+    /// and to the shell sign.
+    private var gauged: AnswerSource? {
+        guard viewMode?.wrappedValue == .conversation, !stripShown, !shellSign else { return nil }
+        return model.conversationSource(terminal: termId, project: project)
+    }
+    /// Room a one-line message leaves for the gauge, which is only its ring then.
+    private var gaugeRoom: CGFloat {
+        guard gaugeShown, gauged != nil else { return 0 }
+        return shownText.isEmpty ? ComposerContextRing.width : ComposerContextRing.ringWidth
+    }
+
     private func startDictation() {
         let tabId = store.activeTab.id
         dictation.start(owner: dictationOwner) { [store] words in
@@ -518,7 +531,6 @@ struct TerminalComposer: View {
             if terminalTools {
                 SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project),
                               view: viewMode, reply: replies,
-                              context: viewMode == nil ? nil : model.conversationSource(terminal: termId, project: project),
                               ctrlHeld: model.ctrlHeld == termId, ctrl: { model.toggleCtrl(termId) },
                               command: runCommand, edit: { editingKeys = true })
                     .padding(.bottom, sideBySide ? 8 : 0)
@@ -576,7 +588,7 @@ struct TerminalComposer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
             .padding(.trailing, isExpanded ? 6 + fullToggleSpace
-                     : 44 + (micBesideSend ? micRoom : 0) + shellRoom)
+                     : 44 + (micBesideSend ? micRoom : 0) + shellRoom + gaugeRoom)
             .padding(.top, isExpanded ? 4 : 0)
             .padding(.bottom, isExpanded ? 40 : 0)
             .overlay(alignment: .bottomLeading) {
@@ -585,9 +597,15 @@ struct TerminalComposer: View {
                     .padding(.bottom, isExpanded ? 2 : 1)
             }
             .overlay(alignment: .bottomTrailing) {
-                trailingControls
-                    .padding(.trailing, 6)
-                    .padding(.bottom, isExpanded ? 2 : 1)
+                HStack(spacing: 0) {
+                    if let gauged {
+                        ComposerContextRing(source: gauged, ringOnly: !isExpanded && !shownText.isEmpty,
+                                            shown: { gaugeShown = $0 })
+                    }
+                    trailingControls
+                }
+                .padding(.trailing, 6)
+                .padding(.bottom, isExpanded ? 2 : 1)
             }
             .overlay(alignment: .topTrailing) {
                 if showsFullToggle { fullToggle }
@@ -644,10 +662,11 @@ struct TerminalComposer: View {
     }
 
     // Pill width minus the compact side gutters (44 each: edge inset + a 36pt
-    // control + gap, plus the mic's room beside Send and the shell sign's) and the field's
-    // own text insets — the width the field's text actually gets in the compact layout.
+    // control + gap, plus the mic's room beside Send, the shell sign's and the context
+    // gauge's) and the field's own text insets — the width the field's text actually
+    // gets in the compact layout.
     private var compactTextWidth: CGFloat {
-        max(1, containerWidth - 88 - 16 - (micBesideSend ? micRoom : 0) - shellRoom)
+        max(1, containerWidth - 88 - 16 - (micBesideSend ? micRoom : 0) - shellRoom - gaugeRoom)
     }
 
     // Pill width minus the expanded horizontal padding (6 each side) and the

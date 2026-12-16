@@ -10,6 +10,8 @@ struct GitReviewView: View {
     let project: Project
     /// A file to open the screen on, scrolled to and expanded.
     var focus: String? = nil
+    /// The tab it was opened from, which comments on the changes go to first.
+    var from: String? = nil
     @State private var focused = false
 
     // The draft as it stood when the Mac was asked for a message: a reply that
@@ -23,6 +25,7 @@ struct GitReviewView: View {
     @State private var showCommit = false
     @State private var showPrSheet = false
     @State private var asking: AskContext?
+    @State private var commenting: ReviewCommentDraft?
     // The file whose Discard waits on the confirmation.
     @State private var discarding: GitFile?
     @State private var openTerminal: TerminalInfo?
@@ -64,7 +67,8 @@ struct GitReviewView: View {
     var body: some View {
         Group {
             if scope == .branch {
-                GitBranchReviewList(project: project, onCreatePr: { showPrSheet = true }, onAsk: { asking = $0 })
+                GitBranchReviewList(project: project, onCreatePr: { showPrSheet = true }, onAsk: { asking = $0 },
+                                    onComment: { commenting = $0 }, commentsBar: commentsBar)
             } else {
                 uncommittedList
             }
@@ -176,6 +180,7 @@ struct GitReviewView: View {
             }
             .environment(model)
         }
+        .sheet(item: $commenting) { ReviewCommentSheet(draft: $0).environment(model) }
         .navigationDestination(item: $openTerminal) { TerminalScreen(term: $0, project: project).environment(model) }
     }
 
@@ -209,6 +214,7 @@ struct GitReviewView: View {
                                                     pins: pins, proxy: proxy)
                             },
                             onAsk: { diffText in asking = AskContext(path: file.path, diffText: diffText) },
+                            onComment: { commenting = $0 },
                             onDiscard: model.git.canDiscardFiles ? { discarding = file } : nil,
                             pins: pins
                         )
@@ -220,12 +226,14 @@ struct GitReviewView: View {
             }
             .listStyle(.plain)
             .listSectionSpacing(0)
+            .environment(\.defaultMinListRowHeight, HunkSeparator.height)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await refresh() }
             .overlay { stateOverlay }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let files = changedFiles {
-                    VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    commentsBar
+                    if let files = changedFiles {
                         if let draft = model.git.commitDrafts[name], !draft.isEmpty {
                             CommitDraftChip(draft: draft, files: files) { model.git.clearCommitDraft(name) }
                         }
@@ -235,6 +243,7 @@ struct GitReviewView: View {
                     }
                 }
             }
+            .ownsBottomEdge()
             .animation(.default, value: snapshot?.files.count ?? -1)
             .toolbar {
                 if let files = changedFiles {
@@ -250,6 +259,14 @@ struct GitReviewView: View {
                 try? await Task.sleep(for: .milliseconds(300))
                 withAnimation { proxy.scrollTo("file-" + focus, anchor: .top) }
             }
+        }
+    }
+
+    private var commentsBar: ReviewCommentsBar {
+        ReviewCommentsBar(project: name, from: from) { term in
+            guard let prompt = model.reviewComments.take(name, for: term.id) else { return }
+            Haptics.tap()
+            sendToAgent(term, prompt)
         }
     }
 

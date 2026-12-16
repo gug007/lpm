@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.git.di
 
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.feature.git.data.DiffGapsStore
+import cx.lpm.mobile.feature.git.data.ReviewCommentsStore
 import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 import dagger.Module
 import dagger.Provides
@@ -28,4 +30,13 @@ object GitModule {
     @IntoSet
     fun reviewDraftsStoreFactory(clock: Clock): SessionStore.Factory =
         SessionStore.Factory { session -> ReviewDraftsStore(session, clock) }
+
+    @Provides
+    @IntoSet
+    fun reviewCommentsStoreFactory(): SessionStore.Factory =
+        SessionStore.Factory(::ReviewCommentsStore)
+
+    @Provides
+    @IntoSet
+    fun diffGapsStoreFactory(): SessionStore.Factory = SessionStore.Factory(::DiffGapsStore)
 }

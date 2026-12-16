@@ -22,4 +22,11 @@ describe("the agent a tab runs", () => {
     expect(tabAgent(makeTerminal("t6", "npm run dev", { startCmd: "npm run dev" }))).toBeNull();
     expect(tabAgent(makeTerminal("t7", "claude", { agentSession: session, agentEnded: true }))).toBeNull();
   });
+
+  it("is what a paired computer says for its tabs, whatever conversation they hold", () => {
+    const id = "peer-aaaaaaaa-lpm-1";
+    expect(tabAgent(makeTerminal(id, "Review", { hostCli: "codex" }))).toBe("codex");
+    expect(tabAgent(makeTerminal(id, "claude", { agentSession: session }))).toBeNull();
+    expect(tabAgent(makeTerminal(id, "Claude", { startCmd: "claude" }))).toBe("claude");
+  });
 });

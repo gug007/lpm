@@ -61,7 +61,11 @@ fn only_local_urls_on_the_originals_ports_move() {
 #[test]
 fn a_service_learns_its_own_port_and_its_neighbours() {
     let shift = Shift::new(Some(100), Some(1)).unwrap();
-    let ports = BTreeMap::from([("web".to_string(), 3100), ("api".to_string(), 3101), ("tail".to_string(), 0)]);
+    let ports = BTreeMap::from([
+        ("web".to_string(), 3100),
+        ("api".to_string(), 3101),
+        ("tail".to_string(), 0),
+    ]);
     let moved = BTreeMap::from([(3000, 3100), (3001, 3101)]);
     let mut env = BTreeMap::from([
         ("API_URL".to_string(), "http://localhost:3001".to_string()),

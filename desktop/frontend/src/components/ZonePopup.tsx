@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
+import { useOverlay } from "../store/overlay";
 import type { ZoneDisplay } from "../types";
 import { InBar } from "./InBar";
 
@@ -66,6 +67,7 @@ export function ZonePopup({
   children,
 }: ZonePopupProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  useOverlay();
   const [placement, setPlacement] = useState<PopupPlacement | null>(null);
   const { themeStyle } = useTerminalTheme();
   useLayoutEffect(() => {

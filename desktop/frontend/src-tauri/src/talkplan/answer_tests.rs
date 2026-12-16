@@ -66,7 +66,10 @@ fn says_what_is_running() {
 #[test]
 fn says_what_an_agent_is_doing() {
     let one = ask(About::Agents, "", "k1");
-    assert_eq!(one["answer"]["title"], "Fix checkout in SaaS app is working.");
+    assert_eq!(
+        one["answer"]["title"],
+        "Fix checkout in SaaS app is working."
+    );
     let all = ask(About::Agents, "", "");
     assert_eq!(all["answer"]["title"], "1 working and 1 waiting for you.");
     assert_eq!(all["answer"]["lines"].as_array().unwrap().len(), 2);
@@ -97,6 +100,9 @@ fn a_question_names_only_what_is_there() {
         &json!({ "about": "agents", "project": "nope", "tab": "Fix checkout" }),
         &ctx,
     );
-    assert_eq!(q["question"], json!({ "about": "agents", "project": "", "tab": "k1" }));
+    assert_eq!(
+        q["question"],
+        json!({ "about": "agents", "project": "", "tab": "k1" })
+    );
     assert_eq!(question(&json!({ "about": "weather" }), &ctx)["ok"], false);
 }

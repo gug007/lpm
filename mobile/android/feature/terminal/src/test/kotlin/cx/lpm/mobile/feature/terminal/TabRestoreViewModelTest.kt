@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal
 
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.testing.FakeSocket
 import cx.lpm.mobile.core.testing.MainDispatcherRule
@@ -42,7 +43,8 @@ class TabRestoreViewModelTest {
                 SessionStore.Factory {
                     ComposerSessions(it, media, io, "phone") { testScheduler.currentTime }
                 },
-                SessionStore.Factory(::GitStore)
+                SessionStore.Factory(::GitStore),
+                SessionStore.Factory(::TellWhenStore)
             )
         )
         val socket = t.connectReady()

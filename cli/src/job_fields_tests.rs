@@ -252,4 +252,14 @@ fn an_event_replaces_the_clock_and_keeps_only_its_filters() {
         "schedule:\n  on: mailReceived\n  search: from:northwind has:attachment\n  account: Personal\n"
     );
     assert!(Cli::try_parse_from(["t", "--search", "from:me"]).is_err());
+    assert_eq!(
+        applied(
+            "{}",
+            &["--on", "issueLabeled", "--labels", "agent,good first fix", "--tracker", "linear", "--team", "eng"]
+        )
+        .unwrap(),
+        "schedule:\n  on: issueLabeled\n  labels:\n  - agent\n  - good first fix\n  tracker: linear\n  team: ENG\n"
+    );
+    assert!(Cli::try_parse_from(["t", "--on", "issueAssigned", "--tracker", "jira"]).is_err());
+    assert!(Cli::try_parse_from(["t", "--on", "issueAssigned", "--team", "ENG"]).is_err());
 }

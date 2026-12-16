@@ -273,7 +273,14 @@ internal fun Context.macNoticeNotification(
     quiet: Boolean
 ): NotificationCompat.Builder = macNotification(
     notice.serverId,
-    if (notice.target == PushMacNotice.OPEN_TAB) "terminal" else notice.target,
+    when {
+        notice.target != PushMacNotice.OPEN_TAB && notice.target != PushMacNotice.TELL_WHEN ->
+            notice.target
+
+        notice.terminalId != null -> "terminal"
+
+        else -> "project"
+    },
     notice.title,
     notice.body,
     when (notice.target) {
@@ -281,7 +288,10 @@ internal fun Context.macNoticeNotification(
 
         PushMacNotice.CI -> CI_CHANNEL
 
-        PushMacNotice.GENERATE, PushMacNotice.SIGNIN, PushMacNotice.OPEN_TAB ->
+        PushMacNotice.TELL_WHEN -> TELL_WHEN_CHANNEL
+
+        PushMacNotice.GENERATE, PushMacNotice.SIGNIN, PushMacNotice.SHARE,
+        PushMacNotice.OPEN_TAB ->
             PushKind.Waiting.channelId
 
         else -> REMINDER_CHANNEL
@@ -318,6 +328,8 @@ internal const val REMINDER_CHANNEL = "limit-reminders"
 internal const val KEEP_AWAKE_CHANNEL = "keep-awake"
 
 internal const val CI_CHANNEL = "ci-results"
+
+internal const val TELL_WHEN_CHANNEL = "tell-when"
 
 internal const val SHARES_CHANNEL = "shares"
 

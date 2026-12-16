@@ -58,8 +58,9 @@ struct WidthCap: Layout {
     }
 }
 
-/// A status dot and the status words, pulsing while connecting.
+/// A status dot and the status words, pulsing while connecting, except in Low Power Mode.
 struct LinkStatusLabel: View {
+    @Environment(\.lowPowerMode) private var lowPowerMode
     let line: LinkStatusLine
     var detail: String? = nil
 
@@ -76,7 +77,7 @@ struct LinkStatusLabel: View {
             Image(systemName: "circle.fill")
                 .font(.system(size: 6))
                 .foregroundStyle(tint)
-                .symbolEffect(.pulse, isActive: line.pulse)
+                .symbolEffect(.pulse, isActive: line.pulse && !lowPowerMode)
             Text(detail.map { "\(line.text) · \($0)" } ?? line.text)
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)

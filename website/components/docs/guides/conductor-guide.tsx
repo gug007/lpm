@@ -161,11 +161,13 @@ export function ConductorGuide() {
       </p>
 
       <DocsHeading id="setup" level={3}>
-        The setup script becomes two options
+        The setup script moves to Advanced
       </DocsHeading>
       <p className={`mb-4 ${P}`}>
-        lpm doesn&rsquo;t run a script when it makes a worktree. Under Options
-        in the New worktree dialog instead:
+        Paste it under Advanced &rsaquo; Setup script in the New worktree
+        dialog, and an archive script under Cleanup script. They run for every
+        copy and worktree of the project. Two things are options there, so your
+        script can leave them out:
       </p>
       <GuideList
         items={[
@@ -181,7 +183,13 @@ export function ConductorGuide() {
             remembers your choice for the project. Copy gives each worktree its
             own file; Link points them all at the original&rsquo;s.
           </>,
-          "Anything else, such as generating code or seeding a database, becomes an action. Pick it under Run on each worktree when you create them.",
+          <>
+            To share both scripts with your team, put them in the repo&rsquo;s{" "}
+            <code className={CODE}>.lpm.yml</code>{" "}as{" "}
+            <code className={CODE}>copySetup</code>{" "}and{" "}
+            <code className={CODE}>copyCleanup</code>. lpm asks before it runs
+            a script that came with a repo.
+          </>,
         ]}
       />
       <p className={`mt-4 ${P}`}>

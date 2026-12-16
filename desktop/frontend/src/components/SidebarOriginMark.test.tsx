@@ -83,7 +83,7 @@ describe("SidebarOriginMark", () => {
   it("grays the count, with no hover label, while uncommitted changes are in the way", () => {
     const mark = show({ behind: 1, changes: 3 })!;
     expect(mark.textContent).toBe("↓1");
-    expect(mark.className).toContain("opacity-60");
+    expect(mark.firstElementChild!.className).toBe("text-[var(--text-muted)]");
     expect(mark.title).toBe(
       "Origin has 1 new commit on main. 3 files here have uncommitted changes: commit or stash them first",
     );

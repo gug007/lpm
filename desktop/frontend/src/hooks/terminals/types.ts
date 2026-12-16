@@ -1,7 +1,8 @@
 import { type RefObject } from "react";
-import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type SplitDirection, type TerminalInstance } from "../../paneTree";
+import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
+import type { LaunchMode } from "../../agentLaunchMode";
 import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
 import type { HandoffTarget } from "../../sessionHandoff";
@@ -30,6 +31,8 @@ export interface TerminalStartOpts {
   // Starts the agent `cmd` launches on this model and level (Run in duplicates
   // racing models), as session-only flags.
   launchModel?: ModelPick;
+  // Starts it in this permission mode, in place of the one `cmd` names.
+  launchMode?: LaunchMode;
   // A scheduled job's terminal: stays on the project's fixed Claude account.
   fixedAccount?: boolean;
   // Opened for someone else (a phone): added behind the tab in view, which stays.
@@ -74,6 +77,7 @@ export interface UseTerminalsResult {
   addAutomationsToPane: (paneId?: string) => void;
   addCommandsToPane: (paneId?: string) => void;
   addTodosToPane: (paneId?: string) => void;
+  addPullsToPane: (paneId?: string) => void;
   openAutomationsTab: () => Promise<void>;
   openCommandsTab: () => Promise<void>;
   openToolkitTab: () => Promise<void>;
@@ -82,13 +86,15 @@ export interface UseTerminalsResult {
   openBrowserTab: (url: string, label?: string, paneId?: string) => Promise<void>;
   // Show an action's app, in the tab already on it or a new one.
   openAppTab: (seed: AppTabSeed, paneId?: string) => Promise<void>;
+  // Show a pull request's changes, in the tab already on it or a new one.
+  openPullTab: (seed: PullTabSeed, paneId: string) => void;
   closeTerminal: (paneId: string, tabIdx: number) => void;
   // Start a terminal whose process has ended again in its own tab.
   restartTerminal: (terminalId: string) => Promise<void>;
   // Continue a Claude tab's conversation on another Claude account.
   switchClaudeAccount: (terminalId: string, account: string, accountLabel?: string) => Promise<void>;
   // Continue a Claude tab's session on another computer, or bring one here.
-  continueSessionOn: (terminalId: string, target: HandoffTarget) => Promise<void>;
+  continueSessionOn: (terminalId: string, target: HandoffTarget) => Promise<boolean>;
   closeOtherTerminals: (paneId: string, tabIdx: number) => void;
   // Takes back a close that waits for the tab's agent to finish.
   keepOpen: (termId: string) => void;

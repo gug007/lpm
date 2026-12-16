@@ -32,8 +32,6 @@ struct ProjectRoutes: ViewModifier {
             }
             .navigationDestination(for: NotificationRoute.self) { route in
                 switch route {
-                case .automations:
-                    AutomationsView()
                 case .terminal(let project, let id):
                     NotificationTerminalDestination(projectName: project, terminalId: id)
                 case .automation(let project, let id):
@@ -48,12 +46,8 @@ struct ProjectRoutes: ViewModifier {
                     UsageScreen()
                 case .stats:
                     StatsScreen()
-                case .todos:
-                    TodosScreen()
                 case .messages:
                     MessagesScreen()
-                case .reply(let project, let terminal):
-                    ReplyScreen(project: project, terminal: terminal)
                 }
             }
     }
@@ -81,18 +75,16 @@ struct ProjectsStackDestinations: ViewModifier {
 }
 
 /// iPad, an open iPhone Duo and other wide windows: the projects list stays as a
-/// sidebar and what it opens goes beside it. `path` is the detail column's stack
-/// over the selected project.
+/// sidebar, with Automations and To-dos at its top, and what it opens goes beside it.
 struct ProjectsSplitView: View {
     @Environment(AppModel.self) private var model
-    @Binding var selection: String?
-    @Binding var path: NavigationPath
+    @Binding var place: HomePlace
     @AppStorage("projects.sidebarHidden") private var sidebarHidden = false
     @State private var visiting: MachineVisit?
 
     /// A hidden list still shows while there's nothing open beside it.
     private var listHidden: Bool {
-        sidebarHidden && (selection != nil || !path.isEmpty || visiting != nil)
+        sidebarHidden && (!place.atProjects || visiting != nil)
     }
 
     private var columns: Binding<NavigationSplitViewVisibility> {
@@ -103,11 +95,9 @@ struct ProjectsSplitView: View {
         })
     }
 
-    /// Picking a project in the list starts its column afresh.
-    private var picked: Binding<String?> {
-        Binding(get: { selection }, set: { name in
-            selection = name
-            path = NavigationPath()
+    private var picked: Binding<SidebarPick?> {
+        Binding(get: { place.sidebarPick }, set: { pick in
+            place.pick(pick)
             visiting = nil
         })
     }
@@ -115,21 +105,24 @@ struct ProjectsSplitView: View {
     private var opener: DetailOpener {
         DetailOpener(route: { route in
             visiting = nil
-            var next = NavigationPath()
-            next.append(route)
             switch route {
             case .terminal(let project, _), .changes(let project):
-                guard selection != project else { path = next; return }
-                selection = project
-                // The column's root changes first; the screen goes over it after.
-                DispatchQueue.main.async { path = next }
+                over(project) { place.projects = NavigationPath([route]) }
             default:
-                path = next
+                over(place.picked) { place.projects = NavigationPath([route]) }
             }
         }, visit: { visit in
-            path = NavigationPath()
-            visiting = visit
+            place.projects = NavigationPath()
+            over(place.picked) { visiting = visit }
         })
+    }
+
+    /// Opens a screen over `project`. When that isn't the column's root yet, the root
+    /// changes first and the screen goes over it after.
+    private func over(_ project: String?, _ open: @escaping () -> Void) {
+        guard place.tab != .projects || place.picked != project else { return open() }
+        place.pick(project.map(SidebarPick.project))
+        DispatchQueue.main.async(execute: open)
     }
 
     var body: some View {
@@ -138,19 +131,21 @@ struct ProjectsSplitView: View {
                 .environment(\.detailOpener, opener)
                 .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
         } detail: {
-            NavigationStack(path: $path) {
-                SplitDetailRoot(selection: selection)
-                    .modifier(ProjectRoutes())
-                    .navigationDestination(item: $visiting) { MachineVisitScreen(visit: $0) }
+            if place.tab == .projects {
+                NavigationStack(path: $place.projects) {
+                    SplitDetailRoot(selection: place.picked)
+                        .modifier(ProjectRoutes())
+                        .navigationDestination(item: $visiting) { MachineVisitScreen(visit: $0) }
+                }
+            } else {
+                HomeTabStack(tab: place.tab, place: $place)
             }
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: visiting) { _, now in if now == nil { model.leaveVisit() } }
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
         .onChange(of: model.notificationOpens) { _, _ in visiting = nil }
-        .onChange(of: model.projects.map(\.name)) { _, names in
-            if let selection, !names.contains(selection) { self.selection = nil }
-        }
+        .onChange(of: model.projects.map(\.name)) { _, names in place.projectsChanged(names) }
     }
 }
 

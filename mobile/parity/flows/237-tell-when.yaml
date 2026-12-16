@@ -1,0 +1,90 @@
+# A command running in a plain terminal, and an action running in the background, offer
+# to tell when they finish: once, with the result and the time it took. Demo Mode says it
+# in an alert, as the app does where it may post no notifications.
+appId: cx.lpm.mobile
+name: 237-tell-when
+tags: [demo, actions, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "Actions"
+- extendedWaitUntil:
+    visible: "Lint"
+    timeout: 5000
+- tapOn: "Test"
+- extendedWaitUntil:
+    notVisible: "Tabs"
+    timeout: 10000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Tell Me When It Finishes.*"
+    timeout: 5000
+- takeScreenshot: 1-menu
+- tapOn: "Tell Me When It Finishes.*"
+# The title says what it will tell of.
+- extendedWaitUntil:
+    visible: "Tells you when it finishes.*"
+    timeout: 5000
+- takeScreenshot: 2-armed
+- extendedWaitUntil:
+    visible: "npm test succeeded after 20s."
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-told
+- tapOn: "OK"
+# Nothing runs anymore, so the menu offers nothing to tell.
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Review Changes.*"
+    timeout: 5000
+- assertNotVisible: "Tell Me When It Finishes.*"
+- takeScreenshot: 4-nothing-runs
+- tapOn: "Review Changes.*"
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- runFlow: subflows/back.yaml
+# The same for an action running in the background, on its sheet.
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "Tap a service for its logs."
+    timeout: 5000
+- tapOn: "Actions"
+- extendedWaitUntil:
+    visible: "Test"
+    timeout: 5000
+- tapOn: "Test"
+# Both flip it at the switch, not its title; Android names the switch after the title.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          containsChild: "Tell Me When It Finishes"
+          point: "92%,50%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Tell Me When It Finishes"
+          index: 0
+- takeScreenshot: 5-run
+# It is said over the run's sheet.
+- extendedWaitUntil:
+    visible: "Test succeeded after .*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-run-told
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 5000
+- assertNotVisible: "Tell Me When It Finishes"

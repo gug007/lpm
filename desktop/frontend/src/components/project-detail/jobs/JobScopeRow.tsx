@@ -8,6 +8,7 @@ import { JobMemoryToggle } from "./JobMemoryToggle";
 import { JobAccountMenu } from "./JobAccountMenu";
 import type { JobAccountDialog } from "./JobAccountDialogs";
 import type { JobDraft } from "../../../jobsFormat";
+import { isIssueEvent } from "../../../jobsEvents";
 import {
   LPM_DESTINATION,
   canConnect,
@@ -80,9 +81,7 @@ export function JobScopeRow({
   const notes = [
     skippedCopies.length > 0 &&
       `An automation that runs in more than one project skips copies — it won't run in ${listNames(skippedCopies)}.`,
-    canDuplicate &&
-      draft.duplicateMode !== "none" &&
-      `Each run works in a new ${draft.duplicateMode === "worktree" ? "worktree" : "copy"}, leaving the project untouched. The next run waits until you've looked at the last one and removed it.`,
+    canDuplicate && draft.duplicateMode !== "none" && copyNote(draft),
     draft.runMode === "prompt" &&
       draft.quiet &&
       "A run that finds nothing leaves no trace: no notification and nothing in the automation's history.",
@@ -206,4 +205,12 @@ export function JobScopeRow({
 function listNames(names: string[]): string {
   if (names.length <= 2) return names.join(" and ");
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+function copyNote(draft: JobDraft): string {
+  const kind = draft.duplicateMode === "worktree" ? "worktree" : "copy";
+  if (draft.scheduleKind === "event" && isIssueEvent(draft.eventOn)) {
+    return `Each issue gets a ${kind} of its own, leaving the project untouched.`;
+  }
+  return `Each run works in a new ${kind}, leaving the project untouched. The next run waits until you've looked at the last one and removed it.`;
 }

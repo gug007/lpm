@@ -1,16 +1,24 @@
 import SwiftUI
 
 /// The Watch app's one list: every agent and automation waiting on an answer,
-/// prompts and questions first, as the iPhone's notifications show them. Talk
-/// is the mic in the corner.
+/// prompts and questions first, under one line for the agents at work. Talk is
+/// the mic in the corner.
 struct NeedsYouView: View {
     @Environment(PhoneLink.self) private var phone
     @Environment(\.scenePhase) private var scenePhase
     @State private var talking = false
+    @State private var showingWork = false
 
     var body: some View {
         NavigationStack {
             List {
+                if let working = phone.working?.at(.now) {
+                    Button {
+                        showingWork = true
+                    } label: {
+                        WorkingRow(working: working)
+                    }
+                }
                 if phone.items.isEmpty {
                     Text(phone.loading ? "Checking…" : phone.problem ?? "Nothing needs you.")
                         .font(.footnote)
@@ -45,6 +53,7 @@ struct NeedsYouView: View {
                 }
             }
             .navigationDestination(isPresented: $talking) { TalkView() }
+            .navigationDestination(isPresented: $showingWork) { WorkingView() }
             .navigationDestination(for: WatchItem.self) { AnswerView(item: $0) }
             .refreshable { await phone.refresh() }
         }

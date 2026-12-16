@@ -34,12 +34,13 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.actions.R
 
 /**
  * A headless background run's live output (iOS `BackgroundRunSheet`, the desktop's
- * background-run toast): the log as it streams, a status line, and Stop while it
- * runs. Dark, at the medium detent.
+ * background-run toast): the log as it streams, a status line, and Stop and Tell Me
+ * When It Finishes while it runs. Dark, at the medium detent.
  */
 @Composable
 fun BackgroundRunSheet(
@@ -68,6 +69,7 @@ private fun RunSheetContent(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheet = rememberModalSheetState()
+    val askToNotify = rememberAskToNotify(viewModel::notificationsDenied)
     LaunchedEffect(viewModel) { viewModel.follow() }
     LpmTheme(darkTheme = true) {
         ModalSheet(
@@ -88,6 +90,11 @@ private fun RunSheetContent(
                         onStop = viewModel::stop
                     )
                     StatusLine(state)
+                    if (state.tells) {
+                        TellWhenRunRow(armed = state.told, onToggle = { on ->
+                            if (viewModel.tellWhen(label, on)) askToNotify()
+                        })
+                    }
                 }
                 RunOutput(state, Modifier.weight(1f))
             }

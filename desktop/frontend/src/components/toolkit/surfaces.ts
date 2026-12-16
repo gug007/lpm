@@ -47,4 +47,4 @@ export const TEXTAREA =
   "w-full resize-none rounded-[var(--tk-radius-s)] bg-[var(--tk-panel)] p-3 text-[13px] leading-[19px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-[1.5px] focus-visible:outline-offset-[-1px] focus-visible:outline-[var(--accent-blue)]";
 
 export const QUIET_BUTTON =
-  "shrink-0 rounded-[var(--tk-radius-s)] px-1.5 py-1 text-[10.5px] text-[var(--text-muted)] opacity-60 transition-opacity hover:opacity-100 disabled:opacity-40";
+  "shrink-0 rounded-[var(--tk-radius-s)] px-1.5 py-1 text-[10.5px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-40";

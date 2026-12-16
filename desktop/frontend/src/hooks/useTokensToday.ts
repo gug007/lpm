@@ -18,8 +18,8 @@ export interface TokensTodayState {
 }
 
 /** Today's token spend across the agent CLIs, on this Mac or the paired machine
- *  `host`. `enabled` is false wherever the user has turned the display off, so
- *  nothing is scanned for a hidden view. */
+ *  `host`. `enabled` is false wherever the display is off or out of sight (a
+ *  collapsed sidebar), so nothing is scanned for a hidden view. */
 export function useTokensToday(enabled = true, host: string | null = null): TokensTodayState {
   // Each machine's last reading, so moving between machines keeps its rows.
   const [readings, setReadings] = useState<Record<string, AgentUsageStatsData | null>>({});
@@ -65,14 +65,36 @@ export function useTokensToday(enabled = true, host: string | null = null): Toke
   useEffect(() => {
     if (!enabled) return;
     void read(false);
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    // Nobody sees the count while the window is hidden, so it isn't read then;
+    // coming back catches up at once if it missed a poll or a limits push.
+    let timer: number | undefined;
+    let missed = false;
+    const due = (gap: number) => Date.now() - lastRun.current >= gap;
+    const start = () => {
+      if (timer === undefined) timer = window.setInterval(() => void refresh(), POLL_MS);
+    };
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibility = () => {
+      if (document.hidden) return stop();
+      if (missed || due(POLL_MS)) void refresh();
+      missed = false;
+      start();
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
     // A limits push means an agent just reported work, which is the closest
     // thing to a "tokens changed" signal the app gets.
     const off = onLimitsChanged(host, () => {
-      if (Date.now() - lastRun.current >= EVENT_THROTTLE_MS) void refresh();
+      if (!due(EVENT_THROTTLE_MS)) return;
+      if (document.hidden) missed = true;
+      else void refresh();
     });
     return () => {
-      window.clearInterval(timer);
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
       if (typeof off === "function") off();
     };
   }, [enabled, host, read, refresh]);

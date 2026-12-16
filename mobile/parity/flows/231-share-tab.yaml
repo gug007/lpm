@@ -1,0 +1,67 @@
+# Share Tab… shares a tab from the phone as the desktop's popover does: the link is
+# made and copied, a QR code for a browser, people asking to join with the four emoji
+# they see, let in to watch, typing allowed, and the share stopped. Closed, the sheet
+# leaves the next person's ask as a card over the app.
+appId: cx.lpm.mobile
+name: 231-share-tab
+tags: [demo, projects, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: ".*Claude"
+    timeout: 5000
+- longPressOn: ".*Claude"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Share Tab…"
+- extendedWaitUntil:
+    visible: "Copied|Copy Link"
+    timeout: 5000
+- assertVisible: "People you let in can"
+# Gone once Sam asks, which a slow emulator gets to first.
+- assertVisible:
+    text: "No one yet. When someone opens the link, you'll be asked before they get in."
+    optional: true
+- tapOn: "Show QR Code"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-link
+# A moment later Sam opens the link and waits, here rather than as a card.
+- extendedWaitUntil:
+    visible: "Sam wants to join"
+    timeout: 8000
+- assertVisible: "Deny"
+- takeScreenshot: 2-waiting
+- tapOn: "Let In"
+- extendedWaitUntil:
+    visible: "From a browser · Watching"
+    timeout: 5000
+- tapOn: "Watch and Type"
+- extendedWaitUntil:
+    visible: "They can run commands on .* from this tab. You can take it back any time."
+    timeout: 5000
+- takeScreenshot: 3-let-in
+- scrollUntilVisible:
+    element: "Stop Sharing"
+- tapOn: "Stop Sharing"
+- extendedWaitUntil:
+    notVisible: "People you let in can"
+    timeout: 5000
+# Shared again and closed at once: Sam's ask comes as a card over the project.
+- longPressOn: ".*Claude"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Share Tab…"
+- extendedWaitUntil:
+    visible: "Copied|Copy Link"
+    timeout: 5000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Sam sees the same four. Ask which ones if you're unsure."
+    timeout: 8000
+- takeScreenshot: 4-card
+- tapOn: "Let In to Watch"
+- extendedWaitUntil:
+    notVisible: "Sam wants to join"
+    timeout: 5000

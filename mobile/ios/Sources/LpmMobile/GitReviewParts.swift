@@ -86,6 +86,8 @@ struct DiffStat: View {
 /// bar that fills as files are marked viewed.
 struct ReviewSummary: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// A comment was left once, so the line under the bar has been read.
+    @AppStorage("gitReview.commented") private var commented = false
     var title: String?
     let total: Int
     let viewed: Int
@@ -112,6 +114,11 @@ struct ReviewSummary: View {
                 .monospacedDigit()
             }
             ReviewProgressBar(done: viewed, total: total)
+            if !commented {
+                Text("Tap a line to comment on it for the agent.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)

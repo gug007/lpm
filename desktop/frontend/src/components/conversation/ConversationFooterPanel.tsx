@@ -26,6 +26,7 @@ export function ConversationFooterPanel({
   bounds,
   footer,
   canRead,
+  canPin,
   samples,
   onClose,
 }: {
@@ -35,6 +36,7 @@ export function ConversationFooterPanel({
   footer: ReplyFooterChoice;
   /** Reading aloud is on in Settings, so the reply has the button to show. */
   canRead: boolean;
+  canPin: boolean;
   /** This reply's own details, said beside their switches. */
   samples: Partial<Record<ReplyDetail, string>>;
   onClose: () => void;
@@ -76,7 +78,7 @@ export function ConversationFooterPanel({
           </button>
         </header>
         <h3 className={HEADING}>Buttons</h3>
-        {REPLY_BUTTONS.filter((item) => item !== "read" || canRead).map((item) => row(item))}
+        {REPLY_BUTTONS.filter((item) => (item !== "read" || canRead) && (item !== "pin" || canPin)).map((item) => row(item))}
         <div className="flex h-8 items-center gap-2 px-3">
           <span className="text-[13px] text-[var(--text-primary)]">More ⋯</span>
           <span className="ml-auto flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">

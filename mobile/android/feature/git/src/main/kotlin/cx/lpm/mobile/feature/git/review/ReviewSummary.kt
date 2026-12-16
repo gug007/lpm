@@ -26,10 +26,14 @@ import cx.lpm.mobile.feature.git.R
 
 /**
  * The top of the review: how many files changed and how many are viewed, over a bar
- * that fills as files are marked viewed.
+ * that fills as files are marked viewed, and until the first comment, how to leave one.
  */
 @Composable
-internal fun ReviewSummary(row: ReviewRow.Summary, modifier: Modifier = Modifier) {
+internal fun ReviewSummary(
+    row: ReviewRow.Summary,
+    commentHint: Boolean,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
     val done = row.total > 0 && row.viewed == row.total
     Column(
@@ -87,5 +91,13 @@ internal fun ReviewSummary(row: ReviewRow.Summary, modifier: Modifier = Modifier
         }
         Spacer(Modifier.height(10.dp))
         ReviewProgressBar(row.viewed, row.total)
+        if (commentHint) {
+            Text(
+                text = stringResource(R.string.git_comment_hint),
+                style = LpmTheme.typography.footnote,
+                color = colors.secondaryLabel,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
     }
 }

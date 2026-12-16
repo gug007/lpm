@@ -15,10 +15,76 @@ export const serviceFields: Field[] = [
         <code className="font-mono">npm run dev</code>{" "}or{" "}
         <code className="font-mono">node server.js</code>. lpm runs it in the
         background, where it keeps running even after you quit the app, and
-        streams its output into a read-only pane. lpm doesn&rsquo;t restart a
-        command that exits on its own.
+        streams its output into a read-only pane.
       </>
     ),
+  },
+  {
+    name: "restart",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        <code className="font-mono">on-crash</code>{" "}starts the service again
+        when its command ends with an error, after 2 seconds, then 4, 8, 16 and
+        32 if it keeps crashing. After five tries lpm leaves it crashed; once
+        it has stayed up for a minute, the count starts over. A service you
+        stop, or one that finishes without an error, stays stopped. lpm does
+        this while the app is open. Leave it out, or write{" "}
+        <code className="font-mono">never</code>, and a crashed service stays
+        down. In the app it&rsquo;s the service&rsquo;s{" "}
+        <Strong>Start again if it crashes</Strong>{" "}switch.
+      </>
+    ),
+  },
+  {
+    name: "ready",
+    type: "string | int | map",
+    required: false,
+    description: (
+      <>
+        How lpm knows the service is up. Services that list it in{" "}
+        <code className="font-mono">dependsOn</code>{" "}start once the check
+        passes. Write <code className="font-mono">port</code>{" "}for the
+        service&rsquo;s own port, another port number, a URL that should answer
+        with a 2xx status, or{" "}
+        <code className="font-mono">{'{ log: "ready in" }'}</code>{" "}for a
+        line of its output. The map form takes one of{" "}
+        <code className="font-mono">port</code>,{" "}
+        <code className="font-mono">url</code>{" "}or{" "}
+        <code className="font-mono">log</code>, plus{" "}
+        <code className="font-mono">timeout</code>{" "}in seconds (30 if you
+        leave it out). If the check hasn&rsquo;t passed by then, the tab says
+        Not ready and the services waiting on it start anyway.
+      </>
+    ),
+  },
+  {
+    name: "cmdMacos",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        What runs in place of <code className="font-mono">cmd</code>{" "}when
+        lpm runs on macOS, for a project whose command differs between
+        systems. A system without a command of its own runs{" "}
+        <code className="font-mono">cmd</code>. The computer lpm runs on
+        picks, so an SSH project&rsquo;s server command goes in{" "}
+        <code className="font-mono">cmd</code>.
+      </>
+    ),
+  },
+  {
+    name: "cmdLinux",
+    type: "string",
+    required: false,
+    description: <>The same, for Linux.</>,
+  },
+  {
+    name: "cmdWindows",
+    type: "string",
+    required: false,
+    description: <>The same, for Windows.</>,
   },
   {
     name: "cwd",
@@ -98,10 +164,10 @@ export const serviceFields: Field[] = [
       <>
         Other services this one needs — name them here and lpm starts them
         first, pulling them in automatically whenever you start this service
-        (even if you only picked this one). It&rsquo;s ordering only: the
-        dependencies launch ahead of this service, but lpm doesn&rsquo;t wait
-        for them to finish booting or start listening before it moves on. Also
-        accepted as <code className="font-mono">depends_on</code>.
+        (even if you only picked this one). This service starts once each of
+        them is ready; one without a{" "}
+        <code className="font-mono">ready</code>{" "}check counts as ready as
+        soon as it has started. Also accepted as <code className="font-mono">depends_on</code>.
       </>
     ),
   },

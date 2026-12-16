@@ -26,6 +26,7 @@ tags: [demo, actions, config]
 - takeScreenshot: 1-edit-action
 - scrollUntilVisible:
     element: "Delete action"
+    centerElement: true
 - tapOn: "Delete action"
 - extendedWaitUntil:
     visible: "Delete this action?"

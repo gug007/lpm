@@ -545,6 +545,7 @@ fn install(
     // them, so stop watching first or they restore as shells.
     crate::updatenote::note_restart(app, &version);
     crate::agentexit::stop();
+    crate::tell_when::closing(app, true);
     crate::termkeep::end_terminals(app, true);
     crate::portforward::stop_on_exit(app);
     crate::socketsrv::release();

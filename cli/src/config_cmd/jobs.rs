@@ -167,14 +167,20 @@ fn validate_job(map: &Mapping, kind: ConfigKind, path: &str, report: &mut Report
             report.error(&format!("{path}.machines"), "expected a list of computers");
         }
     }
-    let mail = map
+    let schedule = map
         .get(Value::String("schedule".into()))
-        .and_then(Value::as_mapping)
-        .is_some_and(|schedule| text_at(schedule, "on") == "mailReceived");
-    if kind == ConfigKind::Global && mail && !map.contains_key(Value::String("projects".into())) {
+        .and_then(Value::as_mapping);
+    let once = match schedule {
+        Some(s) if text_at(s, "on") == "mailReceived" => Some("an email"),
+        Some(s) if event::on_linear(s) => Some("a Linear issue"),
+        _ => None,
+    };
+    if let Some(what) = once.filter(|_| {
+        kind == ConfigKind::Global && !map.contains_key(Value::String("projects".into()))
+    }) {
         report.error(
             &format!("{path}.projects"),
-            "an email starts one run, so name the projects it runs in, or [] to run it on its own",
+            format!("{what} starts one run, so name the projects it runs in, or [] to run it on its own"),
         );
     }
     if let Some(value) = map.get(Value::String("projects".into())) {

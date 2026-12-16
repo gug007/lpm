@@ -25,8 +25,13 @@ data class AgentWidgetRow(
      * Its question was answered from the widget, so the Mac's next clear is about that
      * wait, not about the agent leaving the list.
      */
-    val answered: Boolean = false
+    val answered: Boolean = false,
+    /** The project as the Mac's sidebar names it, where that isn't [project] itself. */
+    val projectLabel: String? = null
 ) {
+    /** The agent, among its Mac's. */
+    val identity: String get() = "$project\u0000$key"
+
     fun elapsed(now: Long): String? = since?.let { shortDuration((until ?: now) - it) }
 }
 
@@ -39,7 +44,14 @@ data class AgentWidgetMac(
     /** The Mac's name as the phone shows it; null until the app has seen it live. */
     val name: String? = null,
     /** Millis the phone last heard this Mac's agents. */
-    val seenAt: Long? = null
+    val seenAt: Long? = null,
+    /**
+     * Millis the phone last had the whole list, over the live link. A push since is news
+     * of one agent, and says nothing of the others.
+     */
+    val listedAt: Long? = null,
+    /** Millis each agent taken off the list since was, by [AgentWidgetRow.identity]. */
+    val cleared: Map<String, Long> = emptyMap()
 )
 
 /** A row and the Mac it runs on, in the order the widget lists them. */
@@ -63,7 +75,10 @@ fun agentWidgetRows(
                 state = it.state,
                 since = it.since,
                 until = it.until,
-                ask = if (it.state == AgentState.NeedsYou) ask(it) else null
+                ask = if (it.state == AgentState.NeedsYou) ask(it) else null,
+                projectLabel = project.label.takeIf { label ->
+                    label.isNotEmpty() && label != project.name
+                }
             )
         }
 }

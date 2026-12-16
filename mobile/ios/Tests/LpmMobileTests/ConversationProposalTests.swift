@@ -38,6 +38,25 @@ final class ConversationProposalTests: XCTestCase {
         XCTAssertTrue(ConversationProposal.held((1...12).map { "\($0). step" }.joined(separator: "\n")))
     }
 
+    func testNamesThePlanByItsFirstWordsAndCountsItsSteps() {
+        let gist = ConversationProposal.gist("# Ship `v2`\n\nWhy.\n\n1. Build\n   1. Lint\n2. Test")
+        XCTAssertEqual(gist.title, "Ship v2")
+        XCTAssertEqual(gist.steps, 2)
+        XCTAssertEqual(ConversationProposal.gist("1. Build\n2. Test").title, "Build")
+    }
+
+    func testLeavesOutATitlesOwnWordForAPlan() {
+        XCTAssertEqual(ConversationProposal.gist("# Plan: ship it").title, "ship it")
+        XCTAssertEqual(ConversationProposal.gist("## Implementation plan\n\nShip it.").title, "Ship it.")
+        XCTAssertEqual(ConversationProposal.gist("# Planner fixes").title, "Planner fixes")
+    }
+
+    func testCountsNoStepsWhereTheNumbersStartOverOrSitInACodeBlock() {
+        XCTAssertEqual(ConversationProposal.gist("# Ship it\n1. Build\n2. Test\n\n## Later\n1. Tidy").steps, 0)
+        XCTAssertEqual(ConversationProposal.gist("# Ship it\n```\n1. a\n2. b\n```").steps, 0)
+        XCTAssertEqual(ConversationProposal.gist("").title, "")
+    }
+
     func testStandsUnderItsPromptOutOfTheFinishedTurnsFold() {
         let items = [
             item(["id": "q", "kind": "prompt", "text": "Plan the release"]), read("r1"), read("r2"), proposal("done"),

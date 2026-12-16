@@ -1,12 +1,10 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,14 +29,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
+/** The room [ComposerContextRing] takes in the message box, and beside a one-line message. */
+internal val GaugeWidth = 60.dp
+internal val GaugeRingWidth = 30.dp
+
 /**
- * On the key bar while a tab shows its conversation: how much of the agent's context
+ * In the message box while a tab shows its conversation: how much of the agent's context
  * window is left, which the terminal's status line says and the conversation otherwise
- * wouldn't. Its card says the rest.
+ * wouldn't. Its card says the rest. [ringOnly] leaves a message the room of its number.
  */
 @Composable
 internal fun ComposerContextRing(
     target: ConversationTarget,
+    ringOnly: Boolean,
     modifier: Modifier = Modifier,
     viewModel: ConversationMeterViewModel = rememberConversationMeter(target)
 ) {
@@ -53,7 +56,6 @@ internal fun ComposerContextRing(
         Row(
             Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(colors.tertiarySystemFill)
                 .clickable(role = Role.Button) { showsCard = true }
                 .clearAndSetSemantics {
                     contentDescription = spoken
@@ -63,21 +65,27 @@ internal fun ComposerContextRing(
                         true
                     }
                 }
-                .height(32.dp)
-                .padding(horizontal = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                .size(width = if (ringOnly) GaugeRingWidth else GaugeWidth, height = 36.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                5.dp,
+                Alignment.CenterHorizontally
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ContextRing(usage.left, usage.isLow)
-            Text(
-                text = stringResource(R.string.conversation_context_percent, usage.left),
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = tint
-            )
+            if (!ringOnly) {
+                Text(
+                    text = stringResource(R.string.conversation_context_percent, usage.left),
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tint,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
         if (showsCard) {
             ConversationContextPopup(

@@ -55,10 +55,10 @@ struct ConversationItem: Identifiable, Equatable {
         return nil
     }
 
-    /// The same failed call, marked as one a later run of the same step put right.
-    var retried: ConversationItem {
+    /// The same failed call, marked `retried` or `gotPast`.
+    func marked(_ mark: WritableKeyPath<ConversationTool, Bool>) -> ConversationItem {
         guard case .tool(var tool) = kind else { return self }
-        tool.retried = true
+        tool[keyPath: mark] = true
         var item = self
         item.kind = .tool(tool)
         return item
@@ -126,12 +126,8 @@ struct ConversationMedia: Equatable, Identifiable {
     /// What an answer in pieces shows: lpm's work large under the words, the rest
     /// small, each file once.
     static func placed(_ items: [ConversationItem]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
-        placed(items.flatMap(\.media))
-    }
-
-    static func placed(_ media: [ConversationMedia]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
         var seen = Set<String>()
-        let all = media.filter { seen.insert($0.path).inserted }
+        let all = items.flatMap(\.media).filter { seen.insert($0.path).inserted }
         return (all.filter(\.made), all.filter { !$0.made })
     }
 }
@@ -171,6 +167,8 @@ struct ConversationTool: Equatable {
     /// On a failed call: a later run of the same step in its turn passed, so it draws
     /// as tried again rather than as a failure. The phone works it out; the Mac doesn't say.
     var retried = false
+    /// On a failed call that wasn't: another step of its turn worked after it.
+    var gotPast = false
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }
@@ -320,6 +318,11 @@ struct ConversationUpdate {
     let usage: ConversationUsage?
     /// What holds the agent up now; nothing does when a frame doesn't say.
     let held: ConversationHeld?
+    /// The mode the agent is in; the Mac can't tell when a frame doesn't say.
+    let mode: ConversationMode?
+    /// The messages pinned, on a whole list and whenever they change; nil otherwise, and
+    /// always from a Mac that can't keep them.
+    let pins: [ConversationPin]?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -330,6 +333,8 @@ struct ConversationUpdate {
         more = o["more"] as? Bool ?? false
         usage = (o["usage"] as? [String: Any]).flatMap(ConversationUsage.init)
         held = ConversationHeld(o["held"] as? [String: Any])
+        mode = ConversationMode(o["mode"] as? [String: Any])
+        pins = ConversationPin.list(o["pins"])
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }
@@ -362,9 +367,22 @@ extension Wire {
     static func conversationUnwatch(id: String, agent: String? = nil) -> String {
         named(["t": "conversationUnwatch", "id": id], agent)
     }
-    static func conversationPage(id: String, project: String, before: String, reqId: String,
+    /// Back from `before` to the entry `until` when it's given, else the few before it.
+    static func conversationPage(id: String, project: String, before: String, until: String? = nil, reqId: String,
                                  agent: String? = nil) -> String {
-        named(["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId], agent)
+        var o: [String: Any] = ["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId]
+        if let until { o["until"] = until }
+        return named(o, agent)
+    }
+    static func conversationPin(id: String, project: String, item: String, at: Date?, text: String,
+                                reqId: String) -> String {
+        var o: [String: Any] = ["t": "conversationPin", "id": id, "project": project, "item": item, "text": text,
+                                "reqId": reqId]
+        if let at { o["at"] = Int((at.timeIntervalSince1970 * 1000).rounded()) }
+        return named(o, nil)
+    }
+    static func conversationUnpin(id: String, project: String, item: String, reqId: String) -> String {
+        named(["t": "conversationUnpin", "id": id, "project": project, "item": item, "reqId": reqId], nil)
     }
     static func conversationDetail(id: String, project: String, item: String, reqId: String,
                                    agent: String? = nil) -> String {

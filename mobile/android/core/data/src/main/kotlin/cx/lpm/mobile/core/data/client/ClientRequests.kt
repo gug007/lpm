@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.McpServerInput
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
+import kotlinx.serialization.json.JsonObjectBuilder
 
 // Requests for the projects list, terminals, the composer and the Mac itself. Reliable
 // requests queue while the link is down; live traffic (`sendLive`) is dropped instead.
@@ -184,7 +185,17 @@ fun LpmClient.setProjectAbout(project: String, about: String) =
 /** Give every copy its own ports, [step] apart, or put them back on the original's (null). */
 fun LpmClient.setCopyPorts(project: String, step: Int?) = send(Wire.setCopyPorts(project, step))
 
+fun LpmClient.requestCopyScripts(project: String) = send(Wire.copyScripts(project))
+
+fun LpmClient.setCopyScripts(project: String, setup: String, cleanup: String) =
+    send(Wire.setCopyScripts(project, setup, cleanup))
+
+fun LpmClient.allowCopyScripts(project: String, setup: String, cleanup: String) =
+    send(Wire.allowCopyScripts(project, setup, cleanup))
+
 fun LpmClient.requestLinkIcon(url: String) = send(Wire.linkIcon(url))
+
+fun LpmClient.readFile(project: String, path: String) = send(Wire.readFile(project, path))
 
 /** Set a duplicate's work status; a null `status` clears it. */
 fun LpmClient.setWorkStatus(project: String, status: WorkStatusInput?) =
@@ -329,6 +340,9 @@ fun LpmClient.rewindAgent(
     )
 )
 
+fun LpmClient.setAgentMode(project: String, terminalId: String, mode: String, reqId: String) =
+    send(Wire.setAgentMode(project, terminalId, mode, reqId))
+
 fun LpmClient.stopAgent(project: String, terminalId: String, prompt: String, reqId: String) =
     send(Wire.stopAgent(project, terminalId, prompt, reqId))
 
@@ -344,6 +358,14 @@ fun LpmClient.undoTurnRedo(terminalId: String, undo: String, reqId: String) =
     send(Wire.undoTurnRedo(terminalId, undo, reqId))
 
 fun LpmClient.mcpServers(project: String, reqId: String) = send(Wire.mcpServers(project, reqId))
+
+fun LpmClient.tabShares() = send(Wire.tabShares())
+
+fun LpmClient.shareTab(project: String, id: String, label: String) =
+    send(Wire.shareTab(project, id, label))
+
+fun LpmClient.shareEdit(share: String, op: String, fields: JsonObjectBuilder.() -> Unit = {}) =
+    send(Wire.shareEdit(share, op, fields))
 
 fun LpmClient.mcpServer(project: String, key: String, reqId: String) =
     send(Wire.mcpServer(project, key, reqId))

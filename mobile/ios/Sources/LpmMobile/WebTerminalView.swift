@@ -342,6 +342,7 @@ struct WebTerminalView: UIViewRepresentable {
         private func flushPendingPrompt() {
             guard let model, let prompt = model.pendingAgentPrompt[termId] else { return }
             model.pendingAgentPrompt[termId] = nil
+            model.reviewComments.delivered(termId)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.submit(prompt)
             }

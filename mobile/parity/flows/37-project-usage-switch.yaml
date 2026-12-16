@@ -5,12 +5,13 @@ tags: [demo, usage, projects]
 - runFlow: subflows/enter-demo.yaml
 - tapOn: "storefront"
 - extendedWaitUntil:
-    visible: "Tap a service for its logs."
+    visible: "New tab"
     timeout: 5000
 # On a project's screen an expanded Claude account row switches the project to it.
 - scrollUntilVisible:
     element: "4 more accounts"
     direction: DOWN
+- scroll
 - tapOn: "4 more accounts"
 - scrollUntilVisible:
     element: "Work, pool"

@@ -89,7 +89,7 @@ pub struct PtySession {
     /// When the pane drew its last few chunks, oldest first: how fast it draws
     /// tells a working agent from a dialog that only blinks.
     recent_output: Mutex<std::collections::VecDeque<i64>>,
-    command_marks: Mutex<crate::cmdmarks::Scanner>,
+    pub(crate) command_marks: Mutex<crate::cmdmarks::Scanner>,
     /// Run by the terminal host (termhost.rs), so it outlives this app.
     pub hosted: bool,
     /// Whether the windows are sent its output. An adopted terminal's is held
@@ -464,7 +464,10 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // remote server is off). Kept off the emit/ack path so it can never stall
     // the reader — it only appends to a bounded ring + non-blocking client queues.
     let project = sess.project();
-    let size = (sess.cols.load(Ordering::Relaxed), sess.rows.load(Ordering::Relaxed));
+    let size = (
+        sess.cols.load(Ordering::Relaxed),
+        sess.rows.load(Ordering::Relaxed),
+    );
     crate::remote::tee_output(app, &sess.id, &project, &text, size);
     // Same chunk to any connected peer Mac (separate hub + ring; no-op when the
     // peer host server is off). Mobile behavior above is untouched.
@@ -474,10 +477,12 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     if sess.remote {
         crate::portforward::sniff_pane_output(app, &project, &sess.declared, &text);
     } else {
-        sess.command_marks
-            .lock()
-            .unwrap()
-            .scan(app, &sess.id, &text);
+        let (marks, names) = {
+            let mut scanner = sess.command_marks.lock().unwrap();
+            let marks = scanner.scan(app, &sess.id, &text);
+            (marks, scanner.names_commands())
+        };
+        crate::termrun::output(app, sess, &marks, names);
     }
     if shown {
         add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
@@ -584,6 +589,7 @@ fn spawn_io_threads(
             .unwrap_or(0);
         let _ = app.emit(&format!("pty-exit-{}", sess.id), code);
         crate::remote::tee_exit(&app, &sess.id, code);
+        crate::termrun::exited(&app, &sess, *sess.closed.read().unwrap());
         // Out of the map before peers are told: a peer subscribing right now is
         // then either told of the exit or finds no terminal (peer::ring_attach).
         sessions.lock().unwrap().remove(&sess.id);
@@ -908,6 +914,7 @@ fn put(
         cols: 80,
         rows: 24,
         shown: true,
+        marks: Default::default(),
     };
     register(app, state, terminal, io);
     Ok(id)
@@ -1380,8 +1387,8 @@ pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String>
 /// chat covers it, its tab is in the back) keeps its screen at the program's size,
 /// or what the program draws lands in the wrong rows and no dialog reads off it.
 pub fn remote_resize(app: &AppHandle, id: &str, cols: u16, rows: u16) -> Result<(), String> {
-    let sess = session(&app.state::<PtyState>(), id)
-        .ok_or_else(|| format!("terminal not found: {id}"))?;
+    let sess =
+        session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
     if *sess.closed.read().unwrap() {
         return Err(format!("terminal closed: {id}"));
     }

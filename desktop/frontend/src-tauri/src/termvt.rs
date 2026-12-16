@@ -510,7 +510,10 @@ mod tests {
         let mut grid = Grid::new(20, 4);
         grid.track_faint();
         let mut parser = Parser::default();
-        parser.feed(b"one\x1b[s\r\ntwo\x1b[?u\x1b[>5u\x1b[<u\x1b[>4;2m\x1b[?2026$p three", &mut grid);
+        parser.feed(
+            b"one\x1b[s\r\ntwo\x1b[?u\x1b[>5u\x1b[<u\x1b[>4;2m\x1b[?2026$p three",
+            &mut grid,
+        );
         assert_eq!(grid.capture(10).trim(), "one\ntwo three");
     }
 

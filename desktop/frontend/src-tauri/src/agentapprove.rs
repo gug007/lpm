@@ -223,7 +223,7 @@ pub(crate) fn ask(app: &AppHandle, req: Request) -> Result<Decision, String> {
     let _ = app.emit(REQUEST_EVENT, &req);
     if !crate::statusnotify::window_attended(app) {
         let (title, body) = req.what.notice(&req.machine);
-        crate::statusnotify::notify(app, title, &body);
+        crate::statusnotify::notify_now(app, title, &body);
     }
     rx.recv_timeout(WAIT).map_err(|_| {
         pending().lock().unwrap().retain(|p| p.req.id != id);

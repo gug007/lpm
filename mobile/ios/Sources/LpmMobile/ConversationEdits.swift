@@ -8,7 +8,7 @@ struct ConversationEdits: View, Equatable {
     let items: [ConversationItem]
     let live: Bool
     let onOpenPath: (String) -> Void
-    /// The thought that came with them, at the line's end in the compact chat.
+    /// The thought that came with them, at the line's end.
     var thought: ConversationTool?
 
     static func == (a: Self, b: Self) -> Bool {

@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The project's Git under its tabs: the branch and how far it is from its
-/// upstream, the uncommitted changes, and CI, each opening what the ⋯ menu's
-/// items open. Nothing shows for a folder that isn't a repository.
+/// upstream, the uncommitted changes, CI, and the repository's open issues, each
+/// opening what the ⋯ menu's items open or the Issues list. Nothing shows for a
+/// folder that isn't a repository.
 struct ProjectGitSection: View {
     @Environment(AppModel.self) private var model
     let project: String
@@ -10,6 +11,16 @@ struct ProjectGitSection: View {
 
     private var snapshot: GitSnapshot? { model.git.snapshots[project] }
     private var checks: GitChecks? { model.gitChecks.available ? model.gitChecks.checks(project) : nil }
+    /// The open issues, where the Mac can start an agent on one and could read them.
+    private var issues: [RepoIssue]? {
+        model.gitExtras.canStartFromIssue ? model.gitExtras.issues[project] : nil
+    }
+    private var canReview: Bool { model.prReview.canReview(project) }
+    /// Pull requests asking for your review; nil while there are none.
+    private var waiting: [WaitingPr]? {
+        guard canReview, let prs = model.prReview.waiting[project], !prs.isEmpty else { return nil }
+        return prs
+    }
     private var review: PrDiscussion? {
         guard let pr = checks?.pr, let discussion = model.gitExtras.discussions[project],
               discussion.number == pr.number, !discussion.comments.isEmpty else { return nil }
@@ -35,6 +46,13 @@ struct ProjectGitSection: View {
                             .foregroundStyle(review.changesRequested ? Color.orange : Color.secondary)
                     }
                 }
+                if let waiting {
+                    GitSectionRow(symbol: "person.crop.circle.badge.clock", title: "Waiting for your review",
+                                  action: { screens.waiting = true }) {
+                        Text(waiting.count == 1 ? "1 pull request" : "\(waiting.count) pull requests")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if let checks, let verdict = checks.verdict {
                     GitSectionRow(ciState: verdict,
                                   title: checks.pr.map { "CI on #\($0.number)" } ?? "CI",
@@ -43,11 +61,23 @@ struct ProjectGitSection: View {
                             .foregroundStyle(verdict == .fail ? Color.red : Color.secondary)
                     }
                 }
+                if let issues {
+                    GitSectionRow(symbol: "smallcircle.filled.circle", title: "Issues",
+                                  action: { screens.issues = true }) {
+                        Text(openIssuesCount(issues.count)).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 SectionTitle(text: "Git")
             }
             .task(id: checks) {
                 if checks?.pr != nil { model.gitExtras.loadDiscussion(project) }
+            }
+            .task(id: canReview) {
+                if canReview { model.prReview.loadWaiting(project) }
+            }
+            .task(id: model.gitExtras.canStartFromIssue) {
+                if model.gitExtras.canStartFromIssue { model.gitExtras.loadIssues(project) }
             }
         }
     }
@@ -113,6 +143,15 @@ private struct GitSectionRow<Trailing: View>: View {
         Text(title)
             .font(monospaced ? .body.monospaced() : .body)
             .foregroundStyle(.primary)
+    }
+}
+
+/// "12 open", or "None"; the Mac lists 100 at most.
+func openIssuesCount(_ count: Int) -> String {
+    switch count {
+    case 0: return "None"
+    case 100...: return "100+ open"
+    default: return "\(count) open"
     }
 }
 

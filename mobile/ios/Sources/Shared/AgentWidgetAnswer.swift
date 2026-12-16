@@ -62,21 +62,51 @@ extension Array where Element == AgentWidgetMac {
                   $0.project == answer.project && $0.key == answer.key
                       && $0.ask?.id == answer.dialog && $0.ask?.ts == answer.ts
               }) else { return false }
+        self[m].rows[r].settle(outcome, now: now)
+        return true
+    }
+
+    /// The same for an answer pressed elsewhere, on the row still waiting as it was then.
+    mutating func settle(_ wait: AgentWidgetWait, _ outcome: AgentWidgetAnswer.Outcome, now: Int) -> Bool {
+        guard let m = firstIndex(where: { PushPayload.serverIdsMatch($0.id, wait.serverId)
+                  && $0.rows.contains(where: wait.matches) }),
+              let r = self[m].rows.firstIndex(where: wait.matches) else { return false }
+        self[m].rows[r].settle(outcome, now: now)
+        return true
+    }
+}
+
+/// The wait an answer was for, when it didn't come from the widget: the agent, and the
+/// report its notification was about.
+struct AgentWidgetWait: Equatable {
+    let serverId: String?
+    let project: String
+    /// The status entry key.
+    let key: String
+    let ts: Int
+
+    func matches(_ row: AgentWidgetRow) -> Bool {
+        row.project == project && row.key == key && row.state == .needsYou && (row.since ?? 0) <= ts
+    }
+}
+
+extension AgentWidgetRow {
+    fileprivate mutating func settle(_ outcome: AgentWidgetAnswer.Outcome, now: Int) {
         switch outcome {
         case .sent:
             // The agent takes the answer and goes on; a push says when it next stops.
-            self[m].rows[r].ask = nil
-            self[m].rows[r].answered = true
-            self[m].rows[r].state = .working
-            self[m].rows[r].since = now
-            self[m].rows[r].until = nil
+            ask = nil
+            answered = true
+            state = .working
+            since = now
+            until = nil
         case .refused(let error):
-            self[m].rows[r].ask?.error = error
-            self[m].rows[r].ask?.options = []
+            ask?.error = error
+            ask?.options = []
+            ask?.input = nil
         case .unreachable(let error):
-            self[m].rows[r].ask?.error = error
+            ask?.error = error
         }
-        return true
     }
 }
 
@@ -85,7 +115,7 @@ extension Array where Element == AgentWidgetRow {
     /// their rows go, but for one answered from the widget, whose wait is what ended.
     func withdrawing(_ gone: Set<String>) -> [AgentWidgetRow] {
         compactMap { row in
-            guard gone.contains(PushPayload.statusIdentity(project: row.project, statusKey: row.key)) else { return row }
+            guard gone.contains(row.identity) else { return row }
             guard row.answered == true else { return nil }
             var row = row
             row.answered = nil

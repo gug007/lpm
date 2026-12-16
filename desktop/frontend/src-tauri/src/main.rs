@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    lpm_desktop_lib::answer_askpass_if_asked();
     lpm_desktop_lib::forget_inherited_tab();
     lpm_desktop_lib::raise_open_file_limit();
     // The session daemon is this same binary under a flag, so it can never

@@ -32,7 +32,7 @@ pub(super) fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
     });
 }
 
-fn strings(v: &Value) -> Vec<String> {
+pub(super) fn strings(v: &Value) -> Vec<String> {
     v.as_array()
         .map(|a| {
             a.iter()

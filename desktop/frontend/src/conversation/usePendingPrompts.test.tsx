@@ -19,7 +19,7 @@ let root: Root;
 
 function Probe({ items, live }: { items: ConversationItem[]; live: boolean }) {
   const list: ConversationList = { items, more: false, loaded: true };
-  pending = usePendingPrompts("t1", list, { live, panels: false }).pending;
+  pending = usePendingPrompts("t1", list, { live, active: true, panels: null }).pending;
   return null;
 }
 

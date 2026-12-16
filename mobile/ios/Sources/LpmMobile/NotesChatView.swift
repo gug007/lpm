@@ -57,6 +57,7 @@ struct NotesChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             NotesComposer(project: project, chatId: chatId)
         }
+        .ownsBottomEdge()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {

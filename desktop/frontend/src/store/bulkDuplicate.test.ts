@@ -25,6 +25,8 @@ const h = vi.hoisted(() => {
     DuplicateWorktreeProject: vi.fn(),
     StartDuplicateProject: vi.fn(),
     StartDuplicateWorktreeProject: vi.fn(),
+    DuplicateOntoPullRequest: vi.fn(),
+    StartDuplicateOntoPullRequest: vi.fn(),
     DuplicateStatus: vi.fn(async () => "running" as unknown),
     PeerState: vi.fn(async () => ({ peers: [] })),
   };
@@ -39,6 +41,8 @@ vi.mock("../../bridge/commands", () =>
       if (prop === "DuplicateWorktreeProject") return h.DuplicateWorktreeProject;
       if (prop === "StartDuplicateProject") return h.StartDuplicateProject;
       if (prop === "StartDuplicateWorktreeProject") return h.StartDuplicateWorktreeProject;
+      if (prop === "DuplicateOntoPullRequest") return h.DuplicateOntoPullRequest;
+      if (prop === "StartDuplicateOntoPullRequest") return h.StartDuplicateOntoPullRequest;
       if (prop === "DuplicateStatus") return h.DuplicateStatus;
       if (prop === "PeerState") return h.PeerState;
       return vi.fn();
@@ -160,6 +164,37 @@ describe("bulkDuplicate per-copy targets", () => {
     await useAppStore.getState().bulkDuplicate("app", 1, { mode: "worktree", folderIds: ["iCTt8J"], issue });
 
     expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "", undefined, false, "iCTt8J", issue);
+  });
+
+  it("duplicates onto a pull request here and on a paired computer", async () => {
+    const pull = { number: 57, title: "Speed up search", fromFork: false };
+    h.DuplicateOntoPullRequest.mockResolvedValue("app-pr57");
+    h.StartDuplicateOntoPullRequest.mockImplementation(async () => {
+      h.emit("duplicate-done", { name: `${peerApp}-pr57`, ok: true, error: null });
+      return `${peerApp}-pr57`;
+    });
+
+    await useAppStore.getState().bulkDuplicate("app", 1, { mode: "copy", pull, reinstallDeps: true });
+    await useAppStore.getState().bulkDuplicate(peerApp, 1, { mode: "copy", pull });
+
+    expect(h.DuplicateOntoPullRequest).toHaveBeenCalledWith("app", 57, true);
+    expect(h.StartDuplicateOntoPullRequest).toHaveBeenCalledWith(peerApp, 57, false);
+    expect(h.DuplicateProject).not.toHaveBeenCalled();
+    expect(h.StartDuplicateProject).not.toHaveBeenCalled();
+  });
+
+  it("says to update a paired computer too old to duplicate onto a pull request", async () => {
+    h.StartDuplicateOntoPullRequest.mockRejectedValue("Command start_duplicate_onto_pull_request not found");
+    const onFailed = vi.fn();
+
+    await useAppStore.getState().bulkDuplicate(peerApp, 1, {
+      mode: "copy",
+      pull: { number: 57, title: "Speed up search", fromFork: false },
+      onFailed,
+    });
+
+    expect(onFailed).toHaveBeenCalledWith(expect.stringMatching(/^Update lpm on .+ to continue in a duplicate\.$/));
+    expect(h.StartDuplicateProject).not.toHaveBeenCalled();
   });
 
   it("does not fall back to a standalone copy on an older peer", async () => {

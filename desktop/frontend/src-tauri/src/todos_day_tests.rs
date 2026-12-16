@@ -1,7 +1,5 @@
 use super::*;
-use crate::todos_model::{
-    apply, move_todo, new_todo, place_new, waiting_in_order, TodoChange,
-};
+use crate::todos_model::{apply, move_todo, new_todo, place_new, waiting_in_order, TodoChange};
 
 fn day(text: &str) -> NaiveDate {
     NaiveDate::parse_from_str(text, FORMAT).unwrap()
@@ -54,7 +52,15 @@ fn a_day_that_passed_or_isnt_one_is_refused() {
         parse_day("2026-12-10", now()).unwrap_err(),
         "2026-12-10 has passed."
     );
-    for bad in ["soon", "29", "dec 32", "2026-13-01", "3x", "next year sometime", "é"] {
+    for bad in [
+        "soon",
+        "29",
+        "dec 32",
+        "2026-13-01",
+        "3x",
+        "next year sometime",
+        "é",
+    ] {
         assert!(parse_day(bad, now()).is_err(), "{bad}");
     }
     assert!(clean_day("dec 29").is_err());

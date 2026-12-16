@@ -72,7 +72,12 @@ internal fun ConversationRoute(
             key = "conversation:${target.session}:${target.terminal}",
             creationCallback = { it.create(target) }
         ),
-    footerModel: ReplyFooterViewModel = hiltViewModel()
+    footerModel: ReplyFooterViewModel = hiltViewModel(),
+    pinsModel: ConversationPinsViewModel =
+        hiltViewModel<ConversationPinsViewModel, ConversationPinsViewModel.Factory>(
+            key = "conversation-pins:${target.session}:${target.terminal}",
+            creationCallback = { it.create(target) }
+        )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleStartEffect(viewModel) {
@@ -123,7 +128,7 @@ internal fun ConversationRoute(
     val items by rememberUpdatedState(state.items)
     val rows by rememberUpdatedState(state.rows)
     val quoteWords = remember { ConversationQuoteWords() }
-    // A row a quote's reply is in, to bring into view.
+    // A reply a quote is from, to bring into view.
     var reveal by remember { mutableStateOf<ConversationReveal?>(null) }
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
     val agentsShown by viewModel.agentsShown.collectAsStateWithLifecycle()
@@ -243,10 +248,11 @@ internal fun ConversationRoute(
                 ConversationQuoteSource.find(quote, prompt, items, agent, quoteWords)
             },
             onShowItem = { id ->
-                rows.firstOrNull { it.holds(id) }?.let { reveal = ConversationReveal(it.id) }
+                if (rows.any { it.holds(id) }) reveal = ConversationReveal(id)
             },
             onDismissSending = viewModel::dismissSending,
             onOpenAgent = if (showsAgents) openAgent else null,
+            onMarkRead = viewModel::markRead,
             onOpenTab = onOpenTerminal?.let { open ->
                 { id -> viewModel.terminal(id)?.let(open) }
             },
@@ -278,7 +284,8 @@ internal fun ConversationRoute(
                     reading = follow,
                     readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
                         ?.removePrefix(readPrefix),
-                    reveal = reveal
+                    reveal = reveal,
+                    pins = pinsModel.actions
                 )
             }
             opened?.let { agent ->

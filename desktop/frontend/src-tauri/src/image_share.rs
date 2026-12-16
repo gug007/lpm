@@ -92,9 +92,7 @@ fn show_share_sheet(app: &tauri::AppHandle, path: &Path, anchor: Anchor) -> Resu
     use tauri::Manager;
     // NSMaxYEdge: under the anchor, as the webview's coordinates run downwards.
     const BELOW: usize = 3;
-    let window = app
-        .get_webview_window("main")
-        .ok_or("no window to share from")?;
+    let window = app.get_webview("main").ok_or("no window to share from")?;
     let path = path.to_string_lossy().into_owned();
     window
         .with_webview(move |webview| unsafe {

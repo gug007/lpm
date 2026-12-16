@@ -22,9 +22,6 @@ struct TerminalScreen: View {
     @State private var preview: FilePreviewTarget?
     /// A file a conversation's turn changed, opened in the project's review.
     @State private var reviewing: ReviewFocus?
-    // Top of the navigation stack, so a touch on a screen pushed over it isn't
-    // taken as looking at this terminal.
-    @State private var onScreen = false
     // The tab lpm reopened in this one's place after restarting, or ran again
     // when asked to; the screen carries on with it.
     @State private var successor: TerminalInfo?
@@ -87,6 +84,7 @@ struct TerminalScreen: View {
         // A conversation takes the app's appearance, and lights the screen around it
         // too: the bar, the keys and the composer. The terminal keeps its dark theme.
         let chrome: ColorScheme = conversation != nil && keptAnswer == nil ? appScheme : .dark
+        let mode = conversation != nil && keptAnswer == nil ? model.conversations.list(term.id).mode : nil
         let ground = chrome == .dark ? theme.backgroundColor : .white
         // The terminal sits WITHIN the safe area (below the nav bar), so its top
         // rows aren't hidden under the title; the composer sits below it and rides
@@ -227,7 +225,7 @@ struct TerminalScreen: View {
             .navigationTitle(term.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis) }
+                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis, besideMode: mode != nil) }
             }
             .followsGitChanges(term.project)
             .projectMenuToolbar(project: liveProject, terminal: term,
@@ -236,13 +234,17 @@ struct TerminalScreen: View {
                                     ? { pickingTurn = true } : nil,
                                 viewMode: views,
                                 onSpawnedTerminal: openSpawned)
+            // After the menu's, whose buttons then keep the bar's end.
+            .toolbar {
+                if let conversation, let mode { ConversationModeItem(source: conversation, mode: mode) }
+            }
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
             .tabMenuConfirmations(forkingIntoCopy: Binding(get: { forkingAt.map { _ in term } },
                                                            set: { if $0 == nil { forkingAt = nil } }),
                                   closingOthers: .constant(nil), at: forkingAt)
             .sheet(item: $reviewing) { focus in
                 NavigationStack {
-                    GitReviewView(project: liveProject, focus: focus.path)
+                    GitReviewView(project: liveProject, focus: focus.path, from: term.id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Done") { reviewing = nil }
@@ -257,22 +259,12 @@ struct TerminalScreen: View {
                 } : nil)
                 .environment(model)
             }
-            // Opening the terminal is the tap that sees it; a finish that lands while
-            // it is already open waits for the next touch, as on the desktop.
-            .background(WindowTouchObserver {
-                if onScreen { model.markTerminalSeen(project: term.project, paneId: term.id) }
-            })
             .task(id: "\(term.id)|\(model.macAway)") {
                 let kept = model.macAway ? await model.savedAgentTab(term.id) : nil
                 if !Task.isCancelled { saved = kept }
             }
-            .onAppear {
-                onScreen = true
-                model.headsUp.terminalOnScreen = term.id
-                model.markTerminalSeen(project: term.project, paneId: term.id)
-            }
+            .onAppear { model.headsUp.terminalOnScreen = term.id }
             .onDisappear {
-                onScreen = false
                 if model.headsUp.terminalOnScreen == term.id { model.headsUp.terminalOnScreen = nil }
             }
             .onChange(of: restored) { _, next in
@@ -308,6 +300,7 @@ struct TerminalScreen: View {
             .toolbarBackground(ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(chrome, for: .navigationBar)
+            .ownsBottomEdge()
             .tabHandoff(term)
     }
 

@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AutoPullMode
+import cx.lpm.mobile.core.model.CopyScript
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -207,6 +209,31 @@ class InboundProjectsTest {
         assertEquals(
             Inbound.SetCopyPorts("web", "Couldn't change the copies' ports."),
             Inbound.parse("""{ "t": "setCopyPorts", "project": "web" }""")
+        )
+        assertEquals(
+            Inbound.CopyScriptsReply(
+                "web",
+                CopyScripts(
+                    CopyScript("npm ci", repo = "npm ci", held = true),
+                    CopyScript("make drop")
+                ),
+                null
+            ),
+            Inbound.parse(
+                """{ "t": "copyScripts", "project": "web", "ok": true, "scripts": {
+                     "setup": { "command": "npm ci", "repo": "npm ci", "held": true },
+                     "cleanup": { "command": "make drop", "repo": "", "held": false } } }"""
+            )
+        )
+        assertEquals(
+            Inbound.CopyScriptsReply("web", null, "Couldn't save the scripts."),
+            Inbound.parse("""{ "t": "setCopyScripts", "project": "web" }""")
+        )
+        assertEquals(
+            Inbound.Remove(null, "Cleanup script failed in web-2"),
+            Inbound.parse(
+                """{ "t": "remove", "ok": true, "warning": "Cleanup script failed in web-2" }"""
+            )
         )
         assertEquals(
             Inbound.SetClaudeAccount("api", "Couldn't change the Claude account."),

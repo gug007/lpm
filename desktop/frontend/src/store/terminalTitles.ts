@@ -59,8 +59,8 @@ export const useTerminalTitles = create<TerminalTitlesState>((set) => ({
     }),
 }));
 
-// A project's tab names: live while it is open in this window, else as it last
-// showed them.
+// A project's tab names: live while it is open in this window, else the last
+// ones known.
 export function knownTabTitles(project: string): Record<string, string> | undefined {
   return useTerminalTitles.getState().byProject[project] ?? useSavedTabTitles.getState().byProject[project];
 }

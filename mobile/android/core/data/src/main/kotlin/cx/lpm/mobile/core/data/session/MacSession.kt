@@ -71,6 +71,9 @@ class MacSession internal constructor(
 
     private val foregroundFlow = MutableStateFlow(true)
 
+    /** The app's screens that are up. A second one starts before the first stops. */
+    private var screens = 0
+
     /** Whether the app is on screen, as [setInForeground] last said. */
     val foreground: StateFlow<Boolean> = foregroundFlow.asStateFlow()
 
@@ -240,9 +243,18 @@ class MacSession internal constructor(
      * closes the screen but not the app, so the next one is new and wouldn't know.
      */
     fun cameOnScreen() {
+        screens++
         if (inForeground) return
         setInForeground(true)
         reconnectIfNeeded()
+    }
+
+    /** A screen of the app stopped; the app is away once none is left. */
+    fun leftScreen() {
+        screens = (screens - 1).coerceAtLeast(0)
+        if (screens > 0) return
+        setInForeground(false)
+        suspendRecoveryDiscovery()
     }
 
     /** Stop the recovery browse and its status — the app went to the background. */

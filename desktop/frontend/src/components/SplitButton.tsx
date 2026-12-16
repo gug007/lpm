@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
+import { useOverlay } from "../store/overlay";
 import type { ActionInfo, ZoneDisplay } from "../types";
 import { ChevronDownIcon } from "./icons";
 import { EmojiLabel } from "./EmojiLabel";
@@ -143,6 +144,7 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
     return () => clearTimeout(timer);
   }, [childDrag, springOver]);
   const panelOpen = open || (dragActive && keepOpenRef.current);
+  useOverlay(panelOpen);
   const s = SIZE_CLASSES[size];
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
     open: panelOpen,

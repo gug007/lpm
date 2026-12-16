@@ -6,11 +6,13 @@
 use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, Transcript, What};
 use crate::agent_conversation_fork as fork;
 use crate::agent_conversation_media::Found;
+use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::agent_conversation_rewound as rewound;
 use crate::agent_conversation_subagent::Subagents;
 use crate::agent_conversation_usage::Usage;
 use crate::agent_conversation_whole::with_whole;
 use crate::agent_screen_held::Held;
+use crate::agent_screen_mode::ShownMode;
 use crate::agent_session_titles::AgentProvider;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
@@ -22,6 +24,8 @@ use std::time::{Duration, Instant};
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 pub(crate) const DEFAULT_LIMIT: usize = 80;
 pub(crate) const MAX_LIMIT: usize = 200;
+/// How many entries come along before the one a page goes back to.
+const BEFORE_UNTIL: usize = 20;
 /// What one frame may carry over a phone's link. The newest entry always goes
 /// out, whatever its size.
 const FRAME_BUDGET: usize = 512 << 10;
@@ -34,6 +38,8 @@ pub(crate) struct Sent {
     error: Option<String>,
     usage: Option<Usage>,
     held: Option<Held>,
+    mode: Option<ShownMode>,
+    pins: Option<Vec<Pin>>,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -66,6 +72,8 @@ pub(crate) struct Feed {
     media: Found,
     /// What holds the agent up now, as its screen says.
     held: Option<Held>,
+    /// The permission mode its screen names.
+    mode: Option<ShownMode>,
 }
 
 impl Feed {
@@ -89,6 +97,7 @@ impl Feed {
             checkpoints: crate::agent_checkpoint_store::changes(),
             subagents: Subagents::default(),
             held: None,
+            mode: None,
         }
     }
 
@@ -233,6 +242,14 @@ impl Feed {
         self.held = held;
     }
 
+    pub(crate) fn mode(&self) -> Option<ShownMode> {
+        self.mode
+    }
+
+    pub(crate) fn set_mode(&mut self, mode: Option<ShownMode>) {
+        self.mode = mode;
+    }
+
     pub(crate) fn sent(&mut self, sent: Sent) {
         self.sent = Some(sent);
         self.dirty = false;
@@ -245,11 +262,23 @@ impl Feed {
         crate::agent_conversation_usage::of(self.reader.as_ref()?, self.session.as_ref()?)
     }
 
-    /// The meter and what holds the agent up, when only they changed.
+    /// The session's pinned messages; a subagent's conversation has none.
+    fn pins(&self) -> Option<Vec<Pin>> {
+        let session = self.session.as_ref().filter(|_| self.agent.is_none())?;
+        Some(pins::of(session))
+    }
+
+    /// The meter, what the screen says and the pins, when only they changed.
     fn aside_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
         let sent = self.sent.as_ref()?;
         let usage = usage.or_else(|| sent.usage.clone());
-        if sent.error.is_some() || (sent.usage == usage && sent.held == self.held) {
+        let pins = self.pins();
+        if sent.error.is_some()
+            || (sent.usage == usage
+                && sent.held == self.held
+                && sent.mode == self.mode
+                && sent.pins == pins)
+        {
             return None;
         }
         let mut frame = json!({
@@ -257,12 +286,17 @@ impl Feed {
             "ok": true, "reset": false, "items": [],
         });
         self.say_aside(&mut frame, &usage);
+        if sent.pins != pins {
+            frame["pins"] = json!(pins);
+        }
         let now = Sent {
             session: sent.session.clone(),
             items: sent.items.clone(),
             error: None,
             usage,
             held: self.held.clone(),
+            mode: self.mode,
+            pins,
         };
         Some((frame, now))
     }
@@ -273,6 +307,9 @@ impl Feed {
         }
         if self.held.is_some() {
             frame["held"] = json!(self.held);
+        }
+        if let Some(mode) = self.mode {
+            frame["mode"] = mode.json();
         }
     }
 
@@ -290,6 +327,8 @@ impl Feed {
             error: self.error.clone(),
             usage: usage.clone(),
             held: self.held.clone(),
+            mode: self.mode,
+            pins: self.pins(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(agent) = &self.agent {
@@ -310,12 +349,16 @@ impl Feed {
         }
         frame["ok"] = json!(true);
         self.say_aside(&mut frame, &usage);
+        let repinned = self.sent.as_ref().is_none_or(|s| s.pins != now.pins);
         match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
             // Agents end a turn on records that show nothing.
             Some(items)
                 if items.is_empty()
+                    && !repinned
                     && self.sent.as_ref().is_some_and(|s| {
-                        (usage.is_none() || s.usage == usage) && s.held == self.held
+                        (usage.is_none() || s.usage == usage)
+                            && s.held == self.held
+                            && s.mode == self.mode
                     }) =>
             {
                 self.dirty = false;
@@ -324,6 +367,9 @@ impl Feed {
             Some(items) => {
                 frame["reset"] = json!(false);
                 frame["items"] = json!(items);
+                if repinned {
+                    frame["pins"] = json!(now.pins);
+                }
             }
             None => {
                 // A list sent again holds the newest entries, like the first one.
@@ -332,6 +378,10 @@ impl Feed {
                 frame["reset"] = json!(true);
                 frame["items"] = json!(items);
                 frame["more"] = json!(more);
+                // Even none: a reader pins only where the host keeps pins.
+                if now.pins.is_some() {
+                    frame["pins"] = json!(now.pins);
+                }
                 now.items = Arc::new(items);
             }
         }
@@ -346,7 +396,11 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
     if sent.session != now.session || sent.error.is_some() || now.items.len() < sent.items.len() {
         return None;
     }
-    let same = sent.items.iter().zip(now.items.iter()).all(|(a, b)| a.id == b.id);
+    let same = sent
+        .items
+        .iter()
+        .zip(now.items.iter())
+        .all(|(a, b)| a.id == b.id);
     // An empty list says nothing of whether there were earlier entries.
     if !same || (sent.items.is_empty() && !now.items.is_empty()) {
         return None;
@@ -392,6 +446,12 @@ fn newest(items: &[Item], limit: usize, budget: usize) -> usize {
         })
         .count();
     items.len() - kept
+}
+
+/// How many of the newest `items` it takes to have entry `id` and a few before it.
+fn back_to(items: &[Item], id: &str) -> Option<usize> {
+    let at = items.iter().position(|item| item.id == id)?;
+    Some(items.len() - at + BEFORE_UNTIL)
 }
 
 /// How many entries a reader asked for, kept in range.
@@ -445,12 +505,14 @@ fn found(
     Ok(found.transcript)
 }
 
-/// The entries before `before`, oldest first.
+/// The entries before `before`, oldest first. With `until`, as many as it takes
+/// to go back to that entry, or as fit in one answer.
 pub(crate) fn page(
     project: &str,
     session: Option<AgentSession>,
     agent: Option<&str>,
     before: &str,
+    until: Option<&str>,
     limit: usize,
 ) -> Result<Value, String> {
     let gone = || "The conversation has moved on. Open it again.".to_string();
@@ -462,6 +524,10 @@ pub(crate) fn page(
             .iter()
             .position(|item| item.id == before)
             .ok_or_else(gone)?;
+        let limit = match until {
+            Some(id) => back_to(&items[..end], id).ok_or(NOT_THERE)?,
+            None => limit,
+        };
         let start = newest(&items[..end], limit, FRAME_BUDGET);
         let mut shown = items[start..end].to_vec();
         Found::new(project).fill(&mut shown);

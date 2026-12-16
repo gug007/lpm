@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
@@ -37,6 +38,7 @@ fun CapsuleButton(
     enabled: Boolean = true,
     color: Color = LpmTheme.colors.tint,
     textStyle: TextStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+    overflow: TextOverflow = TextOverflow.Clip,
     leading: (@Composable () -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
@@ -64,6 +66,6 @@ fun CapsuleButton(
         verticalAlignment = Alignment.CenterVertically
     ) {
         leading?.invoke()
-        Text(text = text, style = textStyle, color = content, maxLines = 1)
+        Text(text = text, style = textStyle, color = content, maxLines = 1, overflow = overflow)
     }
 }

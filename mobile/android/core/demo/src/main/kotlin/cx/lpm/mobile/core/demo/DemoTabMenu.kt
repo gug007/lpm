@@ -188,6 +188,7 @@ internal fun DemoServer.demoCloseTerminal(project: String, id: String) {
     val wasAgent = demoTerminal(id)?.cli == "claude"
     world.terminals[project]?.removeAll { it.id == id }
     world.composerDrafts.remove(id)
+    demoForgetCommand(id)
     demoDropSeenAgents(project = project, pane = id)
     if (wasAgent) demoSetAgentStatus(project = project, entries = emptyList())
 }

@@ -1,4 +1,5 @@
 import { unsavedWorkLines, worktreeBranch } from "../unsavedWork";
+import { useCopyCleanup } from "../hooks/useCopyCleanup";
 import { useUnsavedWork } from "../hooks/useUnsavedWork";
 import type { ProjectInfo } from "../types";
 
@@ -11,6 +12,7 @@ interface DeleteCopyBodyProps {
 // that lives only in that copy.
 export function DeleteCopyBody({ project, label }: DeleteCopyBodyProps) {
   const work = useUnsavedWork(project.root);
+  const cleanup = useCopyCleanup(project.name);
   const lines = work === undefined ? null : work ? unsavedWorkLines(work) : [];
 
   const name = <span className="font-medium text-[var(--text-primary)]">{label}</span>;
@@ -29,6 +31,11 @@ export function DeleteCopyBody({ project, label }: DeleteCopyBodyProps) {
           Delete {name}? Its folder and everything inside is permanently deleted from disk.
           This can't be undone.
         </>
+      )}
+      {cleanup && (
+        <p className="mt-2 break-words text-[12px] text-[var(--text-muted)]">
+          Its cleanup script runs first: <span className="font-mono">{cleanup}</span>
+        </p>
       )}
       {lines === null ? (
         <p className="mt-3 text-[12px] text-[var(--text-muted)]">Checking for unsaved work…</p>

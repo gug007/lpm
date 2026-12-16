@@ -11,14 +11,56 @@ const SLUG_CHARS: usize = 48;
 
 /// The issue a new worktree starts from.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(from = "RepoIssue")]
 pub struct IssueStart {
-    pub number: u64,
+    pub branch: String,
+    /// The repository's issue its pull request closes.
+    pub closes: Option<u64>,
+}
+
+/// One of the repository's issues, as the New worktree dialog picks it.
+#[derive(Deserialize)]
+struct RepoIssue {
+    number: u64,
     #[serde(default)]
-    pub title: String,
+    title: String,
+}
+
+impl From<RepoIssue> for IssueStart {
+    fn from(issue: RepoIssue) -> Self {
+        Self::closing(issue.number, &issue.title)
+    }
+}
+
+impl IssueStart {
+    /// On the issue's own branch, whose pull request closes it.
+    pub(crate) fn closing(number: u64, title: &str) -> Self {
+        Self {
+            branch: name_for(number, title),
+            closes: Some(number),
+        }
+    }
+
+    /// Only on a branch named for an issue, which nothing here closes.
+    pub(crate) fn on_branch(branch: String) -> Self {
+        Self {
+            branch,
+            closes: None,
+        }
+    }
 }
 
 /// `431-retry-failed-webhooks`, as GitHub and GitLab name an issue's own branch.
 pub(crate) fn name_for(number: u64, title: &str) -> String {
+    let slug = slug(title);
+    if slug.is_empty() {
+        format!("issue-{number}")
+    } else {
+        format!("{number}-{slug}")
+    }
+}
+
+pub(crate) fn slug(title: &str) -> String {
     let mut slug = String::new();
     for word in title
         .to_lowercase()
@@ -34,11 +76,7 @@ pub(crate) fn name_for(number: u64, title: &str) -> String {
         }
         slug.extend(word.chars().take(SLUG_CHARS));
     }
-    if slug.is_empty() {
-        format!("issue-{number}")
-    } else {
-        format!("{number}-{slug}")
-    }
+    slug
 }
 
 /// `name`, or `name-2` and so on while a branch here or on origin has it.

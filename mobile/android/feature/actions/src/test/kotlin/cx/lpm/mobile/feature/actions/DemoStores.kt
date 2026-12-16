@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.runafter.RunAfterStore
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.testing.TestSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,7 +17,8 @@ val ActionStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::ActionsStore),
     SessionStore.Factory(::ActionPopupStore),
     SessionStore.Factory(::ProjectConfigStore),
-    SessionStore.Factory(::RunAfterStore)
+    SessionStore.Factory(::RunAfterStore),
+    SessionStore.Factory(::TellWhenStore)
 )
 
 /** A session in Demo Mode with the sample Mac's first answers in. */

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.mac.CredentialStore
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.model.Project
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -125,7 +126,10 @@ internal class MachineFeedLink(
         teardown()
         if (stopped) return
         onUpdate(Update.State(MachineFeed.State.Offline))
-        val wait = RETRY_DELAYS_MS[minOf(failures, RETRY_DELAYS_MS.lastIndex)]
+        val wait = (
+            RETRY_DELAYS_MS[minOf(failures, RETRY_DELAYS_MS.lastIndex)] *
+                Random.nextDouble(0.85, 1.15)
+            ).toLong()
         failures += 1
         retry = env.scope.launch {
             delay(wait)

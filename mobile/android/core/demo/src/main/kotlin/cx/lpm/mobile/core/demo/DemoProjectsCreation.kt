@@ -14,8 +14,15 @@ internal fun DemoServer.registerCreationHandlers() {
             push(creationError("createProject", name, alreadyExists(name)))
             return@register
         }
-        demoAddProject(name = name, copyOf = null)
-        push(mapOf("t" to "createProject", "ok" to true, "name" to name))
+        demoAddProject(name = name, copyOf = null, empty = true)
+        push(
+            mapOf(
+                "t" to "createProject",
+                "ok" to true,
+                "name" to name,
+                "services" to emptyList<String>()
+            )
+        )
         pushAfter(0.1) { mapOf("t" to "projects-changed") }
     }
     register("createSshProject") { o ->
@@ -199,10 +206,11 @@ internal fun DemoServer.registerSidebarHandlers() {
 // cross-domain hooks
 
 /**
- * Add a project to the world: a fresh empty project (`copyOf` null) or a duplicate of
- * an existing one. Called by createProject/duplicate.
+ * Add a project to the world: a fresh project (`copyOf` null) or a duplicate of an
+ * existing one. Called by createProject/duplicate. An [empty] folder names nothing to
+ * run, so it gets the Mac's placeholder service.
  */
-internal fun DemoServer.demoAddProject(name: String, copyOf: String?) {
+internal fun DemoServer.demoAddProject(name: String, copyOf: String?, empty: Boolean = false) {
     if (world.projectIndex(name) != null) return
     val original = copyOf?.let { world.project(it) }
     if (copyOf != null && original != null) {
@@ -214,6 +222,8 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?) {
         p.about = ""
         p.parentName = root
         p.copyPorts = null
+        p.copySetup = ""
+        p.copyCleanup = ""
         p.copySlot = world.freeCopySlot(root)
         p.running = false
         p.activeProfile = ""
@@ -234,7 +244,21 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?) {
                 label = name,
                 running = false,
                 services = listOf(
-                    DemoWorld.Svc(name = "dev", cmd = "npm run dev", port = 3000, running = false)
+                    if (empty) {
+                        DemoWorld.Svc(
+                            name = "dev",
+                            cmd = "echo 'configure me'",
+                            port = 0,
+                            running = false
+                        )
+                    } else {
+                        DemoWorld.Svc(
+                            name = "dev",
+                            cmd = "npm run dev",
+                            port = 3000,
+                            running = false
+                        )
+                    }
                 )
             )
         )
@@ -324,10 +348,6 @@ internal fun DemoServer.ensureShellTerminal(project: String) {
 
 internal fun DemoServer.writeToShellAfter(seconds: Double, project: String, text: String) {
     after(seconds) { demoWriteToShell(project = project, text = text) }
-}
-
-internal fun DemoServer.writeToTerminalAfter(seconds: Double, id: String, text: String) {
-    after(seconds) { demoWriteToTerminal(id = id, text = text) }
 }
 
 internal fun findAction(name: String, actions: List<Dict>): Dict? {

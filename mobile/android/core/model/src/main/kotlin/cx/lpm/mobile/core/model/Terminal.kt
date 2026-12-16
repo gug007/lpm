@@ -108,7 +108,10 @@ data class StatusEntry(
     // On a Running whose turn stopped beside background shells and only waits for
     // them: when it stopped, and what each shell is doing. 0 and empty otherwise.
     val pausedAt: Long = 0,
-    val shells: List<String> = emptyList()
+    val shells: List<String> = emptyList(),
+    // What that terminal's tab is called, for a project whose terminals this phone
+    // hasn't fetched.
+    val tab: String = ""
 ) {
     val id: String get() = key
 
@@ -123,7 +126,8 @@ data class StatusEntry(
             endedAt = o.long("endedAt") ?: 0,
             seenAt = o.long("seenAt") ?: 0,
             pausedAt = o.long("pausedAt") ?: 0,
-            shells = o.strings("shells").orEmpty()
+            shells = o.strings("shells").orEmpty(),
+            tab = o.string("tab").orEmpty()
         )
     }
 }

@@ -1,14 +1,16 @@
 import type { CommandMap } from "../backend";
+import type { ChatPin } from "../../conversation/chatPins";
 import type { ConversationItem } from "../../conversation/types";
 import { demoAgentConversation, demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
 import { demoUsage } from "../agents/turnTokens";
+import { chatPinCommands, demoPins } from "./chatPins";
 import { checkpointCommands } from "./checkpoints";
 import { project } from "./state";
 
 // Each open Conversation view: the session list it read, how much of it it
-// was sent and the last edit it saw. A poll sends what was added or changed
+// was sent, the last edit it saw and the pins it was told of. A poll sends what was added or changed
 // since, as the Mac's feed does, and a list started afresh whole.
-const watched = new Map<string, { items: ConversationItem[]; sent: number; edit: number }>();
+const watched = new Map<string, { items: ConversationItem[]; sent: number; edit: number; pins?: ChatPin[] }>();
 
 // An agent whose transcript isn't there yet reads as empty, as on the Mac,
 // which keeps looking.
@@ -29,11 +31,13 @@ export const conversationCommands: CommandMap = {
     const last = watched.get(str(args.watch));
     const reset = last?.items !== items;
     const edits = demoEdits(sessionId, reset ? 0 : last.edit);
-    if (!reset && last.sent === items.length && edits.ids.size === 0) return null;
-    watched.set(str(args.watch), { items, sent: items.length, edit: edits.last });
+    const pins = demoPins(sessionId);
+    const repinned = reset || last.pins !== pins;
+    if (!reset && last.sent === items.length && edits.ids.size === 0 && !repinned) return null;
+    watched.set(str(args.watch), { items, sent: items.length, edit: edits.last, pins });
     const changed = reset ? items : [...items.slice(0, last.sent).filter((item) => edits.ids.has(item.id)), ...items.slice(last.sent)];
     const usage = args.provider === "opencode" ? undefined : demoUsage(items, args.provider === "codex" ? "codex" : "claude");
-    return { ok: true, reset, items: structuredClone(changed), more: false, usage };
+    return { ok: true, reset, items: structuredClone(changed), more: false, usage, ...(repinned ? { pins: structuredClone(pins) } : {}) };
   },
   // The newest reply in a sample session, as the Mac reads it from the transcript.
   agent_last_answer: (args) => {
@@ -62,4 +66,5 @@ export const conversationCommands: CommandMap = {
     throw new Error("The image is no longer on this Mac.");
   },
   ...checkpointCommands,
+  ...chatPinCommands,
 };

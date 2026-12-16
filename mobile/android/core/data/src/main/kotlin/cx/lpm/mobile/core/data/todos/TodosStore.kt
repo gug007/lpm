@@ -23,8 +23,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class TodosState(
-    /** The Mac keeps to-dos: the More menu offers "To-dos". */
+    /** The Mac keeps to-dos. */
     val available: Boolean = false,
+    /**
+     * The Mac answered without to-dos. Until one answers nothing says so, so the To-dos
+     * tab doesn't come and go with the link.
+     */
+    val unsupported: Boolean = false,
     /** A to-do can wait for a day: an older Mac would drop the one picked without a word. */
     val takesDay: Boolean = false,
     /** A to-do sent to a tab's agent from the phone can show Running on that tab. */
@@ -65,9 +70,14 @@ class TodosStore(private val session: MacSession) : SessionStore {
         val runsInTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_IN_TAB_FEATURE)
         mutable.update {
             if (available) {
-                it.copy(available = true, takesDay = takesDay, runsInTabs = runsInTabs)
+                it.copy(
+                    available = true,
+                    unsupported = false,
+                    takesDay = takesDay,
+                    runsInTabs = runsInTabs
+                )
             } else {
-                TodosState()
+                TodosState(unsupported = true)
             }
         }
         if (available) client.requestTodos()

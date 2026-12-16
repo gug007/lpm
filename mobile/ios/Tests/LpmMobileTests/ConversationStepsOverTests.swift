@@ -54,11 +54,9 @@ final class ConversationStepsOverTests: XCTestCase {
         XCTAssertEqual(over(rows([prompt("p"), edit("e1"), tool("x", "run", ["state": "running"]), text("t")])), [])
     }
 
-    func testStayWhenTheFailuresUnderTheLineWouldMakeItNoShorter() {
-        XCTAssertEqual(over(rows([prompt("p"), edit("e1"), edit("f1", "failed"), text("t")])), [])
-        XCTAssertEqual(over(rows([prompt("p"), edit("e1"), edit("e2"), edit("f1", "failed"), text("t")])), ["steps:e1"])
-        let retried = [prompt("p"), edit("f1", "failed"), tool("f2", "edit", ["path": "f1.ts"]), text("t")]
-        XCTAssertEqual(over(rows(retried)), ["steps:f1"])
+    func testFoldWithAFailureAmongThemWhichTheLineCounts() {
+        XCTAssertEqual(over(rows([prompt("p"), edit("f1", "failed"), text("t")])), [])
+        XCTAssertEqual(over(rows([prompt("p"), edit("e1"), edit("f1", "failed"), text("t")])), ["steps:e1"])
     }
 
     func testLeaveSubagentsAndPlansWhereTheyAre() {

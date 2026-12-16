@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.push.WaitingHeadsUp
@@ -20,6 +21,7 @@ import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.testing.TestSession
@@ -32,6 +34,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::GitStore),
     SessionStore.Factory(::GitChecksStore),
     SessionStore.Factory(::GitExtrasStore),
+    SessionStore.Factory(::PrReviewStore),
     SessionStore.Factory(::GitHistoryStore),
     SessionStore.Factory(::GitAutoStore),
     SessionStore.Factory(::ServiceLogsStore),
@@ -47,6 +50,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::TalkStore),
     SessionStore.Factory(::WaitingHeadsUp),
     SessionStore.Factory(::TodosStore),
+    SessionStore.Factory(::TellWhenStore),
     SessionStore.Factory(::QueuedPromptsStore),
     SessionStore.Factory(::LinkIconStore)
 )

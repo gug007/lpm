@@ -36,6 +36,7 @@ internal fun DemoServer.registerTerminalsHandlers() {
             reply["draft"] = mapOf("text" to draft.text, "rev" to draft.rev)
         }
         push(reply)
+        pushTerminalRun(id)
         if (term.cli.isEmpty()) {
             armDevLog(id)
         } else if (!term.scriptStarted) {

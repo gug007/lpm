@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.model.FileWriteResult
 import cx.lpm.mobile.core.model.GitDiffEntry
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.RepoIssue
+import cx.lpm.mobile.core.model.RepoIssueText
 import cx.lpm.mobile.core.model.ReviewThread
 import cx.lpm.mobile.core.model.ReviewThreads
 import cx.lpm.mobile.core.model.SecretFinding
@@ -53,11 +54,24 @@ data class ReviewThreadChange(
     val error: String?
 ) : Inbound
 
-/** The repository's open issues; null when the Mac couldn't read them. */
-data class RepoIssuesReply(val project: String, val issues: List<RepoIssue>?) : Inbound
+/**
+ * The repository's open issues; null when the Mac couldn't read them, with why. [reqId]
+ * echoes the Issues list's own request.
+ */
+data class RepoIssuesReply(
+    val project: String,
+    val issues: List<RepoIssue>?,
+    val reqId: String = "",
+    val error: String? = null
+) : Inbound
 
-/** One issue as the @ menu puts it in the message. */
-data class RepoIssueReply(val reqId: String, val mention: String?, val error: String?) : Inbound
+/** One issue read: as the @ menu puts it in the message, and as an agent is told it. */
+data class RepoIssueReply(val reqId: String, val issue: RepoIssueText?, val error: String?) :
+    Inbound
+
+/** The project an agent started on an issue works in, or why it didn't start. */
+data class IssueStartReply(val reqId: String, val project: String?, val error: String?) :
+    Inbound
 
 data class CheckLogReply(
     val project: String,
@@ -132,14 +146,26 @@ internal val gitExtrasParsers = parsers {
                 o.objects("issues").orEmpty().mapNotNull(RepoIssue::parse)
             } else {
                 null
-            }
+            },
+            reqId = o.str("reqId"),
+            error = o.failure("Couldn't read the issues.")
         )
     }
     put("gitIssue") { o ->
+        val issue = if (o.ok) o.obj("issue") else null
         RepoIssueReply(
             reqId = o.str("reqId"),
-            mention = if (o.ok) o.obj("issue")?.string("mention") else null,
+            issue = issue?.string("mention")?.let {
+                RepoIssueText(mention = it, prompt = issue.string("prompt").orEmpty())
+            },
             error = o.failure("Couldn't read the issue.")
+        )
+    }
+    put("startFromIssue") { o ->
+        IssueStartReply(
+            reqId = o.str("reqId"),
+            project = if (o.ok) o.string("project") else null,
+            error = o.failure("Couldn't start the agent.")
         )
     }
     put("gitCheckLog") { o ->

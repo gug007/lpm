@@ -15,6 +15,8 @@ import cx.lpm.mobile.core.model.RemoteMachine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +29,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -74,7 +78,7 @@ data class MachineChoices(
  * Choosing the machines the projects list shows (iOS `PairedMachineFeeds` +
  * `AppModel+AllMachines`): the title menu ticks them, and each ticked one lists as a
  * section, the live Mac's own machines in their slots and the others saved on this
- * phone under them, kept connected while the app is on screen. A link only reads the
+ * phone under them, kept connected while the projects list is on screen. A link only reads the
  * project list: it subscribes to no terminal and takes control of nothing, and it
  * tells its Mac the phone is away, so that Mac still sends its notifications. Their
  * projects open as machine visits.
@@ -93,8 +97,20 @@ class PairedMachineFeeds @Inject constructor(
     private val importer: MachineImporter = session.store()
     private val links = mutableMapOf<String, MachineFeedLink>()
     private val mutableFeeds = MutableStateFlow<Map<String, MachineFeed>>(emptyMap())
+    private val listsUp = MutableStateFlow(0)
 
-    /** Saved machine localId → its feed, while it's kept connected. */
+    /** Whether a projects list is on screen, held for a grace after the last one goes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val listShown: Flow<Boolean> = listsUp.map { it > 0 }
+        .distinctUntilChanged()
+        .transformLatest { shown ->
+            if (!shown) delay(LEAVE_GRACE_MS)
+            emit(shown)
+        }
+        .onStart { emit(false) }
+        .distinctUntilChanged()
+
+    /** Saved machine localId → its feed, while it's listed. */
     val feeds: StateFlow<Map<String, MachineFeed>> = mutableFeeds.asStateFlow()
 
     val choices: StateFlow<MachineChoices> = prefs.data
@@ -122,7 +138,8 @@ class PairedMachineFeeds @Inject constructor(
             if (fg) otherSavedMachines(s, own, choices) else emptyList()
         }
             .distinctUntilChanged()
-            .onEach(::keep)
+            .combine(listShown) { records, shown -> records to shown }
+            .onEach { (records, shown) -> keep(records, shown) }
             .launchIn(scope)
         combine(session.state, importer.sections, choices, ::openedThroughLiveMac)
             .distinctUntilChanged()
@@ -147,6 +164,16 @@ class PairedMachineFeeds @Inject constructor(
         val next = s.macs.firstOrNull { it.localId != macId && now.shows(it, s, own) } ?: return
         write(now.with(macId, shown = false))
         session.switchTo(next)
+    }
+
+    /**
+     * A projects list came on screen or went off it. With none on screen, the links
+     * close after a grace, and each section keeps what its machine last listed until a
+     * list is back and it answers again.
+     */
+    fun listAppeared(appeared: Boolean) {
+        listsUp.update { maxOf(0, it + if (appeared) 1 else -1) }
+        if (appeared) retryNow()
     }
 
     /** One listed section, the live Mac's own or a saved machine's, as it stands now. */
@@ -179,17 +206,19 @@ class PairedMachineFeeds @Inject constructor(
     private fun writeIds(key: String, ids: Set<String>) =
         prefs.setString(key, JsonArray(ids.sorted().map(::JsonPrimitive)).toString())
 
-    /** Keep exactly `records` connected, opening the new ones and closing the rest. */
-    private fun keep(records: List<MacRecord>) {
-        val wanted = records.associateBy { it.localId }
-        for (id in links.keys - wanted.keys) {
-            links.remove(id)?.stop()
-            mutableFeeds.update { it - id }
-        }
-        for ((id, record) in wanted) {
+    /**
+     * Keep `records` listed, and connected while the list [shown], opening the new
+     * ones and closing the rest.
+     */
+    private fun keep(records: List<MacRecord>, shown: Boolean) {
+        val listed = records.associateBy { it.localId }
+        val live = if (shown) listed else emptyMap()
+        for (id in links.keys - live.keys) links.remove(id)?.stop()
+        mutableFeeds.update { feeds -> feeds.filterKeys { it in listed } }
+        for ((id, record) in live) {
             if (id in links) continue
             val credential = credentials.load(id) ?: continue
-            mutableFeeds.update { it + (id to MachineFeed()) }
+            mutableFeeds.update { it + (id to MachineFeed(projects = it[id]?.projects)) }
             val link = MachineFeedLink(record, credential, env) { apply(id, it) }
             links[id] = link
             link.start()
@@ -212,6 +241,9 @@ class PairedMachineFeeds @Inject constructor(
         }
     }
 }
+
+/** How long the links stay up after the list goes off screen, for a quick look at a project. */
+private const val LEAVE_GRACE_MS = 30_000L
 
 /** The saved machines the list shows, the live Mac among them, by localId. */
 fun shownIds(s: SessionState, own: List<MachineSection>, choices: MachineChoices): Set<String> =

@@ -1,8 +1,10 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -12,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -27,7 +30,7 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * What an opened call shows: what it was given, what came back, and its file. An edit's
  * change goes under a header that names its [file], which then needs no part or button
- * of its own. A [command]'s output shows its end first.
+ * of its own. A [command]'s output shows its end first. [room] is held for it while it loads.
  */
 @Composable
 internal fun ConversationToolDetail(
@@ -37,7 +40,8 @@ internal fun ConversationToolDetail(
     modifier: Modifier = Modifier,
     file: ConversationDiffFile? = null,
     report: String = "",
-    command: Boolean = false
+    command: Boolean = false,
+    room: Dp = 0.dp
 ) {
     val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf {
         file != null
@@ -48,7 +52,9 @@ internal fun ConversationToolDetail(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (detail) {
             ConversationDetail.Loading, null ->
-                ActivityIndicator(Modifier.waitIn(), size = ActivityIndicatorSize.Small)
+                Box(Modifier.heightIn(min = room)) {
+                    ActivityIndicator(Modifier.waitIn(), size = ActivityIndicatorSize.Small)
+                }
 
             is ConversationDetail.Failed -> Text(
                 text = detail.error,

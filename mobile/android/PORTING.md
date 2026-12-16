@@ -106,7 +106,9 @@ a commit's line under its subject (hash ·
   complication, whose colors are the watch face's own, an old list says the time it came
   ("Updated 3:42 PM") where iOS counts up ("Updated 20 min ago"), and the phone also
   leaves the list with the watch whenever an alert is posted, so the tile and
-  complication stay current between launches; a press that acts on the Mac needs the
+  complication stay current between launches; away from the app, the watch's waiting and
+  working agents are also read from the Mac's last push to the live notification, kept
+  in its extras, where iOS reads its Live Activity; a press that acts on the Mac needs the
   watch to have a screen lock and be unlocked, where iOS checks wrist detection; the
   watch's input screen (voice, handwriting or keyboard) takes written answers and Talk
   sentences where iOS dictates into a text field; Wear OS has no Double Tap, so a
@@ -122,7 +124,14 @@ a commit's line under its subject (hash ·
   microphone type in its foreground service from the moment it starts, since Android
   grants it only to an app on screen, and Read aloud and Catch up play a moment of silence
   of their own as they start, because headset buttons go to the app that last played audio
-  and the voice plays as the text-to-speech app.
+  and the voice plays as the text-to-speech app; reading paused for 10 minutes leaves the
+  foreground (except Catch up holding the microphone), so Android may put the app to sleep
+  and its paused controls then go, where iOS suspends a paused app and keeps them; the animations that run while an agent
+  works (the Working line's wave, its mark, the sweep, the pulse), the connecting dot and
+  the loading placeholders' shimmer hold still in Battery Saver, where iOS holds them in Low Power Mode or with Reduce Motion;
+  the bottom bar spans the width under a hairline and what's above it ends there, where
+  iOS 26 floats a glass bar over the content, and system back at the first screen of
+  Automations or To-dos leads to Projects, where iOS only changes tabs from the bar.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
 - Desktop changes that touch the phone now update both apps (AGENTS.md).
@@ -180,6 +189,15 @@ the code is idiomatic Android.
   (`lifecycle-viewmodel-navigation3`). Predictive back is on (targetSdk 36+). iOS ships
   on iPad, so tablets and foldables get a list-detail scene (Material 3 adaptive), not a
   stretched phone layout.
+- **First level.** Projects, Automations and To-dos (`HomeTab`), each with a back stack of
+  its own in the `Navigator`: `navigate` and `back` act on the one that's up, `select` is
+  a tap in the bar (again: back to its root), `reset(…, tab = …)` a deep link. A phone
+  shows them in the bottom bar (`HomeStack`, `HomeTabBar`); an entry whose composer or own
+  bar has the bottom edge (a terminal, a run, Review Changes) says so with
+  `metadata = OwnsBottomEdge.metadata` and the bar makes way. In two panes there's no bar:
+  Automations and To-dos lead the projects list and open beside it (`HomeSidebarRows`).
+  To-dos isn't offered once a Mac answers without the `todos` feature. Everything else on
+  the first level stays in the projects list's "…" menu, whose dot is for unread Messages.
 - **UI.** Compose + Material 3 themed from the iOS palette, edge-to-edge. Strings live
   in each module's `res/values/strings.xml`, copied verbatim. Every icon-only control
   has a `contentDescription`; touch targets are at least 48 dp.
@@ -208,7 +226,7 @@ How each iOS construct lands, so every feature is ported the same way:
 | Keychain | `CredentialStore`: Keystore AES-GCM, ciphertext in DataStore |
 | SwiftUI `View` reading `model` | `XScreen` (stateless: state + lambdas) + `XRoute` (`hiltViewModel()`), the ViewModel combining store flows into `XUiState` and forwarding actions to stores |
 | `@State` / `@Binding` inside a view | `remember { mutableStateOf(…) }` / state + lambda parameters |
-| `NavigationStack` push | Navigation 3 back stack; `@Serializable` `NavKey`s in `:core:navigation` (`<Feature>Keys.kt` when a feature has several, `<Key>.kt` for a single one, as ktlint names files); each feature exposes `fun EntryProviderScope<NavKey>.xEntries(navigator: Navigator)`, registered in `:app` `LpmApp` |
+| `NavigationStack` push; a tab's own stack (`HomePlace`) | Navigation 3 back stack, one for each `HomeTab`; `@Serializable` `NavKey`s in `:core:navigation` (`<Feature>Keys.kt` when a feature has several, `<Key>.kt` for a single one, as ktlint names files); each feature exposes `fun EntryProviderScope<NavKey>.xEntries(navigator: Navigator)`, registered in `:app` `LpmApp` |
 | `.sheet`, `Menu`, `.alert`, `.confirmationDialog` | the `:core:designsystem` sheet, menu and dialog components |
 | SF Symbol | Material Symbols Rounded (`tools/add-icon.sh`, table in `core/designsystem/ICONS.md`) |
 
@@ -223,11 +241,11 @@ Modularized by layer and feature; create a module when its milestone starts.
 | `:core:model` | JVM | data types shared by every layer (`MacRecord`, projects, services, jobs…) |
 | `:core:protocol` | JVM | wire frames (kotlinx.serialization), client interface, OkHttp WebSocket + pin |
 | `:core:demo` | JVM | `DemoServer` and the seed |
-| `:core:watch` | JVM | what the watch and phone send each other (`WatchRequest`, `WatchReply`, `WatchItem`, `WatchPlan`, `WatchGlance`), suggestions and recents |
+| `:core:watch` | JVM | what the watch and phone send each other (`WatchRequest`, `WatchReply`, `WatchItem`, `WatchWorking`, `WatchPlan`, `WatchGlance`), suggestions and recents |
 | `:core:data` | Android | repositories, Mac session, DataStore, Keystore, NSD discovery, connectivity |
 | `:core:navigation` | JVM | `NavKey`s |
 | `:core:designsystem` | Android | theme, iOS palette, shared components (exists) |
-| `:core:ui` | Android | shared UI that needs domain types (agent tones, elapsed time, notification access, the pictures and videos answers name: `media/`, shown by the chat and a reply's screen) |
+| `:core:ui` | Android | shared UI that needs domain types (agent tones, elapsed time, notification access, the pictures and videos answers name: `media/`, shown by the chat) |
 | `:core:web` | Android | WebView host, `WebViewAssetLoader`, the `window.webkit` shim |
 | `:core:testing` | Android | fakes, test rules, Hilt test runner |
 | `:core:push`, `:core:tailnet` | Android | FCM and the watch's side on the phone (`watch/`), built-in Tailscale |
@@ -275,7 +293,7 @@ the catalog as another `robolectric-runtime-*` library.
 
 | iOS | Android |
 |---|---|
-| `LpmMobileApp` + `ContentView` (Views.swift), `NavigationPath` | `MainActivity` + `NavDisplay` over a Navigation 3 back stack |
+| `LpmMobileApp` + `ContentView` (Views.swift), `HomeTabs`, `HomePlace` | `MainActivity` + `LpmApp`, `HomeStack`: one `NavDisplay` over a Navigation 3 back stack for each tab |
 | `AppModel` (@Observable, 3.1k lines, `AppModel+*.swift`) | repositories in `:core:data` + one ViewModel per screen |
 | `LpmProtocol.swift` (`Wire.*` builders, `Inbound.parse`) | `:core:protocol`: kotlinx.serialization, same message names and fields |
 | `LpmClient` (URLSessionWebSocketTask, TLS pin/TOFU, ping, backoff, 16 MB frames, send queue) | `:core:protocol`: OkHttp WebSocket, `X509TrustManager` checking only the SHA-256 pin |
@@ -291,7 +309,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 
 | Feature → Android module | iOS files | Lines |
 |---|---|---|
-| Core shell, model, wire, client → `:app`, `:core:model`, `:core:protocol`, `:core:data` | LpmMobileApp, AppModel(+…), LpmProtocol, LpmClient, Views, SessionAlerts, GenerationTimeout, ThisDevice | 7,983 |
+| Core shell, model, wire, client → `:app`, `:core:model`, `:core:protocol`, `:core:data` | LpmMobileApp, AppModel(+…), LpmProtocol, LpmClient, Views, HomeTab(s), HomePlace, HomeSheets, HomeSidebarRows, SessionAlerts, GenerationTimeout, ThisDevice | 7,983 |
 | Demo Mode → `:core:demo` | DemoServer, DemoWorld, DemoProjects, DemoTerminals, DemoGit, DemoGitAuto, DemoJobs, DemoConfig, DemoMemory, DemoNotes(+Fixtures), DemoStats, DemoLimits, DemoClaudeAccounts, DemoAutoPull, DemoServiceLogs, DemoUploads | 5,883 |
 | Pairing → `:feature:pairing` | PairingView, EnterCodeView, QRScannerView, ApprovalPairingSheet, NearbyMacsView, AwayFromHomeCard, PairedSummarySheet, IdentityCheckSheet, Keychain | 1,461 |
 | Connection / discovery → `:core:data`, `:feature:connection` | MacDiscovery, HostProbe, NetworkWatcher, LinkStore, AppModel+Link, ConnectionIssue, ConnectionSheet(s), ConnectionStatusBar, EditEndpointView, AddressKind, ProjectSnapshots | 2,312 |
@@ -299,10 +317,10 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Projects, services, Auto Pull → `:feature:projects` | ProjectDetailView, ProjectMenu, ProjectAgents, ProjectTerminalDeck/Row, DuplicateOptionsView, ProjectConfigErrorView, WorkStatus*, ServiceEditorSheet, ServiceLogsSheet, AutoPullMenu, AutoPullModel, AppModel+AutoPull | 2,287 |
 | Project config → `:feature:config` | ProjectConfigView, YamlConfigEditorSheet, ProfileEditorSheet, AddProjectSheet, DirBrowserView, CodeEditorTextView | 1,192 |
 | Terminal + composer → `:feature:terminal`, `:core:web` | WebTerminalView, WKWebView+NoAccessoryBar, TerminalScreens, TerminalTitle, TerminalTheme, TerminalSettingsSheet, TerminalEndedBanner, TabRow, TabPeek, KeyboardSteadyFrame, WindowTouchObserver, TerminalComposer, ComposerStore(+Files), ComposerAttachments, ComposerTabStrip, ComposerActionsSheet, ComposerVariantsSheet, VideoRequest, HistoryScreen, ChunkedUpload, UploadScratch, PlainPunctuation, HardwareReturn | 3,844 |
-| Agent conversation → `:feature:terminal` (`conversation/`), `:core:data` (`ConversationStore`), `:core:demo` | AgentConversation, AgentConversationView, ConversationRowView, ConversationToolRow, ConversationPartView, ConversationStore, ControlHandoffBar, TerminalBottomBar, TerminalViewMode, AppModel+Conversation, DemoConversation | 1,090 |
+| Agent conversation → `:feature:terminal` (`conversation/`), `:core:data` (`ConversationStore`), `:core:demo` | AgentConversation, AgentConversationView, ConversationRowView, ConversationToolRow, ConversationPartView, ConversationStore, ControlHandoffBar, TerminalBottomBar, TerminalViewMode, AppModel+Conversation, ConversationMode, ConversationModeMenu, DemoConversation, DemoAgentMode | 1,090 |
 | Actions → `:feature:actions` | ActionColorPicker, ActionEditorSheet, ActionInputsSheet, ActionPlacement, ActionTint, ActionZoneView, ActionZones, DesktopActionButton, ProjectActionsSheet(+Host), BackgroundRunSheet | 1,840 |
 | Automations → `:feature:automations` | AutomationConversationView, AutomationDetailRows, AutomationDetailView, AutomationEditorSheet, AutomationFormat, AutomationViews | 2,283 |
-| Git → `:feature:git` | GitReviewView, GitFileSection, GitReviewParts, GitCommitSheet, GitCommitFilesPage, CommitDraftRow, CommitButtons, GitPrSheet, GitReviewStore, GitBranchSheet, GitAutoSheet, GitAutoStore, GitNotice, GitOpError, DiffHighlighter, DiffRendering, AgentAskSheet, GitConflictTypes, GitReviewStore+Conflicts, MergeConflictsSection | 3,787 |
+| Git → `:feature:git` | GitReviewView, GitFileSection, GitReviewParts, GitCommitSheet, GitCommitFilesPage, CommitDraftRow, CommitButtons, GitPrSheet, GitReviewStore, GitBranchSheet, GitAutoSheet, GitAutoStore, GitNotice, GitOpError, DiffHighlighter, DiffRendering, DiffGap, DiffExpansion, DiffGapsStore, GitReviewStore+Gaps, HunkSeparator, ReviewComment, ReviewCommentsStore, ReviewCommentSheet, ReviewCommentCard, ReviewCommentsBar, CommentableDiffBlock, DiffBlock+Split, DiffLineRow, LineNoteForm, LineNoteCard, AgentAskSheet, GitConflictTypes, GitReviewStore+Conflicts, MergeConflictsSection | 3,787 |
 | Notes → `:feature:notes` | NotesScreen, NotesChatView, NotesComposer, NotesMessageRow, NotesAttachmentView, NotesSearchStore, NotesStore, NotesTypes, NoteAttachmentStore | 1,736 |
 | Memory → `:feature:memory` | MemoryScreen, MemorySessionView, MemoryCreateSheet, MemoryEditorSheet, MemoryStore, MemoryTypes, ComposerMemorySheet | 1,167 |
 | lpm commands → `:feature:commands`, `:core:data` (`LpmCommandsStore`), `:feature:terminal` (`/` menu, runs), `:core:demo` | CommandsScreen, CommandFolderScreen, CommandFolderRow, CommandRow, CommandEditorSheet, CommandVariablesHint, ComposerLpmCommands, SlashMenu, LpmCommandTypes, LpmCommandsStore, AppModel+LpmCommands, DemoCommands | 1,378 |
@@ -314,9 +332,10 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Agent tabs while the Mac is away → `:core:data` (`AgentTabSnapshots`, `LastAnswers`, `AgentTabsStore`), `:core:web`, `:feature:terminal`, `:feature:projects`, `:core:push` | AgentTabSnapshots, AppModel+AgentTabs, TerminalScreenKeeper, SavedAgentTabsSection, SavedAnswerView, Shared/AgentAnswerStore | 360 |
 | Speech (read aloud) → `:feature:speech` | SpeechBar, SpeechClip, SpeechPrefs, SpeechSettingsView, SpeechStore, SpeechText | 1,171 |
 | Catch up → `:feature:speech` (`catchup/`), `:feature:projects` (`replies/CatchUpButton`) | CatchUpStore, CatchUpItem, CatchUpTake, SpeechRun, CatchUpButton, CatchUpSheet, CatchUpHeading, CatchUpText, CatchUpControls, CatchUpReply, CatchUpNext, BackgroundHold | 935 |
+| Tell me when it finishes → `:core:data` (`TellWhenStore`), `:core:model` (`TellWhen.kt`), `:core:push` (`TellWhenNotifier`), `:core:demo`, `:feature:projects` (`menu/TellWhenMenuItem`, `menu/TerminalAlerts`), `:feature:actions` (`run/TellWhenRunRow`), `:feature:terminal` (`TerminalTellLine`) | TellWhenTypes, TellWhenStore, TellWhenMenuItem, TellWhenRunRow, TerminalTellLine, TopAlert, DemoTellWhen | 494 |
 | Settings → `:feature:settings` | SettingsSheet, AppearanceMode | 112 |
 | Push → `:core:push` | AppDelegate, PushRegistrar, NotificationSettingsSheet, Shared/PushKey, Shared/PushPayload, NotificationService | 661 |
-| lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkAnswerCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
+| lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchAgents`, `WaitingItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, WorkingRow, WorkingView, WorkerRow, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkAnswerCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchWorking, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchItems+Agents, WatchAgents, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
 | Built-in Tailscale → `:core:tailnet` | BuiltInTailscale, TailnetSettingsView (+ Go `tailnet/`) | 452 |
 | Widgets, app icon shortcuts → `:feature:widgets`, `:core:data` (`AgentWidgetStore`, `ProjectOpens`), `:core:model` (`AgentWidget`, `AgentWidgetAsk`), `:app` (`WidgetAnswerOpener`) | Widgets/AgentListWidget, Widgets/AgentListView, Widgets/AgentListLarge, Widgets/AgentWidgetAskCard, Shared/AgentWidgetStore, Shared/AgentWidgetAsk, Shared/AgentWidgetAnswer, Shared/AgentWidgetLock, Shared/WidgetAnswerIntent, AppModel+Widget, AppModel+WidgetAsk, AppDelegate+WidgetAnswer, AppShortcuts | 1,168 |
 | Send to lpm → `:feature:share`, `:core:data` (`share/`: directory, inbox, choices, delivery), `:core:model` (`Share.kt`) | ShareKit/ShareDirectory, ShareKit/PendingShare, ShareKit/ShareMacLink, ShareKit/ShareDelivery, ShareExtension/SharedItems, ShareExtension/ShareModel, ShareExtension/ShareView, ShareExtension/ShareViewController, AppModel+ShareInbox | 879 |
@@ -375,11 +394,11 @@ a pinned self-signed cert).
 | UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`terminal`; missing = conversation) | appearance |
 | UserDefaults | `conversation.replyFooter` (a JSON object of only the items turned away from their default, keys sorted: `{"time":false,"tokens":true}`; "" or missing = the defaults, everything shown but tokens and cost) | the buttons and details under every reply (More › Customize Footer…) |
 | UserDefaults | `terminal.keyBar` (a JSON array of the bar's keys in order, keys sorted: `[{"key":"command","label":"tests","text":"npm test"},{"key":"esc"}]`, each `key` one of `ctrl`, `esc`, `tab`, `shiftTab`, `ctrlC`, `return`, `up`, `down`, `left`, `right`, `command`), `terminal.chatReplies` (a JSON array of strings); "" or missing = the default bar and Yes, No, Continue | the key bar as the reader set it up (Settings › Terminal › Edit Keys, or hold a key) |
-| UserDefaults | `conversation.density` (`comfortable` or `compact`; "" or missing = `compact`) | the chat's layout: compact draws steps as plain lines, each thought at the end of its step's line (… › View › Layout) |
+| UserDefaults | `conversation.view` (`focus`, `normal` or `detailed`; "" or missing = `normal`) | how much of the agent's work chats show, picked in … › View › Chat View |
 | UserDefaults | `conversation.seen` (`[terminal, entry]` pairs, the latest tab last, the newest 200 kept; Android: a JSON array string) | where the reader got to in each agent tab's conversation: the "New" divider, and where it opens |
 | UserDefaults | `speech.engine`, `speech.voiceId`, `speech.rate` | read aloud |
 | UserDefaults | `builtInTailscale.enabled`, `pairing.usesTailscaleApp` | Tailscale |
-| UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `codeBlock.wrap` (missing = off: code blocks scroll sideways), `gitMerge.method` (missing = `squash`), `projects.sidebarHidden` (missing = shown; only where there's room for two panes), `macUpdate.dismissed.<id>` | UI memory |
+| UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `gitReview.commented` (missing = off: the Changes summary says a line can be tapped), `codeBlock.wrap` (missing = off: code blocks scroll sideways), `gitMerge.method` (missing = `squash`), `projects.sidebarHidden` (missing = shown; only where there's room for two panes), `macUpdate.dismissed.<id>` | UI memory |
 | UserDefaults | `lpm.shownMachines`, `lpm.hiddenMachines` (string arrays of saved-machine ids ticked and cleared; one in neither shows when the live Mac lists it, or when the older `lpm.allMachines` was on), `lpm.tips.closed` (a string array; Android keeps both as JSON array strings, like the other lists) | the machines ticked and cleared in the title menu; the tips closed, which Settings › Tips brings back |
 | UserDefaults | `lpm.startAnyway` (an object of `<localId>/<project>` to the ids of what it was started without, sorted; Android: a JSON object string) | what Start anyway chose, so the same things don't hold that project back again |
 | Files | `Caches/project-lists/<localId>.json`; `ApplicationSupport/tailnet/` (no backup) | offline project list; tailnet state (`noBackupFilesDir`) |
@@ -391,7 +410,7 @@ a pinned self-signed cert).
 | App group `group.cx.lpm.mobile` | `usage-widget.json` (Android: `filesDir`) | the Usage widget's rows from the Mac last live, and when the phone last had them |
 | Watch UserDefaults | `recentReplies`, `recentInstead` (Android: the watch's `recents` SharedPreferences, JSON string arrays, the last 3) | the words last sent from the watch for a finished turn's Reply and for what a prompt does instead |
 | Watch UserDefaults | `recentTalk` (Android: the watch's `recents` SharedPreferences, a JSON array of `{"text","icon"}`, the last 3) | the Talk sentences last run from the watch |
-| Watch UserDefaults (app group) | `watchGlance` (Android: the watch's `glance` SharedPreferences, `WatchGlance` JSON) | the last list the watch had from the phone and when, for a launch out of reach and for the tile and complication |
+| Watch UserDefaults (app group) | `watchGlance` (Android: the watch's `glance` SharedPreferences, `WatchGlance` JSON) | the last list and agents at work the watch had from the phone and when, for a launch out of reach and for the tile and complication |
 
 ## Demo Mode
 

@@ -6,7 +6,7 @@ import kotlinx.serialization.json.put
 
 /** Automations (the Mac's scheduled jobs): listing, history, runs and editing. */
 sealed interface WireAutomations {
-    fun jobs(): String = frame("jobs")
+    fun jobs(): String = frame("jobs") { put("issueEvents", true) }
 
     fun jobHistory(project: String, jobId: String): String = frame("jobHistory") {
         putJob(project, jobId)

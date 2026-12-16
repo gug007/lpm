@@ -13,4 +13,15 @@ describe("settingsFromFile", () => {
   it("holds toasts while typing unless told not to", () => {
     expect(settingsFromFile({}).holdToastsWhileTyping).toBe(true);
   });
+
+  it("keeps quiet hours, with the usual times for ones it can't read", () => {
+    const quietHours = { on: true, from: "21:30", to: "07:00" };
+    expect(settingsFromFile({ quietHours }).quietHours).toEqual(quietHours);
+    expect(settingsFromFile({ quietHours: { on: "yes", from: "9pm", to: "24:00" } }).quietHours).toEqual({
+      on: false,
+      from: "22:00",
+      to: "08:00",
+    });
+    expect(settingsFromFile({}).quietHours).toBeUndefined();
+  });
 });

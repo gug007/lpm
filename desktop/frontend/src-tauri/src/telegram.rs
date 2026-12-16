@@ -6,6 +6,7 @@ use crate::secrets;
 use crate::sendto::{Destination, Report};
 use crate::telegramfmt;
 use crate::telegramlink::{Chat, Link};
+use crate::updates::run_off_worker;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -82,16 +83,6 @@ pub(crate) fn api(
 
 pub(crate) fn call(token: &str, method: &str, body: Value) -> Result<Value, String> {
     api(&client(Duration::from_secs(20))?, token, method, &body).map_err(|e| e.text)
-}
-
-/// A blocking request dropped on an async command worker panics, so the
-/// commands make theirs on a thread of their own.
-fn off_worker<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    std::thread::spawn(f)
-        .join()
-        .map_err(|_| "background thread panicked".to_string())?
 }
 
 fn head(report: &Report) -> String {
@@ -235,7 +226,7 @@ pub fn telegram_connect(token: String) -> Result<Value, String> {
     let Some(token) = extract_token(&token).map(str::to_string) else {
         return Err("That doesn't hold a bot token. Paste the reply @BotFather sent.".into());
     };
-    off_worker(move || {
+    run_off_worker(move || {
         let me = call(&token, "getMe", json!({}))?;
         let bot = me["username"].as_str().unwrap_or_default().to_string();
         secrets::set(secrets::TELEGRAM_BOT_TOKEN, &token)?;
@@ -260,7 +251,7 @@ fn welcome(chat: &Chat) -> &'static str {
 /// Returns the chats that are new, often none.
 #[tauri::command(async)]
 pub fn telegram_find_chats() -> Result<Vec<Value>, String> {
-    off_worker(|| Ok(crate::telegrampoll::look()?.iter().map(chat_json).collect()))
+    run_off_worker(|| Ok(crate::telegrampoll::look()?.iter().map(chat_json).collect()))
 }
 
 /// The bot's updates, read once by whoever is reading them (telegrampoll), go
@@ -284,7 +275,7 @@ pub(crate) fn take_new_chats(token: &str, updates: &Value) -> Vec<Chat> {
 
 #[tauri::command(async)]
 pub fn telegram_test(key: Option<String>) -> Result<(), String> {
-    off_worker(move || {
+    run_off_worker(move || {
         Telegram.send(
             key.as_deref(),
             &Report {

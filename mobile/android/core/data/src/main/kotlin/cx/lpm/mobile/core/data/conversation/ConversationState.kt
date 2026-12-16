@@ -2,7 +2,9 @@ package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationMode
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationUpdate
 import cx.lpm.mobile.core.model.ConversationUsage
 import cx.lpm.mobile.core.model.OpenAgent
@@ -21,7 +23,11 @@ data class ConversationList(
     /** How full the agent's context window is, as the last frame that said put it. */
     val usage: ConversationUsage? = null,
     /** What holds the agent up, as the newest frame put it. */
-    val held: ConversationHeld? = null
+    val held: ConversationHeld? = null,
+    /** The mode the agent is in, as the newest frame put it. */
+    val mode: ConversationMode? = null,
+    /** The messages pinned; null where the Mac can't keep them. */
+    val pins: List<ConversationPin>? = null
 ) {
     /** The list once the Mac's [update] is in it. */
     fun with(update: ConversationUpdate): ConversationList = when {
@@ -30,9 +36,15 @@ data class ConversationList(
         else -> apply(update.items).arrived(update)
     }
 
-    /** A frame without a reading of the context keeps the last one. */
-    private fun arrived(update: ConversationUpdate): ConversationList =
-        copy(error = null, loaded = true, usage = update.usage ?: usage, held = update.held)
+    /** A frame without a reading of the context, or without pins, keeps the last one. */
+    private fun arrived(update: ConversationUpdate): ConversationList = copy(
+        error = null,
+        loaded = true,
+        usage = update.usage ?: usage,
+        held = update.held,
+        mode = update.mode,
+        pins = update.pins ?: pins
+    )
 
     /**
      * A whole list. What was scrolled back to stays when the list goes on from it;

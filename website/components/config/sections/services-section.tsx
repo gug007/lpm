@@ -1,6 +1,7 @@
 import {
   SERVICES_DEPENDS_EXAMPLE,
   SERVICES_EXAMPLE,
+  SERVICES_RESTART_EXAMPLE,
 } from "../examples";
 import { Callout } from "../callout";
 import { DocLink } from "../doc-link";
@@ -51,14 +52,28 @@ export function ServicesSection() {
         <code className="font-mono">db</code>{" "}for you and launches them in
         order: <code className="font-mono">db</code>, then{" "}
         <code className="font-mono">api</code>, then{" "}
-        <code className="font-mono">web</code>. It starts them in that order
-        but doesn&rsquo;t wait for each one to be ready before moving to the
-        next, so a service that connects on boot should retry until its
-        dependency answers.
+        <code className="font-mono">web</code>. Give a service a{" "}
+        <code className="font-mono">ready</code>{" "}check and the ones that
+        need it wait until it passes, so{" "}
+        <code className="font-mono">api</code>{" "}below doesn&rsquo;t start
+        until the database accepts connections. Without a check, the next
+        service starts right away.
       </Lede>
       <ConfigPlayground
         filename="~/.lpm/projects/myapp.yml"
         initial={SERVICES_DEPENDS_EXAMPLE}
+      />
+
+      <Lede title="Bringing a crashed service back">
+        Add <code className="font-mono">restart: on-crash</code>{" "}and lpm
+        starts the service again when its command fails, in the same tab. It
+        waits a little longer before each try and stops after five, so a
+        service that can&rsquo;t start doesn&rsquo;t loop all day. Crash alerts
+        and automations wait until lpm has given up. lpm has to be open for it.
+      </Lede>
+      <ConfigPlayground
+        filename="~/.lpm/projects/myapp.yml"
+        initial={SERVICES_RESTART_EXAMPLE}
       />
 
       <Callout title="Starting and stopping">

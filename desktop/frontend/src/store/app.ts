@@ -15,6 +15,8 @@ import {
 } from "../types";
 import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
 import type { IssueStart } from "../issues";
+import { pullError, type ProjectPull } from "../pulls";
+import { isSetupFailure, scriptFailure } from "../copyScripts";
 import {
   AttachProject,
   BrowseFolder,
@@ -25,6 +27,8 @@ import {
   DetachProject,
   DuplicateProject,
   DuplicateStatus,
+  CheckOutPullRequest,
+  DuplicateOntoPullRequest,
   DuplicateWorktreeProject,
   FocusDetachedWindow,
   ListDetachedProjects,
@@ -41,6 +45,8 @@ import {
   SetWorkStatus,
   StartCloneProject,
   StartDuplicateProject,
+  StartCheckOutPullRequest,
+  StartDuplicateOntoPullRequest,
   StartDuplicateWorktreeProject,
   StartProject,
   StartProjectWithServices,
@@ -85,6 +91,7 @@ import {
 } from "../terminals";
 import { closeProjectPages } from "../keptPages";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
+import { rememberProjectTabs } from "../peer/projectTabs";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
 import { listedProjects } from "./openedArchive";
 import {
@@ -138,7 +145,8 @@ export type RemoteTerminalOp =
   | "copyAnswer"
   | "account"
   | "move"
-  | "continueIn";
+  | "continueIn"
+  | "continueOn";
 
 export type View =
   | "projects"
@@ -451,6 +459,10 @@ interface AppState {
       groupName?: string;
       // The issue new worktrees start from.
       issue?: IssueStart;
+      // The pull request a single new copy starts on instead.
+      pull?: Pick<ProjectPull, "number" | "title" | "fromFork">;
+      // Why nothing could be made.
+      onFailed?: (error: string) => void;
       // Called with each copy once it's in the list.
       onCreated?: (name: string) => void;
       // Stay on the current project instead of switching to the first copy.
@@ -1024,6 +1036,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (get().projectsLoad !== "loaded") set({ projectsLoad: "loaded" });
         return;
       }
+      rememberProjectTabs(list);
       set({ projects: list, projectsLoad: "loaded" });
       get().reconcileSidebarLayout(list);
     } catch (err) {
@@ -1665,8 +1678,15 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? "worktrees"
           : "copies";
     const label = displayNameForProjectName(name, get().projects);
-    const failedText = worktree ? `Couldn't create a worktree of ${label}` : `Failed to duplicate ${label}`;
-    const title = `Creating ${count} ${noun(count)} of ${label}`;
+    const { pull } = opts;
+    const failedText = pull
+      ? `Couldn't ${worktree ? "check out" : "duplicate onto"} #${pull.number}`
+      : worktree
+        ? `Couldn't create a worktree of ${label}`
+        : `Failed to duplicate ${label}`;
+    const title = pull
+      ? `${worktree ? "Checking out" : "Duplicating onto"} #${pull.number}`
+      : `Creating ${count} ${noun(count)} of ${label}`;
     // The copy being made finishes; the ones not started yet are skipped.
     let stopRest = false;
     const stopRestAction =
@@ -1679,11 +1699,13 @@ export const useAppStore = create<AppState>((set, get) => ({
           }
         : undefined;
     const toastId = toast.loading(title, {
+      description: pull?.title,
       progress: count > 1 ? { step: 0, steps: count } : undefined,
       cancel: stopRestAction,
     });
     const created: string[] = [];
     const createdLocal: string[] = [];
+    let stoppedBy: string | undefined;
     // A peer-hosted source clones on that host's background thread (a large copy
     // can outlast the peer dispatch timeout): reserve the copy name, then wait
     // for its `duplicate-done` before moving on. Local sources duplicate inline.
@@ -1693,21 +1715,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     const sourceAt = (i: number) => opts.targetsPerCopy?.[i] || name;
     const folderIdAt = (i: number) => opts.folderIds?.[i] || undefined;
     const aboutAt = (i: number) => (opts.abouts?.[i] ?? "").trim() || undefined;
-    const copyArgs = (i: number) =>
-      [
-        (opts.labels?.[i] ?? "").trim(),
+    const labelAt = (i: number) => (opts.labels?.[i] ?? "").trim();
+    const reinstallDeps = opts.reinstallDeps ?? false;
+    const makeCopy = (i: number, source: string, async: boolean): Promise<string> => {
+      if (pull) {
+        const [make, start] = worktree
+          ? [CheckOutPullRequest, StartCheckOutPullRequest]
+          : [DuplicateOntoPullRequest, StartDuplicateOntoPullRequest];
+        return (async ? start : make)(source, pull.number, reinstallDeps);
+      }
+      if (worktree) {
+        const make = async ? StartDuplicateWorktreeProject : DuplicateWorktreeProject;
+        return make(source, labelAt(i), aboutAt(i), reinstallDeps, folderIdAt(i), opts.issue);
+      }
+      const make = async ? StartDuplicateProject : DuplicateProject;
+      return make(
+        source,
+        labelAt(i),
         aboutAt(i),
         opts.excludeUncommitted ?? false,
-        opts.reinstallDeps ?? false,
+        reinstallDeps,
         opts.pullLatest ?? true,
         folderIdAt(i),
-      ] as const;
-    const worktreeArgs = (i: number) =>
-      [(opts.labels?.[i] ?? "").trim(), aboutAt(i), opts.reinstallDeps ?? false, folderIdAt(i), opts.issue] as const;
+      );
+    };
     const pending: PendingDuplicate[] = Array.from({ length: count }, (_, i) => ({
       id: ++pendingDuplicateNonce,
       parent: sourceAt(i),
-      label: copyArgs(i)[0],
+      label: pull ? `#${pull.number}` : labelAt(i),
       worktree,
     }));
     set((s) => ({ pendingDuplicates: [...s.pendingDuplicates, ...pending] }));
@@ -1748,23 +1783,20 @@ export const useAppStore = create<AppState>((set, get) => ({
         try {
           if (slug && !legacyPeerDuplicate) {
             try {
-              const prefixed = worktree
-                ? await StartDuplicateWorktreeProject(source, ...worktreeArgs(i))
-                : await StartDuplicateProject(source, ...copyArgs(i));
+              const prefixed = await makeCopy(i, source, true);
               await collectors.get(slug)!.wait(prefixed);
               newName = prefixed;
             } catch (err) {
               if (worktree || !isMissingStartCommand(err)) throw err;
               legacyPeerDuplicate = true;
-              newName = await DuplicateProject(source, ...copyArgs(i));
+              newName = await makeCopy(i, source, false);
             }
           } else {
-            newName = worktree
-              ? await DuplicateWorktreeProject(source, ...worktreeArgs(i))
-              : await DuplicateProject(source, ...copyArgs(i));
+            newName = await makeCopy(i, source, false);
           }
         } catch (err) {
           if (created.length === 0) throw err;
+          stoppedBy = err instanceof Error ? err.message : String(err);
           break;
         }
         if (!newName) break;
@@ -1814,7 +1846,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       } else if (created.length < count) {
         const partial = `Created ${created.length} of ${count} ${noun(count)} of ${label}`;
         if (stopRest) toast.success(partial, { id: toastId, description: "The rest were canceled" });
-        else toast.error(partial, { id: toastId });
+        else toast.error(partial, { id: toastId, description: stoppedBy });
+      } else if (pull) {
+        const copy = created[0];
+        toast.success(`#${pull.number} is ready in ${displayNameForProjectName(copy, get().projects)}`, {
+          id: toastId,
+          description: pull.fromFork ? "It's from a fork, so nothing was installed or trusted for you" : undefined,
+          action: { label: "Open", onClick: () => get().selectProject(copy) },
+        });
       } else {
         toast.success(
           `Created ${created.length} ${noun(created.length)} of ${label}`,
@@ -1822,7 +1861,21 @@ export const useAppStore = create<AppState>((set, get) => ({
         );
       }
     } catch (err) {
-      toast.error(`${failedText}: ${err}`, { id: toastId });
+      const message = err instanceof Error ? err.message : String(err);
+      const reason = pull
+        ? pullError(name, message, "duplicate_onto_pull_request", "continue in a duplicate")
+        : message;
+      if (isSetupFailure(message)) {
+        const { title: failed, details } = scriptFailure(message);
+        toast.error(failed, {
+          id: toastId,
+          description: `The ${noun(1)} is there, but nothing was started in it.`,
+          details,
+        });
+      } else {
+        toast.error(`${failedText}: ${reason}`, { id: toastId });
+      }
+      opts.onFailed?.(reason);
     } finally {
       for (const collector of collectors.values()) collector.dispose();
       settlePending(new Set(pending.map((p) => p.id)));

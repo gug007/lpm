@@ -44,7 +44,7 @@ export function SettingsSearchResult({ hit, query, active, onActivate, onHover }
             entry.description && <SearchHighlight text={entry.description} query={query} />
           )}
         </span>
-        <span className="mt-1 block truncate text-[10px] text-[var(--text-muted)] opacity-80">
+        <span className="mt-1 block truncate text-[10px] text-[var(--text-muted)]">
           Settings › <SearchHighlight text={pageOf(entry)} query={query} />
         </span>
       </span>

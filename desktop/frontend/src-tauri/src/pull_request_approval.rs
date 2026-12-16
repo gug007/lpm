@@ -48,7 +48,7 @@ pub(crate) fn review(decision: &str, latest: &[Value], requests: &[Value]) -> Op
 }
 
 /// A requested user's login, or a team's slug.
-fn reviewer(request: &Value) -> Option<String> {
+pub(crate) fn reviewer(request: &Value) -> Option<String> {
     ["login", "slug", "name"]
         .iter()
         .filter_map(|k| request.get(*k).and_then(Value::as_str))

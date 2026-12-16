@@ -8,6 +8,7 @@
 use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
 use crate::projectnotify::{self, About};
+use crate::quiethours::Standing;
 use crate::sound::StatusSound;
 use crate::statusbanner::Banner;
 use serde_json::Value;
@@ -48,7 +49,17 @@ fn should_notify_in(app: &AppHandle, event: NotificationEvent, settings: &Value)
         && !window_attended(app)
 }
 
+/// Shows a banner, or holds it until quiet hours end.
 pub fn notify(app: &AppHandle, title: &str, body: &str) {
+    if can_show_banners() && !crate::quiethours::keep_banner(title, body, None) {
+        notify_now(app, title, body);
+    }
+}
+
+/// Shows a banner in quiet hours too: for an answer someone waits only minutes
+/// for, or a reply to what the user just did. By the end of the quiet it would
+/// say something that is no longer true.
+pub fn notify_now(app: &AppHandle, title: &str, body: &str) {
     if !can_show_banners() {
         return;
     }
@@ -111,7 +122,8 @@ fn register_toast_app_id(app: &AppHandle) {
 /// scheduled prompt sent or missed while away, or a crashed service.
 #[tauri::command(async)]
 pub fn notify_unattended(app: AppHandle, title: String, body: String, event: String) {
-    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event, About::App)) {
+    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event, About::App))
+    {
         notify(&app, &title, &body);
     }
 }
@@ -135,7 +147,11 @@ pub fn notify_status(
     let Some(banner) = Banner::of(&news) else {
         return;
     };
-    notify(app, &banner.title, &banner.body);
+    let standing = Standing::of(project, pane_id, stands_while);
+    if crate::quiethours::keep_banner(&banner.title, &banner.body, standing) {
+        return;
+    }
+    notify_now(app, &banner.title, &banner.body);
     crate::bannerwithdraw::record(project, pane_id, stands_while, &banner);
 }
 
@@ -143,14 +159,22 @@ pub fn notify_status(
 /// what it wants said (an older host sends the bare status, or only names).
 /// The banner for news a paired computer handed over, once the project's
 /// setting has let it through.
-pub fn notify_status_named(app: &AppHandle, news: &StatusSound, settings: &Value) {
+pub fn notify_status_named(
+    app: &AppHandle,
+    news: &StatusSound,
+    settings: &Value,
+    standing: Option<Standing>,
+) {
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
     if !should_notify_in(app, event, settings) {
         return;
     }
-    if let Some(banner) = Banner::of(news) {
-        notify(app, &banner.title, &banner.body);
+    let Some(banner) = Banner::of(news) else {
+        return;
+    };
+    if !crate::quiethours::keep_banner(&banner.title, &banner.body, standing) {
+        notify_now(app, &banner.title, &banner.body);
     }
 }

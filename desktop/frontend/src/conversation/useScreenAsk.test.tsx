@@ -6,18 +6,22 @@ import { notifyPaneOutput } from "../components/terminal/paneOutput";
 import { useScreenAsk } from "./useScreenAsk";
 
 const screen = vi.hoisted(() => ({ read: vi.fn(), rows: [] as string[] }));
+const bridge = vi.hoisted(() => ({ AgentAsks: vi.fn(async (_terminalId: string) => {}) }));
+vi.mock("../../bridge/commands", () => bridge);
 vi.mock("../agentDialogScreen", () => ({ readAgentDialog: screen.read }));
+vi.mock("../hooks/useAgentModelSwitch", () => ({ isSwitchingModel: () => false }));
 vi.mock("./agentScreen", () => ({ screenRows: () => screen.rows }));
 
 let root: Root;
 let asking: boolean;
 
-function Probe({ terminalId }: { terminalId: string | null }) {
-  asking = useScreenAsk(terminalId);
+function Probe({ terminalId, working }: { terminalId: string | null; working: boolean }) {
+  asking = useScreenAsk(terminalId, working);
   return null;
 }
 
-const show = (terminalId: string | null) => act(() => root.render(<Probe terminalId={terminalId} />));
+const show = (terminalId: string | null, working = false) =>
+  act(() => root.render(<Probe terminalId={terminalId} working={working} />));
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 beforeEach(() => {
@@ -25,6 +29,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   screen.read.mockReset().mockReturnValue(null);
   screen.rows = [];
+  bridge.AgentAsks.mockClear();
   root = createRoot(document.createElement("div"));
 });
 
@@ -85,5 +90,41 @@ describe("useScreenAsk", () => {
     notifyPaneOutput("t1");
     wait(250);
     expect(screen.read).not.toHaveBeenCalled();
+  });
+
+  it("reads a working agent's screen only once it stops drawing", () => {
+    show("t1", true);
+    screen.read.mockClear().mockReturnValue({});
+    for (let i = 0; i < 20; i++) {
+      notifyPaneOutput("t1");
+      wait(250);
+    }
+    expect(screen.read).not.toHaveBeenCalled();
+    expect(asking).toBe(false);
+
+    wait(250);
+    expect(asking).toBe(true);
+    expect(screen.read).toHaveBeenCalledTimes(1);
+    expect(bridge.AgentAsks.mock.calls).toEqual([["t1"]]);
+  });
+
+  it("tells lpm nothing of a question an agent that isn't working asks", () => {
+    screen.read.mockReturnValue({});
+    show("t1");
+    expect(asking).toBe(true);
+    expect(bridge.AgentAsks).not.toHaveBeenCalled();
+  });
+
+  it("sees a working agent's question go while it draws on", () => {
+    screen.read.mockReturnValue({});
+    show("t1", true);
+    expect(asking).toBe(true);
+
+    screen.read.mockReturnValue(null);
+    notifyPaneOutput("t1");
+    wait(200);
+    notifyPaneOutput("t1");
+    wait(50);
+    expect(asking).toBe(false);
   });
 });

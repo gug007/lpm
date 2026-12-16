@@ -1,8 +1,8 @@
 package cx.lpm.mobile.core.demo
 
 /*
- * Demo answers for the composer's @ menu (iOS `DemoGitIssues`): storefront's open
- * issues, and one of them with its comments.
+ * Demo answers for the composer's @ menu and the Issues list (iOS `DemoGitIssues`):
+ * storefront's open issues, one of them with its comments, and an agent started on one.
  */
 
 private class DemoIssue(
@@ -73,6 +73,57 @@ internal fun DemoServer.registerGitIssueHandlers() {
         }
         pushAfter(0.5, reply + result)
     }
+    register("startFromIssue") { o ->
+        val project = o.string("project") ?: return@register
+        val number = o.int("number") ?: 0
+        val reply = mapOf("t" to "startFromIssue", "number" to number, "reqId" to o["reqId"])
+        val issue = demoIssues.firstOrNull { project == "storefront" && it.number == number }
+        if (issue == null) {
+            pushAfter(
+                0.5,
+                reply + mapOf(
+                    "ok" to false,
+                    "error" to "There's no issue #$number in this repository."
+                )
+            )
+            return@register
+        }
+        after(0.7) {
+            val target = if (o.string("where") == "here") {
+                project
+            } else {
+                issueWorktree(project, issue, closes = o.bool("closeIssue") != false)
+            }
+            demoOpenTab(o, target)
+            push(world.terminalsPayload(target))
+            push(reply + mapOf("ok" to true, "project" to target))
+        }
+    }
+}
+
+/**
+ * A worktree of [project] on the issue's own branch, linked to the issue when its pull
+ * request is to close it.
+ */
+private fun DemoServer.issueWorktree(project: String, issue: DemoIssue, closes: Boolean): String {
+    val copy = duplicateName(project, "")
+    createDuplicate(
+        source = project,
+        copyName = copy,
+        label = "",
+        excludeUncommitted = true,
+        pullLatest = true,
+        groupName = null,
+        runCmd = ""
+    )
+    world.projectIndex(copy)?.let { world.projects[it].worktree = true }
+    world.git[copy]?.let { repo ->
+        repo.branch = issue.branch
+        repo.ahead = 0
+        if (closes) repo.issueByBranch = repo.issueByBranch + (issue.branch to issue.number)
+    }
+    push(mapOf("t" to "projects-changed"))
+    return copy
 }
 
 private val demoIssues = listOf(

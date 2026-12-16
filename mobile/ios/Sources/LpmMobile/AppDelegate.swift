@@ -12,6 +12,7 @@ enum NotificationTargetKind: String {
     case newTab
     case generate
     case signin
+    case share
     case talk
 }
 
@@ -24,9 +25,10 @@ struct NotificationOpenTarget: Equatable {
     init?(userInfo: [AnyHashable: Any]) {
         let serverId = (userInfo["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let target = NotificationTargetKind(rawValue: userInfo["target"] as? String ?? "") ?? .project
-        // The weekly recap, Usage, Keep awake, Talk and an `lpm generate` or
-        // `lpm signin` request belong to the Mac, not to one of its projects.
-        if [.recap, .usage, .keepAwake, .generate, .signin, .talk].contains(target) {
+        // The weekly recap, Usage, Keep awake, Talk, an `lpm generate` or
+        // `lpm signin` request and someone at a shared tab's door belong to the
+        // Mac, not to one of its projects.
+        if [.recap, .usage, .keepAwake, .generate, .signin, .share, .talk].contains(target) {
             self.serverId = serverId
             self.project = ""
             self.kind = target
@@ -40,7 +42,7 @@ struct NotificationOpenTarget: Equatable {
             itemId = (userInfo["terminalId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         case .automation:
             itemId = (userInfo["automationId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .signin, .talk:
+        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .signin, .share, .talk:
             itemId = nil
         }
         self.serverId = serverId
@@ -110,7 +112,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             AgentAnswerSender.registerCategories()
             LiveAnswerIntent.handler = { [weak self] intent in
                 guard let self else { return }
-                await self.answers.send(AgentAnswer(intent), live: self.answerLive)
+                await self.answers.sendFromLiveActivity(AgentAnswer(intent), live: self.answerLive)
             }
             wireWidgetAnswers()
             OpenLpmIntent.handler = { [weak self] place in
@@ -190,7 +192,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // The Mac this clear came from (absent on old Macs), so a clear only
         // withdraws notifications posted by the same Mac.
         let incomingServerId = payload["serverId"] as? String
-        AgentWidgetStore.apply(clear: clears, serverId: incomingServerId)
+        let moved = AgentWidgetStore.apply(clear: clears, serverId: incomingServerId)
         Task { await AgentReminders.withdraw(identities: targets, serverId: incomingServerId) }
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
@@ -203,7 +205,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 else { return nil }
                 return note.request.identifier
             }
-            guard !ids.isEmpty else { completionHandler(.noData); return }
+            // The Watch also lists an agent whose notification was cleared here.
+            guard moved || !ids.isEmpty else { completionHandler(.noData); return }
             center.removeDeliveredNotifications(withIdentifiers: ids)
             Task { @MainActor in
                 await WatchLink.shared.sync()
@@ -220,7 +223,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let info = notification.request.content.userInfo
-        // The phone's own banner for another agent waiting is meant for the open app.
+        // The phone's own banners are meant for the open app, and so is a command's end
+        // the Mac sent just as it was opened: nothing else here says it.
         if info[WaitingHeadsUp.marker] as? Bool == true {
             completionHandler([.banner, .list, .sound])
             return

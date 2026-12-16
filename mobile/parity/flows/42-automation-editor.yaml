@@ -3,7 +3,6 @@ name: 42-automation-editor
 tags: [demo, automations]
 ---
 - runFlow: subflows/enter-demo.yaml
-- runFlow: subflows/open-more-menu.yaml
 - retry:
     maxRetries: 2
     commands:

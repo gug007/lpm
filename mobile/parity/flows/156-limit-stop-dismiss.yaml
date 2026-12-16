@@ -1,4 +1,5 @@
-# The limit bar's × puts it away, on the Mac and here.
+# In the terminal, a usage limit shows above the composer: the account that ran out
+# and the one with room. Its × puts it away, on the Mac and here.
 appId: cx.lpm.mobile
 name: 156-limit-stop-dismiss
 tags: [demo, terminal, claude]
@@ -9,10 +10,18 @@ tags: [demo, terminal, claude]
 - extendedWaitUntil:
     visible: "New tab"
     timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Fix flaky snapshot test.*"
+- extendedWaitUntil:
+    visible: "You've hit your weekly limit.*"
+    timeout: 5000
+- tapOn: "Terminal"
 - extendedWaitUntil:
     visible: "Main login hit its weekly limit.*"
     timeout: 5000
+- assertVisible: "Work has room · 5-hour 18% · weekly 41%"
+- assertVisible: "Other account"
 - tapOn: "Dismiss"
 - extendedWaitUntil:
     notVisible: "Main login hit its weekly limit.*"

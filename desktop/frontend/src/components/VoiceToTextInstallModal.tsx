@@ -112,7 +112,7 @@ export function VoiceToTextInstallModal({ open, onClose, onInstalled }: VoiceToT
             >
               <DownloadIcon size={13} />
               Download
-              <kbd className="ml-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded border border-[var(--bg-primary)]/30 px-1 text-[10px] leading-none opacity-60">
+              <kbd className="ml-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded border border-[var(--bg-primary)]/30 px-1 text-[10px] leading-none opacity-70">
                 ⏎
               </kbd>
             </button>

@@ -4,7 +4,7 @@
 use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Window};
 
 const BOUNDS_SETTLE: Duration = Duration::from_millis(300);
 
@@ -66,7 +66,7 @@ pub fn spawn_bounds_saver(app: AppHandle, persist: Arc<dyn Fn() + Send + Sync>) 
     tx
 }
 
-pub fn read_logical_bounds(win: &WebviewWindow) -> Option<(f64, f64, f64, f64)> {
+pub fn read_logical_bounds(win: &Window) -> Option<(f64, f64, f64, f64)> {
     let scale = win.scale_factor().ok()?;
     let pos = win.outer_position().ok()?;
     let size = win.inner_size().ok()?;

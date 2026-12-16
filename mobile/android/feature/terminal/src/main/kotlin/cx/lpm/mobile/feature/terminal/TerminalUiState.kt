@@ -6,12 +6,13 @@ import cx.lpm.mobile.core.data.terminals.SavedAgentTab
 import cx.lpm.mobile.core.data.terminals.TerminalEnding
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
-import cx.lpm.mobile.core.model.ConversationDensity
+import cx.lpm.mobile.core.model.ConversationViewMode
 import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 
@@ -46,7 +47,7 @@ data class TerminalUiState(
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
     val viewMode: TerminalViewMode = TerminalViewMode.Conversation,
-    val conversationDensity: ConversationDensity = ConversationDensity.Compact,
+    val conversationView: ConversationViewMode = ConversationViewMode.Normal,
     val connectionReady: Boolean = true,
     /** What the phone kept of the tab, while the Mac is away. */
     val saved: SavedAgentTab? = null,
@@ -61,6 +62,8 @@ data class TerminalUiState(
     val look: TerminalLook = TerminalLook(),
     /** How long the tab's agent has been at it; null for a plain shell. */
     val agent: AgentTiming? = null,
+    /** The command running here, once the Mac will tell when it ends. */
+    val tells: TerminalRun? = null,
     /** Another of the live Mac's agents has a tab the title can switch to; never in a visit. */
     val switchesAgents: Boolean = false,
     /** The project's working tree, for the title's changes line; null until it loads. */

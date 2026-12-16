@@ -7,6 +7,8 @@ tags: [demo, usage]
 - scrollUntilVisible:
     element: "4 more accounts"
     direction: DOWN
+# The list's last row: the rest of the way, so the bottom bar isn't over it.
+- scroll
 - assertVisible: "Claude, in use"
 - assertVisible: "Codex"
 - assertNotVisible: "Work, pool"
@@ -60,6 +62,7 @@ tags: [demo, usage]
 - scrollUntilVisible:
     element: "Show fewer"
     direction: DOWN
+- scroll
 - tapOn: "Show fewer"
 - waitForAnimationToEnd:
     timeout: 3000

@@ -50,6 +50,17 @@ pub(crate) fn gitlab(cwd: &str) -> Option<GitLabRepo> {
     }
 }
 
+/// Whether `cwd` pushes to GitHub, or to a host taken for one: somewhere `gh`
+/// can be asked about pull requests.
+pub(crate) fn on_github(cwd: &str) -> bool {
+    static ASKED: TtlCache<String, bool> = TtlCache::new(FRESH);
+    forge(cwd) == Forge::GitHub
+        && ASKED.get_or(cwd.to_string(), || {
+            crate::git::git_out(cwd, &["remote", "get-url", "origin"])
+                .is_ok_and(|url| origin_parts(&url).is_some())
+        })
+}
+
 fn forge_of_url(url: &str, signed_in: impl Fn(&str) -> bool) -> Forge {
     let Some((host, path)) = origin_parts(url) else {
         return Forge::GitHub;

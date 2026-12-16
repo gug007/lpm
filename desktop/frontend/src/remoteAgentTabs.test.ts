@@ -104,6 +104,22 @@ describe("launchRemoteAgent", () => {
     });
   });
 
+  it("starts the agent in the mode picked, and in no mode it doesn't offer", () => {
+    const view = fakeView();
+    launchRemoteAgent(asHandle(view), [], { agent: "claude", mode: "plan" });
+    expect(view.createTerminalWithCmd).toHaveBeenLastCalledWith(
+      "Claude Code",
+      "claude",
+      expect.objectContaining({ launchMode: "plan" }),
+    );
+    launchRemoteAgent(asHandle(view), [], { agent: "claude", mode: "bypassPermissions" });
+    expect(view.createTerminalWithCmd).toHaveBeenLastCalledWith(
+      "Claude Code",
+      "claude",
+      expect.objectContaining({ launchMode: undefined }),
+    );
+  });
+
   it("falls back to a shell for an agent this build doesn't know", () => {
     const view = fakeView();
     launchRemoteAgent(asHandle(view), [], { agent: "someday" });

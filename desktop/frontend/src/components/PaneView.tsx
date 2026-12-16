@@ -1,5 +1,10 @@
 import { CommandsTab } from "./commands/CommandsTab";
 import { ProjectTodosTab } from "./todos/ProjectTodosTab";
+import { ProjectPullsTab } from "./pulls/ProjectPullsTab";
+import { PullChangesTab } from "./pulls/PullChangesTab";
+import { reviewsWaiting } from "../pulls";
+import { usePulls } from "../store/pulls";
+import { CountBadge } from "./ui/CountBadge";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
 import type { AgentSessionSummary } from "../agentSessions";
@@ -57,7 +62,7 @@ import {
 } from "./terminal/icons";
 import { AddTerminalButton } from "./terminal/AddTerminalButton";
 import type { RemoteAgentLaunch } from "../remoteAgentTabs";
-import { handoffSessionId, type HandoffTarget } from "../sessionHandoff";
+import { handoffSessionOf, type HandoffTarget } from "../sessionHandoff";
 import { handoffSourceOf, otherAgents } from "../agentHandoff";
 import type { LaunchpadProject } from "../hooks/useLaunchpad";
 import type { RunActionOpts } from "../hooks/useProjectActions";
@@ -71,7 +76,7 @@ import type { UtilityTabKind } from "./terminal/utilityTabToggle";
 import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { XIcon, GlobeIcon, TerminalIcon, ZapIcon, BrainIcon, LayersIcon, FolderIcon, SourceControlIcon, ClockIcon } from "./icons";
-import { AppWindow, Columns2, ListChecks, SquareSlash } from "lucide-react";
+import { AppWindow, Columns2, FileDiff, GitPullRequest, ListChecks, SquareSlash } from "lucide-react";
 import { Tooltip } from "./ui/Tooltip";
 import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
@@ -92,6 +97,7 @@ import {
   otherClosableTabs,
   terminalOriginLabel,
   type PaneLeaf,
+  type PullTabSeed,
   type SplitDirection,
   type TerminalInstance,
 } from "../paneTree";
@@ -192,6 +198,8 @@ function TabIcon({ tab }: { tab: TerminalInstance }) {
   if (tab.kind === "automations") return <ClockIcon size={14} />;
   if (tab.kind === "commands") return <SquareSlash size={14} strokeWidth={1.75} />;
   if (tab.kind === "todos") return <ListChecks size={14} strokeWidth={1.75} />;
+  if (tab.kind === "pulls") return <GitPullRequest size={14} strokeWidth={1.75} />;
+  if (tab.kind === "pull") return <FileDiff size={14} strokeWidth={1.75} />;
   if (tab.kind === "app" && !tab.emoji) return <AppWindow size={14} strokeWidth={1.75} />;
   if (tab.emoji)
     return (
@@ -271,6 +279,10 @@ export interface PaneViewProps {
   onAddAutomations?: (paneId: string) => void;
   onAddCommands: (paneId: string) => void;
   onAddTodos: (paneId: string) => void;
+  // Absent outside a project.
+  onAddPulls?: (paneId: string) => void;
+  // Shows one pull request's changes in a tab of their own.
+  onReadPull: (pull: PullTabSeed, paneId: string) => void;
   onResumeSession?: () => void;
   // Opens another of the project's conversations, found by a search across them.
   onOpenChat?: (session: AgentSessionSummary, query: string) => void;
@@ -388,6 +400,8 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddAutomations,
     onAddCommands,
     onAddTodos,
+    onAddPulls,
+    onReadPull,
     onResumeSession,
     onOpenChat,
     forkMarksOf,
@@ -475,7 +489,8 @@ function PaneViewImpl(props: PaneViewProps) {
       activeTerm?.kind === "files" ||
       activeTerm?.kind === "automations" ||
       activeTerm?.kind === "commands" ||
-      activeTerm?.kind === "todos")
+      activeTerm?.kind === "todos" ||
+      activeTerm?.kind === "pulls")
       ? activeTerm.kind
       : null;
   // Memory and Automations are pages, not a terminal: none of the
@@ -502,6 +517,8 @@ function PaneViewImpl(props: PaneViewProps) {
           return fromToolbar ? onToggleUtility(pane.id, "commands") : onAddCommands(pane.id);
         case "todos":
           return fromToolbar ? onToggleUtility(pane.id, "todos") : onAddTodos(pane.id);
+        case "pulls":
+          return fromToolbar ? onToggleUtility(pane.id, "pulls") : onAddPulls?.(pane.id);
         case "browser":
           return onAddBrowser(pane.id);
         case "resume":
@@ -510,7 +527,7 @@ function PaneViewImpl(props: PaneViewProps) {
           return activeTerm && setUndoTurns(activeTerm.id);
       }
     },
-    [pane.id, activeTerm, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddBrowser, onResumeSession],
+    [pane.id, activeTerm, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddPulls, onAddBrowser, onResumeSession],
   );
   const composerTab =
     activeServiceName === null && activeTerm && isTerminalTab(activeTerm)
@@ -536,7 +553,9 @@ function PaneViewImpl(props: PaneViewProps) {
   const composerSession = conversationSessionOf(composerTab, projectName, agentSessionsReadable);
   const showsConversation = useAgentTabView() === "conversation" && composerSession !== null;
   const chattingWithClaude = showsConversation && composerSession.provider === "claude";
+  const pullsToReview = usePulls((s) => reviewsWaiting(s.projects[projectName]?.list));
   const paneActions = usePaneToolbar({
+    pulls: !!onAddPulls,
     resume: !!onResumeSession,
     automations: !!onAddAutomations,
     undoTurn: composerAgent !== null && !showsConversation,
@@ -834,6 +853,7 @@ function PaneViewImpl(props: PaneViewProps) {
               {paneActions.menu.length > 0 && (
                 <PaneMenuButton
                   actions={paneActions.menu}
+                  badges={{ pulls: <CountBadge count={pullsToReview} label="waiting for your review" /> }}
                   isDefault={paneActions.isDefault}
                   onRun={(id) => runPaneAction(id, false)}
                   onMove={(id) => paneActions.move(id, true)}
@@ -1069,9 +1089,30 @@ function PaneViewImpl(props: PaneViewProps) {
                 <ErrorBoundary resetKey={t.id} scope="todos">
                   <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} />
                 </ErrorBoundary>
+              ) : t.kind === "pulls" ? (
+                <ErrorBoundary resetKey={t.id} scope="pulls">
+                  <ProjectPullsTab
+                    projectName={projectName}
+                    projectRoot={interactiveCwd}
+                    visible={visible && isActive}
+                    onRunCommand={(command) => onRunCommand(pane.id, command)}
+                    onRead={(pull) => onReadPull(pull, pane.id)}
+                  />
+                </ErrorBoundary>
+              ) : t.kind === "pull" && t.pull ? (
+                <ErrorBoundary resetKey={t.id} scope="pull">
+                  <PullChangesTab
+                    projectName={projectName}
+                    projectRoot={interactiveCwd}
+                    pull={t.pull}
+                    visible={visible && isActive}
+                    focused={visible && focused && isActive}
+                  />
+                </ErrorBoundary>
               ) : t.kind === "app" ? (
                 <ErrorBoundary resetKey={t.id} scope="app">
                   <AppTabView
+                    tabId={t.id}
                     project={projectName}
                     actionName={t.actionName ?? ""}
                     action={t.actionName ? findActionByPath(newTabProject.actions, t.actionName) : null}
@@ -1308,9 +1349,10 @@ function PaneViewImpl(props: PaneViewProps) {
               ) : undefined
             }
             continueMenu={
-              onContinueSessionOn && handoffSessionId(tab) ? (
+              onContinueSessionOn && handoffSessionOf(tab) ? (
                 <TabContinueOnSubmenu
                   projectName={projectName}
+                  byMemory={handoffSessionOf(tab)?.byMemory}
                   onPick={(target) => onContinueSessionOn(tab.id, target)}
                   onClose={() => setTabMenu(null)}
                 />

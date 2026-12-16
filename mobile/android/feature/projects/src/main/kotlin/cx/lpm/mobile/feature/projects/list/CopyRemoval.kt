@@ -56,10 +56,17 @@ fun worktreeBranchName(name: String): String {
     return "lpm/${trimmed.ifEmpty { "worktree" }}"
 }
 
-/** The confirmation's message: what removing deletes, then the work only the copy has. */
+/**
+ * The confirmation's message: what removing deletes, the [cleanup] script that runs
+ * before it goes, then the work only the copy has.
+ */
 @Composable
-fun copyRemovalMessage(project: Project, check: CopyRemovalCheck?): String {
-    val deletes = if (project.worktree) {
+fun copyRemovalMessage(
+    project: Project,
+    check: CopyRemovalCheck?,
+    cleanup: String? = null
+): String {
+    val removes = if (project.worktree) {
         stringResource(
             R.string.project_remove_worktree_message,
             project.label,
@@ -67,6 +74,11 @@ fun copyRemovalMessage(project: Project, check: CopyRemovalCheck?): String {
         )
     } else {
         stringResource(R.string.project_remove_message, project.label)
+    }
+    val deletes = if (cleanup.isNullOrEmpty()) {
+        removes
+    } else {
+        removes + "\n\n" + stringResource(R.string.project_remove_cleanup, cleanup)
     }
     val snapshot = check?.snapshot
     if (check?.checking == true) {

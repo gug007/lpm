@@ -3,14 +3,16 @@ package cx.lpm.mobile.feature.terminal.conversation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
+import cx.lpm.mobile.core.model.PinnableMessage
 
 /**
  * One row of an agent's conversation. [live] while the agent is at work or waiting: a
- * call without its result is going on now.
+ * call without its result is going on now. [readMark] goes on a reply's line.
  */
 @Composable
 internal fun ConversationRowView(
@@ -21,10 +23,17 @@ internal fun ConversationRowView(
     next: Boolean = false,
     stoppedAfter: Int? = null,
     preview: String? = null,
-    meter: ConversationMeterState? = null
+    meter: ConversationMeterState? = null,
+    readMark: SessionReadMark? = null
 ) {
     when (row) {
-        is ConversationRow.Steps -> ConversationStepsRow(row, live, actions, modifier, preview)
+        is ConversationRow.Steps -> ConversationStepsRow(
+            row,
+            live,
+            actions,
+            modifier,
+            preview
+        )
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
 
@@ -62,7 +71,7 @@ internal fun ConversationRowView(
             recap = row.recap
         )
 
-        is ConversationRow.Reply -> ReplyRow(row, live, actions, modifier)
+        is ConversationRow.Reply -> ReplyRow(row, live, actions, modifier, readMark)
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
             is Kind.Prompt -> ConversationPrompt(
@@ -76,7 +85,8 @@ internal fun ConversationRowView(
                 onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
                 onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },
-                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } }
+                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } },
+                pin = remember(row.item) { PinnableMessage.of(row.item) }
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -88,7 +98,8 @@ internal fun ConversationRowView(
                 media = ConversationMedia.placed(listOf(row.item)),
                 actions = actions,
                 at = row.item.id,
-                onRunCommand = actions.onRunCommand
+                onRunCommand = actions.onRunCommand,
+                pin = remember(row.item) { PinnableMessage.of(row.item) }
             )
 
             is Kind.Notice -> ConversationNoticeView(
@@ -120,7 +131,8 @@ private fun ReplyRow(
     row: ConversationRow.Reply,
     live: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    readMark: SessionReadMark? = null
 ) {
     val (filesOpen, toggleFiles) = rememberOpenedRow(row.id)
     ConversationAnswer(
@@ -138,6 +150,8 @@ private fun ReplyRow(
         meta = row.meta,
         filesOpen = filesOpen,
         onFiles = toggleFiles,
-        undoHeld = live
+        undoHeld = live,
+        readMark = readMark,
+        pin = remember(row.item, row.lead) { PinnableMessage.of(row.item, row.lead) }
     )
 }

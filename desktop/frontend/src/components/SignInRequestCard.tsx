@@ -225,7 +225,7 @@ export function SignInRequestCard({
                     ? "Allow with Touch ID"
                     : "Allow"
                   : "I’ll sign in myself"}
-              <kbd className="font-sans text-[11px] opacity-60">
+              <kbd className="font-sans text-[11px] opacity-70">
                 {PRIMARY_KEYS}
               </kbd>
             </button>

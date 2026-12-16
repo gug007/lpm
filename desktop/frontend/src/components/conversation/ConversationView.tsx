@@ -3,15 +3,19 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
+import { withoutQuestion } from "../../conversation/ask";
+import { useChatView } from "../../conversation/chatView";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { forkMarksKey, type ForkMark } from "../../conversation/forkMarks";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
-import { conversationRows, livePlan, rowHolds } from "../../conversation/rows";
+import { conversationRows, livePlan } from "../../conversation/rows";
 import { firstNew, seenEntry } from "../../conversation/seen";
 import { startsTurn } from "../../conversation/teammates";
+import { isSaid, rowAt } from "../../conversation/viewRows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
+import { panelAgent } from "../../conversation/useCommandPanel";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
 import { useScreenAsk } from "../../conversation/useScreenAsk";
@@ -32,6 +36,7 @@ import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
+import { ConversationPinsBar } from "./ConversationPinsBar";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationCommands } from "./ConversationCommands";
 import { ConversationRewind } from "./ConversationRewind";
@@ -47,6 +52,8 @@ import {
   type ConversationState,
 } from "./conversationScope";
 import { useChatFind } from "./useChatFind";
+import { useChatPins } from "./useChatPins";
+import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useFindIntent } from "./useFindIntent";
 import { useHandedBack } from "./useHandedBack";
 import { useRewind } from "./useRewind";
@@ -120,25 +127,23 @@ export function ConversationView({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
   const forkMarks = useMemo(() => forks ?? [], [forksKey]);
   const rows = useMemo(
-    () => conversationRows(list.items, working, { splitAt: firstNewId, forks: forkMarks }),
+    () => conversationRows(working ? withoutQuestion(list.items) : list.items, working, { splitAt: firstNewId, forks: forkMarks }),
     [list.items, working, firstNewId, forkMarks],
   );
-  const newRow = useMemo(
-    () => (firstNewId ? rows.find((row) => rowHolds(row, firstNewId))?.id : undefined),
-    [rows, firstNewId],
-  );
-  const plan = useMemo(() => (working ? livePlan(list.items) : null), [working, list.items]);
+  const focus = useChatView() === "focus";
+  const plan = useMemo(() => (working && !focus ? livePlan(list.items) : null), [working, focus, list.items]);
   const busy = status?.state === "working";
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
   const tray = useAgentTray(terminalId, list.items, feed.live, busy, activity);
   const agentOpen = tray.open !== null;
   const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, {
     live,
-    panels: active && provider === "claude",
+    active,
+    panels: panelAgent(provider),
   });
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
-  // until the agent writes something back.
+  // until the agent writes something back or its working line shows.
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued && !prompt.failed && !prompt.panel) ||
@@ -158,7 +163,8 @@ export function ConversationView({
   );
   // A slash command's panel is its prompt's to point to.
   const panel = pending.some((prompt) => prompt.panel || prompt.text.startsWith("/"));
-  const screenAsk = useScreenAsk(active && !busy && !needsYou && !panel ? terminalId : null);
+  const readsScreen = active && !needsYou && !panel && (!busy || provider === "claude");
+  const screenAsk = useScreenAsk(readsScreen ? terminalId : null, busy);
   const answers = asked !== null || waitingOn !== null;
   useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
   useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
@@ -176,6 +182,7 @@ export function ConversationView({
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
   const [kept] = useState(() => new KeptFolds());
   useChatFolds(kept, list.items, active && focused && !agentOpen);
+  useChatViewPicked(kept, rowsPlace);
   const [drafts] = useState(() => new Map<string, ComposerValue>());
   const shell = useRef<HTMLElement>(null);
   // The terminal underneath is hidden while this shows, so the focus it held
@@ -196,6 +203,7 @@ export function ConversationView({
     active,
     zoom.zoom,
     rowsPlace,
+    focus ? isSaid : undefined,
   );
   const { jumpToEnd, leaveEnd } = scroll;
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
@@ -208,8 +216,13 @@ export function ConversationView({
   const findable = active && focused && !agentOpen;
   const { find, focusKey, focusField } = useChatFind(scroller, rows, rowsPlace, leaveEnd, findable);
   const revealed = find.searching;
+  const { view, shown } = useChatRows(rows, kept, revealed);
+  const newRow = useMemo(() => (firstNewId ? rowAt(firstNewId, rows, shown) : undefined), [rows, shown, firstNewId]);
   useFindIntent(find, sessionId, active, focusField);
-  const quotes = usePromptQuotes(list.items, rows, rowsPlace, providerMeta(provider).short);
+  const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, leaveEnd, providerMeta(provider).short);
+  const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
+  const pinsShown = pins.placed.length > 0 && !agentOpen;
+  const { toggle: pin, pinned, arrived } = pins;
   const { openAgent, listed } = tray;
   const scope = useMemo<ConversationScope>(
     () => ({
@@ -220,11 +233,13 @@ export function ConversationView({
       session: { provider, sessionId },
       scroller,
       drafts,
+      pin,
       openAgent: provider === "codex" ? undefined : openAgent,
     }),
-    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, openAgent],
+    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, openAgent],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
+  const newestShown = focus ? list.items.findLast(isSaid) : last;
   const newest = last?.id;
   const offersSteps =
     !feed.live && !ahead && pending.length === 0 && last?.kind === "text" && !(asked && asked.options.length > 0);
@@ -245,11 +260,11 @@ export function ConversationView({
     [list.items],
   );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed }),
-    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed],
+    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived }),
+    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived],
   );
   const lateAsk = useLateAsk(needsYou, busy);
-  const workingShown = busy && !lateAsk.asking;
+  const workingShown = busy && !lateAsk.asking && !screenAsk;
   const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || Boolean(list.error);
   const unstarted = list.items.length === 0 && !live && pending.length === 0;
 
@@ -267,6 +282,7 @@ export function ConversationView({
           }}
           className="terminal-surface conversation-surface absolute inset-0 z-10 flex flex-col bg-[var(--terminal-bg)] text-[var(--text-primary)]"
         >
+          {pinsShown && <ConversationPinsBar pins={pins} scroller={scroller} place={rowsPlace} zoom={zoom.zoom} />}
           <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Without anchoring off, Chromium would also keep the place when earlier entries go in, moving it twice. */}
           <div
@@ -285,13 +301,15 @@ export function ConversationView({
             ) : (
               <ConversationRows
                 scroller={scroller}
-                rows={rows}
+                rows={shown}
+                view={view}
+                full={rows}
                 newRow={newRow}
                 zoom={zoom.zoom}
                 all={find.searching}
                 place={rowsPlace}
                 onResize={scroll.onRowsResize}
-                pin={!find.open}
+                pin={!find.open && pins.placed.length === 0}
                 header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }} />}
                 earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom.zoom} onLoad={loadEarlier} />}
                 footer={
@@ -307,10 +325,10 @@ export function ConversationView({
                         onShowTerminal={onShowTerminal}
                       />
                     ))}
-                    {awaiting && <ConversationAwaiting />}
+                    {awaiting && !workingShown && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
                     {status && workingShown && (
-                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} />
+                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} covered={agentOpen} />
                     )}
                     {list.error &&<p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                   </div>
@@ -349,7 +367,7 @@ export function ConversationView({
               {!scroll.atEnd && (
                 <ConversationJumpButton
                   count={scroll.newCount}
-                  latest={last && entryLabel(last)}
+                  latest={newestShown && entryLabel(newestShown)}
                   onClick={scroll.jumpToEnd}
                 />
               )}

@@ -4,8 +4,8 @@
 
 use crate::config;
 use crate::status::now_millis;
-use crate::todos_images;
 use crate::todos_day::{bring_up_due, clean_day, today};
+use crate::todos_images;
 use crate::todos_model::{
     apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange,
     GONE,
@@ -150,7 +150,12 @@ impl TodoStore {
         self.find(&id).ok_or_else(|| GONE.into())
     }
 
-    pub fn update(&self, app: &AppHandle, id: &str, mut change: TodoChange) -> Result<Todo, String> {
+    pub fn update(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        mut change: TodoChange,
+    ) -> Result<Todo, String> {
         change.text = change.text.map(|text| todos_images::keep(id, &text));
         self.mutate(app, |items| {
             let todo = items.iter_mut().find(|t| t.id == id).ok_or(GONE)?;

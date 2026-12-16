@@ -1,5 +1,5 @@
 # The open project "…" menu, settled, then scrolled to its last rows, which sit below
-# the panel's fold. Android only: Maestro's swipes don't reach the iOS menu.
+# the panel's fold.
 appId: cx.lpm.mobile
 ---
 - waitForAnimationToEnd:
@@ -12,5 +12,24 @@ appId: cx.lpm.mobile
           start: 75%, 50%
           end: 75%, 15%
           duration: 500
+      - waitForAnimationToEnd:
+          timeout: 3000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: 75%, 50%
+          end: 75%, 15%
+          duration: 200
+      # The project's details arriving redraw the open menu from its top, once.
+      - extendedWaitUntil:
+          visible: "the project's details are in"
+          timeout: 3000
+          optional: true
+      - swipe:
+          start: 75%, 50%
+          end: 75%, 15%
+          duration: 200
       - waitForAnimationToEnd:
           timeout: 3000

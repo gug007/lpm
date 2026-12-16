@@ -1670,7 +1670,7 @@ export function ActionWizard({
               >
                 {saving ? savingLabel : primaryLabel}
                 {!saving && (
-                  <kbd className="font-sans text-[11px] font-normal opacity-50">
+                  <kbd className="font-sans text-[11px] font-normal opacity-70">
                     {enterHint({ meta: true })}
                   </kbd>
                 )}

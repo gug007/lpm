@@ -79,7 +79,9 @@ fn opencode(transcript: &Transcript, id: &str, index: usize) -> io::Result<Optio
     let Some(prompt) = opencode_message(&transcript.path, id)? else {
         return Ok(None);
     };
-    let image = list(&prompt, "files").filter(|f| opencode_image(f)).nth(index);
+    let image = list(&prompt, "files")
+        .filter(|f| opencode_image(f))
+        .nth(index);
     Ok(image.map(|file| {
         let (mime, data) = (str_of(file, "mime"), str_of(file, "data"));
         json!({ "source": { "type": "base64", "media_type": mime, "data": data } })

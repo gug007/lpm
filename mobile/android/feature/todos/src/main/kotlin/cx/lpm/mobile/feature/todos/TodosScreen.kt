@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TodosRoute(
     key: TodosKey,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpenTab: (project: String, terminalId: String) -> Unit,
     onOpenFile: (path: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -111,12 +111,13 @@ class TodosActions(
 /**
  * The Mac's to-dos (iOS `TodosScreen`), the desktop's To-dos page: what needs your
  * review, what's running, then what's next and later, each with its project, and one
- * project's at a tap of its chip. Pick one to run it with an agent on the Mac.
+ * project's at a tap of its chip. Pick one to run it with an agent on the Mac. The To-dos
+ * tab's own has no [onBack].
  */
 @Composable
 fun TodosScreen(
     state: TodosUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     actions: TodosActions,
     modifier: Modifier = Modifier
 ) {
@@ -139,12 +140,14 @@ fun TodosScreen(
     ) {
         LpmTopBar(
             title = stringResource(R.string.todos_title),
-            leading = {
-                GlassIconButton(
-                    icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(R.string.todos_back),
-                    onClick = onBack
-                )
+            leading = onBack?.let { back ->
+                {
+                    GlassIconButton(
+                        icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
+                        contentDescription = stringResource(R.string.todos_back),
+                        onClick = back
+                    )
+                }
             },
             trailing = {
                 GlassIconButton(

@@ -1,0 +1,74 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AgentAskPick, AgentAskRead } from "../../bridge/commands";
+import type { AgentDialogOption } from "../agentDialog";
+import { toast } from "../notifications/toast";
+import { shownAsk, type PeerAsk } from "../peerAgentAsk";
+import { errorText } from "./useJobCommands";
+import { useSentAnswer } from "./useSentAnswer";
+
+// A wait can be reported before the agent has drawn its question.
+const DRAWN_LATE_MS = 800;
+const DRAWN_LATE_TRIES = 2;
+// After an answer, the screen is read again when it should have moved on.
+const REREAD_MS = [400, 1500];
+
+const sameId = (shown: string | null, sent: string) => shown === sent;
+
+/** The question an agent on a paired computer waits on, read there whenever its
+ *  wait changes (`since`), and answered there. No polling: a wait that ends
+ *  takes the row's question away with it. */
+export function usePeerAgentAsk(projectName: string, terminalId: string, since: number | null, onOpen: () => void) {
+  const [ask, setAsk] = useState<PeerAsk | null>(null);
+  const live = useRef(true);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const read = useCallback(
+    async () => {
+      const next = await AgentAskRead(projectName, terminalId).catch(() => null);
+      if (live.current) setAsk(next);
+      return next;
+    },
+    [projectName, terminalId],
+  );
+
+  const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
+
+  useEffect(() => {
+    live.current = true;
+    let tries = 0;
+    const load = () =>
+      void read().then((next) => {
+        if (next?.key && !next.dialog && tries++ < DRAWN_LATE_TRIES) later(DRAWN_LATE_MS, load);
+      });
+    load();
+    return () => {
+      live.current = false;
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+  }, [read, since]);
+
+  const dialog = shownAsk(ask);
+
+  const { markSent, waiting, stuck } = useSentAnswer(dialog?.id ?? null, sameId);
+
+  const answer = async (option: AgentDialogOption) => {
+    if (!dialog || !ask?.key) return;
+    try {
+      const movedOn = await AgentAskPick(projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id, option.key);
+      if (movedOn) {
+        toast(movedOn);
+        void read();
+        return;
+      }
+    } catch (err) {
+      toast.error(`Couldn't answer: ${errorText(err)}`);
+      return;
+    }
+    markSent(dialog.id);
+    if (option.typed) onOpen();
+    for (const ms of REREAD_MS) later(ms, () => void read());
+  };
+
+  return { dialog, answer, waiting, stuck };
+}

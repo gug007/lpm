@@ -32,7 +32,11 @@ fn an_answer_reads_as_what_it_said_and_did_in_order() {
                 { "type": "text", "text": "Fixed." },
             ])),
         ),
-        row("msg_3", "idle", json!({ "time": { "created": 9_000 }, "outcome": "succeeded" })),
+        row(
+            "msg_3",
+            "idle",
+            json!({ "time": { "created": 9_000 }, "outcome": "succeeded" }),
+        ),
     ]);
     let ids: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
     assert_eq!(ids, ["msg_1", "msg_2:0", "msg_2:1", "msg_2:2", "msg_2:3"]);
@@ -41,7 +45,10 @@ fn an_answer_reads_as_what_it_said_and_did_in_order() {
     };
     assert_eq!(text, "Fix the cart total");
     let turn = turn.as_ref().unwrap();
-    assert_eq!((turn.model.as_str(), turn.effort.as_str()), ("big-pickle", ""));
+    assert_eq!(
+        (turn.model.as_str(), turn.effort.as_str()),
+        ("big-pickle", "")
+    );
     assert_eq!(turn.tokens.input_tokens, 1_000);
     assert_eq!(turn.tokens.cache_read_input_tokens, 900);
     assert_eq!(turn.tokens.output_tokens, 25);
@@ -58,9 +65,16 @@ fn a_turn_adds_up_every_answer_in_it() {
     let items = items(&[
         row("msg_1", "user", prompt("Go")),
         row("msg_2", "assistant", answer(json!([]))),
-        row("msg_3", "assistant", answer(json!([{ "type": "text", "text": "Done." }]))),
+        row(
+            "msg_3",
+            "assistant",
+            answer(json!([{ "type": "text", "text": "Done." }])),
+        ),
     ]);
-    let Body::Prompt { turn: Some(turn), .. } = &items[0].body else {
+    let Body::Prompt {
+        turn: Some(turn), ..
+    } = &items[0].body
+    else {
         panic!()
     };
     assert_eq!(turn.tokens.output_tokens, 50);
@@ -93,7 +107,10 @@ fn a_prompt_counts_its_pictures_and_no_other_file() {
     let Body::Prompt { text, images, .. } = &items[0].body else {
         panic!()
     };
-    assert_eq!((text.as_str(), *images), ("like @blue.png? [Image 7] @notes.md", 2));
+    assert_eq!(
+        (text.as_str(), *images),
+        ("like @blue.png? [Image 7] @notes.md", 2)
+    );
 }
 
 #[test]
@@ -108,22 +125,36 @@ fn a_stopped_turn_says_so_once_and_its_call_reads_as_stopped() {
     data["error"] = json!({ "type": "aborted", "message": "Step interrupted" });
     let items = items(&[
         row("msg_1", "assistant", data),
-        row("msg_2", "idle", json!({ "time": { "created": 9_000 }, "outcome": "interrupted" })),
+        row(
+            "msg_2",
+            "idle",
+            json!({ "time": { "created": 9_000 }, "outcome": "interrupted" }),
+        ),
     ]);
     assert_eq!(items.len(), 2);
-    assert_eq!((call(&items[0]).state, call(&items[0]).note.as_str()), (ToolState::Failed, "stopped"));
+    assert_eq!(
+        (call(&items[0]).state, call(&items[0]).note.as_str()),
+        (ToolState::Failed, "stopped")
+    );
     assert_eq!(notice(&items[1]), (NoticeKind::Interrupted, "Interrupted"));
 }
 
 #[test]
 fn a_failed_turn_says_why_once() {
-    let error = json!({ "type": "provider.invalid-request", "message": "Your credit balance is too low" });
+    let error =
+        json!({ "type": "provider.invalid-request", "message": "Your credit balance is too low" });
     let mut data = answer(json!([]));
     data["error"] = error.clone();
     let idle = json!({ "time": { "created": 9_000 }, "outcome": "failed", "error": error });
-    let both = items(&[row("msg_1", "assistant", data), row("msg_2", "idle", idle.clone())]);
+    let both = items(&[
+        row("msg_1", "assistant", data),
+        row("msg_2", "idle", idle.clone()),
+    ]);
     assert_eq!(both.len(), 1);
-    assert_eq!(notice(&both[0]), (NoticeKind::Error, "Your credit balance is too low"));
+    assert_eq!(
+        notice(&both[0]),
+        (NoticeKind::Error, "Your credit balance is too low")
+    );
     let alone = items(&[row("msg_2", "idle", idle)]);
     assert_eq!(notice(&alone[0]).0, NoticeKind::Error);
 }
@@ -140,12 +171,19 @@ fn a_request_tried_again_says_so_until_it_is_answered() {
     assert_eq!(notice(&waiting[0]), (NoticeKind::Warning, said));
     data["content"] = json!([{ "type": "text", "text": "Here." }]);
     let answered = items(&[row("msg_1", "assistant", data)]);
-    assert!(matches!(answered[..], [Item { body: Body::Text { .. }, .. }]));
+    assert!(matches!(
+        answered[..],
+        [Item {
+            body: Body::Text { .. },
+            ..
+        }]
+    ));
 }
 
 #[test]
 fn a_compaction_shows_once_it_is_done() {
-    let state = |status| json!({ "time": { "created": 1_000 }, "status": status, "reason": "auto" });
+    let state =
+        |status| json!({ "time": { "created": 1_000 }, "status": status, "reason": "auto" });
     assert_eq!(items(&[row("msg_1", "compaction", state("running"))]), []);
     let done = items(&[row("msg_1", "compaction", state("completed"))]);
     assert_eq!(notice(&done[0]).0, NoticeKind::Compacted);
@@ -185,7 +223,11 @@ fn work_in_the_background_comes_back_to_its_call_and_starts_a_turn() {
     );
     let rows = [
         row("msg_1", "user", prompt("Go")),
-        row("msg_2", "assistant", answer(json!([tool("subagent", sent)]))),
+        row(
+            "msg_2",
+            "assistant",
+            answer(json!([tool("subagent", sent)])),
+        ),
         row(
             "msg_3",
             "synthetic",
@@ -195,17 +237,29 @@ fn work_in_the_background_comes_back_to_its_call_and_starts_a_turn() {
                 "metadata": { "source": "subagent", "childID": "ses_9", "state": "completed" },
             }),
         ),
-        row("msg_4", "assistant", answer(json!([{ "type": "text", "text": "They pass." }]))),
+        row(
+            "msg_4",
+            "assistant",
+            answer(json!([{ "type": "text", "text": "They pass." }])),
+        ),
     ];
     let away = items(&rows[..2]);
-    assert_eq!((call(&away[1]).verb.as_str(), call(&away[1]).note.as_str()), ("Started agent", "in the background"));
+    assert_eq!(
+        (call(&away[1]).verb.as_str(), call(&away[1]).note.as_str()),
+        ("Started agent", "in the background")
+    );
     let back = items(&rows);
     let agent = call(&back[1]);
-    assert_eq!((agent.verb.as_str(), agent.note.as_str()), ("Ran agent", ""));
+    assert_eq!(
+        (agent.verb.as_str(), agent.note.as_str()),
+        ("Ran agent", "")
+    );
     assert_eq!(agent.agent.as_ref().unwrap().report, "All 12 pass.");
     let said = "Background agent \"Run the tests\" finished";
     assert_eq!(notice(&back[2]), (NoticeKind::Background, said));
-    assert!(matches!(&back[2].body, Body::Notice { turn: Some(turn), .. } if turn.tokens.output_tokens == 25));
+    assert!(
+        matches!(&back[2].body, Body::Notice { turn: Some(turn), .. } if turn.tokens.output_tokens == 25)
+    );
 }
 
 #[test]

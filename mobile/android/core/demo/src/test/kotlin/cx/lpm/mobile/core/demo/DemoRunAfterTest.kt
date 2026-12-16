@@ -25,7 +25,8 @@ class DemoRunAfterTest {
         assertEquals("1 failed", ci.string("now"))
         assertEquals(false, ci.bool("disabled"))
 
-        val passed = demo.options("api-gateway", "test").single()
+        val passed = demo.options("api-gateway", "test").first()
+        assertEquals("ciPassed", passed.string("on"))
         assertEquals("passed", passed.string("now"))
         assertEquals(true, passed.bool("disabled"))
         assertTrue(demo.options("blog", "new-post").isEmpty())

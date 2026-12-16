@@ -372,6 +372,17 @@ pub fn idle(project: &str, key: &str) -> bool {
         .is_some_and(|p| !p.why.drawing)
 }
 
+/// Whether the session was still idle at its prompt, its Done held, when its
+/// agent last reported: a prompt sent now starts a turn of its own.
+pub fn stopped(store: &StatusStore, project: &str, key: &str) -> bool {
+    let rev = store.rev(project, key);
+    pending()
+        .lock()
+        .unwrap()
+        .get(&id(project, key))
+        .is_some_and(|p| !p.why.drawing && p.rev == rev)
+}
+
 #[cfg(test)]
 pub(crate) fn hold_for_test(project: &str, key: &str, why: Why) {
     let held = Pending {

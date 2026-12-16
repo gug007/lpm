@@ -138,14 +138,19 @@ fn view_pull_request(cwd: &str, fields: &str) -> Option<PullRequestInfo> {
 pub(crate) const GH_QUIET: [(&str, &str); 2] =
     [("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1")];
 
-/// Run `gh` in `cwd` without prompts or update notices. A local checkout
-/// without `gh` installed fails before anything is spawned.
-pub(crate) fn gh_out(cwd: &str, args: &[&str]) -> Result<String, String> {
+/// `gh` in `cwd` without prompts or update notices. A local checkout without
+/// `gh` installed fails before anything is spawned.
+pub(crate) fn gh_command(cwd: &str, args: &[&str]) -> Result<std::process::Command, String> {
     let local = crate::sshexec::remote_project_for_path(cwd).is_none();
     if local && !crate::git::check_ghcli() {
         return Err("Install the GitHub CLI (gh) to read pull requests and issues".into());
     }
-    crate::git::tool_out(cwd, "gh", args, &GH_QUIET)
+    Ok(crate::git::tool_command(cwd, "gh", args, &GH_QUIET))
+}
+
+/// Run `gh_command`: trimmed stdout on success, trimmed stderr on error.
+pub(crate) fn gh_out(cwd: &str, args: &[&str]) -> Result<String, String> {
+    crate::git::command_out(gh_command(cwd, args)?, "gh")
 }
 
 fn parse_pull_request(json: &str) -> Option<PullRequestInfo> {

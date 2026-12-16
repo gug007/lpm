@@ -1,4 +1,4 @@
-use super::{allow_in, held_in};
+use super::{allow_in, allow_only_in, held_in, key, load};
 use std::collections::BTreeSet;
 
 const REPO: &str = r#"
@@ -190,4 +190,19 @@ fn a_popups_data_file_is_held_and_held_again_once_it_points_elsewhere() {
         held_in(dir.path(), path, false),
         set(&["data file ~/.ssh/id_ed25519"])
     );
+}
+
+#[test]
+fn allowing_the_copy_scripts_allows_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = repo("copySetup: npm ci\nactions:\n  a:\n    label: $(./count.sh)\n    cmd: x\n");
+    let path = root.path().to_str().unwrap();
+    assert_eq!(
+        held_in(dir.path(), path, false),
+        set(&["copy setup: npm ci", "./count.sh"])
+    );
+    let asked = ["copy setup: npm ci".to_string(), "copy setup: gone".into()];
+    allow_only_in(dir.path(), path, &asked).unwrap();
+    assert_eq!(held_in(dir.path(), path, false), set(&["./count.sh"]));
+    assert!(!load(dir.path())[&key(path)].contains("copy setup: gone"));
 }

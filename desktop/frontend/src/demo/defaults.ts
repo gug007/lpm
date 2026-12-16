@@ -3,14 +3,15 @@
 // handled by a demo module nor listed here.
 const NULL: string[] = [
   "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item",
+  "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
-  "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
+  "agent_asks", "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
-  "branch_commit_checks", "pull_request_discussion", "git_host_info", "cancel_ci_fix_loop", "ci_fix_loop_state", "browser_back", "browser_forward", "browser_reload", "inspect_browser", "pick_in_browser", "cancel_browser_pick",
+  "branch_commit_checks", "pull_request_discussion", "git_host_info", "cancel_ci_fix_loop", "ci_fix_loop_state", "browser_back", "browser_forward", "browser_reload", "inspect_browser", "pick_in_browser", "cancel_browser_pick", "page_errors", "clear_page_errors",
   "cancel_action_background", "cancel_file_download", "check_aicl_is", "check_claude_hooks", "check_for_update",
   "claude_limit_stop", "claude_pool_state", "claude_session_state", "claude_statusline_preset_spec", "clear_job_state",
   "clear_job_state_global", "clear_openai_key", "clear_port_suggestions", "close_browser",
-  "copy_png_image", "crash_report_config", "create_branch", "create_template", "delete_agent_skill",
+  "copy_png_image", "crash_report_config", "create_template", "delete_agent_skill",
   "delete_branch", "delete_job_history", "delete_memory_session", "delete_remote_tracking_ref",
   "delete_template", "detach_project", "dismiss_claude_limit_stop", "dismiss_port_suggestion", "download_project_file",
   "drain_pending_job_tasks", "finish_paused_agent",
@@ -20,7 +21,7 @@ const NULL: string[] = [
   "git_abort_merge", "git_auto_pull", "git_auto_pull_last", "git_auto_pull_undo", "git_continue_merge",
   "git_mark_conflict_resolved", "git_stop_conflict_ai", "git_take_conflict_side",
   "git_discard_all", "git_discard_files", "git_restore_discarded", "git_fetch_all",
-  "git_file_diff_staged", "git_merge", "git_prune_remotes", "hide_browser", "hold_pane_status", "html_preview_root",
+  "git_file_diff_staged", "git_merge", "git_prune_remotes", "hide_browser", "cut_pages", "page_still", "hold_pane_status", "html_preview_root",
   "import_config", "install_kokoro", "install_update", "job_live_output",
   "list_agent_capabilities", "list_agent_sessions", "list_dirs", "list_project_terminals",
   "load_claude_accounts", "load_composer_actions", "load_generators", "load_groups",
@@ -30,7 +31,7 @@ const NULL: string[] = [
   "move_project_root", "navigate_browser",
   "notes_read_file_as_input",
   "notify_unattended", "open_browser", "open_file_in_editor", "open_in",
-  "open_path_in_default_app", "pause_tts", "peer_add", "peer_add_ssh_host", "peer_discovery_start",
+  "open_path_in_default_app", "pause_tts", "peer_add", "peer_discovery_start",
   "peer_agent_answer", "peer_agent_files_set", "peer_discovery_stop", "peer_dispatch_reply",
   "peer_host_cancel_pairing",
   "peer_host_respond_pairing", "peer_host_revoke_device", "peer_host_set_agent_files",
@@ -88,6 +89,7 @@ const EMPTY_LIST: string[] = [
 ];
 
 const FALSE: string[] = [
+  "can_cut_pages",
   "cancel_ai_generate", "cancel_scheduled_update", "cancel_update", "check_ghcli", "check_kokoro_installed", "claude_conversation_unsaved",
   "crash_reports_allowed", "daily_ping_available", "focus_detached_window", "git_push_rebasing", "github_starred", "has_openai_key", "is_terminal_remote",
   "peer_cancel_mac_update", "save_text_file", "voice_to_text_available",
@@ -95,9 +97,9 @@ const FALSE: string[] = [
 ];
 
 const EMPTY_STRING: string[] = [
-  "claude_limits_account", "create_agent_skill", "create_pull_request", "export_config",
-  "generate_action_yaml", "generate_branch_name", "generate_claude_statusline",
-  "generate_pr_description", "generate_pr_title", "generate_project_config", "get_platform", "github_set_star",
+  "claude_limits_account", "create_agent_skill", "export_config",
+  "generate_action_yaml", "generate_claude_statusline",
+  "generate_project_config", "get_platform", "github_set_star",
   "get_version", "move_terminal", "wsl_home", "message_history_save_draft", "git_diff", "git_diff_branch", "git_show_prefix", "git_show_commit", "media_http_base",
   "notes_read_attachment", "notes_save_attachment", "notes_save_attachment_data",
   "peer_update_mac", "peer_upload_file", "pick_audio_file", "pick_image_file",

@@ -130,6 +130,31 @@ sealed interface WireProjects {
         put("step", step)
     }
 
+    /** The scripts a project's copies run. [project] may be the original or any copy. */
+    fun copyScripts(project: String): String = frame("copyScripts") { put("project", project) }
+
+    /** Save both scripts; an empty one runs nothing, the repo's included. */
+    fun setCopyScripts(project: String, setup: String, cleanup: String): String =
+        frame("setCopyScripts") {
+            put("project", project)
+            put("setup", setup)
+            put("cleanup", cleanup)
+        }
+
+    /** Let the scripts in the repo's .lpm.yml run, as they were shown; "" for one that isn't held. */
+    fun allowCopyScripts(project: String, setup: String, cleanup: String): String =
+        frame("allowCopyScripts") {
+            put("project", project)
+            put("setup", setup)
+            put("cleanup", cleanup)
+        }
+
+    /** A project file's text, for the unchanged lines a diff leaves out. */
+    fun readFile(project: String, path: String): String = frame("readFile") {
+        put("project", project)
+        put("path", path)
+    }
+
     /** Ask for a link's site icon; the Mac fetches it, or reads its cache. */
     fun linkIcon(url: String): String = frame("linkIcon") { put("url", url) }
 

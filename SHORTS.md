@@ -98,3 +98,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Five Claudes at once, one screen
 - Claude got it wrong? Point at the line
 - Claude broke it? Rewind it
+- Which Claude is ready to ship?

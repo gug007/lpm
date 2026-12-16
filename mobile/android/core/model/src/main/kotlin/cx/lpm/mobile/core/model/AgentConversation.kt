@@ -130,7 +130,9 @@ data class ConversationTool(
      * On a failed call: a later run of the same step in its turn passed, so it draws as
      * tried again rather than as a failure. The phone works it out; the Mac doesn't say.
      */
-    val retried: Boolean = false
+    val retried: Boolean = false,
+    /** On a failed call that wasn't: another step of its turn worked after it. */
+    val gotPast: Boolean = false
 ) {
     enum class State { Running, Done, Failed }
 
@@ -269,7 +271,14 @@ data class ConversationUpdate(
     /** The subagent whose own conversation it is, when it's one's. */
     val agent: String? = null,
     /** What holds the agent up now; nothing does when a frame doesn't say. */
-    val held: ConversationHeld? = null
+    val held: ConversationHeld? = null,
+    /** The mode the agent is in; the Mac can't tell when a frame doesn't say. */
+    val mode: ConversationMode? = null,
+    /**
+     * The messages pinned, on a whole list and whenever they change; null otherwise, and
+     * always from a Mac that can't keep them.
+     */
+    val pins: List<ConversationPin>? = null
 ) {
     /** Its conversation's key in the store, as [conversationKey]. */
     val key: String get() = conversationKey(id, agent)
@@ -287,7 +296,9 @@ data class ConversationUpdate(
                 o.string("error") ?: "Couldn't read the conversation."
             },
             usage = o.obj("usage")?.let(ConversationUsage::parse),
-            held = o.obj("held")?.let { ConversationHeld.parse(it) }
+            held = o.obj("held")?.let { ConversationHeld.parse(it) },
+            mode = o.obj("mode")?.let(ConversationMode::parse),
+            pins = ConversationPin.list(o)
         )
     }
 }
@@ -329,12 +340,12 @@ enum class TerminalViewMode(val id: String) {
 }
 
 /**
- * The view an agent tab shows now, and picking another; with the conversation's
- * [density] while it shows the conversation.
+ * The view an agent tab shows now, and picking another; with how much of the work its
+ * conversation shows, its [view].
  */
 class TerminalViewChoice(
     val mode: TerminalViewMode,
-    val density: ConversationDensity = ConversationDensity.Compact,
-    val onPickDensity: (ConversationDensity) -> Unit = {},
+    val view: ConversationViewMode = ConversationViewMode.Normal,
+    val onPickView: (ConversationViewMode) -> Unit = {},
     val onPick: (TerminalViewMode) -> Unit
 )

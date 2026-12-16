@@ -38,7 +38,7 @@ object PreferenceKeys {
     const val TERMINAL_CHAT_REPLIES = "terminal.chatReplies"
     const val CONVERSATION_SEEN = "conversation.seen"
     const val CONVERSATION_REPLY_FOOTER = "conversation.replyFooter"
-    const val CONVERSATION_DENSITY = "conversation.density"
+    const val CONVERSATION_VIEW = "conversation.view"
 
     const val SPEECH_ENGINE = "speech.engine"
     const val SPEECH_VOICE_ID = "speech.voiceId"
@@ -55,6 +55,7 @@ object PreferenceKeys {
     const val NEW_TAB_LAST_PICK = "newTab.lastPick"
     const val NEW_TAB_LAST_OPTION = "newTab.lastOption"
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
+    const val GIT_REVIEW_COMMENTED = "gitReview.commented"
     const val CODE_BLOCK_WRAP = "codeBlock.wrap"
     const val GIT_MERGE_METHOD = "gitMerge.method"
     const val START_ANYWAY = "lpm.startAnyway"

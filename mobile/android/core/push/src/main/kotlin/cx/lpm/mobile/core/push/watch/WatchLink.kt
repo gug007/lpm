@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.push.watch
 
 import android.content.Context
 import cx.lpm.mobile.core.data.di.ApplicationScope
+import cx.lpm.mobile.core.data.push.AgentAnswer
 import cx.lpm.mobile.core.data.push.AnswerOutcome
 import cx.lpm.mobile.core.push.AnswerHandler
 import cx.lpm.mobile.core.push.R
@@ -38,11 +39,11 @@ class WatchLink @Inject constructor(
         val request = WatchWire.request(bytes)
             ?: return WatchReply.failed(context.getString(R.string.watch_update_phone))
         return when (request) {
-            WatchRequest.Items -> WatchReply(items = feed.listed())
+            WatchRequest.Items -> listed()
 
             is WatchRequest.Answer -> {
                 val error = answer(request)
-                WatchReply(items = feed.listed(), error = error)
+                listed().copy(error = error)
             }
 
             is WatchRequest.TalkPlan -> talk.plan(request.text)
@@ -53,8 +54,14 @@ class WatchLink @Inject constructor(
         }
     }
 
+    private suspend fun listed(): WatchReply {
+        val glance = feed.listed()
+        return WatchReply(items = glance.items, working = glance.working)
+    }
+
     /** Presses the button; null once the Mac took the answer, else why not. */
     private suspend fun answer(request: WatchRequest.Answer): String? {
+        if (isAgentItem(request.item)) return answerAgent(request)
         val shown = feed.shown().firstOrNull { it.id == request.item }
             ?: return context.getString(R.string.watch_answered_already)
         val press = WatchPress.of(request.action)
@@ -66,17 +73,42 @@ class WatchLink @Inject constructor(
         if (pressed.answer == null && pressed.jobAnswer == null) {
             return context.getString(R.string.watch_write_first)
         }
-        return when (val outcome = handler.send(pressed, notice = !WatchFeed.isDemo(shown.id))) {
-            null, AnswerOutcome.Sent -> null
+        val outcome = handler.send(pressed, notice = !WatchFeed.isDemo(shown.id))
+        pressed.answer?.let { note(outcome, it) }
+        return failure(outcome)
+    }
 
-            is AnswerOutcome.Refused -> outcome.error
-
-            AnswerOutcome.UnknownMac -> context.getString(R.string.answer_unknown_mac)
-
-            is AnswerOutcome.Unreachable -> context.getString(
-                R.string.watch_unreachable,
-                outcome.macName ?: context.getString(R.string.answer_your_mac)
+    /** The same for an agent that waits without a notification. */
+    private suspend fun answerAgent(request: WatchRequest.Answer): String? {
+        val agent = feed.agents().waiting.firstOrNull { it.itemId == request.item }
+            ?: return context.getString(R.string.watch_answered_already)
+        val button = agent.row.ask?.let(context::waitingButtons)
+            ?.firstOrNull { it.id == request.action }
+            ?: return context.getString(R.string.watch_button_gone)
+        val press = WatchPress.of(request.action) as? WatchPress.Answer
+        val answer = press?.to(agent, request.text?.trim())
+            ?: return context.getString(
+                if (button.written) R.string.watch_write_first else R.string.watch_button_gone
             )
-        }
+        val outcome = handler.send(answer)
+        note(outcome, answer)
+        return failure(outcome)
+    }
+
+    private fun note(outcome: AnswerOutcome?, answer: AgentAnswer) {
+        if (outcome == AnswerOutcome.Sent) feed.answered(answer)
+    }
+
+    private fun failure(outcome: AnswerOutcome?): String? = when (outcome) {
+        null, AnswerOutcome.Sent -> null
+
+        is AnswerOutcome.Refused -> outcome.error
+
+        AnswerOutcome.UnknownMac -> context.getString(R.string.answer_unknown_mac)
+
+        is AnswerOutcome.Unreachable -> context.getString(
+            R.string.watch_unreachable,
+            outcome.macName ?: context.getString(R.string.answer_your_mac)
+        )
     }
 }

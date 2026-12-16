@@ -6,6 +6,8 @@ import { useGitChanged } from "../../hooks/useGitChanged";
 export interface ChangedFile {
   path: string;
   status: string;
+  // Where a renamed file was, in a list of commits' changes.
+  oldPath?: string;
 }
 
 export type Changes =
@@ -16,7 +18,10 @@ export type Changes =
 const IDLE: Changes = { status: "loading" };
 
 export function sameFiles(a: ChangedFile[], b: ChangedFile[]): boolean {
-  return a.length === b.length && a.every((f, i) => f.path === b[i].path && f.status === b[i].status);
+  return (
+    a.length === b.length &&
+    a.every((f, i) => f.path === b[i].path && f.status === b[i].status && f.oldPath === b[i].oldPath)
+  );
 }
 
 function sameChanges(a: Changes, b: Changes): boolean {

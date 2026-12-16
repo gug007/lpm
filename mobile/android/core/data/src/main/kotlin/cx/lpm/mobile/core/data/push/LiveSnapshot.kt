@@ -24,7 +24,9 @@ data class LiveSnapshot(
     val live: Boolean,
     val waiting: Int,
     val working: Int,
-    val agents: List<Agent>
+    val agents: List<Agent>,
+    /** When the Mac sent it, in millis; null on the phone's own reading. */
+    val ts: Long? = null
 ) {
     data class Agent(
         val project: String,
@@ -78,7 +80,8 @@ data class LiveSnapshot(
                     endedAt = a.long("endedAt") ?: 0,
                     dialog = PushDialog.parse(a.obj("dialog"))
                 )
-            }
+            },
+            ts = o.long("ts")
         )
 
         /**

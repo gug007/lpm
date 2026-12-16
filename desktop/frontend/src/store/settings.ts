@@ -31,6 +31,7 @@ import { normalizeAutoPullMode, type AutoPullMode } from "../autoPull";
 import { isArchiveAfter } from "../archiveAfter";
 import type { NotificationChannelPrefs } from "../notifications/channels";
 import { normalizeProjectNotify, type ProjectNotifyMap } from "../projectNotify";
+import { normalizeQuietHours, type QuietHours } from "../quietHours";
 import { isTerminalThemeMode, type TerminalThemeMode } from "../terminalThemeChoice";
 import { isImportedTheme, type ImportedTerminalTheme } from "../importedTheme";
 import { setImportedTheme } from "../terminal-themes";
@@ -48,6 +49,8 @@ export type AgentTabView = "terminal" | "conversation";
 // How tight the conversation view draws: steps on cards, or on plain lines
 // the way the terminal shows them.
 export type ChatDensity = "comfortable" | "compact";
+// How much of the agent's work the conversation view shows.
+export type ChatView = "focus" | "normal" | "detailed";
 
 export type UpdateChannel = "stable" | "beta";
 function isGenerateApproval(v: unknown): v is GenerateApprovalMode {
@@ -79,6 +82,8 @@ export interface Settings {
   notificationChannels?: NotificationChannelPrefs;
   // Toasts wait while the composer is being typed in.
   holdToastsWhileTyping?: boolean;
+  // Two times a day between which sounds and banners wait. Unset means off.
+  quietHours?: QuietHours;
   // How many agents need you, on the Dock or taskbar icon. Unset means on.
   appIconBadge?: boolean;
   doneSound?: string;
@@ -143,6 +148,8 @@ export interface Settings {
   replyFooter?: ReplyFooterSetting;
   // How tight the conversation view draws. Unset is compact.
   chatDensity?: ChatDensity;
+  // How much of the agent's work it shows. Unset is normal.
+  chatView?: ChatView;
   // Code blocks wrap their long lines instead of scrolling sideways, in every
   // block, as the reader last chose with Wrap. Unset scrolls.
   codeWrap?: boolean;
@@ -305,6 +312,7 @@ function normalize(s: main.Settings): Settings {
     systemNotifications: s.systemNotifications ?? defaults.systemNotifications,
     notificationChannels: s.notificationChannels,
     holdToastsWhileTyping: s.holdToastsWhileTyping ?? defaults.holdToastsWhileTyping,
+    quietHours: s.quietHours === undefined ? undefined : normalizeQuietHours(s.quietHours),
     appIconBadge: s.appIconBadge,
     doneSound: s.doneSound || undefined,
     waitingSound: s.waitingSound || undefined,
@@ -343,6 +351,7 @@ function normalize(s: main.Settings): Settings {
     agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
     replyFooter: normalizeReplyFooter(s.replyFooter),
     chatDensity: s.chatDensity === "compact" || s.chatDensity === "comfortable" ? s.chatDensity : undefined,
+    chatView: s.chatView === "focus" || s.chatView === "normal" || s.chatView === "detailed" ? s.chatView : undefined,
     codeWrap: s.codeWrap === true || undefined,
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
