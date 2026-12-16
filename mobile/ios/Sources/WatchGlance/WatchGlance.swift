@@ -6,6 +6,8 @@ import Foundation
 struct WatchGlance: Codable, Equatable {
     var items: [WatchItem]
     var updated: Date
+    /// The agents at work, for the list alone: the complication shows who needs you.
+    var working: WatchWorking?
 
     static let widgetKind = "lpm.needsYou"
     /// How long the complication trusts a list before it marks it as old.
@@ -21,6 +23,18 @@ struct WatchGlance: Codable, Equatable {
     func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
         Self.defaults?.set(data, forKey: Self.key)
+    }
+
+    /// Whether the complication already shows `items`: that the iPhone knew of the same
+    /// wait more lately changes nothing on it.
+    func shows(_ items: [WatchItem]) -> Bool { Self.undated(self.items) == Self.undated(items) }
+
+    private static func undated(_ items: [WatchItem]) -> [WatchItem] {
+        items.map { item in
+            var item = item
+            item.asOf = nil
+            return item
+        }
     }
 
     /// The prompts and questions an agent or automation can't go on without.

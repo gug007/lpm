@@ -151,7 +151,7 @@ class HistoryViewModelsTest {
         assertEquals("\"app/cart.tsx\"", asked["oldPath"].toString())
         socket.receive(
             """{ "t": "gitCommitPatch", "project": "storefront", "hash": "abc", "path": "app/cart/page.tsx",
-                 "ok": true, "diff": "@@ -1,1 +1,1 @@\n-a\n+b\n", "truncated": true }"""
+                 "ok": true, "diff": "@@ -3,1 +3,1 @@\n-a\n+b\n", "truncated": true }"""
         )
         t.scheduler.runCurrent()
         val state = vm.uiState.value

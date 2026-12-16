@@ -326,6 +326,8 @@ final class AppModel {
     // The duplicate modal's initial toggle state, mirrored from the desktop's
     // persisted settings so the phone's modal opens with matching defaults.
     var duplicateDefaults = DuplicateOptions()
+    // The scripts each project's copies run, by the project asked about.
+    var copyScripts: [String: CopyScripts] = [:]
     // Live progress of an in-flight duplicate batch (nil when idle).
     var duplicateProgress: DuplicateProgress?
     // A non-fatal notice to show once (e.g. copies made but a run task needs the
@@ -445,6 +447,8 @@ final class AppModel {
     var gitExtras = GitExtrasStore()
     // Reviewing pull requests from the phone (`model.prReview`), same split.
     var prReview = PrReviewStore()
+    // Comments on a project's changes for its agent (`model.reviewComments`), same split.
+    var reviewComments = ReviewCommentsStore()
     // The dialogs waiting agents show (`model.agentDialogs`), same split.
     var agentDialogs = AgentDialogStore()
     // The banner for another agent starting to wait while the app is open.
@@ -455,6 +459,8 @@ final class AppModel {
     var actionPopups = ActionPopupStore()
     // Actions waiting to run after something else (`model.runAfter`), same split.
     var runAfter = RunAfterStore()
+    // "Tell Me When It Finishes" (`model.tellWhen`), same split.
+    var tellWhen = TellWhenStore()
     // The Mac's to-dos (`model.todos`).
     var todos = TodosStore()
     // Prompts waiting on the Mac for their tab's agent to finish (`model.queued`).
@@ -569,11 +575,13 @@ final class AppModel {
         gitChecks.model = self
         gitExtras.model = self
         prReview.model = self
+        reviewComments.model = self
         agentDialogs.model = self
         headsUp.model = self
         conversations.model = self
         actionPopups.model = self
         runAfter.model = self
+        tellWhen.model = self
         todos.model = self
         queued.model = self
         linkIcons.model = self
@@ -1570,6 +1578,8 @@ final class AppModel {
         prReview.handleConnectionReset()
         prReview = PrReviewStore()
         prReview.model = self
+        reviewComments = ReviewCommentsStore()
+        reviewComments.model = self
         agentDialogs = AgentDialogStore()
         agentDialogs.model = self
         headsUp.handleConnectionReset()
@@ -1581,12 +1591,15 @@ final class AppModel {
         actionPopups.model = self
         runAfter = RunAfterStore()
         runAfter.model = self
+        tellWhen = TellWhenStore()
+        tellWhen.model = self
         todos = TodosStore()
         todos.model = self
         queued = QueuedPromptsStore()
         queued.model = self
         linkIcons = LinkIconStore()
         linkIcons.model = self
+        copyScripts = [:]
         fileFetches.cancelAll()
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
@@ -2659,6 +2672,7 @@ final class AppModel {
         stops.failAll()
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
+        tellWhen.handleConnectionReset()
         todos.handleConnectionReset()
         queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
@@ -2895,10 +2909,12 @@ final class AppModel {
         wireGitConflicts(c)
         wireActionPopups(c)
         wireRunAfter(c)
+        wireTellWhen(c)
         wireTodos(c)
         wireQueued(c)
         wireAbout(c)
         wireCopyPorts(c)
+        wireCopyScripts(c)
         wireUndoTurn(c)
         wireMcpServers(c)
         wireRevealTab(c)
@@ -2959,6 +2975,7 @@ final class AppModel {
                 self.tabShares.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
+                self.tellWhen.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)
                 self.queued.noteReady(features: c.hostFeatures)
                 // Demo Mode has no APNs identity and no relay — skip push registration.
@@ -3025,6 +3042,9 @@ final class AppModel {
         }
         c.onStopAgent = { [weak self] reqId, back, error in
             self?.stops.deliver(reqId: reqId, back, error: error)
+        }
+        c.onAgentMode = { [weak self] reqId, mode, error in
+            self?.conversations.deliverMode(reqId: reqId, mode, error: error)
         }
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)
@@ -3353,6 +3373,9 @@ final class AppModel {
         }
         c.onGitDiff = { [weak self] project, path, result, error in
             self?.git.applyDiff(project, path: path, result: result, error: error)
+        }
+        c.onFile = { [weak self] project, path, text in
+            self?.git.applyFile(project, path: path, text: text)
         }
         c.onGitDiffs = { [weak self] project, entries, error in
             // A whole-batch failure is project-resolution only (unreachable once a

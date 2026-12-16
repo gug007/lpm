@@ -88,6 +88,7 @@ private fun NewTabContent(
                         pickOption = viewModel::pickOption,
                         chooseModel = viewModel::chooseModel,
                         chooseEffort = viewModel::chooseEffort,
+                        chooseMode = viewModel::chooseMode,
                         setPrompt = viewModel::setPrompt,
                         resume = { pages.push(NewTabPage.Resume) }
                     )

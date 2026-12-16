@@ -158,6 +158,7 @@ extension DemoServer {
         let wasAgent = demoTerminal(id)?.cli == "claude"
         world.terminals[project]?.removeAll { $0.id == id }
         world.composerDrafts[id] = nil
+        demoForgetCommand(id)
         demoDropSeenAgents(project: project, pane: id)
         if wasAgent { demoSetAgentStatus(project: project, entries: []) }
     }

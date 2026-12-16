@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
  * up on after a timeout so a lost request can't spin forever.
  */
 class ProjectsStore(internal val session: MacSession) : SessionStore {
-    private val mutable = MutableStateFlow(ProjectsState())
+    internal val mutable = MutableStateFlow(ProjectsState())
     val state: StateFlow<ProjectsState> = mutable.asStateFlow()
 
     internal val client: LpmClient? get() = session.client
@@ -91,6 +91,8 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
                 this.client?.requestProjects()
             }
         }
+        c.onCopyScripts = ::applyCopyScripts
+        c.onRemoveWarning = session.alerts::showNotice
         c.onWorkStatusPalette = { statuses, order ->
             mutable.update { it.copy(workStatuses = statuses, workStatusOrder = order) }
         }

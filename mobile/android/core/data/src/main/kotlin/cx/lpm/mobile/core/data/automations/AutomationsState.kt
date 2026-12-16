@@ -35,7 +35,7 @@ data class AutomationsState(
     val mutationError: String? = null,
     val mutationDoneToken: Int = 0
 ) {
-    /** Automations with runs nobody has read yet, the count the "…" menu carries. */
+    /** Automations with runs nobody has read yet, the count the Automations tab carries. */
     val unread: Int get() = jobs.count { it.unread > 0 }
 
     /** One project's automations with new runs, under its menu's "Automations". */

@@ -66,6 +66,7 @@ struct AutomationDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let job { runBar(job) }
         }
+        .ownsBottomEdge()
         .toolbar {
             if let job {
                 ToolbarItem(placement: .primaryAction) {

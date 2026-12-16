@@ -180,7 +180,7 @@ export function MentionMenu({
               </span>
             )}
             {(item.tag ?? KIND_LABEL[item.kind]) && (
-              <span className="ml-2 shrink-0 text-[10px] uppercase tracking-wider text-[var(--text-muted)] opacity-60">
+              <span className="ml-2 shrink-0 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 {item.tag ?? KIND_LABEL[item.kind]}
               </span>
             )}

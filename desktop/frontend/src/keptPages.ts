@@ -2,6 +2,8 @@ import { CloseBrowser, KeepBrowsers } from "../bridge/commands";
 import { EventsOn } from "../bridge/runtime";
 import { browserTabIds, forgetPageTabs } from "./pageTabs";
 import { useBrowserUrls } from "./store/browserUrls";
+import { useBrowserWidths } from "./store/browserWidths";
+import { usePageErrorCounts } from "./store/pageErrors";
 import { tabIsBack, unlessTabIsBack } from "./tabHandover";
 
 // The pages browser tabs had open when the main window reloaded, by tab id. They
@@ -40,6 +42,7 @@ export function letPageGo(id: string): void {
   unlessTabIsBack(id, () => {
     CloseBrowser(id).catch(() => {});
     useBrowserUrls.getState().clear(id);
+    forgetPage(id);
   });
 }
 
@@ -48,6 +51,12 @@ export function closeProjectPages(projectName: string): void {
   for (const id of browserTabIds(projectName)) {
     CloseBrowser(id).catch(() => {});
     keptPageTaken(id);
+    forgetPage(id);
   }
   forgetPageTabs(projectName);
+}
+
+function forgetPage(id: string): void {
+  useBrowserWidths.getState().setWidth(id, null);
+  usePageErrorCounts.getState().setCount(id, 0);
 }

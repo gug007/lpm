@@ -20,6 +20,8 @@ struct GitFileSection: View {
     let toggleCollapsed: () -> Void
     let toggleViewed: () -> Void
     let onAsk: (String) -> Void
+    /// Opens a comment on one of the file's lines, new or already there.
+    let onComment: (ReviewCommentDraft) -> Void
     /// Asks to discard this file's changes; nil when the Mac can't.
     let onDiscard: (() -> Void)?
     let pins: HeaderPins
@@ -34,6 +36,7 @@ struct GitFileSection: View {
     private var error: String? { model.git.diffError[key] }
     private var parsed: ParsedDiff? { model.git.parsedDiff(project, path: file.path) }
     private var viewed: Bool { model.git.isViewed(project, path: file.path) }
+    private var comments: [ReviewComment] { model.reviewComments.comments(project, path: file.path) }
     private var promptDiff: String {
         guard let result, !result.binary else { return "" }
         return ParsedDiff.promptDiff(result.diff)
@@ -170,6 +173,15 @@ struct GitFileSection: View {
             if let parsed {
                 DiffStat(added: parsed.addedCount, removed: parsed.removedCount)
             }
+            if !comments.isEmpty {
+                HStack(spacing: 3) {
+                    Image(systemName: "text.bubble.fill")
+                    Text("\(comments.count)")
+                }
+                .foregroundStyle(.orange)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(comments.count == 1 ? "1 comment" : "\(comments.count) comments")
+            }
             if toggleSelected != nil && !selected {
                 Text("Excluded")
                     .foregroundStyle(.orange)
@@ -215,11 +227,18 @@ struct GitFileSection: View {
                 stateRow { InlineNote(icon: "doc.plaintext", text: "No changes to show") }
             } else if let parsed {
                 let blocks = shownBlocks(parsed)
+                let comments = comments
+                let loose = loose(comments, parsed, in: blocks)
+                if !loose.isEmpty {
+                    looseRow(loose)
+                }
                 ForEach(blocks) { block in
-                    blockRow(block, first: block.id == blocks.first?.id)
+                    blockRow(block, parsed, comments, first: loose.isEmpty && block.id == blocks.first?.id)
                 }
                 if blocks.count < parsed.blocks.count {
                     showAllRow(total: parsed.lines.count)
+                } else if let gap = model.git.gapBelow(project, path: file.path, in: parsed) {
+                    gapRow(gap)
                 }
             } else {
                 stateRow { InlineDiffLoading() }
@@ -252,16 +271,34 @@ struct GitFileSection: View {
         return result
     }
 
+    /// The comments on lines `blocks` don't show.
+    private func loose(_ comments: [ReviewComment], _ parsed: ParsedDiff, in blocks: [DiffBlock]) -> [ReviewComment] {
+        guard !comments.isEmpty else { return [] }
+        let shown = Set(blocks.flatMap(\.lines).flatMap { ReviewComment.on(parsed.lines[$0.id], in: comments) }.map(\.id))
+        return comments.filter { !shown.contains($0.id) }
+    }
+
+    private func looseRow(_ comments: [ReviewComment]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(comments) { ReviewCommentCard(comment: $0, loose: true, onEdit: edit) }
+        }
+        .modifier(FirstRowTracker(path: file.path, pins: pins))
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+    }
+
+    private func edit(_ comment: ReviewComment) {
+        onComment(ReviewCommentDraft(comment: comment, key: project, diff: result?.diff))
+    }
+
     @ViewBuilder
-    private func blockRow(_ block: DiffBlock, first: Bool) -> some View {
+    private func blockRow(_ block: DiffBlock, _ parsed: ParsedDiff, _ comments: [ReviewComment],
+                          first: Bool) -> some View {
         if block.kind == .hunk {
-            HunkSeparator(label: block.hunkLabel, context: block.hunkContext, indent: block.indentHint)
-                .modifier(FirstRowTracker(path: first ? file.path : nil, pins: pins))
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color(.secondarySystemFill))
+            gapRow(block.gap, context: block.hunkContext, indent: block.indentHint, first: first)
         } else {
-            codeBlock(block)
+            CommentableDiffBlock(block: block, lines: parsed.lines, comments: comments, wrap: wrap,
+                                 onLine: { ReviewComment(path: file.path, on: $0).map(edit) }, onEdit: edit)
                 .modifier(FirstRowTracker(path: first ? file.path : nil, pins: pins))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
@@ -269,12 +306,24 @@ struct GitFileSection: View {
         }
     }
 
-    @ViewBuilder
-    private func codeBlock(_ block: DiffBlock) -> some View {
-        if wrap {
-            WrappedDiffCodeBlock(block: block)
-        } else {
-            DiffCodeBlock(block: block)
+    private func gapRow(_ gap: DiffGap?, context: String = "", indent: Int = 0, first: Bool = false) -> some View {
+        HunkSeparator(gap: gap, context: context, indent: indent, step: gap.flatMap(step)) {
+            guard let gap else { return }
+            // The lines put back don't push the file's last changes past the cap.
+            if let parsed, shownBlocks(parsed).count == parsed.blocks.count { expanded = true }
+            model.git.openGap(gap, project, path: file.path)
+        }
+        .modifier(FirstRowTracker(path: first ? file.path : nil, pins: pins))
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color(.secondarySystemFill))
+    }
+
+    private func step(_ gap: DiffGap) -> DiffGapsStore.Step? {
+        let step = model.git.gaps.steps[model.git.diffKey(project, file.path)]
+        switch step {
+        case .loading(gap), .failed(gap): return step
+        default: return nil
         }
     }
 

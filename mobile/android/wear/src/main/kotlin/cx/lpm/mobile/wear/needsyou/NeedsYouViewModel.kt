@@ -3,6 +3,7 @@ package cx.lpm.mobile.wear.needsyou
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.watch.WatchItem
+import cx.lpm.mobile.core.watch.WatchWorking
 import cx.lpm.mobile.wear.data.PhoneLink
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -14,6 +15,8 @@ import kotlinx.coroutines.launch
 
 data class NeedsYouUiState(
     val items: List<WatchItem> = emptyList(),
+    /** The agents at work as that list came, which grow old on their own clock. */
+    val working: WatchWorking? = null,
     /** When the phone sent the list. */
     val updated: Long? = null,
     val loading: Boolean = false,
@@ -27,6 +30,7 @@ class NeedsYouViewModel @Inject constructor(private val phone: PhoneLink) : View
         combine(phone.glance, phone.status) { glance, status ->
             NeedsYouUiState(
                 items = glance?.items.orEmpty(),
+                working = glance?.working,
                 updated = glance?.updated,
                 loading = status.loading,
                 problem = status.problem

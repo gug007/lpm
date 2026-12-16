@@ -32,7 +32,7 @@ export function ServiceColumnActions({ projectName, paneId, name, sessionKey, po
           service={name}
           paneId={paneId}
           configuredPort={configuredPort}
-          className="mr-1"
+          className="mr-1 font-normal"
         />
       )}
       <Tooltip content={`Restart ${name}`} side="bottom" align="end">

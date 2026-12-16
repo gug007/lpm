@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.AgentStatusGroup
 import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
+import cx.lpm.mobile.core.model.ConversationMode
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitsSnapshot
@@ -81,6 +82,13 @@ internal val sessionParsers = parsers {
         Inbound.StopAgent(
             reqId = o["reqId"].reqIdString(),
             back = if (o.ok) o.bool("back") ?: false else null
+        )
+    }
+    put("setAgentMode") { o ->
+        Inbound.AgentMode(
+            reqId = o["reqId"].reqIdString(),
+            mode = if (o.ok) o.obj("mode")?.let(ConversationMode::parse) else null,
+            error = o.failure("The mode couldn't be switched.")
         )
     }
     put("agentStatus") { o ->

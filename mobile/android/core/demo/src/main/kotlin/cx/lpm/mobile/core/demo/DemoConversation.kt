@@ -171,6 +171,7 @@ internal fun DemoServer.conversationFrame(id: String, reset: Boolean, items: Lis
         frame["pins"] = world.conversationPins[id].orEmpty()
     }
     demoUsage(id)?.let { frame["usage"] = it }
+    demoMode(id)?.let { frame["mode"] = it }
     return frame
 }
 

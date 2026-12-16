@@ -22,6 +22,7 @@ internal fun uncommittedReviewState(
     listed: Boolean,
     focus: String?,
     parsed: Map<String, ParsedDiff>,
+    additions: ReviewAdditions,
     wrap: Boolean,
     canDiscardFiles: Boolean,
     canResolveConflicts: Boolean,
@@ -30,7 +31,9 @@ internal fun uncommittedReviewState(
     val snapshot = g.snapshots[project]
     val files = snapshot?.files.orEmpty()
     val draft = d.draft(project)
-    val review = reviewFiles(project, files, g, d, folds, parsed) { it !in draft.deselected }
+    val review = reviewFiles(project, files, g, d, folds, parsed, additions) {
+        it !in draft.deselected
+    }
     val selected = review.count { it.selected }
     val committing = project in g.committing
     val pushing = project in g.pushing

@@ -20,10 +20,11 @@ struct DiffLine: Identifiable {
     // trimmed; for a hunk line, the trailing context snippet.
     let text: String
     let kind: DiffLineKind
-    // Hunk line only: the compact "@@ <new-start>" label and the number of shared
-    // leading whitespace columns trimmed from this hunk's code (0 = none).
-    let hunkLabel: String
-    let indentHint: Int
+    // Hunk line only: the unchanged lines left out before it (nil when its header has
+    // no numbers to tell by) and the number of shared leading whitespace columns
+    // trimmed from this hunk's code (0 = none).
+    var gap: DiffGap?
+    var indentHint = 0
     // Gutter line numbers: old-file number for removed + context, new-file number
     // for added + context.
     let oldNumber: Int?
@@ -43,7 +44,8 @@ enum DiffBlockKind { case hunk, code }
 struct DiffBlock: Identifiable {
     let id: Int
     let kind: DiffBlockKind
-    let hunkLabel: String
+    // What a hunk separator says: the lines left out there, and the code they're in.
+    let gap: DiffGap?
     let hunkContext: String
     let indentHint: Int
     let gutter: AttributedString
@@ -88,6 +90,18 @@ struct ParsedDiff {
         blocks = Self.buildBlocks(base: base, fg: fg, emphasis: emphasis, digits: digits)
     }
 
+    /// What's left out below the last hunk, when anything is: `total` is how many lines
+    /// the new file has. Without it, a hunk that ends in less than its three unchanged
+    /// lines ends with the file.
+    func gapBelow(total: Int?) -> DiffGap? {
+        guard let last = lines.last, let old = last.oldNumber, let new = last.newNumber else { return nil }
+        if let total {
+            return total > new ? DiffGap(place: .below, count: total - new, start: old + 1) : nil
+        }
+        let unchanged = lines.suffix(3).filter { $0.kind == .context }.count
+        return unchanged == 3 ? DiffGap(place: .below, count: nil, start: old + 1) : nil
+    }
+
     /// Parses hunk by hunk so each hunk's common leading indentation is trimmed and
     /// old/new line numbers are assigned by walking from the header's start lines.
     static func parse(_ diff: String) -> [DiffLine] {
@@ -99,6 +113,8 @@ struct ParsedDiff {
         // kept, it would render as a phantom numbered context line.
         if raw.last == "" { raw.removeLast() }
         var out: [DiffLine] = []
+        // The old file's line after the last hunk.
+        var reached = 1
         var i = 0
         let n = raw.count
         while i < n {
@@ -117,8 +133,12 @@ struct ParsedDiff {
             }
 
             let indent = commonIndent(codes.compactMap { isBlank($0.1) ? nil : $0.1 })
-            out.append(DiffLine(id: out.count, text: header.context, kind: .hunk,
-                                hunkLabel: header.newStart > 0 ? "@@ \(header.newStart)" : "@@",
+            // A hunk with none of the old file's lines names the line before it.
+            let start = codes.contains { $0.0 != .added } ? header.oldStart : header.oldStart + 1
+            let numbered = header.oldStart > 0 || header.newStart > 0
+            let gap = numbered && start >= reached
+                ? DiffGap(place: out.isEmpty ? .above : .between, count: start - reached, start: reached) : nil
+            out.append(DiffLine(id: out.count, text: header.context, kind: .hunk, gap: gap,
                                 indentHint: indent.count, oldNumber: nil, newNumber: nil))
             var oldNo = header.oldStart
             var newNo = header.newStart
@@ -132,9 +152,9 @@ struct ParsedDiff {
                 case .context: oldN = oldNo; newN = newNo; oldNo += 1; newNo += 1
                 case .hunk: break
                 }
-                out.append(DiffLine(id: out.count, text: trimmed, kind: kind, hunkLabel: "",
-                                    indentHint: 0, oldNumber: oldN, newNumber: newN))
+                out.append(DiffLine(id: out.count, text: trimmed, kind: kind, oldNumber: oldN, newNumber: newN))
             }
+            reached = start == header.oldStart ? oldNo : start
             i = j
         }
         return out
@@ -177,7 +197,7 @@ struct ParsedDiff {
 
     /// A removed `-- comment` reads `--- comment`, so `---` and `+++` name files only
     /// as the pair above a hunk.
-    private static func isFileHeader(_ raw: [String], _ i: Int) -> Bool {
+    static func isFileHeader(_ raw: [String], _ i: Int) -> Bool {
         func at(_ i: Int, _ prefix: String) -> Bool { raw.indices.contains(i) && raw[i].hasPrefix(prefix) }
         let line = raw[i]
         if line.hasPrefix("--- ") { return at(i + 1, "+++ ") && at(i + 2, "@@") }
@@ -200,7 +220,7 @@ struct ParsedDiff {
             .joined(separator: "\n")
     }
 
-    private static func parseHunkHeader(_ line: String) -> (oldStart: Int, newStart: Int, context: String) {
+    static func parseHunkHeader(_ line: String) -> (oldStart: Int, newStart: Int, context: String) {
         guard let open = line.range(of: "@@"),
               let close = line.range(of: "@@", range: open.upperBound..<line.endIndex) else {
             return (0, 0, "")
@@ -232,10 +252,14 @@ struct ParsedDiff {
         while i < n {
             let line = base[i]
             if line.kind == .hunk {
-                blocks.append(DiffBlock(id: id, kind: .hunk, hunkLabel: line.hunkLabel,
-                                        hunkContext: line.text, indentHint: line.indentHint,
-                                        gutter: empty, code: empty, rows: [], lineCount: 0, lines: []))
-                id += 1; i += 1
+                // Nothing to say where nothing was left out, as above a file's first line.
+                if line.gap?.count != 0 {
+                    blocks.append(DiffBlock(id: id, kind: .hunk, gap: line.gap,
+                                            hunkContext: line.text, indentHint: line.indentHint,
+                                            gutter: empty, code: empty, rows: [], lineCount: 0, lines: []))
+                    id += 1
+                }
+                i += 1
                 continue
             }
             var j = i
@@ -248,7 +272,7 @@ struct ParsedDiff {
                 let code = buildCodeBlock(range: c..<end, base: base, fg: fg, emphasis: emphasis, maxLen: runWidth)
                 let gutter = buildGutterBlock(range: c..<end, base: base, digits: digits)
                 let lines = (c..<end).map { codeLine($0, base: base, fg: fg, emphasis: emphasis, digits: digits) }
-                blocks.append(DiffBlock(id: id, kind: .code, hunkLabel: "", hunkContext: "",
+                blocks.append(DiffBlock(id: id, kind: .code, gap: nil, hunkContext: "",
                                         indentHint: 0, gutter: AttributedString(gutter),
                                         code: AttributedString(code),
                                         rows: base[c..<end].map(\.kind), lineCount: end - c,

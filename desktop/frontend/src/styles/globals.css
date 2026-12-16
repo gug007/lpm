@@ -17,7 +17,7 @@
   --bg-active: #e8e8e8;
   --text-primary: #1a1a1a;
   --text-secondary: #525252;
-  --text-muted: #6b6b6b;
+  --text-muted: #666666;
   --border: #e5e5e5;
   --accent-green: #22c55e;
   --accent-red: #ef4444;
@@ -67,7 +67,7 @@
   --terminal-selection: rgba(0, 122, 204, 0.2);
   --terminal-cursor: #383a42;
   --terminal-header: #ececec;
-  --terminal-header-text: #6e6e6e;
+  --terminal-header-text: #616161;
   --terminal-header-hover: rgba(0, 0, 0, 0.06);
   --terminal-header-active: rgba(0, 0, 0, 0.1);
   --terminal-header-border: rgba(0, 0, 0, 0.32);
@@ -78,7 +78,7 @@
   --git-added: #587c0c;
   --git-untracked: #007100;
   --git-deleted: #ad0707;
-  --git-ignored: #8e8e90;
+  --git-ignored: var(--text-muted);
   /* The sidebar's "origin has new commits" count and its Pull button. */
   --origin-label: var(--accent-sky-text);
   --origin-fill: color-mix(in srgb, var(--text-primary) 5%, var(--bg-hover));
@@ -95,7 +95,7 @@
   --bg-active: #333333;
   --text-primary: #e5e5e5;
   --text-secondary: #b3b3b3;
-  --text-muted: #919191;
+  --text-muted: #9c9c9c;
   --border: #2e2e2e;
   --accent-green: #4ade80;
   --accent-red: #f87171;
@@ -145,7 +145,7 @@
   --terminal-selection: #444444;
   --terminal-cursor: #cccccc;
   --terminal-header: #2d2d2d;
-  --terminal-header-text: #8e8e8e;
+  --terminal-header-text: #a5a5a5;
   --terminal-header-hover: rgba(255, 255, 255, 0.06);
   --terminal-header-active: rgba(255, 255, 255, 0.1);
   --terminal-header-border: rgba(255, 255, 255, 0.35);
@@ -156,7 +156,7 @@
   --git-added: #81b88b;
   --git-untracked: #73c991;
   --git-deleted: #c74e39;
-  --git-ignored: #8c8c8c;
+  --git-ignored: var(--text-muted);
   --origin-label: var(--accent-sky-text);
   --origin-fill: color-mix(in srgb, var(--text-primary) 7%, var(--bg-hover));
   --origin-fill-hover: color-mix(in srgb, var(--text-primary) 12%, var(--bg-hover));
@@ -189,8 +189,8 @@
    the app-chrome defaults. */
 .composer-terminal-surface {
   --composer-fg: var(--terminal-fg);
-  --composer-fg-secondary: color-mix(in srgb, var(--terminal-fg) 80%, var(--terminal-bg));
-  --composer-fg-muted: color-mix(in srgb, var(--terminal-fg) 65%, var(--terminal-bg));
+  --composer-fg-secondary: color-mix(in srgb, var(--terminal-fg) var(--terminal-secondary-share, 88%), var(--terminal-bg));
+  --composer-fg-muted: color-mix(in srgb, var(--terminal-fg) var(--terminal-muted-share, 76%), var(--terminal-bg));
   --composer-hover-bg: var(--terminal-header-hover);
   --composer-surface: color-mix(in srgb, var(--terminal-fg) 7%, var(--terminal-bg));
   --composer-active-bg: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
@@ -201,7 +201,8 @@
 
 /* The same for app chrome drawn straight on the terminal background (placeholders,
    the ended bar): a light app theme with a dark terminal theme would otherwise
-   put dark text on a dark panel. */
+   put dark text on a dark panel. The gray shares come from faintText.ts, which
+   keeps small text readable on any terminal theme. */
 /* Code's colours, for the background it's on: the app's light or dark, and in
    a terminal pane its theme's (`data-code-scheme`), which can be dark in a
    light app. Each token carries both (`tokenStyle` in highlight.ts). */
@@ -218,18 +219,16 @@
 
 .terminal-surface {
   --text-primary: var(--terminal-fg);
-  --text-secondary: color-mix(in srgb, var(--terminal-fg) 80%, var(--terminal-bg));
-  --text-muted: color-mix(in srgb, var(--terminal-fg) 60%, var(--terminal-bg));
+  --text-secondary: color-mix(in srgb, var(--terminal-fg) var(--terminal-secondary-share, 88%), var(--terminal-bg));
+  --text-muted: color-mix(in srgb, var(--terminal-fg) var(--terminal-muted-share, 76%), var(--terminal-bg));
   --bg-primary: var(--terminal-bg);
   --bg-hover: var(--terminal-header-hover);
   --border: color-mix(in srgb, var(--terminal-fg) 18%, transparent);
 }
 
 /* A tab's Conversation view, a whole pane of chrome on the terminal background:
-   its raised panels, and greys that keep small text at 4.5:1 on them. */
+   its raised panels and its faintest gray. */
 .conversation-surface {
-  --text-secondary: color-mix(in srgb, var(--terminal-fg) 88%, var(--terminal-bg));
-  --text-muted: color-mix(in srgb, var(--terminal-fg) 76%, var(--terminal-bg));
   --text-faint: var(--terminal-faint);
   --bg-secondary: color-mix(in srgb, var(--terminal-fg) 8%, var(--terminal-bg));
   --bg-active: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));

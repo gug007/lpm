@@ -168,7 +168,7 @@ export function GenerateRequestCard({
           title={ALLOW_KEYS}
         >
           {needsKey ? "Save and continue" : allowAsProject ? `Allow in ${project}` : "Allow"}
-          <kbd className="font-sans text-[11px] opacity-60">{ALLOW_KEYS}</kbd>
+          <kbd className="font-sans text-[11px] opacity-70">{ALLOW_KEYS}</kbd>
         </button>
       </div>
     </section>

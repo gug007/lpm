@@ -8,6 +8,7 @@ interface ShellCommandInputProps {
   onChange: (value: string) => void;
   autoFocus?: boolean;
   placeholder?: string;
+  ariaLabel?: string;
 }
 
 // A command field that reads like a shell line: a leading "$" prompt glyph with
@@ -18,6 +19,7 @@ export function ShellCommandInput({
   onChange,
   autoFocus,
   placeholder = "Enter a command…",
+  ariaLabel,
 }: ShellCommandInputProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -43,6 +45,7 @@ export function ShellCommandInput({
         autoCorrect="off"
         rows={1}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         className={`${FIELD_CLASS} block max-h-[160px] min-h-[36px] resize-none py-2 pl-7 pr-3 font-mono leading-snug`}
       />
     </div>

@@ -46,6 +46,36 @@ class BackgroundRunViewModelTest {
     }
 
     @Test
+    fun `the Mac tells when it finishes, once asked`() = runTest {
+        val t = demoSession()
+        val runId = t.store<ActionsStore>().startBackground(
+            "api-gateway",
+            "test",
+            "Test",
+            emptyMap()
+        )
+        val vm = BackgroundRunViewModel("api-gateway", runId, SessionKey.Live, t.sessions)
+        backgroundScope.launch { vm.uiState.collect() }
+        assertFalse(vm.uiState.value.tells)
+        backgroundScope.launch { vm.follow() }
+        t.settle(2_500)
+        assertTrue(vm.uiState.value.tells)
+        assertFalse(vm.uiState.value.told)
+
+        assertFalse("Demo Mode asks for no permission", vm.tellWhen("Test", on = true))
+        t.settle(500)
+        assertTrue(vm.uiState.value.told)
+        vm.tellWhen("Test", on = false)
+        t.settle(500)
+        assertFalse(vm.uiState.value.told)
+
+        vm.tellWhen("Test", on = true)
+        t.settle(8_000)
+        assertFalse(vm.uiState.value.told)
+        assertFalse(vm.uiState.value.tells)
+    }
+
+    @Test
     fun `Stop cancels the run on the Mac`() = runTest {
         val t = demoSession()
         val runId = t.store<ActionsStore>().startBackground(

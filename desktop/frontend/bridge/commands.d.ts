@@ -38,6 +38,9 @@ export function AgentConversationDetail(projectName: string, provider: import(".
 export function AgentConversationImage(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, index: number, agent?: string): Promise<import("../src/conversation/types").ConversationPicture>;
 export function AgentConversationSearch(projectName: string, query: string, exclude: string | null): Promise<import("../src/conversation/chatSearch").ChatSearch>;
 export function SetCopyPorts(name: string, step: number | null): Promise<void>;
+export function CopyScripts(name: string): Promise<import("../src/copyScripts").CopyScripts>;
+export function SetCopyScripts(name: string, setup: string, cleanup: string): Promise<import("../src/copyScripts").CopyScripts>;
+export function AllowCopyScripts(name: string): Promise<import("../src/copyScripts").CopyScripts>;
 export function PaletteChatSearch(projects: string[], query: string): Promise<{ hits: import("../src/palette/sources/chats").PaletteChatHit[]; searched: number; more: boolean }>;
 export function ListAgentSessions(projectName: string, limit: number, search: string): Promise<{ sessions: unknown[]; hasMore: boolean }>;
 export function ApplyClaudeLimits(...args: any[]): Promise<any>;
@@ -578,6 +581,8 @@ export function BrowserReload(...args: any[]): Promise<any>;
 export function InspectBrowser(...args: any[]): Promise<any>;
 export function PickInBrowser(...args: any[]): Promise<any>;
 export function CancelBrowserPick(...args: any[]): Promise<any>;
+export function PageErrors(id: string): Promise<import("../src/components/browser/pageErrors").PageErrorList>;
+export function ClearPageErrors(id: string): Promise<void>;
 export function TakeOpenLink(...args: any[]): Promise<any>;
 export function HideBrowser(...args: any[]): Promise<any>;
 export function CutPages(cut: { holes: import("../src/pageHoles/popupBoxes").PopupBox[]; through: boolean; dim: number }): Promise<void>;

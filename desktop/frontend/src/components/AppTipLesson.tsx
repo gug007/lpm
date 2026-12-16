@@ -21,7 +21,7 @@ export function AppTipLesson({ lesson }: { lesson: FooterLesson }) {
           <LessonThumbnail id={lesson.id} />
         </span>
         <span>{lesson.short}</span>
-        <span className="tabular-nums opacity-70">· {lessonLength(lesson.seconds)}</span>
+        <span className="tabular-nums">· {lessonLength(lesson.seconds)}</span>
       </button>
     </FooterCard>
   );

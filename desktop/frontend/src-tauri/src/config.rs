@@ -2778,7 +2778,10 @@ fn to_project_info(
         .map(|(pname, names)| json!({ "name": pname, "services": names }))
         .collect();
 
-    let held = repo_trust::held(&root, is_remote);
+    let mut held = repo_trust::held(&root, is_remote);
+    if !yaml.parent_name.is_empty() {
+        crate::copy_scripts::drop_held_entries(&mut held);
+    }
     let mut info = json!({
         "name": file_name,
         "session": session,

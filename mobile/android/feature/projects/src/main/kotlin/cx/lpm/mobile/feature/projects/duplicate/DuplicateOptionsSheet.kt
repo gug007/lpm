@@ -34,9 +34,12 @@ import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.CopyScripts
+import cx.lpm.mobile.core.model.CopyScriptsDraft
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.RunMode
+import cx.lpm.mobile.core.model.originalIn
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.about.AboutField
 import cx.lpm.mobile.feature.projects.about.AboutFieldRow
@@ -47,7 +50,8 @@ import cx.lpm.mobile.feature.projects.ui.PlainKeyboard
  * sidebar folder for a batch, a task to run in every copy, and the three git
  * toggles. Confirming hands the options back; the copies stream in through the
  * projects-changed push. With [onCopyPorts] (a Mac that takes it) the Options also
- * give each copy its own ports, read from [projects] and saved when flipped.
+ * give each copy its own ports, read from [projects] and saved when flipped; with
+ * [scriptActions], Advanced holds the [scripts] copies run.
  */
 @Composable
 fun DuplicateOptionsSheet(
@@ -60,11 +64,14 @@ fun DuplicateOptionsSheet(
     seedCount: Int? = null,
     canEditAbout: Boolean = false,
     projects: List<Project> = emptyList(),
-    onCopyPorts: ((Project, Boolean) -> Unit)? = null
+    onCopyPorts: ((Project, Boolean) -> Unit)? = null,
+    scripts: CopyScripts? = null,
+    scriptActions: CopyScriptsActions? = null
 ) {
     var options by remember(project.name) {
         mutableStateOf(duplicateSeed(project, defaults, seedPrompt, seedCount))
     }
+    var scriptsDraft by remember(project.name) { mutableStateOf(CopyScriptsDraft()) }
     val single = options.count == 1
     val confirm = if (options.runMode != RunMode.None) {
         if (single) {
@@ -94,6 +101,7 @@ fun DuplicateOptionsSheet(
                 GlassCapsuleButton(
                     text = confirm,
                     onClick = {
+                        scriptActions?.save?.invoke(project, scriptsDraft)
                         onConfirm(options)
                         sheet.dismiss(onDismiss)
                     },
@@ -138,6 +146,16 @@ fun DuplicateOptionsSheet(
                         onChange = { onCopyPorts(project, it) }
                     )
                 }
+            }
+            if (scriptActions != null) {
+                CopyScriptsSection(
+                    project = project,
+                    originalLabel = project.originalIn(projects).label,
+                    scripts = scripts,
+                    draft = scriptsDraft,
+                    onDraft = { scriptsDraft = it },
+                    actions = scriptActions
+                )
             }
         }
     }

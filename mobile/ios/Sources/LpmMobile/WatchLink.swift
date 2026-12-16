@@ -17,6 +17,15 @@ final class WatchLink: NSObject, WCSessionDelegate {
     @MainActor private lazy var answers = AgentAnswerSender()
     @MainActor private lazy var jobAnswers = JobAnswerSender()
     @MainActor private lazy var talk = WatchTalk()
+    /// When each agent's answer from the Watch went, until its Mac says it went on.
+    @MainActor private var answered: [String: Int] = [:]
+
+    /// A paired Watch has lpm Link, so what a waiting agent asks is worth reading for it.
+    static var hasWatch: Bool {
+        guard WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        return session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
+    }
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -57,10 +66,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
         switch request {
         case .list:
-            return WatchReply(items: await listed())
+            return await listed()
         case let .answer(item, action, text):
             let error = await answer(item: item, action: action, text: text)
-            return WatchReply(items: await listed(), error: error)
+            var reply = await listed()
+            reply.error = error
+            return reply
         case let .talkPlan(text):
             return await talk.plan(text)
         case let .talkRun(plan):
@@ -75,26 +86,41 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// withdraws notifications while it's away.
     @MainActor
     func sync() async {
-        guard WCSession.isSupported() else { return }
-        let session = WCSession.default
-        guard session.activationState == .activated, session.isWatchAppInstalled else { return }
+        guard Self.hasWatch else { return }
         _ = await listed()
     }
 
-    /// The list, also left with the Watch for when it next opens out of the
-    /// iPhone's reach.
+    /// The list and the agents at work, also left with the Watch for when it next opens
+    /// out of the iPhone's reach.
     @MainActor
-    private func listed() async -> [WatchItem] {
-        let items = await WatchItems.current(adding: demoAlerts())
-        let session = WCSession.default
-        if session.activationState == .activated, session.isPaired, session.isWatchAppInstalled {
-            try? session.updateApplicationContext(WatchWire.message(WatchReply(items: items)))
-        }
-        return items
+    private func listed() async -> WatchReply {
+        let agents = await knownAgents()
+        let reply = WatchReply(items: await WatchItems.current(adding: demoAlerts(), agents: agents),
+                               working: agents.working)
+        if Self.hasWatch { try? WCSession.default.updateApplicationContext(WatchWire.message(reply)) }
+        return reply
     }
+
+    /// Every Mac's agents as this iPhone knows them now. Only the open app's link is
+    /// live: in the background iOS may have cut it without a word.
+    @MainActor
+    private func knownAgents() async -> WatchAgents {
+        let demoMode = model?.demoMode == true
+        let onScreen = UIApplication.shared.applicationState != .background && model?.client?.isVerifying != true
+        let live = demoMode || onScreen ? model?.agentWidgetMac : nil
+        let saved = await Task.detached(priority: .userInitiated) {
+            (macs: AgentWidgetStore.load(), pushed: LiveActivityController.pushed())
+        }.value
+        // Demo Mode's rows can outlast it by a moment.
+        let macs = saved.macs.filter { demoMode || $0.id != DemoServer.serverId }
+        return WatchAgents(macs: macs, live: live, pushed: saved.pushed, answered: answered, now: Self.millis)
+    }
+
+    private static var millis: Int { Int(Date().timeIntervalSince1970 * 1000) }
 
     @MainActor
     private func answer(item: String, action: String, text: String?) async -> String? {
+        if WatchItems.isAgent(item) { return await answer(agent: item, action: action, text: text) }
         let center = UNUserNotificationCenter.current()
         let demo = demoAlerts()
         let note = await center.deliveredNotifications().first { $0.request.identifier == item }
@@ -116,11 +142,46 @@ final class WatchLink: NSObject, WCSessionDelegate {
             guard let answer = AgentAnswer(userInfo: content.userInfo, action: action, text: text) else {
                 return "Write an answer first."
             }
-            guard let note else { return WatchDemoItems.failure(await model?.answerLive(answer) ?? nil) }
-            let live = model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
-            outcome = await answers.send(answer, live: live, notification: note)
+            if let note {
+                outcome = await answers.send(answer, live: live, notification: note)
+            } else {
+                guard let sent = await model?.answerLive(answer) else { return WatchDemoItems.failure(nil) }
+                outcome = sent
+            }
+            remember(outcome, of: answer)
         }
         return outcome.failure
+    }
+
+    /// The same for an agent that waits without a notification: what its row on the
+    /// Agents widget was read from takes the answer.
+    @MainActor
+    private func answer(agent item: String, action: String, text: String?) async -> String? {
+        guard let agent = await knownAgents().waiting.first(where: { WatchItems.id($0) == item }) else {
+            return "It was answered or cleared already."
+        }
+        guard let button = agent.row.ask?.watchButtons.first(where: { $0.id == action }) else {
+            return "That button isn't on it any more."
+        }
+        guard let answer = AgentAnswer(agent, action: action, text: text) else {
+            return button.written ? "Write an answer first." : "That button isn't on it any more."
+        }
+        let outcome = await answers.send(answer, live: live)
+        remember(outcome, of: answer)
+        return outcome.failure
+    }
+
+    @MainActor
+    private var live: ((AgentAnswer) async -> AgentAnswerSender.Outcome?)? {
+        model.map { model in { answer in await model.answerLive(answer) } }
+    }
+
+    @MainActor
+    private func remember(_ outcome: AgentAnswerSender.Outcome, of answer: AgentAnswer) {
+        guard outcome == .sent, let macId = answer.serverId else { return }
+        let now = Self.millis
+        answered = answered.filter { now - $0.value < 60_000 }
+        answered[WatchAgents.identity(macId, answer.project, answer.key)] = now
     }
 
     @MainActor

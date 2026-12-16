@@ -32,7 +32,7 @@ export function LessonTopicFilter({
             className={`${TODO_CHIP} ${on ? TODO_CHIP_ON : TODO_CHIP_OFF}`}
           >
             {chip.label}
-            <span className="tabular-nums opacity-60">{chip.count}</span>
+            <span className="font-normal tabular-nums opacity-85">{chip.count}</span>
           </button>
         );
       })}

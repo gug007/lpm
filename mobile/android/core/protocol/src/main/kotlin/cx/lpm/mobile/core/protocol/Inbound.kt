@@ -22,6 +22,8 @@ import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.ComposerAction
 import cx.lpm.mobile.core.model.ControlOwner
+import cx.lpm.mobile.core.model.ConversationMode
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DictationEvent
 import cx.lpm.mobile.core.model.DirListing
@@ -251,7 +253,8 @@ sealed interface Inbound {
         val pullLatest: Boolean
     ) : Inbound
 
-    data class Remove(val error: String?) : Inbound
+    // `warning` says what went wrong in the copy's cleanup script; it's gone all the same.
+    data class Remove(val error: String?, val warning: String? = null) : Inbound
 
     // A restartService/stopService reply; `error` is null when the Mac took it.
     data class ServiceOp(val error: String?) : Inbound
@@ -263,8 +266,18 @@ sealed interface Inbound {
     // A setCopyPorts reply; the list refreshes off the projects-changed push.
     data class SetCopyPorts(val project: String, val error: String?) : Inbound
 
+    // A copyScripts, setCopyScripts or allowCopyScripts reply: the scripts as they are now.
+    data class CopyScriptsReply(
+        val project: String,
+        val scripts: CopyScripts?,
+        val error: String?
+    ) : Inbound
+
     // A link's site icon as a data URL; null when the site has none.
     data class LinkIcon(val url: String, val icon: String?) : Inbound
+
+    // A project file's text; null when it isn't text or the Mac couldn't send it whole.
+    data class File(val project: String, val path: String, val text: String?) : Inbound
     data class SetWorkStatus(val project: String, val error: String?) : Inbound
     data class SetAutoPull(val project: String, val error: String?) : Inbound
     data class ClaudeAccounts(val accounts: ClaudeAccountsReply?) : Inbound
@@ -456,6 +469,10 @@ sealed interface Inbound {
     // A stop sent from a chat: whether the agent handed the prompt back; null when it
     // couldn't be stopped.
     data class StopAgent(val reqId: String, val back: Boolean?) : Inbound
+
+    // The mode a tab's agent is in now, after a switch; `error` is a sentence to show.
+    data class AgentMode(val reqId: String, val mode: ConversationMode?, val error: String?) :
+        Inbound
 
     // What Claude Code's /status says, or why it couldn't be read.
     data class AgentStatus(val reqId: String, val reply: AgentStatusReply) : Inbound

@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.navigation.GitIssuesKey
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.Navigator
+import cx.lpm.mobile.core.navigation.OwnsBottomEdge
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.SheetPresentation
 import cx.lpm.mobile.feature.git.auto.GitAutoRoute
@@ -29,7 +30,7 @@ import cx.lpm.mobile.feature.git.review.GitReviewRoute
  * show in them.
  */
 fun EntryProviderScope<NavKey>.gitEntries(navigator: Navigator, slots: GitSlots = GitSlots()) {
-    entry<GitReviewKey> { key ->
+    entry<GitReviewKey>(metadata = OwnsBottomEdge.metadata) { key ->
         GitReviewRoute(
             key = key,
             onNavigate = navigator::navigate,

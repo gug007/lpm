@@ -51,6 +51,7 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.startcheck.StartCheckStore
 import cx.lpm.mobile.core.data.tabshare.TabShareStore
 import cx.lpm.mobile.core.data.talk.TalkStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.OpenTabStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
@@ -154,6 +155,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory { TabShareStore(it, clock) },
             SessionStore.Factory(::TalkStore),
             SessionStore.Factory(::RunAfterStore),
+            SessionStore.Factory(::TellWhenStore),
             SessionStore.Factory(::TodosStore),
             SessionStore.Factory(::QueuedPromptsStore),
             SessionStore.Factory(::LinkIconStore),

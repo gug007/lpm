@@ -58,106 +58,105 @@ private val storefrontPackageJson = """
 
 private val checkoutFormTsx = """
     "use client"
-
     import { useState } from "react"
-    import { z } from "zod"
-    import { createPaymentIntent } from "../lib/payments"
+    import { Button } from "@/components/ui/button"
+    import { Input } from "@/components/ui/input"
+    import { formatPrice } from "@/lib/format"
+    import { createPaymentIntent, type PaymentMethod } from "@/lib/payments"
+    import { PaymentMethodPicker } from "./PaymentMethodPicker"
 
-    const checkoutSchema = z.object({
-      email: z.string().email("Enter a valid email"),
-      name: z.string().min(2, "Enter the name on the card"),
-      card: z.string().regex(/^\d{16}$/, "Enter a 16-digit card number"),
-      expiry: z.string().regex(/^\d{2}\/\d{2}$/, "Use MM/YY"),
-      cvc: z.string().regex(/^\d{3,4}$/, "Enter the security code"),
-    })
+    type CheckoutFormProps = {
+      cart: Cart
+      onComplete: () => void
+    }
 
-    type Errors = Partial<Record<string, string>>
-
-    export function CheckoutForm({ total }: { total: number }) {
-      const [errors, setErrors] = useState<Errors>({})
+    export function CheckoutForm({ cart, onComplete }: CheckoutFormProps) {
+      const [email, setEmail] = useState("")
+      const [method, setMethod] = useState<PaymentMethod>("card")
       const [submitting, setSubmitting] = useState(false)
+      const [error, setError] = useState<string | null>(null)
 
-      async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+      async function handleSubmit(event: React.FormEvent) {
         event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const parsed = checkoutSchema.safeParse(Object.fromEntries(form))
-        if (!parsed.success) {
-          setErrors(Object.fromEntries(
-            parsed.error.issues.map(issue => [issue.path[0], issue.message]),
-          ))
-          return
-        }
-        setErrors({})
         setSubmitting(true)
+        setError(null)
         try {
-          await createPaymentIntent({ amount: total, email: parsed.data.email })
+          const intent = await createPaymentIntent(cart, method)
+          await submitOrder({ email, intent, items: cart.items })
+          onComplete()
+        } catch {
+          setError("Payment failed. Please try again.")
         } finally {
           setSubmitting(false)
         }
       }
 
       return (
-        <form onSubmit={onSubmit} className="grid gap-4">
-          <Field name="email" label="Email" error={errors.email} />
-          <Field name="name" label="Name on card" error={errors.name} />
-          <Field name="card" label="Card number" error={errors.card} inputMode="numeric" />
-          <div className="grid grid-cols-2 gap-4">
-            <Field name="expiry" label="Expiry" error={errors.expiry} placeholder="MM/YY" />
-            <Field name="cvc" label="CVC" error={errors.cvc} inputMode="numeric" />
-          </div>
-          <button type="submit" disabled={submitting} className="btn-primary">
-            {submitting ? "Processing…" : "Pay now"}
-          </button>
+        <form onSubmit={handleSubmit} className="grid gap-4">
+          <Input
+            type="email"
+            name="email"
+            label="Email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <PaymentMethodPicker value={method} onChange={setMethod} />
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Placing order…" : `Pay ${"$"}{formatPrice(cart.total)}`}
+          </Button>
         </form>
       )
     }
 """.trimIndent()
 
 private val checkoutPageTsx = """
-    import { CheckoutForm } from "../../components/CheckoutForm"
-    import { OrderSummary } from "../../components/OrderSummary"
-    import { getCart } from "../../lib/cart"
+    import { CheckoutForm } from "@/components/CheckoutForm"
+    import { OrderSummary } from "@/components/OrderSummary"
+    import { getCart } from "@/lib/cart"
 
-    export const metadata = { title: "Checkout — storefront" }
+    export const metadata = { title: "Checkout" }
 
     export default async function CheckoutPage() {
       const cart = await getCart()
+
       return (
-        <main className="mx-auto max-w-2xl px-6 py-12">
-          <h1 className="text-2xl font-semibold">Checkout</h1>
-          <OrderSummary items={cart.items} total={cart.total} />
-          <CheckoutForm total={cart.total} />
+        <main className="mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]">
+          <section>
+            <h1 className="text-2xl font-semibold">Checkout</h1>
+            <CheckoutForm cart={cart} />
+          </section>
+          <OrderSummary cart={cart} />
         </main>
       )
     }
 """.trimIndent()
 
 private val paymentsTs = """
-    import { z } from "zod"
+    import type { Cart } from "./cart"
 
-    const intentResponse = z.object({
-      id: z.string(),
-      clientSecret: z.string(),
-      status: z.enum(["requires_confirmation", "succeeded"]),
-    })
+    export type PaymentMethod = "card" | "apple-pay"
 
-    export type PaymentIntent = z.infer<typeof intentResponse>
+    export type PaymentIntent = {
+      id: string
+      amount: number
+      method: PaymentMethod
+    }
 
-    export async function createPaymentIntent(input: { amount: number; email: string }) {
+    export async function createPaymentIntent(
+      cart: Cart,
+      method: PaymentMethod,
+    ): Promise<PaymentIntent> {
       const res = await fetch("/api/payments/intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ amount: cart.total, method }),
       })
-      if (!res.ok) throw new Error("Payment intent failed")
-      return intentResponse.parse(await res.json())
-    }
-
-    export function formatAmount(cents: number) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-      }).format(cents / 100)
+      if (!res.ok) throw new Error("Could not start the payment")
+      return res.json()
     }
 """.trimIndent()
 
@@ -168,18 +167,17 @@ private val storefrontReadme = """
 
     ## Getting started
 
-    - `npm install`
-    - `npm run dev` — web on :3000
-    - `npm run api` — API on :4000
+    ```sh
+    npm install
+    npm run dev
+    ```
 
-    ## Scripts
+    ## Payments
 
-    - `npm test` — run the unit tests
-    - `npm run lint` — lint the codebase
+    Checkout talks to the new payments module in `lib/payments.ts`. Set
+    `PAYMENT_API_KEY` in `.env.local` before testing the flow locally.
 
-    ## Structure
+    ## Deployment
 
-    - `app/` — routes (App Router)
-    - `components/` — UI components
-    - `lib/` — payments, cart, and API helpers
+    Merging to `main` deploys to production. `npm test` and `npm run lint` run first.
 """.trimIndent()

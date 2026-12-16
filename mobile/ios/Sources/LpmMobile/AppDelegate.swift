@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             AgentAnswerSender.registerCategories()
             LiveAnswerIntent.handler = { [weak self] intent in
                 guard let self else { return }
-                await self.answers.send(AgentAnswer(intent), live: self.answerLive)
+                await self.answers.sendFromLiveActivity(AgentAnswer(intent), live: self.answerLive)
             }
             wireWidgetAnswers()
             OpenLpmIntent.handler = { [weak self] place in
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // The Mac this clear came from (absent on old Macs), so a clear only
         // withdraws notifications posted by the same Mac.
         let incomingServerId = payload["serverId"] as? String
-        AgentWidgetStore.apply(clear: clears, serverId: incomingServerId)
+        let moved = AgentWidgetStore.apply(clear: clears, serverId: incomingServerId)
         Task { await AgentReminders.withdraw(identities: targets, serverId: incomingServerId) }
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
@@ -205,7 +205,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 else { return nil }
                 return note.request.identifier
             }
-            guard !ids.isEmpty else { completionHandler(.noData); return }
+            // The Watch also lists an agent whose notification was cleared here.
+            guard moved || !ids.isEmpty else { completionHandler(.noData); return }
             center.removeDeliveredNotifications(withIdentifiers: ids)
             Task { @MainActor in
                 await WatchLink.shared.sync()
@@ -222,7 +223,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let info = notification.request.content.userInfo
-        // The phone's own banner for another agent waiting is meant for the open app.
+        // The phone's own banners are meant for the open app, and so is a command's end
+        // the Mac sent just as it was opened: nothing else here says it.
         if info[WaitingHeadsUp.marker] as? Bool == true {
             completionHandler([.banner, .list, .sound])
             return

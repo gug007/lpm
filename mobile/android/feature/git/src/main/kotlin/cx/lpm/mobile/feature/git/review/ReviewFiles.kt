@@ -3,7 +3,9 @@ package cx.lpm.mobile.feature.git.review
 import cx.lpm.mobile.core.data.git.GitDiffKey
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.model.GitFile
+import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.feature.git.data.DiffGapsState
 import cx.lpm.mobile.feature.git.data.ReviewDraftsState
 
 /**
@@ -15,6 +17,12 @@ internal data class Folds(
     val expanded: Set<String> = emptySet()
 )
 
+/** What's put on the files' diffs here: comments, by scope, and their opened gaps. */
+internal data class ReviewAdditions(
+    val comments: Map<String, List<ReviewComment>> = emptyMap(),
+    val gaps: DiffGapsState = DiffGapsState()
+)
+
 /** [files] with what's loaded for each under [key], whose diffs and Viewed marks they read. */
 internal fun reviewFiles(
     key: String,
@@ -23,9 +31,11 @@ internal fun reviewFiles(
     d: ReviewDraftsState,
     folds: Folds,
     parsed: Map<String, ParsedDiff>,
+    additions: ReviewAdditions = ReviewAdditions(),
     selected: (String) -> Boolean = { true }
 ): List<ReviewFile> {
     val changed = d.changedSinceViewed[key].orEmpty()
+    val noted = additions.comments[key].orEmpty().groupBy { it.path }
     return files.map { file ->
         val diffKey = GitDiffKey(key, file.path)
         val viewed = g.isViewed(key, file.path)
@@ -38,7 +48,11 @@ internal fun reviewFiles(
             viewed = viewed,
             collapsed = folds.collapsed[file.path] ?: viewed,
             expanded = file.path in folds.expanded,
-            changedSince = changed[file.path]
+            changedSince = changed[file.path],
+            comments = noted[file.path].orEmpty(),
+            fileLines = additions.gaps.opened[diffKey]
+                ?.takeIf { it.diff == g.diffs[diffKey]?.diff }?.file?.size,
+            gapStep = additions.gaps.steps[diffKey]
         )
     }
 }

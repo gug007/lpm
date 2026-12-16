@@ -30,21 +30,33 @@ func name(_ kind: DiffLineKind) -> String {
     }
 }
 
+func gap(_ gap: DiffGap?) -> Any {
+    gap.map { "\($0.place) \($0.count.map(String.init) ?? "?") from \($0.start)" } as Any? ?? NSNull()
+}
+
 var results: [[String: Any]] = []
 for c in cases {
     let caseName = c["name"] as! String
     let ext = c["ext"] as? String ?? ""
-    if let diff = c["diff"] as? String {
+    if let diff = c["diff"] as? String, let file = c["file"] as? String {
+        let opened = (c["opened"] as! [[Int]]).map { $0[0]...$0[1] }
+        results.append([
+            "name": caseName,
+            "expanded": DiffExpansion.text(diff, file: DiffExpansion.lines(file), opened: opened)
+                as Any? ?? NSNull(),
+        ])
+    } else if let diff = c["diff"] as? String {
         let parsed = ParsedDiff(diff, ext: ext)
         results.append([
             "name": caseName,
             "added": parsed.addedCount,
             "removed": parsed.removedCount,
+            "gapBelow": gap(parsed.gapBelow(total: nil)),
             "prompt": ParsedDiff.promptDiff(diff),
             "lines": parsed.lines.map { line -> [String: Any] in
                 [
                     "id": line.id, "text": line.text, "kind": name(line.kind),
-                    "hunkLabel": line.hunkLabel, "indentHint": line.indentHint,
+                    "gap": gap(line.gap), "indentHint": line.indentHint,
                     "old": line.oldNumber as Any? ?? NSNull(),
                     "new": line.newNumber as Any? ?? NSNull(),
                 ]
@@ -52,7 +64,7 @@ for c in cases {
             "blocks": parsed.blocks.map { block -> [String: Any] in
                 [
                     "id": block.id, "kind": block.kind == .hunk ? "hunk" : "code",
-                    "hunkLabel": block.hunkLabel, "hunkContext": block.hunkContext,
+                    "gap": gap(block.gap), "hunkContext": block.hunkContext,
                     "indentHint": block.indentHint, "lineCount": block.lineCount,
                     "rows": block.rows.map(name),
                     "gutter": block.gutter.string, "gutterRuns": runs(block.gutter),

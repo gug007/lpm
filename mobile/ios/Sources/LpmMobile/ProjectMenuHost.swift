@@ -79,7 +79,7 @@ struct ProjectMenuHost: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var git = sharedGit ?? ownGit
         content
-            .navigationDestination(isPresented: $git.changes) { GitReviewView(project: project).environment(model) }
+            .navigationDestination(isPresented: $git.changes) { GitReviewView(project: project, from: terminal?.id).environment(model) }
             .navigationDestination(isPresented: $git.issues) { RepoIssuesScreen(project: project).environment(model) }
             .navigationDestination(isPresented: $git.waiting) { PrInboxScreen(project: project).environment(model) }
             .navigationDestination(isPresented: $showFiles) { ProjectFilesScreen(project: project).environment(model) }
@@ -200,6 +200,7 @@ struct ProjectMenuHost: ViewModifier {
                                       onWaitingReview: model.prReview.canReview(project.name) ? { git.waiting = true } : nil,
                                       onReviewers: ownPr.map { key in { reviewersFor = key } },
                                       onUpdateBranch: ownPr.map { key in { updateBranch(key) } },
+                                      terminal: terminal,
                                       onFind: onFind,
                                       onFinishPaused: finishPaused,
                                       onUndoTurns: onUndoTurns,

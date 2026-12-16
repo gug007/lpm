@@ -126,7 +126,7 @@ class FilePreviewViewModelTest {
         val vm = preview(demo(), FilePreviewKey("storefront", listOf("lib/payments.ts"), line = 12))
         val ready = vm.uiState.value.phase as FileFetch.Phase.Ready
         assertEquals(FilePreviewKind.Text, ready.kind)
-        assertTrue(vm.uiState.value.text!!.startsWith("import { z } from \"zod\""))
+        assertTrue(vm.uiState.value.text!!.startsWith("import type { Cart } from \"./cart\""))
         assertTrue(ready.file.exists())
         screens.clear()
         testScheduler.runCurrent()

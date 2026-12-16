@@ -24,6 +24,8 @@ import cx.lpm.mobile.feature.terminal.keys.cap
 import cx.lpm.mobile.feature.terminal.keys.icon
 import cx.lpm.mobile.feature.terminal.keys.spoken
 
+private val RowInset = 12.dp
+
 /** The reader's keys, and what they do beyond typing: ctrl, a command, and Edit Keys. */
 internal class KeyBarControls(
     val setup: KeyBarSetup = KeyBarSetup(),
@@ -46,7 +48,7 @@ internal class KeyBarControls(
  * An agent tab that can show its conversation starts the row with the other [view].
  * While the conversation shows, the row keeps the keys that stop the agent and
  * offers the reader's replies that go out as Send sends them, unless [onReply] is
- * null, and ends with the conversation's [context] meter.
+ * null.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,11 +58,11 @@ internal fun SpecialKeyBar(
     modifier: Modifier = Modifier,
     view: TerminalViewChoice? = null,
     onReply: ((String) -> Unit)? = null,
-    context: (@Composable (Modifier) -> Unit)? = null,
     controls: KeyBarControls = KeyBarControls()
 ) {
     val setup = controls.setup
     val chat = view?.mode == TerminalViewMode.Conversation
+    val scroll = rememberScrollState()
     Row(
         modifier = modifier.swipeDownDismissesKeyboard(onDismiss = onHideKeyboard),
         verticalAlignment = Alignment.CenterVertically
@@ -68,8 +70,9 @@ internal fun SpecialKeyBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .fadingEdges(scroll, RowInset)
+                .horizontalScroll(scroll)
+                .padding(horizontal = RowInset, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -94,9 +97,6 @@ internal fun SpecialKeyBar(
                     BarKey(key, onKey, controls)
                 }
             }
-        }
-        if (chat && context != null) {
-            context(Modifier.padding(end = if (WindowInsets.isImeVisible) 4.dp else 12.dp))
         }
         if (WindowInsets.isImeVisible) {
             ComposerDivider(vertical = true, alpha = 1f)

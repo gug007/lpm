@@ -82,11 +82,10 @@ fn another_account_shows_by_its_label() {
 fn a_plain_shell_carries_no_agent() {
     assert_eq!(launch_request(&json!({ "project": "p" })), None);
     assert_eq!(launch_request(&json!({ "agent": " " })), None);
-    let req =
-        launch_request(&json!({ "agent": "claude", "model": "opus", "prompt": "go" })).unwrap();
+    let asked = json!({ "agent": "claude", "model": "opus", "mode": "plan", "prompt": "go" });
     assert_eq!(
-        req,
-        json!({ "agent": "claude", "model": "opus", "effort": "", "prompt": "go" })
+        launch_request(&asked).unwrap(),
+        json!({ "agent": "claude", "model": "opus", "effort": "", "mode": "plan", "prompt": "go" })
     );
 }
 

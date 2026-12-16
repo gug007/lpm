@@ -37,6 +37,9 @@ services:
 | `autoPull` | `true` or `false`: whether the app fast-forwards this project from origin by itself; omit to follow the parent or the Settings mode. See [Auto pull](#auto-pull). |
 | `copyPorts` | On an original: `true` (or a step such as `10`) gives each copy and worktree its own ports, so they run side by side; omit for copies on the original's ports. See [Ports in copies](#ports-in-copies). |
 | `copySlot` | Written by lpm in each copy: which of the original's copies it is, for its ports. Keep it as returned; do not author it. |
+| `copySetup` | On an original: a command run in each new copy and worktree once it's made, before anything starts in it. See [Setup and cleanup scripts for copies](#setup-and-cleanup-scripts-for-copies). |
+| `copyCleanup` | On an original: a command run in a copy or worktree just before it's deleted. |
+| `copyScripts` | `false`, written by lpm in a copy of a pull request from a fork: neither script runs in it. Keep it as returned; do not author it. |
 | `work_status` | Status badge written by the app's status menu. Keep it as returned; do not author it. |
 | `terminal` | `shell`: what this project's plain terminals open in on this computer; see [Terminal shell](#terminal-shell). |
 | `extends` | Bare template names whose actions sit under this file's; see `sharing.md`. |
@@ -211,7 +214,7 @@ worktreeFiles:
 
 Without `worktreeFiles`, worktrees copy the ignored files that look like local configuration (`.env*` other than templates, `*.local`, keys); `worktreeFiles: {}` brings none. The New worktree dialog's Options write this key, and a worktree of a worktree uses the original project's choice.
 
-The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and Claude account choice (`claudeAccount` or `claudeAccounts`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `autoPull`, `copySlot`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, and `copyPorts` there.
+The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and Claude account choice (`claudeAccount` or `claudeAccounts`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `autoPull`, `copySlot`, `copyScripts`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, `copyPorts`, `copySetup`, and `copyCleanup` there.
 
 `lpm config get` and `lpm config apply` with `--layer project --project <duplicate>` read and write the parent's file, so a change there reaches the parent and every copy.
 
@@ -238,6 +241,23 @@ services:
 - With `copyPorts` set, each service starts with `PORT` (its own port), `LPM_PORT_<SERVICE>` for every service with a port (`LPM_PORT_API`), and `LPM_PORT_OFFSET`, in the original too. Write `$PORT` in a command that would otherwise name its port: Next.js and Express read `PORT` by themselves; Vite needs `--port $PORT --strictPort`, Django `runserver $PORT`. A command that writes its port (`-p 3000`) starts every copy on that same port.
 - In a copy, an `env` value or `ready` check that names one of the original's local ports (`http://localhost:3000`, `ready: 8000`, a key ending in `PORT`) points at the copy's. `env` values aren't expanded, so use `$LPM_PORT_API` in `cmd`, not in `env`.
 - Docker Compose services need their host ports from the variables, for example `"${LPM_PORT_DB}:5432"`.
+
+### Setup and cleanup scripts for copies
+
+The original's `copySetup` runs in each new copy or worktree once its files and dependencies are in place, and `copyCleanup` runs in a copy just before it is deleted. Both run however the copy was made or deleted: the app, the CLI, Talk, an automation, or a phone. The dialogs' **Advanced** section writes these keys.
+
+```yaml
+name: myapp
+root: ~/Projects/myapp
+copySetup: npm run db:create -- "$LPM_PROJECT_NAME" && npm run db:seed
+copyCleanup: npm run db:drop -- "$LPM_PROJECT_NAME"
+```
+
+- Both run in the copy's folder through the login shell (Git for Windows bash on Windows), with no terminal to answer from. `LPM_PROJECT_NAME` is the copy's project id, `LPM_ORIGINAL_ROOT` the original's folder, and with `copyPorts` set the copy's `LPM_PORT_<SERVICE>` variables are there too.
+- Join steps with `&&` so that a failed one stops the rest. A setup script that fails, or runs past 30 minutes, leaves the copy in place and starts nothing in it. A cleanup script that fails, or runs past 5 minutes, doesn't stop the delete; lpm says what it printed.
+- Put a script the whole team wants in the repo's `.lpm.yml`. The project file's own key wins over it, and `""` there turns the repo's off. lpm runs a script from `.lpm.yml` only after the user allows it in the app, and asks again when it changes.
+- A copy always uses its original's scripts, never ones its own branch brings. Copies of a pull request from a fork run neither. SSH projects have none.
+- Use an action instead for something to run on demand, and `worktreeFiles` for ignored files a worktree needs.
 
 ## Project detection
 

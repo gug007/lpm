@@ -57,6 +57,9 @@ struct DemoWorld {
         // copy's `copySlot`, as their YAML would hold them (DemoCopyPorts).
         var copyPorts: Int? = nil
         var copySlot: Int? = nil
+        // An original's `copySetup` and `copyCleanup` (DemoCopyScripts).
+        var copySetup = ""
+        var copyCleanup = ""
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = nil
         var claudeAccounts: [String]? = nil
@@ -75,6 +78,14 @@ struct DemoWorld {
 
     var projects: [Project] = []
     var claude = ClaudeDemo()
+
+    struct TerminalRun {
+        var run: String
+        var name: String
+        var startedAt: Int
+        /// How it went, once it's over.
+        var over: String?
+    }
 
     struct BgRunLine {
         var at: Double
@@ -99,6 +110,11 @@ struct DemoWorld {
     var backgroundRuns: [BgRun] = []
     // Actions waiting to run after something, as the Mac holds them (run_after.rs).
     var runAfterWaits: [[String: Any]] = []
+    /// What the phone asked to be told the end of, as the Mac lists it (DemoTellWhen.swift).
+    var tellWhenWaits: [[String: Any]] = []
+    /// The command at work in each plain terminal, or the last one there.
+    var terminalRuns: [String: TerminalRun] = [:]
+    var terminalRunSeq = 0
     var limitReminders: [[String: Any]] = []
     // The Mac's to-dos (todos.rs), with the rev each change bumps.
     var todos = DemoTodo.seed()
@@ -189,6 +205,8 @@ struct DemoWorld {
         var tabKey: String?
         // A Claude tab whose turn stopped at a usage limit, as the Mac lists it.
         var limitStop: [String: Any]?
+        // The permission mode its Claude is in.
+        var mode = "default"
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: [[String: Any]] = []
         // Waits for its agent, then closes.
@@ -453,6 +471,7 @@ struct DemoWorld {
         seedConfig()
         seedHistory(nowMs: nowMs)
         seedSeenAgents(nowMs: nowMs)
+        seedAgentAtWork(nowMs: nowMs)
     }
 
     private mutating func seedProjects() {

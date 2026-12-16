@@ -8,12 +8,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 2 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 3",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -239,6 +239,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  \n10  ",
           "gutterRuns" : [
             [
@@ -333,7 +334,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -606,12 +606,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "between 2 from 9",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "type CheckoutFormProps = {",
-          "hunkLabel" : "@@ 13",
           "id" : 2,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -933,6 +933,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "13  \n14  \n15  \n16  \n17  \n18  \n19  \n20  \n21  \n22  \n19  \n20  \n23  \n24  \n25  \n26  \n27  \n28  \n29  \n30  \n31  \n32  \n33  ",
           "gutterRuns" : [
             [
@@ -1207,7 +1208,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 3,
           "indentHint" : 0,
           "kind" : "code",
@@ -1861,12 +1861,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "between 10 from 22",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "export function CheckoutForm({ cart, onComplete }: CheckoutFormProps) {",
-          "hunkLabel" : "@@ 44",
           "id" : 4,
           "indentHint" : 6,
           "kind" : "hunk",
@@ -1948,6 +1948,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "44  \n45  \n46  \n47  \n48  \n49  \n50  \n51  ",
           "gutterRuns" : [
             [
@@ -2042,7 +2043,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 5,
           "indentHint" : 0,
           "kind" : "code",
@@ -2233,9 +2233,10 @@
           ]
         }
       ],
+      "gapBelow" : "below ? from 38",
       "lines" : [
         {
-          "hunkLabel" : "@@ 3",
+          "gap" : "above 2 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -2244,7 +2245,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -2253,7 +2254,7 @@
           "text" : "import { Button } from \"@\/components\/ui\/button\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -2262,7 +2263,7 @@
           "text" : "import { Input } from \"@\/components\/ui\/input\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -2271,7 +2272,7 @@
           "text" : "import { formatPrice } from \"@\/lib\/format\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -2280,7 +2281,7 @@
           "text" : "import { createPaymentIntent, type PaymentMethod } from \"@\/lib\/payments\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -2289,7 +2290,7 @@
           "text" : "import { PaymentMethodPicker } from \".\/PaymentMethodPicker\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -2298,7 +2299,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -2307,7 +2308,7 @@
           "text" : "type CheckoutFormProps = {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "context",
@@ -2316,7 +2317,7 @@
           "text" : "  cart: Cart"
         },
         {
-          "hunkLabel" : "@@ 13",
+          "gap" : "between 2 from 9",
           "id" : 9,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -2325,7 +2326,7 @@
           "text" : "type CheckoutFormProps = {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "context",
@@ -2334,7 +2335,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "context",
@@ -2343,7 +2344,7 @@
           "text" : "export function CheckoutForm({ cart, onComplete }: CheckoutFormProps) {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "context",
@@ -2352,7 +2353,7 @@
           "text" : "  const [email, setEmail] = useState(\"\")"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "added",
@@ -2361,7 +2362,7 @@
           "text" : "  const [method, setMethod] = useState<PaymentMethod>(\"card\")"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "context",
@@ -2370,7 +2371,7 @@
           "text" : "  const [submitting, setSubmitting] = useState(false)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "added",
@@ -2379,7 +2380,7 @@
           "text" : "  const [error, setError] = useState<string | null>(null)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 16,
           "indentHint" : 0,
           "kind" : "context",
@@ -2388,7 +2389,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 17,
           "indentHint" : 0,
           "kind" : "context",
@@ -2397,7 +2398,7 @@
           "text" : "  async function handleSubmit(event: React.FormEvent) {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 18,
           "indentHint" : 0,
           "kind" : "context",
@@ -2406,7 +2407,7 @@
           "text" : "    event.preventDefault()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 19,
           "indentHint" : 0,
           "kind" : "context",
@@ -2415,7 +2416,7 @@
           "text" : "    setSubmitting(true)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 20,
           "indentHint" : 0,
           "kind" : "removed",
@@ -2424,7 +2425,7 @@
           "text" : "    await submitOrder({ email, items: cart.items })"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 21,
           "indentHint" : 0,
           "kind" : "removed",
@@ -2433,7 +2434,7 @@
           "text" : "    onComplete()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 22,
           "indentHint" : 0,
           "kind" : "added",
@@ -2442,7 +2443,7 @@
           "text" : "    setError(null)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 23,
           "indentHint" : 0,
           "kind" : "added",
@@ -2451,7 +2452,7 @@
           "text" : "    try {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 24,
           "indentHint" : 0,
           "kind" : "added",
@@ -2460,7 +2461,7 @@
           "text" : "      const intent = await createPaymentIntent(cart, method)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 25,
           "indentHint" : 0,
           "kind" : "added",
@@ -2469,7 +2470,7 @@
           "text" : "      await submitOrder({ email, intent, items: cart.items })"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 26,
           "indentHint" : 0,
           "kind" : "added",
@@ -2478,7 +2479,7 @@
           "text" : "      onComplete()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 27,
           "indentHint" : 0,
           "kind" : "added",
@@ -2487,7 +2488,7 @@
           "text" : "    } catch {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 28,
           "indentHint" : 0,
           "kind" : "added",
@@ -2496,7 +2497,7 @@
           "text" : "      setError(\"Payment failed. Please try again.\")"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 29,
           "indentHint" : 0,
           "kind" : "added",
@@ -2505,7 +2506,7 @@
           "text" : "    } finally {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 30,
           "indentHint" : 0,
           "kind" : "added",
@@ -2514,7 +2515,7 @@
           "text" : "      setSubmitting(false)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 31,
           "indentHint" : 0,
           "kind" : "added",
@@ -2523,7 +2524,7 @@
           "text" : "    }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 32,
           "indentHint" : 0,
           "kind" : "context",
@@ -2532,7 +2533,7 @@
           "text" : "  }"
         },
         {
-          "hunkLabel" : "@@ 44",
+          "gap" : "between 10 from 22",
           "id" : 33,
           "indentHint" : 6,
           "kind" : "hunk",
@@ -2541,7 +2542,7 @@
           "text" : "export function CheckoutForm({ cart, onComplete }: CheckoutFormProps) {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 34,
           "indentHint" : 0,
           "kind" : "context",
@@ -2550,7 +2551,7 @@
           "text" : "  onChange={(e) => setEmail(e.target.value)}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 35,
           "indentHint" : 0,
           "kind" : "context",
@@ -2559,7 +2560,7 @@
           "text" : "  required"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 36,
           "indentHint" : 0,
           "kind" : "context",
@@ -2568,7 +2569,7 @@
           "text" : "\/>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 37,
           "indentHint" : 0,
           "kind" : "added",
@@ -2577,7 +2578,7 @@
           "text" : "<PaymentMethodPicker value={method} onChange={setMethod} \/>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 38,
           "indentHint" : 0,
           "kind" : "added",
@@ -2586,7 +2587,7 @@
           "text" : "{error && <p className=\"text-sm text-red-600\">{error}<\/p>}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 39,
           "indentHint" : 0,
           "kind" : "context",
@@ -2595,7 +2596,7 @@
           "text" : "<Button type=\"submit\" disabled={submitting}>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 40,
           "indentHint" : 0,
           "kind" : "context",
@@ -2604,7 +2605,7 @@
           "text" : "  {submitting ? \"Placing order…\" : `Pay ${formatPrice(cart.total)}`}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 41,
           "indentHint" : 0,
           "kind" : "context",
@@ -2620,28 +2621,6 @@
     {
       "added" : 9,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " import { CheckoutForm } from \"@\/components\/CheckoutForm\"                              \n+import { OrderSummary } from \"@\/components\/OrderSummary\"                              \n import { getCart } from \"@\/lib\/cart\"                                                  \n                                                                                       \n+export const metadata = { title: \"Checkout\" }                                         \n+                                                                                      \n export default async function CheckoutPage() {                                        \n   const cart = await getCart()                                                        \n                                                                                       \n   return (                                                                            \n-    <main className=\"mx-auto max-w-lg px-4 py-8\">                                     \n-      <h1 className=\"text-2xl font-semibold\">Checkout<\/h1>                            \n-      <CheckoutForm cart={cart} \/>                                                    \n+    <main className=\"mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]\">\n+      <section>                                                                       \n+        <h1 className=\"text-2xl font-semibold\">Checkout<\/h1>                          \n+        <CheckoutForm cart={cart} \/>                                                  \n+      <\/section>                                                                      \n+      <OrderSummary cart={cart} \/>                                                    \n     <\/main>                                                                           \n   )                                                                                   \n }                                                                                     ",
           "codeRuns" : [
@@ -2976,6 +2955,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  \n10  \n 8  \n 9  \n10  \n11  \n12  \n13  \n14  \n15  \n16  \n17  \n18  \n19  ",
           "gutterRuns" : [
             [
@@ -3238,8 +3218,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 22,
@@ -3855,9 +3834,10 @@
           ]
         }
       ],
+      "gapBelow" : "below ? from 14",
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -3866,7 +3846,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -3875,7 +3855,7 @@
           "text" : "import { CheckoutForm } from \"@\/components\/CheckoutForm\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -3884,7 +3864,7 @@
           "text" : "import { OrderSummary } from \"@\/components\/OrderSummary\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -3893,7 +3873,7 @@
           "text" : "import { getCart } from \"@\/lib\/cart\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -3902,7 +3882,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -3911,7 +3891,7 @@
           "text" : "export const metadata = { title: \"Checkout\" }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -3920,7 +3900,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -3929,7 +3909,7 @@
           "text" : "export default async function CheckoutPage() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "context",
@@ -3938,7 +3918,7 @@
           "text" : "  const cart = await getCart()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "context",
@@ -3947,7 +3927,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "context",
@@ -3956,7 +3936,7 @@
           "text" : "  return ("
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "removed",
@@ -3965,7 +3945,7 @@
           "text" : "    <main className=\"mx-auto max-w-lg px-4 py-8\">"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "removed",
@@ -3974,7 +3954,7 @@
           "text" : "      <h1 className=\"text-2xl font-semibold\">Checkout<\/h1>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "removed",
@@ -3983,7 +3963,7 @@
           "text" : "      <CheckoutForm cart={cart} \/>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "added",
@@ -3992,7 +3972,7 @@
           "text" : "    <main className=\"mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]\">"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "added",
@@ -4001,7 +3981,7 @@
           "text" : "      <section>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 16,
           "indentHint" : 0,
           "kind" : "added",
@@ -4010,7 +3990,7 @@
           "text" : "        <h1 className=\"text-2xl font-semibold\">Checkout<\/h1>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 17,
           "indentHint" : 0,
           "kind" : "added",
@@ -4019,7 +3999,7 @@
           "text" : "        <CheckoutForm cart={cart} \/>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 18,
           "indentHint" : 0,
           "kind" : "added",
@@ -4028,7 +4008,7 @@
           "text" : "      <\/section>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 19,
           "indentHint" : 0,
           "kind" : "added",
@@ -4037,7 +4017,7 @@
           "text" : "      <OrderSummary cart={cart} \/>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 20,
           "indentHint" : 0,
           "kind" : "context",
@@ -4046,7 +4026,7 @@
           "text" : "    <\/main>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 21,
           "indentHint" : 0,
           "kind" : "context",
@@ -4055,7 +4035,7 @@
           "text" : "  )"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 22,
           "indentHint" : 0,
           "kind" : "context",
@@ -4071,28 +4051,6 @@
     {
       "added" : 22,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "+import type { Cart } from \".\/cart\"                           \n+                                                             \n+export type PaymentMethod = \"card\" | \"apple-pay\"             \n+                                                             \n+export type PaymentIntent = {                                \n+  id: string                                                 \n+  amount: number                                             \n+  method: PaymentMethod                                      \n+}                                                            \n+                                                             \n+export async function createPaymentIntent(                   \n+  cart: Cart,                                                \n+  method: PaymentMethod,                                     \n+): Promise<PaymentIntent> {                                  \n+  const res = await fetch(\"\/api\/payments\/intent\", {          \n+    method: \"POST\",                                          \n+    headers: { \"Content-Type\": \"application\/json\" },         \n+    body: JSON.stringify({ amount: cart.total, method }),    \n+  })                                                         \n+  if (!res.ok) throw new Error(\"Could not start the payment\")\n+  return res.json()                                          \n+}                                                            ",
           "codeRuns" : [
@@ -4391,6 +4349,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  \n10  \n11  \n12  \n13  \n14  \n15  \n16  \n17  \n18  \n19  \n20  \n21  \n22  ",
           "gutterRuns" : [
             [
@@ -4653,8 +4612,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 22,
@@ -5246,9 +5204,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -5257,7 +5216,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "added",
@@ -5266,7 +5225,7 @@
           "text" : "import type { Cart } from \".\/cart\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -5275,7 +5234,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -5284,7 +5243,7 @@
           "text" : "export type PaymentMethod = \"card\" | \"apple-pay\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -5293,7 +5252,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -5302,7 +5261,7 @@
           "text" : "export type PaymentIntent = {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -5311,7 +5270,7 @@
           "text" : "  id: string"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -5320,7 +5279,7 @@
           "text" : "  amount: number"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -5329,7 +5288,7 @@
           "text" : "  method: PaymentMethod"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -5338,7 +5297,7 @@
           "text" : "}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "added",
@@ -5347,7 +5306,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "added",
@@ -5356,7 +5315,7 @@
           "text" : "export async function createPaymentIntent("
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "added",
@@ -5365,7 +5324,7 @@
           "text" : "  cart: Cart,"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "added",
@@ -5374,7 +5333,7 @@
           "text" : "  method: PaymentMethod,"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "added",
@@ -5383,7 +5342,7 @@
           "text" : "): Promise<PaymentIntent> {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "added",
@@ -5392,7 +5351,7 @@
           "text" : "  const res = await fetch(\"\/api\/payments\/intent\", {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 16,
           "indentHint" : 0,
           "kind" : "added",
@@ -5401,7 +5360,7 @@
           "text" : "    method: \"POST\","
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 17,
           "indentHint" : 0,
           "kind" : "added",
@@ -5410,7 +5369,7 @@
           "text" : "    headers: { \"Content-Type\": \"application\/json\" },"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 18,
           "indentHint" : 0,
           "kind" : "added",
@@ -5419,7 +5378,7 @@
           "text" : "    body: JSON.stringify({ amount: cart.total, method }),"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 19,
           "indentHint" : 0,
           "kind" : "added",
@@ -5428,7 +5387,7 @@
           "text" : "  })"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 20,
           "indentHint" : 0,
           "kind" : "added",
@@ -5437,7 +5396,7 @@
           "text" : "  if (!res.ok) throw new Error(\"Could not start the payment\")"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 21,
           "indentHint" : 0,
           "kind" : "added",
@@ -5446,7 +5405,7 @@
           "text" : "  return res.json()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 22,
           "indentHint" : 0,
           "kind" : "added",
@@ -5467,12 +5426,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 5 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "## Getting started",
-          "hunkLabel" : "@@ 6",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -5494,6 +5453,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 6  \n 7  \n 8  \n 9  \n10  \n11  \n12  \n13  \n14  \n15  \n16  \n17  ",
           "gutterRuns" : [
             [
@@ -5636,7 +5596,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -5827,9 +5786,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 6",
+          "gap" : "above 5 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -5838,7 +5798,7 @@
           "text" : "## Getting started"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -5847,7 +5807,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -5856,7 +5816,7 @@
           "text" : "```sh"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -5865,7 +5825,7 @@
           "text" : "npm install"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -5874,7 +5834,7 @@
           "text" : "npm run dev"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -5883,7 +5843,7 @@
           "text" : "```"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -5892,7 +5852,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -5901,7 +5861,7 @@
           "text" : "## Payments"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -5910,7 +5870,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -5919,7 +5879,7 @@
           "text" : "Checkout talks to the new payments module in `lib\/payments.ts`. Set"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "added",
@@ -5928,7 +5888,7 @@
           "text" : "`PAYMENT_API_KEY` in `.env.local` before testing the flow locally."
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "added",
@@ -5937,7 +5897,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "context",
@@ -5953,28 +5913,6 @@
     {
       "added" : 4,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "+export function demo() {\n+  return true           \n+}                       \n+                        ",
           "codeRuns" : [
@@ -6033,6 +5971,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 4  ",
           "gutterRuns" : [
             [
@@ -6079,8 +6018,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -6186,9 +6124,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -6197,7 +6136,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "added",
@@ -6206,7 +6145,7 @@
           "text" : "export function demo() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -6215,7 +6154,7 @@
           "text" : "  return true"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -6224,7 +6163,7 @@
           "text" : "}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -6240,28 +6179,6 @@
     {
       "added" : 2,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " import { config } from \".\/config\"\n                                  \n-const enabled = false            \n+const enabled = true             \n+const retries = 3                \n                                  \n export { config }                ",
           "codeRuns" : [
@@ -6392,6 +6309,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 3  \n 4  \n 5  \n 6  ",
           "gutterRuns" : [
             [
@@ -6474,8 +6392,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 7,
@@ -6656,9 +6573,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -6667,7 +6585,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -6676,7 +6594,7 @@
           "text" : "import { config } from \".\/config\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -6685,7 +6603,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -6694,7 +6612,7 @@
           "text" : "const enabled = false"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -6703,7 +6621,7 @@
           "text" : "const enabled = true"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -6712,7 +6630,7 @@
           "text" : "const retries = 3"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -6721,7 +6639,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -6739,6 +6657,7 @@
       "blocks" : [
 
       ],
+      "gapBelow" : null,
       "lines" : [
 
       ],
@@ -6754,12 +6673,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 9 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "struct ContentView: View {",
-          "hunkLabel" : "@@ 10",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -7081,6 +7000,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "10  \n11  \n12  \n12  \n13  \n14  \n15  \n16  \n17  \n18  \n19  ",
           "gutterRuns" : [
             [
@@ -7211,7 +7131,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -7591,9 +7510,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 10",
+          "gap" : "above 9 from 1",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -7602,7 +7522,7 @@
           "text" : "struct ContentView: View {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -7611,7 +7531,7 @@
           "text" : "\/* A block comment"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -7620,7 +7540,7 @@
           "text" : "   that spans lines *\/"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -7629,7 +7549,7 @@
           "text" : "let count = 0x1F + 1_000"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -7638,7 +7558,7 @@
           "text" : "let count = 0x2F + 2_000 \/\/ more"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -7647,7 +7567,7 @@
           "text" : "var name = \"say \\\"hi\\\"\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -7656,7 +7576,7 @@
           "text" : "guard let value = try? await load() else { return nil }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -7665,7 +7585,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -7674,7 +7594,7 @@
           "text" : "\/* opened"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -7683,7 +7603,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "added",
@@ -7692,7 +7612,7 @@
           "text" : "   still open *\/ let after = 3.14"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "context",
@@ -7713,12 +7633,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 3 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 4",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -7740,6 +7660,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 4  \n 5  \n 5  \n 6  \n 7  ",
           "gutterRuns" : [
             [
@@ -7798,7 +7719,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -7888,12 +7808,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : null,
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
           "id" : 2,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -7915,6 +7835,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -7949,7 +7870,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 3,
           "indentHint" : 0,
           "kind" : "code",
@@ -8005,9 +7925,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 4",
+          "gap" : "above 3 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -8016,7 +7937,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -8025,7 +7946,7 @@
           "text" : "create table runs ("
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -8034,7 +7955,7 @@
           "text" : "-- old comment"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -8043,7 +7964,7 @@
           "text" : "++ counter"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -8052,7 +7973,7 @@
           "text" : "  id integer"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -8061,7 +7982,7 @@
           "text" : ");"
         },
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -8070,7 +7991,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "removed",
@@ -8079,7 +8000,7 @@
           "text" : "-- first"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -8088,7 +8009,7 @@
           "text" : "-- second"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "context",
@@ -8104,28 +8025,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " use std::io;                                 \n-fn main() -> Result<(), Box<dyn Error>> {    \n+pub fn main() -> Result<(), Box<dyn Error>> {\n     let mut v: Vec<u8> = Vec::new(); \/\/ bytes\n     println!(\"{}\", 42u32);                   ",
           "codeRuns" : [
@@ -8334,6 +8233,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  \n 4  ",
           "gutterRuns" : [
             [
@@ -8392,8 +8292,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 5,
@@ -8652,9 +8551,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -8663,7 +8563,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -8672,7 +8572,7 @@
           "text" : "use std::io;"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -8681,7 +8581,7 @@
           "text" : "fn main() -> Result<(), Box<dyn Error>> {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -8690,7 +8590,7 @@
           "text" : "pub fn main() -> Result<(), Box<dyn Error>> {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -8699,7 +8599,7 @@
           "text" : "    let mut v: Vec<u8> = Vec::new(); \/\/ bytes"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -8720,12 +8620,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 2 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "class Thing:",
-          "hunkLabel" : "@@ 3",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -8993,6 +8893,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 3  \n 4  \n 4  \n 5  \n 6  \n 7  ",
           "gutterRuns" : [
             [
@@ -9063,7 +8964,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -9380,9 +9280,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 3",
+          "gap" : "above 2 from 1",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -9391,7 +9292,7 @@
           "text" : "class Thing:"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -9400,7 +9301,7 @@
           "text" : "def go(self, x):"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -9409,7 +9310,7 @@
           "text" : "    return None if x is None else x * 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -9418,7 +9319,7 @@
           "text" : "    return x and x * 2  # doubled"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -9427,7 +9328,7 @@
           "text" : "    yield 'single' \"double\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -9436,7 +9337,7 @@
           "text" : "async def run():"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -9452,28 +9353,6 @@
     {
       "added" : 2,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " package main                \n-import \"fmt\"                \n+import `fmt`                \n func main() {               \n-\tvar x int = 10             \n+\tx := map[string]int{\"a\": 1}\n }                           ",
           "codeRuns" : [
@@ -9676,6 +9555,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  \n 4  \n 4  \n 5  ",
           "gutterRuns" : [
             [
@@ -9758,8 +9638,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 7,
@@ -10024,9 +9903,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -10035,7 +9915,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -10044,7 +9924,7 @@
           "text" : "package main"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -10053,7 +9933,7 @@
           "text" : "import \"fmt\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -10062,7 +9942,7 @@
           "text" : "import `fmt`"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -10071,7 +9951,7 @@
           "text" : "func main() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "removed",
@@ -10080,7 +9960,7 @@
           "text" : "\tvar x int = 10"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -10089,7 +9969,7 @@
           "text" : "\tx := map[string]int{\"a\": 1}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -10105,28 +9985,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-def hello(name) # greet             \n+def hello(name = \"world\") # greet   \n   puts \"hi #{name}\" unless name.nil?\n end                                 ",
           "codeRuns" : [
@@ -10251,6 +10109,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  \n 3  ",
           "gutterRuns" : [
             [
@@ -10297,8 +10156,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -10446,9 +10304,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -10457,7 +10316,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -10466,7 +10325,7 @@
           "text" : "def hello(name) # greet"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -10475,7 +10334,7 @@
           "text" : "def hello(name = \"world\") # greet"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -10484,7 +10343,7 @@
           "text" : "  puts \"hi #{name}\" unless name.nil?"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -10500,28 +10359,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " #!\/bin\/sh                            \n-if [ -f \"$1\" ]; then echo 'found'; fi\n+if [ -d \"$1\" ]; then echo 'dir'; fi  \n export PATH=$HOME\/bin:$PATH # path   ",
           "codeRuns" : [
@@ -10760,6 +10597,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  ",
           "gutterRuns" : [
             [
@@ -10806,8 +10644,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -11057,9 +10894,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -11068,7 +10906,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -11077,7 +10915,7 @@
           "text" : "#!\/bin\/sh"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -11086,7 +10924,7 @@
           "text" : "if [ -f \"$1\" ]; then echo 'found'; fi"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -11095,7 +10933,7 @@
           "text" : "if [ -d \"$1\" ]; then echo 'dir'; fi"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -11111,28 +10949,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " {                                 \n-  \"name\": \"storefront\",           \n+  \"name\": \"storefront-web\",       \n   \"private\": true,                \n   \"version\": null, \"count\": 12.5e3\n }                                 ",
           "codeRuns" : [
@@ -11275,6 +11091,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  \n 4  \n 5  ",
           "gutterRuns" : [
             [
@@ -11345,8 +11162,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 6,
@@ -11572,9 +11388,10 @@
           ]
         }
       ],
+      "gapBelow" : "below ? from 6",
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -11583,7 +11400,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -11592,7 +11409,7 @@
           "text" : "{"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -11601,7 +11418,7 @@
           "text" : "  \"name\": \"storefront\","
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -11610,7 +11427,7 @@
           "text" : "  \"name\": \"storefront-web\","
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -11619,7 +11436,7 @@
           "text" : "  \"private\": true,"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -11628,7 +11445,7 @@
           "text" : "  \"version\": null, \"count\": 12.5e3"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -11644,28 +11461,6 @@
     {
       "added" : 2,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " # lpm project                   \n name: storefront                \n-services:                       \n+services: # all of them         \n   web:                          \n     cmd: npm run dev            \n     port: 3000                  \n     env: {NODE_ENV: development}\n+    url: http:\/\/localhost:3000  \n   - item                        \n   - key: value                  \n   - - nested: true              \n   \"quoted\": no                  \n ---                             \n a:b                             ",
           "codeRuns" : [
@@ -11886,6 +11681,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  \n10  \n11  \n12  \n13  \n14  ",
           "gutterRuns" : [
             [
@@ -12064,8 +11860,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 15,
@@ -12450,9 +12245,10 @@
           ]
         }
       ],
+      "gapBelow" : "below ? from 14",
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -12461,7 +12257,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -12470,7 +12266,7 @@
           "text" : "# lpm project"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -12479,7 +12275,7 @@
           "text" : "name: storefront"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -12488,7 +12284,7 @@
           "text" : "services:"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -12497,7 +12293,7 @@
           "text" : "services: # all of them"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -12506,7 +12302,7 @@
           "text" : "  web:"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -12515,7 +12311,7 @@
           "text" : "    cmd: npm run dev"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -12524,7 +12320,7 @@
           "text" : "    port: 3000"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "context",
@@ -12533,7 +12329,7 @@
           "text" : "    env: {NODE_ENV: development}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -12542,7 +12338,7 @@
           "text" : "    url: http:\/\/localhost:3000"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "context",
@@ -12551,7 +12347,7 @@
           "text" : "  - item"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "context",
@@ -12560,7 +12356,7 @@
           "text" : "  - key: value"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "context",
@@ -12569,7 +12365,7 @@
           "text" : "  - - nested: true"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "context",
@@ -12578,7 +12374,7 @@
           "text" : "  \"quoted\": no"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "context",
@@ -12587,7 +12383,7 @@
           "text" : "---"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "context",
@@ -12603,28 +12399,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " \/* theme *\/                                       \n-.btn { color: #fff; margin: 0 4px; }              \n+.btn { color: #000; margin: 0 8px; content: \"x\"; }\n a[href='x'] { }                                   ",
           "codeRuns" : [
@@ -12749,6 +12523,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  ",
           "gutterRuns" : [
             [
@@ -12795,8 +12570,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -12968,9 +12742,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -12979,7 +12754,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -12988,7 +12763,7 @@
           "text" : "\/* theme *\/"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -12997,7 +12772,7 @@
           "text" : ".btn { color: #fff; margin: 0 4px; }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -13006,7 +12781,7 @@
           "text" : ".btn { color: #000; margin: 0 8px; content: \"x\"; }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -13022,28 +12797,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-$gap: 4px; \/\/ small             \n+$gap: 8px; \/\/ bigger            \n .a { \/* note *\/ padding: $gap; }",
           "codeRuns" : [
@@ -13138,6 +12891,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -13172,8 +12926,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -13300,9 +13053,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -13311,7 +13065,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -13320,7 +13074,7 @@
           "text" : "$gap: 4px; \/\/ small"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -13329,7 +13083,7 @@
           "text" : "$gap: 8px; \/\/ bigger"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -13345,28 +13099,6 @@
     {
       "added" : 3,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " <!doctype html>                      \n-<div class=\"a\" id='b'>text 12<\/div>  \n+<div class=\"a b\" id='b'>text 13<\/div>\n+<!-- a comment                       \n+ spanning --> <p>after<\/p>           \n <p>end<\/p>                           ",
           "codeRuns" : [
@@ -13485,6 +13217,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  \n 4  \n 5  ",
           "gutterRuns" : [
             [
@@ -13555,8 +13288,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 6,
@@ -13746,9 +13478,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -13757,7 +13490,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -13766,7 +13499,7 @@
           "text" : "<!doctype html>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -13775,7 +13508,7 @@
           "text" : "<div class=\"a\" id='b'>text 12<\/div>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -13784,7 +13517,7 @@
           "text" : "<div class=\"a b\" id='b'>text 13<\/div>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -13793,7 +13526,7 @@
           "text" : "<!-- a comment"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -13802,7 +13535,7 @@
           "text" : " spanning --> <p>after<\/p>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -13818,28 +13551,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " # Title                                     \n-Some \"text\" with 12 numbers \/\/ not a comment\n+Some \"text\" with 13 numbers \/\/ still not    ",
           "codeRuns" : [
@@ -13898,6 +13609,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  ",
           "gutterRuns" : [
             [
@@ -13932,8 +13644,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -14024,9 +13735,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -14035,7 +13747,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -14044,7 +13756,7 @@
           "text" : "# Title"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -14053,7 +13765,7 @@
           "text" : "Some \"text\" with 12 numbers \/\/ not a comment"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -14069,28 +13781,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-let a = 1\n+let a = 2",
           "codeRuns" : [
@@ -14119,6 +13809,7 @@
               "#ABF2BC\/#2A6435"
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  ",
           "gutterRuns" : [
             [
@@ -14141,8 +13832,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 2,
@@ -14194,9 +13884,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -14205,7 +13896,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -14214,7 +13905,7 @@
           "text" : "let a = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -14230,28 +13921,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-const a = 1\n+const a = 2",
           "codeRuns" : [
@@ -14304,6 +13973,7 @@
               "#ABF2BC\/#2A6435"
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  ",
           "gutterRuns" : [
             [
@@ -14326,8 +13996,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 2,
@@ -14391,9 +14060,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -14402,7 +14072,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -14411,7 +14081,7 @@
           "text" : "const a = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -14432,12 +14102,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 19 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "function outer() {",
-          "hunkLabel" : "@@ 20",
           "id" : 0,
           "indentHint" : 8,
           "kind" : "hunk",
@@ -14519,6 +14189,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "20  \n21  \n21  \n22  \n23  \n24  \n25  ",
           "gutterRuns" : [
             [
@@ -14601,7 +14272,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -14765,9 +14435,10 @@
           ]
         }
       ],
+      "gapBelow" : "below ? from 25",
       "lines" : [
         {
-          "hunkLabel" : "@@ 20",
+          "gap" : "above 19 from 1",
           "id" : 0,
           "indentHint" : 8,
           "kind" : "hunk",
@@ -14776,7 +14447,7 @@
           "text" : "function outer() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -14785,7 +14456,7 @@
           "text" : "if (ready) {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -14794,7 +14465,7 @@
           "text" : "    start()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -14803,7 +14474,7 @@
           "text" : "    start(options)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -14812,7 +14483,7 @@
           "text" : "    log(\"started\")"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -14821,7 +14492,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -14830,7 +14501,7 @@
           "text" : "    return true"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -14851,12 +14522,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 4 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "func f() {",
-          "hunkLabel" : "@@ 5",
           "id" : 0,
           "indentHint" : 2,
           "kind" : "hunk",
@@ -14920,6 +14591,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 5  \n 6  \n 6  \n 7  \n 8  ",
           "gutterRuns" : [
             [
@@ -14978,7 +14650,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -15082,9 +14753,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 5",
+          "gap" : "above 4 from 1",
           "id" : 0,
           "indentHint" : 2,
           "kind" : "hunk",
@@ -15093,7 +14765,7 @@
           "text" : "func f() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -15102,7 +14774,7 @@
           "text" : "a := 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -15111,7 +14783,7 @@
           "text" : "b := 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -15120,7 +14792,7 @@
           "text" : "b := 3"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -15129,7 +14801,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -15145,28 +14817,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "     x = 1\n-\ty = 2   \n+\ty = 3   \n     z = 4",
           "codeRuns" : [
@@ -15219,6 +14869,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  ",
           "gutterRuns" : [
             [
@@ -15265,8 +14916,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -15360,9 +15010,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -15371,7 +15022,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -15380,7 +15031,7 @@
           "text" : "    x = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -15389,7 +15040,7 @@
           "text" : "\ty = 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -15398,7 +15049,7 @@
           "text" : "\ty = 3"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -15414,28 +15065,6 @@
     {
       "added" : 6,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-const userName = getName(id)  \n-const total = price * quantity\n+const userLabel = getName(id) \n+const total = price * qty     \n keep()                        \n-abc                           \n+xyz                           \n-removeOnly(1)                 \n-removeTwo(2)                  \n+addOnly(1)                    \n same()                        \n-foo(bar_baz)                  \n+foo(bar_qux)                  \n-                              \n+x                             ",
           "codeRuns" : [
@@ -15602,6 +15231,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 1  \n 2  \n 3  \n 4  \n 4  \n 5  \n 6  \n 5  \n 6  \n 8  \n 7  \n 9  \n 8  ",
           "gutterRuns" : [
             [
@@ -15780,8 +15410,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 15,
@@ -16136,9 +15765,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -16147,7 +15777,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16156,7 +15786,7 @@
           "text" : "const userName = getName(id)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16165,7 +15795,7 @@
           "text" : "const total = price * quantity"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -16174,7 +15804,7 @@
           "text" : "const userLabel = getName(id)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -16183,7 +15813,7 @@
           "text" : "const total = price * qty"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -16192,7 +15822,7 @@
           "text" : "keep()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16201,7 +15831,7 @@
           "text" : "abc"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -16210,7 +15840,7 @@
           "text" : "xyz"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16219,7 +15849,7 @@
           "text" : "removeOnly(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16228,7 +15858,7 @@
           "text" : "removeTwo(2)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "added",
@@ -16237,7 +15867,7 @@
           "text" : "addOnly(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "context",
@@ -16246,7 +15876,7 @@
           "text" : "same()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16255,7 +15885,7 @@
           "text" : "foo(bar_baz)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "added",
@@ -16264,7 +15894,7 @@
           "text" : "foo(bar_qux)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16273,7 +15903,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "added",
@@ -16290,28 +15920,6 @@
       "added" : 2,
       "blocks" : [
         {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
-        {
           "code" : "-completely different line  \n+another thing entirely here\n-prefix_same_suffix         \n+prefix_same_suffix2        ",
           "codeRuns" : [
             [
@@ -16321,6 +15929,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  \n 2  ",
           "gutterRuns" : [
             [
@@ -16367,8 +15976,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -16438,9 +16046,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -16449,7 +16058,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16458,7 +16067,7 @@
           "text" : "completely different line"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -16467,7 +16076,7 @@
           "text" : "another thing entirely here"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -16476,7 +16085,7 @@
           "text" : "prefix_same_suffix"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -16492,28 +16101,6 @@
     {
       "added" : 3,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-const greeting = \"héllo 👋 wörld\"  \n+const greeting = \"héllo 👋🏽 wörld\"\n-const kanji = \"東京都\"                \n+const kanji = \"京都府\"                \n const flag = \"🇺🇸\" \/\/ country     \n-const cafe = \"café\"               \n+const café = \"café\"                ",
           "codeRuns" : [
@@ -16776,6 +16363,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  \n 2  \n 3  \n 4  \n 4  ",
           "gutterRuns" : [
             [
@@ -16858,8 +16446,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 7,
@@ -17142,9 +16729,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -17153,7 +16741,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17162,7 +16750,7 @@
           "text" : "const greeting = \"héllo 👋 wörld\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -17171,7 +16759,7 @@
           "text" : "const greeting = \"héllo 👋🏽 wörld\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17180,7 +16768,7 @@
           "text" : "const kanji = \"東京都\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -17189,7 +16777,7 @@
           "text" : "const kanji = \"京都府\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -17198,7 +16786,7 @@
           "text" : "const flag = \"🇺🇸\" \/\/ country"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17207,7 +16795,7 @@
           "text" : "const cafe = \"café\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -17223,28 +16811,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-export const a = 1\n+export const a = 2\n export const b = 3",
           "codeRuns" : [
@@ -17357,6 +16923,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -17391,8 +16958,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -17519,9 +17085,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -17530,7 +17097,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17539,7 +17106,7 @@
           "text" : "export const a = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -17548,7 +17115,7 @@
           "text" : "export const a = 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -17564,28 +17131,6 @@
     {
       "added" : 0,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-export const a = 1\n-export const b = 2",
           "codeRuns" : [
@@ -17662,6 +17207,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -17684,8 +17230,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 2,
@@ -17773,9 +17318,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -17784,7 +17330,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17793,7 +17339,7 @@
           "text" : "export const a = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -17814,12 +17360,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 997 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "impl Thing {",
-          "hunkLabel" : "@@ 1002",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -17949,6 +17495,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1002  \n  999  \n 1003  \n 1004  \n 1005  ",
           "gutterRuns" : [
             [
@@ -18007,7 +17554,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -18175,12 +17721,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "between 10999 from 1001",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 12005",
           "id" : 2,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -18202,6 +17748,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "12000  \n12005  ",
           "gutterRuns" : [
             [
@@ -18224,7 +17771,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 3,
           "indentHint" : 0,
           "kind" : "code",
@@ -18265,9 +17811,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1002",
+          "gap" : "above 997 from 1",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -18276,7 +17823,7 @@
           "text" : "impl Thing {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -18285,7 +17832,7 @@
           "text" : "fn a() {}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -18294,7 +17841,7 @@
           "text" : "fn b() {}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -18303,7 +17850,7 @@
           "text" : "fn b() -> u8 { 1 }"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -18312,7 +17859,7 @@
           "text" : "fn c() {}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -18321,7 +17868,7 @@
           "text" : "fn d() {}"
         },
         {
-          "hunkLabel" : "@@ 12005",
+          "gap" : "between 10999 from 1001",
           "id" : 6,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -18330,7 +17877,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "removed",
@@ -18339,7 +17886,7 @@
           "text" : "x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -18356,28 +17903,6 @@
       "added" : 1,
       "blocks" : [
         {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
-        {
           "code" : "-a\n+b\n c",
           "codeRuns" : [
             [
@@ -18387,6 +17912,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -18421,8 +17947,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -18477,9 +18002,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -18488,7 +18014,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -18497,7 +18023,7 @@
           "text" : "a"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -18506,7 +18032,7 @@
           "text" : "b"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -18527,12 +18053,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : null,
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -18554,6 +18080,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 0  \n 1  ",
           "gutterRuns" : [
             [
@@ -18576,7 +18103,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -18617,9 +18143,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@",
+          "gap" : null,
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -18628,7 +18155,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "added",
@@ -18637,7 +18164,7 @@
           "text" : "added"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -18654,28 +18181,6 @@
       "added" : 1,
       "blocks" : [
         {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
-        {
           "code" : " raw context\n-x          \n+y          ",
           "codeRuns" : [
             [
@@ -18685,6 +18190,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  ",
           "gutterRuns" : [
             [
@@ -18719,8 +18225,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -18775,9 +18280,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -18786,7 +18292,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -18795,7 +18301,7 @@
           "text" : "raw context"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -18804,7 +18310,7 @@
           "text" : "x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -18820,28 +18326,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-a = 1\n+a = 2",
           "codeRuns" : [
@@ -18870,6 +18354,7 @@
               "#ABF2BC\/#2A6435"
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  ",
           "gutterRuns" : [
             [
@@ -18892,8 +18377,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 2,
@@ -18945,9 +18429,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -18956,7 +18441,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -18965,7 +18450,7 @@
           "text" : "a = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -18981,28 +18466,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "ctx",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " keep\n-old \n+new ",
           "codeRuns" : [
@@ -19025,6 +18488,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  ",
           "gutterRuns" : [
             [
@@ -19059,8 +18523,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 3,
@@ -19115,9 +18578,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -19126,7 +18590,7 @@
           "text" : "ctx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -19135,7 +18599,7 @@
           "text" : "keep"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -19144,7 +18608,7 @@
           "text" : "old"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -19160,28 +18624,6 @@
     {
       "added" : 30,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "chunk",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 4,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " context 0                     \n context 1                     \n context 2                     \n context 3                     \n context 4                     \n context 5                     \n context 6                     \n context 7                     \n context 8                     \n context 9                     \n context 10                    \n context 11                    \n context 12                    \n context 13                    \n context 14                    \n context 15                    \n context 16                    \n context 17                    \n context 18                    \n context 19                    \n-old line 0                    \n-old line 1 x                  \n-old line 2 xx                 \n-old line 3 xxx                \n-old line 4 xxxx               \n-old line 5 xxxxx              \n-old line 6 xxxxxx             \n-old line 7                    \n-old line 8 x                  \n-old line 9 xx                 \n-old line 10 xxx               \n-old line 11 xxxx              \n-old line 12 xxxxx             \n-old line 13 xxxxxx            \n-old line 14                   \n-old line 15 x                 \n-old line 16 xx                \n-old line 17 xxx               \n-old line 18 xxxx              \n-old line 19 xxxxx             \n-old line 20 xxxxxx            \n-old line 21                   \n-old line 22 x                 \n-old line 23 xx                \n-old line 24 xxx               \n-old line 25 xxxx              \n-old line 26 xxxxx             \n-old line 27 xxxxxx            ",
           "codeRuns" : [
@@ -20218,6 +19660,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  \n10  \n11  \n12  \n13  \n14  \n15  \n16  \n17  \n18  \n19  \n20  \n21  \n22  \n23  \n24  \n25  \n26  \n27  \n28  \n29  \n30  \n31  \n32  \n33  \n34  \n35  \n36  \n37  \n38  \n39  \n40  \n41  \n42  \n43  \n44  \n45  \n46  \n47  \n48  ",
           "gutterRuns" : [
             [
@@ -20792,8 +20235,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 48,
@@ -23296,6 +22738,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "49  \n50  \n21  \n22  \n23  \n24  \n25  \n26  \n27  \n28  \n29  \n30  \n31  \n32  \n33  \n34  \n35  \n36  \n37  \n38  \n39  \n40  \n41  \n42  \n43  \n44  \n45  \n46  \n47  \n48  \n49  \n50  ",
           "gutterRuns" : [
             [
@@ -23678,8 +23121,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 2,
+          "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 32,
@@ -24907,9 +24349,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 4,
           "kind" : "hunk",
@@ -24918,7 +24361,7 @@
           "text" : "chunk"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -24927,7 +24370,7 @@
           "text" : "context 0"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "context",
@@ -24936,7 +24379,7 @@
           "text" : "context 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "context",
@@ -24945,7 +24388,7 @@
           "text" : "context 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -24954,7 +24397,7 @@
           "text" : "context 3"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "context",
@@ -24963,7 +24406,7 @@
           "text" : "context 4"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "context",
@@ -24972,7 +24415,7 @@
           "text" : "context 5"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "context",
@@ -24981,7 +24424,7 @@
           "text" : "context 6"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "context",
@@ -24990,7 +24433,7 @@
           "text" : "context 7"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "context",
@@ -24999,7 +24442,7 @@
           "text" : "context 8"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "context",
@@ -25008,7 +24451,7 @@
           "text" : "context 9"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "context",
@@ -25017,7 +24460,7 @@
           "text" : "context 10"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 12,
           "indentHint" : 0,
           "kind" : "context",
@@ -25026,7 +24469,7 @@
           "text" : "context 11"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "context",
@@ -25035,7 +24478,7 @@
           "text" : "context 12"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "context",
@@ -25044,7 +24487,7 @@
           "text" : "context 13"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "context",
@@ -25053,7 +24496,7 @@
           "text" : "context 14"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 16,
           "indentHint" : 0,
           "kind" : "context",
@@ -25062,7 +24505,7 @@
           "text" : "context 15"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 17,
           "indentHint" : 0,
           "kind" : "context",
@@ -25071,7 +24514,7 @@
           "text" : "context 16"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 18,
           "indentHint" : 0,
           "kind" : "context",
@@ -25080,7 +24523,7 @@
           "text" : "context 17"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 19,
           "indentHint" : 0,
           "kind" : "context",
@@ -25089,7 +24532,7 @@
           "text" : "context 18"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 20,
           "indentHint" : 0,
           "kind" : "context",
@@ -25098,7 +24541,7 @@
           "text" : "context 19"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 21,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25107,7 +24550,7 @@
           "text" : "old line 0 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 22,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25116,7 +24559,7 @@
           "text" : "old line 1 x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 23,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25125,7 +24568,7 @@
           "text" : "old line 2 xx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 24,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25134,7 +24577,7 @@
           "text" : "old line 3 xxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 25,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25143,7 +24586,7 @@
           "text" : "old line 4 xxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 26,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25152,7 +24595,7 @@
           "text" : "old line 5 xxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 27,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25161,7 +24604,7 @@
           "text" : "old line 6 xxxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 28,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25170,7 +24613,7 @@
           "text" : "old line 7 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 29,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25179,7 +24622,7 @@
           "text" : "old line 8 x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 30,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25188,7 +24631,7 @@
           "text" : "old line 9 xx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 31,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25197,7 +24640,7 @@
           "text" : "old line 10 xxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 32,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25206,7 +24649,7 @@
           "text" : "old line 11 xxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 33,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25215,7 +24658,7 @@
           "text" : "old line 12 xxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 34,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25224,7 +24667,7 @@
           "text" : "old line 13 xxxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 35,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25233,7 +24676,7 @@
           "text" : "old line 14 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 36,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25242,7 +24685,7 @@
           "text" : "old line 15 x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 37,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25251,7 +24694,7 @@
           "text" : "old line 16 xx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 38,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25260,7 +24703,7 @@
           "text" : "old line 17 xxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 39,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25269,7 +24712,7 @@
           "text" : "old line 18 xxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 40,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25278,7 +24721,7 @@
           "text" : "old line 19 xxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 41,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25287,7 +24730,7 @@
           "text" : "old line 20 xxxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 42,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25296,7 +24739,7 @@
           "text" : "old line 21 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 43,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25305,7 +24748,7 @@
           "text" : "old line 22 x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 44,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25314,7 +24757,7 @@
           "text" : "old line 23 xx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 45,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25323,7 +24766,7 @@
           "text" : "old line 24 xxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 46,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25332,7 +24775,7 @@
           "text" : "old line 25 xxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 47,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25341,7 +24784,7 @@
           "text" : "old line 26 xxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 48,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25350,7 +24793,7 @@
           "text" : "old line 27 xxxxxx"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 49,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25359,7 +24802,7 @@
           "text" : "old line 28 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 50,
           "indentHint" : 0,
           "kind" : "removed",
@@ -25368,7 +24811,7 @@
           "text" : "old line 29 x"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 51,
           "indentHint" : 0,
           "kind" : "added",
@@ -25377,7 +24820,7 @@
           "text" : "new line 0  \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 52,
           "indentHint" : 0,
           "kind" : "added",
@@ -25386,7 +24829,7 @@
           "text" : "new line 1 y"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 53,
           "indentHint" : 0,
           "kind" : "added",
@@ -25395,7 +24838,7 @@
           "text" : "new line 2 yy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 54,
           "indentHint" : 0,
           "kind" : "added",
@@ -25404,7 +24847,7 @@
           "text" : "new line 3 yyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 55,
           "indentHint" : 0,
           "kind" : "added",
@@ -25413,7 +24856,7 @@
           "text" : "new line 4 yyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 56,
           "indentHint" : 0,
           "kind" : "added",
@@ -25422,7 +24865,7 @@
           "text" : "new line 5 yyyyy \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 57,
           "indentHint" : 0,
           "kind" : "added",
@@ -25431,7 +24874,7 @@
           "text" : "new line 6 yyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 58,
           "indentHint" : 0,
           "kind" : "added",
@@ -25440,7 +24883,7 @@
           "text" : "new line 7 yyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 59,
           "indentHint" : 0,
           "kind" : "added",
@@ -25449,7 +24892,7 @@
           "text" : "new line 8 yyyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 60,
           "indentHint" : 0,
           "kind" : "added",
@@ -25458,7 +24901,7 @@
           "text" : "new line 9 yyyyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 61,
           "indentHint" : 0,
           "kind" : "added",
@@ -25467,7 +24910,7 @@
           "text" : "new line 10 yyyyyyyyyy \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 62,
           "indentHint" : 0,
           "kind" : "added",
@@ -25476,7 +24919,7 @@
           "text" : "new line 11 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 63,
           "indentHint" : 0,
           "kind" : "added",
@@ -25485,7 +24928,7 @@
           "text" : "new line 12 y"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 64,
           "indentHint" : 0,
           "kind" : "added",
@@ -25494,7 +24937,7 @@
           "text" : "new line 13 yy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 65,
           "indentHint" : 0,
           "kind" : "added",
@@ -25503,7 +24946,7 @@
           "text" : "new line 14 yyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 66,
           "indentHint" : 0,
           "kind" : "added",
@@ -25512,7 +24955,7 @@
           "text" : "new line 15 yyyy \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 67,
           "indentHint" : 0,
           "kind" : "added",
@@ -25521,7 +24964,7 @@
           "text" : "new line 16 yyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 68,
           "indentHint" : 0,
           "kind" : "added",
@@ -25530,7 +24973,7 @@
           "text" : "new line 17 yyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 69,
           "indentHint" : 0,
           "kind" : "added",
@@ -25539,7 +24982,7 @@
           "text" : "new line 18 yyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 70,
           "indentHint" : 0,
           "kind" : "added",
@@ -25548,7 +24991,7 @@
           "text" : "new line 19 yyyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 71,
           "indentHint" : 0,
           "kind" : "added",
@@ -25557,7 +25000,7 @@
           "text" : "new line 20 yyyyyyyyy \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 72,
           "indentHint" : 0,
           "kind" : "added",
@@ -25566,7 +25009,7 @@
           "text" : "new line 21 yyyyyyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 73,
           "indentHint" : 0,
           "kind" : "added",
@@ -25575,7 +25018,7 @@
           "text" : "new line 22 "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 74,
           "indentHint" : 0,
           "kind" : "added",
@@ -25584,7 +25027,7 @@
           "text" : "new line 23 y"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 75,
           "indentHint" : 0,
           "kind" : "added",
@@ -25593,7 +25036,7 @@
           "text" : "new line 24 yy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 76,
           "indentHint" : 0,
           "kind" : "added",
@@ -25602,7 +25045,7 @@
           "text" : "new line 25 yyy \/\/ tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 77,
           "indentHint" : 0,
           "kind" : "added",
@@ -25611,7 +25054,7 @@
           "text" : "new line 26 yyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 78,
           "indentHint" : 0,
           "kind" : "added",
@@ -25620,7 +25063,7 @@
           "text" : "new line 27 yyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 79,
           "indentHint" : 0,
           "kind" : "added",
@@ -25629,7 +25072,7 @@
           "text" : "new line 28 yyyyyy"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 80,
           "indentHint" : 0,
           "kind" : "added",
@@ -25645,28 +25088,6 @@
     {
       "added" : 6,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " async function handleSubmit() {                              \n-    await submitOrder({ email, items: cart.items })          \n-    onComplete()                                             \n+    setError(null)                                           \n+    try {                                                    \n+      const intent = await createPaymentIntent(cart, method) \n+      await submitOrder({ email, intent, items: cart.items })\n+      onComplete()                                           \n+    } catch {                                                \n }                                                            ",
           "codeRuns" : [
@@ -25797,6 +25218,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 2  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  ",
           "gutterRuns" : [
             [
@@ -25915,8 +25337,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 10,
@@ -26190,9 +25611,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -26201,7 +25623,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -26210,7 +25632,7 @@
           "text" : "async function handleSubmit() {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -26219,7 +25641,7 @@
           "text" : "    await submitOrder({ email, items: cart.items })"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -26228,7 +25650,7 @@
           "text" : "    onComplete()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -26237,7 +25659,7 @@
           "text" : "    setError(null)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -26246,7 +25668,7 @@
           "text" : "    try {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -26255,7 +25677,7 @@
           "text" : "      const intent = await createPaymentIntent(cart, method)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -26264,7 +25686,7 @@
           "text" : "      await submitOrder({ email, intent, items: cart.items })"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -26273,7 +25695,7 @@
           "text" : "      onComplete()"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -26282,7 +25704,7 @@
           "text" : "    } catch {"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "context",
@@ -26298,28 +25720,6 @@
     {
       "added" : 4,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " <main>                                                                              \n-  <main className=\"mx-auto max-w-lg px-4 py-8\">                                     \n-  <h1 className=\"title\">Checkout<\/h1>                                               \n+  <main className=\"mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]\">\n+  <section>                                                                         \n+    <h1 className=\"title\">Checkout<\/h1>                                             \n+  <\/section>                                                                        ",
           "codeRuns" : [
@@ -26426,6 +25826,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 3  \n 2  \n 3  \n 4  \n 5  ",
           "gutterRuns" : [
             [
@@ -26508,8 +25909,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 7,
@@ -26720,9 +26120,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -26731,7 +26132,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -26740,7 +26141,7 @@
           "text" : "<main>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -26749,7 +26150,7 @@
           "text" : "  <main className=\"mx-auto max-w-lg px-4 py-8\">"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -26758,7 +26159,7 @@
           "text" : "  <h1 className=\"title\">Checkout<\/h1>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -26767,7 +26168,7 @@
           "text" : "  <main className=\"mx-auto grid max-w-4xl gap-8 px-4 py-8 md:grid-cols-[1fr_360px]\">"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -26776,7 +26177,7 @@
           "text" : "  <section>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -26785,7 +26186,7 @@
           "text" : "    <h1 className=\"title\">Checkout<\/h1>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -26806,12 +26207,12 @@
           "codeRuns" : [
 
           ],
+          "gap" : "above 3 from 1",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 4",
           "id" : 0,
           "indentHint" : 2,
           "kind" : "hunk",
@@ -26833,6 +26234,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 4  \n 4  \n 5  ",
           "gutterRuns" : [
             [
@@ -26867,7 +26269,6 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
           "id" : 1,
           "indentHint" : 0,
           "kind" : "code",
@@ -26923,9 +26324,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 4",
+          "gap" : "above 3 from 1",
           "id" : 0,
           "indentHint" : 2,
           "kind" : "hunk",
@@ -26934,7 +26336,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -26943,7 +26345,7 @@
           "text" : "<h1>Checkout<\/h1>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -26952,7 +26354,7 @@
           "text" : "<section>"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -26968,28 +26370,6 @@
     {
       "added" : 4,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-let label = first second + tail\n+let label = other words + tail \n-call(a,  b)                    \n+call(a, b)                     \n-x = 1                          \n+x = 1                          \n-}                              \n+})                             ",
           "codeRuns" : [
@@ -27090,6 +26470,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  \n 2  \n 3  \n 3  \n 4  \n 4  ",
           "gutterRuns" : [
             [
@@ -27184,8 +26565,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 8,
@@ -27375,9 +26755,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -27386,7 +26767,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -27395,7 +26776,7 @@
           "text" : "let label = first second + tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -27404,7 +26785,7 @@
           "text" : "let label = other words + tail"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -27413,7 +26794,7 @@
           "text" : "call(a,  b)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -27422,7 +26803,7 @@
           "text" : "call(a, b)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "removed",
@@ -27431,7 +26812,7 @@
           "text" : "x = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -27440,7 +26821,7 @@
           "text" : "x = 1  "
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "removed",
@@ -27449,7 +26830,7 @@
           "text" : "}"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -27465,28 +26846,6 @@
     {
       "added" : 17,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-alpha(1)   \n-target(1)  \n+inserted(0)\n+inserted(1)\n+inserted(2)\n+inserted(3)\n+inserted(4)\n+inserted(5)\n+inserted(6)\n+inserted(7)\n+target(2)  ",
           "codeRuns" : [
@@ -27629,6 +26988,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 1  \n 2  \n 3  \n 4  \n 5  \n 6  \n 7  \n 8  \n 9  ",
           "gutterRuns" : [
             [
@@ -27759,8 +27119,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 11,
@@ -28071,13 +27430,13 @@
           "codeRuns" : [
 
           ],
+          "gap" : "between 17 from 3",
           "gutter" : "",
           "gutterRuns" : [
 
           ],
           "hunkContext" : "",
-          "hunkLabel" : "@@ 27",
-          "id" : 2,
+          "id" : 1,
           "indentHint" : 0,
           "kind" : "hunk",
           "lineCount" : 0,
@@ -28206,6 +27565,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : "20  \n27  \n28  \n29  \n30  \n31  \n32  \n33  \n34  ",
           "gutterRuns" : [
             [
@@ -28312,8 +27672,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 3,
+          "id" : 2,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 9,
@@ -28566,9 +27925,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -28577,7 +27937,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -28586,7 +27946,7 @@
           "text" : "alpha(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -28595,7 +27955,7 @@
           "text" : "target(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -28604,7 +27964,7 @@
           "text" : "inserted(0)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -28613,7 +27973,7 @@
           "text" : "inserted(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 5,
           "indentHint" : 0,
           "kind" : "added",
@@ -28622,7 +27982,7 @@
           "text" : "inserted(2)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 6,
           "indentHint" : 0,
           "kind" : "added",
@@ -28631,7 +27991,7 @@
           "text" : "inserted(3)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 7,
           "indentHint" : 0,
           "kind" : "added",
@@ -28640,7 +28000,7 @@
           "text" : "inserted(4)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 8,
           "indentHint" : 0,
           "kind" : "added",
@@ -28649,7 +28009,7 @@
           "text" : "inserted(5)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 9,
           "indentHint" : 0,
           "kind" : "added",
@@ -28658,7 +28018,7 @@
           "text" : "inserted(6)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 10,
           "indentHint" : 0,
           "kind" : "added",
@@ -28667,7 +28027,7 @@
           "text" : "inserted(7)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 11,
           "indentHint" : 0,
           "kind" : "added",
@@ -28676,7 +28036,7 @@
           "text" : "target(2)"
         },
         {
-          "hunkLabel" : "@@ 27",
+          "gap" : "between 17 from 3",
           "id" : 12,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -28685,7 +28045,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 13,
           "indentHint" : 0,
           "kind" : "removed",
@@ -28694,7 +28054,7 @@
           "text" : "target(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 14,
           "indentHint" : 0,
           "kind" : "added",
@@ -28703,7 +28063,7 @@
           "text" : "inserted(0)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 15,
           "indentHint" : 0,
           "kind" : "added",
@@ -28712,7 +28072,7 @@
           "text" : "inserted(1)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 16,
           "indentHint" : 0,
           "kind" : "added",
@@ -28721,7 +28081,7 @@
           "text" : "inserted(2)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 17,
           "indentHint" : 0,
           "kind" : "added",
@@ -28730,7 +28090,7 @@
           "text" : "inserted(3)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 18,
           "indentHint" : 0,
           "kind" : "added",
@@ -28739,7 +28099,7 @@
           "text" : "inserted(4)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 19,
           "indentHint" : 0,
           "kind" : "added",
@@ -28748,7 +28108,7 @@
           "text" : "inserted(5)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 20,
           "indentHint" : 0,
           "kind" : "added",
@@ -28757,7 +28117,7 @@
           "text" : "inserted(6)"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 21,
           "indentHint" : 0,
           "kind" : "added",
@@ -28773,28 +28133,6 @@
     {
       "added" : 2,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-const s = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ a\n+const s = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ b\n-const t = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ a          \n+const t = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ b          ",
           "codeRuns" : [
@@ -28961,6 +28299,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  \n 2  \n 2  ",
           "gutterRuns" : [
             [
@@ -29007,8 +28346,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -29186,9 +28524,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -29197,7 +28536,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29206,7 +28545,7 @@
           "text" : "const s = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ a"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -29215,7 +28554,7 @@
           "text" : "const s = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ b"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29224,7 +28563,7 @@
           "text" : "const t = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" \/\/ a"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -29240,28 +28579,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 a34 k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k\n+k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k b0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 b34 k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k",
           "codeRuns" : [
@@ -29296,6 +28613,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 1  ",
           "gutterRuns" : [
             [
@@ -29318,8 +28636,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 2,
@@ -29383,9 +28700,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -29394,7 +28712,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29403,7 +28721,7 @@
           "text" : "k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 a34 k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "added",
@@ -29419,28 +28737,6 @@
     {
       "added" : 2,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : "-const café = 1   \n-let été = \"é\"    \n+const café = 2  \n+let été = \"é!\"",
           "codeRuns" : [
@@ -29553,6 +28849,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 1  \n 2  ",
           "gutterRuns" : [
             [
@@ -29599,8 +28896,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -29730,9 +29026,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -29741,7 +29038,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29750,7 +29047,7 @@
           "text" : "const café = 1"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29759,7 +29056,7 @@
           "text" : "let été = \"é\""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -29768,7 +29065,7 @@
           "text" : "const café = 2"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "added",
@@ -29784,28 +29081,6 @@
     {
       "added" : 1,
       "blocks" : [
-        {
-          "code" : "",
-          "codeRuns" : [
-
-          ],
-          "gutter" : "",
-          "gutterRuns" : [
-
-          ],
-          "hunkContext" : "",
-          "hunkLabel" : "@@ 1",
-          "id" : 0,
-          "indentHint" : 0,
-          "kind" : "hunk",
-          "lineCount" : 0,
-          "lines" : [
-
-          ],
-          "rows" : [
-
-          ]
-        },
         {
           "code" : " \/* open \n-        \n+        \n close *\/",
           "codeRuns" : [
@@ -29834,6 +29109,7 @@
               ""
             ]
           ],
+          "gap" : null,
           "gutter" : " 1  \n 2  \n 2  \n 3  ",
           "gutterRuns" : [
             [
@@ -29880,8 +29156,7 @@
             ]
           ],
           "hunkContext" : "",
-          "hunkLabel" : "",
-          "id" : 1,
+          "id" : 0,
           "indentHint" : 0,
           "kind" : "code",
           "lineCount" : 4,
@@ -29951,9 +29226,10 @@
           ]
         }
       ],
+      "gapBelow" : null,
       "lines" : [
         {
-          "hunkLabel" : "@@ 1",
+          "gap" : "above 0 from 1",
           "id" : 0,
           "indentHint" : 0,
           "kind" : "hunk",
@@ -29962,7 +29238,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 1,
           "indentHint" : 0,
           "kind" : "context",
@@ -29971,7 +29247,7 @@
           "text" : "\/* open"
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 2,
           "indentHint" : 0,
           "kind" : "removed",
@@ -29980,7 +29256,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 3,
           "indentHint" : 0,
           "kind" : "added",
@@ -29989,7 +29265,7 @@
           "text" : ""
         },
         {
-          "hunkLabel" : "",
+          "gap" : null,
           "id" : 4,
           "indentHint" : 0,
           "kind" : "context",
@@ -30001,6 +29277,58 @@
       "name" : "wrap-empty-in-comment",
       "prompt" : "@@ -1,4 +1,4 @@\n \/* open\n-\n+\n close *\/\n",
       "removed" : 1
+    },
+    {
+      "expanded" : "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more",
+      "name" : "expand-none"
+    },
+    {
+      "expanded" : "@@ -1,6 +1,6 @@ func a() {\n line 1\n line 2\n line 3\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more",
+      "name" : "expand-above"
+    },
+    {
+      "expanded" : "@@ -4,8 +4,7 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n line 7\n line 8\n line 9\n line 10\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more",
+      "name" : "expand-joins"
+    },
+    {
+      "expanded" : "@@ -2,1 +2,1 @@\n line 2\n@@ -4,5 +4,5 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n line 7\n line 8\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -13,2 +12,4 @@ func c() {\n line 13\n line 14\n+\n+more",
+      "name" : "expand-part"
+    },
+    {
+      "expanded" : "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,21 +13,23 @@ func c() {\n line 14\n+\n+more\n line 15\n line 16\n line 17\n line 18\n line 19\n line 20\n line 21\n line 22\n line 23\n line 24\n line 25\n line 26\n line 27\n line 28\n line 29\n line 30\n line 31\n line 32\n line 33\n line 34",
+      "name" : "expand-below"
+    },
+    {
+      "expanded" : "@@ -1,60 +1,61 @@ func a() {\n line 1\n line 2\n line 3\n line 4\n-line 5\n+five\n line 6\n line 7\n line 8\n line 9\n line 10\n-line 11\n line 12\n line 13\n line 14\n+\n+more\n line 15\n line 16\n line 17\n line 18\n line 19\n line 20\n line 21\n line 22\n line 23\n line 24\n line 25\n line 26\n line 27\n line 28\n line 29\n line 30\n line 31\n line 32\n line 33\n line 34\n line 35\n line 36\n line 37\n line 38\n line 39\n line 40\n line 41\n line 42\n line 43\n line 44\n line 45\n line 46\n line 47\n line 48\n line 49\n line 50\n line 51\n line 52\n line 53\n line 54\n line 55\n line 56\n line 57\n line 58\n line 59\n line 60",
+      "name" : "expand-all"
+    },
+    {
+      "expanded" : "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n@@ -40,21 +41,21 @@\n line 40\n line 41\n line 42\n line 43\n line 44\n line 45\n line 46\n line 47\n line 48\n line 49\n line 50\n line 51\n line 52\n line 53\n line 54\n line 55\n line 56\n line 57\n line 58\n line 59\n line 60",
+      "name" : "expand-past-the-end"
+    },
+    {
+      "expanded" : "@@ -4,8 +4,7 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n line 7\n line 8\n line 9\n line 10\n-line 11\n@@ -14,9 +13,11 @@ func c() {\n line 14\n+\n+more\n line 15\n line 16\n line 17\n line 18\n line 19\n line 20\n line 21\n line 22",
+      "name" : "expand-overlap"
+    },
+    {
+      "expanded" : null,
+      "name" : "expand-other-file"
+    },
+    {
+      "expanded" : "@@ -1,4 +1,4 @@\n line 1\n line 2\n line 3\n-line 4\n+line 4",
+      "name" : "expand-names-the-function"
+    },
+    {
+      "expanded" : "@@ -1,2 +1,2 @@\n a\n-b\n+c",
+      "name" : "expand-no-newline"
+    },
+    {
+      "expanded" : "@@ -0,0 +1,2 @@\n+a\n+b",
+      "name" : "expand-new-file"
+    },
+    {
+      "expanded" : null,
+      "name" : "expand-no-hunks"
     },
     {
       "highlight" : [

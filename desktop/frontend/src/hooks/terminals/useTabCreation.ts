@@ -59,6 +59,7 @@ import { IS_MIRROR_WINDOW } from "../../mirror";
 import { noteOpenedByOtherMac } from "../../peer/openedByOtherMac";
 import { nextId, appendTerminal, configLaunchCmds, foldAgentPrompt, reuseLaunch } from "./util";
 import { type StartedTab, type TerminalStartOpts } from "./types";
+import { pinLaunchMode } from "../../agentLaunchMode";
 import { pinLaunchCommand } from "../../agentLaunchModel";
 import { agentFolderRoots, withAgentFolders } from "../../agentFolders";
 import { DEFAULT_SHELL } from "../../shells";
@@ -190,7 +191,9 @@ export function useTabCreation({
       }
       await restoreSettled.current;
       const folders = agentFolderRoots(projectName);
-      cmd = withAgentFolders(pinLaunchCommand(cmd, opts?.launchModel), folders);
+      const pinned = (launch: string) =>
+        withAgentFolders(pinLaunchCommand(pinLaunchMode(launch, opts?.launchMode), opts?.launchModel), folders);
+      cmd = pinned(cmd);
       // When reuse is requested, find an existing live terminal tagged with
       // the same actionName. A dead session (process exited) falls through
       // so the user gets a fresh PTY instead of typing into a dead tab.
@@ -244,8 +247,8 @@ export function useTabCreation({
         }
         const launch = {
           ...started,
-          startCmd: withAgentFolders(pinLaunchCommand(started.startCmd, opts.launchModel), folders),
-          resumeCmd: withAgentFolders(pinLaunchCommand(started.resumeCmd, opts.launchModel), folders),
+          startCmd: pinned(started.startCmd),
+          resumeCmd: pinned(started.resumeCmd),
         };
         const term = makeTerminal(launch.id, label, {
           ...configLaunchCmds(launch),

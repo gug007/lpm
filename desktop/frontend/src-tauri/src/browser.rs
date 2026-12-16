@@ -124,6 +124,7 @@ pub fn open_browser(
         // Main-frame loads only, so the address bar follows the page itself — not
         // the iframes/widgets a site embeds (Google's account switcher, etc.).
         .on_page_load(move |_wv, payload| {
+            crate::browser_errors::page_load(&app_pl, &id_pl, payload.event());
             let _ = app_pl.emit(
                 "browser-url-changed",
                 UrlChanged {
@@ -151,7 +152,8 @@ pub fn open_browser(
                 });
             }
             true
-        });
+        })
+        .initialization_script(crate::browser_errors::script(&id));
     // Other engines already send their own browser's UA.
     #[cfg(target_os = "macos")]
     let builder = builder.user_agent(SAFARI_UA);
@@ -166,6 +168,7 @@ pub fn open_browser(
         )
         .map_err(|e| format!("add_child: {e}"))?;
     allow_inspector(&wv, false);
+    crate::browser_errors::listen(&wv);
     crate::page_holes::opened(&wv);
     Ok(())
 }
@@ -301,6 +304,7 @@ pub fn close_browser(
     state.theme.lock().unwrap().remove(&id);
     state.asked.lock().unwrap().remove(&id);
     crate::browser_pick::cancel_pick(&id);
+    crate::browser_errors::forget(&id);
     if let Some(wv) = app.get_webview(&id) {
         wv.close().map_err(|e| e.to_string())?;
     }

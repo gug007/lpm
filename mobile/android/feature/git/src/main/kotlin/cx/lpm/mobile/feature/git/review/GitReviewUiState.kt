@@ -81,6 +81,10 @@ data class GitReviewUiState(
     val terminals: List<TerminalInfo> = emptyList(),
     /** The commit being written, shown over Commit while it has a message or a file left out. */
     val draft: DraftChip? = null,
+    /** The comments waiting to go to an agent, over Commit; null while there are none. */
+    val comments: CommentsBar? = null,
+    /** No comment was ever left here, so the top of the list says how. */
+    val commentHint: Boolean = false,
     /** The file the screen opened on, to scroll to once it's in the list; null once shown. */
     val focus: String? = null,
     /** The Mac lists the branch's own changes: the scope switch shows. */

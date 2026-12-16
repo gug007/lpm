@@ -8,9 +8,10 @@ import cx.lpm.mobile.core.watch.WatchKind
 
 /**
  * Who needs you, as lpm Link on the watch lists it (iOS `WatchItems`): the notifications
- * on this phone that one of their buttons answers, each with every one of those buttons.
- * Prompts and questions come before finished turns, newest first within each. One that
- * was answered or that the Mac withdrew is gone from here too.
+ * on this phone that one of their buttons answers, each with every one of those buttons,
+ * and the agents that wait without one ([watchItems]). Prompts and questions come before
+ * finished turns, newest first within each. One that was answered or that the Mac
+ * withdrew is gone from here too.
  */
 internal object WatchItems {
     /** A notification still showing: its tag, its alert, when it came and its buttons. */
@@ -21,14 +22,20 @@ internal object WatchItems {
         val buttons: List<WatchButton>
     )
 
-    fun items(shown: List<Shown>): List<WatchItem> = shown
-        .filter { it.buttons.isNotEmpty() }
-        .map(::item)
+    fun items(shown: List<Shown>): List<WatchItem> =
+        ordered(shown.filter { it.buttons.isNotEmpty() }.map(::item))
+
+    fun ordered(items: List<WatchItem>): List<WatchItem> = items
         .sortedWith(compareByDescending<WatchItem> { it.kind.blocks }.thenByDescending { it.date })
 
-    fun kind(alert: PushAlert): WatchKind = when {
-        AgentAnswerAction.Allow in alert.actions -> WatchKind.Permission
-        AgentAnswerAction.Reply in alert.actions -> WatchKind.Finished
+    fun kind(alert: PushAlert): WatchKind = kind(
+        permission = AgentAnswerAction.Allow in alert.actions,
+        finished = AgentAnswerAction.Reply in alert.actions
+    )
+
+    fun kind(permission: Boolean, finished: Boolean): WatchKind = when {
+        permission -> WatchKind.Permission
+        finished -> WatchKind.Finished
         else -> WatchKind.Question
     }
 

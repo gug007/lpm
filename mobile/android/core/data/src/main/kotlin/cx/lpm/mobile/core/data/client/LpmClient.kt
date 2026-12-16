@@ -411,6 +411,10 @@ class LpmClient internal constructor(
         // The Mac stops an agent and takes the prompt it hands back out of its input box.
         const val STOP_AGENT_FEATURE = "stopAgent"
 
+        // The Mac starts agents in a permission mode, says the one Claude Code is in, and
+        // switches it.
+        const val AGENT_MODE_FEATURE = "agentMode"
+
         // The Mac undoes an agent's turn from the files lpm saved as it started.
         const val UNDO_TURN_FEATURE = "undoTurn"
 
@@ -582,6 +586,9 @@ class LpmClient internal constructor(
         // `runAfter` frames.
         const val RUN_AFTER_FEATURE = "runAfter"
 
+        // `tellWhen`, `tellWhenCancel` and `tellWhenList`, and what runs in a terminal.
+        const val TELL_WHEN_FEATURE = "tellWhen"
+
         // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
         // `todos` push.
         const val TODOS_FEATURE = "todos"
@@ -604,6 +611,9 @@ class LpmClient internal constructor(
 
         // `setCopyPorts`, and each copy's own ports in the project list.
         const val COPY_PORTS_FEATURE = "copyPorts"
+
+        // `copyScripts`, `setCopyScripts` and `allowCopyScripts`: what a project's copies run.
+        const val COPY_SCRIPTS_FEATURE = "copyScripts"
 
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."

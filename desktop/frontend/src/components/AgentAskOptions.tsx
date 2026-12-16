@@ -24,7 +24,7 @@ export function AgentAskOptions({ dialog, disabled, onPick, className }: AgentAs
       aria-pressed={toggles(option) ? option.checked : undefined}
       className={className(option === primary)}
     >
-      <span className="shrink-0 tabular-nums opacity-60">{keyLabel(option)}</span>
+      <span className="shrink-0 tabular-nums opacity-85">{keyLabel(option)}</span>
       <span className="min-w-0 truncate">{option.label}</span>
       {toggles(option) &&
         (option.checked ? (

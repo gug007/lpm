@@ -175,6 +175,10 @@ class WireTerminalsTest {
             """{ "t": "newTerminal", "project": "api", "agent": "gemini" }""",
             Wire.newTerminal("api", AgentLaunch(agent = "gemini"))
         )
+        assertFrame(
+            """{ "t": "newTerminal", "project": "api", "agent": "gemini", "mode": "plan" }""",
+            Wire.newTerminal("api", AgentLaunch(agent = "gemini", mode = "plan"))
+        )
         // A shell sends no agent fields, whatever else the launch holds.
         assertFrame(
             """{ "t": "newTerminal", "project": "api" }""",

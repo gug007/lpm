@@ -112,6 +112,8 @@ block2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "objc2-core-foundation", "objc2-quartz-core"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGAffineTransform", "CGPath"] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "CATransaction", "objc2-core-foundation", "objc2-core-graphics"] }
+# A browser tab's page posting its errors (browser_errors/macos.rs).
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "WKUserContentController"] }
 # iTerm2's preferences, for Settings › Terminal's look import (termlook/iterm.rs).
 plist = "1"
 # macOS Keychain (legacy login keychain, generic password), used only by

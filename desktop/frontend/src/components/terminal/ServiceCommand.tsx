@@ -21,7 +21,7 @@ export function ServiceCommand({ cmd }: ServiceCommandProps) {
       <button
         type="button"
         onClick={() => void navigator.clipboard.writeText(cmd).then(() => setCopied(true))}
-        className="min-w-0 truncate rounded px-1 font-normal opacity-60 transition-[opacity,background-color] hover:bg-[var(--terminal-header-hover)] hover:opacity-100"
+        className="min-w-0 truncate rounded px-1 font-normal transition-colors hover:bg-[var(--terminal-header-hover)] hover:text-[var(--terminal-tab-active)]"
       >
         {cmd}
       </button>

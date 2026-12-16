@@ -71,7 +71,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
 
     // terminal id → a prompt to submit once its screen shows content ("Ask agent…"
     // opens a terminal that may not be on screen yet).
-    private val queuedPrompts = mutableMapOf<String, String>()
+    private val queuedPrompts = mutableMapOf<String, QueuedPrompt>()
 
     internal val client: LpmClient? get() = session.client
 
@@ -271,9 +271,14 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         return !link.isReady || client?.isVerifying == true
     }
 
-    /** Submit [prompt] into the terminal once a screen shows it. */
-    fun queuePrompt(id: String, prompt: String) {
-        queuedPrompts[id] = prompt
+    /** Submit [prompt] into the terminal once a screen shows it; [onTaken] when one does. */
+    fun queuePrompt(id: String, prompt: String, onTaken: () -> Unit = {}) {
+        queuedPrompts[id] = QueuedPrompt(prompt, onTaken)
+    }
+
+    /** Take back a prompt no screen has taken yet. */
+    fun unqueuePrompt(id: String) {
+        queuedPrompts.remove(id)
     }
 
     /**
@@ -282,10 +287,11 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
      * program's bracketed-paste mode) before the paste lands.
      */
     fun contentShown(id: String) {
-        val prompt = queuedPrompts.remove(id) ?: return
+        val queued = queuedPrompts.remove(id) ?: return
+        queued.onTaken()
         session.scope.launch {
             delay(QUEUED_PROMPT_DELAY_MS)
-            screens.current(id)?.submit?.invoke(prompt)
+            screens.current(id)?.submit?.invoke(queued.text)
         }
     }
 
@@ -500,6 +506,8 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     fun recordHistory(project: String, id: String, label: String, text: String) {
         client?.recordHistory(project, id, label, text)
     }
+
+    private class QueuedPrompt(val text: String, val onTaken: () -> Unit)
 
     private companion object {
         const val CREATING_TIMEOUT_MS = 14_000L

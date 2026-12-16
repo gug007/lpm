@@ -55,6 +55,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tungstenite::{accept, Error as WsError, Message, WebSocket};
 
+mod agent_mode;
 mod agent_screen;
 mod agent_status;
 pub(crate) mod answer;
@@ -65,6 +66,7 @@ pub(crate) mod check_log;
 mod ci_push;
 mod conflicts;
 mod conversation;
+mod copy_scripts;
 mod dialog;
 mod dictation;
 mod file_write;
@@ -90,6 +92,7 @@ mod recap_push;
 mod relay;
 pub(crate) mod relayed;
 mod reminders;
+mod remove_copy;
 mod review;
 mod rewind;
 mod screen;
@@ -100,6 +103,7 @@ mod tab_menu;
 mod tab_share;
 pub(crate) mod tabs;
 mod talk;
+pub(crate) mod tell_when;
 mod todos;
 mod withdraw;
 mod undo_turn;
@@ -229,6 +233,7 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::START_FEATURE,
     rewind::FEATURE,
     stop_agent::FEATURE,
+    crate::agent_launch_modes::FEATURE,
     undo_turn::FEATURE,
     agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
@@ -274,11 +279,13 @@ const PHONE_FEATURES: &[&str] = &[
     file_write::FEATURE,
     talk::FEATURE,
     talk::CHANGE_FEATURE,
+    tell_when::FEATURE,
     todos::FEATURE,
     todos::NEXT_ON_FEATURE,
     todos::RUN_IN_TAB_FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
+    crate::copy_scripts::PHONE_FEATURE,
     crate::startcheck::PHONE_FEATURE,
 ];
 
@@ -889,6 +896,7 @@ impl RemoteHub {
     fn drop_ring(&self, id: &str) {
         self.inner.rings.lock().unwrap().remove(id);
         mcp_text::forget(id);
+        agent_mode::forget(id);
     }
 
     fn bracketed_paste(&self, id: &str) -> bool {
@@ -1776,6 +1784,7 @@ fn authenticate(ws: &mut ClientWs, hub: &RemoteHub) -> FirstFrame {
             hub.refresh_devices();
             if check_device(hub, id, token) {
                 hub.note_phone_id(id, &phone_id_of(&v));
+                crate::agent_launch_modes::warm();
                 let _ = ws.send(Message::text(
                     crate::wakeonlan::with_wake(hello(hub, json!({ "t": "ready" }))).to_string(),
                 ));
@@ -3355,6 +3364,7 @@ fn handle_msg(
             if chat {
                 chat_size::fit(app, &id);
             }
+            tell_when::opened(app, out, &id);
         }
         // `release`: the phone switched the terminal to its chat, keeping the stream.
         "unsub" | "release" => {
@@ -3559,7 +3569,7 @@ fn handle_msg(
                     let _ = app.emit("projects-changed", ());
                     let _ = app.emit("sidebar-changed", ());
                 }
-                let mut warning: Option<String> = None;
+                let mut warning = crate::copy_scripts::setup_held_note(&name);
                 if run_mode == "action" || run_mode == "command" {
                     if app.get_window("main").is_some() {
                         let prompt = str_field("prompt").filter(|p| !p.trim().is_empty());
@@ -3611,8 +3621,7 @@ fn handle_msg(
         // remove_project refuses to delete an original that still has duplicates.
         "remove" => {
             let name = str_field("name").unwrap_or_default();
-            let r = crate::projects_crud::remove_project(app.clone(), name);
-            send(ws, result_reply("remove", r))?;
+            remove_copy::handle(app, out, name);
         }
         // Rename a project's display label, reusing the desktop's set_project_label
         // (writes the project's own YAML, emits `projects-changed` so the desktop
@@ -3664,6 +3673,11 @@ fn handle_msg(
             let step = v.get("step").and_then(Value::as_i64);
             let r = crate::copyports_app::set_copy_ports(app.clone(), project.clone(), step);
             send(ws, git_result_reply("setCopyPorts", &project, r))?;
+        }
+        // The scripts every copy of a project runs, as the desktop's Duplicate
+        // dialog shows them under Advanced.
+        "copyScripts" | "setCopyScripts" | "allowCopyScripts" => {
+            send(ws, copy_scripts::reply(app, t, &v))?;
         }
         // Run an action / open a new terminal. A terminal is a frontend pane-tree +
         // command-injection concept, not a raw pty op — spawning one from Rust would
@@ -3752,6 +3766,7 @@ fn handle_msg(
         // run already finished or is unknown.
         "cancelActionBackground" => {
             let run_id = str_field("runId").unwrap_or_default();
+            tell_when::ended_by_phone(app, hub, device_id, t, &v);
             let _ = crate::actions::cancel_action_background(run_id.clone());
             send(
                 ws,
@@ -3790,7 +3805,9 @@ fn handle_msg(
                 send(ws, json!({ "t": "newTerminal", "ok": true }))?;
             }
         }
-        "agentOptions" => send(ws, crate::remote_agents::options_reply())?,
+        "agentOptions" => {
+            crate::agent_launch_modes::reply(out, crate::remote_agents::reported_agents())
+        }
         "agentSessions" => {
             let project = str_field("project").unwrap_or_default();
             crate::remote_agents::sessions(out, &v, open_agent_sessions(hub, &project));
@@ -3847,6 +3864,7 @@ fn handle_msg(
                 _ => tab_menu::op(t).unwrap_or_default(),
             };
             let op = tab_menu::when_done(op, &v);
+            tell_when::ended_by_phone(app, hub, device_id, t, &v);
             if !project.is_empty() && !id.is_empty() {
                 let _ = app.emit(
                     "remote-terminal-op",
@@ -5254,6 +5272,7 @@ fn handle_msg(
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
         "stopAgent" => stop_agent::handle(hub, app, out, &v),
+        "setAgentMode" => agent_mode::handle(hub, app, out, &v),
         "startCheck" | "startFix" => crate::startcheck::phone::handle(app, out, t, &v),
         "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" => {
             undo_turn::handle(app, out, t, &v)
@@ -5261,6 +5280,9 @@ fn handle_msg(
         "agentStatus" => agent_status::handle(hub, app, out, &v),
         "limitReminders" | "setLimitReminder" | "clearLimitReminder" => {
             send(ws, reminders::handle(app, t, &v))?;
+        }
+        "tellWhen" | "tellWhenCancel" | "tellWhenList" => {
+            tell_when::handle(hub, app, out, device_id, t, &v);
         }
         "generateRequests" => send(ws, generate::frame())?,
         "answerGenerate" => generate::answer(app, out, &v),

@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.AutomationRunKey
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.Navigator
+import cx.lpm.mobile.core.navigation.OwnsBottomEdge
+import cx.lpm.mobile.core.navigation.isTabRoot
 import cx.lpm.mobile.feature.automations.conversation.AutomationConversationRoute
 import cx.lpm.mobile.feature.automations.detail.AutomationDetailRoute
 import cx.lpm.mobile.feature.automations.list.AutomationsRoute
@@ -16,12 +18,16 @@ fun EntryProviderScope<NavKey>.automationsEntries(
     slots: AutomationsSlots = AutomationsSlots()
 ) {
     entry<AutomationsKey> { key ->
-        AutomationsRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
+        AutomationsRoute(
+            key = key,
+            onNavigate = navigator::navigate,
+            onBack = if (key.isTabRoot) null else navigator::back
+        )
     }
-    entry<AutomationKey> { key ->
+    entry<AutomationKey>(metadata = OwnsBottomEdge.metadata) { key ->
         AutomationDetailRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
     }
-    entry<AutomationRunKey> { key ->
+    entry<AutomationRunKey>(metadata = OwnsBottomEdge.metadata) { key ->
         AutomationConversationRoute(key = key, onBack = navigator::back, slots = slots)
     }
 }

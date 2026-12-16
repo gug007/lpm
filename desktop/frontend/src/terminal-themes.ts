@@ -1,6 +1,6 @@
 import type { ITheme } from "@xterm/xterm";
 import { DARK_HOVER, LIGHT_HOVER, ansiColors } from "./components/terminal-colors";
-import { faintShare } from "./faintText";
+import { faintShare, mutedShare, readableOn, washed } from "./faintText";
 import { importedThemeColors, isImportedTheme, type ImportedTerminalTheme } from "./importedTheme";
 
 export const terminalThemeNames = [
@@ -56,7 +56,7 @@ export function setImportedTheme(spec: unknown): void {
   const next = isImportedTheme(spec) ? spec : null;
   if (next === imported || JSON.stringify(next) === JSON.stringify(imported)) return;
   imported = next;
-  importedColors = next ? importedThemeColors(next) : null;
+  importedColors = next ? withReadableHeader(importedThemeColors(next)) : null;
 }
 
 export function hasImportedTheme(): boolean {
@@ -78,7 +78,9 @@ export interface TerminalThemeColors {
   ansi?: AnsiPalette;
 }
 
-const themes: Readonly<Record<Exclude<TerminalThemeName, "default" | "imported">, TerminalThemeColors>> = {
+type BuiltInTheme = Exclude<TerminalThemeName, "default" | "imported">;
+
+const palettes: Readonly<Record<BuiltInTheme, TerminalThemeColors>> = {
   "one-dark": {
     appearance: "dark", ...DARK_HOVER,
     bg: "#282c34", fg: "#abb2bf", selection: "#3e4451", cursor: "#528bff",
@@ -151,6 +153,17 @@ const themes: Readonly<Record<Exclude<TerminalThemeName, "default" | "imported">
   },
 };
 
+// Themes tend to set their tab names in their comment color, too faint at this
+// size, so the header text is lifted until it reads on a tab being hovered.
+function withReadableHeader(colors: TerminalThemeColors): TerminalThemeColors {
+  const hovered = washed(colors.header, colors.headerHover);
+  return { ...colors, headerText: readableOn(hovered, colors.headerText, colors.tabActive) };
+}
+
+const themes = Object.fromEntries(
+  Object.entries(palettes).map(([name, colors]) => [name, withReadableHeader(colors)]),
+) as Record<BuiltInTheme, TerminalThemeColors>;
+
 export function getTerminalThemeColors(name: TerminalThemeName): TerminalThemeColors | null {
   if (name === "default") return null;
   if (name === "imported") return importedColors;
@@ -178,10 +191,13 @@ export function terminalXtermTheme(colors: TerminalThemeColors): ITheme {
 
 export function terminalThemeCssVars(colors: TerminalThemeColors): Record<string, string> {
   const light = colors.appearance === "light";
+  const muted = mutedShare(colors.fg, colors.bg);
   return {
     "--terminal-bg": colors.bg,
     "--terminal-fg": colors.fg,
     "--terminal-faint": `color-mix(in srgb, ${colors.fg} ${faintShare(colors.fg, colors.bg)}%, ${colors.bg})`,
+    "--terminal-muted-share": `${muted}%`,
+    "--terminal-secondary-share": `${(muted + 100) / 2}%`,
     "--terminal-selection": colors.selection,
     "--terminal-cursor": colors.cursor,
     "--terminal-header": colors.header,

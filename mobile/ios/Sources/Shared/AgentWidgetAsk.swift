@@ -15,6 +15,12 @@ struct AgentWidgetAsk: Codable, Equatable {
         var id: String { action.rawValue + key }
     }
 
+    /// The text box an answer can be written in, and its button's name.
+    struct Input: Codable, Equatable {
+        var key: String
+        var title: String
+    }
+
     /// The dialog's id: the Mac takes an answer only while that dialog is on screen.
     var id: String
     /// The report it answers, as the Mac stamped it.
@@ -25,6 +31,8 @@ struct AgentWidgetAsk: Codable, Equatable {
     var options: [Option]
     /// It can also be answered in words, which a widget has no field for.
     var written: Bool
+    /// The box for those words, for the Watch, which has a field.
+    var input: Input? = nil
     /// Why the last answer didn't land.
     var error: String?
 
@@ -37,22 +45,28 @@ struct AgentWidgetAsk: Codable, Equatable {
               let ts = (payload["ts"] as? NSNumber)?.intValue else { return nil }
         let offered = Set((payload["actions"] as? [String] ?? []).compactMap(AgentAnswerAction.init(rawValue:)))
         if offered.isSuperset(of: [.allow, .deny]), let dialog = AgentAlertDialog(payload: payload["dialog"]) {
-            id = dialog.id
-            question = dialog.question
-            details = dialog.body
-            options = [Option(action: .allow, key: dialog.allowKey, label: "Allow"),
-                       Option(action: .deny, key: "", label: "Deny")]
-            written = dialog.inputKey != nil
+            self.init(dialog, ts: ts)
+            if !offered.contains(.input) { input = nil }
         } else if offered.contains(.pick), let dialog = AgentAlertChoices(payload: payload["dialog"]) {
-            id = dialog.id
-            question = dialog.question
-            details = dialog.details.joined(separator: "\n")
-            options = dialog.choices.map { Option(action: .pick, key: $0.key, label: $0.label) }
-            written = dialog.inputKey != nil
+            self.init(id: dialog.id, ts: ts, question: dialog.question, details: dialog.details.joined(separator: "\n"),
+                      options: dialog.choices.map { Option(action: .pick, key: $0.key, label: $0.label) },
+                      written: dialog.inputKey != nil)
+            if offered.contains(.input) { input = dialog.inputKey.map { Input(key: $0, title: dialog.inputTitle) } }
         } else {
             return nil
         }
+    }
+
+    /// A permission prompt, as its alert or a Live Activity update carries it.
+    init(_ dialog: AgentAlertDialog, ts: Int) {
+        id = dialog.id
         self.ts = ts
+        question = dialog.question
+        details = dialog.body
+        options = [Option(action: .allow, key: dialog.allowKey, label: "Allow"),
+                   Option(action: .deny, key: "", label: "Deny")]
+        written = dialog.inputKey != nil
+        input = dialog.inputKey.map { Input(key: $0, title: dialog.inputTitle) }
     }
 
     init(id: String, ts: Int, question: String, details: String = "", options: [Option], written: Bool = false) {

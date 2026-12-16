@@ -41,7 +41,7 @@ export function PaneToolbarButton({
               {meta.label}
               {meta.shortcut && <span className="ml-1 opacity-70">{meta.shortcut}</span>}
             </span>
-            <span className="text-[10px] opacity-60">Right-click to move it back to the menu</span>
+            <span className="text-[10px] opacity-70">Right-click to move it back to the menu</span>
           </span>
         }
         side="bottom"

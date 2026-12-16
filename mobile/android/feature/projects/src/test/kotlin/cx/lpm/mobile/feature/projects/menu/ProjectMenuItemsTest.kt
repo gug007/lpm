@@ -72,6 +72,36 @@ class ProjectMenuItemsTest {
         assertEquals(listOf("review"), events)
     }
 
+    private fun showRunning(armed: Boolean) = compose.setContent {
+        LpmTheme {
+            Box {
+                ContextMenu(expanded = true, onDismissRequest = {}) {
+                    ProjectMenuItems(
+                        state = ProjectMenuUiState(),
+                        project = storefront,
+                        actions = ProjectMenuActions(
+                            tellWhen = TellWhenChoice("npm test", armed) { events += "tell" }
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aRunningCommandOffersToTellWhenItFinishes() {
+        showRunning(armed = false)
+        compose.onNodeWithText("npm test").assertExists()
+        compose.onNodeWithText("Tell Me When It Finishes").performClick()
+        assertEquals(listOf("tell"), events)
+    }
+
+    @Test
+    fun nothingRunningOffersNothingToTell() {
+        show(ProjectMenuUiState())
+        compose.onNodeWithText("Tell Me When It Finishes").assertDoesNotExist()
+    }
+
     @Test
     fun anAgentsTabLeadsWithItsView() {
         compose.setContent {

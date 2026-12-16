@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.widget.liveMac
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.push.PushNotifier
 import dagger.hilt.android.qualifiers.ApplicationContext

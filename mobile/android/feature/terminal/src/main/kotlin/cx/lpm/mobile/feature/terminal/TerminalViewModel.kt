@@ -19,6 +19,8 @@ import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.data.tellwhen.TellWhenState
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.SavedAgentTab
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
@@ -105,6 +107,7 @@ class TerminalViewModel @AssistedInject constructor(
     private val projects = session?.store<ProjectsStore>()
     private val git = session?.store<GitStore>()
     private val agentTabs = session?.store<AgentTabsStore>()
+    private val tellWhen = session?.store<TellWhenStore>()
 
     // The screen is showing, so its title follows the project's changes.
     private var following = false
@@ -128,21 +131,21 @@ class TerminalViewModel @AssistedInject constructor(
     private val currentId: String get() = successor.value?.id ?: key.terminalId
 
     val uiState: StateFlow<TerminalUiState> = if (session == null || terminals == null ||
-        projects == null || git == null
+        projects == null || git == null || tellWhen == null
     ) {
         // A machine visit that has ended: nothing will load.
         MutableStateFlow(TerminalUiState(listLoaded = true))
     } else {
         combine(
             combine(session.state, session.link.views, git.state, ::Triple),
-            terminals.state,
+            combine(terminals.state, tellWhen.state, ::Pair),
             projects.state,
             prefs.terminalViews(conversationRead()),
             combine(lastSeen, reopened, successor, saved, live) { seen, reopen, _, kept, shown ->
                 Own(seen, reopen, kept, shown)
             }
-        ) { (s, link, g), t, p, views, own ->
-            build(s, t, p, link, g, views.look, own).copy(
+        ) { (s, link, g), (t, tells), p, views, own ->
+            build(s, t, tells, p, link, g, views.look, own).copy(
                 viewMode = views.mode,
                 conversationView = views.view,
                 conversationRead = views.read
@@ -156,6 +159,7 @@ class TerminalViewModel @AssistedInject constructor(
                 build(
                     session.state.value,
                     terminals.state.value,
+                    tellWhen.state.value,
                     projects.state.value,
                     session.link.view(),
                     git.state.value,
@@ -316,6 +320,7 @@ class TerminalViewModel @AssistedInject constructor(
     private fun build(
         s: SessionState,
         t: TerminalsState,
+        tells: TellWhenState,
         p: ProjectsState,
         link: LinkView,
         g: GitState,
@@ -354,6 +359,7 @@ class TerminalViewModel @AssistedInject constructor(
             statusLine = link.statusLine.takeUnless { s.demoMode || s.isReady },
             look = look,
             agent = agentTiming(project, id),
+            tells = terminal?.takeIf { tells.isArmed(id) }?.let(tells::run),
             switchesAgents = key.session == SessionKey.Live && p.hasOtherAgent(key.project, id),
             git = g.snapshots[key.project],
             gitLoading = key.project in g.loading,

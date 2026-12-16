@@ -9,6 +9,9 @@ struct GitBranchReviewList: View {
     let project: Project
     let onCreatePr: () -> Void
     let onAsk: (AskContext) -> Void
+    let onComment: (ReviewCommentDraft) -> Void
+    /// The bar that sends the comments, over the pull request's.
+    let commentsBar: ReviewCommentsBar
 
     @State private var collapsed: [String: Bool] = [:]
     @State private var pins = HeaderPins()
@@ -46,6 +49,7 @@ struct GitBranchReviewList: View {
                                                     pins: pins, proxy: proxy)
                             },
                             onAsk: { onAsk(AskContext(path: file.path, diffText: $0)) },
+                            onComment: onComment,
                             onDiscard: nil,
                             pins: pins
                         )
@@ -54,13 +58,17 @@ struct GitBranchReviewList: View {
             }
             .listStyle(.plain)
             .listSectionSpacing(0)
+            .environment(\.defaultMinListRowHeight, HunkSeparator.height)
             .refreshable {
                 model.gitExtras.loadBranch(name)
                 try? await Task.sleep(nanoseconds: 600_000_000)
             }
             .overlay { stateOverlay }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if files != nil, model.git.snapshots[name]?.ghCli == true { prBar }
+                VStack(spacing: 0) {
+                    commentsBar
+                    if files != nil, model.git.snapshots[name]?.ghCli == true { prBar }
+                }
             }
             .toolbar {
                 if let files {

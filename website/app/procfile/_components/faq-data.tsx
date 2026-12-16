@@ -33,7 +33,7 @@ export const PROCFILE_FAQ: FaqItem[] = [
   {
     question: "What about Redis, Postgres and Docker Compose?",
     answer:
-      "Add each one as a service, such as redis-server, and list it under dependsOn so it starts first. If the folder has a compose file, lpm already adds a docker compose up service beside the Procfile lines. It orders the starts but doesn't wait for a database to be ready; lpm wait --port 5432 does that in a script.",
+      "Add each one as a service, such as redis-server, and list it under dependsOn so it starts first. Give it a ready check, such as ready: 6379, and the services that need it wait until it answers. If the folder has a compose file, lpm already adds a docker compose up service beside the Procfile lines.",
   },
   {
     question: "Does it work on Windows, Linux or a remote box?",

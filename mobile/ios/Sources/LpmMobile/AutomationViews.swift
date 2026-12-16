@@ -113,12 +113,25 @@ struct AutomationsView: View {
         return [scope, machines ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    private func row(_ job: AutomationJob) -> some View {
-        NavigationLink {
-            AutomationDetailView(project: project ?? job.runProject, jobId: job.id)
-        } label: {
-            AutomationRow(job: job, scope: scopeText(job))
+    /// A project's page can belong to another machine's visit, which the tab's path
+    /// knows nothing of: there the row hands its own screen on.
+    @ViewBuilder
+    private func link(_ job: AutomationJob) -> some View {
+        if let project {
+            NavigationLink {
+                AutomationDetailView(project: project, jobId: job.id)
+            } label: {
+                AutomationRow(job: job, scope: scopeText(job))
+            }
+        } else {
+            NavigationLink(value: NotificationRoute.automation(project: job.runProject, id: job.id)) {
+                AutomationRow(job: job, scope: scopeText(job))
+            }
         }
+    }
+
+    private func row(_ job: AutomationJob) -> some View {
+        link(job)
         .contextMenu {
             Button {
                 editor = .edit(job)

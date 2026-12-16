@@ -9,6 +9,8 @@ package cx.lpm.mobile.core.demo
 private const val TEAL = "\u001B[38;5;36m"
 private const val BLUE = "\u001B[38;5;75m"
 private const val ON_IT = "On it — I'll read the relevant files first, then make the change."
+private const val PLANS_IT =
+    "I'll read the relevant files and write a plan for you to OK before I change anything."
 
 internal fun DemoServer.registerAgentHandlers() {
     register("agentOptions") { push(mapOf("t" to "agentOptions", "agents" to demoAgentOptions)) }
@@ -79,6 +81,7 @@ internal fun DemoServer.demoAgentTerminal(
         project = project,
         model = o.string("model").orEmpty(),
         effort = o.string("effort").orEmpty(),
+        mode = o.string("mode").orEmpty(),
         prompt = o.string("prompt").orEmpty()
     )
 }
@@ -104,7 +107,7 @@ private val COMMAND_WORD = Regex("""[^\s;&|]+""")
 private val PROGRAM_EXTENSION = Regex("""\.(exe|cmd|bat)$""", RegexOption.IGNORE_CASE)
 
 /** The agent [cmd] starts: its first command word naming one of [agents] by file name. */
-private fun agentCommand(cmd: String, agents: List<String>): String? = COMMAND_WORD.findAll(cmd)
+internal fun agentCommand(cmd: String, agents: List<String>): String? = COMMAND_WORD.findAll(cmd)
     .map { word ->
         val name = word.value.split('/', '\\').lastOrNull { it.isNotEmpty() } ?: word.value
         name.replace(PROGRAM_EXTENSION, "")
@@ -118,18 +121,22 @@ private fun DemoServer.demoAgentTab(
     project: String,
     model: String,
     effort: String,
-    prompt: String
+    prompt: String,
+    mode: String = ""
 ): DemoWorld.Terminal {
     val task = prompt.trim()
     var buffer = agentBanner(agent, project, model, effort)
     if (task.isNotEmpty()) {
+        val reply = if (mode == "plan") PLANS_IT else ON_IT
         buffer += "$BOLD>$RESET ${task.replace("\n", "\r\n  ")}\r\n\r\n" +
-            "$TEXT_DOT $ON_IT\r\n\r\n"
+            "$TEXT_DOT $reply\r\n\r\n"
         demoConversationPrompt(id, task)
-        demoConversationText(id, ON_IT)
+        demoConversationText(id, reply)
     }
     buffer += "$BOLD>$RESET "
-    return agentTab(id, label, project, agent, buffer)
+    val term = agentTab(id, label, project, agent, buffer)
+    if (mode.isNotEmpty()) term.mode = mode
+    return term
 }
 
 private fun agentTab(id: String, label: String, project: String, cli: String, buffer: String) =
@@ -320,7 +327,8 @@ internal val demoAgentOptions: List<Dict> = listOf(
                 "haiku" to "Haiku"
             ),
             max = true
-        )
+        ),
+        "modes" to demoLaunchModes
     ),
     mapOf(
         "id" to "codex",
@@ -335,7 +343,12 @@ internal val demoAgentOptions: List<Dict> = listOf(
             max = false
         )
     ),
-    mapOf("id" to "gemini", "label" to "Gemini", "models" to emptyList<Dict>()),
+    mapOf(
+        "id" to "gemini",
+        "label" to "Gemini",
+        "models" to emptyList<Dict>(),
+        "modes" to demoLaunchModes
+    ),
     mapOf("id" to "opencode", "label" to "OpenCode", "models" to emptyList<Dict>())
 )
 

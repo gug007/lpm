@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentLaunch
+import cx.lpm.mobile.core.model.AgentModeOption
 import cx.lpm.mobile.core.model.AgentModelOption
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.LaunchpadOption
@@ -43,20 +44,25 @@ data class NewTabUiState(
     val tabs: List<LaunchpadTab>? = null,
     /** The picked option's id, or [TERMINAL]. */
     val picked: String = TERMINAL,
-    /** The model and effort a bare agent starts with. */
+    /** The model, effort and mode a bare agent starts with. */
     val pick: NewTabPick = NewTabPick(),
     val prompt: String = "",
     /** "Resume a Past Session…" shows: the Mac lists them and the project isn't on SSH. */
     val canResume: Boolean = false,
+    /** The project's agents run on its SSH host, whose own versions the Mac can't ask. */
+    val remote: Boolean = false,
     val step: ActionRunStep? = null
 ) {
     val option: LaunchpadOption? = tabs?.flatMap { it.options }?.firstOrNull { it.id == picked }
 
-    /** The agent a bare option starts, whose model and effort can be picked. */
+    /** The agent a bare option starts, whose model, effort and mode can be picked. */
     val bareAgent: AgentOption? = option?.takeIf { it.action == null }
         ?.let { o -> options?.firstOrNull { it.id == o.agent } }
 
     val model: AgentModelOption? get() = bareAgent?.models?.firstOrNull { it.value == pick.model }
+
+    /** The modes the bare agent takes. */
+    val modes: List<AgentModeOption> get() = bareAgent?.modes?.takeUnless { remote }.orEmpty()
 
     /** A remembered agent can't show as picked until the Mac says it still offers it. */
     val awaitingOptions: Boolean get() = options == null && picked != TERMINAL
@@ -68,7 +74,8 @@ data class NewTabUiState(
 private data class Offer(
     val options: List<AgentOption>?,
     val tabs: List<LaunchpadTab>?,
-    val canResume: Boolean
+    val canResume: Boolean,
+    val remote: Boolean
 )
 
 private data class Picks(
@@ -81,8 +88,8 @@ private data class Picks(
 /**
  * The New Tab sheet (iOS `NewTabSheet`): a plain terminal or the project's actions that
  * open an agent, as the desktop's empty project offers them, with a task for it; a
- * project without such actions offers the agents the Mac can start, each with its model
- * and effort. The pick (not the task) is remembered for next time.
+ * project without such actions offers the agents the Mac can start, each with its model,
+ * effort and permission mode. The pick (not the task) is remembered for next time.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = NewTabViewModel.Factory::class)
@@ -124,18 +131,24 @@ class NewTabViewModel @AssistedInject constructor(
                 tabs = launch.options?.let { options ->
                     launchpadTabs(actions, options) { remembered.lastUsed(project, it) }
                 },
-                canResume = live != null && agents.canResumeSessions(live)
+                canResume = live != null && agents.canResumeSessions(live),
+                remote = live?.isRemote == true
             )
         }.distinctUntilChanged()
         return combine(offer, picks) { o, p ->
-            val state = idle(p).copy(options = o.options, tabs = o.tabs, canResume = o.canResume)
+            val state = idle(p).copy(
+                options = o.options,
+                tabs = o.tabs,
+                canResume = o.canResume,
+                remote = o.remote
+            )
             state.copy(pick = fitted(p.pick, state.bareAgent, o.options))
         }
     }
 
     /**
-     * The model pick follows the bare agent picked: one picked before keeps its model
-     * and effort where the Mac still offers them, another starts on its defaults.
+     * The model pick follows the bare agent picked: one picked before keeps its model,
+     * effort and mode where the Mac still offers them, another starts on its defaults.
      */
     private fun fitted(pick: NewTabPick, agent: AgentOption?, options: List<AgentOption>?) = when {
         options == null -> pick
@@ -166,6 +179,10 @@ class NewTabViewModel @AssistedInject constructor(
         pick.value = uiState.value.pick.copy(effort = value)
     }
 
+    fun chooseMode(value: String) {
+        pick.value = uiState.value.pick.copy(mode = value)
+    }
+
     fun setPrompt(text: String) {
         prompt.value = text
     }
@@ -185,7 +202,13 @@ class NewTabViewModel @AssistedInject constructor(
             action == null -> {
                 memory.save(state.pick)
                 launch(
-                    AgentLaunch(state.pick.agent, state.pick.model, state.pick.effort, task()),
+                    AgentLaunch(
+                        agent = state.pick.agent,
+                        model = state.pick.model,
+                        effort = state.pick.effort,
+                        prompt = task(),
+                        mode = if (state.modes.isEmpty()) "" else state.pick.mode
+                    ),
                     onSpawn
                 )
             }

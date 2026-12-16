@@ -3,7 +3,6 @@ name: 40-automation-detail
 tags: [demo, automations]
 ---
 - runFlow: subflows/enter-demo.yaml
-- runFlow: subflows/open-more-menu.yaml
 - retry:
     maxRetries: 2
     commands:

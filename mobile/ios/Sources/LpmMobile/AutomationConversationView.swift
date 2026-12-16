@@ -89,6 +89,7 @@ struct AutomationConversationView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { composerRoom = $0 }
+        .ownsBottomEdge()
         .navigationTitle(job?.displayName ?? "Automation chat")
         .navigationBarTitleDisplayMode(.inline)
         .task {

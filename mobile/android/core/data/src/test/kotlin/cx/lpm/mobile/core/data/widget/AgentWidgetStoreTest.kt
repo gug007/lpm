@@ -10,6 +10,8 @@ import cx.lpm.mobile.core.model.AgentWidgetRow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -94,11 +96,39 @@ class AgentWidgetStoreTest {
         store.apply(PushClear("mac", setOf(StatusIdentity("storefront", "claude_code_1"))))
         assertEquals(
             listOf(
-                AgentWidgetMac("mac", emptyList(), seenAt = 900),
-                AgentWidgetMac("other", listOf(working), seenAt = 900)
+                AgentWidgetMac(
+                    "mac",
+                    emptyList(),
+                    seenAt = 900,
+                    listedAt = 900,
+                    cleared = mapOf(working.identity to 900L)
+                ),
+                AgentWidgetMac("other", listOf(working), seenAt = 900, listedAt = 900)
             ),
             store.macs.value
         )
+    }
+
+    @Test
+    fun `an alert is news of its agent and not of the whole list`() {
+        val store = store()
+        store.publish(AgentWidgetMac("mac", listOf(working)))
+        clock = 1_500
+        store.apply(push("Waiting", ts = 1_400))
+        val mac = store.macs.value.single()
+        assertEquals(1_500L, mac.seenAt)
+        assertEquals(900L, mac.listedAt)
+    }
+
+    @Test
+    fun `a clear that takes no row away changes nothing`() {
+        val store = store()
+        store.publish(AgentWidgetMac("mac", listOf(working)))
+        val clear = PushClear("mac", setOf(StatusIdentity("storefront", "claude_code_1")))
+        assertTrue(store.apply(clear))
+        assertFalse(store.apply(clear))
+        store.publish(AgentWidgetMac("mac", listOf(working)))
+        assertEquals(emptyMap<String, Long>(), store.macs.value.single().cleared)
     }
 
     @Test
@@ -120,7 +150,7 @@ class AgentWidgetStoreTest {
         store.publish(mac)
         assertEquals(900L, store.macs.value.single().seenAt)
         store.confirm(mac)
-        assertEquals(listOf(mac.copy(seenAt = 1_500)), store.macs.value)
+        assertEquals(listOf(mac.copy(seenAt = 1_500, listedAt = 1_500)), store.macs.value)
         assertEquals(2, refreshes)
     }
 

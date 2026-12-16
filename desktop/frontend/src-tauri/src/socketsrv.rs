@@ -646,7 +646,7 @@ fn cmd_duplicate_project(
         let _ = app.emit("sidebar-changed", ());
     }
 
-    let mut warning: Option<String> = None;
+    let mut warning = crate::copy_scripts::setup_held_note(&name);
     let run_task = if run_action.is_some() {
         Some(serde_json::json!({
             "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
@@ -711,10 +711,11 @@ fn cmd_remove_project(args: &[String], app: &AppHandle) -> String {
     if positional.is_empty() {
         return "ERROR: usage: remove_project <project>".into();
     }
-    reply(crate::projects_crud::remove_project(
-        app.clone(),
-        positional[0].clone(),
-    ))
+    match crate::projects_crud::remove_project_noted(app.clone(), positional[0].clone()) {
+        Ok(Some(note)) => format!("OK {}", note.split_whitespace().collect::<Vec<_>>().join(" ")),
+        Ok(None) => "OK".into(),
+        Err(e) => format!("ERROR: {e}"),
+    }
 }
 
 fn cmd_run_task(args: &[String], app: &AppHandle) -> String {

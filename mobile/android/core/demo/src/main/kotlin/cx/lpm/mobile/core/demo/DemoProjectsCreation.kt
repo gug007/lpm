@@ -222,6 +222,8 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?, empty: Boo
         p.about = ""
         p.parentName = root
         p.copyPorts = null
+        p.copySetup = ""
+        p.copyCleanup = ""
         p.copySlot = world.freeCopySlot(root)
         p.running = false
         p.activeProfile = ""
@@ -346,10 +348,6 @@ internal fun DemoServer.ensureShellTerminal(project: String) {
 
 internal fun DemoServer.writeToShellAfter(seconds: Double, project: String, text: String) {
     after(seconds) { demoWriteToShell(project = project, text = text) }
-}
-
-internal fun DemoServer.writeToTerminalAfter(seconds: Double, id: String, text: String) {
-    after(seconds) { demoWriteToTerminal(id = id, text = text) }
 }
 
 internal fun findAction(name: String, actions: List<Dict>): Dict? {

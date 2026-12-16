@@ -243,7 +243,7 @@ extension DemoServer {
         return payload
     }
 
-    private func demoDiff(project: String, path: String) -> String {
+    func demoDiff(project: String, path: String) -> String {
         let file = world.git[project]?.files.first { $0.path == path }
         if let stored = file?.diff, !stored.isEmpty { return stored }
         if let canned = demoCannedDiffs[path] { return canned }

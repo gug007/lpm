@@ -318,6 +318,8 @@ struct ConversationUpdate {
     let usage: ConversationUsage?
     /// What holds the agent up now; nothing does when a frame doesn't say.
     let held: ConversationHeld?
+    /// The mode the agent is in; the Mac can't tell when a frame doesn't say.
+    let mode: ConversationMode?
     /// The messages pinned, on a whole list and whenever they change; nil otherwise, and
     /// always from a Mac that can't keep them.
     let pins: [ConversationPin]?
@@ -331,6 +333,7 @@ struct ConversationUpdate {
         more = o["more"] as? Bool ?? false
         usage = (o["usage"] as? [String: Any]).flatMap(ConversationUsage.init)
         held = ConversationHeld(o["held"] as? [String: Any])
+        mode = ConversationMode(o["mode"] as? [String: Any])
         pins = ConversationPin.list(o["pins"])
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")

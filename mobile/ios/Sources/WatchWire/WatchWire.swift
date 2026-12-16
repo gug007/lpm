@@ -2,12 +2,12 @@ import Foundation
 
 /// What lpm Link on the Watch asks lpm Link on the iPhone over WatchConnectivity.
 /// The Watch can't reach a Mac itself (watchOS keeps WebSockets from ordinary
-/// apps), so the iPhone answers each from its notifications or carries it to the
-/// Mac the way a notification's button does.
+/// apps), so the iPhone answers each from what it holds or carries it to the Mac
+/// the way a notification's button does.
 enum WatchRequest: Codable, Equatable {
-    /// Who needs you: the iPhone's notifications that a button answers.
+    /// Who needs you, and the agents at work.
     case list
-    /// Press `action` on notification `item`, with the words a text button takes.
+    /// Press `action` on `item` of that list, with the words a text button takes.
     case answer(item: String, action: String, text: String?)
     /// Talk: what the Mac would do for `text`, or its answer to it.
     case talkPlan(text: String)
@@ -19,6 +19,8 @@ enum WatchRequest: Codable, Equatable {
 
 struct WatchReply: Codable, Equatable {
     var items: [WatchItem]?
+    /// With `items`: the agents at work; nil with none, or from an older iPhone.
+    var working: WatchWorking?
     var plan: WatchPlan?
     /// Talk: what the Mac answered a question with.
     var answer: WatchAnswer?
@@ -41,11 +43,11 @@ enum WatchKind: String, Codable {
     var blocks: Bool { self != .finished }
 }
 
-/// A notification on the iPhone that a button answers: an agent waiting on a
-/// prompt or a question, a finished turn that takes a reply, an automation's
-/// question.
+/// Something on the iPhone that needs you: an agent waiting on a prompt or a
+/// question, a finished turn that takes a reply, an automation's question. Each is a
+/// notification a button answers, or an agent still waiting without one.
 struct WatchItem: Codable, Equatable, Hashable, Identifiable {
-    /// The notification's request identifier on the iPhone.
+    /// The notification's request identifier on the iPhone, or the waiting agent's.
     let id: String
     let kind: WatchKind
     /// The project, as the Mac's sidebar names it.
@@ -59,7 +61,10 @@ struct WatchItem: Codable, Equatable, Hashable, Identifiable {
     /// Which of `details` is a command, shown as code.
     let code: Int?
     let date: Date
+    /// None when only the iPhone can answer it.
     let buttons: [WatchButton]
+    /// For an agent without a notification, when the iPhone last knew it was waiting.
+    var asOf: Date? = nil
 }
 
 /// One of a notification's buttons, as the iPhone registered it.

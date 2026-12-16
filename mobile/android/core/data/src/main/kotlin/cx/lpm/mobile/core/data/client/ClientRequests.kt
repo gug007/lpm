@@ -185,7 +185,16 @@ fun LpmClient.setProjectAbout(project: String, about: String) =
 /** Give every copy its own ports, [step] apart, or put them back on the original's (null). */
 fun LpmClient.setCopyPorts(project: String, step: Int?) = send(Wire.setCopyPorts(project, step))
 
+fun LpmClient.requestCopyScripts(project: String) = send(Wire.copyScripts(project))
+
+fun LpmClient.setCopyScripts(project: String, setup: String, cleanup: String) =
+    send(Wire.setCopyScripts(project, setup, cleanup))
+
+fun LpmClient.allowCopyScripts(project: String) = send(Wire.allowCopyScripts(project))
+
 fun LpmClient.requestLinkIcon(url: String) = send(Wire.linkIcon(url))
+
+fun LpmClient.readFile(project: String, path: String) = send(Wire.readFile(project, path))
 
 /** Set a duplicate's work status; a null `status` clears it. */
 fun LpmClient.setWorkStatus(project: String, status: WorkStatusInput?) =
@@ -329,6 +338,9 @@ fun LpmClient.rewindAgent(
         plan.paths
     )
 )
+
+fun LpmClient.setAgentMode(project: String, terminalId: String, mode: String, reqId: String) =
+    send(Wire.setAgentMode(project, terminalId, mode, reqId))
 
 fun LpmClient.stopAgent(project: String, terminalId: String, prompt: String, reqId: String) =
     send(Wire.stopAgent(project, terminalId, prompt, reqId))

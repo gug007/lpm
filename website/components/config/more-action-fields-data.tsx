@@ -6,6 +6,30 @@ const C = "font-mono";
 
 export const moreActionFields: Field[] = [
   {
+    name: "cmdMacos",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        What runs in place of <code className={C}>cmd</code>{" "}when lpm runs
+        on macOS. A system without a command of its own runs{" "}
+        <code className={C}>cmd</code>.
+      </>
+    ),
+  },
+  {
+    name: "cmdLinux",
+    type: "string",
+    required: false,
+    description: <>The same, for Linux.</>,
+  },
+  {
+    name: "cmdWindows",
+    type: "string",
+    required: false,
+    description: <>The same, for Windows.</>,
+  },
+  {
     name: "color",
     type: "string",
     required: false,
@@ -73,6 +97,28 @@ export const moreActionFields: Field[] = [
         How often commands in a <code className={C}>label</code>{" "}or{" "}
         <code className={C}>emoji</code>{" "}run, like{" "}
         <code className={C}>5m</code>. See dynamic labels below.
+      </>
+    ),
+  },
+  {
+    name: "labelRefreshOnHover",
+    type: "bool",
+    required: false,
+    description: (
+      <>
+        Runs those commands again when the pointer rests on the button, at
+        most every 5 seconds.
+      </>
+    ),
+  },
+  {
+    name: "labelRefreshOnChange",
+    type: "bool",
+    required: false,
+    description: (
+      <>
+        Runs them again soon after files in the project change: an edit, a
+        commit or a checkout. Local projects only.
       </>
     ),
   },

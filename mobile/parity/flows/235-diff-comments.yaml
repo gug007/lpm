@@ -1,0 +1,51 @@
+# Comment on the lines an agent changed: a tap on a line in Changes writes a comment, and
+# the comments go to the project's agent as one message.
+appId: cx.lpm.mobile
+name: 235-diff-comments
+tags: [demo, git, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Review Changes.*"
+      - extendedWaitUntil:
+          visible: "components/CheckoutForm.tsx"
+          timeout: 10000
+- extendedWaitUntil:
+    visible: ".*import \\{ PaymentMethodPicker.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Tap a line to comment on it for the agent."
+- tapOn: ".*import \\{ PaymentMethodPicker.*"
+- extendedWaitUntil:
+    visible: "New Comment"
+    timeout: 5000
+- assertVisible: ".*CheckoutForm.tsx, line 7.*"
+- inputText: "Load this one lazily"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-writing
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "New Comment"
+    timeout: 5000
+- assertVisible: "1 comment"
+- assertVisible: ".*Load this one lazily.*"
+- assertNotVisible: "Tap a line to comment on it for the agent."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-commented
+- tapOn: "Send to Claude"
+- extendedWaitUntil:
+    notVisible: "1 comment"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-sent

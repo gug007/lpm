@@ -10,6 +10,14 @@
       "description": "Template names whose actions sit underneath this file, each a bare name resolved to ~/.lpm/templates/<name>.yml. Earlier templates win over later ones; this file wins over all of them; a template's own extends is not followed.",
       "items": { "type": "string" }
     },
+    "copySetup": {
+      "type": "string",
+      "description": "A command that runs in each new copy or worktree of this project once it's made, through the login shell (e.g. npm run db:create). Join steps with && so a failed one stops the rest. lpm asks before running the one in this file. Set it from the Duplicate and New worktree dialogs' Advanced section."
+    },
+    "copyCleanup": {
+      "type": "string",
+      "description": "A command that runs in a copy or worktree of this project just before it's deleted (e.g. npm run db:drop)."
+    },
     "services": {
       "type": "object",
       "description": "Long-running processes managed by lpm.",

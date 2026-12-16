@@ -84,6 +84,7 @@ struct TerminalScreen: View {
         // A conversation takes the app's appearance, and lights the screen around it
         // too: the bar, the keys and the composer. The terminal keeps its dark theme.
         let chrome: ColorScheme = conversation != nil && keptAnswer == nil ? appScheme : .dark
+        let mode = conversation != nil && keptAnswer == nil ? model.conversations.list(term.id).mode : nil
         let ground = chrome == .dark ? theme.backgroundColor : .white
         // The terminal sits WITHIN the safe area (below the nav bar), so its top
         // rows aren't hidden under the title; the composer sits below it and rides
@@ -224,7 +225,7 @@ struct TerminalScreen: View {
             .navigationTitle(term.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis) }
+                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis, besideMode: mode != nil) }
             }
             .followsGitChanges(term.project)
             .projectMenuToolbar(project: liveProject, terminal: term,
@@ -233,13 +234,17 @@ struct TerminalScreen: View {
                                     ? { pickingTurn = true } : nil,
                                 viewMode: views,
                                 onSpawnedTerminal: openSpawned)
+            // After the menu's, whose buttons then keep the bar's end.
+            .toolbar {
+                if let conversation, let mode { ConversationModeItem(source: conversation, mode: mode) }
+            }
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
             .tabMenuConfirmations(forkingIntoCopy: Binding(get: { forkingAt.map { _ in term } },
                                                            set: { if $0 == nil { forkingAt = nil } }),
                                   closingOthers: .constant(nil), at: forkingAt)
             .sheet(item: $reviewing) { focus in
                 NavigationStack {
-                    GitReviewView(project: liveProject, focus: focus.path)
+                    GitReviewView(project: liveProject, focus: focus.path, from: term.id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Done") { reviewing = nil }
@@ -295,6 +300,7 @@ struct TerminalScreen: View {
             .toolbarBackground(ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(chrome, for: .navigationBar)
+            .ownsBottomEdge()
             .tabHandoff(term)
     }
 

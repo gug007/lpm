@@ -3,11 +3,9 @@ import Link from "next/link";
 import { CodeBlock } from "@/components/config/code-block";
 import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
-import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { Cta } from "@/components/vs/cta";
 import { Faq } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
-import { VS_REVIEWED, VS_REVIEWED_ISO } from "@/components/vs/reviewed";
 import {
   AI_AGENTS_PATH,
   BEST_TERMINAL_MAC_PATH,
@@ -26,9 +24,10 @@ import {
 } from "@/lib/structured-data";
 import { HUB_DEMO } from "./_components/demo-tour";
 import Hero from "./_components/hero";
-import { HUB_FAQ, HUB_SOURCES } from "./_components/hub-data";
+import { HUB_FAQ } from "./_components/hub-data";
+import { Matrices } from "./_components/matrices";
 import Router from "./_components/router";
-import ToolMatrix from "./_components/tool-matrix";
+import { WORKSPACES_CHECKED } from "./_components/workspace-matrix-data";
 
 const TITLE = "Run a Mac Dev Stack: tmux vs PM2 vs Docker Compose";
 const DESCRIPTION =
@@ -48,6 +47,8 @@ export const metadata: Metadata = {
     "procfile runner alternative",
     "terminal multiplexer vs procfile runner",
     "run claude code and codex beside dev servers",
+    "agent workspace apps compared",
+    "conductor vs orca vs paradev",
   ],
   alternates: { canonical: VS_BASE_PATH },
   openGraph: {
@@ -86,7 +87,7 @@ const structuredData = [
       "Docker Compose for local development",
       "running Claude Code and Codex locally",
     ],
-    dateModified: VS_REVIEWED_ISO,
+    dateModified: WORKSPACES_CHECKED,
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
@@ -166,8 +167,14 @@ export default function ComparisonsHubPage() {
             Agent workspace apps
           </strong>{" "}
           (Conductor) give each coding agent a branch and checkout of its own,
-          and run whatever script you hand them. lpm is a
-          shape of its own: the project is the object — start it, stop it,
+          and run whatever script you hand them;{" "}
+          <a
+            href="#agent-workspaces"
+            className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+          >
+            they have a table of their own
+          </a>
+          . lpm is a shape of its own: the project is the object — start it, stop it,
           duplicate it, and give Claude Code or Codex a tab of its own next to
           the services.
         </p>
@@ -197,57 +204,7 @@ export default function ComparisonsHubPage() {
         </p>
       </QuickAnswer>
 
-      <ToolMatrix
-        footnote={
-          <>
-            <span className="block">
-              The lpm column covers the app and its <code>lpm</code> command
-              together. Anything that changes what is running — starting,
-              stopping, restarting — is the app&apos;s job, and the command hands
-              it over, so keep lpm open for those; reading what is already
-              running (<code>lpm list</code>, <code>lpm logs</code>) works
-              either way.
-            </span>
-            <span className="mt-3 block">
-              lpm&apos;s desktop app runs on macOS, and in beta on Windows 11
-              and 64-bit x86 Linux. A headless Linux server can also take the
-              other end of it — the services and the agents run there, the
-              desktop app drives them —{" "}
-              <Link
-                href={LINUX_HOST_PATH}
-                className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
-              >
-                see the guide
-              </Link>
-              .
-            </span>
-            <span className="mt-3 block">
-              Duplicating a project gives each agent its own checkout, so two of
-              them never save over each other&apos;s work; the database
-              underneath stays shared, and so do the ports unless you give each
-              copy its own. lpm checks the ports a project declares before it
-              starts and names whatever process is holding one. A worktree copy
-              brings your <code>.env</code>, <code>*.local</code> and key files
-              along with what git tracks, and you choose which. Node packages
-              come only if you ask lpm to install them —{" "}
-              <Link
-                href={WORKTREE_AGENTS_PATH}
-                className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
-              >
-                here is what a worktree leaves behind
-              </Link>
-              .
-            </span>
-          </>
-        }
-      />
-
-      <ComparisonBasis
-        reviewed={VS_REVIEWED}
-        reviewedIso={VS_REVIEWED_ISO}
-        sources={HUB_SOURCES}
-        lpmNote="Where we cannot name a workflow difference we do not invent one — one row above goes against lpm outright."
-      />
+      <Matrices />
 
       <Router />
 

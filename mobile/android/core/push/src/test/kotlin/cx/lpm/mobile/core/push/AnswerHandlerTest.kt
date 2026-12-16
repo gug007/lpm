@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.data.push.JobAnswers
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushAsk
 import cx.lpm.mobile.core.data.push.PushKind
+import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.testing.TestSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +59,8 @@ class AnswerHandlerTest {
         )
     }
 
+    private val widget = AgentWidgetStore(app) {}
+
     private class Run(val t: TestSession, val handler: AnswerHandler) {
         var finished = false
     }
@@ -72,7 +75,10 @@ class AnswerHandlerTest {
             AgentAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
         val jobAnswers =
             JobAnswers(t.session, t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
-        return Run(t, AnswerHandler(answers, jobAnswers, AnswerNotices(app), backgroundScope))
+        return Run(
+            t,
+            AnswerHandler(answers, jobAnswers, AnswerNotices(app), widget, backgroundScope)
+        )
     }
 
     private fun Run.tap(action: AgentAnswerAction) =

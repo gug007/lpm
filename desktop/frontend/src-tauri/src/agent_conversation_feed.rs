@@ -12,6 +12,7 @@ use crate::agent_conversation_subagent::Subagents;
 use crate::agent_conversation_usage::Usage;
 use crate::agent_conversation_whole::with_whole;
 use crate::agent_screen_held::Held;
+use crate::agent_screen_mode::ShownMode;
 use crate::agent_session_titles::AgentProvider;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
@@ -37,6 +38,7 @@ pub(crate) struct Sent {
     error: Option<String>,
     usage: Option<Usage>,
     held: Option<Held>,
+    mode: Option<ShownMode>,
     pins: Option<Vec<Pin>>,
 }
 
@@ -70,6 +72,8 @@ pub(crate) struct Feed {
     media: Found,
     /// What holds the agent up now, as its screen says.
     held: Option<Held>,
+    /// The permission mode its screen names.
+    mode: Option<ShownMode>,
 }
 
 impl Feed {
@@ -93,6 +97,7 @@ impl Feed {
             checkpoints: crate::agent_checkpoint_store::changes(),
             subagents: Subagents::default(),
             held: None,
+            mode: None,
         }
     }
 
@@ -237,6 +242,14 @@ impl Feed {
         self.held = held;
     }
 
+    pub(crate) fn mode(&self) -> Option<ShownMode> {
+        self.mode
+    }
+
+    pub(crate) fn set_mode(&mut self, mode: Option<ShownMode>) {
+        self.mode = mode;
+    }
+
     pub(crate) fn sent(&mut self, sent: Sent) {
         self.sent = Some(sent);
         self.dirty = false;
@@ -255,13 +268,16 @@ impl Feed {
         Some(pins::of(session))
     }
 
-    /// The meter, what holds the agent up and the pins, when only they changed.
+    /// The meter, what the screen says and the pins, when only they changed.
     fn aside_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
         let sent = self.sent.as_ref()?;
         let usage = usage.or_else(|| sent.usage.clone());
         let pins = self.pins();
         if sent.error.is_some()
-            || (sent.usage == usage && sent.held == self.held && sent.pins == pins)
+            || (sent.usage == usage
+                && sent.held == self.held
+                && sent.mode == self.mode
+                && sent.pins == pins)
         {
             return None;
         }
@@ -279,6 +295,7 @@ impl Feed {
             error: None,
             usage,
             held: self.held.clone(),
+            mode: self.mode,
             pins,
         };
         Some((frame, now))
@@ -290,6 +307,9 @@ impl Feed {
         }
         if self.held.is_some() {
             frame["held"] = json!(self.held);
+        }
+        if let Some(mode) = self.mode {
+            frame["mode"] = mode.json();
         }
     }
 
@@ -307,6 +327,7 @@ impl Feed {
             error: self.error.clone(),
             usage: usage.clone(),
             held: self.held.clone(),
+            mode: self.mode,
             pins: self.pins(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
@@ -335,7 +356,9 @@ impl Feed {
                 if items.is_empty()
                     && !repinned
                     && self.sent.as_ref().is_some_and(|s| {
-                        (usage.is_none() || s.usage == usage) && s.held == self.held
+                        (usage.is_none() || s.usage == usage)
+                            && s.held == self.held
+                            && s.mode == self.mode
                     }) =>
             {
                 self.dirty = false;

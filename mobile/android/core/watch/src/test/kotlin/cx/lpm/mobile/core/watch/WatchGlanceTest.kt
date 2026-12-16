@@ -35,6 +35,8 @@ class WatchGlanceTest {
         assertTrue(WatchGlance.isNews(null, glance.items, 0))
         assertTrue(WatchGlance.isNews(glance, glance.items.drop(1), 1_000_001))
         assertFalse(WatchGlance.isNews(glance, glance.items, 1_000_000 + 60_000))
+        val again = glance.items.map { it.copy(asOf = 1_000_001) }
+        assertFalse(WatchGlance.isNews(glance, again, 1_000_001))
         assertTrue(WatchGlance.isNews(glance, glance.items, 1_000_000 + 60_001))
     }
 

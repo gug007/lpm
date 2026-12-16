@@ -703,6 +703,9 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
             "autoPull",
             "copyPorts",
             "copySlot",
+            "copySetup",
+            "copyCleanup",
+            "copyScripts",
             "ssh",
             "claudeAccount",
             "claudeAccounts",
@@ -717,6 +720,8 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
         ][..],
         ConfigKind::Repo => &[
             "extends",
+            "copySetup",
+            "copyCleanup",
             "services",
             "actions",
             "terminals",
@@ -745,6 +750,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
     project_fields::validate_work_status(root, &mut report);
     project_fields::validate_worktree_files(root, &mut report);
     project_fields::validate_copy_ports(root, &mut report);
+    project_fields::validate_copy_scripts(root, &mut report);
     project_fields::validate_terminal(root, &mut report);
 
     let local_root = local_root(path, kind, root);
@@ -834,6 +840,8 @@ fn validate_project_identity(ctx: &Ctx, root: &Mapping, report: &mut Report) {
             "profiles",
             "zones",
             "copyPorts",
+            "copySetup",
+            "copyCleanup",
         ] {
             if root.get(Value::String(key.into())).is_some() {
                 report.error("config", format!("duplicate projects cannot define {key}"));
@@ -2212,6 +2220,37 @@ mod tests {
                 report.errors
             );
         }
+    }
+
+    #[test]
+    fn validator_accepts_copy_scripts_as_commands_of_the_original() {
+        let (_dir, ctx) = context();
+        let ok = project_report(
+            &ctx,
+            "root: /tmp\ncopySetup: npm run db:create\ncopyCleanup: ''\n",
+        );
+        assert!(ok.errors.is_empty(), "{:?}", ok.errors);
+        for (source, path) in [
+            ("root: /tmp\ncopySetup: [npm ci]\n", "config.copySetup"),
+            ("root: /tmp\ncopyScripts: no thanks\n", "config.copyScripts"),
+            ("root: /tmp\ncopyScripts: false\n", "config.copyScripts"),
+        ] {
+            let report = project_report(&ctx, source);
+            assert!(
+                report.errors.iter().any(|error| error.starts_with(path)),
+                "{source}: {:?}",
+                report.errors
+            );
+        }
+        let copy = project_report(
+            &ctx,
+            "root: /tmp\nparent_name: web\ncopyScripts: false\ncopySetup: npm ci\n",
+        );
+        assert!(copy
+            .errors
+            .iter()
+            .any(|e| e.contains("duplicate projects cannot define copySetup")));
+        assert!(!copy.errors.iter().any(|e| e.contains("copyScripts")));
     }
 
     #[test]

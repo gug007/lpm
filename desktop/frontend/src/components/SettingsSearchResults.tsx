@@ -51,7 +51,7 @@ export function SettingsSearchResults({
     <div className="flex flex-col">
       {groups.map((group, g) => (
         <div key={group.page} className="mb-1">
-          <div className="mb-0.5 mt-2 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)] opacity-70">
+          <div className="mb-0.5 mt-2 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)]">
             {group.page}
           </div>
           {group.hits.map((hit, i) => {

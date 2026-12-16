@@ -130,6 +130,15 @@ export function AgentConversationSearch(projectName, query, exclude) {
 export function SetCopyPorts(name, step) {
   return invoke("set_copy_ports", { name, step });
 }
+export function CopyScripts(name) {
+  return invoke("copy_scripts", { name });
+}
+export function SetCopyScripts(name, setup, cleanup) {
+  return invoke("set_copy_scripts", { name, setup, cleanup });
+}
+export function AllowCopyScripts(name) {
+  return invoke("allow_copy_scripts", { name });
+}
 export function PaletteChatSearch(projects, query) {
   return invoke("palette_chat_search", { projects, query });
 }
@@ -1769,6 +1778,12 @@ export function PickInBrowser(id) {
 }
 export function CancelBrowserPick(id) {
   return invoke("cancel_browser_pick", { id });
+}
+export function PageErrors(id) {
+  return invoke("page_errors", { id });
+}
+export function ClearPageErrors(id) {
+  return invoke("clear_page_errors", { id });
 }
 export function TakeOpenLink() {
   return invoke("take_open_link");

@@ -4,23 +4,29 @@ import cx.lpm.mobile.core.model.PrFile
 import cx.lpm.mobile.core.model.PrLineNote
 
 /**
- * Finding a noted line again after a push changed a pull request's files, so a note
- * stays on the code it's about and never lands on another line (iOS `PrNotePlacing`).
+ * Finding a noted line again after a push changed a pull request's files, or an agent
+ * changed a file under review, so a note stays on the code it's about and never lands on
+ * another line (iOS `PrNotePlacing`).
  */
-internal object PrNotePlacing {
+object PrNotePlacing {
     private data class Line(val number: Int, val text: String)
 
     /**
      * [note], written on [old]'s files, on the same code in [new]'s. Null when that code
      * is gone, or is there more than once and nothing tells which it was.
      */
-    fun place(note: PrLineNote, old: List<PrFile>, new: List<PrFile>): PrLineNote? {
+    internal fun place(note: PrLineNote, old: List<PrFile>, new: List<PrFile>): PrLineNote? {
         val before = old.firstOrNull { it.path == note.path } ?: return null
         val after = new.firstOrNull { it.path == note.path } ?: return null
-        if (before.diff == after.diff) return note
-        val was = lines(before.diff, note.side)
-        val now = lines(after.diff, note.side)
-        val at = was.indexOfFirst { it.number == note.line }
+        return line(note.line, note.side, before.diff, after.diff)?.let { note.copy(line = it) }
+    }
+
+    /** Where line [number] of [old] is in [new], two diffs of one file; null as [place]. */
+    fun line(number: Int, side: PrLineNote.Side, old: String, new: String): Int? {
+        if (old == new) return number
+        val was = lines(old, side)
+        val now = lines(new, side)
+        val at = was.indexOfFirst { it.number == number }
         if (at < 0) return null
         val same = now.indices.filter { now[it].text == was[at].text }
         val besideTheSame = same.filter { i ->
@@ -33,7 +39,7 @@ internal object PrNotePlacing {
         val found = besideTheSame.singleOrNull()
             ?: same.takeIf { telling }?.singleOrNull()
             ?: return null
-        return note.copy(line = now[found].number)
+        return now[found].number
     }
 
     /**

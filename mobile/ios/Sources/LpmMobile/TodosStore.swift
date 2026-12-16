@@ -11,6 +11,9 @@ final class TodosStore {
     var items: [TodoItem] = []
     var loaded = false
     var error: String?
+    /// The Mac answered without to-dos. Until one answers nothing says so, and the
+    /// answer outlives a dropped link, so the To-dos tab doesn't come and go with it.
+    private(set) var unsupported = false
     @ObservationIgnored private var rev = -1
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.todosFeature) == true }
@@ -24,6 +27,7 @@ final class TodosStore {
     var openCount: Int { TodoListing.openCount(items) }
 
     func noteReady(features: Set<String>) {
+        unsupported = !features.contains(LpmClient.todosFeature)
         guard features.contains(LpmClient.todosFeature) else {
             items = []
             loaded = false

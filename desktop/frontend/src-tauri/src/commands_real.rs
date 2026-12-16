@@ -55,6 +55,7 @@ pub fn save_settings(s: Value) -> Result<(), String> {
     crate::hostautoupdate::nudge();
     crate::status::seen::nudge();
     crate::updateidle::nudge();
+    crate::quiethours::recheck();
     Ok(())
 }
 

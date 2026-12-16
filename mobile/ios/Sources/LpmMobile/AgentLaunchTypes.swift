@@ -1,16 +1,20 @@
 import Foundation
 
 /// An agent the Mac can start in a new tab (one row of the `agentOptions`
-/// reply). An agent without models has no model or effort control.
+/// reply). An agent without models has no model or effort control, and one without
+/// modes no mode control.
 struct AgentOption: Identifiable, Equatable {
     let id: String
     let label: String
     let models: [AgentModelOption]
+    /// The permission modes it can start in, its own default first.
+    let modes: [AgentModeOption]
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
         label = o["label"] as? String ?? id
         models = (o["models"] as? [[String: Any]] ?? []).map(AgentModelOption.init)
+        modes = (o["modes"] as? [[String: Any]] ?? []).map(AgentModeOption.init)
     }
 }
 
@@ -47,6 +51,7 @@ struct AgentLaunch: Equatable {
     var agent = ""
     var model = ""
     var effort = ""
+    var mode = ""
     var prompt = ""
 }
 
@@ -55,6 +60,7 @@ struct NewTabPick: Codable, Equatable {
     var agent = ""
     var model = ""
     var effort = ""
+    var mode = ""
 
     static let defaultsKey = "newTab.lastPick"
 
@@ -69,19 +75,32 @@ struct NewTabPick: Codable, Equatable {
     }
 
     /// This pick as the Mac offers things now: an agent it no longer offers is a
-    /// shell, and a model or effort it no longer offers is that agent's default.
+    /// shell, and a model, effort or mode it no longer offers is that agent's default.
     func resolved(in agents: [AgentOption]) -> NewTabPick {
         guard let agent = agents.first(where: { $0.id == self.agent }) else { return NewTabPick() }
-        return NewTabPick(agent: agent.id).choosing(model: model, effort: effort, in: agent)
+        return choosing(model: model, effort: effort, in: agent)
     }
 
-    /// The pick with `model` chosen, keeping `effort` when that model offers it.
+    /// The pick with `model` chosen, keeping `effort` when that model offers it, and
+    /// the mode while it's the same agent's. A Mac that says no modes leaves it for
+    /// one that does.
     func choosing(model: String, effort: String, in agent: AgentOption) -> NewTabPick {
-        guard let chosen = agent.models.first(where: { $0.value == model }) ?? agent.models.first else {
-            return NewTabPick(agent: agent.id)
-        }
-        let kept = chosen.efforts.first { $0.value == effort } ?? chosen.efforts.first
-        return NewTabPick(agent: agent.id, model: chosen.value, effort: kept?.value ?? "")
+        let chosen = agent.models.first { $0.value == model } ?? agent.models.first
+        let kept = chosen?.efforts.first { $0.value == effort } ?? chosen?.efforts.first
+        let offered = agent.modes.isEmpty || agent.modes.contains { $0.value == mode }
+        return NewTabPick(agent: agent.id, model: chosen?.value ?? "", effort: kept?.value ?? "",
+                          mode: self.agent == agent.id && offered ? mode : "")
+    }
+}
+
+extension NewTabPick {
+    /// A pick saved before there were modes has none.
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        agent = try saved.decode(String.self, forKey: .agent)
+        model = try saved.decode(String.self, forKey: .model)
+        effort = try saved.decode(String.self, forKey: .effort)
+        mode = try saved.decodeIfPresent(String.self, forKey: .mode) ?? ""
     }
 }
 

@@ -78,6 +78,14 @@ pub(crate) fn drop_conn(conn_id: u64) {
         .retain(|(conn, _), _| *conn != conn_id);
 }
 
+/// What this machine offers a relayed phone: not what needs a notification of
+/// its own to reach it.
+fn relayed_features() -> Vec<&'static str> {
+    let mut features = phone_features();
+    features.retain(|f| *f != super::tell_when::FEATURE);
+    features
+}
+
 fn close_frame(ch: u64) -> String {
     json!({ "t": "phoneClose", "ch": ch }).to_string()
 }
@@ -162,12 +170,13 @@ impl Session {
         name: &str,
         out: SyncSender<String>,
     ) -> Self {
+        crate::agent_launch_modes::warm();
         let ready = crate::remote_update::with_build(json!({
             "t": "ready",
             "serverId": hub.server_id(),
             "serverName": server_name(),
             "platform": crate::peer::platform_id(),
-            "features": phone_features(),
+            "features": relayed_features(),
         }));
         let _ = out.try_send(ready.to_string());
         hub.inner

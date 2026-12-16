@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.client.requestConversationDetail
 import cx.lpm.mobile.core.data.client.requestConversationImage
 import cx.lpm.mobile.core.data.client.requestConversationPage
 import cx.lpm.mobile.core.data.client.rewindAgent
+import cx.lpm.mobile.core.data.client.setAgentMode
 import cx.lpm.mobile.core.data.client.unpinConversation
 import cx.lpm.mobile.core.data.client.unwatchConversation
 import cx.lpm.mobile.core.data.client.watchConversation
@@ -27,6 +28,7 @@ import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPinsReply
+import cx.lpm.mobile.core.protocol.Inbound
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +70,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private val watched = mutableMapOf<String, Watch>()
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
     private val pins = MacRequests<ConversationPinsReply>(REQUEST_TIMEOUT_MS)
+    private val modes = MacRequests<Inbound.AgentMode>(REQUEST_TIMEOUT_MS)
     private val parts = MacRequests<ConversationDetailReply>(REQUEST_TIMEOUT_MS)
     private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
     private val rewinds = MacRequests<Rewound>(REWIND_TIMEOUT_MS)
@@ -111,6 +114,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
         client.onConversationPage = { pages.deliver(it.reqId, it) }
         client.onConversationPins = { pins.deliver(it.reqId, it) }
+        client.onAgentMode = { modes.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
         client.onRewindAgent =
@@ -151,6 +155,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private fun failRequests() {
         pages.failAll()
         pins.failAll()
+        modes.failAll()
         parts.failAll()
         pictures.failAll()
         rewinds.failAll()
@@ -208,7 +213,10 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             val (id, agent) = splitConversationKey(terminal)
             client?.unwatchConversation(id, agent)
             // No frame says any more when it's over.
-            if (state.value.lists[terminal]?.held != null) edit(terminal) { it.copy(held = null) }
+            val list = state.value.lists[terminal]
+            if (list?.held != null || list?.mode != null) {
+                edit(terminal) { it.copy(held = null, mode = null) }
+            }
         }
     }
 
@@ -297,6 +305,22 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         return when (val answer = pins.ask { send(client, it) }) {
             is MacAnswer.Reply -> {
                 answer.value.pins?.let { kept -> edit(terminal) { it.copy(pins = kept) } }
+                answer.value.error
+            }
+
+            is MacAnswer.None -> answer.why.message
+        }
+    }
+
+    /** Switches the agent to [mode]; what went wrong, or null. */
+    suspend fun setMode(terminal: String, project: String, mode: String): String? {
+        val client = client ?: return DISCONNECTED
+        return when (
+            val answer = modes.ask { client.setAgentMode(project, terminal, mode, it) }
+        ) {
+            is MacAnswer.Reply -> {
+                val now = answer.value.mode
+                if (now != null && terminal in watched) edit(terminal) { it.copy(mode = now) }
                 answer.value.error
             }
 

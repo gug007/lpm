@@ -4,6 +4,7 @@
 // serde_norway writes configs.
 use crate::adopt::{self, AdoptedProject};
 use crate::config;
+use crate::copy_scripts::{self, Cleanup};
 use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
 use crate::sys::TRASH;
@@ -801,6 +802,8 @@ pub(crate) struct DuplicatePlan {
     original: String,
     pub(crate) new_name: String,
     pub(crate) new_root: PathBuf,
+    /// False for a copy of one its original's scripts stay out of.
+    runs_scripts: bool,
 }
 
 impl DuplicatePlan {
@@ -843,6 +846,7 @@ fn plan_duplicate(
         original,
         new_name,
         new_root,
+        runs_scripts: !copy_scripts::opted_out(name),
     })
 }
 
@@ -876,7 +880,8 @@ fn write_marks(m: &mut Mapping, plan: &DuplicatePlan, marks: CopyMarks) {
 /// optionally strip uncommitted changes / pull latest / reinstall deps, and write
 /// the copy's config. On any failure before the config is written the partial
 /// folder is removed; a failed reinstall leaves the (already written) copy in
-/// place, matching the previous synchronous behavior.
+/// place, matching the previous synchronous behavior, and so does a failed setup
+/// script.
 pub(crate) fn run_duplicate(
     app: &AppHandle,
     plan: &DuplicatePlan,
@@ -928,7 +933,7 @@ pub(crate) fn copy_folder(
 }
 
 /// Gets a copy whose config is written ready to work in. Claude Code's trust in
-/// the source carries over only when `trusted`.
+/// the source carries over, and the original's scripts run, only when `trusted`.
 fn open_copy(
     app: &AppHandle,
     plan: &DuplicatePlan,
@@ -936,6 +941,10 @@ fn open_copy(
     reinstall_deps: bool,
 ) -> Result<(), String> {
     let new_root = &plan.new_root;
+    let runs_scripts = trusted && plan.runs_scripts;
+    if !runs_scripts {
+        copy_scripts::opt_out(&plan.new_name)?;
+    }
     if trusted {
         crate::claude_trust::carry_trust(plan.source_root(), new_root);
     }
@@ -946,6 +955,9 @@ fn open_copy(
         if let Some(pm) = crate::detect::package_manager_of(new_root) {
             run_install(new_root, pm)?;
         }
+    }
+    if runs_scripts {
+        copy_scripts::set_up(&plan.original, &plan.new_name, new_root)?;
     }
     Ok(())
 }
@@ -1527,8 +1539,13 @@ fn worktree_repository_root(info: &SrcInfo) -> Option<PathBuf> {
 
 /// Tear down a single project: stop its session/forwards/sync, delete its
 /// folder if it's a duplicate (originals keep their source folder), and drop
-/// its config + settings references. Does not emit; callers emit once.
-fn remove_one(app: &AppHandle, name: &str) -> Result<(), String> {
+/// its config + settings references. Does not emit; callers emit once. Answers
+/// with what went wrong in a copy's `cleanup` script, which doesn't stop it.
+fn remove_one(
+    app: &AppHandle,
+    name: &str,
+    cleanup: Option<Cleanup>,
+) -> Result<Option<String>, String> {
     let info = load_root_and_parent(name).ok();
     let is_duplicate = info.as_ref().and_then(|i| i.parent.as_ref()).is_some();
     let root = info.as_ref().map(|i| i.root.clone()).unwrap_or_default();
@@ -1554,8 +1571,14 @@ fn remove_one(app: &AppHandle, name: &str) -> Result<(), String> {
             crate::pty::stop_project_terminals(app, name);
         }
     }
+    // A cleanup script that drops a database needs the services off it first.
     #[cfg(not(windows))]
-    let _ = crate::sessions::kill_session(name);
+    let _ = if cleanup.is_some() {
+        crate::sessions::kill_session_wait(name)
+    } else {
+        crate::sessions::kill_session(name)
+    };
+    let cleanup_failed = cleanup.and_then(|script| script.run(app, name, Path::new(&root)));
     crate::portforward::stop_project_forwards(app, name); // tunnels + poller + suggestions
     crate::sshsync::remove_project_sync(app, name); // watcher + local cache dir
 
@@ -1591,11 +1614,16 @@ fn remove_one(app: &AppHandle, name: &str) -> Result<(), String> {
     std::fs::remove_file(config::project_path(name)).map_err(|e| e.to_string())?;
     clean_settings_references(name);
     clean_group_references(name);
-    Ok(())
+    Ok(cleanup_failed)
 }
 
 #[tauri::command(async)]
 pub fn remove_project(app: AppHandle, name: String) -> Result<(), String> {
+    remove_project_noted(app, name).map(|_| ())
+}
+
+/// `remove_project`, answering with what went wrong in a copy's cleanup script.
+pub(crate) fn remove_project_noted(app: AppHandle, name: String) -> Result<Option<String>, String> {
     let dups = config::duplicates_of(&name)?;
     if !dups.is_empty() {
         return Err(format!(
@@ -1604,9 +1632,9 @@ pub fn remove_project(app: AppHandle, name: String) -> Result<(), String> {
             dups.join(", ")
         ));
     }
-    remove_one(&app, &name)?;
+    let cleanup_failed = remove_one(&app, &name, copy_scripts::cleanup_of(&name))?;
     let _ = app.emit("projects-changed", ());
-    Ok(())
+    Ok(cleanup_failed)
 }
 
 /// Like `remove_project`, but also sends the project's source folder to the
@@ -1648,18 +1676,35 @@ pub fn trash_project(app: AppHandle, name: String) -> Result<(), String> {
         let _ = crate::sessions::kill_session_wait(&name);
         crate::pty::stop_project_terminals(&app, &name);
     }
+    let copies = copies_to_remove(&name)?;
     crate::trash::move_to_trash(Path::new(&root))?;
-    cascade_remove(&app, &name)
+    cascade_remove(&app, &name, copies)
+}
+
+/// `name`'s copies with their cleanup scripts, read while the original's folder,
+/// whose `.lpm.yml` may hold them, is still there.
+fn copies_to_remove(name: &str) -> Result<Vec<(String, Option<Cleanup>)>, String> {
+    Ok(config::duplicates_of(name)?
+        .into_iter()
+        .map(|copy| {
+            let cleanup = copy_scripts::cleanup_of(&copy);
+            (copy, cleanup)
+        })
+        .collect())
 }
 
 /// Tear down `name` and every duplicate that references it, emitting once.
-/// Duplicates are flattened to one level, so a single pass over `duplicates_of`
-/// covers them all.
-fn cascade_remove(app: &AppHandle, name: &str) -> Result<(), String> {
-    for dup in config::duplicates_of(name)? {
-        remove_one(app, &dup)?;
+/// Duplicates are flattened to one level, so a single pass over `copies` covers
+/// them all.
+fn cascade_remove(
+    app: &AppHandle,
+    name: &str,
+    copies: Vec<(String, Option<Cleanup>)>,
+) -> Result<(), String> {
+    for (copy, cleanup) in copies {
+        remove_one(app, &copy, cleanup)?;
     }
-    remove_one(app, name)?;
+    remove_one(app, name, None)?;
     let _ = app.emit("projects-changed", ());
     Ok(())
 }
@@ -1669,7 +1714,8 @@ fn cascade_remove(app: &AppHandle, name: &str) -> Result<(), String> {
 /// its source folder.
 #[tauri::command(async)]
 pub fn remove_project_cascade(app: AppHandle, name: String) -> Result<(), String> {
-    cascade_remove(&app, &name)
+    let copies = copies_to_remove(&name)?;
+    cascade_remove(&app, &name, copies)
 }
 
 /// Remove several projects in one pass (used for bulk-pruning duplicates). Each
@@ -1682,7 +1728,7 @@ pub fn remove_project_cascade(app: AppHandle, name: String) -> Result<(), String
 pub fn remove_projects(app: AppHandle, names: Vec<String>) -> Result<Vec<String>, String> {
     let mut failed = Vec::new();
     for name in &names {
-        if remove_one(&app, name).is_err() {
+        if remove_one(&app, name, copy_scripts::cleanup_of(name)).is_err() {
             failed.push(name.clone());
         }
     }

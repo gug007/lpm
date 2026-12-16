@@ -50,6 +50,19 @@ class AgentLaunchTest {
     }
 
     @Test
+    fun `a pick keeps its mode while the same agent takes it`() {
+        val modes = listOf(AgentModeOption("", "Default"), AgentModeOption("plan", "Plan First"))
+        val plans = claude.copy(modes = modes)
+        val pick = NewTabPick("claude", "opus", "high", "plan")
+        assertEquals(pick, pick.resolved(listOf(plans)))
+        assertEquals("plan", pick.choosing("haiku", "", plans).mode)
+        assertEquals("", pick.copy(mode = "acceptEdits").resolved(listOf(plans)).mode)
+        assertEquals("", pick.choosing("", "", gemini.copy(modes = modes)).mode)
+        // A Mac that says no modes, as one that's older, leaves it for one that does.
+        assertEquals("plan", pick.resolved(agents).mode)
+    }
+
+    @Test
     fun `project paths join with a slash below the root`() {
         assertEquals("README.md", projectPath("", "README.md"))
         assertEquals("src/app/page.tsx", projectPath("src/app", "page.tsx"))

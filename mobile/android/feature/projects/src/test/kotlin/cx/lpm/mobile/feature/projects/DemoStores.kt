@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.testing.TestSession
@@ -49,6 +50,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::TalkStore),
     SessionStore.Factory(::WaitingHeadsUp),
     SessionStore.Factory(::TodosStore),
+    SessionStore.Factory(::TellWhenStore),
     SessionStore.Factory(::QueuedPromptsStore),
     SessionStore.Factory(::LinkIconStore)
 )

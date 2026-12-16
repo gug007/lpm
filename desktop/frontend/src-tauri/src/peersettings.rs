@@ -49,6 +49,8 @@ enum Kind {
 enum Field {
     Flag,
     OneOf(&'static [&'static str]),
+    /// A time of day, "22:00".
+    Time,
 }
 
 const SHARED: &[(&str, Kind)] = &[
@@ -113,6 +115,14 @@ const SHARED: &[(&str, Kind)] = &[
         Kind::NotificationChannels,
     ),
     ("holdToastsWhileTyping", Kind::Flag),
+    (
+        crate::quiethours::SETTINGS_KEY,
+        Kind::Fields(&[
+            ("on", Field::Flag),
+            ("from", Field::Time),
+            ("to", Field::Time),
+        ]),
+    ),
     ("doneSound", Kind::Path),
     ("waitingSound", Kind::Path),
     ("errorSound", Kind::Path),
@@ -211,6 +221,7 @@ fn write(app: &AppHandle, patch: &Value) -> Result<Value, String> {
     }
     crate::config::save_settings(&settings)?;
     crate::status::seen::nudge();
+    crate::quiethours::recheck();
     let _ = app.emit("peer-settings-changed", ());
     Ok(shared_view(&settings))
 }
@@ -340,6 +351,7 @@ fn is_fields(value: &Value, fields: &[(&str, Field)]) -> bool {
                 .is_some_and(|(_, field)| match field {
                     Field::Flag => v.is_boolean(),
                     Field::OneOf(choices) => v.as_str().is_some_and(|s| choices.contains(&s)),
+                    Field::Time => v.as_str().is_some_and(crate::quiethours::is_time),
                 })
         })
     })
@@ -458,6 +470,7 @@ mod tests {
             "ttsSpeed": 1.5,
             "notificationChannels": { "agentDone": { "banner": false, "sound": true } },
             "holdToastsWhileTyping": false,
+            "quietHours": { "on": true, "from": "22:00", "to": "08:00" },
             "seenAgentsShown": 5,
             "usageSidebarTools": ["claude"],
             "gitPull": { "strategy": "rebase", "autostash": true },
@@ -498,6 +511,8 @@ mod tests {
             json!({ "notificationChannels": { "deploys": { "banner": false } } }),
             json!({ "notificationChannels": ["agentDone"] }),
             json!({ "holdToastsWhileTyping": 1 }),
+            json!({ "quietHours": true }),
+            json!({ "quietHours": { "on": true, "from": "10pm" } }),
             json!({ "usageSidebarTools": ["claude", "claude"] }),
             json!({ "usageSidebarTools": "claude" }),
             json!({ "gitPull": { "strategy": "squash" } }),

@@ -187,6 +187,39 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `shows the mode the Mac reads and switches it`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        fun mode(value: String) = """"mode":{"value":"$value","label":"$value","choices":[]}"""
+        fun frame(extra: String = "") =
+            """{"t":"conversation","id":"$TERM","project":"api","ok":true,"reset":false,""" +
+                """"items":[]$extra}"""
+        f.receive(frame("," + mode("default")))
+        assertEquals("default", f.list.mode?.now?.value)
+
+        val switch = async { f.store.setMode(TERM, "api", "plan") }
+        f.h.scheduler.runCurrent()
+        val sent = f.socket.sentOf("setAgentMode").single()
+        assertEquals(TERM, sent.string("terminalId"))
+        assertEquals("plan", sent.string("mode"))
+        f.receive(
+            """{"t":"setAgentMode","ok":true,${mode("plan")},"reqId":"${sent.string("reqId")}"}"""
+        )
+        assertNull(switch.await())
+        assertEquals("plan", f.list.mode?.now?.value)
+
+        val refused = async { f.store.setMode(TERM, "api", "default") }
+        f.h.scheduler.runCurrent()
+        val reqId = f.socket.sentOf("setAgentMode").last().string("reqId")
+        f.receive("""{"t":"setAgentMode","ok":false,"error":"Answer it first.","reqId":"$reqId"}""")
+        assertEquals("Answer it first.", refused.await())
+        assertEquals("plan", f.list.mode?.now?.value)
+
+        f.receive(frame())
+        assertNull(f.list.mode)
+    }
+
+    @Test
     fun `pins a message and says why it couldn't`() = runTest {
         val f = ready()
         f.store.watch(TERM, "api")

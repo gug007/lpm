@@ -19,6 +19,8 @@
 {"at": 300, "frame": {"t": "fileChunk", "project": "blog", "path": "docs/data.json"}}
 {"at": 300, "frame": {"t": "fileChunk", "project": "blog", "path": "src/a.ts", "offset": 5}}
 {"at": 300, "frame": {"t": "fileChunk", "project": "storefront", "path": "components/CheckoutForm.tsx"}}
+{"at": 300, "frame": {"t": "readFile", "project": "storefront", "path": "components/CheckoutForm.tsx"}}
+{"at": 300, "frame": {"t": "readFile", "project": "blog"}}
 {"at": 300, "frame": {"t": "fileChunk", "project": "storefront", "path": "package.json"}}
 {"at": 300, "frame": {"t": "fileChunk", "project": "storefront", "path": "app/checkout/page.tsx"}}
 {"at": 300, "frame": {"t": "fileChunk", "project": "storefront", "path": "lib/payments.ts"}}
@@ -242,6 +244,11 @@
 {"at": 3050, "frame": {"t": "in", "id": "demo-storefront-1", "d": "ls\r"}}
 {"at": 3100, "frame": {"t": "in", "id": "demo-storefront-1", "d": "git status\r"}}
 {"at": 3150, "frame": {"t": "in", "id": "demo-storefront-1", "d": "npm test\r"}}
+{"at": 3160, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-1"}}
+{"at": 3160, "frame": {"t": "tellWhenList"}}
+{"at": 3170, "frame": {"t": "in", "id": "demo-storefront-1", "d": "ls\r"}}
+{"at": 3190, "frame": {"t": "in", "id": "demo-storefront-1", "d": "\u0003"}}
+{"at": 3195, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-1"}}
 {"at": 3200, "frame": {"t": "in", "id": "demo-storefront-1", "d": "echo hello world\r"}}
 {"at": 3200, "frame": {"t": "clearLimitReminder", "limit": "nope", "window": "weekly"}}
 {"at": 3250, "frame": {"t": "in", "id": "demo-storefront-1", "d": "foo bar\r"}}
@@ -307,11 +314,16 @@
 {"at": 9500, "frame": {"t": "actionBgOutput", "project": "api-gateway", "runId": "run-1"}}
 {"at": 9600, "frame": {"t": "gitPrDiscussion", "project": "storefront"}}
 {"at": 10000, "frame": {"t": "gitDiscardAll", "project": "work-copy"}}
+{"at": 10000, "frame": {"t": "in", "id": "demo-storefront-1", "d": "npm test\r"}}
+{"at": 10100, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-2"}}
 {"at": 10500, "frame": {"t": "gitChecks", "project": "storefront"}}
 {"at": 10500, "frame": {"t": "gitChecks", "project": "api-gateway"}}
 {"at": 10500, "frame": {"t": "services", "project": "storefront"}}
 {"at": 10500, "frame": {"t": "git", "project": "work-copy"}}
+{"at": 10500, "frame": {"t": "tellWhenCancel", "terminal": "demo-storefront-1"}}
+{"at": 10500, "frame": {"t": "tellWhenCancel"}}
 {"at": 10600, "frame": {"t": "gitRestoreDiscarded", "project": "work-copy", "id": "discard-1"}}
+{"at": 11000, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-2"}}
 {"at": 11100, "frame": {"t": "gitRestoreDiscarded", "project": "work-copy", "id": "discard-1"}}
 {"at": 11100, "frame": {"t": "git", "project": "work-copy"}}
 {"at": 11500, "frame": {"t": "gitDiscardFiles", "project": "work-copy", "paths": ["lib/payments.ts"]}}
@@ -357,6 +369,9 @@
 {"at": 27000, "frame": {"t": "runJob", "project": "blog", "jobId": "weekly-deps"}}
 {"at": 30000, "frame": {"t": "gitAutoState", "project": "work-copy"}}
 {"at": 30000, "frame": {"t": "jobLiveOutput", "project": "blog", "jobId": "weekly-deps"}}
+{"at": 31000, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-2"}}
+{"at": 31000, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-99"}}
+{"at": 31000, "frame": {"t": "tellWhen", "project": "storefront", "runId": "nope", "label": "Release"}}
 {"at": 33000, "frame": {"t": "jobHistory", "project": "blog", "jobId": "weekly-deps"}}
 {"at": 33000, "frame": {"t": "jobHistory", "project": "blog", "jobId": "release-notes"}}
 {"at": 33000, "frame": {"t": "saveJob", "id": "hourly", "source": "project", "project": "storefront", "job": {"label": "Hourly check", "emoji": "\u23f1", "schedule": {"every": "2h-4h"}, "run": {"prompt": "Check", "agent": "Codex", "effort": "HIGH"}}}}
@@ -452,6 +467,9 @@
 {"at": 47450, "frame": {"t": "conversationPin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "at": 1792089040000, "text": "Done \u2014 **checkout** is now a two-step flow:\n\n- **lib/payments.ts** \u2014 payments", "reqId": "c-1"}}
 {"at": 47450, "frame": {"t": "conversationPin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/ask", "text": "Implement the checkout redesign", "reqId": "c-2"}}
 {"at": 47450, "frame": {"t": "conversationUnpin", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "reqId": "c-3"}}
+{"at": 47460, "frame": {"t": "setAgentMode", "project": "storefront", "terminalId": "demo-storefront-claude", "mode": "plan", "reqId": "m1"}}
+{"at": 47460, "frame": {"t": "setAgentMode", "project": "storefront", "terminalId": "demo-storefront-claude", "mode": "auto", "reqId": "m2"}}
+{"at": 47460, "frame": {"t": "setAgentMode", "project": "mobile-app", "terminalId": "demo-mobile-app-codex", "mode": "plan", "reqId": "m3"}}
 {"at": 47500, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "nope", "skip": 0, "restore": "conversation", "reqId": "r1"}}
 {"at": 47600, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "more", "skip": 0, "restore": "both", "reqId": "r2"}}
 {"at": 47700, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "again\r"}}
@@ -699,6 +717,11 @@
 {"at": 73100, "frame": {"t": "setCopyPorts", "project": "storefront", "step": null}}
 {"at": 73200, "frame": {"t": "projects"}}
 {"at": 73300, "frame": {"t": "setCopyPorts", "project": "storefront", "step": 100}}
+{"at": 73400, "frame": {"t": "copyScripts", "project": "storefront"}}
+{"at": 73400, "frame": {"t": "setCopyScripts", "project": "feature-x", "setup": " npm run db:create ", "cleanup": "npm run db:drop"}}
+{"at": 73400, "frame": {"t": "copyScripts", "project": "storefront"}}
+{"at": 73400, "frame": {"t": "allowCopyScripts", "project": "storefront"}}
+{"at": 73400, "frame": {"t": "copyScripts", "project": "nope"}}
 {"at": 74000, "frame": {"t": "startCheck", "project": "storefront", "profile": ""}}
 {"at": 74000, "frame": {"t": "startCheck", "project": "blog", "profile": "web"}}
 {"at": 74000, "frame": {"t": "status", "project": "mobile-app"}}
@@ -958,6 +981,7 @@
 {"at": 99500, "frame": {"t": "terminals", "project": "storefront"}}
 {"at": 100000, "frame": {"t": "runAfterList"}}
 {"at": 100000, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "release", "inputValues": {}, "runId": "run-ra"}}
+{"at": 100050, "frame": {"t": "tellWhen", "project": "api-gateway", "runId": "run-ra", "label": "\ud83d\ude80 Release"}}
 {"at": 100100, "frame": {"t": "runAfterOptions", "project": "storefront", "action": "lint"}}
 {"at": 100100, "frame": {"t": "runAfterOptions", "project": "api-gateway", "action": "test"}}
 {"at": 100100, "frame": {"t": "runAfterOptions", "project": "api-gateway", "action": "release"}}
@@ -969,9 +993,13 @@
 {"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "new-post", "on": "tagPushed", "target": "main"}}
 {"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "", "on": "ciPassed", "target": "main"}}
 {"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "new-post", "on": "ciPassed"}}
+{"at": 100750, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "release", "inputValues": {}, "runId": "run-tw"}}
+{"at": 100800, "frame": {"t": "tellWhen", "project": "api-gateway", "runId": "run-tw"}}
 {"at": 101000, "frame": {"t": "runAfterList"}}
+{"at": 101200, "frame": {"t": "cancelActionBackground", "runId": "run-tw"}}
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "lint"}}
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "nope"}}
+{"at": 101500, "frame": {"t": "tellWhen", "project": "api-gateway", "runId": "run-tw"}}
 {"at": 101500, "frame": {"t": "runAfterList"}}
 {"at": 102100, "frame": {"t": "projects"}}
 {"at": 102400, "frame": {"t": "newTerminal", "project": "storefront", "agent": "claude", "model": "", "effort": "", "prompt": ""}}
@@ -1068,4 +1096,9 @@
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "agent": "claude", "typed": "ls"}}
 {"at": 109700, "frame": {"t": "terminals", "project": "blog"}}
 {"at": 109700, "frame": {"t": "sub", "id": "demo-blog-2"}}
+{"at": 109700, "frame": {"t": "newTerminal", "project": "blog", "agent": "claude", "model": "", "effort": "", "mode": "plan", "prompt": "Plan the archive page"}}
+{"at": 109700, "frame": {"t": "newTerminal", "project": "blog", "agent": "gemini", "model": "", "effort": "", "mode": "acceptEdits", "prompt": ""}}
+{"at": 109700, "frame": {"t": "terminals", "project": "blog"}}
+{"at": 109800, "frame": {"t": "conversationWatch", "id": "demo-blog-5", "project": "blog"}}
+{"at": 109800, "frame": {"t": "conversationWatch", "id": "demo-blog-6", "project": "blog"}}
 {"at": 110000}

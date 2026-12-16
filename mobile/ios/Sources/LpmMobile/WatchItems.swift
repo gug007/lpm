@@ -2,9 +2,9 @@ import UserNotifications
 
 /// Who needs you, as lpm Link on the Watch lists it: the notifications on this
 /// iPhone that one of their buttons answers, each with those buttons exactly as
-/// the notification shows them. Prompts and questions come before finished
-/// turns, newest first within each. A notification that was answered or that
-/// the Mac withdrew is gone from here too.
+/// the notification shows them, and the agents that wait without one. Prompts and
+/// questions come before finished turns, newest first within each. A notification
+/// that was answered or that the Mac withdrew is gone from here too.
 enum WatchItems {
     struct Shown {
         let id: String
@@ -14,17 +14,18 @@ enum WatchItems {
 
     /// The notifications showing, and in Demo Mode the demo Mac's alerts.
     @MainActor
-    static func current(adding demo: [WatchDemoItems.Alert] = []) async -> [WatchItem] {
+    static func current(adding demo: [WatchDemoItems.Alert] = [], agents: WatchAgents) async -> [WatchItem] {
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications()
         let categories = await center.notificationCategories()
         let shown = delivered.map { Shown(id: $0.request.identifier, content: $0.request.content, date: $0.date) }
-        return items(shown + demo.map(\.shown), categories: categories.union(demo.compactMap(\.category)))
+        return items(shown + demo.map(\.shown), categories: categories.union(demo.compactMap(\.category)),
+                     agents: agents)
     }
 
     static func items(_ shown: [Shown], categories: Set<UNNotificationCategory>) -> [WatchItem] {
         let byId = Dictionary(categories.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-        return shown.compactMap { note in
+        return ordered(shown.compactMap { note in
             let content = note.content
             guard let category = byId[content.categoryIdentifier] else { return nil }
             let tellsInstead = AgentAlertDialog(userInfo: content.userInfo) != nil
@@ -32,8 +33,7 @@ enum WatchItems {
             guard !actions.isEmpty else { return nil }
             let buttons = actions.map { button($0, tellsInstead: tellsInstead) }
             return item(note, kind: kind(of: actions.map(\.identifier)), buttons: buttons)
-        }
-        .sorted { a, b in a.kind.blocks != b.kind.blocks ? a.kind.blocks : a.date > b.date }
+        })
     }
 
     /// A button that answers on the Mac, not one that opens the app.

@@ -20,11 +20,12 @@ import cx.lpm.mobile.wear.answer.AnswerRoute
 import cx.lpm.mobile.wear.needsyou.NeedsYouRoute
 import cx.lpm.mobile.wear.talk.TalkPickScreen
 import cx.lpm.mobile.wear.talk.TalkRoute
+import cx.lpm.mobile.wear.working.WorkingRoute
 import cx.lpm.mobile.wear.written.WrittenAnswerRoute
 
 /**
- * lpm Link on the watch: the Needs you list, a notification's answer, written answers,
- * and Talk, each swiped away to go back (iOS `LpmWatchApp`).
+ * lpm Link on the watch: the Needs you list, the agents at work, an item's answer,
+ * written answers, and Talk, each swiped away to go back (iOS `LpmWatchApp`).
  */
 @Composable
 fun WearApp(modifier: Modifier = Modifier) {
@@ -53,9 +54,11 @@ fun WearApp(modifier: Modifier = Modifier) {
                     entry<NeedsYouKey> {
                         NeedsYouRoute(
                             onOpen = { backStack.add(AnswerKey(it)) },
+                            onWorking = { backStack.add(WorkingKey) },
                             onTalk = { backStack.add(TalkKey) }
                         )
                     }
+                    entry<WorkingKey> { WorkingRoute() }
                     entry<AnswerKey> { key ->
                         AnswerRoute(
                             item = key.item,

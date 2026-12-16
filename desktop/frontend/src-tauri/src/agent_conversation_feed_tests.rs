@@ -1,5 +1,6 @@
 use super::*;
 use crate::agent_conversation::Body;
+use crate::agent_screen_mode::Mode;
 
 fn item(id: &str, text: &str) -> Item {
     Item {
@@ -26,6 +27,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         error: None,
         usage: None,
         held: None,
+        mode: None,
         pins: None,
     }
 }
@@ -320,6 +322,21 @@ fn what_holds_the_agent_up_goes_out_as_it_changes() {
     // The reader counts the seconds down itself.
     assert_eq!(next(retry(4, 5)), None);
     assert_eq!(next(retry(17, 6)).unwrap()["attempt"], 6);
+    assert_eq!(next(None), Some(Value::Null));
+}
+
+#[test]
+fn the_mode_goes_out_as_it_changes() {
+    let mut feed = Feed::new("t".into(), "shop".into(), 10);
+    let mut next = |mode: Option<Mode>| {
+        feed.set_mode(mode.map(|mode| ShownMode { mode, auto: false }));
+        let (frame, sent) = feed.frame()?;
+        feed.sent(sent);
+        Some(frame["mode"]["value"].clone())
+    };
+    assert_eq!(next(Some(Mode::Plan)), Some(json!("plan")));
+    assert_eq!(next(Some(Mode::Plan)), None);
+    assert_eq!(next(Some(Mode::AcceptEdits)), Some(json!("acceptEdits")));
     assert_eq!(next(None), Some(Value::Null));
 }
 

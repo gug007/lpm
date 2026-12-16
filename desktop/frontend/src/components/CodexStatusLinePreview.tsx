@@ -102,7 +102,7 @@ export function CodexStatusLinePreview({
         }}
       >
         {placeholder ? (
-          <span style={{ opacity: 0.45 }}>{placeholder}</span>
+          <span style={{ color: "var(--terminal-faint)" }}>{placeholder}</span>
         ) : (
           <CodexStatusLineItems items={items} useColors={useColors} scheme={colorScheme} />
         )}

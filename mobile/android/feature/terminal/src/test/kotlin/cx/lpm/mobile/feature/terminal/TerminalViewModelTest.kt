@@ -1,9 +1,11 @@
 package cx.lpm.mobile.feature.terminal
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.mac.LastAnswer
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.SavedAgentTab
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.model.AgentPause
@@ -34,8 +36,10 @@ class TerminalViewModelTest {
 
     private val key = TerminalKey("storefront", "t1")
 
-    private fun TestScope.session() =
-        TestSession(this, stores = setOf(SessionStore.Factory(::GitStore)))
+    private fun TestScope.session() = TestSession(
+        this,
+        stores = setOf(SessionStore.Factory(::GitStore), SessionStore.Factory(::TellWhenStore))
+    )
 
     private fun TestScope.ready(): Pair<TestSession, FakeSocket> {
         val t = session()
@@ -79,6 +83,28 @@ class TerminalViewModelTest {
         )
         testScheduler.runCurrent()
         return viewModel(t)
+    }
+
+    @Test
+    fun `the title names the command only while the Mac will tell when it ends`() = runTest {
+        val t = session()
+        val socket = t.connectReady(features = listOf(LpmClient.TELL_WHEN_FEATURE))
+        socket.receive("""{"t":"projects","projects":[{"name":"storefront"}]}""")
+        socket.receive(
+            """{"t":"terminals","project":"storefront","terminals":[{"id":"t1","label":"A","project":"storefront"}]}"""
+        )
+        socket.receive(
+            """{"t":"terminalRun","id":"t1","run":{"run":"7-1","name":"npm test","startedAt":5}}"""
+        )
+        val vm = viewModel(t)
+        assertNull(vm.uiState.value.tells)
+        val store = t.store<TellWhenStore>()
+        store.tell(store.state.value.runs.getValue("t1"), vm.uiState.value.terminal!!)
+        testScheduler.runCurrent()
+        assertEquals("npm test", vm.uiState.value.tells?.name)
+        socket.receive("""{"t":"terminalRun","id":"t1","run":null}""")
+        testScheduler.runCurrent()
+        assertNull(vm.uiState.value.tells)
     }
 
     @Test

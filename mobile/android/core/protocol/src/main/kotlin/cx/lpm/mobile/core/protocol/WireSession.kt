@@ -276,6 +276,18 @@ sealed interface WireSession {
         }
 
     /**
+     * Switch a tab's Claude Code to a permission [mode]. Only for a Mac whose `features`
+     * has "agentMode".
+     */
+    fun setAgentMode(project: String, terminalId: String, mode: String, reqId: String): String =
+        frame("setAgentMode") {
+            put("project", project)
+            put("terminalId", terminalId)
+            put("mode", mode)
+            put("reqId", reqId)
+        }
+
+    /**
      * Pick one of a dialog's options, naming the report and the dialog it was picked
      * from, so the Mac types it only while both still stand.
      */

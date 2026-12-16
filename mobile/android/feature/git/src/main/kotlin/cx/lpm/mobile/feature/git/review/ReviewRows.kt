@@ -6,9 +6,13 @@ import cx.lpm.mobile.core.model.GitConflictSide
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.GitMergeState
+import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.ui.diff.DiffBlock
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
+import cx.lpm.mobile.core.ui.diff.DiffGap
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.gapBelow
+import cx.lpm.mobile.feature.git.data.GapStep
 import java.time.Instant
 
 /** A file Git left with merge conflicts. */
@@ -65,14 +69,42 @@ sealed interface ReviewRow {
         val removed: Int?,
         val changedSince: Instant? = null,
         /** False for a file already committed (the Branch scope): no Exclude. */
-        val committable: Boolean = true
+        val committable: Boolean = true,
+        /** How many comments its lines have, waiting to go to an agent. */
+        val comments: Int = 0
     ) : ReviewRow {
         val path: String get() = file.path
         override val key get() = "h:$path"
     }
 
-    data class Block(val path: String, val block: DiffBlock) : ReviewRow {
+    /** A block of [parsed], with the comments on its lines. */
+    data class Block(
+        val path: String,
+        val block: DiffBlock,
+        val parsed: ParsedDiff,
+        val comments: List<ReviewComment> = emptyList()
+    ) : ReviewRow {
         override val key get() = "b:$path:${block.id}"
+    }
+
+    /**
+     * Unchanged lines left out of a file's diff, which a tap puts back: above [block], a
+     * hunk's separator, or below the last change without one. [last] is the last line the
+     * diff shows.
+     */
+    data class Gap(
+        val path: String,
+        val gap: DiffGap,
+        val block: DiffBlock? = null,
+        val step: GapStep? = null,
+        val last: Int = 0
+    ) : ReviewRow {
+        override val key get() = if (block == null) "g:$path" else "b:$path:${block.id}"
+    }
+
+    /** A comment on a line the rows under it don't show, at the top of its file. */
+    data class LooseComment(val comment: ReviewComment) : ReviewRow {
+        override val key get() = "c:${comment.id}"
     }
 
     data class Note(val path: String, val note: FileNote) : ReviewRow {
@@ -110,7 +142,11 @@ internal class ReviewFile(
     val viewed: Boolean,
     val collapsed: Boolean,
     val expanded: Boolean,
-    val changedSince: Instant? = null
+    val changedSince: Instant? = null,
+    val comments: List<ReviewComment> = emptyList(),
+    /** How many lines the file has, once its text is here for an opened gap. */
+    val fileLines: Int? = null,
+    val gapStep: GapStep? = null
 )
 
 /**
@@ -148,7 +184,8 @@ private fun MutableList<ReviewRow>.addFile(f: ReviewFile, committable: Boolean =
             added = f.parsed?.addedCount,
             removed = f.parsed?.removedCount,
             changedSince = f.changedSince,
-            committable = committable
+            committable = committable,
+            comments = f.comments.size
         )
     )
     if (f.collapsed) return
@@ -166,9 +203,28 @@ private fun MutableList<ReviewRow>.addFile(f: ReviewFile, committable: Boolean =
     }
     val parsed = f.parsed ?: return
     val blocks = shownBlocks(parsed, f.expanded)
-    blocks.forEach { add(ReviewRow.Block(path, it)) }
-    if (blocks.size < parsed.blocks.size) add(ReviewRow.ShowAll(path, parsed.lines.size))
+    val placed = blocks.map { block ->
+        if (f.comments.isEmpty()) {
+            emptyList()
+        } else {
+            block.lines.flatMap { f.comments.on(parsed.lines[it.id]) }
+        }
+    }
+    val shown = placed.flatten().mapTo(mutableSetOf()) { it.id }
+    f.comments.filterNot { it.id in shown }.forEach { add(ReviewRow.LooseComment(it)) }
+    fun gapRow(gap: DiffGap, block: DiffBlock? = null) =
+        ReviewRow.Gap(path, gap, block, f.gapStep?.takeIf { it.gap == gap }, parsed.lastLine)
+    blocks.zip(placed) { block, comments ->
+        add(block.gap?.let { gapRow(it, block) } ?: ReviewRow.Block(path, block, parsed, comments))
+    }
+    if (blocks.size < parsed.blocks.size) {
+        add(ReviewRow.ShowAll(path, parsed.lines.size))
+    } else if (result?.truncated == false) {
+        parsed.gapBelow(f.fileLines)?.let { add(gapRow(it)) }
+    }
 }
+
+private val ParsedDiff.lastLine: Int get() = lines.lastOrNull()?.newNumber ?: 0
 
 /**
  * Whole blocks up to the soft line cap unless expanded, so a monster file doesn't lay

@@ -174,6 +174,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   // How far a clone started on the host has got, by the id this Mac gave it.
   "clone-progress",
   "duplicate-done",
+  // A copy deleted on the host left something behind: { name, message }.
+  "copy-cleanup-failed",
   "agent-session",
   "agent-session-ended",
   // A Claude session's model or level news: { sessionId }, a globally unique id.
@@ -552,6 +554,7 @@ export function translatePeerEventPayload(
       return payload;
     case "clone-done":
     case "duplicate-done":
+    case "copy-cleanup-failed":
       // { name: hostProjectName, ok, error } — prefix the name so a client
       // waiting on its remote clone/duplicate matches on the id it can see.
       if (payload && typeof payload === "object") {

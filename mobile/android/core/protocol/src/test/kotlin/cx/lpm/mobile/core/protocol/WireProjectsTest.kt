@@ -70,6 +70,10 @@ class WireProjectsTest {
             """{ "t": "linkIcon", "url": "https://x.io/A-1" }""",
             Wire.linkIcon("https://x.io/A-1")
         )
+        assertFrame(
+            """{ "t": "readFile", "project": "api", "path": "src/a.ts" }""",
+            Wire.readFile("api", "src/a.ts")
+        )
     }
 
     @Test
@@ -171,6 +175,19 @@ class WireProjectsTest {
         assertFrame(
             """{ "t": "setCopyPorts", "project": "web", "step": null }""",
             Wire.setCopyPorts("web", null)
+        )
+    }
+
+    @Test
+    fun copyScriptsAreReadSavedAndAllowed() {
+        assertFrame("""{ "t": "copyScripts", "project": "web" }""", Wire.copyScripts("web"))
+        assertFrame(
+            """{ "t": "setCopyScripts", "project": "web", "setup": "npm ci", "cleanup": "" }""",
+            Wire.setCopyScripts("web", "npm ci", "")
+        )
+        assertFrame(
+            """{ "t": "allowCopyScripts", "project": "web" }""",
+            Wire.allowCopyScripts("web")
         )
     }
 

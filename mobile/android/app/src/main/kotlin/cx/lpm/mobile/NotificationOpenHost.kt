@@ -14,8 +14,8 @@ import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.navigation.AutomationKey
-import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.core.navigation.HomeTab
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -100,7 +100,7 @@ internal fun NotificationOpenHost(
 
             NotificationOpenTarget.Kind.Automation -> {
                 if (item == null) return@LaunchedEffect opens.clear(open)
-                navigator.reset(AutomationsKey(), AutomationKey(open.project, item))
+                navigator.reset(AutomationKey(open.project, item), tab = HomeTab.Automations)
             }
 
             NotificationOpenTarget.Kind.Recap -> navigator.reset(WeeklyRecapKey())

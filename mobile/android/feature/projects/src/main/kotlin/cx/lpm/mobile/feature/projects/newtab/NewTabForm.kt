@@ -40,13 +40,14 @@ class NewTabActions(
     val pickOption: (LaunchpadOption) -> Unit = {},
     val chooseModel: (String) -> Unit = {},
     val chooseEffort: (String) -> Unit = {},
+    val chooseMode: (String) -> Unit = {},
     val setPrompt: (String) -> Unit = {},
     val resume: () -> Unit = {}
 )
 
 /**
- * The New Tab sheet's form: what the tab starts with, a bare agent's model and effort,
- * the task for the agent, and the way to a past conversation instead.
+ * The New Tab sheet's form: what the tab starts with, a bare agent's model, effort and
+ * mode, the task for the agent, and the way to a past conversation instead.
  */
 @Composable
 fun NewTabForm(
@@ -80,7 +81,7 @@ fun NewTabForm(
         ) {
             StartSection(state, actions)
             state.bareAgent?.takeIf {
-                it.models.isNotEmpty()
+                it.models.isNotEmpty() || state.modes.isNotEmpty()
             }?.let { ModelSection(state, it, actions) }
             state.option?.let { option ->
                 ListSection(header = stringResource(R.string.new_tab_first_prompt)) {
@@ -157,16 +158,24 @@ private fun StartSection(state: NewTabUiState, actions: NewTabActions) {
 @Composable
 private fun ModelSection(state: NewTabUiState, agent: AgentOption, actions: NewTabActions) {
     ListSection(
-        header = stringResource(R.string.new_tab_model_section),
+        header = stringResource(
+            if (agent.models.isEmpty()) {
+                R.string.new_tab_mode_section
+            } else {
+                R.string.new_tab_model_section
+            }
+        ),
         footer = stringResource(R.string.new_tab_model_footer)
     ) {
-        PickerRow(
-            title = stringResource(R.string.new_tab_model),
-            options = agent.models,
-            selected = state.model ?: agent.models.first(),
-            onSelect = { actions.chooseModel(it.value) },
-            optionLabel = { it.label }
-        )
+        if (agent.models.isNotEmpty()) {
+            PickerRow(
+                title = stringResource(R.string.new_tab_model),
+                options = agent.models,
+                selected = state.model ?: agent.models.first(),
+                onSelect = { actions.chooseModel(it.value) },
+                optionLabel = { it.label }
+            )
+        }
         val efforts = state.model?.efforts.orEmpty()
         if (efforts.size > 1) {
             PickerRow(
@@ -174,6 +183,16 @@ private fun ModelSection(state: NewTabUiState, agent: AgentOption, actions: NewT
                 options = efforts,
                 selected = efforts.firstOrNull { it.value == state.pick.effort } ?: efforts.first(),
                 onSelect = { actions.chooseEffort(it.value) },
+                optionLabel = { it.label }
+            )
+        }
+        val modes = state.modes
+        if (modes.isNotEmpty()) {
+            PickerRow(
+                title = stringResource(R.string.new_tab_mode),
+                options = modes,
+                selected = modes.firstOrNull { it.value == state.pick.mode } ?: modes.first(),
+                onSelect = { actions.chooseMode(it.value) },
                 optionLabel = { it.label }
             )
         }

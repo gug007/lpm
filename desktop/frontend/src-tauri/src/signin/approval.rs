@@ -192,7 +192,7 @@ impl Drop for Session {
 pub(crate) fn tell_person(app: &AppHandle, req: &Request) {
     if !crate::statusnotify::window_attended(app) {
         let (title, line) = notice_words(req);
-        crate::statusnotify::notify(app, &title, &format!("{line}. Open lpm to answer."));
+        crate::statusnotify::notify_now(app, &title, &format!("{line}. Open lpm to answer."));
     }
     crate::remote::push_signin_request(app, req);
 }

@@ -2,6 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Terminal screen -->
     <string name="terminal_back">Back</string>
+    <string name="terminal_tells_when">Tells you when it finishes</string>
     <string name="terminal_agents_open">list your agents</string>
     <string name="terminal_agents_next">Next agent</string>
     <string name="terminal_agents_previous">Previous agent</string>
@@ -28,6 +29,8 @@
     <string name="terminal_last_answer">Last answer</string>
 
     <!-- Conversation -->
+    <string name="conversation_mode">Mode</string>
+    <string name="conversation_mode_now">Mode: %1$s</string>
     <string name="conversation_show_earlier">Show Earlier</string>
     <string name="conversation_error">Couldn\'t Load the Conversation</string>
     <string name="conversation_empty">No Conversation Yet</string>

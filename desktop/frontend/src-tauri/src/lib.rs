@@ -52,6 +52,7 @@ mod agent_handoff_doc;
 mod agent_last_answer;
 mod agent_last_answer_codex;
 mod agent_last_answer_opencode;
+mod agent_launch_modes;
 mod agent_limits;
 mod agent_limits_login;
 mod agent_limits_share;
@@ -59,6 +60,7 @@ mod agent_models;
 mod agent_opencode_store;
 mod agent_rewind;
 mod agent_screen_held;
+mod agent_screen_mode;
 mod agent_screen_tail;
 mod agent_session_titles;
 mod agent_sessions;
@@ -102,6 +104,7 @@ mod bgtasks;
 mod bounds;
 mod branch_links;
 mod browser;
+mod browser_errors;
 mod browser_pick;
 mod browser_snapshot;
 mod ci_checks;
@@ -153,6 +156,8 @@ mod configwatch;
 mod conptyreply;
 mod control;
 mod copy_reinstall;
+mod copy_script_run;
+mod copy_scripts;
 mod copy_space;
 mod copyports;
 mod copyports_app;
@@ -426,6 +431,7 @@ mod pull_request_merge;
 mod pull_request_review;
 mod quickterm;
 mod quicktermwin;
+mod quiethours;
 mod readiness;
 mod readyplan;
 mod readyprobe;
@@ -547,6 +553,7 @@ mod telegramfmt;
 mod telegramlink;
 mod telegrampoll;
 mod telegramsync;
+mod tell_when;
 mod templates;
 mod termclient;
 mod termgrid;
@@ -558,6 +565,7 @@ mod terminalreveal;
 mod termkeep;
 mod termlook;
 mod termproto;
+mod termrun;
 mod termvt;
 mod textinput;
 mod tmuxmigrate;
@@ -599,6 +607,7 @@ mod voicetotext;
 #[cfg(target_os = "macos")]
 mod voicetotext_api;
 mod wakeonlan;
+mod walltimer;
 mod watchfilter;
 mod webengine;
 mod weekly_recap;
@@ -651,6 +660,7 @@ use audio_latency::audio_output_latency;
 use autorestart::stop_restarting_service;
 use branch_links::{branch_links, branch_pulls};
 use browser::*;
+use browser_errors::*;
 use browser_pick::*;
 use ci_checks::*;
 use ci_commits::recent_commit_checks;
@@ -674,6 +684,7 @@ use commands_real::*;
 use config_cmds::*;
 use control::*;
 use copy_space::{copy_space, free_copy_space};
+use copy_scripts::{allow_copy_scripts, copy_scripts, set_copy_scripts};
 use copyports_app::set_copy_ports;
 use crashreport::{crash_report_config, crash_reports_allowed};
 use dailyping::daily_ping_available;
@@ -1060,6 +1071,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Focused(focused) = event {
                 statusroute::used_here();
+                quiethours::recheck();
                 if *focused {
                     dailyping::used();
                 }
@@ -1125,6 +1137,7 @@ pub fn run() {
             agentturn::start_sweep(handle.clone());
             status::seen::start_sweep(handle.clone());
             bannerwithdraw::start(&handle);
+            quiethours::start(&handle);
             // Keep each SSH host's `ssh -R` status forward alive for as long as it
             // has a live pane — without it a dropped forward silently ends remote
             // agent status (and its sound) for the rest of the session.

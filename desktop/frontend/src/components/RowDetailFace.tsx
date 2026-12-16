@@ -18,7 +18,7 @@ export function RowDetailFace({ detail, value }: RowDetailFaceProps) {
       {value !== undefined && (
         <span
           className={`max-w-[120px] truncate border-l border-[var(--border)] pl-1.5 text-[11px] tabular-nums text-[var(--text-muted)] ${
-            value ? "" : "italic opacity-75"
+            value ? "" : "italic"
           }`}
         >
           {value || "none here"}

@@ -9,8 +9,8 @@ import javax.inject.Inject
 
 /**
  * The New Tab sheet's memory, app-wide, as iOS keeps it: what it last started (iOS
- * `NewTabLastOption`, under `newTab.lastOption`) and a bare agent's model and effort
- * (JSON under `newTab.lastPick`).
+ * `NewTabLastOption`, under `newTab.lastOption`) and a bare agent's model, effort and
+ * mode (JSON under `newTab.lastPick`).
  */
 class NewTabPickMemory @Inject constructor(private val prefs: AppPreferences) {
     fun load(): NewTabPick = prefs.newTabPick()

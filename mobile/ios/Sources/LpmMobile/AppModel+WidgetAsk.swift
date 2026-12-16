@@ -41,10 +41,13 @@ extension AppModel {
     }
 
     /// Has the Mac read what the agent on top of the large Agents widget asks, while one
-    /// is on the Home Screen. A CLI can draw its question a moment after it reports the
-    /// wait, so a read without one is tried again a few times.
+    /// is on the Home Screen, or what each asks for a Watch with lpm Link, which lists them
+    /// all. A CLI can draw its question a moment after it reports the wait, so a read
+    /// without one is tried again a few times.
     func readAgentWidgetAsk(_ mac: AgentWidgetMac) async {
-        guard agentDialogs.available, await Self.showsLargeAgentWidget() else { return }
+        guard agentDialogs.available else { return }
+        let watch = !demoMode && WatchLink.hasWatch
+        if !watch { guard await Self.showsLargeAgentWidget() else { return } }
         let waiting = AgentWidgetStore.items([mac]).map(\.row).filter { $0.state == .needsYou }
         for row in waiting.prefix(Self.asksRead) {
             guard let terminal = row.terminalId else { continue }
@@ -54,7 +57,7 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(delay))
                 if Task.isCancelled { return }
             }
-            if agentWidgetAsk(terminal: terminal, key: row.key, since: row.since) != nil { return }
+            if !watch, agentWidgetAsk(terminal: terminal, key: row.key, since: row.since) != nil { return }
         }
     }
 

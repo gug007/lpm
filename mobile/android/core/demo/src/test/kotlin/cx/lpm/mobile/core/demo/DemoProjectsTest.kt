@@ -162,6 +162,29 @@ class DemoProjectsTest {
     }
 
     @Test
+    fun theScriptsCopiesRunAreKeptWithTheOriginal() = runTest {
+        val demo = DemoHarness(this)
+        demo.exchange(3.0, "duplicate", "name" to "storefront", "count" to 1)
+        val saved = demo.request(
+            "setCopyScripts",
+            "project" to "storefront-2",
+            "setup" to " npm run db:create ",
+            "cleanup" to ""
+        )
+        assertEquals(true, saved.single("setCopyScripts").bool("ok"))
+        val read = demo.request("copyScripts", "project" to "storefront").single("copyScripts")
+        assertEquals(
+            mapOf(
+                "setup" to mapOf("command" to "npm run db:create", "repo" to "", "held" to false),
+                "cleanup" to mapOf("command" to "", "repo" to "", "held" to false)
+            ),
+            read["scripts"]
+        )
+        val missing = demo.request("copyScripts", "project" to "nope").single("copyScripts")
+        assertEquals("That project isn't available.", missing.string("error"))
+    }
+
+    @Test
     fun createProjectRejectsADuplicateName() = runTest {
         val demo = DemoHarness(this)
         val reply = demo.request("createProject", "name" to "storefront").single("createProject")

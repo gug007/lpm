@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationMode
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationUpdate
@@ -23,6 +24,8 @@ data class ConversationList(
     val usage: ConversationUsage? = null,
     /** What holds the agent up, as the newest frame put it. */
     val held: ConversationHeld? = null,
+    /** The mode the agent is in, as the newest frame put it. */
+    val mode: ConversationMode? = null,
     /** The messages pinned; null where the Mac can't keep them. */
     val pins: List<ConversationPin>? = null
 ) {
@@ -39,6 +42,7 @@ data class ConversationList(
         loaded = true,
         usage = update.usage ?: usage,
         held = update.held,
+        mode = update.mode,
         pins = update.pins ?: pins
     )
 

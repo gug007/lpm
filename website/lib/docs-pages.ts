@@ -134,7 +134,7 @@ const GROUPS = [
         slug: "services",
         title: "Services",
         description:
-          "Long-running processes lpm starts and stops together: commands, working folders, ports, env vars and dependsOn.",
+          "Long-running processes lpm starts and stops together: commands, working folders, ports, env vars, dependsOn, ready checks and crash restarts.",
         source: `${SECTIONS}/services-section.tsx`,
       },
       {

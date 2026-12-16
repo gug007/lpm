@@ -22,6 +22,14 @@ final class AgentAnswerSender {
             case .failed(let reason), .refused(let reason): reason
             }
         }
+
+        var forWidget: AgentWidgetAnswer.Outcome {
+            switch self {
+            case .sent: .sent
+            case .refused(let reason): .refused(reason)
+            case .failed(let reason): .unreachable(reason)
+            }
+        }
     }
 
     private static let errandTimeout: TimeInterval = 25
@@ -68,7 +76,7 @@ final class AgentAnswerSender {
     @discardableResult
     func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?,
               notification: UNNotification) async -> Outcome {
-        let outcome = await deliver(answer, live: live)
+        let outcome = await send(answer, live: live)
         let center = UNUserNotificationCenter.current()
         switch outcome {
         case .sent:
@@ -84,14 +92,24 @@ final class AgentAnswerSender {
     /// Allow or Deny from the Live Activity. The Mac's next update takes the
     /// buttons away once the agent moves on; one that didn't take says why in a
     /// notification of its own, whose tap opens the tab.
-    func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async {
-        guard let reason = await deliver(answer, live: live).failure else { return }
+    func sendFromLiveActivity(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async {
+        guard let reason = await send(answer, live: live).failure else { return }
         var info: [AnyHashable: Any] = ["project": answer.project, "target": "terminal",
                                         "terminalId": answer.terminalId]
         if let serverId = answer.serverId { info["serverId"] = serverId }
         let notice = failureNotice(reason, for: answer, identifier: "lpm.live.answer.\(answer.terminalId)",
                                    userInfo: info)
         try? await UNUserNotificationCenter.current().add(notice)
+    }
+
+    /// Delivers an answer and puts how it went on the agent's row, which the Agents
+    /// widget and the Watch read: no push may say so for a while.
+    @discardableResult
+    func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async -> Outcome {
+        let outcome = await deliver(answer, live: live)
+        let wait = AgentWidgetWait(serverId: answer.serverId, project: answer.project, key: answer.key, ts: answer.ts)
+        await Task.detached(priority: .userInitiated) { AgentWidgetStore.answered(wait, outcome.forWidget) }.value
+        return outcome
     }
 
     func deliver(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async -> Outcome {

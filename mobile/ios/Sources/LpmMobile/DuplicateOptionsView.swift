@@ -18,7 +18,7 @@ struct DuplicateProgress {
 /// copy (an action or a command, plus a text prompt for AI agents). Per-copy run
 /// overrides and image attachments are the one desktop feature left out. Giving
 /// each copy its own ports isn't kept here: it's the original's, saved when
-/// flipped (CopyPortsRow).
+/// flipped (CopyPortsRow), and so are the scripts copies run (CopyScriptsSection).
 struct DuplicateOptions {
     var count: Int = 1
     var labels: [String] = [""]
@@ -45,6 +45,7 @@ struct DuplicateOptionsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var options: DuplicateOptions
+    @State private var scripts = CopyScriptsDraft()
 
     init(project: Project, defaults: DuplicateOptions,
          seedPrompt: String? = nil, seedCount: Int? = nil,
@@ -103,6 +104,7 @@ struct DuplicateOptionsView: View {
                 }
                 runSection
                 optionsSection
+                CopyScriptsSection(project: project, draft: $scripts)
             }
             .navigationTitle("Duplicate \(project.label)")
             .navigationBarTitleDisplayMode(.inline)
@@ -112,12 +114,14 @@ struct DuplicateOptionsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(confirmLabel) {
+                        model.saveCopyScripts(project, scripts)
                         onConfirm(options)
                         dismiss()
                     }
                     .fontWeight(.semibold)
                 }
             }
+            .onAppear { model.loadCopyScripts(project.name) }
             .onChange(of: options.count) { _, n in syncLabels(to: n) }
             .onChange(of: options.runMode) { _, _ in seedActionIfNeeded() }
         }

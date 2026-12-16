@@ -38,10 +38,13 @@ import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.rememberTerminalWebController
 import cx.lpm.mobile.feature.terminal.composer.ComposerRoute
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
+import cx.lpm.mobile.feature.terminal.conversation.ConversationModeMenu
+import cx.lpm.mobile.feature.terminal.conversation.ConversationModeUiState
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
+import cx.lpm.mobile.feature.terminal.conversation.conversationModeViewModel
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
 import cx.lpm.mobile.feature.terminal.undo.UndoTurnHost
 import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
@@ -98,6 +101,10 @@ internal fun TerminalRoute(
         var pickingTurn by remember { mutableStateOf(false) }
         val undoTarget = ConversationTarget(terminal.id, terminal.project, key.session)
         val undoModel = undoTurnViewModel(undoTarget)
+        val modeModel = conversationModeViewModel(undoTarget)
+        val modeState by modeModel.uiState.collectAsStateWithLifecycle()
+        val mode = modeState.takeIf { state.showsConversation && state.keptAnswer == null }
+            ?: ConversationModeUiState()
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
         val openSpawned = { spawned: TerminalInfo ->
@@ -180,9 +187,21 @@ internal fun TerminalRoute(
                     )
                 },
                 modifier = modifier,
+                besideMode = mode.mode != null,
                 trailing = {
                     val onFind = { findOpen = true }
                     val onUndoTurns = { pickingTurn = true }
+                    mode.mode?.let { now ->
+                        ConversationModeMenu(
+                            mode = now,
+                            switching = mode.switching,
+                            ready = state.connectionReady,
+                            onPick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                modeModel.pick(it)
+                            }
+                        )
+                    }
                     slots.projectMenu(
                         this,
                         project,
@@ -271,7 +290,12 @@ internal fun TerminalRoute(
                             slots = slots,
                             onReview = { path ->
                                 navigator.navigate(
-                                    GitReviewKey(key.project, key.session, focus = path)
+                                    GitReviewKey(
+                                        key.project,
+                                        key.session,
+                                        focus = path,
+                                        terminal = terminal.id
+                                    )
                                 )
                             },
                             projectPath = { path -> conversationProjectPath(path, git) },

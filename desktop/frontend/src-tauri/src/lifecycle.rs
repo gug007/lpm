@@ -30,11 +30,13 @@ pub fn teardown(app: &AppHandle, farewell: bool) {
     use tauri::Manager;
     mainwindow::persist_now(app); // capture the final window bounds before teardown
     agentexit::stop(); // the agents dying below are not the user quitting them
+    // An update always keeps the host's terminals; a quit unless told to stop.
+    let keep = !farewell || crate::termkeep::keep_on_quit(app);
+    crate::tell_when::closing(app, keep);
     if farewell {
         remote::farewell(&app.state::<remote::RemoteHub>(), "quit"); // before the terminals end
     }
-    // An update always keeps the host's terminals; a quit unless told to stop.
-    crate::termkeep::end_terminals(app, !farewell || crate::termkeep::keep_on_quit(app)); // services stay up
+    crate::termkeep::end_terminals(app, keep); // services stay up
     tts::stop_on_exit(app); // kill any suspended python TTS child
     portforward::stop_on_exit(app); // kill ssh -L tunnels + pollers
     statusfwd::stop_all(app); // kill ssh -R status forwards
@@ -146,7 +148,7 @@ pub fn explain_hidden_once(app: &AppHandle) {
         if crate::config::save_settings(&settings).is_err() {
             return;
         }
-        crate::statusnotify::notify(
+        crate::statusnotify::notify_now(
             &app,
             "lpm is still running",
             "Open lpm again to bring the window back. Ctrl+Shift+Q quits.",

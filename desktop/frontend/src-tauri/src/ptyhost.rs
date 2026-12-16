@@ -61,6 +61,8 @@ pub(super) struct Terminal {
     pub(super) cols: u16,
     pub(super) rows: u16,
     pub(super) shown: bool,
+    /// What its shell has said so far about the commands typed into it.
+    pub(super) marks: crate::cmdmarks::Scanner,
 }
 
 /// Register a session and start its I/O threads.
@@ -91,7 +93,7 @@ pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -
         rows: AtomicU16::new(t.rows),
         last_output: AtomicI64::new(0),
         recent_output: Mutex::new(std::collections::VecDeque::with_capacity(RECENT_OUTPUTS)),
-        command_marks: Mutex::default(),
+        command_marks: Mutex::new(t.marks),
         hosted: io.hosted,
         shown: AtomicBool::new(t.shown),
         feed,
@@ -123,14 +125,21 @@ pub(crate) fn adopt_hosted(
         return Ok(());
     }
     let parts = crate::termhosted::open(&info.id, None, info.cols, info.rows)?;
+    let mut marks = crate::cmdmarks::Scanner::default();
     if crate::remote::records_output(app) {
+        let seed =
+            crate::termhosted::replay(&info.id, parts.offset, REPLAY_CAP).unwrap_or_default();
         seed_viewers(
             app,
             &info.id,
             &meta.project,
-            parts.offset,
+            &seed,
             (info.cols, info.rows),
         );
+        if ssh.is_none() {
+            marks.feed(&seed);
+            crate::termrun::adopted(&info.id, &marks);
+        }
     }
     if let Some(serial) = info
         .id
@@ -148,6 +157,7 @@ pub(crate) fn adopt_hosted(
         cols: info.cols,
         rows: info.rows,
         shown: false,
+        marks,
     };
     register(app, state, terminal, Io::from_hosted(parts));
     Ok(())
@@ -156,13 +166,12 @@ pub(crate) fn adopt_hosted(
 /// Phones and peer Macs replay a terminal from their own record of its output,
 /// which a restarted app starts empty: it begins with the host's replay instead,
 /// ahead of anything live, as the reader hasn't started.
-fn seed_viewers(app: &AppHandle, id: &str, project: &str, upto: u64, size: (u16, u16)) {
-    let seed = crate::termhosted::replay(id, upto, REPLAY_CAP).unwrap_or_default();
+fn seed_viewers(app: &AppHandle, id: &str, project: &str, seed: &str, size: (u16, u16)) {
     if seed.is_empty() {
         return;
     }
-    crate::remote::tee_output(app, id, project, &seed, size);
-    crate::peer::tee_output(app, id, project, &seed);
+    crate::remote::tee_output(app, id, project, seed, size);
+    crate::peer::tee_output(app, id, project, seed);
 }
 
 /// Replay a terminal onto a pane's fresh screen and show it from there on.

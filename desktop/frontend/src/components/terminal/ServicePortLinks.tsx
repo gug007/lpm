@@ -26,7 +26,7 @@ export function ServicePortLinks({
   service,
   paneId,
   configuredPort,
-  className = "font-mono text-[10px]",
+  className = "font-mono text-[10px] font-normal",
 }: ServicePortLinksProps) {
   const moved = configuredPort !== undefined;
   return (
@@ -45,10 +45,10 @@ export function ServicePortLinks({
               e.stopPropagation();
               openPortLink(projectName, port, e.altKey, { label: portTabLabel(port, service), paneId });
             }}
-            className={`cursor-pointer underline-offset-2 transition-opacity hover:underline hover:opacity-100 ${
+            className={`cursor-pointer underline-offset-2 hover:underline ${
               moved
-                ? "text-[var(--accent-amber-text)] opacity-90"
-                : "opacity-60 hover:text-[var(--accent-sky-text)]"
+                ? "text-[var(--accent-amber-text)]"
+                : "hover:text-[var(--accent-sky-text)]"
             }`}
           >
             :{port}

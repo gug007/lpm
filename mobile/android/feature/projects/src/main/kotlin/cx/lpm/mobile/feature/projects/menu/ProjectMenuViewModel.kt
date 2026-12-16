@@ -26,6 +26,9 @@ import cx.lpm.mobile.core.data.projects.markSessionUnread
 import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.session.SessionAlerts
+import cx.lpm.mobile.core.data.tellwhen.TellWhenState
+import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AutoPullMode
@@ -35,6 +38,8 @@ import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.WorkStatusInput
 import dagger.assisted.Assisted
@@ -93,7 +98,9 @@ data class ProjectMenuUiState(
     val ownPr: PrKey? = null,
     val updatingBranch: Boolean = false,
     /** The base branch Update Branch brings in, when GitHub names it. */
-    val prBase: String = ""
+    val prBase: String = "",
+    /** What runs in the plain terminals, and what the Mac will tell the end of. */
+    val tells: TellWhenState = TellWhenState()
 )
 
 /**
@@ -124,8 +131,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
             s.store<GitChecksStore>().state,
             ::Triple
         ),
-        s.state
-    ) { p, git, jobs, (auto, review, ci), _ ->
+        combine(s.store<TellWhenStore>().state, s.state, ::Pair)
+    ) { p, git, jobs, (auto, review, ci), (tells, _) ->
         val live = p.project(project)
         val snapshot = git.snapshots[project]
         val reviews = s.store<PrReviewStore>()
@@ -159,7 +166,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
             waitingReviews = review.waiting[project]?.size ?: 0,
             ownPr = pr?.let { PrKey(project, it.number) },
             updatingBranch = review.updating.any { it.project == project },
-            prBase = pr?.merge?.base.orEmpty()
+            prBase = pr?.merge?.base.orEmpty(),
+            tells = tells
         )
     }
 
@@ -186,6 +194,30 @@ class ProjectMenuViewModel @AssistedInject constructor(
         val p = uiState.value.project ?: return
         projects?.stopProject(p)
     }
+
+    /** Returns true once it waits on a real Mac, whose word may come as a notification. */
+    fun toggleTellWhen(run: TerminalRun, terminal: TerminalInfo): Boolean {
+        val session = session ?: return false
+        val tellWhen = session.store<TellWhenStore>()
+        if (tellWhen.state.value.isArmed(terminal.id)) {
+            tellWhen.cancel(terminal.id)
+            return false
+        }
+        tellWhen.tell(run, terminal)
+        return !session.state.value.demoMode
+    }
+
+    fun notificationsDenied() {
+        session?.store<TellWhenStore>()?.notificationsDenied()
+    }
+
+    private val sessionAlerts = (sessions[sessionKey] ?: sessions.live).alerts
+
+    val alerts: StateFlow<SessionAlerts.Alerts> = sessionAlerts.alerts
+
+    fun dismissError() = sessionAlerts.dismissError()
+
+    fun dismissNotice() = sessionAlerts.dismissNotice()
 
     fun rename(name: String) {
         val p = uiState.value.project ?: return

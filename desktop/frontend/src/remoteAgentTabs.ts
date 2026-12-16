@@ -1,4 +1,5 @@
 import { forEachAction } from "./actionTree";
+import { launchMode } from "./agentLaunchMode";
 import { isResumableProvider } from "./agentSession";
 import { mergeSessionRows } from "./agentSessions";
 import type { TerminalViewHandle } from "./components/TerminalView";
@@ -7,12 +8,13 @@ import { findAICLI } from "./slashCommands";
 import { getProjectTerminals } from "./terminals";
 import { AI_CLI_OPTIONS, aiEfforts, aiModels, type ActionInfo, type AICLI } from "./types";
 
-// A phone's New Tab sheet asked for an agent, with the model, level and first
-// prompt picked there ("" = the agent's own default).
+// A phone's New Tab sheet asked for an agent, with the model, level, permission
+// mode and first prompt picked there ("" = the agent's own default).
 export interface RemoteAgentLaunch {
   agent: string;
   model?: string;
   effort?: string;
+  mode?: string;
   prompt?: string;
   // The tab's name, when it isn't the agent's own (a to-do's title).
   label?: string;
@@ -65,7 +67,7 @@ export function agentLaunchAction(actions: ActionInfo[], cli: AICLI): ActionInfo
 }
 
 // The tab that opens an agent: the project's own button for it when there is
-// one, else the CLI itself, pinned to the picked model and level. Null for an
+// one, else the CLI itself, pinned to the picked model, level and mode. Null for an
 // agent this Mac doesn't offer.
 export function agentTabCommand(
   actions: ActionInfo[],
@@ -74,6 +76,7 @@ export function agentTabCommand(
   const cli = AI_CLI_OPTIONS.find((o) => o.value === launch.agent);
   if (!cli) return null;
   const launchModel = { model: launch.model ?? "", effort: launch.effort ?? "" };
+  const pinned = { launchModel, launchMode: launchMode(launch.mode) };
   const prompt = launch.prompt?.trim() || undefined;
   const action = agentLaunchAction(actions, cli.value);
   if (action) {
@@ -86,11 +89,11 @@ export function agentTabCommand(
         emoji: action.emoji,
         color: action.color,
         prompt,
-        launchModel,
+        ...pinned,
       },
     };
   }
-  return { label: launch.label || cli.label, cmd: cli.value, opts: { prompt, launchModel } };
+  return { label: launch.label || cli.label, cmd: cli.value, opts: { prompt, ...pinned } };
 }
 
 // Opens the agent a phone (or a to-do) asked for behind whatever this Mac

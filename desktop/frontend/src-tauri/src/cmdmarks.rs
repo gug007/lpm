@@ -24,6 +24,8 @@ pub enum Mark {
 pub struct Scanner {
     partial: String,
     running: Option<String>,
+    names: bool,
+    last_code: Option<i32>,
 }
 
 enum Found {
@@ -34,14 +36,15 @@ enum Found {
 
 impl Scanner {
     /// Feed one chunk of a terminal's output, telling the window about each mark.
-    pub fn scan(&mut self, app: &AppHandle, id: &str, text: &str) {
+    pub fn scan(&mut self, app: &AppHandle, id: &str, text: &str) -> Vec<Mark> {
         if self.partial.is_empty() && !text.contains('\x1b') {
-            return;
+            return Vec::new();
         }
-        for mark in self.feed(text) {
+        let marks = self.feed(text);
+        for mark in &marks {
             let (command, code) = match mark {
-                Mark::Start(line) => (Some(line), None),
-                Mark::End(status) => (None, Some(status)),
+                Mark::Start(line) => (Some(line.clone()), None),
+                Mark::End(status) => (None, Some(*status)),
             };
             let at = crate::status::now_millis();
             let _ = app.emit(
@@ -54,6 +57,17 @@ impl Scanner {
                 },
             );
         }
+        marks
+    }
+
+    /// Whether this shell says when it starts a line, not just how one ended.
+    pub fn names_commands(&self) -> bool {
+        self.names
+    }
+
+    /// How the last line ended, while none runs.
+    pub fn last_code(&self) -> Option<i32> {
+        self.last_code
     }
 
     /// The line the shell is running, as far as it was typed while lpm listened.
@@ -63,10 +77,11 @@ impl Scanner {
 
     pub fn feed(&mut self, text: &str) -> Vec<Mark> {
         let marks = self.read(text);
+        self.names |= marks.iter().any(|m| matches!(m, Mark::Start(_)));
         if let Some(last) = marks.last() {
-            self.running = match last {
-                Mark::Start(line) => Some(line.clone()),
-                Mark::End(_) => None,
+            (self.running, self.last_code) = match last {
+                Mark::Start(line) => (Some(line.clone()), None),
+                Mark::End(code) => (None, Some(*code)),
             };
         }
         marks
@@ -176,6 +191,15 @@ mod tests {
         assert_eq!(scanner.running(), Some("npm install"));
         scanner.feed("\x1b]7704;0\x07$ ");
         assert_eq!(scanner.running(), None);
+    }
+
+    #[test]
+    fn a_shell_that_only_says_how_lines_end_names_none() {
+        let mut scanner = Scanner::default();
+        scanner.feed("\x1b]7704;0\x07$ make\r\n\x1b]7704;2\x07$ ");
+        assert!(!scanner.names_commands());
+        scanner.feed("\x1b]7703;make\x07");
+        assert!(scanner.names_commands());
     }
 
     #[test]

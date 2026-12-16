@@ -51,6 +51,7 @@ fun GitReviewRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val limitContext by viewModel.aiLimitContext.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf<AskContext?>(null) }
+    var commenting by remember { mutableStateOf<ReviewCommentDraft?>(null) }
     var committing by remember { mutableStateOf(false) }
     val confirmRisky = LocalConfirmRisky.current
     var refreshing by remember { mutableStateOf(false) }
@@ -130,7 +131,17 @@ fun GitReviewRoute(
                 onNavigate(
                     FilePreviewKey(key.project, listOf(it.path), it.firstLine, key.session)
                 )
-            }
+            },
+            openGap = viewModel::openGap,
+            commentOn = { path, line -> commenting = viewModel.comment(path, line) },
+            editComment = { commenting = viewModel.comment(it) },
+            sendComments = { terminal ->
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.comments.send(terminal)
+                onNavigate(TerminalKey(key.project, terminal.id, key.session))
+            },
+            commentsPrompt = viewModel.comments::prompt,
+            discardComments = viewModel.comments::clear
         )
     )
 
@@ -168,6 +179,13 @@ fun GitReviewRoute(
         )
     }
 
+    commenting?.let { draft ->
+        ReviewCommentSheet(
+            draft,
+            onSave = { viewModel.comments.save(draft, it) },
+            onDismiss = { commenting = null }
+        )
+    }
     asking?.let { context ->
         AgentAskSheet(
             context = context,

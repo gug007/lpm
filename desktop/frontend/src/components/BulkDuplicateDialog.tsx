@@ -17,6 +17,7 @@ import { ShellCommandInput } from "./ShellCommandInput";
 import { SwitchRow } from "./SwitchRow";
 import { WorktreeFilesRow } from "./WorktreeFilesRow";
 import { CopyPortsRow } from "./CopyPortsRow";
+import { CopyScriptsSection } from "./CopyScriptsSection";
 import { WorktreeIssueRow } from "./WorktreeIssueRow";
 import { DuplicateSpaceLine } from "./DuplicateSpaceLine";
 import { SideBySideOption } from "./SideBySideOption";
@@ -37,6 +38,7 @@ import { detectAICLI } from "../slashCommands";
 import { findActionByPath, flattenRunnableActions } from "../actionTree";
 import { findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { RunModelSelect } from "./RunModelSelect";
+import { useCopyScripts } from "./useCopyScripts";
 import { useIsGitRepo } from "./useIsGitRepo";
 import { useWorktreeIssue } from "../hooks/useWorktreeIssue";
 import type { IssueStart, OpenIssue } from "../issues";
@@ -204,6 +206,7 @@ export function BulkDuplicateDialog({
   // same-named project. A copy targeted at another Mac is created THERE by
   // duplicating that Mac's own project; no files ever move between machines.
   const projects = useAppStore((s) => s.projects);
+  const scripts = useCopyScripts(open ? (project?.name ?? "") : "");
   const projectDisplay = project
     ? projectDisplayName(project, findParentProject(project, projects))
     : "";
@@ -614,8 +617,9 @@ export function BulkDuplicateDialog({
     return `Action: ${a?.label || a?.name || override.actionName || "—"}`;
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!project || notGitRepo || readingIssue) return;
+    if (scripts.unsaved() && !(await scripts.save())) return;
     // A seeded (composer-triggered) run points at that terminal's agent command
     // for this one duplication — don't let it overwrite the user's remembered
     // "run on each copy" defaults for the normal Duplicate flow.
@@ -680,7 +684,7 @@ export function BulkDuplicateDialog({
         return;
       e.preventDefault();
       if (imagesPending) return;
-      handleConfirm();
+      void handleConfirm();
     },
     document,
     open,
@@ -1111,6 +1115,13 @@ export function BulkDuplicateDialog({
             {project && <CopyPortsRow project={project} count={count} isWorktree={isWorktree} />}
           </div>
         </CollapsibleSection>
+
+        <CopyScriptsSection
+          form={scripts}
+          session={openSession}
+          originalName={baseProject ? projectDisplayName(baseProject) : projectDisplay}
+          item={item}
+        />
       </div>
 
       <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border)] px-6 pb-6 pt-4">
@@ -1130,7 +1141,7 @@ export function BulkDuplicateDialog({
         </button>
         <button
           type="button"
-          onClick={handleConfirm}
+          onClick={() => void handleConfirm()}
           disabled={!project || imagesPending || notGitRepo || readingIssue}
           className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
         >

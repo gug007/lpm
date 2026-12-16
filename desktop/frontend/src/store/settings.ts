@@ -31,6 +31,7 @@ import { normalizeAutoPullMode, type AutoPullMode } from "../autoPull";
 import { isArchiveAfter } from "../archiveAfter";
 import type { NotificationChannelPrefs } from "../notifications/channels";
 import { normalizeProjectNotify, type ProjectNotifyMap } from "../projectNotify";
+import { normalizeQuietHours, type QuietHours } from "../quietHours";
 import { isTerminalThemeMode, type TerminalThemeMode } from "../terminalThemeChoice";
 import { isImportedTheme, type ImportedTerminalTheme } from "../importedTheme";
 import { setImportedTheme } from "../terminal-themes";
@@ -81,6 +82,8 @@ export interface Settings {
   notificationChannels?: NotificationChannelPrefs;
   // Toasts wait while the composer is being typed in.
   holdToastsWhileTyping?: boolean;
+  // Two times a day between which sounds and banners wait. Unset means off.
+  quietHours?: QuietHours;
   // How many agents need you, on the Dock or taskbar icon. Unset means on.
   appIconBadge?: boolean;
   doneSound?: string;
@@ -309,6 +312,7 @@ function normalize(s: main.Settings): Settings {
     systemNotifications: s.systemNotifications ?? defaults.systemNotifications,
     notificationChannels: s.notificationChannels,
     holdToastsWhileTyping: s.holdToastsWhileTyping ?? defaults.holdToastsWhileTyping,
+    quietHours: s.quietHours === undefined ? undefined : normalizeQuietHours(s.quietHours),
     appIconBadge: s.appIconBadge,
     doneSound: s.doneSound || undefined,
     waitingSound: s.waitingSound || undefined,

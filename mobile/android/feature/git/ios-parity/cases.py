@@ -355,6 +355,48 @@ cases += [
         """)},
 ]
 
+# Gaps opened in a diff: line 5 changed, line 11 went and two came after line 14, of 60.
+def expand(name, opened, file=None, diff=None):
+    new = [f"line {n}" for n in range(1, 61)]
+    new[4:5] = ["five"]
+    del new[10]
+    new[13:13] = ["", "more"]
+    return {"name": name, "opened": opened, "file": "\n".join(file or new) + "\n", "diff": diff or d("""
+        @@ -4,3 +4,3 @@ func a() {
+         line 4
+        -line 5
+        +five
+         line 6
+        @@ -11,1 +10,0 @@ func b() {
+        -line 11
+        @@ -14,1 +13,3 @@ func c() {
+         line 14
+        +
+        +more
+        """)}
+
+
+cases += [
+    expand("expand-none", []),
+    expand("expand-above", [[1, 3]]),
+    expand("expand-joins", [[7, 10]]),
+    expand("expand-part", [[7, 8], [2, 2], [13, 13]]),
+    expand("expand-below", [[15, 34]]),
+    expand("expand-all", [[1, 60]]),
+    expand("expand-past-the-end", [[40, 90]]),
+    expand("expand-overlap", [[7, 9], [8, 10], [15, 20], [18, 22]]),
+    expand("expand-other-file", [[1, 3]], file=["line 1", "line 2"]),
+    expand("expand-names-the-function", [[1, 3]], diff=d("""
+        @@ -4,1 +4,1 @@ line 2
+        -line 4
+        +line 4
+        """)),
+    expand("expand-no-newline", [[1, 1]], file=["a", "c"],
+           diff="@@ -2 +2 @@\n-b\n\\ No newline at end of file\n+c\n\\ No newline at end of file\n"),
+    expand("expand-new-file", [[1, 5]], file=["a", "b"], diff="@@ -0,0 +1,2 @@\n+a\n+b\n"),
+    expand("expand-no-hunks", [[1, 5]], diff="Binary files differ\n"),
+]
+
 cases += [
     {"name": "hl-swift", "ext": "swift", "lines": [
         "let x = 0b1010 + 0o17 + 1.5e3 // done",

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { getLatestReleaseVerification } from "@/lib/release-verification";
+import { WINDOWS_CHECKSUM_ID } from "@/lib/downloads";
 import { CODE_SIGNING_PATH, PRIVACY_PATH, RELEASES_URL, SECURITY_PATH } from "@/lib/links";
 import { RemoveLpm } from "@/components/remove-lpm";
 import { ReleaseChecksums } from "./release-checksums";
@@ -18,6 +19,7 @@ const LINK =
   "font-medium underline decoration-gray-300 underline-offset-4 hover:text-gray-900 dark:decoration-gray-600 dark:hover:text-white";
 
 type SafetyItem = {
+  id?: string;
   icon: LucideIcon;
   title: string;
   body: React.ReactNode;
@@ -25,8 +27,14 @@ type SafetyItem = {
 
 // The Windows and Linux files are attached after the DMGs, so the checksum
 // list below can hold only the Mac builds for a while after a release.
-function betaItem(checksumsBelow: boolean): SafetyItem {
+function betaItem(
+  checksumsBelow: boolean,
+  windowsChecksumBelow: boolean,
+): SafetyItem {
   return {
+    // Where the download card's checksum link lands until the Windows
+    // file's own row is there to take it.
+    id: windowsChecksumBelow ? undefined : WINDOWS_CHECKSUM_ID,
     icon: FlaskConical,
     title: "Windows and Linux beta",
     body: checksumsBelow
@@ -76,7 +84,13 @@ export async function DownloadSafety({
   const release = await getLatestReleaseVerification();
   const checksumsBelow =
     release?.assets.some(({ os }) => os !== "macos") ?? false;
-  const items = [NOTARIZED_ITEM, betaItem(checksumsBelow), ...OTHER_ITEMS];
+  const windowsChecksumBelow =
+    release?.assets.some(({ os }) => os === "windows") ?? false;
+  const items = [
+    NOTARIZED_ITEM,
+    betaItem(checksumsBelow, windowsChecksumBelow),
+    ...OTHER_ITEMS,
+  ];
 
   return (
     <div
@@ -99,8 +113,8 @@ export async function DownloadSafety({
           </Link>
         </p>
         <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          {items.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="flex gap-2.5">
+          {items.map(({ id, icon: Icon, title, body }) => (
+            <li key={title} id={id} className="flex scroll-mt-24 gap-2.5">
               <Icon
                 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400"
                 aria-hidden

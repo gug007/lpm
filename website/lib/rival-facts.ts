@@ -10,7 +10,7 @@ type RivalFacts = {
 // the site repeats lives here with the day it was last read from its source.
 // Re-read the sources, then move `checked` forward, in the same change.
 export const CMUX_FACTS = {
-  checked: "2026-11-29",
+  checked: "2026-12-16",
   sources: [
     { href: "https://cmux.com/docs", label: "cmux's documentation" },
     {
@@ -22,15 +22,25 @@ export const CMUX_FACTS = {
       href: "https://github.com/manaflow-ai/cmux",
       label: "the cmux repository",
     },
+    {
+      href: "https://apps.apple.com/us/app/cmux/id6783338052",
+      label: "its App Store page",
+    },
   ],
+  platforms: "macOS",
+  price: "$0, paid plans from $15 a month",
+  devServers: "you script it in cmux.json",
+  cloud: "on paid plans, from $15 a month",
   license: "GPL-3.0-or-later, commercial terms on request",
   cheapestPlan: "$15 a month",
   paidPlansAdd: "cloud VMs",
-  phoneApp: "an iOS app in beta on TestFlight, early access with the Pro plan",
+  phoneApp:
+    "an iPhone app in beta, on the App Store, with the $50-a-month Pro plan",
+  phonePlan: "$50 a month",
 } satisfies RivalFacts;
 
 export const CONDUCTOR_FACTS = {
-  checked: "2026-12-08",
+  checked: "2026-12-16",
   sources: [
     {
       href: "https://www.conductor.build/docs/installation",
@@ -63,7 +73,99 @@ export const CONDUCTOR_FACTS = {
   ],
   agents: "Claude Code, Codex, Cursor, OpenCode, Muse Code and Antigravity",
   cloudPlans: "Pro, Teams and Enterprise",
-  latestRelease: "0.104.0 on December 4, 2026",
+  latestRelease: "0.105.0 on December 11, 2026",
+  platforms: "macOS",
+  price: "$0 for the app; its site lists no prices for paid plans",
+  devServers: "Run actions you write",
+  cloud: "on paid plans",
+} satisfies RivalFacts;
+
+export const ORCA_FACTS = {
+  checked: "2026-12-16",
+  sources: [
+    { href: "https://orca.dev/download", label: "Orca's download page" },
+    {
+      href: "https://orca.dev/docs/model/orca-yaml",
+      label: "its orca.yaml reference",
+    },
+    {
+      href: "https://orca.dev/docs/ways-to-run",
+      label: "its ways to run page",
+    },
+    { href: "https://orca.dev/docs/mobile", label: "its mobile docs" },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0",
+  phoneApp: "free, iPhone, iPad and Android",
+  devServers: "commands you list in orca.yaml",
+  license: "MIT",
+} satisfies RivalFacts;
+
+// Formerly Superset.
+export const PARADEV_FACTS = {
+  checked: "2026-12-16",
+  sources: [
+    { href: "https://paradev.com/pricing", label: "Paradev's pricing page" },
+    { href: "https://docs.paradev.com/mobile", label: "its mobile docs" },
+    {
+      href: "https://docs.paradev.com/terminal-scripts",
+      label: "its terminal scripts docs",
+    },
+    { href: "https://paradev.com/", label: "its platform FAQ" },
+  ],
+  platforms: "macOS, Linux",
+  price: "$0, or $20 a month for Pro",
+  phoneApp: "iPhone, iPad and Android, with Pro",
+  devServers: "a Run script you write",
+  cloud: "on the Team plan, $60 a month per person",
+  license: "MIT",
+} satisfies RivalFacts;
+
+export const SOLO_FACTS = {
+  checked: "2026-12-16",
+  sources: [
+    { href: "https://soloterm.com/", label: "Solo's homepage and FAQ" },
+    {
+      href: "https://soloterm.com/docs/projects/solo-yml",
+      label: "its solo.yml docs",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0 up to 4 projects, then $99 a year",
+  devServers: "finds them in the folder",
+} satisfies RivalFacts;
+
+export const NIMBALYST_FACTS = {
+  checked: "2026-12-16",
+  sources: [
+    { href: "https://nimbalyst.com/pricing/", label: "Nimbalyst's pricing page" },
+    { href: "https://nimbalyst.com/download/", label: "its download page" },
+    {
+      href: "https://nimbalyst.com/docs/mobile/mobile-app/",
+      label: "its mobile docs",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0",
+  phoneApp: "free, iPhone and iPad",
+  license: "MIT",
+} satisfies RivalFacts;
+
+// The open-source desktop app. Emdash 2.0, its cloud successor for teams, has a
+// waitlist and no prices yet.
+export const EMDASH_CLASSIC_FACTS = {
+  checked: "2026-12-16",
+  sources: [
+    { href: "https://emdash.com/classic", label: "the Emdash Classic page" },
+    {
+      href: "https://emdash.com/docs/project-config",
+      label: "its project config docs",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0",
+  devServers: "a run script you write",
+  license: "Apache-2.0",
 } satisfies RivalFacts;
 
 export const ONEPASSWORD_CLAUDE_FACTS = {

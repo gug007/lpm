@@ -12,6 +12,7 @@ tags: [demo, projects, todos]
     timeout: 5000
 - scrollUntilVisible:
     element: "New To-do"
+    centerElement: true
     direction: DOWN
 - assertVisible: "To-dos · 3"
 - assertVisible: "Add CSV export to orders"

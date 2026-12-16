@@ -219,6 +219,15 @@ class WireSessionTest {
     }
 
     @Test
+    fun setAgentMode() {
+        assertFrame(
+            """{ "t": "setAgentMode", "project": "api", "terminalId": "t-1", "mode": "plan",
+                 "reqId": "r-3" }""",
+            Wire.setAgentMode("api", "t-1", "plan", "r-3")
+        )
+    }
+
+    @Test
     fun aRewindSaysStopOnlyWhenItStopsTheTurnFirst() {
         val head = """"t": "rewindAgent", "project": "api", "terminalId": "t-1", "item": "t-1/4",
             "prompt": "Fix it", "skip": 1"""

@@ -1,0 +1,38 @@
+# The unchanged lines a diff leaves out: a thin line says how many, and a tap shows them.
+appId: cx.lpm.mobile
+name: 239-diff-gaps
+tags: [demo, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Review Changes.*"
+      - extendedWaitUntil:
+          visible: "components/CheckoutForm.tsx"
+          timeout: 10000
+- extendedWaitUntil:
+    visible: "Show 2 lines above.*"
+    timeout: 10000
+- assertVisible: "Show 2 hidden lines.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-gaps
+- tapOn: "Show 2 lines above.*"
+- extendedWaitUntil:
+    visible: ".*\"use client\".*"
+    timeout: 5000
+- assertNotVisible: "Show 2 lines above.*"
+- tapOn: "Show 2 hidden lines.*"
+- extendedWaitUntil:
+    notVisible: "Show 2 hidden lines.*"
+    timeout: 5000
+- assertVisible: ".*onComplete: \\(\\) => void.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-opened

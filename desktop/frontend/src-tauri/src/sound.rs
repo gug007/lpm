@@ -1,5 +1,6 @@
 use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
+use crate::quiethours::Standing;
 use crate::status::{now_millis, StatusEntry};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -198,10 +199,11 @@ pub fn announce_status(
     event: NotificationEvent,
     settings: &Value,
     sound: Option<&str>,
+    standing: Option<Standing>,
     news: &dyn Fn() -> StatusSound,
 ) {
     if cfg!(target_os = "macos") || !crate::sys::headless() {
-        play_event_sound(event, settings, sound);
+        play_event_sound(event, settings, sound, standing);
     } else {
         let _ = app.emit(STATUS_SOUND_EVENT, news());
     }
@@ -209,28 +211,40 @@ pub fn announce_status(
 
 /// The sound for an agent event, when the user wants that event heard: the
 /// project's own when it has one (a set's chime for the event, or one sound for
-/// them all), else Settings' sound for the event.
-pub fn play_event_sound(event: NotificationEvent, settings: &Value, sound: Option<&str>) {
+/// them all), else Settings' sound for the event. In quiet hours it waits for
+/// their end, when it plays if what it reports, `standing`, still holds.
+pub fn play_event_sound(
+    event: NotificationEvent,
+    settings: &Value,
+    sound: Option<&str>,
+    standing: Option<Standing>,
+) {
     let Some((key, chime)) = sound_of(event) else {
         return;
     };
     if !notifychannels::enabled_in(settings, event, NotificationChannel::Sound) {
         return;
     }
-    if let Some(sound) = sound {
-        return play_spec(sound, chime);
+    let spec = sound.unwrap_or_else(|| {
+        settings
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("chime")
+    });
+    if is_silent(spec) || crate::quiethours::keep_sound(spec, chime, standing) {
+        return;
     }
-    let spec = settings
-        .get(key)
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("chime");
     play_spec(spec, chime);
 }
 
-fn play_spec(spec: &str, event: &str) {
-    if spec.eq_ignore_ascii_case("none") {
+fn is_silent(spec: &str) -> bool {
+    spec.eq_ignore_ascii_case("none")
+}
+
+pub(crate) fn play_spec(spec: &str, event: &str) {
+    if is_silent(spec) {
         return;
     }
     if spec.eq_ignore_ascii_case("chime") {

@@ -11,7 +11,7 @@ struct ConversationDiffView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(parsed.blocks) { block in
                 if block.kind == .hunk {
-                    HunkSeparator(label: block.hunkLabel, context: block.hunkContext, indent: block.indentHint)
+                    HunkSeparator(gap: block.gap, context: block.hunkContext, indent: block.indentHint)
                         .background(Color(.secondarySystemFill))
                         .id(block.id)
                 } else {

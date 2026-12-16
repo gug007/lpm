@@ -23,12 +23,13 @@ enum class WatchKind {
 }
 
 /**
- * A notification on the phone that a button answers (iOS `WatchItem`): an agent waiting
- * on a prompt or a question, a finished turn that takes a reply, an automation's question.
+ * Something on the phone that needs you (iOS `WatchItem`): an agent waiting on a prompt or
+ * a question, a finished turn that takes a reply, an automation's question. Each is a
+ * notification a button answers, or an agent still waiting without one.
  */
 @Serializable
 data class WatchItem(
-    /** The notification's tag on the phone. */
+    /** The notification's tag on the phone, or the waiting agent's. */
     val id: String,
     val kind: WatchKind,
     /** The project, as the Mac's sidebar names it. */
@@ -41,9 +42,12 @@ data class WatchItem(
     val details: List<String> = emptyList(),
     /** Which of [details] is a command, shown as code. */
     val code: Int? = null,
-    /** When the notification was posted, in epoch milliseconds. */
+    /** When the notification was posted or the wait began, in epoch milliseconds. */
     val date: Long,
-    val buttons: List<WatchButton>
+    /** None when only the phone can answer it. */
+    val buttons: List<WatchButton>,
+    /** For an agent without a notification, when the phone last knew it was waiting. */
+    val asOf: Long? = null
 ) {
     /** A permission prompt's two buttons that send at once: Deny and Allow. */
     val pair: Pair<WatchButton, WatchButton>?

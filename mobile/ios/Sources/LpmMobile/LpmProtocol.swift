@@ -272,7 +272,8 @@ enum Wire {
         if launch.agent.isEmpty, !typed.isEmpty { o["typed"] = typed }
         if !launch.agent.isEmpty {
             o["agent"] = launch.agent
-            for (key, value) in [("model", launch.model), ("effort", launch.effort), ("prompt", launch.prompt)]
+            for (key, value) in [("model", launch.model), ("effort", launch.effort), ("mode", launch.mode),
+                                 ("prompt", launch.prompt)]
             where !value.isEmpty {
                 o[key] = value
             }
@@ -405,6 +406,22 @@ enum Wire {
     /// back on the original's (nil). `project` may be the original or any copy.
     static func setCopyPorts(project: String, step: Int?) -> String {
         json(["t": "setCopyPorts", "project": project, "step": step ?? NSNull()])
+    }
+    /// The scripts a project's copies run. `project` may be the original or any copy.
+    static func copyScripts(project: String) -> String {
+        json(["t": "copyScripts", "project": project])
+    }
+    /// Save both scripts; an empty one runs nothing, the repo's included.
+    static func setCopyScripts(project: String, setup: String, cleanup: String) -> String {
+        json(["t": "setCopyScripts", "project": project, "setup": setup, "cleanup": cleanup])
+    }
+    /// Let the scripts in the repo's .lpm.yml run.
+    static func allowCopyScripts(project: String) -> String {
+        json(["t": "allowCopyScripts", "project": project])
+    }
+    /// A project file's text, for the unchanged lines a diff leaves out.
+    static func readFile(project: String, path: String) -> String {
+        json(["t": "readFile", "project": project, "path": path])
     }
     /// Ask for a link's site icon; the Mac fetches it, or reads its cache.
     static func linkIcon(url: String) -> String {
@@ -606,6 +623,12 @@ enum Wire {
         json(["t": "stopAgent", "project": project, "terminalId": terminalId, "prompt": prompt, "reqId": reqId])
     }
 
+    /// Switch a tab's Claude Code to a permission mode. Only for a Mac whose `features`
+    /// has "agentMode".
+    static func setAgentMode(project: String, terminalId: String, mode: String, reqId: String) -> String {
+        json(["t": "setAgentMode", "project": project, "terminalId": terminalId, "mode": mode, "reqId": reqId])
+    }
+
     /// The turns a tab's agent took that lpm can undo, newest first. Only for a Mac
     /// whose `features` has "undoTurn", as are the three after it.
     static func undoTurns(terminalId: String, reqId: String) -> String {
@@ -800,6 +823,18 @@ enum Wire {
     static func runAfterCancel(project: String, action: String) -> String {
         json(["t": "runAfterCancel", "project": project, "action": action])
     }
+
+    // MARK: tell me when it finishes (a Mac whose `features` has "tellWhen")
+
+    static func tellWhen(project: String, terminal: String, run: String) -> String {
+        json(["t": "tellWhen", "project": project, "terminal": terminal, "run": run])
+    }
+    static func tellWhen(project: String, runId: String, label: String) -> String {
+        json(["t": "tellWhen", "project": project, "runId": runId, "label": label])
+    }
+    static func tellWhenCancel(terminal: String) -> String { json(["t": "tellWhenCancel", "terminal": terminal]) }
+    static func tellWhenCancel(runId: String) -> String { json(["t": "tellWhenCancel", "runId": runId]) }
+    static func tellWhenList() -> String { json(["t": "tellWhenList"]) }
 
     // MARK: to-dos (a Mac whose `features` has "todos")
 
@@ -1119,7 +1154,8 @@ enum Wire {
         case duplicate(name: String, error: String?, warning: String?)
         // The desktop's persisted duplicate-modal toggle defaults.
         case duplicateDefaults(excludeUncommitted: Bool, reinstallDeps: Bool, pullLatest: Bool)
-        case remove(error: String?)
+        // `warning` says what went wrong in the copy's cleanup script; it's gone all the same.
+        case remove(error: String?, warning: String?)
         // A rename-project reply (label change). `error` nil on success; the list
         // itself refreshes off the projects-changed push.
         case renameProject(project: String, error: String?)
@@ -1127,8 +1163,12 @@ enum Wire {
         case setProjectAbout(project: String, error: String?)
         // A setCopyPorts reply; the list refreshes off the projects-changed push.
         case setCopyPorts(project: String, error: String?)
+        // A copyScripts, setCopyScripts or allowCopyScripts reply: the scripts as they are now.
+        case copyScripts(project: String, scripts: CopyScripts?, error: String?)
         // A link's site icon as a data URL, nil when the site has none.
         case linkIcon(url: String, icon: String?)
+        /// A project file's text; nil when it isn't text or the Mac couldn't send it whole.
+        case file(project: String, path: String, text: String?)
         // A setWorkStatus reply. `error` nil on success; the row itself refreshes
         // off the projects-changed push, over the optimistic status.
         case setWorkStatus(project: String, error: String?)
@@ -1193,6 +1233,8 @@ enum Wire {
         case runAfter([RunAfterWait])
         case runAfterOptions(project: String, action: String, options: [RunAfterOption], error: String?)
         case runAfterArm(project: String, error: String?)
+        // What runs in a terminal, and what the Mac will tell this phone the end of.
+        case tellWhen(TellWhenEvent)
         // The Mac's whole to-do list, as a reply to any to-do request or a push.
         case todos(rev: Int, items: [TodoItem], error: String?)
         // Every tab's queued prompts, as a reply to any queue request or a push;
@@ -1247,6 +1289,8 @@ enum Wire {
         case startFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?)
         // A stop sent from a chat: whether the agent handed the prompt back.
         case stopAgent(reqId: String, back: Bool?, error: String?)
+        // The mode a tab's agent is in now, after a switch; `error` is a sentence to show.
+        case setAgentMode(reqId: String, mode: ConversationMode?, error: String?)
         // Undoing an agent's turn: the turns a tab can undo, what undoing one would
         // do, the undo, and its Undo.
         case undoTurns(reqId: String, turns: [TurnCheckpoint]?, error: String?)
@@ -1600,7 +1644,8 @@ enum Wire {
                     pullLatest: obj["pullLatest"] as? Bool ?? true)
             case "remove":
                 let ok = obj["ok"] as? Bool ?? false
-                return .remove(error: ok ? nil : (obj["error"] as? String ?? "Couldn't remove the project."))
+                return .remove(error: ok ? nil : (obj["error"] as? String ?? "Couldn't remove the project."),
+                               warning: obj["warning"] as? String)
             case "renameProject":
                 let ok = obj["ok"] as? Bool ?? false
                 return .renameProject(project: obj["project"] as? String ?? "",
@@ -1613,8 +1658,17 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .setCopyPorts(project: obj["project"] as? String ?? "",
                                      error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the copies' ports."))
+            case "copyScripts", "setCopyScripts", "allowCopyScripts":
+                let ok = obj["ok"] as? Bool ?? false
+                return .copyScripts(project: obj["project"] as? String ?? "",
+                                    scripts: ok ? CopyScripts(obj["scripts"]) : nil,
+                                    error: ok ? nil : (obj["error"] as? String ?? "Couldn't save the scripts."))
             case "linkIcon":
                 return .linkIcon(url: obj["url"] as? String ?? "", icon: obj["icon"] as? String)
+            case "file":
+                let whole = (obj["ok"] as? Bool ?? false) && !(obj["truncated"] as? Bool ?? false)
+                return .file(project: obj["project"] as? String ?? "", path: obj["path"] as? String ?? "",
+                             text: whole ? obj["content"] as? String : nil)
             case "setWorkStatus":
                 let ok = obj["ok"] as? Bool ?? false
                 return .setWorkStatus(project: obj["project"] as? String ?? "",
@@ -1780,6 +1834,8 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .runAfterArm(project: obj["project"] as? String ?? "",
                                     error: ok ? nil : (obj["error"] as? String ?? "That change didn't go through."))
+            case "terminalRun", "tellWhens", "tellWhen", "tellWhenDone":
+                return TellWhenEvent(obj).map(Inbound.tellWhen) ?? .unknown
             case "gitScanSecrets": return .gitScanSecrets(SecretScanReply(obj))
             case "gitBranchFiles": return .gitBranchFiles(BranchFilesReply(obj))
             case "gitBranchDiffs":
@@ -1892,6 +1948,11 @@ enum Wire {
                 return .stopAgent(reqId: Wire.reqIdString(obj["reqId"]),
                                   back: ok ? obj["back"] as? Bool ?? false : nil,
                                   error: ok ? nil : (obj["error"] as? String ?? "The agent couldn't be stopped."))
+            case "setAgentMode":
+                let ok = obj["ok"] as? Bool ?? false
+                return .setAgentMode(reqId: Wire.reqIdString(obj["reqId"]),
+                                     mode: ok ? ConversationMode(obj["mode"] as? [String: Any]) : nil,
+                                     error: ok ? nil : (obj["error"] as? String ?? "The mode couldn't be switched."))
             case "undoTurns":
                 let ok = obj["ok"] as? Bool ?? false
                 return .undoTurns(reqId: Wire.reqIdString(obj["reqId"]),

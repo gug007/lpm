@@ -25,7 +25,12 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
 ## Scripts
 
 - `npm run dev`: the site, building the demo app first if it's missing
-- `npm run build`: rebuild the demo app, then `next build`
+- `npm run build`: run the two checks below, rebuild the demo app, then
+  `next build`
+- `node scripts/check-config-docs.mjs`: fail when the app's config schema has a
+  key that `components/config` doesn't document
+- `node scripts/check-fact-dates.mjs`: warn about facts on other tools that were
+  last checked more than 30 days ago
 - `npm run demo-app`: rebuild `public/demo-app` only
 - `npm run lint`: ESLint
 - `npm run sitemap:dates`: write each page's last change from git into

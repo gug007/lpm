@@ -109,7 +109,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is cmux free and open source?",
     answer:
-      `Yes. The terminal is free and ships under GPL-3.0-or-later; its repository adds that commercial terms may be available where the GPL will not do. Paid plans start at ${CMUX_FACTS.cheapestPlan} and add ${CMUX_FACTS.paidPlansAdd}, and the Pro plan brings early access to its iOS app. lpm is MIT and has nothing to buy, its phone app included. Cost is not the reason to choose between them.`,
+      `Yes. The terminal is free and ships under GPL-3.0-or-later; its repository adds that commercial terms may be available where the GPL will not do. Paid plans start at ${CMUX_FACTS.cheapestPlan} and add ${CMUX_FACTS.paidPlansAdd}, and its iPhone app, in beta on the App Store, comes with the Pro plan at ${CMUX_FACTS.phonePlan}. lpm is MIT and has nothing to buy, its phone app included. Cost is not the reason to choose between them.`,
   },
   {
     question: "Can I run several Claude Code or Codex agents at once?",
@@ -176,7 +176,7 @@ export default function LpmVsCmuxPage() {
         reviewed={checkedLabel(CMUX_FACTS.checked)}
         reviewedIso={CMUX_FACTS.checked}
         sources={CMUX_FACTS.sources}
-        lpmNote="Every cmux row traces to those four; lpm's own rows were read back out of the app's source on September 23, 2026. Tell us what has drifted."
+        lpmNote="Every cmux row traces to those five; lpm's own rows were read back out of the app's source on September 23, 2026. Tell us what has drifted."
       />
 
       <QuickAnswer question={QUICK_ANSWER_QUESTION}>

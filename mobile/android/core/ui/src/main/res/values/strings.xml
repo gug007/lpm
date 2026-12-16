@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="ui_cancel">Cancel</string>
+    <string name="ui_tell_when">Tell Me When It Finishes</string>
     <string name="ui_fork_copy_title">Fork into a Copy</string>
     <string name="ui_fork_copy_message">Create a copy of this project and continue the “%1$s” conversation there. The original keeps running here.</string>
     <string name="ui_fork_copy_confirm">Create Copy</string>
@@ -108,4 +109,39 @@
         <item quantity="other">%1$d images</item>
     </plurals>
     <string name="ui_resume_in_tab">In a tab</string>
+    <!-- Unchanged lines a diff leaves out -->
+    <plurals name="ui_gap_above">
+        <item quantity="one">%1$d line above</item>
+        <item quantity="other">%1$d lines above</item>
+    </plurals>
+    <plurals name="ui_gap_show_above">
+        <item quantity="one">Show %1$d line above</item>
+        <item quantity="other">Show %1$d lines above</item>
+    </plurals>
+    <string name="ui_gap_show_some_above" tools:ignore="PluralsCandidate">Show %1$d of %2$d lines above</string>
+    <plurals name="ui_gap_below">
+        <item quantity="one">%1$d line below</item>
+        <item quantity="other">%1$d lines below</item>
+    </plurals>
+    <plurals name="ui_gap_show_below">
+        <item quantity="one">Show %1$d line below</item>
+        <item quantity="other">Show %1$d lines below</item>
+    </plurals>
+    <string name="ui_gap_show_some_below" tools:ignore="PluralsCandidate">Show %1$d of %2$d lines below</string>
+    <plurals name="ui_gap_between">
+        <item quantity="one">%1$d hidden line</item>
+        <item quantity="other">%1$d hidden lines</item>
+    </plurals>
+    <plurals name="ui_gap_show_between">
+        <item quantity="one">Show %1$d hidden line</item>
+        <item quantity="other">Show %1$d hidden lines</item>
+    </plurals>
+    <string name="ui_gap_show_some_between" tools:ignore="PluralsCandidate">Show %1$d of %2$d hidden lines</string>
+    <string name="ui_gap_show_below_unknown">Show lines below</string>
+    <string name="ui_gap_unknown">⋯</string>
+    <string name="ui_gap_failed">Couldn\'t get these lines. Tap to try again.</string>
+    <!-- A note on a line of a diff -->
+    <string name="line_note_cancel">Cancel</string>
+    <string name="line_note_save">Save</string>
+    <string name="line_note_placeholder">What should change here?</string>
 </resources>

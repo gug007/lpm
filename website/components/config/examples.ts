@@ -79,13 +79,27 @@ services:
 export const SERVICES_DEPENDS_EXAMPLE = `name: myapp
 root: ~/Projects/myapp
 services:
-  db: docker compose up postgres
+  db:
+    cmd: docker compose up postgres
+    port: 5432
+    ready: port               # up once 5432 accepts connections
   api:
     cmd: npm run api
-    dependsOn: [db]           # lpm starts db before api
+    port: 4000
+    ready: http://localhost:4000/health
+    dependsOn: [db]           # starts once db is ready
   web:
     cmd: npm run dev
-    dependsOn: [api]          # lpm starts api before web
+    dependsOn: [api]          # starts once api answers
+`;
+
+export const SERVICES_RESTART_EXAMPLE = `name: myapp
+root: ~/Projects/myapp
+services:
+  web: npm run dev
+  worker:
+    cmd: npm run worker
+    restart: on-crash         # start it again if it crashes
 `;
 
 export const ACTIONS_EXAMPLE = `name: myapp

@@ -361,7 +361,8 @@ mod tests {
 }
 
 /// Lets the project's `.lpm.yml` run what it runs by itself (the commands in its
-/// labels, `labelSvg` and popups, and its automations), as they read now.
+/// labels, `labelSvg` and popups, its automations and its copies' scripts), as
+/// they read now.
 #[tauri::command(async)]
 pub fn allow_repo_commands(app: AppHandle, project_name: String) -> Result<(), String> {
     let (root, is_remote) = config::project_root(&project_name)?;

@@ -2,6 +2,7 @@ import { type RefObject } from "react";
 import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
+import type { LaunchMode } from "../../agentLaunchMode";
 import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
 import type { HandoffTarget } from "../../sessionHandoff";
@@ -30,6 +31,8 @@ export interface TerminalStartOpts {
   // Starts the agent `cmd` launches on this model and level (Run in duplicates
   // racing models), as session-only flags.
   launchModel?: ModelPick;
+  // Starts it in this permission mode, in place of the one `cmd` names.
+  launchMode?: LaunchMode;
   // A scheduled job's terminal: stays on the project's fixed Claude account.
   fixedAccount?: boolean;
   // Opened for someone else (a phone): added behind the tab in view, which stays.

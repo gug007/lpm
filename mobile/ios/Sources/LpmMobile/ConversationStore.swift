@@ -15,6 +15,8 @@ struct ConversationList: Equatable {
     var usage: ConversationUsage?
     /// What holds the agent up, as the newest frame put it.
     var held: ConversationHeld?
+    /// The mode the agent is in, as the newest frame put it.
+    var mode: ConversationMode?
     /// The messages pinned; nil where the Mac can't keep them.
     var pins: [ConversationPin]?
 
@@ -101,6 +103,7 @@ final class ConversationStore {
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
     @ObservationIgnored private let pins = MacRequests<[ConversationPin]>(timeout: .seconds(20))
+    @ObservationIgnored private let modes = MacRequests<ConversationMode>(timeout: .seconds(20))
     /// Prompts' attached images by "terminal/entry/index", fetched as they show.
     private(set) var images: [String: ConversationImage] = [:]
     @ObservationIgnored private let pictures = MacRequests<Data>(timeout: .seconds(30))
@@ -145,6 +148,7 @@ final class ConversationStore {
         client?.unwatchConversation(id: source.terminal, agent: source.agent)
         // No frame says any more when it's over.
         if lists[id]?.held != nil { lists[id]?.held = nil }
+        if lists[id]?.mode != nil { lists[id]?.mode = nil }
     }
 
     func apply(_ update: ConversationUpdate) {
@@ -157,6 +161,7 @@ final class ConversationStore {
             if update.reset { list.reset(update) } else { list.apply(update.items) }
             if let usage = update.usage { list.usage = usage }
             list.held = update.held
+            list.mode = update.mode
             if let pins = update.pins { list.pins = pins }
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
@@ -235,6 +240,19 @@ final class ConversationStore {
         do {
             let kept = try await pins.request(send)
             lists[source.key]?.pins = kept
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Switches the agent to a mode; gives what went wrong.
+    func setMode(_ source: AnswerSource, _ mode: String) async -> String? {
+        do {
+            let now = try await modes.request { [weak self] reqId in
+                self?.client?.setAgentMode(project: source.project, terminalId: source.terminal, mode: mode, reqId: reqId)
+            }
+            if watched[source.key] != nil { lists[source.key]?.mode = now }
             return nil
         } catch {
             return error.localizedDescription
@@ -353,6 +371,7 @@ final class ConversationStore {
     func handleConnectionReset() {
         pages.failAll()
         pins.failAll()
+        modes.failAll()
         parts.failAll()
         pictures.failAll()
     }
@@ -363,6 +382,10 @@ final class ConversationStore {
 
     func deliverPins(reqId: String, _ kept: [ConversationPin]?, error: String?) {
         pins.deliver(reqId: reqId, kept, error: error)
+    }
+
+    func deliverMode(reqId: String, _ mode: ConversationMode?, error: String?) {
+        modes.deliver(reqId: reqId, mode, error: error)
     }
 
     func deliverDetail(reqId: String, _ loaded: [ConversationPart]?, error: String?) {

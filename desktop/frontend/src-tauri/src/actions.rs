@@ -505,6 +505,7 @@ fn run_background(
     }
     drop(runs);
     let _ = app.emit(BACKGROUND_RUNS_EVENT, &project_name);
+    crate::tell_when::action_ended(&app, &run_id);
     result
 }
 

@@ -37,7 +37,7 @@ export function GalleryToolbar({ kind, counts, onKind, chips, onChip, query, onQ
           label: (
             <span className="flex items-center gap-1.5">
               {k.label}
-              <span className="font-normal tabular-nums opacity-75">{counts[k.value]}</span>
+              <span className="font-normal tabular-nums">{counts[k.value]}</span>
             </span>
           ),
         }))}
@@ -55,7 +55,7 @@ export function GalleryToolbar({ kind, counts, onKind, chips, onChip, query, onQ
                 className="flex h-[26px] items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
                 <span className="max-w-[160px] truncate">{c.label}</span>
-                <span className="font-normal tabular-nums opacity-75">{c.count}</span>
+                <span className="font-normal tabular-nums">{c.count}</span>
               </button>
             ))}
           </div>

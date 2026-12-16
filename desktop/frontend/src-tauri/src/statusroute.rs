@@ -6,6 +6,7 @@
 // plays them under its own settings. A headless host has nobody at it and hands
 // every transition to all of its Macs (sound.rs).
 use crate::notifychannels::NotificationEvent;
+use crate::quiethours::Standing;
 use crate::sound::{StatusSound, STATUS_SOUND_EVENT};
 use crate::status::{now_millis, StatusEntry, STATUS_RUNNING};
 use serde_json::json;
@@ -110,7 +111,14 @@ fn deliver(
     if !policy.allows(event, now_millis()) {
         return;
     }
-    crate::sound::announce_status(app, event, &settings, policy.sound.as_deref(), &addressed);
+    crate::sound::announce_status(
+        app,
+        event,
+        &settings,
+        policy.sound.as_deref(),
+        Standing::of(project, pane_id, stands_while),
+        &addressed,
+    );
     crate::statusnotify::notify_status(app, event, &settings, project, pane_id, stands_while, news);
 }
 
@@ -134,7 +142,7 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
     if !policy.allows(event, now_millis()) {
         return;
     }
-    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref());
+    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref(), None);
     crate::statusnotify::notify_status_named(app, news, &settings);
 }
 

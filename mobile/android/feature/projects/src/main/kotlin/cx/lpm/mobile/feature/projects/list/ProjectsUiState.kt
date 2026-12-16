@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.projects.pinnedProjects
 import cx.lpm.mobile.core.data.projects.sidebarItems
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.FoldedAgents
 import cx.lpm.mobile.core.model.HapticCue
@@ -63,10 +64,10 @@ data class ProjectsUiState(
     val projects: List<Project> = emptyList(),
     /** The Mac gives each copy its own ports when Duplicate's switch says so. */
     val canSetCopyPorts: Boolean = false,
+    val canSetCopyScripts: Boolean = false,
+    /** project → the scripts its copies run, once read. */
+    val copyScripts: Map<String, CopyScripts> = emptyMap(),
     val duplicateProgress: DuplicateProgress? = null,
-    val automationsUnread: Int = 0,
-    /** The Mac's open to-dos, for the More menu's To-dos row; null on a Mac without them. */
-    val todosOpen: Int? = null,
     val workStatusMenu: List<WorkStatusChoice> = emptyList(),
     /** Agents archived here, held back behind Undo for a few seconds. */
     val pendingArchive: PendingAgentArchive? = null,

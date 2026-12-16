@@ -76,7 +76,13 @@ class ReviewRowsTest {
                 listOf(review("big.ts", result, parsed = parsed, expanded = true)),
                 ghCli = false
             )
-        assertEquals(parsed.blocks.size, all.count { it is ReviewRow.Block })
+        assertEquals(
+            parsed.blocks.map { it.id },
+            all.mapNotNull {
+                (it as? ReviewRow.Block)?.block?.id
+                    ?: (it as? ReviewRow.Gap)?.block?.id
+            }
+        )
         assertTrue(all.none { it is ReviewRow.ShowAll })
     }
 }

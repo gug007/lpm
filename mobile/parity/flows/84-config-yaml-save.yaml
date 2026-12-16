@@ -22,6 +22,7 @@ tags: [demo, config]
           timeout: 5000
 - scrollUntilVisible:
     element: "Edit Configuration File"
+    centerElement: true
 - tapOn: "Edit Configuration File"
 - extendedWaitUntil:
     visible: "This Project"

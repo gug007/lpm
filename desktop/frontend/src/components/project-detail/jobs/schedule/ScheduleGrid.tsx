@@ -122,7 +122,7 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
             <Fragment key={`quiet-${row.band.fromHour}`}>
               <div className="border-t border-[var(--border)] pr-1.5 pt-1 text-right text-[10px] leading-tight tabular-nums text-[var(--text-muted)]">
                 {hourLabel(row.band.fromHour)}
-                <span className="block opacity-80">{hourLabel(row.band.toHour)}</span>
+                <span className="block">{hourLabel(row.band.toHour)}</span>
               </div>
               <div
                 className="col-span-7 flex min-h-[20px] items-center justify-center border-l border-t border-[var(--border)] text-[10px] text-[var(--text-muted)]"
@@ -141,7 +141,7 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
               title={span}
             >
               {hourLabel(row.band.fromHour)}
-              <span className="block opacity-80">{hourLabel(row.band.toHour)}</span>
+              <span className="block">{hourLabel(row.band.toHour)}</span>
             </div>
             {row.cells.map((cell) => renderCell(cell, holdsNow && cell.day.isToday))}
           </Fragment>

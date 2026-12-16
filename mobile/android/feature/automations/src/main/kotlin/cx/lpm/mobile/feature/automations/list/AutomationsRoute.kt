@@ -20,12 +20,15 @@ import cx.lpm.mobile.feature.automations.editor.AutomationEditorTarget
 import cx.lpm.mobile.feature.automations.ui.UpdateFailedAlert
 import kotlinx.coroutines.launch
 
-/** The automations list wired to its ViewModel, the editor sheet and navigation. */
+/**
+ * The automations list wired to its ViewModel, the editor sheet and navigation; the
+ * Automations tab's own has no [onBack].
+ */
 @Composable
 fun AutomationsRoute(
     key: AutomationsKey,
     onNavigate: (NavKey) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: AutomationsViewModel =
         hiltViewModel<AutomationsViewModel, AutomationsViewModel.Factory>(

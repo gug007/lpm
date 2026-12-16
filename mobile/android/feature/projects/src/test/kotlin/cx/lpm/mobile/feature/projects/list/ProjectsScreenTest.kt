@@ -39,8 +39,7 @@ class ProjectsScreenTest {
         ),
         listIsEmpty = false,
         loaded = true,
-        folders = listOf(folder),
-        automationsUnread = 2
+        folders = listOf(folder)
     )
 
     private fun entry(name: String, indented: Boolean = false, folderId: String? = null) =
@@ -56,6 +55,7 @@ class ProjectsScreenTest {
 
     private fun show(
         state: ProjectsUiState = this.state,
+        unreadReplies: Int = 0,
         talkButton: (@Composable () -> Unit)? = null
     ) = compose.setContent {
         LpmTheme {
@@ -67,7 +67,7 @@ class ProjectsScreenTest {
                 menuActions = ProjectsMenuActions(
                     settings = { events += "settings" },
                     newFolder = { events += "new folder" },
-                    automations = { events += "automations" },
+                    messages = { events += "messages" },
                     addProject = { events += "add project" }
                 ),
                 rowActions = ProjectRowActions(
@@ -80,7 +80,8 @@ class ProjectsScreenTest {
                     toggle = { f, open -> events += "toggle ${f.name} $open" }
                 ),
                 onCloseTip = { events += "close ${it.name}" },
-                talkButton = talkButton
+                talkButton = talkButton,
+                unreadReplies = unreadReplies
             )
         }
     }
@@ -94,14 +95,22 @@ class ProjectsScreenTest {
     }
 
     @Test
-    fun theMoreMenuCountsAutomationsAndLeadsOn() {
-        show()
-        compose.onNodeWithContentDescription("More — automations have new messages").performClick()
-        compose.onNodeWithText("Automations (2)").assertExists()
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithContentDescription("More — automations have new messages").performClick()
+    fun theMoreMenuCountsMessagesAndLeadsOn() {
+        show(unreadReplies = 2)
+        compose.onNodeWithContentDescription("More — unread messages").performClick()
+        compose.onNodeWithText("Messages (2)").performClick()
+        compose.onNodeWithContentDescription("More — unread messages").performClick()
         compose.onNodeWithText("New Folder…").performScrollTo().performClick()
-        assertEquals(listOf("settings", "new folder"), events)
+        assertEquals(listOf("messages", "new folder"), events)
+    }
+
+    @Test
+    fun theMoreMenuIsPlainWithNothingUnreadAndLeavesTheTabsToTheBar() {
+        show()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Messages").assertExists()
+        compose.onNodeWithText("Automations").assertDoesNotExist()
+        compose.onNodeWithText("To-dos").assertDoesNotExist()
     }
 
     @Test

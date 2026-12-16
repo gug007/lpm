@@ -486,7 +486,7 @@ function Chip({
     <>
       <span className="max-w-[140px] truncate">{children}</span>
       {count !== undefined && count > 0 && (
-        <span className="text-[10px] tabular-nums opacity-60">{count}</span>
+        <span className="text-[10px] tabular-nums">{count}</span>
       )}
     </>
   );

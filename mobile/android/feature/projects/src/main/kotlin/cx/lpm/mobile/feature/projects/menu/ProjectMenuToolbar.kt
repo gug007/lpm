@@ -53,6 +53,7 @@ import cx.lpm.mobile.core.navigation.PrReviewersKey
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import cx.lpm.mobile.core.navigation.ProjectFilesKey
+import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
@@ -98,6 +99,7 @@ fun ProjectMenuToolbar(
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val checks by checksViewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(project) { viewModel.onAppear() }
     FollowChecks(checks, checksViewModel::load)
@@ -119,6 +121,7 @@ fun ProjectMenuToolbar(
         terminal?.id?.let { if (read) viewModel.markRead(it) else viewModel.markUnread(it) }
         Unit
     }
+    val askToNotify = rememberAskToNotify(viewModel::notificationsDenied)
     val actions = ProjectMenuActions(
         view = view,
         find = onFind,
@@ -141,7 +144,16 @@ fun ProjectMenuToolbar(
         },
         start = viewModel::start,
         stop = { confirmRisky.stopProject(live.label) { viewModel.stop() } },
-        reviewChanges = { onNavigate(GitReviewKey(project, session)) },
+        tellWhen = terminal?.let { term ->
+            state.tells.run(term)?.let { run ->
+                TellWhenChoice(run.name, armed = state.tells.isArmed(term.id)) {
+                    if (viewModel.toggleTellWhen(run, term)) askToNotify()
+                }
+            }
+        },
+        reviewChanges = {
+            onNavigate(GitReviewKey(project, session, terminal = terminal?.id))
+        },
         files = if (state.canBrowseFiles) {
             { onNavigate(ProjectFilesKey(project, session = session)) }
         } else {
@@ -257,6 +269,9 @@ fun ProjectMenuToolbar(
             actionInputs = slots.actionInputs,
             onDismiss = { checksOpen = false }
         )
+    }
+    if (terminal != null) {
+        TerminalAlerts(alerts, viewModel::dismissError, viewModel::dismissNotice)
     }
     slots.claudeConsentPrompt(session, project)
     slots.actionRunner(session, project, onSpawnedTerminal)

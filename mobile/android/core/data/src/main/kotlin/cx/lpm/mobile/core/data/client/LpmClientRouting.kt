@@ -32,6 +32,10 @@ import cx.lpm.mobile.core.protocol.StartFixReply
 import cx.lpm.mobile.core.protocol.TabShareInbound
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
+import cx.lpm.mobile.core.protocol.TellWhenAnswer
+import cx.lpm.mobile.core.protocol.TellWhenDone
+import cx.lpm.mobile.core.protocol.TellWhenList
+import cx.lpm.mobile.core.protocol.TerminalRunFrame
 import cx.lpm.mobile.core.protocol.TodoList
 import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
 import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
@@ -152,6 +156,7 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.Remove -> {
             val error = frame.error
             if (error != null) onActionError?.invoke(error) else onProjectsChanged?.invoke()
+            frame.warning?.let { onRemoveWarning?.invoke(it) }
         }
 
         is Inbound.ServiceOp -> {
@@ -165,7 +170,12 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.SetCopyPorts -> onSetCopyPorts?.invoke(frame.project, frame.error)
 
+        is Inbound.CopyScriptsReply ->
+            onCopyScripts?.invoke(frame.project, frame.scripts, frame.error)
+
         is Inbound.LinkIcon -> onLinkIcon?.invoke(frame.url, frame.icon)
+
+        is Inbound.File -> onFile?.invoke(frame.project, frame.path, frame.text)
 
         is Inbound.SetWorkStatus -> onSetWorkStatus?.invoke(frame.project, frame.error)
 
@@ -350,6 +360,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
         is StartFixReply -> onStartFix?.invoke(frame)
 
         is Inbound.StopAgent -> onStopAgent?.invoke(frame.reqId, frame.back)
+
+        is Inbound.AgentMode -> onAgentMode?.invoke(frame)
 
         is UndoTurnsReply -> onUndoTurns?.invoke(frame)
 
@@ -545,6 +557,14 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is RunAfterOptionsReply -> onRunAfterOptions?.invoke(frame)
 
         is RunAfterArmReply -> onRunAfterArm?.invoke(frame)
+
+        is TerminalRunFrame -> onTerminalRun?.invoke(frame)
+
+        is TellWhenList -> onTellWhens?.invoke(frame)
+
+        is TellWhenAnswer -> onTellWhen?.invoke(frame)
+
+        is TellWhenDone -> onTellWhenDone?.invoke(frame)
 
         is TodoList -> onTodos?.invoke(frame)
 

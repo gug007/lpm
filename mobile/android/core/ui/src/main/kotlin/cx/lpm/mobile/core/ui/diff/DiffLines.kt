@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.ui.diff
 
+import cx.lpm.mobile.core.model.PrLineNote
+
 enum class DiffLineKind { Added, Removed, Hunk, Context }
 
 /** The diff's own prefix: "+", "-", or a space for context. */
@@ -14,18 +16,33 @@ val DiffLineKind.marker: String
  * One line of a parsed diff: the code with its +/- prefix stripped and the hunk's
  * common indent trimmed (for a hunk line, the header's trailing context), and the
  * gutter numbers — the old file's for removed and context lines, the new file's
- * for added and context lines. A hunk line carries its compact "@@ <new-start>"
- * label and how many leading whitespace columns its hunk had trimmed.
+ * for added and context lines. A hunk line carries the unchanged lines left out before
+ * it (null when its header has no numbers to tell by) and how many leading whitespace
+ * columns its hunk had trimmed.
  */
 data class DiffLine(
     val id: Int,
     val text: String,
     val kind: DiffLineKind,
-    val hunkLabel: String = "",
+    val gap: DiffGap? = null,
     val indentHint: Int = 0,
     val oldNumber: Int? = null,
     val newNumber: Int? = null
 )
+
+/** Where a note on a line goes: the version of the file it's in, and its number there. */
+data class NoteSpot(val side: PrLineNote.Side, val line: Int)
+
+/**
+ * The new file's number for an added or unchanged line, the old file's for a removed one;
+ * null for a hunk's header.
+ */
+val DiffLine.noteSpot: NoteSpot?
+    get() = when (kind) {
+        DiffLineKind.Hunk -> null
+        DiffLineKind.Removed -> oldNumber?.let { NoteSpot(PrLineNote.Side.LEFT, it) }
+        else -> newNumber?.let { NoteSpot(PrLineNote.Side.RIGHT, it) }
+    }
 
 /**
  * Splits a unified diff into lines hunk by hunk (iOS `ParsedDiff.parse`): file
@@ -38,6 +55,8 @@ fun parseDiffLines(diff: String): List<DiffLine> {
     // as a phantom numbered context line.
     if (raw.last() == "") raw.removeAt(raw.lastIndex)
     val out = mutableListOf<DiffLine>()
+    // The old file's line after the last hunk.
+    var reached = 1
     var i = 0
     while (i < raw.size) {
         val line = raw[i]
@@ -55,11 +74,20 @@ fun parseDiffLines(diff: String): List<DiffLine> {
             j += 1
         }
         val indent = commonIndent(codes.map { it.second }.filterNot(::isBlank))
+        // A hunk with none of the old file's lines names the line before it.
+        val some = codes.any { it.first != DiffLineKind.Added }
+        val start = if (some) header.oldStart else header.oldStart + 1
+        val numbered = header.oldStart > 0 || header.newStart > 0
         out += DiffLine(
             id = out.size,
             text = header.context,
             kind = DiffLineKind.Hunk,
-            hunkLabel = if (header.newStart > 0) "@@ ${header.newStart}" else "@@",
+            gap = if (numbered && start >= reached) {
+                val place = if (out.isEmpty()) DiffGap.Place.Above else DiffGap.Place.Between
+                DiffGap(place, start - reached, reached)
+            } else {
+                null
+            },
             indentHint = indent.length
         )
         var oldNo = header.oldStart
@@ -75,9 +103,26 @@ fun parseDiffLines(diff: String): List<DiffLine> {
                 newNumber = new
             )
         }
+        reached = if (some) oldNo else start
         i = j
     }
     return out
+}
+
+/**
+ * What's left out below the last hunk, when anything is: [total] is how many lines the new
+ * file has. Without it, a hunk that ends in less than its three unchanged lines ends with
+ * the file.
+ */
+fun ParsedDiff.gapBelow(total: Int?): DiffGap? {
+    val last = lines.lastOrNull() ?: return null
+    val old = last.oldNumber ?: return null
+    val new = last.newNumber ?: return null
+    if (total != null) {
+        return if (total > new) DiffGap(DiffGap.Place.Below, total - new, old + 1) else null
+    }
+    val unchanged = lines.takeLast(3).count { it.kind == DiffLineKind.Context }
+    return if (unchanged == 3) DiffGap(DiffGap.Place.Below, null, old + 1) else null
 }
 
 /**
@@ -126,7 +171,7 @@ private val fileHeaderPrefixes = listOf(
  * A removed `-- comment` reads `--- comment`, so `---` and `+++` name files only as the
  * pair above a hunk.
  */
-private fun isFileHeader(raw: List<String>, i: Int): Boolean {
+internal fun isFileHeader(raw: List<String>, i: Int): Boolean {
     fun at(i: Int, prefix: String) = raw.getOrNull(i)?.startsWith(prefix) == true
     return when {
         at(i, "--- ") -> at(i + 1, "+++ ") && at(i + 2, "@@")
@@ -135,9 +180,9 @@ private fun isFileHeader(raw: List<String>, i: Int): Boolean {
     }
 }
 
-private class HunkHeader(val oldStart: Int, val newStart: Int, val context: String)
+internal class HunkHeader(val oldStart: Int, val newStart: Int, val context: String)
 
-private fun parseHunkHeader(line: String): HunkHeader {
+internal fun parseHunkHeader(line: String): HunkHeader {
     val open = line.indexOf("@@")
     val close = if (open < 0) -1 else line.indexOf("@@", open + 2)
     if (close < 0) return HunkHeader(0, 0, "")

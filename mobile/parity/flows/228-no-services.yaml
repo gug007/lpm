@@ -32,6 +32,7 @@ tags: [demo, config, services, projects]
     timeout: 5000
 - scrollUntilVisible:
     element: "playground"
+    centerElement: true
     timeout: 10000
 - tapOn: "playground"
 - extendedWaitUntil:

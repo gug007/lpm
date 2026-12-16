@@ -3,7 +3,6 @@ name: 08-automations
 tags: [demo, automations]
 ---
 - runFlow: subflows/enter-demo.yaml
-- runFlow: subflows/open-more-menu.yaml
 - tapOn: "Automations.*"
 - waitForAnimationToEnd:
     timeout: 3000

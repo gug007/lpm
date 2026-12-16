@@ -175,6 +175,7 @@ extension DemoServer {
             frame["pins"] = world.conversationPins[id] ?? []
         }
         if let usage = demoUsage(id) { frame["usage"] = usage }
+        if let mode = demoMode(id) { frame["mode"] = mode }
         return frame
     }
 

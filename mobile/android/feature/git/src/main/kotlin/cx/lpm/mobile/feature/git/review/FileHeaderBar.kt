@@ -331,6 +331,7 @@ private fun DetailLine(row: ReviewRow.FileHeader, large: Boolean) {
         if (row.added != null && row.removed != null) {
             DiffStat(row.added, row.removed)
         }
+        if (row.comments > 0) CommentCount(row.comments)
         if (row.committable && !row.selected) {
             Text(
                 text = stringResource(R.string.git_file_excluded),

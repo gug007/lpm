@@ -230,6 +230,164 @@
   "diff": "@@ -1,4 +1,4 @@\n /* open\n-\n+\n close */\n"
  },
  {
+  "name": "expand-none",
+  "opened": [],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-above",
+  "opened": [
+   [
+    1,
+    3
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-joins",
+  "opened": [
+   [
+    7,
+    10
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-part",
+  "opened": [
+   [
+    7,
+    8
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    13,
+    13
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-below",
+  "opened": [
+   [
+    15,
+    34
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-all",
+  "opened": [
+   [
+    1,
+    60
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-past-the-end",
+  "opened": [
+   [
+    40,
+    90
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-overlap",
+  "opened": [
+   [
+    7,
+    9
+   ],
+   [
+    8,
+    10
+   ],
+   [
+    15,
+    20
+   ],
+   [
+    18,
+    22
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-other-file",
+  "opened": [
+   [
+    1,
+    3
+   ]
+  ],
+  "file": "line 1\nline 2\n",
+  "diff": "@@ -4,3 +4,3 @@ func a() {\n line 4\n-line 5\n+five\n line 6\n@@ -11,1 +10,0 @@ func b() {\n-line 11\n@@ -14,1 +13,3 @@ func c() {\n line 14\n+\n+more\n"
+ },
+ {
+  "name": "expand-names-the-function",
+  "opened": [
+   [
+    1,
+    3
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "@@ -4,1 +4,1 @@ line 2\n-line 4\n+line 4\n"
+ },
+ {
+  "name": "expand-no-newline",
+  "opened": [
+   [
+    1,
+    1
+   ]
+  ],
+  "file": "a\nc\n",
+  "diff": "@@ -2 +2 @@\n-b\n\\ No newline at end of file\n+c\n\\ No newline at end of file\n"
+ },
+ {
+  "name": "expand-new-file",
+  "opened": [
+   [
+    1,
+    5
+   ]
+  ],
+  "file": "a\nb\n",
+  "diff": "@@ -0,0 +1,2 @@\n+a\n+b\n"
+ },
+ {
+  "name": "expand-no-hunks",
+  "opened": [
+   [
+    1,
+    5
+   ]
+  ],
+  "file": "line 1\nline 2\nline 3\nline 4\nfive\nline 6\nline 7\nline 8\nline 9\nline 10\nline 12\nline 13\nline 14\n\nmore\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\n",
+  "diff": "Binary files differ\n"
+ },
+ {
   "name": "hl-swift",
   "ext": "swift",
   "lines": [

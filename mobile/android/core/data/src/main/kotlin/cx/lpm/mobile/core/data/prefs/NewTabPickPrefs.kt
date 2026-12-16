@@ -8,7 +8,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The agent, model and effort last started, app-wide (JSON under `newTab.lastPick`, iOS
+ * The agent, model, effort and mode last started, app-wide (JSON under `newTab.lastPick`, iOS
  * `NewTabPick.load`): the New Tab sheet and Start on an issue both begin from it.
  */
 fun AppPreferences.newTabPick(): NewTabPick {
@@ -18,7 +18,8 @@ fun AppPreferences.newTabPick(): NewTabPick {
     val agent = o.string("agent") ?: return NewTabPick()
     val model = o.string("model") ?: return NewTabPick()
     val effort = o.string("effort") ?: return NewTabPick()
-    return NewTabPick(agent, model, effort)
+    // A pick saved before there were modes has none.
+    return NewTabPick(agent, model, effort, o.string("mode").orEmpty())
 }
 
 fun AppPreferences.saveNewTabPick(pick: NewTabPick) {
@@ -26,6 +27,7 @@ fun AppPreferences.saveNewTabPick(pick: NewTabPick) {
         put("agent", pick.agent)
         put("model", pick.model)
         put("effort", pick.effort)
+        put("mode", pick.mode)
     }
     setString(PreferenceKeys.NEW_TAB_LAST_PICK, json.toString())
 }

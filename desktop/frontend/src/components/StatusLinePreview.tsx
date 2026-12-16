@@ -97,7 +97,7 @@ export function StatusLinePreview({
         {text.trim() ? (
           <AnsiLine text={text} />
         ) : (
-          <span style={{ color: "var(--terminal-fg)", opacity: 0.45 }}>
+          <span style={{ color: "var(--terminal-faint)" }}>
             {renderedEmptyHint}
           </span>
         )}

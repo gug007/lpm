@@ -28,9 +28,7 @@ import cx.lpm.mobile.feature.projects.R as ProjectsR
 /** Where the projects "…" menu leads; the update and pairing rows are other features'. */
 @Immutable
 class ProjectsMenuActions(
-    val automations: () -> Unit = {},
     val messages: () -> Unit = {},
-    val todos: () -> Unit = {},
     val stats: () -> Unit = {},
     val usage: () -> Unit = {},
     val settings: () -> Unit = {},
@@ -41,14 +39,12 @@ class ProjectsMenuActions(
 )
 
 /**
- * The projects list's "…" button and its menu. A dot on it says an automation has
- * news, whose count rides in the Automations row.
+ * The projects list's "…" button and its menu. A dot on it says an agent's reply is
+ * unread, and the Messages row how many.
  */
 @Composable
 fun ProjectsMoreButton(
-    automationsUnread: Int,
     repliesUnread: Int,
-    todosOpen: Int?,
     actions: ProjectsMenuActions,
     modifier: Modifier = Modifier
 ) {
@@ -57,8 +53,8 @@ fun ProjectsMoreButton(
         GlassIconButton(
             icon = painterResource(R.drawable.ic_more_horiz),
             contentDescription = stringResource(
-                if (automationsUnread > 0) {
-                    ProjectsR.string.projects_more_automations
+                if (repliesUnread > 0) {
+                    ProjectsR.string.projects_more_messages
                 } else {
                     ProjectsR.string.projects_more
                 }
@@ -66,7 +62,7 @@ fun ProjectsMoreButton(
             onClick = { open = true },
             iconSize = 28.dp
         )
-        if (automationsUnread > 0) {
+        if (repliesUnread > 0) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -77,15 +73,6 @@ fun ProjectsMoreButton(
         }
         ContextMenu(expanded = open, onDismissRequest = { open = false }) {
             ContextMenuItem(
-                title = if (automationsUnread > 0) {
-                    stringResource(ProjectsR.string.menu_automations_count, automationsUnread)
-                } else {
-                    stringResource(ProjectsR.string.menu_automations)
-                },
-                onClick = actions.automations,
-                icon = painterResource(R.drawable.ic_history)
-            )
-            ContextMenuItem(
                 title = if (repliesUnread > 0) {
                     stringResource(ProjectsR.string.menu_messages_count, repliesUnread)
                 } else {
@@ -94,17 +81,6 @@ fun ProjectsMoreButton(
                 onClick = actions.messages,
                 icon = painterResource(R.drawable.ic_forum)
             )
-            if (todosOpen != null) {
-                ContextMenuItem(
-                    title = if (todosOpen > 0) {
-                        stringResource(ProjectsR.string.menu_todos_count, todosOpen)
-                    } else {
-                        stringResource(ProjectsR.string.menu_todos)
-                    },
-                    onClick = actions.todos,
-                    icon = painterResource(R.drawable.ic_checklist)
-                )
-            }
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.menu_stats),
                 onClick = actions.stats,

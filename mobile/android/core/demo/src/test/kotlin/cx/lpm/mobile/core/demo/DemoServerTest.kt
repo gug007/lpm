@@ -124,7 +124,8 @@ class DemoServerTest {
 
     private val iosVerbs = setOf(
         "projects", "sidebar", "status", "clearStatus", "archiveStatus", "markStatusSeen",
-        "markStatusUnread", "duplicateDefaults", "setCopyPorts", "start", "stop",
+        "markStatusUnread", "duplicateDefaults", "setCopyPorts", "copyScripts", "setCopyScripts",
+        "allowCopyScripts", "start", "stop",
         "startCheck", "startFix",
         "toggleService", "stopRestarting", "services", "fileChunk", "serviceLogs",
         "serviceLogsWatch",
@@ -132,9 +133,9 @@ class DemoServerTest {
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "conversationDetail", "conversationPin", "conversationUnpin",
-        "rewindAgent", "answers", "agentStatus", "renameProject",
+        "rewindAgent", "setAgentMode", "answers", "agentStatus", "renameProject",
         "setProjectAbout",
-        "linkIcon",
+        "linkIcon", "readFile",
         "setWorkStatus", "remove", "duplicate",
         "createProject", "createSshProject", "cloneProject", "listDirs", "listSshHosts",
         "sidebarCreateFolder", "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject",
@@ -189,6 +190,7 @@ class DemoServerTest {
         "locatePath",
         "talkPlan", "talkRun",
         "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel",
+        "tellWhen", "tellWhenCancel", "tellWhenList",
         "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
         "queued", "queuePrompt", "queuedSendNow", "queuedRemove"
     )

@@ -22,6 +22,7 @@ struct CommitFileDiffScreen: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, HunkSeparator.height)
         .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle(file.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -47,7 +48,7 @@ struct CommitFileDiffScreen: View {
             }
             ForEach(parsed.blocks) { block in
                 if block.kind == .hunk {
-                    HunkSeparator(label: block.hunkLabel, context: block.hunkContext, indent: block.indentHint)
+                    HunkSeparator(gap: block.gap, context: block.hunkContext, indent: block.indentHint)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color(.secondarySystemFill))

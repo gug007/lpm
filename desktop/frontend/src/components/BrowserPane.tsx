@@ -13,10 +13,11 @@ import {
 import { EventsOn } from "../../bridge/runtime";
 import { useLivePage } from "../pageHoles/useLivePage";
 import { useBrowserUrls } from "../store/browserUrls";
+import { useBrowserWidths } from "../store/browserWidths";
 import { getSettings, saveSettings } from "../store/settings";
 import { isDarkTheme } from "../theme";
 import { isLinux, isWindows } from "../platform";
-import { toWindowPoints } from "../interfaceZoom";
+import { toWindowPoints, useInterfaceZoom } from "../interfaceZoom";
 import { toast } from "../notifications/toast";
 import { projectAddress } from "../peer/projectPorts";
 import { toTarget } from "./browserTarget";
@@ -24,6 +25,9 @@ import { browserStartUrl, forgetBrowserStartUrl } from "../browserStartUrls";
 import { keptPageTaken, keptPageUrl, letPageGo } from "../keptPages";
 import { ExternalBrowserPane } from "./ExternalBrowserPane";
 import { BrowserServiceList, serviceAddress, type BrowserService } from "./BrowserServiceList";
+import { PageErrorsButton } from "./browser/PageErrorsButton";
+import { PageSizeButtons } from "./browser/PageSizeButtons";
+import { PageWidthHandle } from "./browser/PageWidthHandle";
 import { PickButton } from "./browser/PickButton";
 import { ChevronLeftIcon, ChevronRightIcon, CodeIcon, RefreshIcon, SunIcon, MoonIcon, GlobeIcon } from "./icons";
 
@@ -51,6 +55,7 @@ function hostOf(addr: string): string {
 }
 
 function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services = [] }: BrowserPaneProps) {
+  const areaRef = useRef<HTMLDivElement>(null);
   const holeRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // Set when the page is still open from before: the app's window reloaded, or
@@ -66,6 +71,10 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
   });
   const darkRef = useRef(dark);
   darkRef.current = dark;
+
+  const width = useBrowserWidths((s) => s.widths[id]);
+  const zoom = useInterfaceZoom((s) => s.zoom);
+  const narrowed = opened && width !== undefined;
 
   const { shown, still, backing } = useLivePage(opened ? id : null, holeRef, active);
 
@@ -96,6 +105,8 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
     schedule();
     const ro = new ResizeObserver(schedule);
     if (holeRef.current) ro.observe(holeRef.current);
+    // A narrowed page keeps its size as the pane around it changes, but not its place.
+    if (areaRef.current) ro.observe(areaRef.current);
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true); // capture: any scroll container
     return () => {
@@ -204,7 +215,7 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
         <button className={navBtn} onClick={() => BrowserReload(id)} title="Reload" aria-label="Reload">
           <RefreshIcon />
         </button>
-        <form onSubmit={go} className="flex-1">
+        <form onSubmit={go} className="min-w-0 flex-1">
           <input
             ref={inputRef}
             value={address}
@@ -216,6 +227,8 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
             className="h-7 w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]/60"
           />
         </form>
+        <PageErrorsButton id={id} projectName={projectName} />
+        <PageSizeButtons id={id} disabled={!opened} />
         <PickButton id={id} projectName={projectName} shown={shown} disabled={!opened} className={navBtn} />
         <button
           className={`${navBtn} disabled:pointer-events-none disabled:opacity-40`}
@@ -246,42 +259,49 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
       </div>
       {/* The native webview floats over this hole once a page is opened. Before
           that, and while it's parked, the React layer shows. */}
-      <div ref={holeRef} className={`relative min-h-0 flex-1 ${surface}`} style={{ background: backing }}>
-        {!opened ? (
-          <div
-            onClick={() => inputRef.current?.focus()}
-            className={`absolute inset-0 flex cursor-text select-none flex-col items-center justify-center gap-4 px-6 text-center ${services.length > 0 ? emptyTitle : ""}`}
-          >
-            {services.length > 0 ? (
-              <BrowserServiceList projectLabel={projectLabel} services={services} onOpen={openService} />
-            ) : (
-              <>
-                <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${badge} [&>svg]:h-7 [&>svg]:w-7`}>
+      <div ref={areaRef} className="flex min-h-0 flex-1 justify-center">
+        <div
+          ref={holeRef}
+          className={`relative min-w-0 ${narrowed ? "shrink" : "flex-1"} ${surface}`}
+          style={{ background: backing, width: narrowed ? width / zoom : undefined }}
+        >
+          {!opened ? (
+            <div
+              onClick={() => inputRef.current?.focus()}
+              className={`absolute inset-0 flex cursor-text select-none flex-col items-center justify-center gap-4 px-6 text-center ${services.length > 0 ? emptyTitle : ""}`}
+            >
+              {services.length > 0 ? (
+                <BrowserServiceList projectLabel={projectLabel} services={services} onOpen={openService} />
+              ) : (
+                <>
+                  <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${badge} [&>svg]:h-7 [&>svg]:w-7`}>
+                    <GlobeIcon />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className={`text-[15px] font-semibold tracking-tight ${emptyTitle}`}>
+                      Search the web
+                    </span>
+                    <span className={`text-xs ${emptySub}`}>
+                      Type a search or enter a web address to get started
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : still ? (
+            <img src={still} alt="" className="absolute inset-0 h-full w-full" />
+          ) : (
+            !shown && (
+              <div className={`pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center gap-3 ${emptySub}`}>
+                <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${badge} [&>svg]:h-6 [&>svg]:w-6`}>
                   <GlobeIcon />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className={`text-[15px] font-semibold tracking-tight ${emptyTitle}`}>
-                    Search the web
-                  </span>
-                  <span className={`text-xs ${emptySub}`}>
-                    Type a search or enter a web address to get started
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        ) : still ? (
-          <img src={still} alt="" className="absolute inset-0 h-full w-full" />
-        ) : (
-          !shown && (
-            <div className={`pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center gap-3 ${emptySub}`}>
-              <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${badge} [&>svg]:h-6 [&>svg]:w-6`}>
-                <GlobeIcon />
+                <span className={`text-xs font-medium tracking-wide ${emptyTitle}`}>{hostOf(address) || "New tab"}</span>
               </div>
-              <span className={`text-xs font-medium tracking-wide ${emptyTitle}`}>{hostOf(address) || "New tab"}</span>
-            </div>
-          )
-        )}
+            )
+          )}
+        </div>
+        {narrowed && <PageWidthHandle id={id} pageRef={holeRef} />}
       </div>
     </div>
   );

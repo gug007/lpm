@@ -4,11 +4,13 @@ import Foundation
 /// words of the desktop's delete dialog (DeleteCopyBody, unsavedWork.ts).
 enum CopyRemoval {
     /// The confirmation's message. `snapshot` is the copy's git status, nil while
-    /// it's still being read.
-    static func message(for project: Project, snapshot: GitSnapshot?, checking: Bool) -> String {
+    /// it's still being read, and `cleanup` the script that runs before it goes.
+    static func message(for project: Project, snapshot: GitSnapshot?, checking: Bool,
+                        cleanup: String = "") -> String {
         var text = project.worktree
             ? "This deletes “\(project.label)”: its worktree folder, everything inside it, and its branch \(project.worktreeBranch ?? worktreeBranchName(project.name)). This can't be undone."
             : "This deletes “\(project.label)” and its folder from disk. This can't be undone."
+        if !cleanup.isEmpty { text += "\n\nIts cleanup script runs first: \(cleanup)" }
         if checking {
             text += "\n\nChecking for unsaved work…"
         } else if let snapshot {

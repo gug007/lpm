@@ -27,14 +27,15 @@ import cx.lpm.mobile.wear.R
 import cx.lpm.mobile.wear.ui.WearColors
 
 /**
- * Every agent and automation waiting on an answer, prompts and questions first, as the
- * phone's notifications show them (iOS `NeedsYouView`). Talk is the mic at the bottom.
+ * Every agent and automation waiting on an answer, prompts and questions first, under one
+ * line for the agents at work (iOS `NeedsYouView`). Talk is the mic at the bottom.
  */
 @Composable
 fun NeedsYouScreen(
     state: NeedsYouUiState,
     now: Long,
     onOpen: (WatchItem) -> Unit,
+    onWorking: () -> Unit,
     onTalk: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,6 +60,9 @@ fun NeedsYouScreen(
     ) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding) {
             item { ListHeader { Text(stringResource(R.string.wear_needs_you)) } }
+            state.working?.at(now)?.let { working ->
+                item { WorkingRow(working, now, onWorking) }
+            }
             if (state.items.isEmpty()) {
                 item {
                     Text(

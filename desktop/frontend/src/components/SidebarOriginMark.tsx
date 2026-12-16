@@ -78,7 +78,7 @@ export function SidebarOriginMark({ root }: { root: string }) {
         <span
           ref={heldRef}
           {...(card ? popup.trigger : {})}
-          className="ml-auto inline-flex shrink-0 items-center text-[11px] font-medium tabular-nums opacity-60"
+          className="ml-auto inline-flex shrink-0 items-center text-[11px] font-medium tabular-nums"
           title={card ? undefined : originHeldTitle(mark, entry.status)}
         >
           {markText(mark, QUIET)}

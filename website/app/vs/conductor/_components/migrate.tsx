@@ -30,9 +30,8 @@ const EQUIVALENTS: Equivalent[] = [
     from: "the setup script",
     to: (
       <>
-        Install dependencies, or{" "}
-        <code className={CODE}>--command</code> for anything else each copy
-        should run
+        Setup script, under Advanced in the New worktree dialog, or{" "}
+        <code className={CODE}>copySetup</code> in the config
       </>
     ),
   },

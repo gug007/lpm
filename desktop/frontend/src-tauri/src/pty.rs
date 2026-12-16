@@ -89,7 +89,7 @@ pub struct PtySession {
     /// When the pane drew its last few chunks, oldest first: how fast it draws
     /// tells a working agent from a dialog that only blinks.
     recent_output: Mutex<std::collections::VecDeque<i64>>,
-    command_marks: Mutex<crate::cmdmarks::Scanner>,
+    pub(crate) command_marks: Mutex<crate::cmdmarks::Scanner>,
     /// Run by the terminal host (termhost.rs), so it outlives this app.
     pub hosted: bool,
     /// Whether the windows are sent its output. An adopted terminal's is held
@@ -477,10 +477,12 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     if sess.remote {
         crate::portforward::sniff_pane_output(app, &project, &sess.declared, &text);
     } else {
-        sess.command_marks
-            .lock()
-            .unwrap()
-            .scan(app, &sess.id, &text);
+        let (marks, names) = {
+            let mut scanner = sess.command_marks.lock().unwrap();
+            let marks = scanner.scan(app, &sess.id, &text);
+            (marks, scanner.names_commands())
+        };
+        crate::termrun::output(app, sess, &marks, names);
     }
     if shown {
         add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
@@ -587,6 +589,7 @@ fn spawn_io_threads(
             .unwrap_or(0);
         let _ = app.emit(&format!("pty-exit-{}", sess.id), code);
         crate::remote::tee_exit(&app, &sess.id, code);
+        crate::termrun::exited(&app, &sess, *sess.closed.read().unwrap());
         // Out of the map before peers are told: a peer subscribing right now is
         // then either told of the exit or finds no terminal (peer::ring_attach).
         sessions.lock().unwrap().remove(&sess.id);
@@ -911,6 +914,7 @@ fn put(
         cols: 80,
         rows: 24,
         shown: true,
+        marks: Default::default(),
     };
     register(app, state, terminal, io);
     Ok(id)

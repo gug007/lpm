@@ -18,4 +18,8 @@
     <string name="reading_stop">Stop reading</string>
     <string name="sidebar_hide">Hide Sidebar</string>
     <string name="sidebar_show">Show Sidebar</string>
+    <plurals name="tab_bar_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

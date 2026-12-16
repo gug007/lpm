@@ -52,6 +52,7 @@ private fun DuplicateProjectContent(
     )
 ) {
     val projects by viewModel.projectList.collectAsStateWithLifecycle()
+    val scripts by viewModel.copyScripts.collectAsStateWithLifecycle()
     ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
         DuplicateOptionsSheet(
             project = project,
@@ -66,7 +67,9 @@ private fun DuplicateProjectContent(
             seedCount = seedCount,
             canEditAbout = viewModel.canEditAbout,
             projects = projects,
-            onCopyPorts = if (viewModel.canSetCopyPorts) viewModel::setCopyPorts else null
+            onCopyPorts = if (viewModel.canSetCopyPorts) viewModel::setCopyPorts else null,
+            scripts = scripts[project.name],
+            scriptActions = viewModel.scriptActions
         )
     }
 }

@@ -123,7 +123,7 @@ html {
   --border: #2e2e2e;
   --text-primary: #e5e5e5;
   --text-secondary: #b3b3b3;
-  --text-muted: #919191;
+  --text-muted: #9c9c9c;
   --accent-green: #4ade80;
   --accent-red: #f87171;
   --accent-cyan: #22d3ee;
@@ -136,7 +136,7 @@ html {
   --terminal-bg: #1a1a1a;
   --terminal-fg: #cccccc;
   --terminal-header: #2d2d2d;
-  --terminal-header-text: #8e8e8e;
+  --terminal-header-text: #a5a5a5;
   --terminal-header-hover: rgba(255, 255, 255, 0.06);
   --terminal-header-active: rgba(255, 255, 255, 0.1);
   --terminal-tab-active: #e5e5e5;

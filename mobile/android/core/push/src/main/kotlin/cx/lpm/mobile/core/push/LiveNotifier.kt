@@ -36,7 +36,8 @@ class LiveNotifier @Inject constructor(
         macId: String,
         snapshot: LiveSnapshot,
         onScreen: Boolean,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        pushed: String? = null
     ) {
         loadPrefs()
         if (!prefs.notificationPrefs.liveActivity || !context.mayPostNotifications()) return
@@ -51,7 +52,7 @@ class LiveNotifier @Inject constructor(
             if (onScreen || card.entries.isEmpty()) return cancel(macId)
         }
         context.notifyIfAllowed(macId, LiveNotification.ID) {
-            LiveNotification.build(context, card)
+            LiveNotification.build(context, card, pushed)
         }
     }
 

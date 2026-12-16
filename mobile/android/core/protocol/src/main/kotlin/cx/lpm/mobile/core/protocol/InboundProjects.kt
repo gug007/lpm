@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
 import cx.lpm.mobile.core.model.Project
@@ -12,6 +13,7 @@ import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
+import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.objects
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.model.strings
@@ -67,7 +69,12 @@ internal val projectParsers = parsers {
             pullLatest = o.bool("pullLatest") ?: true
         )
     }
-    put("remove") { o -> Inbound.Remove(error = o.failure("Couldn't remove the project.")) }
+    put("remove") { o ->
+        Inbound.Remove(
+            error = o.failure("Couldn't remove the project."),
+            warning = o.string("warning")
+        )
+    }
     put("renameProject") { o ->
         Inbound.RenameProject(
             project = o.str("project"),
@@ -86,7 +93,20 @@ internal val projectParsers = parsers {
             error = o.failure("Couldn't change the copies' ports.")
         )
     }
+    for (type in listOf("copyScripts", "setCopyScripts", "allowCopyScripts")) {
+        put(type) { o ->
+            Inbound.CopyScriptsReply(
+                project = o.str("project"),
+                scripts = if (o.ok) CopyScripts.parse(o.obj("scripts")) else null,
+                error = o.failure("Couldn't save the scripts.")
+            )
+        }
+    }
     put("linkIcon") { o -> Inbound.LinkIcon(url = o.str("url"), icon = o.string("icon")) }
+    put("file") { o ->
+        val whole = o.bool("ok") == true && o.bool("truncated") != true
+        Inbound.File(o.str("project"), o.str("path"), if (whole) o.string("content") else null)
+    }
     put("setWorkStatus") { o ->
         Inbound.SetWorkStatus(
             project = o.str("project"),

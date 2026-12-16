@@ -18,6 +18,8 @@ enum AnswerOutcome: Equatable {
 @Observable @MainActor
 final class PhoneLink {
     private(set) var items: [WatchItem] = []
+    /// The agents at work as that list came, which grow old on their own clock.
+    private(set) var working: WatchWorking?
     /// When the iPhone sent the list.
     private(set) var updated: Date?
     private(set) var loading = false
@@ -33,6 +35,7 @@ final class PhoneLink {
     init() {
         if let saved = WatchGlance.load() {
             items = saved.items
+            working = saved.working
             updated = saved.updated
         }
         guard WCSession.isSupported() else { return }
@@ -40,9 +43,9 @@ final class PhoneLink {
         delegate.onReachable = { [weak self] in
             Task { await self?.refresh() }
         }
-        delegate.onContext = { [weak self] items in
+        delegate.onContext = { [weak self] context in
             guard let self else { return }
-            if !self.loading { self.keep(items) }
+            if !self.loading { self.keep(context) }
             self.onSettled?()
         }
         let session = WCSession.default
@@ -55,8 +58,8 @@ final class PhoneLink {
         loading = true
         defer { loading = false }
         let reply = await send(.list)
-        if let items = reply.items {
-            keep(items)
+        if reply.items != nil {
+            keep(reply)
             problem = nil
         } else {
             problem = reply.error
@@ -64,13 +67,14 @@ final class PhoneLink {
     }
 
     /// Press `button` on `item`. A press that didn't go through leaves the item
-    /// to press again only while the iPhone still lists it.
+    /// to press again only while the iPhone still lists it with that button.
     func answer(_ item: WatchItem, _ button: WatchButton, text: String?) async -> AnswerOutcome {
         if let locked = await WristCheck.confirm() { return .retry(locked) }
         let reply = await send(.answer(item: item.id, action: button.id, text: text))
-        if let items = reply.items { keep(items) }
+        keep(reply)
         guard let error = reply.error else { return .sent }
-        return items.contains { $0.id == item.id } ? .retry(error) : .notSent(error)
+        let offered = items.contains { $0.id == item.id && $0.buttons.contains { $0.id == button.id } }
+        return offered ? .retry(error) : .notSent(error)
     }
 
     func plan(_ text: String) async -> WatchReply {
@@ -90,12 +94,16 @@ final class PhoneLink {
     /// complication, which redraws only when the list changed.
     /// A list the iPhone confirmed, even unchanged, is news for the complication:
     /// it stops showing an old list as old.
-    private func keep(_ items: [WatchItem]) {
+    private func keep(_ reply: WatchReply) {
+        guard let items = reply.items else { return }
         let now = Date()
-        let news = items != self.items || updated.map { now.timeIntervalSince($0) > 60 } ?? true
+        let news = updated.map { last in
+            now.timeIntervalSince(last) > 60 || !WatchGlance(items: self.items, updated: last).shows(items)
+        } ?? true
         self.items = items
+        working = reply.working
         updated = now
-        WatchGlance(items: items, updated: now).save()
+        WatchGlance(items: items, updated: now, working: working).save()
         if news { WidgetCenter.shared.reloadTimelines(ofKind: WatchGlance.widgetKind) }
     }
 
@@ -104,8 +112,10 @@ final class PhoneLink {
         waiting.forEach { $0.resume() }
         waiting = []
         if updated == nil,
-           let items = WatchWire.decode(WatchReply.self, from: WCSession.default.receivedApplicationContext)?.items {
+           let context = WatchWire.decode(WatchReply.self, from: WCSession.default.receivedApplicationContext),
+           let items = context.items {
             self.items = items
+            working = context.working
         }
         onSettled?()
     }
@@ -141,7 +151,7 @@ final class PhoneLink {
 /// main actor.
 private final class PhoneSessionDelegate: NSObject, WCSessionDelegate {
     var onActivated: (@MainActor () -> Void)?
-    var onContext: (@MainActor ([WatchItem]) -> Void)?
+    var onContext: (@MainActor (WatchReply) -> Void)?
     var onReachable: (@MainActor () -> Void)?
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
@@ -156,7 +166,7 @@ private final class PhoneSessionDelegate: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
-        guard let items = WatchWire.decode(WatchReply.self, from: context)?.items else { return }
-        Task { @MainActor in self.onContext?(items) }
+        guard let reply = WatchWire.decode(WatchReply.self, from: context), reply.items != nil else { return }
+        Task { @MainActor in self.onContext?(reply) }
     }
 }

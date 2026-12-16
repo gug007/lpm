@@ -6,16 +6,16 @@ import kotlinx.serialization.Serializable
 /**
  * What lpm Link on the watch asks lpm Link on the phone over the Wearable Data Layer
  * (iOS `WatchRequest`). The watch never reaches a Mac itself: the phone answers each
- * from its notifications or carries it to the Mac the way a notification's button does.
+ * from what it holds or carries it to the Mac the way a notification's button does.
  */
 @Serializable
 sealed interface WatchRequest {
-    /** Who needs you: the phone's notifications that a button answers. */
+    /** Who needs you, and the agents at work. */
     @Serializable
     @SerialName("list")
     data object Items : WatchRequest
 
-    /** Press `action` on notification `item`, with the words a text button takes. */
+    /** Press `action` on `item` of that list, with the words a text button takes. */
     @Serializable
     @SerialName("answer")
     data class Answer(val item: String, val action: String, val text: String? = null) :
@@ -40,6 +40,8 @@ sealed interface WatchRequest {
 @Serializable
 data class WatchReply(
     val items: List<WatchItem>? = null,
+    /** With [items]: the agents at work; null with none, or from an older phone. */
+    val working: WatchWorking? = null,
     val plan: WatchPlan? = null,
     /** Talk: what the Mac answered a question with. */
     val answer: WatchAnswer? = null,

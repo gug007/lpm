@@ -47,6 +47,7 @@ class TodosStoreTest {
     fun `a Mac that keeps to-dos is asked for them once it's ready`() = runTest {
         val f = ready()
         assertTrue(f.state.available)
+        assertFalse(f.state.unsupported)
         assertEquals(1, f.socket.sentOf("todos").size)
         f.receive(list(1, todo("a", 0), todo("b", 1, "done")))
         assertTrue(f.state.loaded)
@@ -57,6 +58,7 @@ class TodosStoreTest {
     fun `a Mac without them offers none and isn't asked`() = runTest {
         val f = ready(offered = false)
         assertFalse(f.state.available)
+        assertTrue(f.state.unsupported)
         assertTrue(f.socket.sentOf("todos").isEmpty())
     }
 

@@ -16,6 +16,7 @@ import {
 import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
 import type { IssueStart } from "../issues";
 import { pullError, type ProjectPull } from "../pulls";
+import { isSetupFailure, scriptFailure } from "../copyScripts";
 import {
   AttachProject,
   BrowseFolder,
@@ -1704,6 +1705,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
     const created: string[] = [];
     const createdLocal: string[] = [];
+    let stoppedBy: string | undefined;
     // A peer-hosted source clones on that host's background thread (a large copy
     // can outlast the peer dispatch timeout): reserve the copy name, then wait
     // for its `duplicate-done` before moving on. Local sources duplicate inline.
@@ -1794,6 +1796,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           }
         } catch (err) {
           if (created.length === 0) throw err;
+          stoppedBy = err instanceof Error ? err.message : String(err);
           break;
         }
         if (!newName) break;
@@ -1843,7 +1846,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       } else if (created.length < count) {
         const partial = `Created ${created.length} of ${count} ${noun(count)} of ${label}`;
         if (stopRest) toast.success(partial, { id: toastId, description: "The rest were canceled" });
-        else toast.error(partial, { id: toastId });
+        else toast.error(partial, { id: toastId, description: stoppedBy });
       } else if (pull) {
         const copy = created[0];
         toast.success(`#${pull.number} is ready in ${displayNameForProjectName(copy, get().projects)}`, {
@@ -1862,7 +1865,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       const reason = pull
         ? pullError(name, message, "duplicate_onto_pull_request", "continue in a duplicate")
         : message;
-      toast.error(`${failedText}: ${reason}`, { id: toastId });
+      if (isSetupFailure(message)) {
+        const { title: failed, details } = scriptFailure(message);
+        toast.error(failed, {
+          id: toastId,
+          description: `The ${noun(1)} is there, but nothing was started in it.`,
+          details,
+        });
+      } else {
+        toast.error(`${failedText}: ${reason}`, { id: toastId });
+      }
       opts.onFailed?.(reason);
     } finally {
       for (const collector of collectors.values()) collector.dispose();

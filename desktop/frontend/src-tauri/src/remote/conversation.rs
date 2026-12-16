@@ -12,6 +12,7 @@
 // As with `answers`, the phone names a terminal and never a session. The session
 // is looked up again on every tick: /clear starts another one, and a Codex tab
 // has none before its first hook.
+use super::agent_mode;
 use super::agent_screen::on_screen;
 use super::RemoteHub;
 use crate::agent_conversation_feed::{detail, image, limit_of, page, Feed};
@@ -73,7 +74,10 @@ pub(super) fn watch(
                 .filter(|s| s.provider == "claude" && !of_agent);
             let printed = held.and_then(|_| hub.printed(&id));
             if printed != looked {
-                feed.hold(printed.and_then(|_| agent_screen_held::read(&on_screen(&hub, &id))));
+                let rows = printed.map(|_| on_screen(&hub, &id));
+                feed.hold(rows.as_deref().and_then(agent_screen_held::read));
+                let last = feed.mode();
+                feed.set_mode(rows.and_then(|rows| agent_mode::shown(&hub, &id, &rows, last)));
                 looked = printed;
             }
             feed.read(session);

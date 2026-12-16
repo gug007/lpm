@@ -1,12 +1,13 @@
 //! A repo's own `.lpm.yml` runs no command by itself until its user allows it.
 //! Labels, `labelSvg`, popups and apps run their `$(…)` commands without a
 //! click (an app's tab refreshes on its own), a popup's or app's page can run
-//! the project's actions and gets the file its data is read from, and its
-//! automations run on their schedule, so a repo cloned from someone
+//! the project's actions and gets the file its data is read from, its
+//! automations run on their schedule, and its copySetup and copyCleanup run
+//! with every copy, so a repo cloned from someone
 //! else would otherwise run its code as soon as its project is open. Until
 //! they're allowed for the folder, they're held: a label reads as if its
 //! command printed nothing, a popup says why it's empty, and an automation
-//! doesn't run. What's allowed is the commands themselves and each automation
+//! or a copy's script doesn't run. What's allowed is the commands themselves and each automation
 //! as written, so one the repo adds or changes later is held again.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -67,11 +68,31 @@ fn held_in(dir: &Path, root: &str, is_remote: bool) -> BTreeSet<String> {
     }
 }
 
+/// Allows only those of `entries` the project's `.lpm.yml` runs by itself now.
+pub(crate) fn allow_only(root: &str, entries: &[String]) -> Result<(), String> {
+    allow_only_in(&super::lpm_dir(), root, entries)
+}
+
 fn allow_in(dir: &Path, root: &str) -> Result<(), String> {
+    add_allowed(dir, root, repo_commands(root).iter().cloned())
+}
+
+fn allow_only_in(dir: &Path, root: &str, entries: &[String]) -> Result<(), String> {
+    let now = repo_commands(root);
+    add_allowed(
+        dir,
+        root,
+        entries.iter().filter(|e| now.contains(*e)).cloned(),
+    )
+}
+
+fn add_allowed(
+    dir: &Path,
+    root: &str,
+    entries: impl Iterator<Item = String>,
+) -> Result<(), String> {
     let mut all = (*load(dir)).clone();
-    all.entry(key(root))
-        .or_default()
-        .extend(repo_commands(root).iter().cloned());
+    all.entry(key(root)).or_default().extend(entries);
     save(dir, &all)
 }
 
@@ -105,6 +126,9 @@ fn commands_of(bytes: &[u8]) -> BTreeSet<String> {
             .or_else(|_| serde_norway::to_string(&def).map(|y| y.trim().replace('\n', " ")))
             .unwrap_or_default();
         out.insert(format!("{}{written}", job_prefix(&id)));
+    }
+    if let Ok(yaml) = serde_norway::from_slice::<serde_norway::Value>(bytes) {
+        out.extend(crate::copy_scripts::held_entries(&yaml));
     }
     out
 }

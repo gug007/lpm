@@ -15,7 +15,8 @@ class InboundCoverageTest {
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "o", "exit",
         "duplicateProgress", "duplicate", "duplicateDefaults", "remove", "renameProject",
-        "setProjectAbout", "setCopyPorts", "linkIcon", "setWorkStatus", "setAutoPull",
+        "setProjectAbout", "setCopyPorts", "copyScripts", "setCopyScripts",
+        "allowCopyScripts", "linkIcon", "setWorkStatus", "setAutoPull", "file",
         "claudeAccounts",
         "setClaudeAccount", "sidebarCreateFolder",
         "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk",
@@ -40,7 +41,7 @@ class InboundCoverageTest {
         "stopService", "resumeSession", "revealTerminal", "openTab",
         "agentOptions", "agentSessions", "chatSearch", "listDir",
         "locatePath",
-        "answerAgent", "rewindAgent", "stopAgent", "agentStatus",
+        "answerAgent", "rewindAgent", "stopAgent", "setAgentMode", "agentStatus",
         "startCheck", "startFix",
         "liveActivity", "weeklyRecap", "limitReminders", "readUsage", "wake", "sidebar-changed",
         "sidebarPin",
@@ -65,6 +66,7 @@ class InboundCoverageTest {
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
+        "terminalRun", "tellWhens", "tellWhen", "tellWhenDone",
         "todos", "queued", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
@@ -77,7 +79,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(254, iosTypes.size)
+        assertEquals(263, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -98,6 +100,7 @@ class InboundCoverageTest {
             conversationParsers,
             talkParsers,
             runAfterParsers,
+            tellWhenParsers,
             todoParsers,
             queuedParsers,
             mcpParsers,
@@ -118,7 +121,7 @@ class InboundCoverageTest {
     @Test
     fun unknownOrBrokenFramesAreNull() {
         assertNull(Inbound.parse("""{ "t": "unpaired" }"""))
-        assertNull(Inbound.parse("""{ "t": "file", "ok": true }"""))
+        assertNull(Inbound.parse("""{ "t": "folder", "ok": true }"""))
         assertNull(Inbound.parse("""{ "t": 3 }"""))
         assertNull(Inbound.parse("""{ "id": "x" }"""))
         assertNull(Inbound.parse("""["t", "pong"]"""))

@@ -35,6 +35,7 @@ struct PrFilesScreen: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, HunkSeparator.height)
         .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle("Files changed")
         .navigationBarTitleDisplayMode(.inline)
@@ -57,7 +58,7 @@ struct PrFilesScreen: View {
             let notes = notes(file.path)
             ForEach(parsed.blocks) { block in
                 if block.kind == .hunk {
-                    HunkSeparator(label: block.hunkLabel, context: block.hunkContext, indent: block.indentHint)
+                    HunkSeparator(gap: block.gap, context: block.hunkContext, indent: block.indentHint)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color(.secondarySystemFill))
@@ -80,7 +81,7 @@ struct PrFilesScreen: View {
         Button {
             if let target { editing = target }
         } label: {
-            PrDiffLineRow(line: line, noted: note != nil)
+            DiffLineRow(line: line, noted: note != nil)
         }
         .buttonStyle(.plain)
         .disabled(target == nil)
@@ -88,7 +89,8 @@ struct PrFilesScreen: View {
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
         if let note, let target {
-            PrNoteCard(note: note) { editing = target }
+            LineNoteCard(title: "Your note", text: note.body,
+                         spoken: "Your note on line \(note.line): \(note.body)") { editing = target }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
         }
@@ -122,11 +124,10 @@ struct PrNoteTarget: Identifiable {
     var id: String { "\(path)\u{0}\(side.rawValue)\u{0}\(line)" }
 
     init?(path: String, line: DiffLine, commit: String) {
-        let removed = line.kind == .removed
-        guard line.kind != .hunk, let number = removed ? line.oldNumber : line.newNumber else { return nil }
+        guard let spot = line.noteSpot else { return nil }
         self.path = path
-        self.line = number
-        side = removed ? .left : .right
+        self.line = spot.line
+        side = spot.side
         code = line.kind.marker + line.text
         self.commit = commit
     }

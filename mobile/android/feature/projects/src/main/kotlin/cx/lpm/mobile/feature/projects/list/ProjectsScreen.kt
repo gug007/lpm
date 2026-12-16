@@ -166,12 +166,7 @@ private fun ProjectsHeader(
         LpmTopBar(
             leading = talkButton?.let { button -> { button() } },
             trailing = {
-                ProjectsMoreButton(
-                    automationsUnread = state.automationsUnread,
-                    repliesUnread = repliesUnread,
-                    todosOpen = state.todosOpen,
-                    actions = menuActions
-                )
+                ProjectsMoreButton(repliesUnread = repliesUnread, actions = menuActions)
             }
         ) {
             MacTitle(
@@ -227,6 +222,7 @@ private fun ProjectsList(
                     .heightIn(min = maxHeight)
                     .padding(top = ListTopPadding)
             ) {
+                slots.leadingRows()
                 state.tip?.let { tip ->
                     ListSection { TipCard(tip, onClose = { actions.closeTip(tip) }) }
                 }

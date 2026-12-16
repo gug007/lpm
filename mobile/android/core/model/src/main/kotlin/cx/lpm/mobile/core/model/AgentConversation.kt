@@ -272,6 +272,8 @@ data class ConversationUpdate(
     val agent: String? = null,
     /** What holds the agent up now; nothing does when a frame doesn't say. */
     val held: ConversationHeld? = null,
+    /** The mode the agent is in; the Mac can't tell when a frame doesn't say. */
+    val mode: ConversationMode? = null,
     /**
      * The messages pinned, on a whole list and whenever they change; null otherwise, and
      * always from a Mac that can't keep them.
@@ -295,6 +297,7 @@ data class ConversationUpdate(
             },
             usage = o.obj("usage")?.let(ConversationUsage::parse),
             held = o.obj("held")?.let { ConversationHeld.parse(it) },
+            mode = o.obj("mode")?.let(ConversationMode::parse),
             pins = ConversationPin.list(o)
         )
     }

@@ -132,12 +132,6 @@ class ProjectsViewModelTest {
     }
 
     @Test
-    fun `unread automations light the menu`() = runTest {
-        val t = demoSession()
-        assertTrue(subscribed(t).uiState.value.automationsUnread > 0)
-    }
-
-    @Test
     fun `the Mac's machines follow its projects with theirs nested under them`() = runTest {
         val (t, _) = liveWithMachines()
         val vm = subscribed(t)

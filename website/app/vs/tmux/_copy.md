@@ -318,3 +318,11 @@ The `add-project` clip and its `screenRecordingJsonLd` are gone, which closes th
 follow-up above. `DemoSection` moved up into its place, before `WhenToPick`, and its tour now ends by
 adding `bookshelf`, with the "Found 3 services" toast. Keep that step last: the demo app loses track
 of the open project right after one is added, so a step that followed would never land.
+
+## Crash restart — 2026-12-16
+
+lpm restarts a crashed service since v0.7.86 (`restart: on-crash`, `autorestart.rs`): 2, 4, 8, 16 and
+32 seconds apart, five tries in a row, only while lpm is open. tmux can with `remain-on-exit` and a
+`pane-died` hook that runs `respawn-pane` (tmux manual). Both cells changed, which replaces the ✗ ✗
+row and the §6 "lpm does not restart a crashed service" claim above, and the table's description no
+longer says one row goes to neither.

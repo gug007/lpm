@@ -84,10 +84,14 @@ export const TOOL_COMMANDS: ToolCommands[] = [
         note: "Services already run in the background, and stay up when you quit lpm.",
       },
       { from: "overmind quit", to: "lpm stop" },
-      { from: "overmind start -r web", to: null },
+      {
+        from: "overmind start -r web",
+        to: "restart: on-crash",
+        note: "A line in web's config, or the Start again if it crashes switch. After an error lpm tries five times, while it's open.",
+      },
       { from: "overmind start -m web=2", to: null },
     ],
-    keep: "Keep Overmind if you type into running processes (a pry or byebug session), scale with -m, want crashed processes restarted with -r, or work on *BSD or ARM Linux.",
+    keep: "Keep Overmind if you type into running processes (a pry or byebug session), scale with -m, or work on *BSD or ARM Linux.",
   },
   {
     id: "pm2",
@@ -113,6 +117,6 @@ export const TOOL_COMMANDS: ToolCommands[] = [
       { from: "pm2 startup && pm2 save", to: null },
       { from: "pm2 start app.js -i max", to: null },
     ],
-    keep: "Keep PM2 for anything that has to stay up by itself: restarts after a crash, start at boot, cluster mode and log files. Plenty of people run PM2 on the server and lpm on their own computer.",
+    keep: "Keep PM2 for anything that has to stay up by itself: start at boot, cluster mode, log files, and restarts with no app open. lpm brings a crashed service back only while lpm is open. Plenty of people run PM2 on the server and lpm on their own computer.",
   },
 ];

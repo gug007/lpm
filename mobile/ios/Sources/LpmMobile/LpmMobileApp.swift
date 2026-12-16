@@ -21,6 +21,14 @@ struct LpmMobileApp: App {
         bar.compactAppearance = appearance
         bar.scrollEdgeAppearance = appearance
         bar.prefersLargeTitles = false
+        // Counts of what's there, not alarms: the dots' blue rather than red.
+        let tabs = UITabBarAppearance()
+        for item in [tabs.stackedLayoutAppearance, tabs.inlineLayoutAppearance, tabs.compactInlineLayoutAppearance] {
+            item.normal.badgeBackgroundColor = .systemBlue
+            item.selected.badgeBackgroundColor = .systemBlue
+        }
+        UITabBar.appearance().standardAppearance = tabs
+        UITabBar.appearance().scrollEdgeAppearance = tabs
     }
 
     var body: some Scene {

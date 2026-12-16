@@ -46,8 +46,8 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Restarts a crashed service automatically",
-    lpm: false,
-    competitor: false,
+    lpm: "with restart: on-crash, up to five tries in a row while lpm is open",
+    competitor: "with remain-on-exit and a pane-died hook you write",
   },
   {
     label: "Which agent needs you, shown on its own tab",
@@ -86,7 +86,7 @@ export default function Matrix() {
     <FeatureMatrix
       id="matrix"
       title="Where each tool earns its keep"
-      description="tmux wins on persistence, portability and raw scriptability; lpm wins on projects, a drafted config and a desktop app. Three rows below go to tmux outright — your own shells across a restart, keys and layouts in a config file, and where you install each tool — and one goes to neither."
+      description="tmux wins on persistence, portability and raw scriptability; lpm wins on projects, a drafted config and a desktop app. Three rows below go to tmux outright — your own shells across a restart, keys and layouts in a config file, and where you install each tool."
       competitorName="tmux"
       rows={ROWS}
       footnote={

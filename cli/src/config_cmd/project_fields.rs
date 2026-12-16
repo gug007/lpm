@@ -1,5 +1,6 @@
 use super::{
-    string_at, validate_keys, validate_string_field, validate_string_list, Mapping, Report, Value,
+    string_at, validate_bool_field, validate_keys, validate_string_field, validate_string_list,
+    Mapping, Report, Value,
 };
 use std::path::{Component, Path};
 
@@ -176,5 +177,21 @@ pub(super) fn validate_copy_ports(root: &Mapping, report: &mut Report) {
         if crate::copyports::slot_of(Some(value)).is_none() {
             report.error("config.copySlot", "expected a whole number from 1");
         }
+    }
+}
+
+// copy_scripts.rs: the original's two commands, and the mark lpm leaves in a
+// copy they stay out of.
+pub(super) fn validate_copy_scripts(root: &Mapping, report: &mut Report) {
+    for key in ["copySetup", "copyCleanup"] {
+        validate_string_field(root, key, &format!("config.{key}"), report);
+    }
+    validate_bool_field(root, "copyScripts", "config", report);
+    let is_copy = !string_at(root, "parent_name").unwrap_or_default().is_empty();
+    if !is_copy && root.get(Value::String("copyScripts".into())).is_some() {
+        report.error(
+            "config.copyScripts",
+            "only a copy can leave its original's scripts out; clear copySetup and copyCleanup instead",
+        );
     }
 }

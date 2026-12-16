@@ -48,7 +48,7 @@ export function TodoChips({ todos, scope, onScope, projectOrder, projectLabel }:
             className={`${TODO_CHIP} ${on ? TODO_CHIP_ON : TODO_CHIP_OFF}`}
           >
             <span className="max-w-[12rem] truncate">{chip.label}</span>
-            <span className="tabular-nums opacity-60">{chip.count}</span>
+            <span className="font-normal tabular-nums opacity-85">{chip.count}</span>
           </button>
         );
       })}

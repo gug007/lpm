@@ -87,7 +87,7 @@ export function LaunchpadPrompt({
                 className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 text-[12px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:opacity-50"
               >
                 {command ? "Run" : "Open Terminal"}
-                <kbd className="font-sans text-[11px] opacity-70">↵</kbd>
+                <kbd className="font-sans text-[11px] opacity-85">↵</kbd>
               </button>
             </>
           }

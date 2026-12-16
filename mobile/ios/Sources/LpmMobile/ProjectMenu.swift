@@ -34,6 +34,8 @@ struct ProjectRunControl: View {
     /// leaves them out.
     var onReviewers: (() -> Void)? = nil
     var onUpdateBranch: (() -> Void)? = nil
+    /// The terminal this menu sits over, if any.
+    var terminal: TerminalInfo? = nil
     /// Find in the terminal this menu sits over; nil leaves the row out.
     let onFind: (() -> Void)?
     /// Mark that terminal's paused agent finished; nil leaves the row out.
@@ -104,6 +106,7 @@ struct ProjectRunControl: View {
                           systemImage: running ? "stop.fill" : "play.fill")
                 }
             }
+            if let terminal { TellWhenMenuItem(term: terminal) }
 
             Button(action: onReviewChanges) {
                 Label("Review Changes", systemImage: "checklist")

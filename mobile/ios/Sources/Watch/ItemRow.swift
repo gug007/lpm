@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One notification in the list: what it waits on, the project and who asks,
+/// One item in the list: what it waits on, the project and who asks,
 /// and the question itself.
 struct ItemRow: View {
     let item: WatchItem
@@ -25,6 +25,11 @@ struct ItemRow: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+            if let asOf = item.asOf.flatMap({ WatchAge.asOf($0, .now) }) {
+                Text(asOf)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -32,10 +37,6 @@ struct ItemRow: View {
     /// How long it has waited, short enough for the badge's row: "now", "9m",
     /// "3h", "2d".
     static func age(_ date: Date, now: Date = .now) -> String {
-        let minutes = Int(now.timeIntervalSince(date) / 60)
-        if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes)m" }
-        if minutes < 24 * 60 { return "\(minutes / 60)h" }
-        return "\(minutes / (24 * 60))d"
+        WatchAge.text(from: date, to: now) ?? "now"
     }
 }

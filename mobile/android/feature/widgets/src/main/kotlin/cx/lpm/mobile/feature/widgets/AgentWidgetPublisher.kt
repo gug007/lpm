@@ -3,22 +3,18 @@ package cx.lpm.mobile.feature.widgets
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.di.ApplicationScope
-import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.lock.AppLock
 import cx.lpm.mobile.core.data.mac.LastAnswers
-import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
-import cx.lpm.mobile.core.data.session.SessionState
-import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.data.widget.AgentWidgetSurface
+import cx.lpm.mobile.core.data.widget.liveMac
 import cx.lpm.mobile.core.model.AgentWidgetMac
-import cx.lpm.mobile.core.model.agentWidgetRows
+import cx.lpm.mobile.core.push.watch.WatchFeed
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +34,8 @@ import kotlinx.coroutines.withContext
  * Keeps the Agents widget in step with the live Mac (iOS `AgentWidgetPublisher`):
  * writes its rows once they've settled for a second, so a burst of status changes
  * is one write, and drops the rows and kept answers of Macs the phone no longer has. Leaving the app
- * stamps them as seen then, the last the phone hears of the Mac until it's back.
+ * stamps them as seen then, the last the phone hears of the Mac until it's back, and
+ * leaves them with the watch.
  */
 @Singleton
 class AgentWidgetPublisher @Inject constructor(
@@ -48,6 +45,7 @@ class AgentWidgetPublisher @Inject constructor(
     private val asks: AgentWidgetAskReader,
     private val lock: AppLock,
     private val surface: AgentWidgetSurface,
+    private val watch: WatchFeed,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
     private val live = MutableStateFlow<AgentWidgetMac?>(null)
@@ -71,8 +69,11 @@ class AgentWidgetPublisher @Inject constructor(
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStop(owner: LifecycleOwner) {
-                    val mac = live.value ?: return
-                    scope.launch(Dispatchers.IO) { store.confirm(mac) }
+                    val mac = live.value
+                    scope.launch(Dispatchers.IO) {
+                        mac?.let(store::confirm)
+                        watch.sync()
+                    }
                 }
             }
         )
@@ -100,33 +101,4 @@ class AgentWidgetPublisher @Inject constructor(
     private companion object {
         const val SETTLE_MS = 1_000L
     }
-}
-
-/**
- * The live Mac's agents as the widget lists them; null while what's on screen isn't
- * the Mac's live list — a saved copy, a pairing, a link that's down.
- */
-internal fun liveMac(
-    state: SessionState,
-    link: LinkState,
-    projects: ProjectsState,
-    terminals: TerminalsState,
-    dialogs: AgentDialogState = AgentDialogState()
-): AgentWidgetMac? {
-    if (!state.isReady || !projects.projectsLoaded || link.listAsOf != null ||
-        link.pairing
-    ) {
-        return null
-    }
-    val record = state.activeRecord ?: return null
-    return AgentWidgetMac(
-        id = record.widgetId,
-        rows = agentWidgetRows(
-            projects.projects,
-            terminals.terminalTitles,
-            System.currentTimeMillis(),
-            ask = { dialogs.widgetAsk(it.terminalId, it.id, it.since) }
-        ),
-        name = record.displayName
-    )
 }

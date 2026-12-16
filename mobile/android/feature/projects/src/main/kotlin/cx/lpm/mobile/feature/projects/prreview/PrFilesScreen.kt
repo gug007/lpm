@@ -26,10 +26,12 @@ import cx.lpm.mobile.core.model.PrLineNote
 import cx.lpm.mobile.core.navigation.PrFilesKey
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.DiffLine
-import cx.lpm.mobile.core.ui.diff.DiffLineKind
+import cx.lpm.mobile.core.ui.diff.DiffLineRow
 import cx.lpm.mobile.core.ui.diff.HunkSeparator
+import cx.lpm.mobile.core.ui.diff.LineNoteCard
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.marker
+import cx.lpm.mobile.core.ui.diff.noteSpot
 import cx.lpm.mobile.core.ui.diff.rememberDiffColors
 import cx.lpm.mobile.feature.projects.R
 
@@ -49,10 +51,7 @@ internal data class PrNoteTarget(
 
     companion object {
         fun of(path: String, line: DiffLine, commit: String): PrNoteTarget? {
-            if (line.kind == DiffLineKind.Hunk) return null
-            val removed = line.kind == DiffLineKind.Removed
-            val number = (if (removed) line.oldNumber else line.newNumber) ?: return null
-            val side = if (removed) PrLineNote.Side.LEFT else PrLineNote.Side.RIGHT
+            val (side, number) = line.noteSpot ?: return null
             return PrNoteTarget(path, number, side, line.kind.marker + line.text, commit)
         }
     }
@@ -194,16 +193,33 @@ private fun LazyListScope.fileContent(
                         val target = PrNoteTarget.of(key, parsed.lines[line.id], files.commit)
                         val note = target?.let { t -> notes.firstOrNull { it.id == t.id } }
                         item(key = "line:$key:${line.id}") {
-                            PrDiffLineRow(
+                            DiffLineRow(
                                 line = line,
                                 colors = rememberDiffColors(),
                                 noted = note != null,
+                                hint = stringResource(
+                                    if (note != null) {
+                                        R.string.pr_line_hint_edit
+                                    } else {
+                                        R.string.pr_line_hint_new
+                                    }
+                                ),
                                 onClick = target?.let { { onEdit(it) } }
                             )
                         }
                         if (note != null) {
                             item(key = "note:$key:${line.id}") {
-                                PrNoteCard(note, onEdit = { onEdit(target) })
+                                LineNoteCard(
+                                    title = stringResource(R.string.pr_your_note),
+                                    text = note.body,
+                                    spoken = stringResource(
+                                        R.string.pr_note_spoken,
+                                        note.line,
+                                        note.body
+                                    ),
+                                    hint = stringResource(R.string.pr_note_hint),
+                                    onEdit = { onEdit(target) }
+                                )
                             }
                         }
                     }

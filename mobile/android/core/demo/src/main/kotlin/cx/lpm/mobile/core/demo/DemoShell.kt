@@ -7,6 +7,10 @@ import kotlin.random.Random
 
 internal fun DemoServer.handleShellInput(id: String, d: String) {
     val term = demoTerminal(id)?.takeUnless { it.exited } ?: return
+    if (demoRunsCommand(id)) {
+        if ("\u0003" in d) demoInterruptCommand(id)
+        return
+    }
     val prompt = shellPrompt(term.project)
     var pending = term.pendingInput
     var echo = ""
@@ -79,10 +83,13 @@ private fun DemoServer.runShellCommand(id: String, raw: String) {
 
         "git log" -> emit(id, gitLogOutput(project) + prompt)
 
-        "npm test", "npm t", "npm run test" -> {
-            emit(id, "\r\n> $project@0.4.2 test\r\n> vitest run\r\n\r\n")
-            emitAfter(1.3, id, testResults + prompt)
-        }
+        "npm test", "npm t", "npm run test" -> demoRunCommand(
+            id,
+            cmd,
+            seconds = DEMO_TEST_SECONDS,
+            first = "\r\n> $project@0.4.2 test\r\n> vitest run\r\n\r\n",
+            output = testResults
+        )
 
         "npm run dev" -> {
             emit(id, "\r\n> $project@0.4.2 dev\r\n> next dev\r\n\r\n")
@@ -188,7 +195,9 @@ private fun DemoServer.scheduleDevLogTick(id: String) {
             return@pushAfter null
         }
         scheduleDevLogTick(id)
-        if (world.project(t.project)?.running != true) return@pushAfter null
+        if (world.project(t.project)?.running != true || demoRunsCommand(id)) {
+            return@pushAfter null
+        }
         val chunk = "\r\u001B[2K" + devLogLines.random() + "\r\n" +
             shellPrompt(t.project) + t.pendingInput
         appendBuffer(id, chunk)

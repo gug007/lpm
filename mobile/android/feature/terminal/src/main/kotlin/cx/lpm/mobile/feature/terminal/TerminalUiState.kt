@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 
@@ -61,6 +62,8 @@ data class TerminalUiState(
     val look: TerminalLook = TerminalLook(),
     /** How long the tab's agent has been at it; null for a plain shell. */
     val agent: AgentTiming? = null,
+    /** The command running here, once the Mac will tell when it ends. */
+    val tells: TerminalRun? = null,
     /** Another of the live Mac's agents has a tab the title can switch to; never in a visit. */
     val switchesAgents: Boolean = false,
     /** The project's working tree, for the title's changes line; null until it loads. */

@@ -11,12 +11,16 @@ import cx.lpm.mobile.core.designsystem.theme.LightLpmColors
 import cx.lpm.mobile.core.ui.diff.DiffBlock
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.DiffCodeLine
+import cx.lpm.mobile.core.ui.diff.DiffGap
 import cx.lpm.mobile.core.ui.diff.DiffLineKind
 import cx.lpm.mobile.core.ui.diff.DiffPalette
 import cx.lpm.mobile.core.ui.diff.Dynamic
 import cx.lpm.mobile.core.ui.diff.EmphasisSpan
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.TokenSpan
+import cx.lpm.mobile.core.ui.diff.expandDiff
+import cx.lpm.mobile.core.ui.diff.fileLines
+import cx.lpm.mobile.core.ui.diff.gapBelow
 import cx.lpm.mobile.core.ui.diff.promptDiff
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -25,6 +29,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -51,13 +56,17 @@ class DiffParityTest {
         for (case in cases) {
             val name = case.name
             val ext = case["ext"]?.jsonPrimitive?.content.orEmpty()
-            val actual = case["diff"]?.let { parsedJson(it.jsonPrimitive.content, ext) }
-                ?: highlightJson(
-                    case.getValue("lines").jsonArray.map {
-                        it.jsonPrimitive.content
-                    },
+            val diff = case["diff"]?.jsonPrimitive?.content
+            val actual = when {
+                diff == null -> highlightJson(
+                    case.getValue("lines").jsonArray.map { it.jsonPrimitive.content },
                     ext
                 )
+
+                "file" in case -> expandedJson(case, diff)
+
+                else -> parsedJson(diff, ext)
+            }
             val ios = byName.getValue(name).jsonObject - "name"
             assertEquals(name, ios, actual)
         }
@@ -82,17 +91,30 @@ class DiffParityTest {
         }
     }
 
+    private fun expandedJson(case: JsonObject, diff: String): JsonObject {
+        val file = fileLines(case.getValue("file").jsonPrimitive.content)
+        val opened = case.getValue("opened").jsonArray.map { range ->
+            val (first, last) = range.jsonArray.map { it.jsonPrimitive.int }
+            first..last
+        }
+        return buildJsonObject { put("expanded", expandDiff(diff, file, opened)) }
+    }
+
+    private fun gapText(gap: DiffGap?): String? =
+        gap?.let { "${it.place.name.lowercase()} ${it.count ?: "?"} from ${it.start}" }
+
     private fun parsedJson(diff: String, ext: String): JsonObject {
         val parsed = ParsedDiff.parse(diff, ext)
         return buildJsonObject {
             put("added", parsed.addedCount)
             put("blocks", JsonArray(parsed.blocks.map(::blockJson)))
+            put("gapBelow", gapText(parsed.gapBelow(null)))
             put(
                 "lines",
                 JsonArray(
                     parsed.lines.map { line ->
                         buildJsonObject {
-                            put("hunkLabel", line.hunkLabel)
+                            put("gap", gapText(line.gap))
                             put("id", line.id)
                             put("indentHint", line.indentHint)
                             put("kind", line.kind.iosName)
@@ -114,7 +136,7 @@ class DiffParityTest {
         put("gutter", block.gutter)
         put("gutterRuns", runs(gutterColors(block)))
         put("hunkContext", block.hunkContext)
-        put("hunkLabel", block.hunkLabel)
+        put("gap", gapText(block.gap))
         put("id", block.id)
         put("indentHint", block.indentHint)
         put("kind", if (block.kind == DiffBlockKind.Hunk) "hunk" else "code")

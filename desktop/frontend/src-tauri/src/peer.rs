@@ -76,6 +76,7 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const OUT_QUEUE: usize = 1024; // per-client outbound depth; overflow drops (client re-seeds)
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(30); // webview-dispatch reply deadline
 const AGENT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for one running a coding agent
+const REMOVE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for deleting copies, whose cleanup scripts run first
 const TAILNET_DISPATCH_TIMEOUT: Duration = Duration::from_secs(90); // ...for a Tailscale sign-in
 const INSTALL_DISPATCH_TIMEOUT: Duration = Duration::from_secs(20 * 60); // ...for installing the voice engine
 const REPAINT_NUDGE: Duration = Duration::from_millis(80); // grace for a TUI to act on the nudge
@@ -158,6 +159,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     // How far a clone a Mac started here has got, keyed by the id that Mac chose.
     crate::clonerun::PROGRESS_EVENT,
     "duplicate-done",
+    // A copy deleted from a Mac left something behind there.
+    crate::copy_scripts::CLEANUP_FAILED_EVENT,
     // The host's folders changed, so a Mac showing them reads them again.
     "sidebar-changed",
     // An automation here ran, changed or was read, so a Mac listing it refreshes.
@@ -2284,12 +2287,18 @@ const AGENT_COMMANDS: &[&str] = &[
 ];
 
 /// How long this host's page may take to answer `cmd` for a client: most answer
-/// at once; a coding agent, an install or a Tailscale sign-in take longer.
+/// at once; a coding agent, an install, a copy's cleanup script or a Tailscale
+/// sign-in take longer.
 pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
     if AGENT_COMMANDS.contains(&cmd) {
         AGENT_DISPATCH_TIMEOUT
     } else if matches!(cmd, "install_kokoro" | "uninstall_kokoro") {
         INSTALL_DISPATCH_TIMEOUT
+    } else if matches!(
+        cmd,
+        "remove_project" | "remove_project_cascade" | "remove_projects" | "trash_project"
+    ) {
+        REMOVE_DISPATCH_TIMEOUT
     } else if cmd == "tailnet_sign_in" {
         TAILNET_DISPATCH_TIMEOUT
     } else {

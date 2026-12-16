@@ -3,7 +3,6 @@ name: 43-automation-question
 tags: [demo, automations]
 ---
 - runFlow: subflows/enter-demo.yaml
-- runFlow: subflows/open-more-menu.yaml
 # The automation waiting on an answer leads the list.
 - retry:
     maxRetries: 2

@@ -30,6 +30,7 @@ object Wire :
     WireConversation,
     WireTalk,
     WireRunAfter,
+    WireTellWhen,
     WireTodos,
     WireQueued,
     WireMcp,

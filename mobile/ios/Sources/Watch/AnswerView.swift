@@ -1,7 +1,7 @@
 import SwiftUI
 import WatchKit
 
-/// A notification opened from the list: what it asks, then its buttons. A press
+/// An item opened from the list: what it asks, then its buttons. A press
 /// goes to the Mac through the iPhone; then a moment of "Sent", or why not, and
 /// back to the list.
 struct AnswerView: View {
@@ -50,8 +50,14 @@ struct AnswerView: View {
                         .foregroundStyle(.red)
                         .id(Self.problemId)
                 }
-                AnswerButtons(item: item, pressed: pressed) { button in
-                    if button.written { writing = button } else { press(button) }
+                if item.buttons.isEmpty {
+                    Text("Answer it on your iPhone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    AnswerButtons(item: item, pressed: pressed) { button in
+                        if button.written { writing = button } else { press(button) }
+                    }
                 }
             }
         }

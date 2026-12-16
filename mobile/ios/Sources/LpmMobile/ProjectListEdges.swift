@@ -135,21 +135,23 @@ extension View {
     }
 
     /// Lines the ends of a list when an agent sits past them. The bottom one
-    /// hugs the display, since rows run on under the home indicator.
-    func showsAgentEdges(rows: [ListEdgeRow], inView: ListRowsInView) -> some View {
+    /// hugs the display, since rows run on under the home indicator, or the bottom
+    /// bar's top with the tabs up, since rows under those can't be read.
+    func showsAgentEdges(rows: [ListEdgeRow], inView: ListRowsInView, overTabs: Bool) -> some View {
         environment(inView)
             .onGeometryChange(for: CGRect.self) { geo in
                 var box = geo.frame(in: .global)
-                box.size.height += geo.safeAreaInsets.bottom
+                if !overTabs { box.size.height += geo.safeAreaInsets.bottom }
                 return box
             } action: { inView.viewport = $0 }
-            .overlay { ListAgentEdges(rows: rows, inView: inView) }
+            .overlay { ListAgentEdges(rows: rows, inView: inView, overTabs: overTabs) }
     }
 }
 
 private struct ListAgentEdges: View {
     let rows: [ListEdgeRow]
     let inView: ListRowsInView
+    let overTabs: Bool
 
     var body: some View {
         let edges = AgentsOutOfView(rows: rows, inView: inView.ids)
@@ -158,7 +160,7 @@ private struct ListAgentEdges: View {
             Spacer(minLength: 0)
             ListEdgeLine(states: edges.below)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(edges: overTabs ? [] : .bottom)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

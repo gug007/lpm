@@ -27,6 +27,7 @@ final class DemoServer {
         registerProjectsHandlers()
         registerStartCheckHandlers()
         registerCopyPortsHandlers()
+        registerCopyScriptsHandlers()
         registerTerminalsHandlers()
         registerTabMenuHandlers()
         registerAnswersHandlers()
@@ -64,8 +65,10 @@ final class DemoServer {
         registerTabShareHandlers()
         registerUploadHandlers()
         registerAgentHandlers()
+        registerModeHandlers()
         registerTalkHandlers()
         registerRunAfterHandlers()
+        registerTellWhenHandlers()
         registerTodoHandlers()
         registerFilesHandlers()
     }

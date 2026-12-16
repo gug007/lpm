@@ -148,7 +148,7 @@ pub fn remote_open_on_phone(
 }
 
 /// Send a frame on the phone's live connections. False when it has none.
-fn send_to_device(hub: &RemoteHub, device: &str, frame: &Value) -> bool {
+pub(super) fn send_to_device(hub: &RemoteHub, device: &str, frame: &Value) -> bool {
     let text = frame.to_string();
     let clients = hub.inner.clients.lock().unwrap();
     let mut sent = false;

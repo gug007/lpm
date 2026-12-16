@@ -4,6 +4,22 @@
     <string name="wear_needs_you">Needs you</string>
     <string name="wear_checking">Checking…</string>
     <string name="wear_nothing">Nothing needs you.</string>
+    <plurals name="wear_working_count">
+        <item quantity="one">%1$d working</item>
+        <item quantity="other">%1$d working</item>
+    </plurals>
+    <string name="wear_working">Working</string>
+    <string name="wear_working_none">No agents at work.</string>
+    <plurals name="wear_working_unnamed">
+        <item quantity="one">%1$d at work.</item>
+        <item quantity="other">%1$d at work.</item>
+    </plurals>
+    <plurals name="wear_working_more">
+        <item quantity="one">And %1$d more.</item>
+        <item quantity="other">And %1$d more.</item>
+    </plurals>
+    <string name="wear_as_of">As of %1$s ago</string>
+    <string name="wear_answer_on_phone">Answer it on your phone.</string>
     <string name="wear_problem_updated">%1$s Updated %2$s.</string>
     <string name="wear_kind_permission">Permission</string>
     <string name="wear_kind_question">Question</string>

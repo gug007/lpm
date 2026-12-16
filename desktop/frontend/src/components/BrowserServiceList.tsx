@@ -26,7 +26,7 @@ export function BrowserServiceList({
     <div className="flex w-full max-w-md flex-col gap-3.5 text-center">
       <div className="flex flex-col gap-1">
         <span className="text-[15px] font-semibold tracking-tight">Open a running service</span>
-        <span className="text-xs opacity-55">
+        <span className="text-xs opacity-70">
           {projectLabel} has {count} serving pages right now
         </span>
       </div>
@@ -45,13 +45,13 @@ export function BrowserServiceList({
               <ZapIcon />
             </span>
             <span className="font-mono text-[12.5px]">{s.name}</span>
-            <span className="text-xs opacity-50">{serviceAddress(s.port)}</span>
+            <span className="text-xs opacity-70">{serviceAddress(s.port)}</span>
             <span className="flex-1" />
-            {i === 0 && <span className="text-[11px] opacity-45">{enterHint()}</span>}
+            {i === 0 && <span className="text-[11px] opacity-70">{enterHint()}</span>}
           </button>
         ))}
       </div>
-      <span className="text-[11.5px] opacity-45">or type a search or web address above</span>
+      <span className="text-[11.5px] opacity-70">or type a search or web address above</span>
     </div>
   );
 }

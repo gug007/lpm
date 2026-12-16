@@ -10,6 +10,7 @@ tags: [demo, usage, projects]
 # On a project's screen an expanded Claude account row switches the project to it.
 - scrollUntilVisible:
     element: "4 more accounts"
+    centerElement: true
     direction: DOWN
 - tapOn: "4 more accounts"
 - scrollUntilVisible:

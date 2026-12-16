@@ -1,4 +1,8 @@
-import { CLAUDE_ACCOUNTS_PATH, SSH_TERMINAL_MAC_PATH } from "@/lib/links";
+import {
+  AUTOMATIONS_PATH,
+  CLAUDE_ACCOUNTS_PATH,
+  SSH_TERMINAL_MAC_PATH,
+} from "@/lib/links";
 import { DocLink } from "./doc-link";
 import type { Field } from "./field-table";
 
@@ -118,6 +122,52 @@ export const projectFields: Field[] = [
     ),
   },
   {
+    name: "worktreeFiles",
+    type: "map",
+    required: false,
+    description: (
+      <>
+        The git-ignored files, such as <code className="font-mono">.env</code>
+        , that a new worktree of this project brings along.{" "}
+        <code className="font-mono">copy</code>{" "}lists the ones each worktree
+        gets its own copy of, and <code className="font-mono">link</code>{" "}the
+        ones it links to, so an edit in the project reaches every worktree.
+        The New worktree dialog&rsquo;s Options write it. Leave it out to copy
+        the ignored files that look like local configuration;{" "}
+        <code className="font-mono">{"{}"}</code>{" "}brings none.
+      </>
+    ),
+  },
+  {
+    name: "terminal",
+    type: "map",
+    required: false,
+    description: (
+      <>
+        Its <code className="font-mono">shell</code>{" "}is what this
+        project&rsquo;s plain terminals open in, by name or path:{" "}
+        <code className="font-mono">fish</code>,{" "}
+        <code className="font-mono">/opt/homebrew/bin/fish</code>, or on
+        Windows <code className="font-mono">pwsh</code>{" "}or{" "}
+        <code className="font-mono">wsl</code>. It overrides Settings &rarr;
+        Terminal &rarr; Shell. Services, actions and agent tabs keep your login
+        shell.
+      </>
+    ),
+  },
+  {
+    name: "jobs",
+    type: "map",
+    required: false,
+    description: (
+      <>
+        The project&rsquo;s automations, by id: what each one runs and when.
+        The Automations view writes these, so you rarely edit them by hand. See{" "}
+        <DocLink href={AUTOMATIONS_PATH}>scheduled agent runs</DocLink>.
+      </>
+    ),
+  },
+  {
     name: "copyPorts",
     type: "bool | int",
     required: false,
@@ -142,6 +192,38 @@ export const projectFields: Field[] = [
         worktree dialogs writes it. Leave it out and copies use the
         original&rsquo;s ports. Containers, databases and browser cookies
         stay shared.
+      </>
+    ),
+  },
+  {
+    name: "copySetup",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        A command that runs in each new duplicate and worktree once it&rsquo;s
+        made, before anything starts in it, such as{" "}
+        <code className="font-mono">npm run db:create</code>.{" "}
+        <code className="font-mono">LPM_PROJECT_NAME</code>{" "}is the
+        copy&rsquo;s name and <code className="font-mono">LPM_ORIGINAL_ROOT</code>{" "}
+        the original&rsquo;s folder. It can live in the repo&rsquo;s{" "}
+        <code className="font-mono">.lpm.yml</code>, where lpm asks before
+        running it; <code className="font-mono">&quot;&quot;</code>{" "}here turns
+        that one off. The Duplicate and New worktree dialogs set it under
+        Advanced.
+      </>
+    ),
+  },
+  {
+    name: "copyCleanup",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        A command that runs in a duplicate or worktree just before it&rsquo;s
+        deleted, with the same variables as{" "}
+        <code className="font-mono">copySetup</code>. If it fails, the copy is
+        deleted anyway and lpm shows what it printed.
       </>
     ),
   },

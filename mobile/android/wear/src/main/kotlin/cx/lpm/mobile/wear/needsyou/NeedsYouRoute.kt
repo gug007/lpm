@@ -13,6 +13,7 @@ import cx.lpm.mobile.wear.ui.rememberNow
 @Composable
 fun NeedsYouRoute(
     onOpen: (WatchItem) -> Unit,
+    onWorking: () -> Unit,
     onTalk: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NeedsYouViewModel = hiltViewModel()
@@ -22,5 +23,5 @@ fun NeedsYouRoute(
         viewModel.refresh()
         onPauseOrDispose {}
     }
-    NeedsYouScreen(state, rememberNow(), onOpen, onTalk, modifier)
+    NeedsYouScreen(state, rememberNow(), onOpen, onWorking, onTalk, modifier)
 }

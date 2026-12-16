@@ -99,7 +99,7 @@ class DemoActionsTest {
 
         demo.clear()
         demo.advance(1.0)
-        val out = demo.pushed.single().frame
+        val out = demo.pushed.single("o")
         assertEquals(run.string("id"), out.string("id"))
         val expected = "> storefront@1.4.2 lint\r\n> next lint\r\n\r\n" +
             "✔ No ESLint warnings or errors\r\n"

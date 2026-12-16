@@ -9,7 +9,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.push.DemoAlerts
+import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.push.watch.WatchFeed
@@ -56,7 +58,8 @@ class PushNotifierTest {
     }
 
     private suspend fun TestScope.notifier(): Pair<PushNotifier, TestSession> {
-        val t = TestSession(this)
+        val t = TestSession(this, setOf(SessionStore.Factory(::AgentDialogStore)))
+        val widget = AgentWidgetStore(app) {}
         t.credentials.load()
         t.credentials.loadOrCreatePushKey()
         t.prefs.load()
@@ -64,12 +67,12 @@ class PushNotifierTest {
             app,
             t.credentials,
             t.session,
-            AgentWidgetStore(app) {},
+            widget,
             t.env.agentTabs.answers,
             LiveNotifier(app, t.prefs, t.macStore),
             t.prefs,
             DefaultAgentReminders(app, t.session, t.prefs),
-            WatchFeed(app, backgroundScope, DemoAlerts(t.session))
+            WatchFeed(app, backgroundScope, DemoAlerts(t.session), t.session, widget)
         )
         notifier.createChannels()
         return notifier to t

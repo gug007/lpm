@@ -147,6 +147,20 @@ private fun DemoServer.registerServiceHandlers() {
             )
         )
     }
+    register("readFile") { o ->
+        val project = o.string("project") ?: return@register
+        val path = o.string("path") ?: return@register
+        push(
+            mapOf(
+                "t" to "file",
+                "project" to project,
+                "path" to path,
+                "ok" to true,
+                "content" to demoFileText(project, path),
+                "truncated" to false
+            )
+        )
+    }
     register("fileChunk") { o ->
         val project = o.string("project") ?: return@register
         val path = o.string("path") ?: return@register

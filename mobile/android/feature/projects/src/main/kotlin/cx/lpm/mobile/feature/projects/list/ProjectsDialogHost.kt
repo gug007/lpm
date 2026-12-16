@@ -12,12 +12,14 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.AlertTextField
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
+import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.about.ProjectAboutSheet
+import cx.lpm.mobile.feature.projects.duplicate.CopyScriptsActions
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateOptionsSheet
 import cx.lpm.mobile.feature.projects.menu.WorkStatusNotePrompt
 
@@ -34,7 +36,9 @@ class ProjectsDialogActions(
     /** Null when the Mac can't keep an About: it's shown, not edited. */
     val setAbout: ((Project, String) -> Unit)? = null,
     /** Null when the Mac can't give each copy its own ports. */
-    val setCopyPorts: ((Project, Boolean) -> Unit)? = null
+    val setCopyPorts: ((Project, Boolean) -> Unit)? = null,
+    /** Null when the Mac runs no scripts for copies. */
+    val copyScripts: CopyScriptsActions? = null
 )
 
 /**
@@ -49,7 +53,8 @@ fun ProjectsDialogHost(
     removal: CopyRemovalCheck?,
     actions: ProjectsDialogActions,
     onDismiss: () -> Unit,
-    projects: List<Project> = emptyList()
+    projects: List<Project> = emptyList(),
+    copyScripts: Map<String, CopyScripts> = emptyMap()
 ) {
     var name by remember(dialog) {
         mutableStateOf((dialog as? ProjectsDialog.RenameFolder)?.folder?.name.orEmpty())
@@ -108,7 +113,11 @@ fun ProjectsDialogHost(
 
         is ProjectsDialog.RemoveDuplicate -> LpmConfirmationDialog(
             title = stringResource(R.string.remove_title),
-            message = copyRemovalMessage(dialog.project, removal),
+            message = copyRemovalMessage(
+                dialog.project,
+                removal,
+                cleanup = copyScripts[dialog.project.name]?.cleanup?.takeUnless { it.held }?.command
+            ),
             buttons = listOf(
                 AlertButton(stringResource(R.string.row_remove), AlertRole.Destructive) {
                     actions.remove(dialog.project)
@@ -124,7 +133,9 @@ fun ProjectsDialogHost(
             onDismiss = onDismiss,
             canEditAbout = actions.setAbout != null,
             projects = projects,
-            onCopyPorts = actions.setCopyPorts
+            onCopyPorts = actions.setCopyPorts,
+            scripts = copyScripts[dialog.project.name],
+            scriptActions = actions.copyScripts
         )
 
         is ProjectsDialog.About -> ProjectAboutSheet(

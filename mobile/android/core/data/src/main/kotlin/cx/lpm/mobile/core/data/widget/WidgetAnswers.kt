@@ -41,18 +41,19 @@ class WidgetAnswers @Inject constructor(
             surface.refresh()
         }
     }
-
-    private val AnswerOutcome.forWidget: AgentWidgetAnswer.Outcome
-        get() = when (this) {
-            AnswerOutcome.Sent -> AgentWidgetAnswer.Outcome.Sent
-
-            is AnswerOutcome.Refused -> AgentWidgetAnswer.Outcome.Refused(error)
-
-            is AnswerOutcome.Unreachable ->
-                AgentWidgetAnswer.Outcome.Unreachable("Couldn't reach ${macName ?: "your Mac"}.")
-
-            AnswerOutcome.UnknownMac -> AgentWidgetAnswer.Outcome.Unreachable(
-                "This Mac isn't on this phone any more."
-            )
-        }
 }
+
+/** How an answer went, as the Agents widget's row says it. */
+val AnswerOutcome.forWidget: AgentWidgetAnswer.Outcome
+    get() = when (this) {
+        AnswerOutcome.Sent -> AgentWidgetAnswer.Outcome.Sent
+
+        is AnswerOutcome.Refused -> AgentWidgetAnswer.Outcome.Refused(error)
+
+        is AnswerOutcome.Unreachable ->
+            AgentWidgetAnswer.Outcome.Unreachable("Couldn't reach ${macName ?: "your Mac"}.")
+
+        AnswerOutcome.UnknownMac -> AgentWidgetAnswer.Outcome.Unreachable(
+            "This Mac isn't on this phone any more."
+        )
+    }

@@ -55,6 +55,7 @@ struct TodosScreen: View {
             }
         }
         .navigationTitle("To-dos")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }

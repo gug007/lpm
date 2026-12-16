@@ -187,11 +187,11 @@ internal fun ComposerHost(
             full = full,
             onToggleFull = { full = !full },
             view = mode.view,
-            context = mode.view?.let {
-                { slot ->
+            gauge = mode.view?.let {
+                { ringOnly ->
                     ComposerContextRing(
                         ConversationTarget(target.termId, target.project, target.session),
-                        slot
+                        ringOnly
                     )
                 }
             },

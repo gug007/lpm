@@ -101,6 +101,12 @@ class PushNotifier @Inject constructor(
                     .setName(context.getString(R.string.push_channel_ci))
                     .build() +
                 NotificationChannelCompat.Builder(
+                    TELL_WHEN_CHANNEL,
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                    .setName(context.getString(R.string.push_channel_tell_when))
+                    .build() +
+                NotificationChannelCompat.Builder(
                     SHARES_CHANNEL,
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
@@ -119,8 +125,10 @@ class PushNotifier @Inject constructor(
         if (data[TYPE] == "liveactivity") return showLive(payload, ended = data[EVENT] == "end")
         if (data[TYPE] == "background") {
             PushClear.parse(payload)?.let { clear ->
-                widget.apply(clear)
-                withdraw(clear)
+                val moved = widget.apply(clear)
+                val withdrawn = withdraw(clear)
+                // The watch also lists an agent whose notification was cleared here.
+                if (moved || withdrawn) watch.sync()
                 reminders.withdraw(clear)
             }
             return
@@ -143,7 +151,7 @@ class PushNotifier @Inject constructor(
         val macId = snapshot.serverId ?: return
         // The open app keeps its live Mac's card current itself.
         if (appOnScreen() && session.showsLive(macId)) return
-        live.show(macId, snapshot, appOnScreen())
+        live.show(macId, snapshot, appOnScreen(), pushed = payload.toString())
     }
 
     /** Withdraw the active Mac's notifications whose news is over. */
@@ -153,10 +161,10 @@ class PushNotifier @Inject constructor(
         if (stale.isNotEmpty()) watch.sync()
     }
 
-    private fun withdraw(clear: PushClear) {
+    private fun withdraw(clear: PushClear): Boolean {
         val cleared = DeliveredNotes.cleared(delivered(), clear)
         cleared.forEach(::cancel)
-        if (cleared.isNotEmpty()) watch.sync()
+        return cleared.isNotEmpty()
     }
 
     private fun post(alert: PushAlert, collapseId: String?) {

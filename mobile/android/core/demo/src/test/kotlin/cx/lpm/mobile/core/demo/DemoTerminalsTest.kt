@@ -62,8 +62,8 @@ class DemoTerminalsTest {
 
         demo.send("in", "id" to "demo-storefront-1", "d" to "npm test\r")
         demo.clear()
-        demo.advance(1.3)
-        val results = demo.pushed.single().frame.string("d")!!
+        demo.advance(DEMO_TEST_SECONDS)
+        val results = demo.pushed.single { it.t == "o" }.frame.string("d")!!
         assertTrue(results.contains("23 passed"))
         assertTrue(results.endsWith(prompt))
     }
@@ -87,7 +87,7 @@ class DemoTerminalsTest {
     fun claudeSessionPlaysItsScriptThenAcknowledges() = runTest {
         val demo = DemoHarness(this)
         val seed = demo.request("sub", "id" to "demo-storefront-claude")
-        assertEquals(listOf("seed", "status-changed"), seed.map { it.t })
+        assertEquals(listOf("seed", "terminalRun", "status-changed"), seed.map { it.t })
         assertEquals(
             "Add Apple Pay as a payment option in the new checkout flow",
             seed.single("seed").sub("draft").string("text")
