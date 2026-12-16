@@ -246,7 +246,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const noteInputSent = useCallback((id: string, payload: string | string[]) => {
     const found = scanMemoryInvocation(payload);
     if (found) noteMemoryRef.current(id, found.session);
-    notePromptSent(id, payload);
+    // The "/model" lpm types to open Codex's picker isn't the user's prompt.
+    if (!isSwitchingModel(id)) notePromptSent(id, payload);
   }, []);
 
   // Deliver a seeded prompt (e.g. a duplicate's initial agent task) through the

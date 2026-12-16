@@ -15,6 +15,7 @@ import { firstNew, seenEntry } from "../../conversation/seen";
 import { startsTurn } from "../../conversation/teammates";
 import { isSaid, rowAt } from "../../conversation/viewRows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
+import { panelAgent } from "../../conversation/useCommandPanel";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
 import { useScreenAsk } from "../../conversation/useScreenAsk";
@@ -137,7 +138,8 @@ export function ConversationView({
   const agentOpen = tray.open !== null;
   const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, {
     live,
-    panels: active && provider === "claude",
+    active,
+    panels: panelAgent(provider),
   });
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in

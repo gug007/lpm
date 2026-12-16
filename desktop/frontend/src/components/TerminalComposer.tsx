@@ -2925,7 +2925,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
           stop={agentWorking ? { onStop: agentStop.stop, keys: stopKeys(inChat) } : undefined}
-          midTurn={midTurn}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />
