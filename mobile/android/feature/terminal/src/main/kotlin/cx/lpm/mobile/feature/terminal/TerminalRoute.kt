@@ -41,7 +41,6 @@ import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
-import cx.lpm.mobile.feature.terminal.conversation.ConversationViewChoice
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
 import cx.lpm.mobile.feature.terminal.undo.UndoTurnHost
@@ -261,15 +260,7 @@ internal fun TerminalRoute(
                 conversation = {
                     val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf<String?>(null) }
-                    ConversationTheme(
-                        state.conversationDensity,
-                        remember(state.conversationView, viewModel) {
-                            ConversationViewChoice(
-                                state.conversationView,
-                                viewModel::setConversationView
-                            )
-                        }
-                    ) {
+                    ConversationTheme(state.conversationDensity, state.conversationView) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
                             background = state.look.theme.backgroundColor,

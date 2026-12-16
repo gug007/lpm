@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,7 +104,7 @@ internal fun ConversationAgentChat(
                     at,
                     drawn,
                     rows,
-                    VIEW_SWITCH_ROOM,
+                    ROW_GAP,
                     atEnd = { at.firstVisibleItemIndex == 0 },
                     indexOf = { row ->
                         val first = (if (list.loaded) 1 else 0) + (if (list.error != null) 1 else 0)
@@ -115,7 +116,7 @@ internal fun ConversationAgentChat(
                     modifier = Modifier.fillMaxSize(),
                     state = at,
                     reverseLayout = true,
-                    contentPadding = conversationPadding(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = ROW_GAP),
                     verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -164,9 +165,6 @@ internal fun ConversationAgentChat(
                             )
                         }
                     }
-                }
-                if (rows.isNotEmpty()) {
-                    ConversationTopOver(at, rows, pins = false, surface, onShow = {})
                 }
             }
         }

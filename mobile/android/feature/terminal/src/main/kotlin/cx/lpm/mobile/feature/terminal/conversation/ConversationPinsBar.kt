@@ -47,8 +47,8 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.feature.terminal.R
 
-/** Where a row brought to the top lands, under the bar and what floats below it. */
-internal val PINS_ROOM = VIEW_SWITCH_ROOM
+/** Where a row brought to the top lands, under the bar. */
+internal val PINS_ROOM = ROW_GAP
 
 /**
  * The pinned message above where the reader is, across the top of the chat: a tap goes to

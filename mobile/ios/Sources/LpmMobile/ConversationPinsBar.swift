@@ -12,8 +12,8 @@ struct ConversationPinsBar: View {
     let onUnpin: (String) -> Void
     @State private var listed = false
 
-    /// Where a row brought to the top lands, under the bar and what floats below it.
-    static let room = ConversationViewSwitch.room
+    /// Where a row brought to the top lands, under the bar.
+    static let room = conversationRowGap
 
     var body: some View {
         if let at = PlacedPin.shown(placed, rows: rows, top: top.row, above: pinning.above) {

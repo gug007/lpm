@@ -22,14 +22,6 @@ enum ConversationViewMode: String, CaseIterable, Identifiable {
         case .detailed: return "Detailed"
         }
     }
-
-    var shows: String {
-        switch self {
-        case .focus: return "Only your prompts and the answers"
-        case .normal: return "Each turn's work on one line"
-        case .detailed: return "Every step, thought and edit open"
-        }
-    }
 }
 
 private struct DetailedChatKey: EnvironmentKey {

@@ -71,7 +71,7 @@ internal val LocalOpenedRows = staticCompositionLocalOf<ConversationOpenedRows?>
  */
 @Composable
 internal fun ProvideOpenedRows(newestPrompt: String?, content: @Composable () -> Unit) {
-    val mode = LocalConversationView.current.mode
+    val mode = LocalConversationView.current
     val opened = rememberSaveable(mode, saver = ConversationOpenedRows.Saver) {
         ConversationOpenedRows()
     }

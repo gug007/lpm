@@ -128,6 +128,32 @@ class ProjectMenuItemsTest {
     }
 
     @Test
+    fun aConversationPicksHowMuchWorkItShows() {
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(
+                                view = TerminalViewChoice(
+                                    TerminalViewMode.Conversation,
+                                    onPickView = { events += it.rawValue }
+                                ) {}
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Normal").assertExists()
+        compose.onNodeWithText("Chat View").performClick()
+        compose.onNodeWithText("Focus").performClick()
+        assertEquals(listOf("focus"), events)
+    }
+
+    @Test
     fun aTabWithoutAConversationHasNoView() {
         show(ProjectMenuUiState())
         compose.onNodeWithText("View").assertDoesNotExist()

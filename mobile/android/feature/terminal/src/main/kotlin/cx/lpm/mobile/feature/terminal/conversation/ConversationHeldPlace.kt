@@ -30,7 +30,7 @@ internal fun HoldPlaceInViews(
     indexOf: (row: String) -> Int?,
     onHold: () -> Unit = {}
 ) {
-    val mode = LocalConversationView.current.mode
+    val mode = LocalConversationView.current
     val density = LocalDensity.current
     val was = remember { LastDrawn(mode, drawn) }
     // Before the list is laid out, so no frame shows it anywhere else.

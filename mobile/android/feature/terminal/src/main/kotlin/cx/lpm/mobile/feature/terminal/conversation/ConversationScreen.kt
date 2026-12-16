@@ -87,18 +87,16 @@ internal fun ConversationScreen(
     pins: ConversationPinActions = remember { ConversationPinActions() }
 ) {
     val colors = LpmTheme.colors
-    val surface = conversationSurface(background)
     // A touch between the rows isn't one for the terminal underneath.
     Box(
         modifier
             .fillMaxSize()
-            .background(surface)
+            .background(conversationSurface(background))
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
         ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
             Rows(
                 rememberViewed(state),
-                surface,
                 actions,
                 meter,
                 onReadUpTo,
@@ -131,7 +129,6 @@ internal fun ConversationScreen(
 @Composable
 private fun Rows(
     viewed: ConversationViewed,
-    surface: Color,
     actions: ConversationActions,
     meter: ConversationMeterState,
     onReadUpTo: (String) -> Unit,
@@ -277,7 +274,7 @@ private fun Rows(
             modifier = Modifier.fillMaxSize().onGloballyPositioned { pinning.list = it },
             state = list,
             reverseLayout = true,
-            contentPadding = conversationPadding(),
+            contentPadding = PaddingValues(horizontal = SIDE_MARGIN, vertical = ROW_GAP),
             verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -383,8 +380,8 @@ private fun Rows(
                 onClick = { scope.launch { follow.toEnd() } }
             )
         }
-        if (viewed.all.isNotEmpty()) {
-            ConversationTopOver(list, state.rows, pins = !pinned, surface) { row ->
+        if (!pinned) {
+            ConversationPinnedPromptOver(list, state.rows) { row ->
                 val at = listIndexOf(state, row)
                 if (at != null) scope.launch { follow.open(at) }
             }
@@ -408,10 +405,6 @@ private fun PinnedChat(
 private const val SEEN_AFTER_MS = 600L
 private const val AHEAD_SCREENS = 3
 private const val AHEAD_ROWS = 8
-
-/** Around the chat's rows, the first of them clear of the view switch. */
-internal fun conversationPadding(): PaddingValues =
-    PaddingValues(SIDE_MARGIN, VIEW_SWITCH_ROOM, SIDE_MARGIN, ROW_GAP)
 
 /** A line a reader takes in at once, on a tablet or a phone on its side. */
 internal fun Modifier.readable(): Modifier =

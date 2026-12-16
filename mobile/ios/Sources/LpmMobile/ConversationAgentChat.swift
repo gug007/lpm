@@ -38,7 +38,7 @@ struct ConversationAgentChat: View {
             bar
             Divider()
             FollowingScrollView(follow: list.items.count, entries: shown.entries, reveal: reveal,
-                                above: ConversationViewSwitch.room, drawnAs: mode.rawValue,
+                                above: conversationRowGap, drawnAs: mode.rawValue,
                                 onSeesEnd: { seesEnd = $0 },
                                 onNearStart: loadEarlierAhead) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -55,7 +55,7 @@ struct ConversationAgentChat: View {
                                     .equatable()
                             }
                             .id(row.id)
-                            .tracked(row.id, at: ConversationViewSwitch.room, by: top)
+                            .tracked(row.id, at: conversationRowGap, by: top)
                         }
                     }
                     if list.loaded { status }
@@ -64,12 +64,11 @@ struct ConversationAgentChat: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, ConversationViewSwitch.room)
-                .padding(.bottom, 14)
+                .padding(.vertical, conversationRowGap)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .modifier(ConversationViewLayer(shown: shown, top: top, pinsPrompt: false, seesEnd: seesEnd, surface: surface,
+            .modifier(ConversationViewLayer(shown: shown, top: top, seesEnd: seesEnd,
                                             opened: $opened, shut: $shut, reveal: $reveal))
             .overlay {
                 if !list.loaded, list.error == nil, ready { ConversationLoading() }

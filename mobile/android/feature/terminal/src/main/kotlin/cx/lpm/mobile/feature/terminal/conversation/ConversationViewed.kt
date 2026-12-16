@@ -46,7 +46,7 @@ internal class ConversationViewed(
 /** [rows] as the reader's view of the chat draws them, with what they opened or shut. */
 @Composable
 internal fun rememberViewRows(rows: List<ConversationRow>): List<ConversationViewRow> {
-    val mode = LocalConversationView.current.mode
+    val mode = LocalConversationView.current
     val folds = LocalOpenedRows.current
     val made = remember { ConversationViewRows { thoughtGist(it.thinking) } }
     val opened = folds?.keys?.takeIf { mode == ConversationViewMode.Focus }.orEmpty()
@@ -56,7 +56,7 @@ internal fun rememberViewRows(rows: List<ConversationRow>): List<ConversationVie
 
 @Composable
 internal fun rememberViewed(state: ConversationUiState): ConversationViewed {
-    val mode = LocalConversationView.current.mode
+    val mode = LocalConversationView.current
     val drawn = rememberViewRows(state.rows)
     return remember(state, drawn, mode) {
         if (mode == ConversationViewMode.Normal) {

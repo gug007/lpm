@@ -183,8 +183,7 @@ struct AgentConversationView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, ConversationViewSwitch.room)
-            .padding(.bottom, 14)
+            .padding(.vertical, conversationRowGap)
             // A line a reader takes in at once, on an iPad or a phone on its side.
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
@@ -195,8 +194,8 @@ struct AgentConversationView: View {
                 ConversationPinnedPromptOver(rows: shown.viewed, top: top) { reveal = ConversationReveal($0) }
             }
         }
-        .modifier(ConversationViewLayer(shown: shown, top: top, pinsPrompt: placed.isEmpty, seesEnd: seesEnd,
-                                        surface: surface, opened: $opened, shut: $shut, reveal: $reveal))
+        .modifier(ConversationViewLayer(shown: shown, top: top, seesEnd: seesEnd,
+                                        opened: $opened, shut: $shut, reveal: $reveal))
         .modifier(ConversationPinsLayer(source: source, pins: list.pins, placed: placed, rows: shown.pinnable, top: top,
                                         opened: Binding { opened } set: { opened = $0; shut.subtract($0) },
                                         reveal: $reveal))

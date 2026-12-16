@@ -1,0 +1,21 @@
+# Picks VIEW for the chat on screen. Its replies have a More of their own, under the
+# header's.
+appId: cx.lpm.mobile
+name: pick-chat-view
+---
+- tapOn:
+    text: "More"
+    index: 0
+- extendedWaitUntil:
+    visible: "Chat View.*"
+    timeout: 5000
+- tapOn: "Chat View.*"
+- extendedWaitUntil:
+    visible: "${VIEW}"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "${VIEW}"
+- extendedWaitUntil:
+    notVisible: "Chat View.*"
+    timeout: 5000
