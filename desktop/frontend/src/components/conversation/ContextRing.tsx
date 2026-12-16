@@ -14,7 +14,7 @@ export function ContextRing({ left, low }: { left: number; low: boolean }) {
         r={RADIUS}
         fill="none"
         strokeWidth={STROKE}
-        className="stroke-[color-mix(in_srgb,var(--text-primary)_14%,transparent)]"
+        className="stroke-[color-mix(in_srgb,var(--composer-fg)_14%,transparent)]"
       />
       <circle
         cx={SIZE / 2}
@@ -24,7 +24,7 @@ export function ContextRing({ left, low }: { left: number; low: boolean }) {
         strokeWidth={STROKE}
         strokeLinecap="round"
         strokeDasharray={`${CIRCUMFERENCE * used} ${CIRCUMFERENCE}`}
-        className={low ? "stroke-[var(--accent-amber)]" : "stroke-[var(--text-secondary)]"}
+        className={low ? "stroke-[var(--accent-amber)]" : "stroke-[var(--composer-fg-secondary)]"}
       />
     </svg>
   );

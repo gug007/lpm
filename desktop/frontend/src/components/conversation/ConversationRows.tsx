@@ -14,6 +14,7 @@ import { ConversationRowView } from "./ConversationRowView";
 import { CalloutRoomContext } from "./calloutRoom";
 import { COLUMN, RAIL } from "./conversationScope";
 import { guessHeight } from "./guessHeight";
+import { useAnchorRow } from "./useAnchorRow";
 import { useFoldedRows } from "./useFoldedRows";
 import { useHeldPlace, type HeldPlace } from "./useHeldPlace";
 import { useHeldRows, type HeldEnd } from "./useHeldRows";
@@ -36,6 +37,8 @@ export interface ConversationRowsPlace {
   startOf(id: string): number | undefined;
   /** The same for entry `id` wherever it's drawn, inside another row too. */
   startOfEntry(id: string): number | undefined;
+  /** Entry `id` at the top, as `toRow` does a row. False when it isn't drawn. */
+  toEntry(id: string): boolean;
   /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
   hold: HeldPlace["hold"];
   /** Lets that row go, and a move still on its way, for one made on purpose. */
@@ -158,6 +161,7 @@ export function ConversationRows({
     const at = pin ? pinnedPrompt(prompts, v.measurementsCache, offset + bar, offset + bar + ABOVE_ROW) : null;
     setPinned(at === null ? null : rows[at].id);
   };
+  const anchorRow = useAnchorRow(rows, full);
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     getScrollElement: () => scroller.current,
@@ -196,6 +200,7 @@ export function ConversationRows({
     const folding = folded.current.delete(String(item.key)) && delta < 0;
     return folding || !v.itemSizeCache.has(item.key) ? item.start < offset : item.end <= offset;
   };
+  anchorRow(virtualizer);
   const heldPlace = useHeldPlace(scroller, list, virtualizer);
   useLayoutEffect(() => repin.current(virtualizer), [pin, prompts, virtualizer, bar]);
   // The list tells of a scroll only when it draws other rows, which through a
@@ -282,6 +287,17 @@ export function ConversationRows({
       return el && entry
         ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
         : undefined;
+    },
+    // A row a fold just opened in has grown without the list having heard: told
+    // after the move, it would take the row to have grown above the reader.
+    toEntry: (id) => {
+      for (const row of list.current?.querySelectorAll<HTMLElement>(":scope > [data-index]") ?? []) {
+        virtualizer.resizeItem(Number(row.dataset.index), row.offsetHeight);
+      }
+      const start = moves.startOfEntry(id);
+      if (start === undefined) return false;
+      moves.toOffset(start - ABOVE_ROW);
+      return true;
     },
     hold: heldPlace.hold,
     letGo: () => {

@@ -97,6 +97,19 @@ final class ConversationDrawnRowTests: XCTestCase {
         }
     }
 
+    func testFindsTheReplyAPromptQuotesAndTheWorkToOpenForIt() {
+        let place = { (id: String, drawn: [ConversationDrawnRow]) in drawn.place(of: id, in: self.rows) }
+        for shown in [drawn(.normal), drawn(.focus), drawn(.detailed, shut: ["work:p1"])] {
+            XCTAssertEqual(place("m1", shown)?.row, "work:p1")
+            XCTAssertEqual(place("m1", shown)?.folded, true)
+            XCTAssertEqual(place("a1", shown)?.row, "a1")
+            XCTAssertEqual(place("a1", shown)?.folded, false)
+        }
+        XCTAssertEqual(place("m1", drawn(.detailed))?.row, "m1")
+        XCTAssertEqual(place("m1", drawn(.detailed))?.folded, false)
+        XCTAssertNil(place("gone", drawn(.normal)))
+    }
+
     @MainActor
     func testTheScreensRowsFollowTheView() {
         let cache = ConversationShownCache()

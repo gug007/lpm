@@ -1,14 +1,12 @@
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { formatDuration } from "../../jobsFormat";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { useDetailedChat } from "../../conversation/chatView";
-import { failedLabel } from "../../conversation/failures";
-import { workParts, type StepEntry } from "../../conversation/rows";
+import { workParts } from "../../conversation/rows";
 import type { WorkTally } from "../../conversation/workTally";
 import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationMark } from "./ConversationMark";
 import { ConversationFoldRow, FIRST_LINE } from "./ConversationFoldRow";
-import { ConversationSteps } from "./ConversationSteps";
 import { ConversationWorkPart } from "./ConversationWorkPart";
 import { RAIL, SURFACE, useFold } from "./conversationScope";
 import { LINE_TONES, StepLineContext } from "./stepLine";
@@ -16,8 +14,9 @@ import { LINE_TONES, StepLineContext } from "./stepLine";
 // A finished turn's work behind one line, how long it took and what it came
 // to, a part a kind of step, wrapping onto more lines rather than cut short in
 // a narrow pane; it opens to the steps and words between the
-// prompt and the answer. A step still failed when the turn ended shows under
-// the line while it's shut, so a failure never folds into a clean-looking turn.
+// prompt and the answer. Steps still failed are counted on it, so a failure never
+// folds into a clean-looking turn: quietly where the agent got past them, as most
+// are part of how it works, and in red where nothing worked after.
 // The compact chat draws the line as a plain one, as it does steps. Steps of a
 // turn still going have no time to say; theirs says the lines their edits came to.
 // In the detailed chat it's open until it's shut, with no `children` here: what it
@@ -35,12 +34,7 @@ export function ConversationWork({
 }) {
   const [shown, toggle] = useFold(id, useDetailedChat());
   const compact = useCompactChat();
-  const failed = failedLabel(work);
-  const allFailed = work.failed.length > 0 && work.failed.length === work.steps;
-  const failedSteps = useMemo<StepEntry[]>(
-    () => work.failed.map((item) => ({ kind: "tool", id: item.id, item })),
-    [work.failed],
-  );
+  const allFailed = work.failed > 0 && work.failed === work.steps;
   return (
     <div className={`flex flex-col ${compact ? "gap-0.5" : "gap-2.5"}`}>
       <div className={compact ? "-mx-1.5" : `overflow-hidden rounded-lg ${SURFACE}`}>
@@ -58,20 +52,18 @@ export function ConversationWork({
               {workParts(work).map((part) => (
                 <ConversationWorkPart key={part.kind} part={part} lines={part.kind === "edited" ? edits : undefined} />
               ))}
-              {failed.fixed && <span className="truncate">{failed.fixed}</span>}
-              {failed.open && <span className="truncate text-[var(--accent-red-text)]">{failed.open}</span>}
+              {work.fixed > 0 && <span className="truncate">{work.fixed} retried</span>}
+              {work.failed > 0 && (
+                <span className={`truncate ${work.stuck ? "text-[var(--accent-red-text)]" : ""}`}>{work.failed} failed</span>
+              )}
             </span>
           </ConversationFoldRow>
         </StepLineContext.Provider>
       </div>
-      {shown ? (
-        children && (
-          <div className={RAIL}>
-            <CalloutRoomContext.Provider value={false}>{children}</CalloutRoomContext.Provider>
-          </div>
-        )
-      ) : (
-        failedSteps.length > 0 && <ConversationSteps steps={failedSteps} />
+      {shown && children && (
+        <div className={RAIL}>
+          <CalloutRoomContext.Provider value={false}>{children}</CalloutRoomContext.Provider>
+        </div>
       )}
     </div>
   );

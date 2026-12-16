@@ -51,6 +51,10 @@
     <string name="conversation_proposal_waiting">Waiting for your approval</string>
     <string name="conversation_proposal_approved">Approved</string>
     <string name="conversation_proposal_declined">Not approved</string>
+    <plurals name="conversation_proposal_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
     <string name="conversation_proposal_copy">Copy Plan</string>
     <string name="conversation_proposal_open">Open Plan</string>
     <string name="conversation_asked_other">Something else…</string>

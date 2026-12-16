@@ -33,7 +33,7 @@ const reply: ConversationItem = { id: "r1", kind: "text", text: "The migration *
 const folds = new KeptFolds();
 
 function Quotes({ items, children }: { items: ConversationItem[]; children: (q: ReturnType<typeof usePromptQuotes>) => React.ReactNode }) {
-  return <>{children(usePromptQuotes(items, [], [], folds, { current: null }, "Claude"))}</>;
+  return <>{children(usePromptQuotes(items, [], [], folds, { current: null }, () => {}, "Claude"))}</>;
 }
 
 function show(node: React.ReactNode, items: ConversationItem[] = []) {

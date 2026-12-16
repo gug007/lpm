@@ -75,7 +75,7 @@ final class ConversationShownCache {
     }
 
     private func make(_ items: [ConversationItem], working: Bool, firstNew: String?, forks: [ConversationForkMark]) {
-        let rows = ConversationRow.rows(items, live: working, splitAt: firstNew, forks: forks)
+        let rows = ConversationRow.rows(working ? ConversationAsk.withoutQuestion(items) : items, live: working, splitAt: firstNew, forks: forks)
         let files = ConversationFileLinks.files(items)
         // The same links while no new file comes in, so the answers needn't be drawn again.
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }

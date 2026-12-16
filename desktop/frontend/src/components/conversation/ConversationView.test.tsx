@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationList } from "../../conversation/list";
-import type { ConversationItem } from "../../conversation/types";
+import type { ConversationItem, ToolItem } from "../../conversation/types";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 
 const seen = vi.hoisted(() => ({ answers: 0, lookups: 0, list: null as unknown as ConversationList }));
@@ -159,9 +159,30 @@ describe("ConversationView", () => {
     expect(awaiting()).toBe(true);
     expect(needsYou()).toBe(false);
     await settle(() => draw({ status: working }));
-    expect(awaiting()).toBe(true);
+    expect(awaiting()).toBe(false);
+    expect(container.textContent).toContain("Working");
     await settle(() => draw({ status: { state: "done", since: working.since, until: Date.UTC(2026, 11, 1, 12, 1) } }));
     expect(awaiting()).toBe(false);
+  });
+
+  it("shows the question the agent waits on once: on its card, then as a step with the answer", async () => {
+    const ask = (more: Partial<ToolItem>): ConversationItem => ({
+      id: "q1", kind: "tool", what: "other", verb: "Asking", subject: "Which one?", state: "running", ...more,
+    });
+    const next: ConversationItem = { id: "p-next", at: Date.UTC(2026, 11, 1, 12), kind: "prompt", text: "Fix it" };
+    const before = seen.list.items;
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...before, next, ask({})] };
+      draw({ status: { state: "needs-you", since: Date.UTC(2026, 11, 1, 12) } });
+    });
+    expect(container.textContent).toContain("Fix it");
+    expect(container.textContent).not.toContain("Asking");
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...before, next, ask({ verb: "Asked", state: "done", note: "The first" })] };
+      draw({ status: working });
+    });
+    expect(container.textContent).toContain("Which one?");
+    expect(container.textContent).toContain("The first");
   });
 
   it("docks a closing question only when it offers answers, though the composer takes the answer either way", async () => {

@@ -269,3 +269,34 @@ fn a_paused_turn_is_listed_with_its_shells() {
     pending().lock().unwrap().remove(&key);
     assert_eq!(store.list(project)[0].paused_at, 0);
 }
+
+#[test]
+fn a_prompt_starts_its_own_turn_only_once_the_last_one_stopped() {
+    let (project, key) = ("fresh-turn-test", "claude_code_s1");
+    let store = StatusStore::new();
+    assert!(!stopped(&store, project, key), "nothing is held");
+
+    let shell = Why {
+        waits: true,
+        drawing: false,
+    };
+    hold_for_test(project, key, shell);
+    assert!(stopped(&store, project, key));
+    store.note_report(project, key);
+    assert!(!stopped(&store, project, key), "its next turn is under way");
+
+    let store = StatusStore::new();
+    hold_for_test(
+        project,
+        key,
+        Why {
+            drawing: true,
+            ..shell
+        },
+    );
+    assert!(
+        !stopped(&store, project, key),
+        "a queued prompt may be running"
+    );
+    cancel(project, key);
+}

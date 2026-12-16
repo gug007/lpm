@@ -45,12 +45,10 @@ describe("steps the agent has written past", () => {
     expect(over(live([prompt("p"), edit("e1"), tool("x", "run", { state: "running" }), text("t")]))).toEqual([]);
   });
 
-  it("stay when the failures under the line would make it no shorter", () => {
-    const failed = (id: string) => tool(id, "edit", { path: id, state: "failed" });
-    expect(over(live([prompt("p"), edit("e1"), failed("f1"), text("t")]))).toEqual([]);
-    expect(over(live([prompt("p"), edit("e1"), edit("e2"), failed("f1"), text("t")]))).toEqual(["steps:e1"]);
-    const retried = [prompt("p"), failed("f1"), tool("f2", "edit", { subject: undefined, path: "f1" }), text("t")];
-    expect(over(live(retried))).toEqual(["steps:f1"]);
+  it("fold with a failure among them, which the line counts", () => {
+    const failed = tool("f1", "edit", { path: "f1", state: "failed" });
+    expect(over(live([prompt("p"), failed, text("t")]))).toEqual([]);
+    expect(over(live([prompt("p"), edit("e1"), failed, text("t")]))).toEqual(["steps:e1"]);
   });
 
   it("leave subagents and plans where they are", () => {

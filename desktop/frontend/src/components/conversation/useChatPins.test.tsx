@@ -20,8 +20,8 @@ const pin = (id: string): ChatPin => ({ id, label: id });
 const session = { provider: "claude" as const, sessionId: "s" };
 
 const toRow = vi.fn(() => true);
-const toOffset = vi.fn();
-const place = { current: { toRow, toOffset, startOfEntry: () => 640 } as unknown as ConversationRowsPlace };
+const toEntry = vi.fn(() => true);
+const place = { current: { toRow, toEntry } as unknown as ConversationRowsPlace };
 const leaveEnd = vi.fn();
 let kept: KeptFolds;
 let pins: ChatPins;
@@ -86,5 +86,5 @@ it("opens a finished turn's work to show a message folded into it", async () => 
   });
   expect(kept.get("work:p")).toBe(true);
   expect(toRow).toHaveBeenCalledWith("work:p");
-  expect(toOffset).toHaveBeenCalledWith(628);
+  expect(toEntry).toHaveBeenCalledWith("m");
 });

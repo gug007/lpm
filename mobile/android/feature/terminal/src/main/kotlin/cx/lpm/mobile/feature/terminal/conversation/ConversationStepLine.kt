@@ -41,8 +41,8 @@ private val PLAIN_FAILED_SHAPE = RoundedCornerShape(6.dp)
 internal val LocalStepLines = staticCompositionLocalOf { false }
 
 /**
- * A step's line, tinted red when its call failed, or a call inside an opened line. In a run
- * of steps a line is plain, out to the words' edge.
+ * A step's line, tinted red when what it stands for [failed], or a call inside an opened
+ * line. In a run of steps a line is plain, out to the words' edge.
  */
 @Composable
 internal fun StepBox(

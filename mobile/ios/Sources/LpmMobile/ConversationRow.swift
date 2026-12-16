@@ -111,21 +111,14 @@ struct ConversationWork: Equatable {
     /// what's none: "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more".
     let parts: [ConversationWorkPart]
     var rows: [ConversationRow]
-    /// Calls still failed when the turn ended, shown without opening it.
-    var failed: [ConversationItem] = []
-    /// Failed calls a later run of the same step put right: retried.
-    var fixed = 0
+    /// The calls that failed, counted on its line.
+    var failures = ConversationFailures([])
     /// Calls the work made, thoughts aside.
     var steps = 0
 
     /// Whether none of the calls worked: one failure among calls that did is told by
-    /// its red count, not by the line's mark.
-    var allFailed: Bool { !failed.isEmpty && failed.count == steps }
-
-    /// "1 failed", while a call is.
-    var failedLabel: String? { failed.isEmpty ? nil : "\(failed.count) failed" }
-    /// "1 retried": failures a later run of the same step put right.
-    var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) retried" }
+    /// its count, not by the line's mark.
+    var allFailed: Bool { failures.failed > 0 && failures.failed == steps }
 }
 
 /// "An hour later", "3 hours later".

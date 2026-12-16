@@ -4,6 +4,7 @@ import { rowHolds, type ConversationRow } from "../../conversation/rows";
 import type { ConversationItem, TextItem } from "../../conversation/types";
 import type { ConversationRowsPlace } from "./ConversationRows";
 import type { KeptFolds } from "./keptFolds";
+import { useToEntry } from "./useToEntry";
 
 // The reply a quote in a prompt came from.
 export interface QuoteSource {
@@ -30,15 +31,18 @@ function squashedReply(item: TextItem): string {
 
 // Where a prompt's quote came from, and the way back to it. Read from the
 // newest list when asked, so a prompt isn't drawn again as the list grows. A
-// reply in work that isn't among the rows `shown` has that work opened first.
+// reply folded into a turn's work, or in work that isn't among the rows
+// `shown`, has that work opened first.
 export function usePromptQuotes(
   items: ConversationItem[],
   rows: ConversationRow[],
   shown: ConversationRow[],
   kept: KeptFolds,
   place: RefObject<ConversationRowsPlace | null>,
+  leaveEnd: () => void,
   agent: string,
 ) {
+  const toEntry = useToEntry(kept, place, leaveEnd);
   const latest = useRef({ items, rows, shown, agent });
   latest.current = { items, rows, shown, agent };
   return useMemo(
@@ -55,18 +59,13 @@ export function usePromptQuotes(
         return null;
       },
       showItem: (id: string) => {
-        const { rows, shown } = latest.current;
-        const row = shown.find((r) => rowHolds(r, id));
-        if (row) {
-          place.current?.toRow(row.id);
-          return;
-        }
-        const left = rows.find((r) => rowHolds(r, id));
-        if (!left) return;
-        kept.show(left.id);
-        requestAnimationFrame(() => place.current?.toRow(left.id));
+        const holder = (among: ConversationRow[]) => among.find((r) => rowHolds(r, id));
+        const row = holder(latest.current.shown) ?? holder(latest.current.rows);
+        if (!row) return;
+        const folded = row.kind === "work" && !row.open;
+        toEntry(id, row.id, folded ? () => holder(latest.current.shown)?.id : undefined);
       },
     }),
-    [place, kept],
+    [toEntry],
   );
 }

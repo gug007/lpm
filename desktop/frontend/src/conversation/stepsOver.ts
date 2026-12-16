@@ -1,4 +1,3 @@
-import { failures } from "./failures";
 import type { ConversationRow, StepEntry } from "./rows";
 import { isThought } from "./stepLines";
 import type { ToolItem } from "./types";
@@ -13,10 +12,10 @@ export function markOver(rows: ConversationRow[]): ConversationRow[] {
   return rows.map((row, i) => (i < words && row.kind === "steps" && folds(row.steps) ? { ...row, over: true } : row));
 }
 
-// One line, with the calls still failed under it, has to come out shorter than
-// the run; a thought's line is none it saves. A call still running stays in view.
+// One line has to come out shorter than the run; a thought's line is none it
+// saves. A call still running stays in view.
 function folds(steps: StepEntry[]): boolean {
   const calls = callsOf(steps);
   const lines = steps.filter((entry) => !isThought(entry)).length;
-  return lines > 1 + failures(calls).failed.length && calls.every((call) => call.state !== "running");
+  return lines > 1 && calls.every((call) => call.state !== "running");
 }

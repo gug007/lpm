@@ -56,6 +56,15 @@ class ConversationAskTest {
     }
 
     @Test
+    fun `the question the agent waits on is no step until it's answered`() {
+        val question = tool("q", what = "other", verb = "Asking", subject = "Which one?")
+        val going = listOf(prompt("p"), tool("a"), question)
+        assertEquals(listOf("p", "a"), ConversationAsk.withoutQuestion(going).map { it.id })
+        val past = listOf(prompt("p"), question, prompt("n"), tool("r", verb = "Asked"))
+        assertEquals(past, ConversationAsk.withoutQuestion(past))
+    }
+
+    @Test
     fun `the card's step is the call the question names, of several at once`() {
         val steps = ConversationAsk.askedSteps(
             listOf(

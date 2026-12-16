@@ -57,7 +57,7 @@ import { forwardedTo } from "../conversation/agentsTray";
 import { setOpenAgent, useOpenAgent } from "../store/agentTray";
 import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
-import type { AgentSessionRef } from "../agentSession";
+import { isAgentSessionProvider, type AgentSessionRef } from "../agentSession";
 import { heldBySwitch, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
 import { useAgentModelName, useAgentModelPicks } from "../store/agentModelPicks";
 import {
@@ -2690,6 +2690,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   const busy = rewrite !== null;
   const shell = !busy && !answer.kind && !askAnswer.target && !shellAtPrompt && runsAsShell(agentName, lead);
+  // A prompt typed into the turn under way, which these agents take at their next step.
+  const midTurn = agentWorking && canQueue && !shell && !forwardTo && isAgentSessionProvider(agentName);
   const showActions = ai.anyAvailable && !guest;
 
   return (
@@ -2822,7 +2824,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                 ? `Message ${forwardTo}…`
                 : launch && !answer.kind
                   ? launch.placeholder
-                  : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
+                  : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked, midTurn })}
           </div>
         )}
         </div>
@@ -2923,6 +2925,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
           stop={agentWorking ? { onStop: agentStop.stop, keys: stopKeys(inChat) } : undefined}
+          midTurn={midTurn}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />

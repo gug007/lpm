@@ -94,6 +94,14 @@ extension [ConversationDrawnRow] {
         last { $0.row.holds(id) }
     }
 
+    /// The row of the chat's `rows` to go to for entry `id`, and whether it's `folded`
+    /// there with a turn's work, which has to open to show it.
+    func place(of id: String, in rows: [ConversationRow]) -> (row: String, folded: Bool)? {
+        guard let row = holder(of: id)?.row ?? rows.first(where: { $0.holds(id) }) else { return nil }
+        if case .work = row { return (row.id, true) }
+        return (row.id, false)
+    }
+
     /// The row entry `id` is in, or the next one down when this view of the chat, all
     /// of which is `rows`, leaves it out.
     func row(at id: String, of rows: [ConversationRow]) -> String? {

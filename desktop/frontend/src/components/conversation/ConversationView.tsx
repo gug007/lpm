@@ -3,6 +3,7 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
+import { withoutQuestion } from "../../conversation/ask";
 import { useChatView } from "../../conversation/chatView";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { forkMarksKey, type ForkMark } from "../../conversation/forkMarks";
@@ -125,7 +126,7 @@ export function ConversationView({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
   const forkMarks = useMemo(() => forks ?? [], [forksKey]);
   const rows = useMemo(
-    () => conversationRows(list.items, working, { splitAt: firstNewId, forks: forkMarks }),
+    () => conversationRows(working ? withoutQuestion(list.items) : list.items, working, { splitAt: firstNewId, forks: forkMarks }),
     [list.items, working, firstNewId, forkMarks],
   );
   const focus = useChatView() === "focus";
@@ -140,7 +141,7 @@ export function ConversationView({
   });
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
-  // until the agent writes something back.
+  // until the agent writes something back or its working line shows.
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued && !prompt.failed && !prompt.panel) ||
@@ -160,7 +161,8 @@ export function ConversationView({
   );
   // A slash command's panel is its prompt's to point to.
   const panel = pending.some((prompt) => prompt.panel || prompt.text.startsWith("/"));
-  const screenAsk = useScreenAsk(active && !busy && !needsYou && !panel ? terminalId : null);
+  const readsScreen = active && !needsYou && !panel && (!busy || provider === "claude");
+  const screenAsk = useScreenAsk(readsScreen ? terminalId : null, busy);
   const answers = asked !== null || waitingOn !== null;
   useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
   useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
@@ -215,7 +217,7 @@ export function ConversationView({
   const { view, shown } = useChatRows(rows, kept, revealed);
   const newRow = useMemo(() => (firstNewId ? rowAt(firstNewId, rows, shown) : undefined), [rows, shown, firstNewId]);
   useFindIntent(find, sessionId, active, focusField);
-  const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, providerMeta(provider).short);
+  const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, leaveEnd, providerMeta(provider).short);
   const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
   const pinsShown = pins.placed.length > 0 && !agentOpen;
   const { toggle: pin, pinned, arrived } = pins;
@@ -260,7 +262,7 @@ export function ConversationView({
     [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived],
   );
   const lateAsk = useLateAsk(needsYou, busy);
-  const workingShown = busy && !lateAsk.asking;
+  const workingShown = busy && !lateAsk.asking && !screenAsk;
   const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || Boolean(list.error);
   const unstarted = list.items.length === 0 && !live && pending.length === 0;
 
@@ -321,7 +323,7 @@ export function ConversationView({
                         onShowTerminal={onShowTerminal}
                       />
                     ))}
-                    {awaiting && <ConversationAwaiting />}
+                    {awaiting && !workingShown && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
                     {status && workingShown && (
                       <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} covered={agentOpen} />

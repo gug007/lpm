@@ -89,7 +89,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  * - a turn the reader stopped says, at the stop, the to-dos it had done, the files it had
  *   edited and what was next;
  * - a failed call that a later run of the same step in its turn put right is retried,
- *   the live turn's too, so it reads the same everywhere;
+ *   the live turn's too, so it reads the same everywhere, and one another step worked
+ *   after is one the agent got past;
  * - a day divider where the date changes, the first only when it isn't [today], and a
  *   gap where a prompt comes over an hour after what came before;
  * - a rule where this chat and a fork of it part ([ConversationForkPlacer]).
@@ -119,7 +120,7 @@ fun ConversationRow.Companion.rows(
     val starts = items.indices.filter { it == 0 || items[it].startsTurn }
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
-        val turn = markRetried(items.subList(start, starts.getOrElse(n + 1) { items.size }))
+        val turn = markFailures(items.subList(start, starts.getOrElse(n + 1) { items.size }))
         val finished = n < starts.lastIndex || !live
         val prompt = turn.first().takeIf { it.startsTurn }
         forked.before(turn).mapTo(rows) { ConversationRow.Fork(it) }

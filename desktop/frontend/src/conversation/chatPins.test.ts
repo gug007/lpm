@@ -26,6 +26,12 @@ describe("placePins", () => {
     expect(placePins([pin("a1"), pin("old")], rows, true)).toEqual([{ pin: pin("old") }, { pin: pin("a1"), row: "a1" }]);
     expect(placePins([pin("a1"), pin("old")], rows, false)).toEqual([{ pin: pin("a1"), row: "a1" }]);
   });
+
+  it("leaves out one rewound away while older messages aren't loaded", () => {
+    const older = { ...pin("older"), at: 900 };
+    const rewound = { ...pin("rewound"), at: 5000 };
+    expect(placePins([older, rewound, pin("a1")], rows, true, 1000)).toEqual([{ pin: older }, { pin: pin("a1"), row: "a1" }]);
+  });
 });
 
 describe("pinAbove", () => {

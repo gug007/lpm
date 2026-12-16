@@ -79,11 +79,15 @@ describe.each(["compact", "comfortable"] as const)("ConversationStepsRow, %s", (
     expect(said()).not.toContain("worker.ts");
   });
 
-  it("shows a step still failed under the line", () => {
-    show(true, [...steps, step("lint", { what: "run", verb: "Ran", path: undefined, state: "failed", note: "exit 1" })]);
-    expect(said()).toContain("1 failed");
-    expect(said()).toContain("lint");
-    expect(said()).not.toContain("worker.ts");
+  it("counts a step still failed on the line, in red only when nothing worked after it", () => {
+    const lint: Partial<ToolItem> = { what: "run", verb: "Ran", path: undefined, state: "failed", note: "exit 1" };
+    const count = () => [...host.querySelectorAll("span")].find((span) => span.textContent === "1 failed")!;
+    show(true, [...steps, step("lint", lint)]);
+    expect(count().className).toContain("--accent-red-text");
+    expect(said()).not.toContain("lint");
+    show(true, [step("lint", { ...lint, gotPast: true }), ...steps]);
+    expect(count().className).not.toContain("--accent-red");
+    expect(said()).not.toContain("lint");
   });
 
   it("leaves steps the reader has one open in as they are", () => {

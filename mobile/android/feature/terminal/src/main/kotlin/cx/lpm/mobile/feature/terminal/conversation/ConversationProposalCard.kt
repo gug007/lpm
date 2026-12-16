@@ -35,16 +35,16 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
-import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationProposal
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * A plan the agent put up for approval, as the document it is: where it stands, its
- * start, the rest on asking, and the whole of it full screen. iOS
- * `ConversationProposalCard`, the desktop's ConversationProposal.
+ * A plan the agent put up for approval, as the document it is: its start, the rest on
+ * asking, and the whole of it full screen. Once answered, it's a line
+ * ([ConversationProposalFold]). iOS `ConversationProposalCard`, the desktop's
+ * ConversationProposal.
  */
 @Composable
 internal fun ConversationProposalCard(
@@ -52,13 +52,15 @@ internal fun ConversationProposalCard(
     live: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val state = ConversationProposal.state(row.tool, live)
+    if (state != ConversationProposal.State.Waiting) {
+        ConversationProposalFold(row, state, modifier)
+        return
+    }
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.footnote
-    val state = ConversationProposal.state(row.tool, live)
     val held = remember(row.plan) { ConversationProposal.held(row.plan) }
     var shown by rememberSaveable(row.id) { mutableStateOf(false) }
-    var document by remember { mutableStateOf(false) }
-    val copy = rememberCopy()
     val clipped = held && !shown
     Column(
         modifier
@@ -90,18 +92,7 @@ internal fun ConversationProposalCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            PlainIconButton(
-                icon = painterResource(DesignR.drawable.ic_content_copy),
-                contentDescription = stringResource(R.string.conversation_proposal_copy),
-                onClick = { copy(row.plan) },
-                tint = colors.secondaryLabel
-            )
-            PlainIconButton(
-                icon = painterResource(DesignR.drawable.ic_open_in_full),
-                contentDescription = stringResource(R.string.conversation_proposal_open),
-                onClick = { document = true },
-                tint = colors.secondaryLabel
-            )
+            ConversationProposalActions(row.plan, state)
         }
         Box(
             if (clipped) {
@@ -132,7 +123,6 @@ internal fun ConversationProposalCard(
             )
         }
     }
-    if (document) ConversationProposalSheet(row.plan, state, onDismiss = { document = false })
 }
 
 internal fun proposalLabel(state: ConversationProposal.State): Int = when (state) {
@@ -142,7 +132,7 @@ internal fun proposalLabel(state: ConversationProposal.State): Int = when (state
 }
 
 @Composable
-private fun proposalTone(state: ConversationProposal.State): Color = when (state) {
+internal fun proposalTone(state: ConversationProposal.State): Color = when (state) {
     ConversationProposal.State.Waiting -> LpmTheme.colors.orange
     ConversationProposal.State.Approved -> LpmTheme.colors.green
     ConversationProposal.State.Declined -> LpmTheme.colors.secondaryLabel

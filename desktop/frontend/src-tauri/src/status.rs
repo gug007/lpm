@@ -59,6 +59,11 @@ pub struct StatusEntry {
     /// UserPromptSubmit having fired at queue time.
     #[serde(skip)]
     pub queued: u32,
+    /// A Running that starts a turn of its own, though the entry it replaces
+    /// still shows the last one going: that one only waits beside background
+    /// work (donehold.rs), or was stopped (agentturn.rs). Used up as it's stored.
+    #[serde(skip)]
+    pub fresh: bool,
     /// When the agent last reported this state, a re-report included: the dedup
     /// keeps `timestamp` at the first one, but each says the agent is still here.
     #[serde(skip)]
@@ -134,6 +139,8 @@ impl StatusEntry {
 /// report, like one with nothing before it, starts a fresh turn rather than
 /// timing the new work from the start of the failed one.
 fn carry_turn(existing: Option<&StatusEntry>, incoming: &mut StatusEntry) {
+    let fresh = std::mem::take(&mut incoming.fresh);
+    let existing = existing.filter(|_| !fresh);
     let started = existing.filter(|e| is_live(&e.value)).map(|e| {
         if e.turn_start > 0 {
             e.turn_start
@@ -209,9 +216,11 @@ const MOVED_CAP: usize = 256;
 
 /// Dedup gate (status.go shouldReplace): re-reporting the same status emits no
 /// event, so timestamp and pid don't count. The pane does: a report that only
-/// moves an agent to another tab must still move its badge there.
+/// moves an agent to another tab must still move its badge there. So does a new
+/// turn, which the same value can start.
 fn should_replace(existing: &StatusEntry, incoming: &StatusEntry) -> bool {
-    existing.value != incoming.value
+    incoming.fresh
+        || existing.value != incoming.value
         || existing.icon != incoming.icon
         || existing.color != incoming.color
         || existing.priority != incoming.priority
@@ -971,6 +980,37 @@ mod tests {
         let e = only(&s, "p");
         assert_eq!(e.turn_start, 300);
         assert_eq!(e.ended_at, 0, "the finish stamp does not outlive its turn");
+    }
+
+    #[test]
+    fn a_prompt_beside_background_work_starts_its_own_turn() {
+        let s = StatusStore::new();
+        s.set("p", entry("k", STATUS_RUNNING, 0, 100, "p-1"));
+        s.queue_prompt("p", "k");
+        let mut next = entry("k", STATUS_RUNNING, 0, 300, "p-1");
+        next.fresh = true;
+        let held = s.store("p", next).expect("a new turn");
+        assert_eq!(
+            (held.turn_start, held.timestamp, held.queued),
+            (300, 300, 0)
+        );
+        s.set("p", entry("k", STATUS_RUNNING, 0, 350, "p-1"));
+        s.set("p", entry("k", STATUS_DONE, 0, 400, "p-1"));
+        let e = only(&s, "p");
+        assert_eq!((e.turn_start, e.ended_at), (300, 400));
+    }
+
+    #[test]
+    fn a_prompt_queued_behind_a_stopped_turn_starts_its_own() {
+        let s = StatusStore::new();
+        s.set("p", entry("k", STATUS_RUNNING, 0, 100, "p-1"));
+        s.queue_prompt("p", "k");
+        let seen = only(&s, "p");
+        let mut next = entry("k", STATUS_RUNNING, 0, 300, "p-1");
+        next.fresh = true;
+        assert!(s.replace_if_unchanged("p", &seen, next));
+        let e = only(&s, "p");
+        assert_eq!((e.turn_start, e.queued, e.fresh), (300, 0, false));
     }
 
     #[test]

@@ -19,7 +19,7 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
     <>
       {(title || dialog.question) && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-          <span className="min-w-0 whitespace-pre-line break-words" title={step?.path}>{title ?? dialog.question}</span>
+          <span className="min-w-0 whitespace-pre-wrap break-words" title={step?.path}>{title ?? dialog.question}</span>
           {counts && (
             <span className="text-xs font-medium tabular-nums leading-none">
               <span className="text-[var(--accent-green-text)]">+{counts.added}</span>{" "}

@@ -149,6 +149,55 @@ it("goes to the end through rows it hasn't drawn", async () => {
   expect(scroller.scrollTop + 400).toBe(shownAt("a199") + ROW);
 });
 
+describe("earlier entries that fold the turn the reader is on", () => {
+  const step = (id: string): ConversationRow => ({
+    kind: "steps",
+    id: `steps:${id}`,
+    steps: [{ kind: "tool", id, item: { id, kind: "tool", what: "run", verb: "Ran", state: "done" } }],
+  });
+  const earlier = rows.map((row) => ({ ...row, id: `e${row.id}` }));
+  const steps = Array.from({ length: 30 }, (_, i) => step(`s${i}`));
+  const folded: ConversationRow = { kind: "work", id: "work:p", work: { rows: steps } as never };
+  const prepended = [...earlier, folded, ...rows];
+  const on = (id: string) => shownAt(id) - scroller.scrollTop;
+
+  it("keeps the next row that stayed where it was", async () => {
+    await act(async () => draw({ rows: [...steps, ...rows] }));
+    await moved(() => place.current!.toRow("steps:s27"));
+    scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: 10 }));
+    await scrollTo(shownAt("steps:s27") + 10);
+    expect(on("a0")).toBe(3 * ROW - 10);
+    await moved(() => draw({ rows: prepended }));
+    expect(on("a0")).toBe(3 * ROW - 10);
+  });
+
+  it("goes to the turn's work when all of the screen folded into it", async () => {
+    await act(async () => draw({ rows: [...steps, ...rows] }));
+    await scrollTo(shownAt("steps:s4") + 10);
+    await moved(() => draw({ rows: prepended }));
+    expect(on("work:p")).toBe(0);
+  });
+});
+
+it("brings an entry in a row that just grew to the top", async () => {
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const row = this.closest<HTMLElement>("[data-row]");
+    const inside = this.hasAttribute("data-entry") ? 120 : 0;
+    return DOMRect.fromRect({ y: row ? parseFloat(row.style.top) + inside - scroller.scrollTop : 0, height: ROW });
+  });
+  await moved(() => place.current!.toRow("a60"));
+  scroller.querySelector('[data-row="a60"] p')!.setAttribute("data-entry", "inner");
+  const grown = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.row === "a60" ? 300 : this.dataset.row === undefined ? 0 : ROW;
+  });
+  await moved(() => expect(place.current!.toEntry("inner")).toBe(true));
+  expect(scroller.scrollTop).toBe(shownAt("a60") + 120 - 12);
+  expect(shownAt("a61")).toBe(shownAt("a60") + 300);
+  expect(place.current!.toEntry("nope")).toBe(false);
+  rect.mockRestore();
+  grown.mockRestore();
+});
+
 describe("holding the reader's row while find reshapes the rows", () => {
   // Each row sits on the screen where its `top` is, less how far it's scrolled.
   let rect: { mockRestore(): void };

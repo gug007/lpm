@@ -21,9 +21,15 @@ export interface PlacedPin {
 }
 
 // The pins in the conversation's order: the ones further back than what's
-// loaded, then the rest where their messages are. Once everything is loaded, a
-// pin whose message isn't there was rewound away, and is left out.
-export function placePins(pins: readonly ChatPin[], rows: readonly ConversationRow[], more: boolean): PlacedPin[] {
+// loaded, then the rest where their messages are. A pin whose message should be
+// there and isn't was rewound away, and is left out: one from after `since`, when
+// the oldest entry loaded was written, or any once everything is loaded.
+export function placePins(
+  pins: readonly ChatPin[],
+  rows: readonly ConversationRow[],
+  more: boolean,
+  since = Infinity,
+): PlacedPin[] {
   if (pins.length === 0) return [];
   const left = new Map(pins.map((pin) => [pin.id, pin]));
   const placed: PlacedPin[] = [];
@@ -43,7 +49,8 @@ export function placePins(pins: readonly ChatPin[], rows: readonly ConversationR
     if (left.size === 0) break;
     look(row, row.id, false);
   }
-  return more ? [...[...left.values()].map((pin) => ({ pin })), ...placed] : placed;
+  const unloaded = more ? [...left.values()].filter((pin) => (pin.at ?? 0) <= since) : [];
+  return [...unloaded.map((pin) => ({ pin })), ...placed];
 }
 
 // Which pin the bar shows: the last one that starts above the top of the

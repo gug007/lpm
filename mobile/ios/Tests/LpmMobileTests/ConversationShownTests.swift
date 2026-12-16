@@ -56,6 +56,15 @@ final class ConversationShownTests: XCTestCase {
         XCTAssertEqual(done.rows.map(\.id), ["p", "work:p", "a"])
     }
 
+    func testTheQuestionAnAgentWaitsOnIsNoRowWhileItsTurnIsOn() {
+        let question = ConversationItem(["id": "q", "kind": "tool", "what": "other", "verb": "Asking",
+                                         "subject": "Which one?", "state": "running"])!
+        let items = [prompt("p"), read("r", "src/a.ts"), question]
+        let holds = { (shown: ConversationShown) in shown.rows.contains { $0.holds("q") } }
+        XCTAssertFalse(holds(ConversationShownCache().shown(items, live: true, firstNew: nil)))
+        XCTAssertTrue(holds(ConversationShownCache().shown(items, live: false, firstNew: nil)))
+    }
+
     func testAStatusWithNoEntriesAfterItIsTakenOnceItHolds() {
         let cache = ConversationShownCache()
         let items = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts"), answer("a")]

@@ -36,6 +36,16 @@ final class ConversationPinTests: XCTestCase {
         XCTAssertEqual(place(["far", "a1"]).map(\.id), ["a1"])
     }
 
+    func testDropsAPinRewoundAwayWhileOlderMessagesArentLoaded() {
+        let at = { (id: String, seconds: Double) in
+            ConversationPin(id: id, at: Date(timeIntervalSince1970: seconds), label: id)
+        }
+        let placed = PlacedPin.place([at("older", 1), at("rewound", 9), pin("a1")],
+                                     in: ConversationRow.rows(items, live: false), more: true,
+                                     since: Date(timeIntervalSince1970: 5))
+        XCTAssertEqual(placed.map(\.id), ["older", "a1"])
+    }
+
     func testShowsTheLastPinAboveTheTopOfTheScreen() {
         let rows = ConversationRow.rows(items, live: false)
         let placed = place(["p1", "a1", "a2"])

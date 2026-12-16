@@ -21,6 +21,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationFailures
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
@@ -31,8 +32,8 @@ import kotlinx.coroutines.delay
 
 /**
  * One thing the agent did, on a line of a steps card that opens to what it was given
- * and what came back. [nested] inside an opened run of calls, which is the line around it.
- * [aside] ends the line, a control of its own.
+ * and what came back. One that failed says so by its mark alone. [nested] inside an opened
+ * run of calls, which is the line around it. [aside] ends the line, a control of its own.
  */
 @Composable
 internal fun ConversationToolRow(
@@ -68,7 +69,7 @@ internal fun ConversationToolRow(
     }
     StepBox(
         nested = nested,
-        failed = tone == MarkTone.Failed,
+        failed = false,
         modifier = modifier,
         menu = {
             ConversationStepMenu(
@@ -126,8 +127,9 @@ internal fun ConversationToolRow(
 /**
  * A run of calls on one line, opening to each of them: reads and searches ("Read 3 files,
  * searched twice"), or commands that are over, the way the terminal shows them ("Ran 6
- * commands · 1 failed · 1 retried": failures still open in red, those a later run of the
- * same command put right in tertiary). [aside] ends the line, a control of its own.
+ * commands · 1 failed · 1 retried": in red only when nothing worked after a failure, those
+ * a later run of the same command put right in tertiary). [aside] ends the line, a control
+ * of its own.
  */
 @Composable
 internal fun ConversationCalls(
@@ -139,8 +141,7 @@ internal fun ConversationCalls(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val steps = run.items.mapNotNull { it.tool?.takeIf { tool -> !tool.isThought } }
-    val failed = steps.count { it.state == ConversationTool.State.Failed && !it.retried }
-    val retried = steps.count { it.retried }
+    val (failed, retried, stuck) = ConversationFailures.of(steps)
     val running = steps.lastOrNull()?.takeIf { it.isRunning }
     // Failed only when none worked; a failure among calls that did shows in the count.
     val allFailed = failed > 0 && failed == steps.size
@@ -180,7 +181,7 @@ internal fun ConversationCalls(
             aside = aside
         ) {
             Text(
-                text = stepWords(label, note = note, failed = true, tried = tried),
+                text = stepWords(label, note = note, stuck = stuck, tried = tried),
                 modifier = Modifier.weight(1f, fill = false),
                 style = LpmTheme.typography.subheadline,
                 maxLines = stepLineLimit(),
@@ -224,25 +225,25 @@ private fun withLink(
 private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(
     verb(tool, stopped),
     note = note(tool, stopped),
-    failed = tool.state == ConversationTool.State.Failed,
     subject = tool.subject,
     code = tool.code,
     retried = tool.retried
 )
 
 /**
- * A step line's words: what was done, what on, and how it went, in red when that's a
- * failure, then [tried], how many failures were put right. A [retried] line, a failure a
- * later run of the same step put right, recedes: all but its subject tertiary. The
- * line sits right among the agent's words, so all of it is quieter than they are.
+ * A step line's words: what was done, what on, and how it went, in red only when it's
+ * [stuck] on a failure nothing worked after, then [tried], how many failures were put
+ * right. A [retried] line, a failure a later run of the same step put right, recedes: all
+ * but its subject tertiary. The line sits right among the agent's words, so all of it is
+ * quieter than they are.
  */
 @Composable
 internal fun stepWords(
     lead: String,
     note: String,
-    failed: Boolean,
     subject: String = "",
     code: Boolean = false,
+    stuck: Boolean = false,
     retried: Boolean = false,
     tried: String = ""
 ): AnnotatedString {
@@ -260,7 +261,7 @@ internal fun stepWords(
             ) { append(subject) }
         }
         if (note.isNotEmpty()) {
-            withStyle(SpanStyle(color = if (failed && !retried) colors.red else muted)) {
+            withStyle(SpanStyle(color = if (stuck) colors.red else muted)) {
                 append(" · $note")
             }
         }

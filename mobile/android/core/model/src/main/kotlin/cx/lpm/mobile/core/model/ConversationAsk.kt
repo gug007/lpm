@@ -36,6 +36,15 @@ object ConversationAsk {
         }
 
     /**
+     * The live turn's entries without the question the agent waits on, which its card and
+     * the working line before it say: the step comes back with the answer.
+     */
+    fun withoutQuestion(items: List<ConversationItem>): List<ConversationItem> {
+        val asking = askedSteps(items).filter { it.tool?.verb == QUESTION_VERB }.map { it.id }
+        return if (asking.isEmpty()) items else items.filter { it.id !in asking }
+    }
+
+    /**
      * The step the question card shows whole: the call [dialog] names — of several at
      * once, the first it asks about — or the only one running. Not the agent's own
      * question, which the card already reads off the screen, nor for a notice, which asks

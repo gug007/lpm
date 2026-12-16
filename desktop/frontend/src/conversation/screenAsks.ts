@@ -1,0 +1,9 @@
+import { readAgentDialog } from "../agentDialogScreen";
+import { screenRows } from "./agentScreen";
+import { showsInput } from "./rewindScreen";
+
+/** Whether `terminalId`'s screen asks something. A question takes the place of
+ *  the agent's input box: what reads like one while the box is up is a numbered
+ *  message being written in it, or the answer above it. */
+export const screenAsks = (terminalId: string): boolean =>
+  !showsInput(screenRows(terminalId)) && readAgentDialog(terminalId) !== null;

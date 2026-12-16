@@ -107,6 +107,7 @@ import { startSendLaterRunner } from "./sendLater/runner";
 import { openTab, startOpenLinks } from "./openLinks";
 import { startRevealRequests } from "./revealRequest";
 import { startSendRequests } from "./sendRequest";
+import { startScreenAskRequests } from "./conversation/screenAskRequests";
 import { startTabHistory } from "./tabHistoryRecorder";
 import { ClaudePoolConsentDialog } from "./components/ClaudePoolConsentDialog";
 import { ClaudeTabAccountQuestion } from "./components/ClaudeTabAccountQuestion";
@@ -215,6 +216,7 @@ export default function App() {
   useEffect(() => startOpenLinks(), []);
   useEffect(() => startRevealRequests(), []);
   useEffect(() => startSendRequests(), []);
+  useEffect(() => startScreenAskRequests(), []);
   useEffect(() => startTabHistory(), []);
   usePeerDispatcher();
   const { state: peerState, loaded: peersLoaded } = usePeerState();

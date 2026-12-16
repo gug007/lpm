@@ -6,15 +6,31 @@
 // answer. The twin of agent_dialog_unnumbered.rs.
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
-import { carriesOn, isBlank, KEY_HINT, readBody, SOLID_RULE, splitBody, splitTitled, TYPED } from "./agentDialogBody";
+import {
+  carriesOn,
+  GUTTER,
+  isBlank,
+  KEY_HINT,
+  readBody,
+  readRemarks,
+  SOLID_RULE,
+  splitBody,
+  splitTitled,
+  TYPED,
+} from "./agentDialogBody";
 import { ESC } from "./agentDialogForm";
-import { arrowsTo, SHIFT_TAB, SUBMIT_KEY, withInputs } from "./agentDialogInput";
+import { AMEND_HINT, AMENDED, arrowsTo, SHIFT_TAB, SUBMIT_KEY, withInputs } from "./agentDialogInput";
 import { capitalized } from "./speech";
 
 // The highlighted row.
 const MARKED = /^(\s*[❯›▶]\s+)\S/;
 const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 const CANCEL_HINT = /\besc to cancel\b/i;
+// A second row of the hint: "ctrl+g to edit script in $EDITOR".
+const MORE_HINT = /^\s*ctrl\+\S+ to \S/i;
+// How much of a dialog taller than the screen is above it, between its options
+// and its hint.
+const CUT_ROW = /^\s*↑ \d+ more lines?\s*$/;
 const TICK_HINT = /^\s*space to select\b/i;
 const BOX = /^\s*([❯›▶]\s+)?\[(.)\]\s+(\S.*?)\s*$/;
 const GO_ROW = /^\s*([❯›▶]\s+)?(\S.*?)\s*$/;
@@ -32,25 +48,31 @@ export function readUnnumbered(lines: string[], cols: number): AgentDialog | nul
 /** The options over the hint: the block of rows above it, one of them marked,
  *  each option's label starting in the column the marked row's does, where a
  *  label the CLI wrapped also carries on. Rows indented further describe the
- *  option above. Over the hint that only Esc cancels, the question sits right on
- *  the options, further out than them. */
-function readMarked(lines: string[], hint: number, cols: number): AgentDialog | null {
+ *  option above. The question may sit right on the options, further out than
+ *  them, and has to over a hint that only Esc cancels, unless Tab amends the
+ *  answer or a key edits what's asked about: a workflow asks at the top, over
+ *  what it will do or its script. */
+function readMarked(lines: string[], last: number, cols: number): AgentDialog | null {
+  const hint = last > 0 && MORE_HINT.test(lines[last]) ? last - 1 : last;
   const confirms = CONFIRM_HINT.test(lines[hint]);
   if (!confirms && !CANCEL_HINT.test(lines[hint])) return null;
-  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
+  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line) && !CUT_ROW.test(line));
   if (end < 0) return null;
   let start = end;
   while (start > 0 && !isBlank(lines[start - 1])) start--;
   const marked = lines.slice(start, end + 1).filter((line) => MARKED.test(line));
   if (marked.length !== 1) return null;
   const column = MARKED.exec(marked[0])![1].length;
-  if (!confirms) {
-    // Claude's own prompt is marked in the first column.
-    if (!/^\s/.test(marked[0])) return null;
-    const top = start;
-    while (start < end && !MARKED.test(lines[start]) && lines[start].search(/\S/) < column) start++;
-    if (start === top || !lines[start - 1].trimEnd().endsWith("?")) return null;
-  }
+  // Claude's own prompt is marked in the first column.
+  if (!confirms && !/^\s/.test(marked[0])) return null;
+  const top = start;
+  while (start < end && !MARKED.test(lines[start]) && lines[start].search(/\S/) < column) start++;
+  const asked = start > top && lines[start - 1].trimEnd().endsWith("?");
+  if (start > top && !asked) return null;
+  const body = readBody(lines, start);
+  const amends = AMEND_HINT.test(lines[hint]) || AMENDED.test(marked[0].slice(column).trim());
+  const askedAbove = !confirms && !asked;
+  if (askedAbove && !((amends || hint < last) && body.some((row) => row.endsWith("?")))) return null;
   const options: AgentDialogOption[] = [];
   let above = 0;
   for (const line of lines.slice(start, end + 1)) {
@@ -75,10 +97,15 @@ function readMarked(lines: string[], hint: number, cols: number): AgentDialog | 
     const label = option.label.replace(KEY_HINT, "");
     return { ...option, label, typed: TYPED.test(label) };
   });
-  const body = readBody(lines, start);
-  return confirms
-    ? { ...splitTitled(body), options: read, unnumbered: true }
-    : { ...splitBody(body, cols), options: withInputs(read, [], [lines[hint]]), unnumbered: true };
+  if (confirms && !asked) return { ...splitTitled(body), options: read, unnumbered: true };
+  const remarks = readRemarks(lines, start, cols);
+  return {
+    // There a gutter holds why it needs approval, not the question.
+    ...splitBody(askedAbove ? body.map((row) => row.replace(GUTTER, "")) : body, cols),
+    ...(remarks.length > 0 && { remarks }),
+    options: withInputs(read, [], [lines[hint]]),
+    unnumbered: true,
+  };
 }
 
 /** A list of boxes over the row that goes on with the ones ticked. */

@@ -90,8 +90,8 @@ export function rowAt(id: string, rows: ConversationRow[], shown: ConversationRo
   return from === -1 ? undefined : rows.slice(from).find((row) => ids.has(row.id))?.id;
 }
 
-/** Where the reader is in `shown` once row `id` of what was drawn before, `was`, has gone. */
-export function standIn(
+/** The row of `shown` with what row `id` of those drawn before, `was`, held; none once that's gone from the chat. */
+export function rowInstead(
   id: string,
   was: ConversationRow[],
   rows: ConversationRow[],
@@ -100,5 +100,9 @@ export function standIn(
   if (shown.some((row) => row.id === id)) return id;
   const gone = was.find((row) => row.id === id);
   const entry = gone && entryOf(gone);
-  return (entry && rowAt(entry, rows, shown)) || shown.at(-1)?.id;
+  return entry && rowAt(entry, rows, shown);
 }
+
+/** Where the reader is in `shown` once row `id` of what was drawn before, `was`, has gone. */
+export const standIn = (...at: Parameters<typeof rowInstead>): string | undefined =>
+  rowInstead(...at) ?? at[3].at(-1)?.id;

@@ -29,6 +29,9 @@ data class ConversationPin(
     }
 }
 
+/** When the oldest of a chat's loaded entries was written. */
+val List<ConversationItem>.oldestAt: Long? get() = firstNotNullOfOrNull { it.at }
+
 /**
  * A [pin] and the [row] its message is in; null while it isn't loaded. [folded]: it's in
  * that row with a finished turn's work.
@@ -43,13 +46,15 @@ data class PlacedPin(
     companion object {
         /**
          * The [pins] in the conversation's order: the ones further back than what's loaded,
-         * then the rest where their messages are. Once everything is loaded, a pin whose
-         * message isn't there was rewound away, and is left out.
+         * then the rest where their messages are. A pin whose message should be there and
+         * isn't was rewound away, and is left out: one from after [since], when the oldest
+         * entry loaded was written, or any once everything is loaded.
          */
         fun place(
             pins: List<ConversationPin>,
             rows: List<ConversationRow>,
-            more: Boolean
+            more: Boolean,
+            since: Long? = null
         ): List<PlacedPin> {
             if (pins.isEmpty()) return emptyList()
             val left = pins.associateByTo(LinkedHashMap()) { it.id }
@@ -74,7 +79,9 @@ data class PlacedPin(
                 if (left.isEmpty()) break
                 look(row, row.id, folded = false)
             }
-            return if (more) left.values.map { PlacedPin(it) } + placed else placed
+            if (!more) return placed
+            val unloaded = left.values.filter { (it.at ?: 0) <= (since ?: Long.MAX_VALUE) }
+            return unloaded.map { PlacedPin(it) } + placed
         }
 
         /**

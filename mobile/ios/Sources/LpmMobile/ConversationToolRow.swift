@@ -81,8 +81,7 @@ struct ConversationToolRow: View, Equatable {
     private var note: String { stopped ? [tool.note, "stopped"].filter { !$0.isEmpty }.joined(separator: " · ") : tool.note }
 
     private var words: Text {
-        stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed,
-                  retried: tool.retried)
+        stepWords(verb, subject: tool.subject, code: tool.code, note: note, retried: tool.retried)
     }
 
     private var spoken: String {
@@ -98,7 +97,7 @@ struct ConversationToolRow: View, Equatable {
 
 /// A run of calls on one line, opening to each of them: reads and searches ("Read 3
 /// files, searched twice"), or `commands` that are over, the way the terminal shows
-/// them ("Ran 6 commands · 1 failed").
+/// them ("Ran 6 commands · 1 failed"), in red only when nothing worked after.
 struct ConversationCalls: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
@@ -116,18 +115,15 @@ struct ConversationCalls: View, Equatable {
 
     var body: some View {
         let steps = items.filter { $0.tool?.isThought == false }
-        let failed = steps.lazy.filter { $0.tool?.state == .failed && $0.tool?.retried == false }.count
-        let retried = steps.lazy.filter { $0.tool?.retried == true }.count
+        let failures = ConversationFailures(steps.compactMap(\.tool))
         let lastRunning = steps.last?.tool?.state == .running
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
-        let note = failed > 0 ? "\(failed) failed" : nil
-        let tried = retried > 0 ? "\(retried) retried" : nil
         // Failed only when none worked; a failure among calls that did shows in the count.
-        let allFailed = failed > 0 && failed == steps.count
+        let allFailed = failures.failed > 0 && failures.failed == steps.count
         ConversationStepLine(state: allFailed ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
-                             spoken: [label, note, tried].compactMap { $0 }.joined(separator: ", "),
+                             spoken: [label, failures.failedLabel, failures.fixedLabel].compactMap { $0 }.joined(separator: ", "),
                              thought: thought) { _ in
-            words(label, failed: note, retried: tried)
+            words(label, failures)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
@@ -141,21 +137,22 @@ struct ConversationCalls: View, Equatable {
         }
     }
 
-    /// "Ran 4 commands · 1 failed · 1 retried": failures still open in red, those a
-    /// later run of the same command put right in tertiary.
-    private func words(_ label: String, failed: String?, retried: String?) -> Text {
-        let text = stepWords(label, note: failed ?? "", failed: true)
-        guard let retried else { return text }
+    /// "Ran 4 commands · 1 failed · 1 retried", those a later run of the same command
+    /// put right in tertiary.
+    private func words(_ label: String, _ failures: ConversationFailures) -> Text {
+        let text = stepWords(label, note: failures.failedLabel ?? "", stuck: failures.stuck)
+        guard let retried = failures.fixedLabel else { return text }
         return text + Text(" · \(retried)").font(.subheadline).foregroundStyle(.tertiary)
     }
 }
 
 /// A step line's words: what was done in the secondary color, what on, and how it
-/// went, in red when that's a failure. A `retried` one, a failure a later run of the
-/// same step put right, recedes: all but its subject tertiary. The line sits right
-/// among the agent's words, so all of it is quieter than they are.
+/// went, in red only when it's `stuck` on a failure nothing worked after. A step's own
+/// mark says that it failed. A `retried` one, a failure a later run of the same step put
+/// right, recedes: all but its subject tertiary. The line sits right among the agent's
+/// words, so all of it is quieter than they are.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       failed: Bool, retried: Bool = false) -> Text {
+                       stuck: Bool = false, retried: Bool = false) -> Text {
     var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
     if !subject.isEmpty {
         let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
@@ -163,7 +160,7 @@ private func stepWords(_ lead: String, subject: String = "", code: Bool = false,
     }
     if !note.isEmpty {
         let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)
-            : failed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
+            : stuck ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
         text = text + Text(" · \(note)").foregroundStyle(tone)
     }
     return text.font(.subheadline)

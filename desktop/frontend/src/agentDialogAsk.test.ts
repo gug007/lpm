@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { answerKeys, parseAgentDialog } from "./agentDialog";
-import { CLAUDE_ASK_FIRST, CLAUDE_ASK_MANY, CLAUDE_ASK_ONE, CLAUDE_ASK_REVIEW } from "./agentDialogAsk.fixtures";
+import {
+  CLAUDE_ASK_FIRST,
+  CLAUDE_ASK_LINES,
+  CLAUDE_ASK_MANY,
+  CLAUDE_ASK_ONE,
+  CLAUDE_ASK_REVIEW,
+} from "./agentDialogAsk.fixtures";
 import { withCurrentTab } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
 
@@ -60,6 +66,23 @@ describe("Claude Code's questions under the Ask tabs", () => {
       description: "",
       text: "cold brew concentrate that we make the evening before and then dilute in the morning for speed",
     });
+  });
+
+  it("keeps the lines of a list and of code, and joins only the rows the CLI wrapped", () => {
+    expect(parseAgentDialog(CLAUDE_ASK_LINES, 128)!.question.split("\n")).toEqual([
+      "I looked at how the totals are worked out, and there are a few things that do not add up, so here is the part of the code that I think is wrong and what I would do about it:",
+      "```js",
+      "function total(cart) {",
+      "  for (const line of cart) {",
+      "    sum += line.price;",
+      "  }",
+      "  return sum;",
+      "}",
+      "```",
+      "1. Round once, at the very end, so that the price on the page always matches the price on the receipt and the card",
+      "2. Leave it",
+      "Which one do you want?",
+    ]);
   });
 
   it("still reads a question whose box holds many rows", () => {

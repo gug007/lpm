@@ -127,21 +127,36 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(folded?.rows.map(\.id), ["t0", "steps:e1"])
     }
 
-    func testCarriesTheStepsAFinishedTurnLeftFailedAndCountsThosePutRight() {
+    func testCountsTheStepsAFinishedTurnLeftFailedAndThosePutRight() {
         func run(_ id: String, _ subject: String, _ state: String) -> ConversationItem {
             tool(id, "run", ["subject": subject, "state": state])
         }
         let items = [prompt("p"), run("x1", "npm test", "failed"), run("x2", "npm run lint", "failed"),
                      run("x3", "npm test", "done"), text("t")]
         let done = work(rows(items)[1])
-        XCTAssertEqual(done?.failed.map(\.id), ["x2"])
-        XCTAssertEqual(done?.fixed, 1)
-        XCTAssertEqual(done?.failedLabel, "1 failed")
-        XCTAssertEqual(done?.fixedLabel, "1 retried")
+        XCTAssertEqual(done?.failures.failedLabel, "1 failed")
+        XCTAssertEqual(done?.failures.fixedLabel, "1 retried")
+        XCTAssertEqual(done?.failures.stuck, false)
         XCTAssertEqual(done?.allFailed, false)
         let none = work(rows([prompt("p"), run("x1", "npm test", "failed"), run("x2", "npm run lint", "failed"),
                               text("t")])[1])
         XCTAssertEqual(none?.allFailed, true)
+        XCTAssertEqual(none?.failures.stuck, true)
+    }
+
+    func testIsStuckOnAFailureOnlyWhileNoStepAfterItWorked() {
+        func stuck(_ turn: ConversationItem...) -> Bool {
+            ConversationFailures(markFailures(turn).compactMap(\.tool)).stuck
+        }
+        let failed = tool("x1", "run", ["subject": "npm test", "state": "failed"])
+        let worked = tool("x2", "run", ["subject": "ls", "state": "done"])
+        XCTAssertTrue(stuck(failed))
+        XCTAssertFalse(stuck(failed, worked))
+        XCTAssertTrue(stuck(worked, failed))
+        XCTAssertTrue(stuck(failed, worked, tool("x3", "run", ["subject": "npm run lint", "state": "failed"])))
+        XCTAssertTrue(stuck(failed, tool("k", "think", ["state": "done"])))
+        XCTAssertTrue(stuck(failed, tool("d", "other", ["todos": [], "state": "done"])))
+        XCTAssertTrue(stuck(failed, tool("x4", "run", ["subject": "ls", "state": "running"])))
     }
 
     func testMarksAFailedCallALaterRunOfTheSameStepPutRightAsRetriedInTheLiveTurnToo() {
@@ -168,10 +183,12 @@ final class ConversationRowsTests: XCTestCase {
         let later = [prompt("p"), run("x1", "npm test", "failed"), text("t"), prompt("q"), run("x2", "npm test", "done")]
         XCTAssertEqual(retried(rows(later))["x1"], false)
         // A call stays failed; only how it draws changes.
-        let marked = markRetried(items)
+        let marked = markFailures(items)
         XCTAssertEqual(marked[1].tool?.state, .failed)
         XCTAssertEqual(marked[1].tool?.retried, true)
-        XCTAssertEqual(marked[2], items[2])
+        XCTAssertEqual(marked[1].tool?.gotPast, false)
+        XCTAssertEqual(marked[2].tool?.gotPast, true)
+        XCTAssertEqual(marked[3], items[3])
     }
 
     func testKeepsAReplyWrittenInPiecesOutOfTheFoldAsOneEntry() {

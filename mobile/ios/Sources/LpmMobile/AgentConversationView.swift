@@ -98,13 +98,12 @@ struct AgentConversationView: View {
                                                  }
                                              },
                                              onShowItem: { [shown] id in
-                                                 if let row = shown.drawn.holder(of: id) {
-                                                     reveal = ConversationReveal(row.id)
-                                                 } else if let left = shown.rows.first(where: { $0.holds(id) }) {
-                                                     // In work the focus view leaves out until it's opened.
-                                                     opened.insert(left.id)
-                                                     reveal = ConversationReveal(left.id)
+                                                 guard let place = shown.drawn.place(of: id, in: shown.rows) else { return }
+                                                 if place.folded {
+                                                     opened.insert(place.row)
+                                                     shut.remove(place.row)
                                                  }
+                                                 reveal = ConversationReveal(place.row)
                                              })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
@@ -112,7 +111,7 @@ struct AgentConversationView: View {
         let question = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }?.id
         let ahead = promptAhead.read(list.items, loaded: list.loaded, agent: agent)
         // Grey lines where the answer will land, from the moment a prompt goes in until
-        // the agent writes something back.
+        // the agent writes something back or its working line shows.
         let awaiting = agent?.pause == nil
             && (list.sending.contains { !$0.queued && !$0.failed }
                 || (list.loaded && !list.sending.contains { !$0.failed } && (agent?.state == .working || ahead)
@@ -126,7 +125,8 @@ struct AgentConversationView: View {
         // What the agent asks that no report says it waits on, such as before it
         // starts (ConversationScreenAsk).
         let readsStart = list.loaded && list.error == nil && list.sending.isEmpty && !live
-        let placed = PlacedPin.place(list.pins ?? [], in: shown.pinnable, more: list.more)
+        let placed = PlacedPin.place(list.pins ?? [], in: shown.pinnable, more: list.more,
+                                     since: list.items.lazy.compactMap(\.at).first)
         // The pins' bar is beside the list, and the pinned prompt's line over it.
         let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : ConversationPinsBar.room
         let line = placed.isEmpty ? room : room + 1
@@ -175,7 +175,7 @@ struct AgentConversationView: View {
                                               },
                                               onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
-                if awaiting { ConversationAwaiting() }
+                if awaiting, agent?.state != .working { ConversationAwaiting() }
                 if !ahead, let agent, agent.state == .working {
                     ConversationAtWork(source: source, agent: agent, activity: WorkingActivity.of(list.items),
                                        tokens: WorkingActivity.tokens(list.items))

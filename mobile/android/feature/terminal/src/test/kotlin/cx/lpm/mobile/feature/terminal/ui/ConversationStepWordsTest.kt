@@ -20,12 +20,12 @@ class ConversationStepWordsTest {
 
     private lateinit var colors: LpmColors
 
-    private fun words(failed: Boolean = false): AnnotatedString {
+    private fun words(stuck: Boolean = false): AnnotatedString {
         lateinit var words: AnnotatedString
         compose.setContent {
             LpmTheme(darkTheme = true) {
                 colors = LpmTheme.colors
-                words = stepWords("Ran", note = "exit 1", failed = failed, subject = "npm test")
+                words = stepWords("Ran", note = "exit 1", subject = "npm test", stuck = stuck)
             }
         }
         compose.waitForIdle()
@@ -43,8 +43,14 @@ class ConversationStepWordsTest {
     }
 
     @Test
-    fun `a failure still says so in red`() {
-        val words = words(failed = true)
+    fun `how it went is red only when nothing worked after a failure`() {
+        val words = words(stuck = true)
         assertEquals(colors.red, words.colorOf(" · exit 1"))
+    }
+
+    @Test
+    fun `a failed step's reason is as quiet as the rest of its line`() {
+        val words = words()
+        assertEquals(colors.secondaryLabel, words.colorOf(" · exit 1"))
     }
 }

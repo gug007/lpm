@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.ConversationViewRows
 import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.core.model.holder
 import cx.lpm.mobile.core.model.isSaid
+import cx.lpm.mobile.core.model.oldestAt
 import cx.lpm.mobile.core.model.pinnable
 import cx.lpm.mobile.core.model.rowAt
 
@@ -68,7 +69,12 @@ internal fun rememberViewed(state: ConversationUiState): ConversationViewed {
             newRow = state.newEntry?.let { drawn.rowAt(it, state.rows) },
             // The focus view leaves out the to-do list too.
             plan = state.plan.takeIf { mode != ConversationViewMode.Focus },
-            placed = PlacedPin.place(state.pins.orEmpty(), pinnable, state.more)
+            placed = PlacedPin.place(
+                state.pins.orEmpty(),
+                pinnable,
+                state.more,
+                state.items.oldestAt
+            )
         )
         ConversationViewed(viewed, drawn, state.rows, pinnable, mode)
     }

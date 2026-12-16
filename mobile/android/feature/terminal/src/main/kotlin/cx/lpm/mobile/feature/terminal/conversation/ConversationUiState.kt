@@ -106,6 +106,9 @@ data class ConversationUiState(
                         )
                 )
 
+    /** The grey lines show until the working line does, which tells of the same wait. */
+    val awaitingShown: Boolean get() = awaiting && !working
+
     /** Mark as Read on a line of its own, under a session that ended without a reply. */
     val marksReadAlone: Boolean
         get() = readMark != null && reply == null && !paced && !ahead && items.isNotEmpty() &&

@@ -15,6 +15,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.holder
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -131,8 +133,8 @@ internal fun rememberConversationFollow(
 internal class ConversationReveal(val id: String)
 
 /**
- * Brings each new [reveal]'s entry to the top, opening the work it's in where the chat's view
- * leaves it out.
+ * Brings each new [reveal]'s entry to the top, opening the work it's folded into, or in where
+ * the chat's view leaves it out.
  */
 @Composable
 internal fun ConversationReveals(
@@ -147,11 +149,15 @@ internal fun ConversationReveals(
     LaunchedEffect(reveal) {
         val entry = reveal?.id ?: return@LaunchedEffect
         fun at() = latest.rowOf(entry)?.let { place(latest.state, it) }
-        val index = at() ?: run {
-            folds?.open(latest.all.firstOrNull { it.holds(entry) }?.id ?: return@LaunchedEffect)
-            withTimeoutOrNull(DRAWN_MS) {
-                snapshotFlow { at() }.filterNotNull().first().also { drawnNext() }
-            }
+        val holder = latest.drawn.holder(entry)?.row
+            ?: latest.all.firstOrNull { it.holds(entry) }
+            ?: return@LaunchedEffect
+        if (holder is ConversationRow.Work) {
+            folds?.open(holder.id)
+            drawnNext()
+        }
+        val index = at() ?: withTimeoutOrNull(DRAWN_MS) {
+            snapshotFlow { at() }.filterNotNull().first().also { drawnNext() }
         }
         if (index != null) follow.open(index)
     }

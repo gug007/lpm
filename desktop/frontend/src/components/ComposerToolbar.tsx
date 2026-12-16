@@ -18,6 +18,7 @@ import { ComposerNewInputButton } from "./ComposerNewInputButton";
 import { ComposerSaveCommandButton } from "./ComposerSaveCommandButton";
 import { ComposerToolbarSlot } from "./ComposerToolbarSlot";
 import { SquarePenIcon } from "./icons";
+import { ComposerMidTurnKeys } from "./ComposerMidTurnKeys";
 import { ComposerStopButton, type ComposerStopButtonProps } from "./ComposerStopButton";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 import { TerminalHistoryButton, type TerminalHistoryButtonProps } from "./TerminalHistoryButton";
@@ -63,6 +64,9 @@ interface ComposerToolbarProps {
   // Stops the terminal's agent while it works; Send takes its place again once
   // something is typed, to queue it.
   stop?: ComposerStopButtonProps;
+  // The agent is mid-turn and takes a prompt at its next step: the row says what
+  // the keys do with one.
+  midTurn?: boolean;
   // History › Drafts asked for from outside the row (a toast's Open Drafts),
   // wherever the Drafts tool sits.
   draftsOpen: boolean;
@@ -86,6 +90,7 @@ export function ComposerToolbar({
   answer,
   send,
   stop,
+  midTurn = false,
   draftsOpen,
   onDraftsClose,
 }: ComposerToolbarProps) {
@@ -260,6 +265,7 @@ export function ComposerToolbar({
               onReset={layout.reset}
             />
           )}
+          {midTurn && <ComposerMidTurnKeys />}
         </div>
       )}
       <div className={`flex items-center gap-1.5 ${dictating ? "shrink-0" : "min-w-0"}`}>

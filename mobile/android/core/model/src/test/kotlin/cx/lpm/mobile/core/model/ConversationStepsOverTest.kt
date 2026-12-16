@@ -87,19 +87,12 @@ class ConversationStepsOverTest {
     }
 
     @Test
-    fun `stay when the failures under the line would make it no shorter`() {
+    fun `fold with a failure among them, which the line counts`() {
         val failed = edit("f1", "failed")
-        assertEquals(
-            emptyList<String>(),
-            over(rows(prompt("p"), edit("e1"), failed, text("t")))
-        )
+        assertEquals(emptyList<String>(), over(rows(prompt("p"), failed, text("t"))))
         assertEquals(
             listOf("steps:e1"),
-            over(rows(prompt("p"), edit("e1"), edit("e2"), failed, text("t")))
-        )
-        assertEquals(
-            listOf("steps:f1"),
-            over(rows(prompt("p"), failed, edit("f2", path = "f1"), text("t")))
+            over(rows(prompt("p"), edit("e1"), failed, text("t")))
         )
     }
 
@@ -148,7 +141,8 @@ class ConversationStepsOverTest {
             text("t")
         )[1] as ConversationRow.Steps
         assertEquals(listOf("edited 2", "ran 1"), steps.work.parts.map { it.text })
-        assertEquals("1 failed", steps.work.failedLabel)
+        assertEquals("1 failed", steps.work.failures.failedLabel)
+        assertEquals(true, steps.work.failures.stuck)
         assertEquals(listOf(steps.copy(over = false)), steps.work.rows)
         assertEquals(ConversationEditsSum(files = 2, added = 4, removed = 2), steps.edits)
     }

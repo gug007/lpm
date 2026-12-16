@@ -226,18 +226,40 @@
 }
 
 /* A tab's Conversation view, a whole pane of chrome on the terminal background:
-   its raised panels, greys that keep small text at 4.5:1 on them, and accent text
-   mixed toward the terminal's own text so it reads on a light or a dark terminal
-   theme alike. */
+   its raised panels, and greys that keep small text at 4.5:1 on them. */
 .conversation-surface {
   --text-secondary: color-mix(in srgb, var(--terminal-fg) 88%, var(--terminal-bg));
   --text-muted: color-mix(in srgb, var(--terminal-fg) 76%, var(--terminal-bg));
   --text-faint: var(--terminal-faint);
   --bg-secondary: color-mix(in srgb, var(--terminal-fg) 8%, var(--terminal-bg));
   --bg-active: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
+}
+
+/* Accent text on the terminal background, mixed toward the terminal's own text so
+   it reads on a light or a dark terminal theme alike, in either app theme. */
+.conversation-surface,
+.composer-terminal-surface {
   --accent-green-text: color-mix(in srgb, var(--accent-green) 70%, var(--terminal-fg));
   --accent-red-text: color-mix(in srgb, var(--accent-red) 70%, var(--terminal-fg));
+  --accent-cyan-text: color-mix(in srgb, var(--accent-cyan) 70%, var(--terminal-fg));
+  --accent-blue-text: color-mix(in srgb, var(--accent-blue) 70%, var(--terminal-fg));
   --accent-amber-text: color-mix(in srgb, var(--accent-amber) 70%, var(--terminal-fg));
+  --accent-orange-text: color-mix(in srgb, var(--accent-orange) 70%, var(--terminal-fg));
+  --accent-teal-text: color-mix(in srgb, var(--accent-teal) 70%, var(--terminal-fg));
+  --accent-purple-text: color-mix(in srgb, var(--accent-purple) 70%, var(--terminal-fg));
+  --accent-pink-text: color-mix(in srgb, var(--accent-pink) 70%, var(--terminal-fg));
+  --accent-indigo-text: color-mix(in srgb, var(--accent-indigo) 70%, var(--terminal-fg));
+  --accent-slate-text: color-mix(in srgb, var(--accent-slate) 70%, var(--terminal-fg));
+  --accent-claude-text: color-mix(in srgb, var(--accent-claude) 70%, var(--terminal-fg));
+  --accent-yellow-text: color-mix(in srgb, var(--accent-yellow) 70%, var(--terminal-fg));
+  --accent-lime-text: color-mix(in srgb, var(--accent-lime) 70%, var(--terminal-fg));
+  --accent-emerald-text: color-mix(in srgb, var(--accent-emerald) 70%, var(--terminal-fg));
+  --accent-sky-text: color-mix(in srgb, var(--accent-sky) 70%, var(--terminal-fg));
+  --accent-violet-text: color-mix(in srgb, var(--accent-violet) 70%, var(--terminal-fg));
+  --accent-fuchsia-text: color-mix(in srgb, var(--accent-fuchsia) 70%, var(--terminal-fg));
+  --accent-rose-text: color-mix(in srgb, var(--accent-rose) 70%, var(--terminal-fg));
+  --accent-gray-text: color-mix(in srgb, var(--accent-gray) 70%, var(--terminal-fg));
+  --accent-stone-text: color-mix(in srgb, var(--accent-stone) 70%, var(--terminal-fg));
 }
 
 ::highlight(conversation-find) {

@@ -232,6 +232,25 @@ class ConversationViewUiTest {
     }
 
     @Test
+    fun `a message quoted from work that's folded is opened to`() {
+        show((0 until 40).flatMap(::turn))
+        reveal = ConversationReveal("e10")
+        compose.waitForIdle()
+        words("Looking at 10").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a message quoted from work shut in the detailed view is opened to`() {
+        mode = ConversationViewMode.Detailed
+        show(turn(1))
+        said("read 1").performClick()
+        words("Looking at 1").assertDoesNotExist()
+        reveal = ConversationReveal("e1")
+        compose.waitForIdle()
+        words("Looking at 1").assertIsDisplayed()
+    }
+
+    @Test
     fun `a scrolled chat keeps its place with a step at the top`() {
         mode = Detailed
         show((0 until 40).flatMap(::turn))

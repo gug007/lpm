@@ -130,7 +130,9 @@ data class ConversationTool(
      * On a failed call: a later run of the same step in its turn passed, so it draws as
      * tried again rather than as a failure. The phone works it out; the Mac doesn't say.
      */
-    val retried: Boolean = false
+    val retried: Boolean = false,
+    /** On a failed call that wasn't: another step of its turn worked after it. */
+    val gotPast: Boolean = false
 ) {
     enum class State { Running, Done, Failed }
 

@@ -55,10 +55,10 @@ struct ConversationItem: Identifiable, Equatable {
         return nil
     }
 
-    /// The same failed call, marked as one a later run of the same step put right.
-    var retried: ConversationItem {
+    /// The same failed call, marked `retried` or `gotPast`.
+    func marked(_ mark: WritableKeyPath<ConversationTool, Bool>) -> ConversationItem {
         guard case .tool(var tool) = kind else { return self }
-        tool.retried = true
+        tool[keyPath: mark] = true
         var item = self
         item.kind = .tool(tool)
         return item
@@ -167,6 +167,8 @@ struct ConversationTool: Equatable {
     /// On a failed call: a later run of the same step in its turn passed, so it draws
     /// as tried again rather than as a failure. The phone works it out; the Mac doesn't say.
     var retried = false
+    /// On a failed call that wasn't: another step of its turn worked after it.
+    var gotPast = false
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }

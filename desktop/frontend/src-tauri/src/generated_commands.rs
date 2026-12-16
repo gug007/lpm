@@ -562,6 +562,7 @@ macro_rules! all_command_handlers {
             remote_set_terminal_labels,
             terminal_tab_op,
             answer_tab_request,
+            agent_asks,
             terminal_unsent_text,
             move_terminal,
             remote_take_restore_requests,

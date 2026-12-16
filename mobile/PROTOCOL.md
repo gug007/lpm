@@ -1403,7 +1403,8 @@ predates it). And one of:
   todo as skipped, a pytest error as failed — else "exit N · <the last line it printed>"
   ("exit 1 · no such file", plain "exit N" when it printed nothing) for one that failed
   with a known exit code. Any other failed call's note is the last line of its error. A
-  failed step stays one line until it's opened: its note says why. A call has "denied",
+  failed step stays one line until it's opened: its mark is a red cross and its note says
+  why, as grey as any other note, with no red behind it. A call has "denied",
   "stopped" or "in the background" instead when that is what happened, and "denied · <what
   you said>" when it was refused with a note. A call still `running` in a
   conversation whose agent isn't working was never finished: draw it as stopped, worded
@@ -1412,6 +1413,8 @@ predates it). And one of:
   predates `past` leaves it out: keep `verb`. Each line's mark says how it went by its
   shape as well as its colour, and to a screen reader by name: a spinner while it runs
   ("Running"), a green check ("Done"), a red cross ("Failed"), a grey dash ("Stopped").
+  The agent's own question (`verb` "Asking") still `running` in the turn the agent is on
+  gets no line: its card and the Working line say it. The line comes with the answer.
   A to-do update (Claude Code's TodoWrite, TaskCreate, TaskUpdate) carries
   `"todos": [{ "text": "…", "state": "pending"|"active"|"done" }…]`, the whole list
   as that call left it. A subagent's call (Claude Code's Agent and Task, Codex's
@@ -1484,8 +1487,11 @@ predates it). And one of:
   kept out of a finished turn's fold under its prompt: "Proposed plan", where it stands
   ("Waiting for your approval" while `running` and the agent is at work, "Approved"
   once `done`, otherwise "Not approved"), the plan's first lines with Show All past
-  six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
-  it leaves `plan` out: the step stays a line.
+  six, Copy Plan, and Open Plan, which shows it whole full screen. Once it stops
+  waiting it folds to a line, "Plan", its title (its first words), "N steps" when its
+  steps are one numbered list, and where it stands, that opens to the whole plan with
+  Copy Plan and Open Plan. A Mac that predates it leaves `plan` out: the step stays a
+  line.
 - `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"|"background"`,
   `"resumed"?: true`, `"turn"?: TurnStats` — what happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error, or a `warning` the CLI gave in place of an answer, such as "Unknown command:
@@ -1531,9 +1537,11 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
   calls; a run still going says "Reading…" or "Searching…" through its last call.
   Two or more `"run"` calls that are over fold the same way, "Ran 6 commands". A failed
-  call in a run adds "· 1 failed" in red to its line (and one put right "· 1 retried",
-  muted), but the run's mark is a red cross only when every call in it failed: else it
-  says how the rest went. A finished turn's "Worked" line marks failure the same way.
+  call in a run adds "· 1 failed" to its line (and one put right "· 1 retried", muted),
+  muted too when another call of its turn worked after it, and in red when none did: the
+  one to look at. A thought and a to-do update don't count as work. The run's mark is a
+  red cross only when every call in it failed: else it says how the rest went. A finished
+  turn's "Worked" line tells failure the same way, and lists no failed step under it.
 - In a finished turn's folded work, two or more `"edit"` calls back to back that
   didn't fail are one line, a green check, "Edited 3 files" (files counted by `path`)
   and their lines +24 −2 added up, that opens to the edits. The turn the agent is on

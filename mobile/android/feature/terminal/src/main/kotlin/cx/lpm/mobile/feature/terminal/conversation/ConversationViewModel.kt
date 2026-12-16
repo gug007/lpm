@@ -33,6 +33,7 @@ import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.ChatCommand
+import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationForkMark
@@ -56,6 +57,7 @@ import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.finishedAgent
 import cx.lpm.mobile.core.model.lastReply
 import cx.lpm.mobile.core.model.livePlan
+import cx.lpm.mobile.core.model.oldestAt
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
@@ -195,7 +197,8 @@ class ConversationViewModel @AssistedInject constructor(
             ConversationRow.rows(list.items, splitAt = firstNew, forks = forks)
         }
         private val going by lazy {
-            ConversationRow.rows(list.items, live = true, splitAt = firstNew, forks = forks)
+            val items = ConversationAsk.withoutQuestion(list.items)
+            ConversationRow.rows(items, live = true, splitAt = firstNew, forks = forks)
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
@@ -377,7 +380,7 @@ class ConversationViewModel @AssistedInject constructor(
             heldUp = list.held,
             ahead = promptAhead.read(list.items, list.loaded, agent),
             pins = list.pins,
-            placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more),
+            placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more, list.items.oldestAt),
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }

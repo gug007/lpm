@@ -294,6 +294,7 @@ export function ListProjectTerminals(...args: any[]): Promise<any>;
 export function MoveTerminal(id: string, to: string): Promise<string>;
 export function TerminalTabOp(...args: any[]): Promise<any>;
 export function AnswerTabRequest(request: number, answer: unknown): Promise<void>;
+export function AgentAsks(terminalId: string): Promise<void>;
 export function TerminalUnsentText(id: string, from: string, unsent: boolean): Promise<void>;
 export function ListBranches(...args: any[]): Promise<any>;
 export function ListDetachedProjects(...args: any[]): Promise<any>;

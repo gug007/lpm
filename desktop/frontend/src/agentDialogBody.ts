@@ -13,7 +13,7 @@ export const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 const REFUSAL = /^(?:no|deny)\b/i;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
-const GUTTER = /^\s*│ ?/;
+export const GUTTER = /^\s*│ ?/;
 const TIP = /^\s*Tip:/i;
 // Between a label and its value set apart in columns: "Started as    another account".
 const GAP = / {2,}/;
@@ -112,6 +112,23 @@ export function joinRows(rows: string[]): string {
     .join("\n");
 }
 
+/** Rows of what the agent wrote back into its lines: only a row the CLI wrapped
+ *  carries on the one above, so a list or code keeps its own. */
+function joinLines(rows: string[], cols: number): string {
+  const lines: string[] = [];
+  let above = "";
+  for (const row of rows) {
+    const text = row.replace(GUTTER, "");
+    if (above && text.trim() && !LISTED.test(text.trim()) && wrapped(above, text, cols)) {
+      lines[lines.length - 1] += ` ${text.trim()}`;
+    } else if (text.trim()) {
+      lines.push(GUTTER.test(row) ? text.trimEnd() : text.trim());
+    }
+    above = text.trim() ? row : "";
+  }
+  return lines.join("\n").trim();
+}
+
 /** Where the question sits in the body. Claude asks last, under the lines about
  *  what it asks — which can hold a "?" of their own, as a fetch's prompt does,
  *  or a gutter, as an MCP tool's description does — so a last gutter, or a last
@@ -146,9 +163,7 @@ function questionRows(body: string[], cols: number): [number, number] | null {
 export function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
   const span = questionRows(body, cols);
   const inQuestion = (i: number) => !!span && i >= span[0] && i <= span[1];
-  const question = span
-    ? joinRows(body.slice(span[0], span[1] + 1).map((row) => row.replace(GUTTER, "").trim()))
-    : "";
+  const question = span ? joinLines(body.slice(span[0], span[1] + 1), cols) : "";
   const about = body
     .filter((row, i) => row && !inQuestion(i))
     .map((row) => row.replace(REPORT_HINT, "").replace(COUNT_HINT, "").replace(GUTTER, "").trim());
@@ -161,8 +176,7 @@ export function splitBody(body: string[], cols: number): Pick<AgentDialog, "ques
 export function splitAsked(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
   const split = splitBody(body, cols);
   if (split.question) return split;
-  const rows = body.map((row) => row.trim()).flatMap((row) => (LISTED.test(row) ? ["", row] : [row]));
-  return { question: joinRows(rows), details: [] };
+  return { question: joinLines(body, cols), details: [] };
 }
 
 /** A dialog without numbers says what it is in its top row ("Claude wants to

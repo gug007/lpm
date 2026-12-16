@@ -41,9 +41,11 @@ struct PlacedPin: Identifiable, Equatable {
     var id: String { pin.id }
 
     /// The pins in the conversation's order: the ones further back than what's loaded,
-    /// then the rest where their messages are. Once everything is loaded, a pin whose
-    /// message isn't there was rewound away, and is left out.
-    static func place(_ pins: [ConversationPin], in rows: [ConversationRow], more: Bool) -> [PlacedPin] {
+    /// then the rest where their messages are. A pin whose message should be there and
+    /// isn't was rewound away, and is left out: one from after `since`, when the oldest
+    /// entry loaded was written, or any once everything is loaded.
+    static func place(_ pins: [ConversationPin], in rows: [ConversationRow], more: Bool,
+                      since: Date? = nil) -> [PlacedPin] {
         guard !pins.isEmpty else { return [] }
         var left = pins
         var placed: [PlacedPin] = []
@@ -68,7 +70,9 @@ struct PlacedPin: Identifiable, Equatable {
             if left.isEmpty { break }
             look(row, row.id, false)
         }
-        return more ? left.map { PlacedPin(pin: $0) } + placed : placed
+        guard more else { return placed }
+        let unloaded = left.filter { ($0.at ?? .distantPast) <= since ?? .distantFuture }
+        return unloaded.map { PlacedPin(pin: $0) } + placed
     }
 
     /// Which pin the bar shows: the last one that starts above the top of the screen, so

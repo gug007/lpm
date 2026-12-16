@@ -129,12 +129,12 @@ describe("conversationRows", () => {
     expect(rows[2]).toMatchObject({ meta: { worked: 240, workLine: true } });
     const work = rows[1].kind === "work" ? rows[1].work : null;
     expect(work && { ...work, rows: work.rows.map((row) => row.id) }).toEqual({
-      worked: 240, steps: 2, agents: 0, read: 0, searched: 0, edited: 1, ran: 1, other: 0, failed: [], fixed: 0,
+      worked: 240, steps: 2, agents: 0, read: 0, searched: 0, edited: 1, ran: 1, other: 0, failed: 0, fixed: 0, stuck: false,
       rows: ["t0", "steps:e1"],
     });
   });
 
-  it("carries the steps a finished turn left failed, and counts those put right", () => {
+  it("counts the steps a finished turn left failed, and those put right", () => {
     const items = [
       prompt("p"),
       tool("x1", "run", { subject: "npm test", state: "failed" }),
@@ -144,8 +144,9 @@ describe("conversationRows", () => {
     ];
     const rows = conversationRows(items, false, { now });
     const work = rows[1].kind === "work" ? rows[1].work : null;
-    expect(work?.failed).toEqual([items[2]]);
-    expect(work?.fixed).toBe(1);
+    expect(work).toMatchObject({ failed: 1, fixed: 1, stuck: false });
+    const ended = conversationRows([...items.slice(0, 3), text("t")], false, { now })[1];
+    expect(ended.kind === "work" && ended.work).toMatchObject({ failed: 2, fixed: 0, stuck: true });
   });
 
   it("keeps a reply written in pieces out of the fold, as one entry", () => {
@@ -302,7 +303,7 @@ describe("changedFiles", () => {
 });
 
 describe("workParts", () => {
-  const work = { steps: 0, agents: 0, read: 0, searched: 0, edited: 0, ran: 0, other: 0, failed: [], fixed: 0 };
+  const work = { steps: 0, agents: 0, read: 0, searched: 0, edited: 0, ran: 0, other: 0, failed: 0, fixed: 0, stuck: false };
   const words = (counts: Partial<typeof work>) => workParts({ ...work, ...counts }).map((part) => part.text);
   it("says what the work did a kind at a time, leaving out what's none", () => {
     expect(words({ agents: 1, read: 3, searched: 1, edited: 5, ran: 2 })).toEqual([

@@ -51,9 +51,6 @@ extension ConversationWork {
         let calls = work.compactMap(\.tool).filter { $0.todos == nil && !$0.isThought }
         let edited = Set(calls.filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }.map(\.path))
         let of = { (what: String) in calls.filter { $0.what == what && $0.agent == nil }.count }
-        let steps = work.filter { $0.tool != nil && $0.tool?.todos == nil }
-        let failed = steps.filter { $0.tool?.state == .failed && $0.tool?.retried == false }
-        let fixed = steps.filter { $0.tool?.retried == true }.count
         let parts = [
             ConversationWorkPart(.agents, calls.filter { $0.agent != nil }.count),
             ConversationWorkPart(.read, of("read")),
@@ -62,24 +59,47 @@ extension ConversationWork {
             ConversationWorkPart(.ran, of("run")),
             ConversationWorkPart(.other, of("other")),
         ].compactMap { $0 }
-        self.init(turn: turn, worked: worked, parts: parts, rows: rows, failed: failed, fixed: fixed, steps: calls.count)
+        self.init(turn: turn, worked: worked, parts: parts, rows: rows, failures: ConversationFailures(calls),
+                  steps: calls.count)
     }
-
 }
 
-/// A turn's items, each failed call that a later run of the same step put right
-/// marked `retried`, so it draws as tried again rather than as a failure (the
-/// desktop's markRetried).
-func markRetried(_ turn: [ConversationItem]) -> [ConversationItem] {
+/// A turn's items, each failed call marked `retried` when a later run of the same step
+/// put it right, so it draws as tried again rather than as a failure, or `gotPast` when
+/// another step worked after it (the desktop's markFailures).
+func markFailures(_ turn: [ConversationItem]) -> [ConversationItem] {
     turn.enumerated().map { i, item in
         guard let call = item.tool, call.state == .failed, !call.retried else { return item }
-        let putRight = turn[(i + 1)...].contains { later in
-            guard let tool = later.tool else { return false }
-            return tool.state == .done && tool.what == call.what && tool.subject == call.subject
-                && tool.path == call.path
+        let later = turn[(i + 1)...].compactMap(\.tool)
+            .filter { $0.state == .done && $0.todos == nil && !$0.isThought }
+        if later.isEmpty { return item }
+        let putRight = later.contains {
+            $0.what == call.what && $0.subject == call.subject && $0.path == call.path
         }
-        return putRight ? item.retried : item
+        return item.marked(putRight ? \.retried : \.gotPast)
     }
+}
+
+/// How many of a run of calls failed, as its line says it.
+struct ConversationFailures: Equatable {
+    /// Calls still failed.
+    var failed = 0
+    /// Failed calls a later run of the same step put right: retried.
+    var fixed = 0
+    /// Nothing worked after one still failed: the one to look at, so it's told in red.
+    var stuck = false
+
+    init(_ calls: [ConversationTool]) {
+        let open = calls.filter { $0.state == .failed && !$0.retried }
+        failed = open.count
+        fixed = calls.filter(\.retried).count
+        stuck = open.contains { !$0.gotPast }
+    }
+
+    /// "1 failed", while a call is.
+    var failedLabel: String? { failed == 0 ? nil : "\(failed) failed" }
+    /// "1 retried".
+    var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) retried" }
 }
 
 /// Edits made one after another in a finished turn, added up for their one line:

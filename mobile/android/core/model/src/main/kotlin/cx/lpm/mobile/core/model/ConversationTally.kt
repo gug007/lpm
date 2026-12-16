@@ -58,8 +58,7 @@ internal fun tally(
     work: List<ConversationItem>,
     rows: List<ConversationRow>
 ): ConversationTurnWork {
-    val calls = work.filter { item -> item.tool?.let { it.todos == null && !it.isThought } == true }
-    val tools = calls.mapNotNull { it.tool }
+    val tools = work.mapNotNull { it.tool }.filter { it.todos == null && !it.isThought }
     val edited = tools.filter {
         it.what == "edit" && it.state == ConversationTool.State.Done && it.path.isNotEmpty()
     }
@@ -75,37 +74,62 @@ internal fun tally(
         }
         if (n > 0) ConversationWorkPart(kind, kind.text(n)) else null
     }
-    val failed = calls.mapNotNull { item ->
-        item.tool?.takeIf { it.state == ConversationTool.State.Failed && !it.retried }
-            ?.let { ConversationStep.Call(item, it) }
-    }
-    val fixed = tools.count { it.retried }
     return ConversationTurnWork(
         turn = turn,
         worked = worked,
         parts = parts,
         rows = rows,
-        failed = failed,
-        fixed = fixed,
-        steps = calls.size
+        failures = ConversationFailures.of(tools),
+        steps = tools.size
     )
 }
 
 /**
- * A turn's items, each failed call that a later run of the same step put right marked
- * [ConversationTool.retried], so it draws as tried again rather than as a failure (the
- * desktop's markRetried).
+ * A turn's items, each failed call marked [ConversationTool.retried] when a later run of
+ * the same step put it right, so it draws as tried again rather than as a failure, or
+ * [ConversationTool.gotPast] when another step worked after it (the desktop's markFailures).
  */
-internal fun markRetried(turn: List<ConversationItem>): List<ConversationItem> =
+internal fun markFailures(turn: List<ConversationItem>): List<ConversationItem> =
     turn.mapIndexed { i, item ->
         val call = item.tool
             ?.takeIf { it.state == ConversationTool.State.Failed && !it.retried }
             ?: return@mapIndexed item
-        val putRight = turn.subList(i + 1, turn.size).any { later ->
-            val tool = later.tool ?: return@any false
-            tool.state == ConversationTool.State.Done && tool.what == call.what &&
-                tool.subject == call.subject && tool.path == call.path
+        val later = turn.subList(i + 1, turn.size).mapNotNull { it.tool }.filter {
+            it.state == ConversationTool.State.Done && it.todos == null && !it.isThought
         }
-        if (!putRight) return@mapIndexed item
-        item.copy(kind = ConversationItem.Kind.Tool(call.copy(retried = true)))
+        if (later.isEmpty()) return@mapIndexed item
+        val putRight = later.any {
+            it.what == call.what && it.subject == call.subject && it.path == call.path
+        }
+        val marked = if (putRight) call.copy(retried = true) else call.copy(gotPast = true)
+        item.copy(kind = ConversationItem.Kind.Tool(marked))
     }
+
+/** How many of a run of calls failed, as its line says it. */
+data class ConversationFailures(
+    /** Calls still failed. */
+    val failed: Int = 0,
+    /** Failed calls a later run of the same step put right: retried. */
+    val fixed: Int = 0,
+    /** Nothing worked after one still failed: the one to look at, so it's told in red. */
+    val stuck: Boolean = false
+) {
+    /** "1 failed", while a call is. */
+    val failedLabel: String? get() = if (failed == 0) null else "${count(failed)} failed"
+
+    /** "1 retried". */
+    val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} retried"
+
+    private fun count(n: Int) = NumberFormat.getIntegerInstance().format(n)
+
+    companion object {
+        fun of(calls: List<ConversationTool>): ConversationFailures {
+            val open = calls.filter { it.state == ConversationTool.State.Failed && !it.retried }
+            return ConversationFailures(
+                failed = open.size,
+                fixed = calls.count { it.retried },
+                stuck = open.any { !it.gotPast }
+            )
+        }
+    }
+}

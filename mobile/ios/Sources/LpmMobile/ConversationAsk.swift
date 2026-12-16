@@ -32,6 +32,13 @@ enum ConversationAsk {
             .reversed()
     }
 
+    /// The live turn's entries without the question the agent waits on, which its card
+    /// and the working line before it say: the step comes back with the answer.
+    static func withoutQuestion(_ items: [ConversationItem]) -> [ConversationItem] {
+        let asking = Set(askedSteps(items).filter { $0.tool?.verb == questionVerb }.map(\.id))
+        return asking.isEmpty ? items : items.filter { !asking.contains($0.id) }
+    }
+
     /// The step the question card shows whole: the call `dialog` names — of several
     /// at once, the first it asks about — or the only one running. Not the agent's
     /// own question, which the card already reads off the screen, nor for a notice,

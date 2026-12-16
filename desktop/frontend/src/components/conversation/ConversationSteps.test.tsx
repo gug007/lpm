@@ -112,12 +112,21 @@ describe("ConversationSteps", () => {
     expect(markTone("Done")).toContain("--text-faint");
   });
 
-  it("keeps a failed step's mark and note red when compact", () => {
-    useSettingsStore.setState({ chatDensity: "compact" });
+  it.each(["compact", "comfortable"] as const)("reddens only the mark of a failed step, %s", (chatDensity) => {
+    useSettingsStore.setState({ chatDensity });
     show([{ kind: "tool", id: "f", item: item("f", { subject: "npm test", state: "failed", note: "exit 1" }) }]);
     expect(markTone("Failed")).toContain("--accent-red");
-    expect(tonesOf("· exit 1")).toContain("--accent-red-text");
-    expect(tonesOf("Ran")).toContain("--text-muted");
+    expect(tonesOf("· exit 1")).toContain(chatDensity === "compact" ? "--text-faint" : "--text-muted");
+    expect(container.innerHTML.split("--accent-red")).toHaveLength(2);
+  });
+
+  it("counts failures in red only while nothing worked after them", () => {
+    const calls = [item("a", { subject: "a" }), failing("b")];
+    show([{ kind: "commands", id: "cmds", calls }]);
+    expect(tonesOf("· 1 failed")).toContain("--accent-red-text");
+    const past = { ...failing("b"), gotPast: true as const };
+    show([{ kind: "commands", id: "cmds", calls: [calls[0], past] }]);
+    expect(tonesOf("· 1 failed")).not.toContain("--accent-red");
   });
 
   it("leaves the comfortable chat's cards as they were", () => {

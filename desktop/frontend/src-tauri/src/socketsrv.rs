@@ -1267,7 +1267,7 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         return "ERROR: usage: set_status <project> <key> <value> [--icon=X] [--color=X] [--priority=N] [--pid=N]".into();
     };
     let pane_id = store.current_pane(options.get("pane").map_or("", String::as_str));
-    let entry = StatusEntry {
+    let mut entry = StatusEntry {
         key,
         value: value.clone(),
         icon: options.get("icon").cloned().unwrap_or_default(),
@@ -1327,6 +1327,10 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             crate::dailyping::step(crate::dailyping::Step::Agent);
         }
         crate::tab_close::agent_reported(&entry.pane_id);
+        entry.fresh = value == crate::status::STATUS_RUNNING
+            && options.contains_key("prompt")
+            && !options.contains_key("wake")
+            && crate::donehold::stopped(store, project, &entry.key);
         if speaks_for_the_turn(&entry, answered, &options) {
             store.note_report(project, &entry.key);
         }
@@ -1370,7 +1374,11 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         }
         // A prompt submitted while the session is still busy queues behind the
         // turn instead of starting one; it is held for the Stop that ends that turn.
-        if store.queue_prompt(project, &entry.key) {
+        // One sent while it only waits beside background work starts a turn, and
+        // the finish held for the last one has nothing left to say.
+        if entry.fresh {
+            crate::donehold::cancel(project, &entry.key);
+        } else if store.queue_prompt(project, &entry.key) {
             return "OK".into();
         }
     }

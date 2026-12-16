@@ -2,18 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AgentConversationPin, AgentConversationUnpin } from "../../../bridge/commands";
 import type { AgentSessionRef } from "../../agentSession";
 import { placePins, type ChatPin, type PlacedPin } from "../../conversation/chatPins";
-import { ABOVE_ROW } from "../../conversation/pinnedPrompt";
 import type { ConversationRow } from "../../conversation/rows";
 import type { ConversationFeed } from "../../conversation/useConversationFeed";
 import { toast } from "../../notifications/toast";
 import type { ConversationRowsPlace } from "./ConversationRows";
 import type { PinnableMessage } from "./conversationScope";
 import type { KeptFolds } from "./keptFolds";
+import { useToEntry } from "./useToEntry";
 
 // How long the message a pin leads to stays tinted.
 const ARRIVED_MS = 1900;
-// A fold just opened is drawn within a few frames, or it was scrolled past.
-const FRAMES = 12;
 
 export interface ChatPins {
   placed: PlacedPin[];
@@ -41,8 +39,9 @@ export function useChatPins(
   projectName: string,
   { provider, sessionId }: AgentSessionRef,
 ): ChatPins {
-  const { pins, more } = feed.list;
-  const placed = useMemo(() => placePins(pins ?? NONE, rows, more), [pins, rows, more]);
+  const { pins, more, items } = feed.list;
+  const since = pins?.length ? items.find((item) => item.at !== undefined)?.at : undefined;
+  const placed = useMemo(() => placePins(pins ?? NONE, rows, more, since), [pins, rows, more, since]);
   const pinned = useMemo(() => new Set(pins?.map((pin) => pin.id)), [pins]);
   const [arrived, setArrived] = useState<ChatPins["arrived"]>();
   const [finding, setFinding] = useState<string | null>(null);
@@ -55,33 +54,14 @@ export function useChatPins(
     return () => clearTimeout(timer);
   }, [arrived]);
 
-  const frame = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-
+  const toEntry = useToEntry(kept, place, leaveEnd);
   const arrive = useCallback(
     ({ pin, row, folded }: PlacedPin) => {
       if (row === undefined) return;
-      cancelAnimationFrame(frame.current);
-      if (folded) kept.show(row);
-      let at = place.current?.toRow(row) ? row : undefined;
-      leaveEnd();
+      toEntry(pin.id, row, folded && (() => latest.current.placed.find((now) => now.pin.id === pin.id)?.row));
       setArrived((was) => ({ id: pin.id, n: (was?.n ?? 0) + 1 }));
-      if (!folded) return;
-      const settle = (left: number) => {
-        const start = place.current?.startOfEntry(pin.id);
-        if (start !== undefined) {
-          place.current?.toOffset(start - ABOVE_ROW);
-          leaveEnd();
-          return;
-        }
-        // Its work opening can have put it on a row that wasn't in the list.
-        const now = latest.current.placed.find((placed) => placed.pin.id === pin.id)?.row ?? row;
-        if (at !== now && place.current?.toRow(now)) at = now;
-        if (left > 0) frame.current = requestAnimationFrame(() => settle(left - 1));
-      };
-      frame.current = requestAnimationFrame(() => settle(FRAMES));
     },
-    [kept, place, leaveEnd],
+    [toEntry],
   );
 
   // Once what was loaded back to it is drawn.

@@ -904,6 +904,9 @@ export function TerminalTabOp(projectName, op, id, label, emoji, order, account)
 export function AnswerTabRequest(request, answer) {
   return invoke("answer_tab_request", { request, answer });
 }
+export function AgentAsks(terminalId) {
+  return invoke("agent_asks", { terminalId });
+}
 export function TerminalUnsentText(id, from, unsent) {
   return invoke("terminal_unsent_text", { id, from, unsent });
 }

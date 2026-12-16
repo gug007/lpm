@@ -551,3 +551,11 @@ mod unnumbered_fixtures;
 #[cfg(test)]
 #[path = "agent_dialog_auto_tests.rs"]
 mod auto_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_approval_fixtures.rs"]
+mod approval_fixtures;
+
+#[cfg(test)]
+#[path = "agent_dialog_approval_tests.rs"]
+mod approval_tests;

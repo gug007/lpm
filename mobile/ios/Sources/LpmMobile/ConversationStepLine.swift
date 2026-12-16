@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A step's line that opens to more below it, tinted red when it failed and wasn't
-/// `retried`, or a call inside an opened line. The thought that came with the step sits
-/// at the line's end, a control of its own, its words opening under it.
+/// A step's line that opens to more below it, or a call inside an opened line. A step
+/// that failed says so by its mark alone; a subagent's line is `tinted` red. The thought
+/// that came with the step sits at the line's end, a control of its own, its words
+/// opening under it.
 struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: View>: View {
     let state: ConversationTool.State
     let running: Bool
@@ -15,6 +16,8 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     var link: ConversationStepLink? = nil
     /// It draws open until the reader shuts it.
     var opens = false
+    /// A failure tints it.
+    var tinted = false
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     /// What ends the line, before its chevron.
     @ViewBuilder let trailing: () -> Trailing
@@ -31,7 +34,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     private var thinking: Bool { thoughtPicked ?? detailed }
 
     var body: some View {
-        ConversationStepBox(nested: nested, failed: state == .failed && !retried) {
+        ConversationStepBox(nested: nested, failed: tinted && state == .failed) {
             if thought != nil || link != nil {
                 HStack(spacing: 0) {
                     button
@@ -83,10 +86,11 @@ extension ConversationStepLine where Trailing == EmptyView {
 
 extension ConversationStepLine where Folded == EmptyView {
     init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
-         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+         thought: ConversationTool? = nil, tinted: Bool = false,
+         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder detail: @escaping () -> Detail) {
         self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
-                  line: line, trailing: trailing, detail: detail, folded: { EmptyView() })
+                  tinted: tinted, line: line, trailing: trailing, detail: detail, folded: { EmptyView() })
     }
 }
 
@@ -99,8 +103,8 @@ extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView 
     }
 }
 
-/// A step's line and what opens under it, tinted red when it failed, or a call inside
-/// an opened line. On a plain line its mark lines up with the words around it.
+/// A line and what opens under it, tinted red when what it stands for `failed`, or a
+/// call inside an opened line. On a plain line its mark lines up with the words around it.
 struct ConversationStepBox<Content: View>: View {
     @Environment(\.plainSteps) private var plain
     var nested = false

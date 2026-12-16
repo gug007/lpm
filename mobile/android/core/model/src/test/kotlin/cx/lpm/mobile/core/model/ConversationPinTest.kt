@@ -51,6 +51,17 @@ class ConversationPinTest {
     }
 
     @Test
+    fun `drops a pin rewound away while older messages aren't loaded`() {
+        val pins = listOf(
+            ConversationPin("older", at = 1, label = "older"),
+            ConversationPin("rewound", at = 9, label = "rewound"),
+            ConversationPin("a1", label = "a1")
+        )
+        val placed = PlacedPin.place(pins, rows, more = true, since = 5)
+        assertEquals(listOf("older", "a1"), placed.map { it.id })
+    }
+
+    @Test
     fun `shows the last pin above the top of the screen`() {
         val placed = place("p1", "a1", "a2")
         fun shown(top: String?, vararg above: String) =

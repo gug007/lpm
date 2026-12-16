@@ -27,6 +27,13 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertNil(ConversationAsk.waitingStep([tool("a"), prompt("p"), tool("b", state: "done")]))
     }
 
+    func testTheQuestionTheAgentWaitsOnIsNoStepUntilItsAnswered() {
+        let question = tool("q", what: "other", verb: "Asking", subject: "Which one?")
+        XCTAssertEqual(ConversationAsk.withoutQuestion([prompt("p"), tool("a"), question]).map(\.id), ["p", "a"])
+        let past = [prompt("p"), question, prompt("n"), tool("r", state: "done", what: "other", verb: "Asked")]
+        XCTAssertEqual(ConversationAsk.withoutQuestion(past), past)
+    }
+
     func testTheCardsStepIsTheCallTheQuestionNamesOfSeveralAtOnce() {
         let steps = ConversationAsk.askedSteps([prompt("p"), run("a", "rm -rf build-a", words: "Remove build a"),
                                                 run("b", "rm -rf build-b", words: "Remove build b")])

@@ -58,8 +58,10 @@ private const val LARGE_TEXT_LINES = 4
  * A finished turn's work behind one line, "Worked 4m 12s" and then what it came to a part
  * a kind, each with its icon and spaced apart: "1 agent", "read 3", "edited 5", "ran 2".
  * It opens to its rows below it, which in the detailed view are the list's own. The line is
- * a plain one, as steps are. Steps of a turn still going have no time to say; theirs says
- * the lines their [edits] came to.
+ * a plain one, as steps are. Steps still failed are counted on it, so a failure never folds
+ * into a clean-looking turn: quietly where the agent got past them, as most are part of how
+ * it works, and in red where nothing worked after. Steps of a turn still going have no time
+ * to say; theirs says the lines their [edits] came to.
  */
 @Composable
 internal fun ConversationWorkRow(
@@ -103,8 +105,8 @@ internal fun ConversationWorkRow(
                             add(part.text)
                             if (part.kind == ConversationWorkPart.Kind.Edited) add(changes)
                         }
-                        add(work.fixedLabel)
-                        add(work.failedLabel)
+                        add(work.failures.fixedLabel)
+                        add(work.failures.failedLabel)
                     }
                     contentDescription = said.filterNotNull().joinToString(", ")
                     stateDescription = state
@@ -115,8 +117,8 @@ internal fun ConversationWorkRow(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val failed = work.failedLabel
-            val fixed = work.fixedLabel
+            val failed = work.failures.failedLabel
+            val fixed = work.failures.fixedLabel
             ConversationMark(
                 if (work.allFailed) MarkTone.Failed else MarkTone.Done,
                 plain = true
@@ -141,7 +143,11 @@ internal fun ConversationWorkRow(
                         }
                     }
                     if (fixed != null) piece(colors.tertiaryLabel) { append(fixed) }
-                    if (failed != null) piece(colors.red) { append(failed) }
+                    if (failed != null) {
+                        piece(if (work.failures.stuck) colors.red else colors.tertiaryLabel) {
+                            append(failed)
+                        }
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 style = LpmTheme.typography.subheadline,
@@ -166,10 +172,6 @@ internal fun ConversationWorkRow(
                     }
                 }
             }
-        } else if (!expanded && work.failed.isNotEmpty()) {
-            // A step still failed shows while the turn is shut, so a failure never
-            // folds into a clean-looking turn.
-            ConversationRowView(ConversationRow.Steps(work.failed), live = live, actions = actions)
         }
     }
 }

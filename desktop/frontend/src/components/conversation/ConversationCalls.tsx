@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from "react";
+import { failures } from "../../conversation/failures";
 import { commandsLabel, lookupsLabel, sameItems } from "../../conversation/rows";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationMark, groupTone } from "./ConversationMark";
@@ -10,7 +11,7 @@ import { useStepTones } from "./stepLine";
 
 // A run of calls as one line that opens to each: reads and searches ("Read 3
 // files, searched twice"), or commands that are over, the way the terminal
-// shows them ("Ran 6 commands · 1 failed").
+// shows them ("Ran 6 commands · 1 failed"), in red only when nothing worked after.
 export const ConversationCalls = memo(function ConversationCalls({
   id,
   kind,
@@ -27,8 +28,7 @@ export const ConversationCalls = memo(function ConversationCalls({
   const tones = useStepTones();
   const steps = calls.filter((call) => call.what !== "think");
   const last = steps.at(-1) ?? calls[0];
-  const failed = steps.filter((call) => call.state === "failed" && !call.retried).length;
-  const retried = steps.filter((call) => call.retried).length;
+  const { failed, fixed, stuck } = failures(steps);
   const tone = groupTone(failed, steps.length, last, live);
   return (
     <div>
@@ -37,8 +37,10 @@ export const ConversationCalls = memo(function ConversationCalls({
         <span className={`shrink-0 ${tones.lead}`}>
           {kind === "lookups" ? lookupsLabel(calls, live) : commandsLabel(calls)}
         </span>
-        {failed > 0 && <span className="min-w-0 truncate text-[var(--accent-red-text)]">· {failed} failed</span>}
-        {retried > 0 && <span className={`min-w-0 truncate ${tones.note}`}>· {retried} retried</span>}
+        {failed > 0 && (
+          <span className={`min-w-0 truncate ${stuck ? "text-[var(--accent-red-text)]" : tones.note}`}>· {failed} failed</span>
+        )}
+        {fixed > 0 && <span className={`min-w-0 truncate ${tones.note}`}>· {fixed} retried</span>}
       </ConversationFoldRow>
       {open && (
         <div className="pb-1 pl-3">

@@ -28,12 +28,11 @@ val ConversationRow.Steps.edits: ConversationEditsSum
     )
 
 /**
- * One line, with the calls still failed under it, has to come out shorter than the run; a
- * thought's line is none it saves. A call still running stays in view.
+ * One line has to come out shorter than the run; a thought's line is none it saves. A call
+ * still running stays in view.
  */
 private fun folds(steps: List<ConversationStep>): Boolean {
     val calls = steps.flatMap { it.items }.mapNotNull { it.tool }
     val lines = steps.count { !it.isThought }
-    val failed = calls.count { it.state == ConversationTool.State.Failed && !it.retried }
-    return lines > 1 + failed && calls.none { it.state == ConversationTool.State.Running }
+    return lines > 1 && calls.none { it.state == ConversationTool.State.Running }
 }

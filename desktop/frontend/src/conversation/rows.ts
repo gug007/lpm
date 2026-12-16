@@ -1,5 +1,5 @@
 import { HOUR, startOfDay } from "../sendLater/time";
-import { markRetried } from "./failures";
+import { markFailures } from "./failures";
 import { forkPlacer, type ForkMark } from "./forkMarks";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { markOver } from "./stepsOver";
@@ -105,7 +105,8 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 // - a turn the reader stopped says, at the stop, the to-dos it had done, the
 //   files it had edited and what was next;
 // - a failed call that a later run of the same step in its turn put right is
-//   retried, the live turn's too, so it reads the same everywhere;
+//   retried, the live turn's too, so it reads the same everywhere, and one
+//   another step worked after is one the agent got past;
 // - a day divider where the date changes, and a gap where a prompt comes over
 //   an hour after what came before;
 // - where this chat and a fork of it part (`forks`), a mark before the first
@@ -126,7 +127,7 @@ export function conversationRows(
   const starts = items.flatMap((item, i) => (i === 0 || startsTurn(item) ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
-    const turn = markRetried(items.slice(start, starts[n + 1] ?? items.length));
+    const turn = markFailures(items.slice(start, starts[n + 1] ?? items.length));
     const finished = n < starts.length - 1 || !live;
     const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
     rows.push(...forked.before(turn).map(forkRow));

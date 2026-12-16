@@ -107,7 +107,10 @@ struct ConversationRowView: View, Equatable {
             ConversationPlanCard(todos: todos)
         case .proposal(let item):
             if let tool = item.tool, let plan = tool.plan {
-                ConversationProposalCard(plan: plan, state: ConversationProposal.state(tool, live: live))
+                switch ConversationProposal.state(tool, live: live) {
+                case .waiting: ConversationProposalCard(plan: plan)
+                case let state: ConversationProposalFold(plan: plan, state: state)
+                }
             }
         case .work(let work):
             ConversationWorkRow(id: row.id, work: work, live: live, actions: actions)

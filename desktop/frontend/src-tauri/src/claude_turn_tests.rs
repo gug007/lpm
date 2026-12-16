@@ -196,3 +196,38 @@ fn only_a_claude_session_key_has_a_transcript() {
     );
     assert_eq!(transcript_says("p", "deploy", None), None);
 }
+
+#[test]
+fn a_queued_prompt_takes_over_from_a_stopped_turn() {
+    let at = |record: &str, second: u32| {
+        record.replacen(
+            '{',
+            &format!(r#"{{"timestamp":"2026-12-16T05:41:{second:02}.000Z","#),
+            1,
+        )
+    };
+    let stop = timestamp_millis(&serde_json::json!({"timestamp": "2026-12-16T05:41:14.000Z"}));
+    let stop = stop.expect("a time");
+    let interrupt = r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#;
+    let (asked, stopped) = (at(PROMPT, 2), at(interrupt, 14));
+    let (queued, working) = (at(PROMPT, 14), at(TOOL_USE, 21));
+
+    let records = [asked.as_str(), &stopped, &queued, METADATA[0], &working];
+    assert!(took_over(&window(&records), stop));
+    assert!(
+        !took_over(&window(&records), stop + 1_000),
+        "an earlier stop"
+    );
+    assert!(
+        !took_over(&window(&records[..2]), stop),
+        "nothing follows yet"
+    );
+    assert!(
+        !took_over(&window(&[&asked, &at(PROMPT, 15)]), stop),
+        "read by the turn that goes on"
+    );
+    assert!(
+        !took_over(&window(&[&asked, &stopped, &at(TOOL_RESULT, 15)]), stop),
+        "a tool's result is no prompt"
+    );
+}

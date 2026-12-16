@@ -292,7 +292,7 @@ private fun Rows(
                     }
                 }
             }
-            if (state.awaiting) {
+            if (state.awaitingShown) {
                 item(key = "awaiting") { ConversationAwaiting(Modifier.readable()) }
             }
             items(state.sending.asReversed(), key = { "sending:${it.id}" }) { prompt ->
@@ -417,7 +417,7 @@ private fun atWork(state: ConversationUiState) = state.agent?.takeIf { state.wor
  */
 private fun firstRowIndex(state: ConversationUiState): Int =
     1 + (if (atWork(state) != null) 1 else 0) +
-        (if (state.awaiting) 1 else 0) + state.sending.size +
+        (if (state.awaitingShown) 1 else 0) + state.sending.size +
         (if (state.marksReadAlone) 1 else 0) + (if (state.plan != null) 1 else 0)
 
 /** The list index of row [id], the list running newest first; null while it isn't loaded. */

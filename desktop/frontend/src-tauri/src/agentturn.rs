@@ -139,6 +139,21 @@ struct Watch {
     ctrl_c: bool,
 }
 
+impl Watch {
+    /// The Claude session a stop key reached with prompts queued behind its
+    /// turn: the next of them starts as that turn stops.
+    fn queued(&self) -> Option<&str> {
+        self.seen
+            .iter()
+            .find(|e| {
+                e.value == STATUS_RUNNING
+                    && e.queued > 0
+                    && AgentKind::of_key(&e.key) == Some(AgentKind::Claude)
+            })
+            .map(|e| e.key.as_str())
+    }
+}
+
 fn watches() -> &'static Mutex<HashMap<String, Watch>> {
     static WATCHES: OnceLock<Mutex<HashMap<String, Watch>>> = OnceLock::new();
     WATCHES.get_or_init(Default::default)
@@ -226,6 +241,8 @@ enum Outcome {
     Ended,
     Resumed,
     Unsure,
+    /// The turn stopped and a prompt queued behind it started the next.
+    NextTurn,
 }
 
 /// What a watch since `since` has seen by `now`: output last at `drew`, and the
@@ -273,7 +290,12 @@ fn follow(app: &AppHandle, pane: &str) {
         let drew = sess.last_output().max(since);
         let click = watches().lock().unwrap().get(pane).is_some_and(|w| w.click);
         let recent = sess.outputs_since(now - CADENCE_MS);
-        let Some(outcome) = outcome(since, drew, &recent, click, now) else {
+        let found = if queue_took_over(&sess, pane, since) {
+            Some(Outcome::NextTurn)
+        } else {
+            outcome(since, drew, &recent, click, now)
+        };
+        let Some(outcome) = found else {
             let wait = (drew + QUIET_MS - now).min(250);
             std::thread::sleep(Duration::from_millis(wait.max(50) as u64));
             continue;
@@ -289,6 +311,17 @@ fn follow(app: &AppHandle, pane: &str) {
         settle(app, &watch, outcome);
         return;
     }
+}
+
+fn queue_took_over(sess: &PtySession, pane: &str, since: i64) -> bool {
+    let queued = watches()
+        .lock()
+        .unwrap()
+        .get(pane)
+        .and_then(|w| Some((w.project.clone(), w.queued()?.to_string())));
+    queued.is_some_and(|(project, key)| {
+        crate::claude_turn::queue_took_over(&project, &key, sess.claude_account.as_deref(), since)
+    })
 }
 
 /// Whether a Ctrl+C that left the pane quiet ended nothing but the background
@@ -345,12 +378,29 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
             Outcome::Resumed if seen.value == STATUS_WAITING => {
                 store.replace_if_unchanged(project, seen, running(seen))
             }
-            Outcome::Resumed | Outcome::Unsure => false,
+            Outcome::NextTurn if seen.value == STATUS_RUNNING => next_turn(app, project, seen),
+            Outcome::Resumed | Outcome::Unsure | Outcome::NextTurn => false,
         };
     }
     if changed {
         let _ = app.emit("status-changed", project);
     }
+}
+
+/// The turn a queued prompt started, as its own hook would have reported it.
+fn next_turn(app: &AppHandle, project: &str, stopped: &StatusEntry) -> bool {
+    let store = app.state::<Arc<StatusStore>>();
+    let next = StatusEntry {
+        fresh: true,
+        ..running(stopped)
+    };
+    if !store.replace_if_unchanged(project, stopped, next) {
+        return false;
+    }
+    if let Some(held) = store.get(project, &stopped.key) {
+        crate::agent_checkpoint::reported(app, project, &held);
+    }
+    true
 }
 
 /// The Running report the agent's own hooks would have sent.

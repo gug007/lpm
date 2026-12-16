@@ -5,8 +5,8 @@
 // MCP servers of a project, and one is a notice whose hint names a key for each
 // answer. The twin of src/agentDialogUnnumbered.ts.
 use super::{
-    input, is_blank, join_rows, re, read_body, split_body, width, AgentDialog, AgentDialogOption,
-    GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
+    input, is_blank, join_rows, re, read_body, read_remarks, split_body, width, AgentDialog,
+    AgentDialogOption, GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
 };
 use crate::agentapprove::capitalized;
 use regex::Regex;
@@ -15,6 +15,11 @@ use std::sync::LazyLock;
 static MARKED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\s*[❯›▶]\s+)\S"));
 static CONFIRM_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\benter to (?:confirm|select)\b"));
 static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
+// A second row of the hint: "ctrl+g to edit script in $EDITOR".
+static MORE_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*ctrl\+\S+ to \S"));
+// How much of a dialog taller than the screen is above it, between its options
+// and its hint.
+static CUT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*↑ \d+ more lines?\s*$"));
 static TICK_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*space to select\b"));
 static BOX: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([❯›▶]\s+)?\[(.)\]\s+(\S.*?)\s*$"));
 static GO_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([❯›▶]\s+)?(\S.*?)\s*$"));
@@ -92,15 +97,25 @@ pub(super) fn read<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialo
 /// The options over the hint: the block of rows above it, one of them marked,
 /// each option's label starting in the column the marked row's does, where a
 /// label the CLI wrapped also carries on. Rows indented further describe the
-/// option above. Over the hint that only Esc cancels, the question sits right on
-/// the options, further out than them.
-fn read_marked<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<AgentDialog> {
+/// option above. The question may sit right on the options, further out than
+/// them, and has to over a hint that only Esc cancels, unless Tab amends the
+/// answer or a key edits what's asked about: a workflow asks at the top, over
+/// what it will do or its script.
+fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<AgentDialog> {
     let line = |i: usize| lines[i].as_ref();
+    let hint = if last > 0 && MORE_HINT.is_match(line(last)) {
+        last - 1
+    } else {
+        last
+    };
     let confirms = CONFIRM_HINT.is_match(line(hint));
     if !confirms && !CANCEL_HINT.is_match(line(hint)) {
         return None;
     }
-    let end = last_filled(&lines[..hint])?;
+    let end = lines[..hint]
+        .iter()
+        .map(AsRef::as_ref)
+        .rposition(|line| !is_blank(line) && !CUT_ROW.is_match(line))?;
     let mut start = lines[..end]
         .iter()
         .rposition(|line| is_blank(line.as_ref()))
@@ -110,18 +125,29 @@ fn read_marked<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<A
     if marks.next().is_some() {
         return None;
     }
-    if !confirms {
-        // Claude's own prompt is marked in the first column.
-        if indent(line(marked)) == 0 {
-            return None;
-        }
-        let top = start;
-        while start < marked && indent(line(start)) < column {
-            start += 1;
-        }
-        if start == top || !line(start - 1).trim_end().ends_with('?') {
-            return None;
-        }
+    // Claude's own prompt is marked in the first column.
+    if !confirms && indent(line(marked)) == 0 {
+        return None;
+    }
+    let top = start;
+    while start < marked && indent(line(start)) < column {
+        start += 1;
+    }
+    let asked = start > top && line(start - 1).trim_end().ends_with('?');
+    if start > top && !asked {
+        return None;
+    }
+    let mut body = read_body(lines, start);
+    let says_so = || {
+        let label: String = line(marked).chars().skip(column).collect();
+        (hint < last
+            || input::AMEND_HINT.is_match(line(hint))
+            || input::AMENDED.is_match(label.trim()))
+            && body.iter().any(|row| row.ends_with('?'))
+    };
+    let asked_above = !confirms && !asked;
+    if asked_above && !says_so() {
+        return None;
     }
     let mut options: Vec<AgentDialogOption> = Vec::new();
     let mut above = 0;
@@ -173,17 +199,29 @@ fn read_marked<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<A
         option.label = KEY_HINT.replace(&option.label, "").into_owned();
         option.typed = TYPED.is_match(&option.label);
     }
-    let body = read_body(lines, start);
-    let (question, details, more) = if confirms {
+    let titled = confirms && !asked;
+    let (question, details, more) = if titled {
         split_titled(&body)
     } else {
         options = input::with_inputs(options, &[], &lines[hint..=hint], false);
+        if asked_above {
+            // There a gutter holds why it needs approval, not the question.
+            for row in &mut body {
+                *row = GUTTER.replace(row, "").into_owned();
+            }
+        }
         split_body(&body, cols)
+    };
+    let remarks = if titled {
+        Vec::new()
+    } else {
+        read_remarks(lines, start, cols)
     };
     Some(AgentDialog {
         question,
         details,
         more,
+        remarks,
         options,
         unnumbered: true,
         ..Default::default()
