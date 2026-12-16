@@ -7,7 +7,8 @@
 //! A repo's script waits until it's allowed, like everything else a
 //! `.lpm.yml` runs by itself (config/repo_trust.rs). A copy of a fork's pull
 //! request holds anyone's code, so lpm writes `copyScripts: false` in it and
-//! neither script runs there, nor in a copy made from it.
+//! neither script runs there, nor in a copy made from it. One made before there
+//! were scripts has no such line, and its branch tells.
 use crate::config::{self, repo_trust};
 use crate::copy_script_run;
 use serde::Serialize;
@@ -94,13 +95,6 @@ fn text(doc: &Yaml, kind: Kind) -> Option<String> {
     Some(value.trim().to_string())
 }
 
-fn read_yaml(path: &Path) -> Yaml {
-    std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_norway::from_slice(&bytes).ok())
-        .unwrap_or(Yaml::Null)
-}
-
 /// The scripts a `.lpm.yml` would run by itself, as `repo_trust` lists them.
 pub(crate) fn held_entries(repo: &Yaml) -> Vec<String> {
     Kind::ALL
@@ -139,10 +133,6 @@ fn resolve(own: &Yaml, repo: &Yaml, held: &BTreeSet<String>) -> CopyScripts {
     }
 }
 
-fn original_of(name: &str) -> String {
-    config::peek_parent(name).unwrap_or_else(|| name.to_string())
-}
-
 /// The original's folder and its scripts. None for an SSH project, whose copies
 /// aren't folders on this computer.
 fn scripts_of(original: &str) -> Result<Option<(String, CopyScripts)>, String> {
@@ -150,27 +140,35 @@ fn scripts_of(original: &str) -> Result<Option<(String, CopyScripts)>, String> {
     if is_remote || root.trim().is_empty() {
         return Ok(None);
     }
-    let own = read_yaml(&config::project_path(original));
-    let repo = read_yaml(&Path::new(&root).join(".lpm.yml"));
+    let own = config::read_yaml_doc(&config::project_path(original));
+    let repo = config::read_yaml_doc(&Path::new(&root).join(".lpm.yml"));
     let scripts = resolve(&own, &repo, &repo_trust::held(&root, false));
     Ok(Some((root, scripts)))
 }
 
 /// Whether the scripts stay out of this copy.
 pub(crate) fn opted_out(name: &str) -> bool {
-    read_yaml(&config::project_path(name))
-        .get(OPT_OUT)
-        .and_then(Yaml::as_bool)
-        == Some(false)
+    let doc = config::read_yaml_doc(&config::project_path(name));
+    if let Some(runs) = doc.get(OPT_OUT).and_then(Yaml::as_bool) {
+        return !runs;
+    }
+    if doc.get("parent_name").is_none() {
+        return false;
+    }
+    let Ok((root, false)) = config::project_root(name) else {
+        return false;
+    };
+    doc.get("worktree_branch")
+        .and_then(Yaml::as_str)
+        .map(str::to_string)
+        .or_else(|| crate::gitbringhost::branch_of(&root))
+        .is_some_and(|branch| crate::pr_worktree::is_forks(&root, &branch))
 }
 
 /// Keeps both scripts out of a copy, for good.
 pub(crate) fn opt_out(copy: &str) -> Result<(), String> {
     config::edit_project_yaml(copy, |doc| {
-        let map = doc
-            .as_mapping_mut()
-            .ok_or_else(|| "The config file isn't valid.".to_string())?;
-        Ok(map.insert(OPT_OUT.into(), Yaml::Bool(false)) != Some(Yaml::Bool(false)))
+        config::set_key(doc, OPT_OUT, Some(Yaml::Bool(false)))
     })
     .map(|_| ())
 }
@@ -219,7 +217,7 @@ pub(crate) fn setup_held_note(name: &str) -> Option<String> {
     if opted_out(name) {
         return None;
     }
-    let original = original_of(name);
+    let original = config::original_of(name);
     let (_, scripts) = scripts_of(&original).ok()??;
     scripts.setup.held.then(|| {
         format!(
@@ -279,26 +277,15 @@ impl Cleanup {
 /// Writes one script in the original's config, leaving out what its `.lpm.yml`
 /// says already.
 fn apply(doc: &mut Yaml, kind: Kind, command: &str, repo: &str) -> Result<bool, String> {
-    let map = doc
-        .as_mapping_mut()
-        .ok_or_else(|| "The config file isn't valid.".to_string())?;
     let command = command.trim();
-    if command == repo {
-        return Ok(map.shift_remove(kind.key()).is_some());
-    }
-    let next = Yaml::from(command);
-    if map.get(kind.key()) == Some(&next) {
-        return Ok(false);
-    }
-    map.insert(kind.key().into(), next);
-    Ok(true)
+    config::set_key(doc, kind.key(), (command != repo).then(|| command.into()))
 }
 
 fn read(name: &str) -> Result<CopyScripts, String> {
     if opted_out(name) {
         return Err("This copy runs none of its original's scripts.".into());
     }
-    scripts_of(&original_of(name))?
+    scripts_of(&config::original_of(name))?
         .map(|(_, scripts)| scripts)
         .ok_or_else(|| "An SSH project has no copies on this computer.".into())
 }
@@ -321,7 +308,7 @@ pub fn set_copy_scripts(
 ) -> Result<CopyScripts, String> {
     config::validate_name(&name)?;
     let now = read(&name)?;
-    config::edit_project_yaml(&original_of(&name), |doc| {
+    config::edit_project_yaml(&config::original_of(&name), |doc| {
         let mut changed = false;
         for (kind, command) in [(Kind::Setup, &setup), (Kind::Cleanup, &cleanup)] {
             changed |= apply(doc, kind, command, &now.get(kind).repo)?;
@@ -331,17 +318,42 @@ pub fn set_copy_scripts(
     read(&name)
 }
 
-/// Allows the two scripts in the original's `.lpm.yml`, as they read now, and
+/// The entries to allow for the scripts someone was shown, "" for one they
+/// weren't asked about. Refused when the repo's have changed since: what runs
+/// must be what was read.
+fn shown_entries(repo: &Yaml, setup: &str, cleanup: &str) -> Result<Vec<String>, String> {
+    [(Kind::Setup, setup), (Kind::Cleanup, cleanup)]
+        .into_iter()
+        .filter(|(_, shown)| !shown.is_empty())
+        .map(|(kind, shown)| {
+            if text(repo, kind).as_deref() == Some(shown) {
+                Ok(kind.entry(shown))
+            } else {
+                Err(
+                    "The repo's scripts just changed. Read them again before you allow them."
+                        .into(),
+                )
+            }
+        })
+        .collect()
+}
+
+/// Allows the scripts in the original's `.lpm.yml` that were shown as held, and
 /// nothing else in it.
 #[tauri::command(async)]
-pub fn allow_copy_scripts(app: AppHandle, name: String) -> Result<CopyScripts, String> {
+pub fn allow_copy_scripts(
+    app: AppHandle,
+    name: String,
+    setup: String,
+    cleanup: String,
+) -> Result<CopyScripts, String> {
     config::validate_name(&name)?;
-    let (root, is_remote) = config::project_root(&original_of(&name))?;
+    let (root, is_remote) = config::project_root(&config::original_of(&name))?;
     if is_remote || root.trim().is_empty() {
         return read(&name);
     }
-    let repo = read_yaml(&Path::new(&root).join(".lpm.yml"));
-    repo_trust::allow_only(&root, &held_entries(&repo))?;
+    let repo = config::read_yaml_doc(&Path::new(&root).join(".lpm.yml"));
+    repo_trust::allow_only(&root, &shown_entries(&repo, &setup, &cleanup)?)?;
     let _ = app.emit("projects-changed", ());
     read(&name)
 }

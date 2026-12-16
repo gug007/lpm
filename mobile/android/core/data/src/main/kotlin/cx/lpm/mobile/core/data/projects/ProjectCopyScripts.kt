@@ -39,7 +39,8 @@ fun ProjectsStore.saveCopyScripts(project: Project, draft: CopyScriptsDraft) {
 }
 
 fun ProjectsStore.allowCopyScripts(project: Project) {
-    client?.allowCopyScripts(project.name)
+    val shown = state.value.copyScripts[project.name] ?: return
+    client?.allowCopyScripts(project.name, shown.setup.toAllow, shown.cleanup.toAllow)
 }
 
 /** A refused change drops what was typed, so it's read again when next asked for. */

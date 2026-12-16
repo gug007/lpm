@@ -144,7 +144,7 @@ internal fun ConversationAgentChat(
                         ConversationPlacedRow(
                             row,
                             above = drawn.getOrNull(drawn.lastIndex - index - 1),
-                            gap = if (row.joins?.above == true) 0.dp else ROW_GAP,
+                            gap = if (row.joinsAbove) 0.dp else ROW_GAP,
                             modifier = Modifier.readable()
                         ) {
                             ConversationRowView(

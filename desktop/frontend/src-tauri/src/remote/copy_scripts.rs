@@ -11,7 +11,12 @@ pub(super) fn reply(app: &AppHandle, t: &str, v: &Value) -> Value {
         "setCopyScripts" => {
             scripts::set_copy_scripts(project.clone(), field("setup"), field("cleanup"))
         }
-        "allowCopyScripts" => scripts::allow_copy_scripts(app.clone(), project.clone()),
+        "allowCopyScripts" => scripts::allow_copy_scripts(
+            app.clone(),
+            project.clone(),
+            field("setup"),
+            field("cleanup"),
+        ),
         _ => scripts::copy_scripts(project.clone()),
     };
     match outcome {

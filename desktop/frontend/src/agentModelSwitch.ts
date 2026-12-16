@@ -125,10 +125,13 @@ export function claudeSwitchCommand(kind: "model" | "effort", value: string): st
 
 /** One numbered row of a Codex picker list, as drawn on screen. */
 export interface PickerRow {
-  /** The row's own printed number — 1-based, and what the cursor math counts in. */
+  /** The row's place in the list, 1-based, and what the cursor math counts in.
+   *  Codex stops printing numbers after 9; a screen scrolled past them all
+   *  counts from 10, so places only compare within one screen. */
   index: number;
   /** The row's name with its "(current)" / "(default)" annotation stripped: a
-   *  model slug on the model list, a level name on the effort list. */
+   *  model's slug or display name on the model list (which one depends on the
+   *  Codex version), a level name on the effort list. */
   label: string;
   /** True for the row the "›" cursor sits on. */
   selected: boolean;
@@ -142,32 +145,53 @@ export type PickerKind = "model" | "effort" | "other";
 
 export interface PickerView {
   kind: PickerKind;
-  /** The model an effort list belongs to ("Select Reasoning Level for <slug>");
-   *  empty on every other list. */
+  /** The slug of the model an effort list belongs to ("Select Reasoning Level
+   *  for <model>"); empty on every other list. */
   model: string;
   rows: PickerRow[];
 }
 
 // Every Codex picker draws this under its rows, and only while it is open — so
-// it is what tells "the picker is up" from "the picker has closed again".
-const PICKER_FOOTER = /Press enter to confirm/i;
+// it is what tells "the picker is up" from "the picker has closed again". Up to
+// 0.177 it read "Press enter to confirm or esc to go back"; since 0.178 it is
+// "enter default · s session · esc back", naming what Enter does on that list.
+const PICKER_FOOTER =
+  /Press enter to confirm|^\s*enter (?:select|default|apply|scope|session) · /i;
 const MODEL_HEADER = /Select\s+Model/i;
-const EFFORT_HEADER = /Select\s+Reasoning\s+Level(?:\s+for\s+(\S+))?/i;
+const EFFORT_HEADER = /Select\s+Reasoning\s+Level(?:\s+for\s+(\S.*))?/i;
 // "› 1. gpt-6-astra (current)  Our most capable model…" — the description is
 // separated from the name by a run of padding spaces.
 const PICKER_ROW = /^\s*(›?)\s*(\d+)\.\s+(\S.*)$/;
-// How far above the row block a header may sit and still be read as its title.
-const HEADER_LOOKBACK = 4;
+// Codex 0.178 numbers only the rows a digit key reaches, and indents the ones
+// after 9 to this exact column. A wrapped description sits further right.
+const UNNUMBERED_ROW = /^([› ]) {5}(\S.*)$/;
+const LAST_NUMBERED = 9;
+// How far above the row block its header may reach. The title is the header's
+// top line, over whatever notes Codex adds under it (an overridden base URL, a
+// session-only provider).
+const HEADER_LOOKBACK = 8;
 
-function parseRow(line: string): PickerRow | null {
-  const m = PICKER_ROW.exec(line);
-  if (!m) return null;
-  const rest = m[3].split(/\s{2,}/)[0].trim();
+/** A model's slug from either way Codex prints it: "gpt-6.1-terra" or, since
+ *  0.178, its display name "GPT-6.1 Terra". */
+export function codexSlug(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+function parseRow(line: string, above: PickerRow | undefined): PickerRow | null {
+  const numbered = PICKER_ROW.exec(line);
+  if (numbered) return pickerRow(Number(numbered[2]), numbered[1], numbered[3]);
+  if (above && above.index < LAST_NUMBERED) return null;
+  const m = UNNUMBERED_ROW.exec(line);
+  return m && pickerRow((above?.index ?? LAST_NUMBERED) + 1, m[1], m[2]);
+}
+
+function pickerRow(index: number, cursor: string, text: string): PickerRow {
+  const name = text.split(/\s{2,}/)[0].trim();
   return {
-    index: Number(m[2]),
-    label: rest.replace(/\((?:current|default)\)/gi, "").trim(),
-    selected: m[1] === "›",
-    current: /\(current\)/i.test(rest),
+    index,
+    label: name.replace(/\((?:current|default)\)/gi, "").trim(),
+    selected: cursor === "›",
+    current: /\(current\)/i.test(name),
   };
 }
 
@@ -193,20 +217,25 @@ export function codexPickerView(screen: string): PickerView | null {
   // that model" rather than as the parse failure it is.
   let i = footer - 1;
   while (i >= 0 && !lines[i].trim()) i--;
+  const bottom = i;
+  while (i >= 0 && lines[i].trim()) i--;
   const rows: PickerRow[] = [];
-  for (; i >= 0 && lines[i].trim(); i--) {
-    const row = parseRow(lines[i]);
-    if (row) rows.unshift(row);
+  for (const line of lines.slice(i + 1, bottom + 1)) {
+    const row = parseRow(line, rows[rows.length - 1]);
+    if (row) rows.push(row);
   }
   if (rows.length === 0) return null;
 
   let kind: PickerKind = "other";
   let model = "";
+  let inHeader = false;
   for (let j = i; j >= 0 && j > i - HEADER_LOOKBACK; j--) {
+    if (lines[j].trim()) inHeader = true;
+    else if (inHeader) break;
     const effort = EFFORT_HEADER.exec(lines[j]);
     if (effort) {
       kind = "effort";
-      model = effort[1] ?? "";
+      model = codexSlug(effort[1] ?? "");
       break;
     }
     if (MODEL_HEADER.test(lines[j])) {
@@ -238,8 +267,8 @@ export function effortValueOf(label: string): string | null {
 }
 
 export function findModelRow(rows: PickerRow[], model: string): PickerRow | null {
-  const want = model.toLowerCase();
-  return rows.find((r) => r.label.toLowerCase() === want) ?? null;
+  const want = codexSlug(model);
+  return rows.find((r) => codexSlug(r.label) === want) ?? null;
 }
 
 export function findEffortRow(rows: PickerRow[], effort: string): PickerRow | null {
@@ -256,7 +285,7 @@ export function selectedRow(rows: PickerRow[]): PickerRow | null {
   return rows.find((r) => r.selected) ?? null;
 }
 
-const ARROW_DOWN = "\x1b[B";
+export const ARROW_DOWN = "\x1b[B";
 const ARROW_UP = "\x1b[A";
 
 /** The keystrokes that walk the cursor from where it sits to `target`. Empty
@@ -274,11 +303,14 @@ export function moveKeys(rows: PickerRow[], target: PickerRow): string | null {
 // Any one word, so a level newer than lpm still reads: the slug before it is
 // what pins the segment down as the model's.
 const CODEX_EFFORTS = "[a-z]+";
-// A model slug, as Codex prints it: "gpt-6-astra", "gpt-5.3-codex", "o3". Pinned
-// to the families Codex serves rather than any word, because the status line's
-// other segments are words too — a git branch called "main" must not be read as
-// a model.
-const SLUG = String.raw`(?:gpt-\d|o\d|codex)[A-Za-z0-9._-]*`;
+// A model, as Codex prints it: "gpt-6-astra", "gpt-5.3-codex", "o3", or since
+// 0.178 its display name, "GPT-6.2-Sol" or "GPT-6.1 Terra" — whose later words
+// are told from the level after them by their capital. Pinned to the families
+// Codex serves rather than any word, because the status line's other segments
+// are words too — a git branch called "main" must not be read as a model.
+const MODEL = String.raw`(?:gpt-\d|GPT-\d|o\d|[Cc]odex)[A-Za-z0-9._-]*(?: [A-Z][A-Za-z0-9._-]*)*`;
+// The speed Codex prints after the level when the session has one set.
+const CODEX_SPEED = "(?:fast|flex|standard|priority)";
 
 // Codex's two *live* readouts — chrome it redraws, so whatever they show is what
 // the session runs now. The status line's segments are user-ordered, so the
@@ -286,23 +318,27 @@ const SLUG = String.raw`(?:gpt-\d|o\d|codex)[A-Za-z0-9._-]*`;
 // default puts it first, followed by the directory, not by anything fixed. The
 // welcome box carries "/model to change" beside it.
 const CODEX_STATUS_LINE = new RegExp(
-  String.raw`(?:^|·)\s*(${SLUG})(?:\s+(${CODEX_EFFORTS}))?\s*(?=·|$)`,
-  "gim",
+  String.raw`(?:^|·)\s*(${MODEL})(?:\s+(${CODEX_EFFORTS})(?:\s+${CODEX_SPEED})?)?\s*(?=·|$)`,
+  "gm",
 );
 const CODEX_WELCOME_LINE = new RegExp(
-  String.raw`\bmodel:\s+(${SLUG})(?:\s+(${CODEX_EFFORTS}))?\s+/model to change`,
-  "gi",
+  String.raw`\bmodel:\s+(${MODEL})(?:\s+(${CODEX_EFFORTS})(?:\s+${CODEX_SPEED})?)?\s+/model to change`,
+  "g",
 );
-// The banner a confirmed switch prints, on its own line under Codex's bullet.
+// The banner a confirmed switch prints, on its own line under Codex's bullet —
+// since 0.178 ending in "for this conversation" or "for this session only" when
+// Codex leaves its saved default alone.
 // This is an *event*, not a readout: it stays in the transcript afterwards, so
-// callers count banners rather than reading the newest one as current state.
+// callers look for a new one rather than reading the newest as current state.
+// Codex wraps it in a narrow pane; a blank line is where the next message starts.
+const GAP = String.raw`(?:[ \t]+|[ \t]*\n[ \t]*)`;
 const CODEX_CHANGE_BANNER = new RegExp(
-  String.raw`^\s*[•*]?\s*Model changed to\s+(${SLUG})(?:\s+(${CODEX_EFFORTS}))?\s*$`,
-  "gim",
+  String.raw`^\s*[•*]?\s*Model changed to${GAP}(${MODEL})(?:${GAP}(?!for\b)(${CODEX_EFFORTS})(?:${GAP}${CODEX_SPEED})?)?(?:${GAP}for${GAP}this${GAP}(?:conversation|session${GAP}only))?[ \t]*$`,
+  "gm",
 );
 
 function pickFrom(match: RegExpMatchArray): ModelPick {
-  return { model: match[1], effort: (match[2] ?? "").toLowerCase() };
+  return { model: codexSlug(match[1]), effort: (match[2] ?? "").toLowerCase() };
 }
 
 /** What a Codex screen says the session runs right now, from the status line
@@ -318,9 +354,19 @@ export function codexCurrentPick(screen: string): ModelPick | null {
   return null;
 }
 
-/** Every "Model changed to …" banner on the screen, oldest first. A switch is
- *  confirmed by a *new* banner appearing, so the driver compares counts rather
- *  than trusting one that was already there before it started. */
+/** Every "Model changed to …" banner on the screen, oldest first. */
 export function codexChangeBanners(screen: string): ModelPick[] {
   return [...screen.matchAll(CODEX_CHANGE_BANNER)].map(pickFrom);
+}
+
+/** The banner a switch just printed, told from the ones already on screen when
+ *  it started. Their count alone can't tell: on a full screen each new one
+ *  pushes the oldest off. Null while there is no new one — or when the new one
+ *  repeats the banners before it, which the status line has to settle. */
+export function codexNewBanner(before: ModelPick[], now: ModelPick[]): ModelPick | null {
+  const kept = before.slice(Math.max(0, before.length - now.length));
+  const same =
+    kept.length === now.length &&
+    now.every((p, i) => p.model === kept[i].model && p.effort === kept[i].effort);
+  return same ? null : (now[now.length - 1] ?? null);
 }

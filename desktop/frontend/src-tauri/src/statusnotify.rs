@@ -159,14 +159,22 @@ pub fn notify_status(
 /// what it wants said (an older host sends the bare status, or only names).
 /// The banner for news a paired computer handed over, once the project's
 /// setting has let it through.
-pub fn notify_status_named(app: &AppHandle, news: &StatusSound, settings: &Value) {
+pub fn notify_status_named(
+    app: &AppHandle,
+    news: &StatusSound,
+    settings: &Value,
+    standing: Option<Standing>,
+) {
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
     if !should_notify_in(app, event, settings) {
         return;
     }
-    if let Some(banner) = Banner::of(news) {
-        notify(app, &banner.title, &banner.body);
+    let Some(banner) = Banner::of(news) else {
+        return;
+    };
+    if !crate::quiethours::keep_banner(&banner.title, &banner.body, standing) {
+        notify_now(app, &banner.title, &banner.body);
     }
 }

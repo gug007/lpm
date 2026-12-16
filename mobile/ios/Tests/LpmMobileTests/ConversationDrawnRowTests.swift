@@ -55,11 +55,7 @@ final class ConversationDrawnRowTests: XCTestCase {
         XCTAssertEqual(shown.map(\.id), ["p1", "work:p1", "steps:r1", "steps:r2", "m1", "steps:e1", "steps:x1", "a1",
                                          "p2", "steps:x2", "a2"])
         XCTAssertEqual(shown.filter(\.inWork).count, 5)
-        XCTAssertEqual(shown.compactMap(\.joins), [
-            ConversationStepJoins(above: false, below: true), ConversationStepJoins(above: true, below: false),
-            ConversationStepJoins(above: false, below: true), ConversationStepJoins(above: true, below: false),
-            ConversationStepJoins(),
-        ])
+        XCTAssertEqual(shown.filter(\.joinsAbove).map(\.id), ["steps:r2", "steps:x1"])
         XCTAssertEqual(shown.holder(of: "e1")?.id, "steps:e1")
     }
 

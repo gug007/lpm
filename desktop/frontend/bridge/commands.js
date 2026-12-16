@@ -136,8 +136,8 @@ export function CopyScripts(name) {
 export function SetCopyScripts(name, setup, cleanup) {
   return invoke("set_copy_scripts", { name, setup, cleanup });
 }
-export function AllowCopyScripts(name) {
-  return invoke("allow_copy_scripts", { name });
+export function AllowCopyScripts(name, setup, cleanup) {
+  return invoke("allow_copy_scripts", { name, setup, cleanup });
 }
 export function PaletteChatSearch(projects, query) {
   return invoke("palette_chat_search", { projects, query });

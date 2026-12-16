@@ -68,16 +68,20 @@ extension ConversationWork {
 /// put it right, so it draws as tried again rather than as a failure, or `gotPast` when
 /// another step worked after it (the desktop's markFailures).
 func markFailures(_ turn: [ConversationItem]) -> [ConversationItem] {
-    turn.enumerated().map { i, item in
-        guard let call = item.tool, call.state == .failed, !call.retried else { return item }
-        let later = turn[(i + 1)...].compactMap(\.tool)
-            .filter { $0.state == .done && $0.todos == nil && !$0.isThought }
-        if later.isEmpty { return item }
-        let putRight = later.contains {
-            $0.what == call.what && $0.subject == call.subject && $0.path == call.path
+    func stillFailed(_ call: ConversationTool) -> Bool { call.state == .failed && !call.retried }
+    guard turn.contains(where: { $0.tool.map(stillFailed) == true }) else { return turn }
+    var items = turn
+    var workedLater: Set<[String]> = []
+    for i in turn.indices.reversed() {
+        guard let call = turn[i].tool else { continue }
+        let step = [call.what, call.subject, call.path]
+        if call.state == .done, call.todos == nil, !call.isThought {
+            workedLater.insert(step)
+        } else if stillFailed(call), !workedLater.isEmpty {
+            items[i] = turn[i].marked(workedLater.contains(step) ? \.retried : \.gotPast)
         }
-        return item.marked(putRight ? \.retried : \.gotPast)
     }
+    return items
 }
 
 /// How many of a run of calls failed, as its line says it.

@@ -2,12 +2,12 @@
 //! sheet. Each is offered only where this computer's own CLI lists it in its
 //! `--help`, and one that stops asking altogether never is. Codex and OpenCode
 //! take no flag for a plan mode, so they have none.
+use crate::agent_models::{stamp, FileStamp};
 use crate::agent_screen_mode::Mode;
 use serde_json::{json, Value};
-use std::path::PathBuf;
 use std::sync::mpsc::{channel, SyncSender};
 use std::sync::{Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 /// Agents in `agentOptions` carry `modes`, `newTerminal` takes a `mode`,
 /// `conversation` frames say the one Claude Code is in, and `setAgentMode`
@@ -40,10 +40,8 @@ const CLIS: [Cli; 2] = [
     },
 ];
 
-type Stamp = (PathBuf, SystemTime, u64);
-
 struct Probe {
-    binary: Stamp,
+    binary: FileStamp,
     at: Instant,
     words: Option<Vec<String>>,
 }
@@ -116,7 +114,7 @@ fn offered(cli: &Cli, words: &[String]) -> Value {
 
 /// `probe` is held through the read, so asks that arrive together run it once.
 fn words(cli: &Cli, mut probe: MutexGuard<Option<Probe>>) -> Option<Vec<String>> {
-    let binary = stamp(cli.id)?;
+    let binary = stamp(&crate::sys::find_on_path(cli.id)?)?;
     if let Some(probe) = probe.as_ref() {
         if probe.binary == binary && (probe.words.is_some() || probe.at.elapsed() < RETRY) {
             return probe.words.clone();
@@ -129,12 +127,6 @@ fn words(cli: &Cli, mut probe: MutexGuard<Option<Probe>>) -> Option<Vec<String>>
         words: words.clone(),
     });
     words
-}
-
-fn stamp(cli: &str) -> Option<Stamp> {
-    let path = std::fs::canonicalize(crate::sys::find_on_path(cli)?).ok()?;
-    let meta = std::fs::metadata(&path).ok()?;
-    Some((path, meta.modified().ok()?, meta.len()))
 }
 
 fn help(cli: &str) -> Option<String> {

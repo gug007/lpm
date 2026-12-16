@@ -88,16 +88,51 @@ fn transcript_says(project: &str, key: &str, account: Option<&str>) -> Option<bo
     said
 }
 
-/// Whether a key pressed at `since` stopped the turn of the Claude session
-/// behind `key` and a prompt queued behind it has started the next, which runs
-/// no hook.
-pub fn queue_took_over(project: &str, key: &str, account: Option<&str>, since: i64) -> bool {
-    transcript_of(project, key, account).is_some_and(|transcript| {
-        collect_tail(&transcript, TAIL_BYTES, 1, |window, _| {
+/// Looks several times a second for the prompt that takes over from a stopped
+/// turn: its transcript is found once, and read only as it changes.
+#[derive(Default)]
+pub struct QueueWatch {
+    since: i64,
+    transcript: Option<PathBuf>,
+    read: Option<(u64, Option<SystemTime>)>,
+}
+
+impl QueueWatch {
+    /// Whether a key pressed at `since` stopped the turn of the Claude session
+    /// behind `key` and a prompt queued behind it has started the next, which runs
+    /// no hook.
+    pub fn took_over(
+        &mut self,
+        project: &str,
+        key: &str,
+        account: Option<&str>,
+        since: i64,
+    ) -> bool {
+        if self.since != since {
+            *self = Self {
+                since,
+                ..Self::default()
+            };
+        }
+        if self.transcript.is_none() {
+            self.transcript = transcript_of(project, key, account);
+        }
+        let Some(transcript) = &self.transcript else {
+            return false;
+        };
+        let Ok(meta) = std::fs::metadata(transcript) else {
+            return false;
+        };
+        let stamp = Some((meta.len(), meta.modified().ok()));
+        if self.read == stamp {
+            return false;
+        }
+        self.read = stamp;
+        collect_tail(transcript, TAIL_BYTES, 1, |window, _| {
             vec![took_over(window, since)]
         })
         .is_ok_and(|found| found.contains(&true))
-    })
+    }
 }
 
 fn took_over(window: &str, since: i64) -> bool {

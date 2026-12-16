@@ -50,10 +50,7 @@ val DiffLine.noteSpot: NoteSpot?
  * old and new line numbers counted from the hunk header.
  */
 fun parseDiffLines(diff: String): List<DiffLine> {
-    val raw = diff.replace("\r\n", "\n").split("\n").toMutableList()
-    // The newline ending the diff leaves an empty piece behind, which would render
-    // as a phantom numbered context line.
-    if (raw.last() == "") raw.removeAt(raw.lastIndex)
+    val raw = fileLines(diff)
     val out = mutableListOf<DiffLine>()
     // The old file's line after the last hunk.
     var reached = 1

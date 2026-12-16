@@ -42,7 +42,7 @@ internal fun viewRowGapAbove(
     above: ConversationViewRow?,
     row: ConversationViewRow,
     startsNew: Boolean
-): Dp = if (row.joins?.above == true) 0.dp else rowGapAbove(above?.row, row.row, startsNew)
+): Dp = if (row.joinsAbove) 0.dp else rowGapAbove(above?.row, row.row, startsNew)
 
 /**
  * Leaves [gap] above a row in a list spaced [ROW_GAP] apart: more room is padding, and with

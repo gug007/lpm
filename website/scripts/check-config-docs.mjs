@@ -37,7 +37,13 @@ const PROJECT_DOCS = [
 
 // Keys nobody types: lpm writes them when it makes a duplicate or worktree, or
 // when you move a project along the board. An alias is covered by its key.
-const WRITTEN_BY_LPM = ["parent_name", "worktree", "worktree_branch", "work_status"];
+const WRITTEN_BY_LPM = [
+  "parent_name",
+  "worktree",
+  "worktree_branch",
+  "work_status",
+  "copyScripts",
+];
 const ALIASES = ["depends_on"];
 
 const propertiesOf = (definition) =>

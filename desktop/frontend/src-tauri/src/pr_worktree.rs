@@ -16,6 +16,8 @@ use tauri::AppHandle;
 const PULL_KEY: &str = "lpm-pr";
 /// The commit a branch lpm made started at.
 const HEAD_KEY: &str = "lpm-pr-head";
+/// Whether the pull request is a fork's.
+const FORK_KEY: &str = "lpm-pr-fork";
 
 /// Which of a project and its copies is on which branch.
 pub(crate) struct Checkouts {
@@ -133,6 +135,22 @@ pub(crate) fn read(cwd: &str, number: u64) -> Result<Pull, String> {
     serde_json::from_str(&json).map_err(|e| format!("Couldn't read GitHub's answer: {e}"))
 }
 
+/// Whether `branch` was checked out from a fork's pull request. One from before
+/// that was noted is told by where gh set it to pull from: one of ours follows a
+/// branch on `origin`, and anything else is taken for a fork's.
+pub(crate) fn is_forks(cwd: &str, branch: &str) -> bool {
+    if linked(cwd, branch, PULL_KEY).is_none() {
+        return false;
+    }
+    match linked(cwd, branch, FORK_KEY) {
+        Some(noted) => noted == "true",
+        None => {
+            !(linked(cwd, branch, "remote").as_deref() == Some("origin")
+                && linked(cwd, branch, "merge").is_some_and(|r| r.starts_with("refs/heads/")))
+        }
+    }
+}
+
 fn local_branches(cwd: &str) -> Vec<String> {
     git_out(
         cwd,
@@ -215,14 +233,21 @@ fn run(
         label: None,
         about: Some(&about),
     };
-    remember(&root, &branch, number, made.is_some())
+    remember(&root, &branch, number, !ours, made.is_some())
         .and_then(|()| projects_crud::write_worktree_config(plan, marks, Some(&branch)))
         .map_err(|e| undo(e, made))?;
     projects_crud::settle_worktree(app, plan, ours, ours && reinstall_deps)
 }
 
-pub(crate) fn remember(root: &str, branch: &str, number: u64, made: bool) -> Result<(), String> {
+pub(crate) fn remember(
+    root: &str,
+    branch: &str,
+    number: u64,
+    from_fork: bool,
+    made: bool,
+) -> Result<(), String> {
     link(root, branch, PULL_KEY, &number.to_string())?;
+    link(root, branch, FORK_KEY, &from_fork.to_string())?;
     if made {
         let head = git_out(root, &["rev-parse", "HEAD"])?;
         link(root, branch, HEAD_KEY, head.trim())?;

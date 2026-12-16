@@ -6,15 +6,10 @@ struct ConversationDrawnRow: Identifiable, Equatable {
     let row: ConversationRow
     /// Under its turn's work line, beside the line down from it.
     var inWork = false
-    var joins: ConversationStepJoins?
+    /// Steps cut from a run whose earlier ones are right above.
+    var joinsAbove = false
 
     var id: String { row.id }
-}
-
-/// Whether more of the run some steps were cut from is right above or below them.
-struct ConversationStepJoins: Equatable {
-    var above = false
-    var below = false
 }
 
 extension ConversationItem {
@@ -49,7 +44,7 @@ extension ConversationRow {
                 guard case .work(let work) = row else { return stepByStep(row) }
                 guard !shut.contains(row.id) else { return [ConversationDrawnRow(row: row)] }
                 let inside = work.rows.flatMap(stepByStep).map { inner in
-                    ConversationDrawnRow(row: inner.row, inWork: true, joins: inner.joins)
+                    ConversationDrawnRow(row: inner.row, inWork: true, joinsAbove: inner.joinsAbove)
                 }
                 return [ConversationDrawnRow(row: row)] + inside
             }
@@ -68,8 +63,7 @@ extension ConversationRow {
         let lines = stepLines(steps.flatMap { step in step.calls.map(ConversationStep.tool) })
         return lines.enumerated().map { i, line in
             let steps = (line.thought.map { [ConversationStep.tool($0)] } ?? []) + [line.step]
-            return ConversationDrawnRow(row: .steps(steps),
-                                        joins: ConversationStepJoins(above: i > 0, below: i < lines.count - 1))
+            return ConversationDrawnRow(row: .steps(steps), joinsAbove: i > 0)
         }
     }
 

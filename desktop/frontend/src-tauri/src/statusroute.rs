@@ -97,7 +97,7 @@ fn deliver(
     news: &dyn Fn() -> StatusSound,
 ) {
     // A Mac this is handed to quiets the project under its own settings.
-    let addressed = || news().addressed(project);
+    let addressed = || news().addressed(project, pane_id);
     if !crate::sys::headless() && !crate::statusnotify::window_attended(app) {
         if let Some(device) = with(|a| used_last(a).map(str::to_string)) {
             let frame = json!({ "t": "evt", "name": STATUS_SOUND_EVENT, "payload": addressed() });
@@ -130,20 +130,18 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
         return;
     };
     let settings = crate::config::load_settings();
-    let policy = crate::projectnotify::policy(
-        &settings,
-        &crate::projectnotify::peer_name(slug, &news.project_id),
-        || {
-            news.original_id
-                .as_deref()
-                .map(|original| crate::projectnotify::peer_name(slug, original))
-        },
-    );
+    let project = crate::projectnotify::peer_name(slug, &news.project_id);
+    let policy = crate::projectnotify::policy(&settings, &project, || {
+        news.original_id
+            .as_deref()
+            .map(|original| crate::projectnotify::peer_name(slug, original))
+    });
     if !policy.allows(event, now_millis()) {
         return;
     }
-    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref(), None);
-    crate::statusnotify::notify_status_named(app, news, &settings);
+    let standing = Standing::on_paired(&project, &news.pane_id, &news.value);
+    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref(), standing.clone());
+    crate::statusnotify::notify_status_named(app, news, &settings, standing);
 }
 
 #[cfg(test)]

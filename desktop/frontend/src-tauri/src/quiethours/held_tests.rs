@@ -26,6 +26,7 @@ fn from(pane: &str, value: &str, held: Held) -> Held {
             project: "web".into(),
             pane: pane.into(),
             value: value.into(),
+            elsewhere: false,
         }),
         ..held
     }
@@ -148,4 +149,26 @@ fn what_is_held_survives_a_quit() {
     assert!(!path.exists());
     assert_eq!(read(&path), []);
     write(&path, &[]).unwrap();
+}
+
+#[test]
+fn a_paired_computers_tab_is_heard_once_with_its_latest_news() {
+    let on_paired = |pane: &str, value: &str, body: &str| Held {
+        standing: Standing::on_paired("peer-studio-web", pane, value),
+        ..banner("Web · Claude", body)
+    };
+    let mut held = Vec::new();
+    add(&mut held, on_paired("1", "Waiting", "Needs you."));
+    add(&mut held, on_paired("1", "Done", "Finished."));
+    add(&mut held, on_paired("2", "Waiting", "Needs you."));
+    let bodies: Vec<_> = held.iter().map(|h| h.news.clone()).collect();
+    assert_eq!(held.len(), 2, "{bodies:?}");
+    assert!(held.iter().all(|h| h.standing.as_ref().unwrap().elsewhere));
+}
+
+#[test]
+fn news_held_before_the_update_still_reads() {
+    let old = r#"{"kind":"banner","title":"Web","body":"Done.","standing":{"project":"web","pane":"1","value":"Done"}}"#;
+    let held: Held = serde_json::from_str(old).unwrap();
+    assert!(!held.standing.unwrap().elsewhere);
 }

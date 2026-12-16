@@ -24,6 +24,7 @@ fun expandDiff(diff: String, file: List<String>, opened: List<IntRange>): String
 /** A file's text as the lines a diff counts. */
 fun fileLines(text: String): List<String> {
     val lines = text.replace("\r\n", "\n").split("\n")
+    // What the newline ending the last line leaves behind isn't a line.
     return if (lines.last().isEmpty()) lines.dropLast(1) else lines
 }
 

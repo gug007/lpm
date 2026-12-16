@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,8 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -35,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
@@ -69,15 +67,26 @@ internal fun ReviewCommentsBar(
             .fillMaxWidth()
             .background(LpmTheme.colors.secondarySystemGroupedBackground, RoundedCornerShape(12.dp))
             .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+        val ways = @Composable {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                bar.target?.let {
+                    CapsuleButton(
+                        text = stringResource(R.string.git_comments_send_to, bar.name(it)),
+                        onClick = { onSend(it) },
+                        modifier = Modifier.weight(1f, false).heightIn(min = 30.dp),
+                        prominent = true,
+                        textStyle = LpmTheme.typography.subheadline
+                            .copy(fontWeight = FontWeight.SemiBold),
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                MoreWays(bar, onSend, prompt, onDiscard)
+            }
+        }
         if (large) {
             Column(panel, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Count(bar)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    bar.target?.let {
-                        SendButton(bar.name(it), { onSend(it) }, Modifier.weight(1f, false))
-                    }
-                    MoreWays(bar, onSend, prompt, onDiscard)
-                }
+                ways()
             }
         } else {
             Row(
@@ -86,12 +95,7 @@ internal fun ReviewCommentsBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Count(bar, Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    bar.target?.let {
-                        SendButton(bar.name(it), { onSend(it) }, Modifier.weight(1f, false))
-                    }
-                    MoreWays(bar, onSend, prompt, onDiscard)
-                }
+                ways()
             }
         }
     }
@@ -128,27 +132,6 @@ private fun Count(bar: CommentsBar, modifier: Modifier = Modifier) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SendButton(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 30.dp)
-            .clip(CircleShape)
-            .background(LpmTheme.colors.tint)
-            .clickableNoIndication(onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = stringResource(R.string.git_comments_send_to, name),
-            style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

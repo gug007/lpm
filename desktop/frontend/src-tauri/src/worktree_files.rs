@@ -41,10 +41,6 @@ pub struct WorktreeFileChoice {
     link: Vec<String>,
 }
 
-fn owner(name: &str) -> String {
-    config::peek_parent(name).unwrap_or_else(|| name.to_string())
-}
-
 fn safe_relative(path: &str) -> bool {
     let p = Path::new(path);
     !path.trim().is_empty() && p.components().all(|c| matches!(c, Component::Normal(_)))
@@ -136,7 +132,7 @@ pub fn worktree_files(name: String) -> Result<WorktreeFileChoice, String> {
         return Err("An SSH project has no worktrees.".into());
     }
     let found = candidates(&root);
-    let chosen = saved(&owner(&name)).unwrap_or_else(|| suggested(&found));
+    let chosen = saved(&config::original_of(&name)).unwrap_or_else(|| suggested(&found));
     Ok(WorktreeFileChoice {
         candidates: found,
         copy: chosen.copy,
@@ -177,7 +173,7 @@ pub fn set_worktree_files(
         return Err(format!("{bad} isn't a path inside the project."));
     }
     let files = WorktreeFiles { copy, link };
-    config::edit_project_yaml(&owner(&name), |doc| apply(doc, &files))?;
+    config::edit_project_yaml(&config::original_of(&name), |doc| apply(doc, &files))?;
     Ok(())
 }
 

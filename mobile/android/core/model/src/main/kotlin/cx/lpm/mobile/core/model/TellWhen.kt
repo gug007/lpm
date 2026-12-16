@@ -23,23 +23,12 @@ data class TerminalRun(
     }
 }
 
-/** A command or a background action the Mac tells this phone about when it ends (iOS `TellWhenWait`). */
-data class TellWhenWait(
-    /** The terminal it runs in, or the background run's id: never alike. */
-    val id: String,
-    val project: String,
-    val name: String
-) {
-    companion object {
-        fun parse(o: JsonObject): TellWhenWait? {
-            val id = id(o) ?: return null
-            return TellWhenWait(id, o.string("project").orEmpty(), o.string("name").orEmpty())
-        }
-
-        fun id(o: JsonObject): String? = listOf("terminal", "runId").firstNotNullOfOrNull { key ->
-            o.string(key)?.takeIf { it.isNotEmpty() }
-        }
-    }
+/**
+ * What the Mac tells of, by its id: the terminal a command runs in, or the background run's
+ * own, which are never alike (iOS `tellWhenId`).
+ */
+fun tellWhenId(o: JsonObject): String? = listOf("terminal", "runId").firstNotNullOfOrNull { key ->
+    o.string(key)?.takeIf { it.isNotEmpty() }
 }
 
 /** It's over, and how it went, in the Mac's own words (iOS `TellWhenNews`). */
@@ -53,7 +42,7 @@ data class TellWhenNews(
 ) {
     companion object {
         fun parse(o: JsonObject) = TellWhenNews(
-            id = TellWhenWait.id(o).orEmpty(),
+            id = tellWhenId(o).orEmpty(),
             project = o.string("project").orEmpty(),
             title = o.string("title").orEmpty(),
             body = o.string("body").orEmpty(),

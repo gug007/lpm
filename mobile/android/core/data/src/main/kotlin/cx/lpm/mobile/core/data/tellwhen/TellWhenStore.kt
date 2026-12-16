@@ -9,7 +9,6 @@ import cx.lpm.mobile.core.data.client.tellWhenCancelAction
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.TellWhenNews
-import cx.lpm.mobile.core.model.TellWhenWait
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalRun
 import cx.lpm.mobile.core.protocol.TellWhenAnswer
@@ -27,8 +26,8 @@ data class TellWhenState(
     val available: Boolean = false,
     /** What runs in each plain terminal open here, by terminal id. */
     val runs: Map<String, TerminalRun> = emptyMap(),
-    /** What the Mac will tell of, by [TellWhenWait.id]. */
-    val waits: Map<String, TellWhenWait> = emptyMap()
+    /** What the Mac will tell of, by its terminal's or background run's id. */
+    val waits: Set<String> = emptySet()
 ) {
     /**
      * The command this terminal's menu offers to tell of: never an agent, which says
@@ -86,7 +85,7 @@ class TellWhenStore(private val session: MacSession) : SessionStore {
     override fun onReady(client: LpmClient) {
         val available = client.hostFeatures.contains(LpmClient.TELL_WHEN_FEATURE)
         mutable.update {
-            it.copy(available = available, waits = if (available) it.waits else emptyMap())
+            it.copy(available = available, waits = if (available) it.waits else emptySet())
         }
         if (available) client.requestTellWhenList()
     }
@@ -100,12 +99,12 @@ class TellWhenStore(private val session: MacSession) : SessionStore {
     }
 
     fun tell(run: TerminalRun, terminal: TerminalInfo) {
-        arm(TellWhenWait(terminal.id, terminal.project, run.name))
+        arm(terminal.id)
         client?.tellWhen(terminal.project, terminal.id, run.run)
     }
 
     fun tellAction(project: String, runId: String, label: String) {
-        arm(TellWhenWait(runId, project, label))
+        arm(runId)
         client?.tellWhenAction(project, runId, label)
     }
 
@@ -125,15 +124,11 @@ class TellWhenStore(private val session: MacSession) : SessionStore {
     /** [news] can't be posted, so the open app says it in an alert. */
     fun showInApp(news: TellWhenNews) = session.alerts.showNotice(news.body)
 
-    private fun arm(wait: TellWhenWait) = mutable.update {
-        it.copy(waits = it.waits + (wait.id to wait))
-    }
+    private fun arm(id: String) = mutable.update { it.copy(waits = it.waits + id) }
 
     private fun drop(id: String) = mutable.update { it.copy(waits = it.waits - id) }
 
-    private fun apply(list: List<TellWhenWait>) {
-        mutable.update { s -> s.copy(waits = list.associateBy { it.id }) }
-    }
+    private fun apply(waits: Set<String>) = mutable.update { it.copy(waits = waits) }
 
     private fun applyAnswer(answer: TellWhenAnswer) {
         val error = answer.error

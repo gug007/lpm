@@ -69,6 +69,7 @@ mod conversation;
 mod copy_scripts;
 mod dialog;
 mod dictation;
+mod duplicate;
 mod file_write;
 mod generate;
 mod issue_start;
@@ -3469,137 +3470,7 @@ fn handle_msg(
             crate::autorestart::stop_restarting_service(app.clone(), name, service);
             send(ws, json!({ "t": "stopRestarting", "ok": true }))?;
         }
-        // Duplicate a project, mirroring the desktop modal. Rust creates the copies
-        // one at a time (a pure config + disk clone, like start/stop — works with no
-        // main window open), streaming a `duplicateProgress` frame per copy so the
-        // phone can show progress, then optionally groups them under a sidebar
-        // folder. A run task (action/command + prompt) is frontend-owned — Rust
-        // can't drive a terminal — so each copy's task is relayed to the main
-        // window's spawnTasks via `remote-run-task`; that part needs the window
-        // open (else the reply carries a `warning`, the copies still exist).
-        "duplicate" => {
-            let name = str_field("name").unwrap_or_default();
-            let count = v
-                .get("count")
-                .and_then(Value::as_u64)
-                .unwrap_or(1)
-                .clamp(1, 50) as u32;
-            let strings = |key: &str| -> Vec<String> {
-                v.get(key)
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .map(|x| x.as_str().unwrap_or_default().to_string())
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            };
-            let labels = strings("labels");
-            let abouts = strings("abouts");
-            let exclude_uncommitted = v
-                .get("excludeUncommitted")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            let reinstall_deps = v
-                .get("reinstallDeps")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            let pull_latest = v
-                .get("pullLatest")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            let worktree = v.get("worktree").and_then(Value::as_bool).unwrap_or(false);
-            let group_name = str_field("groupName").unwrap_or_default();
-            let run_mode = str_field("runMode").unwrap_or_default();
-
-            // Create copies one at a time, streaming progress; stop at the first
-            // failure and return the copies made so far (matches desktop behavior).
-            let mut created: Vec<String> = Vec::new();
-            let mut err: Option<String> = None;
-            for i in 0..count as usize {
-                let marks = crate::projects_crud::CopyMarks {
-                    label: labels.get(i).map(String::as_str),
-                    about: abouts.get(i).map(String::as_str),
-                };
-                let result = if worktree {
-                    crate::projects_crud::duplicate_worktree_one(
-                        app,
-                        &name,
-                        marks,
-                        reinstall_deps,
-                        None,
-                        None,
-                    )
-                } else {
-                    crate::projects_crud::duplicate_one(
-                        app,
-                        &name,
-                        marks,
-                        exclude_uncommitted,
-                        reinstall_deps,
-                        pull_latest,
-                        None,
-                    )
-                };
-                match result {
-                    Ok(n) => {
-                        created.push(n.clone());
-                        send(
-                            ws,
-                            json!({ "t": "duplicateProgress",
-                            "done": created.len(), "total": count, "name": n }),
-                        )?;
-                    }
-                    Err(e) => {
-                        err = Some(e);
-                        break;
-                    }
-                }
-            }
-
-            if created.is_empty() {
-                send(
-                    ws,
-                    json!({ "t": "duplicate", "ok": false,
-                    "error": err.unwrap_or_else(|| "Couldn't duplicate the project.".into()) }),
-                )?;
-            } else {
-                if !group_name.trim().is_empty() {
-                    let _ = group_copies_into_folder(&name, group_name.trim(), &created);
-                    let _ = app.emit("projects-changed", ());
-                    let _ = app.emit("sidebar-changed", ());
-                }
-                let mut warning = crate::copy_scripts::setup_held_note(&name);
-                if run_mode == "action" || run_mode == "command" {
-                    if app.get_window("main").is_some() {
-                        let prompt = str_field("prompt").filter(|p| !p.trim().is_empty());
-                        let task = if run_mode == "action" {
-                            json!({ "kind": "action", "actionName": str_field("action").unwrap_or_default(), "prompt": prompt })
-                        } else {
-                            json!({ "kind": "command", "command": str_field("command").unwrap_or_default(), "prompt": prompt })
-                        };
-                        for copy in &created {
-                            let _ = app
-                                .emit("remote-run-task", json!({ "project": copy, "task": task }));
-                        }
-                    } else {
-                        warning = Some(format!(
-                            "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
-                        ));
-                    }
-                }
-                if let Some(e) = err {
-                    warning = Some(format!("Stopped after {} — {}", created.len(), e));
-                }
-                let mut reply = json!({ "t": "duplicate", "ok": true,
-                    "name": created.first().cloned().unwrap_or_default(),
-                    "names": created });
-                if let Some(w) = warning {
-                    reply["warning"] = json!(w);
-                }
-                send(ws, reply)?;
-            }
-        }
+        "duplicate" => duplicate::handle(app, out, &v),
         // The desktop duplicate modal seeds its toggles from persisted settings;
         // the phone fetches the same values so its modal opens with matching
         // defaults. Fallbacks mirror BulkDuplicateDialog (pullLatest defaults on).
@@ -3621,7 +3492,7 @@ fn handle_msg(
         // remove_project refuses to delete an original that still has duplicates.
         "remove" => {
             let name = str_field("name").unwrap_or_default();
-            remove_copy::handle(app, out, name);
+            remove_copy::handle(app, out, device_id, name);
         }
         // Rename a project's display label, reusing the desktop's set_project_label
         // (writes the project's own YAML, emits `projects-changed` so the desktop
@@ -3766,7 +3637,7 @@ fn handle_msg(
         // run already finished or is unknown.
         "cancelActionBackground" => {
             let run_id = str_field("runId").unwrap_or_default();
-            tell_when::ended_by_phone(app, hub, device_id, t, &v);
+            tell_when::stops_action(hub, device_id, &run_id);
             let _ = crate::actions::cancel_action_background(run_id.clone());
             send(
                 ws,
@@ -3864,7 +3735,7 @@ fn handle_msg(
                 _ => tab_menu::op(t).unwrap_or_default(),
             };
             let op = tab_menu::when_done(op, &v);
-            tell_when::ended_by_phone(app, hub, device_id, t, &v);
+            tell_when::closes_tabs(device_id, t, &v);
             if !project.is_empty() && !id.is_empty() {
                 let _ = app.emit(
                     "remote-terminal-op",
@@ -6723,11 +6594,22 @@ fn post_push(
     device_id: &str,
     body: String,
 ) -> bool {
-    let dead = matches!(post_relay(client, relay, body), Delivery::Dead);
-    if dead {
+    let delivery = deliver_push(client, relay, hub, device_id, body);
+    matches!(delivery, Delivery::Dead)
+}
+
+fn deliver_push(
+    client: &reqwest::blocking::Client,
+    relay: &str,
+    hub: &RemoteHub,
+    device_id: &str,
+    body: String,
+) -> Delivery {
+    let delivery = post_relay(client, relay, body);
+    if matches!(delivery, Delivery::Dead) {
         clear_push_token(hub, device_id);
     }
-    dead
+    delivery
 }
 
 fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {

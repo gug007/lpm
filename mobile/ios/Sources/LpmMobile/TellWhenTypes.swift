@@ -21,27 +21,10 @@ struct TerminalRun: Equatable {
     }
 }
 
-/// A command or a background action the Mac tells this phone about when it ends.
-struct TellWhenWait: Equatable {
-    /// The terminal it runs in, or the background run's id: never alike.
-    let id: String
-    let project: String
-    let name: String
-
-    init(id: String, project: String, name: String) {
-        self.id = id
-        self.project = project
-        self.name = name
-    }
-
-    init?(_ o: [String: Any]) {
-        guard let id = Self.id(of: o) else { return nil }
-        self.init(id: id, project: o["project"] as? String ?? "", name: o["name"] as? String ?? "")
-    }
-
-    static func id(of o: [String: Any]) -> String? {
-        ["terminal", "runId"].lazy.compactMap { o[$0] as? String }.first { !$0.isEmpty }
-    }
+/// What the Mac tells of, by its id: the terminal a command runs in, or the background
+/// run's own, which are never alike.
+func tellWhenId(_ o: [String: Any]) -> String? {
+    ["terminal", "runId"].lazy.compactMap { o[$0] as? String }.first { !$0.isEmpty }
 }
 
 /// The Mac's answer to asking it to tell.
@@ -52,7 +35,7 @@ struct TellWhenAnswer: Equatable {
     let error: String?
 
     init(_ o: [String: Any]) {
-        id = TellWhenWait.id(of: o) ?? ""
+        id = tellWhenId(o) ?? ""
         let ok = o["ok"] as? Bool ?? false
         over = ok && o["over"] as? Bool == true ? o["body"] as? String ?? "" : nil
         error = ok ? nil : o["error"] as? String ?? "The Mac couldn't do that."
@@ -69,7 +52,7 @@ struct TellWhenNews: Equatable {
     let terminalId: String?
 
     init(_ o: [String: Any]) {
-        id = TellWhenWait.id(of: o) ?? ""
+        id = tellWhenId(o) ?? ""
         project = o["project"] as? String ?? ""
         title = o["title"] as? String ?? ""
         body = o["body"] as? String ?? ""
@@ -80,7 +63,7 @@ struct TellWhenNews: Equatable {
 /// The Mac's frames about it.
 enum TellWhenEvent: Equatable {
     case run(terminal: String, TerminalRun?)
-    case waits([TellWhenWait])
+    case waits(Set<String>)
     case answer(TellWhenAnswer)
     case news(TellWhenNews)
 
@@ -89,7 +72,7 @@ enum TellWhenEvent: Equatable {
         case "terminalRun":
             self = .run(terminal: o["id"] as? String ?? "", (o["run"] as? [String: Any]).flatMap(TerminalRun.init))
         case "tellWhens":
-            self = .waits((o["waits"] as? [[String: Any]] ?? []).compactMap(TellWhenWait.init))
+            self = .waits(Set((o["waits"] as? [[String: Any]] ?? []).compactMap(tellWhenId)))
         case "tellWhen":
             self = .answer(TellWhenAnswer(o))
         case "tellWhenDone":

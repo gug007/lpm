@@ -86,6 +86,37 @@ describe("CopyScriptsSection", () => {
     expect(form.unsaved()).toBe(true);
   });
 
+  it("counts as unsaved until the save is through", async () => {
+    bridge.CopyScripts.mockResolvedValue(answer(""));
+    let finish = (_: CopyScripts) => {};
+    bridge.SetCopyScripts.mockReturnValue(new Promise<CopyScripts>((resolve) => (finish = resolve)));
+    await render();
+    act(() => form.edit({ setup: "make db" }));
+    const leavingTheField = form.save();
+    expect(form.unsaved()).toBe(true);
+    const duplicating = form.save();
+    await act(async () => {
+      finish(answer("make db"));
+      await leavingTheField;
+    });
+    expect(await duplicating).toBe(true);
+    expect(form.unsaved()).toBe(false);
+    expect(bridge.SetCopyScripts).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the repo's scripts again when they changed before Allow", async () => {
+    bridge.CopyScripts.mockResolvedValueOnce(answer("npm ci", "", "npm ci", true)).mockResolvedValueOnce(
+      answer("npm install", "", "npm install", true),
+    );
+    bridge.AllowCopyScripts.mockRejectedValue("The repo's scripts just changed.");
+    await render();
+    act(() => header()?.click());
+    const allow = [...host.querySelectorAll("button")].find((b) => b.textContent === "Allow");
+    await act(async () => allow?.click());
+    expect(field("Setup script")?.value).toBe("npm install");
+    expect(host.textContent).toContain("until you allow");
+  });
+
   it("asks before a repo's script runs", async () => {
     bridge.CopyScripts.mockResolvedValue(answer("npm ci", "", "npm ci", true));
     bridge.AllowCopyScripts.mockResolvedValue(answer("npm ci", "", "npm ci"));
@@ -94,7 +125,7 @@ describe("CopyScriptsSection", () => {
     act(() => header()?.click());
     const allow = [...host.querySelectorAll("button")].find((b) => b.textContent === "Allow");
     await act(async () => allow?.click());
-    expect(bridge.AllowCopyScripts).toHaveBeenCalledWith("shop");
+    expect(bridge.AllowCopyScripts).toHaveBeenCalledWith("shop", "npm ci", "");
     expect(host.textContent).not.toContain("until you allow");
     expect(host.textContent).toContain("From .lpm.yml");
   });

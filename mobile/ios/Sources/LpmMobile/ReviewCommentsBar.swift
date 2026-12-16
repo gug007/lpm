@@ -42,7 +42,7 @@ struct ReviewCommentsBar: View {
             .padding(.leading, 12)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .panelBackground()
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 4)

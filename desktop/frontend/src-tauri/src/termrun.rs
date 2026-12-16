@@ -8,6 +8,7 @@
 //! Such a command has no name, and no result unless the shell reports one.
 //!
 //! An agent is never a command here: it says itself when it's done.
+use crate::agentkind::AgentKind;
 use crate::cmdmarks::{Mark, Scanner};
 use crate::pty::{PtySession, PtyState};
 use std::collections::HashMap;
@@ -22,14 +23,6 @@ const SETTLE: Duration = Duration::from_millis(if cfg!(windows) { 1500 } else { 
 
 const MAX_NAME: usize = 24;
 const MAX_WORDS: usize = 3;
-const AGENTS: [&str; 6] = [
-    "claude",
-    "codex",
-    "gemini",
-    "opencode",
-    "cursor-agent",
-    "omp",
-];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
@@ -194,7 +187,7 @@ fn is_assignment(word: &str) -> bool {
 fn is_agent_line(line: &str) -> bool {
     line.split(|c: char| c.is_whitespace() || ";&|".contains(c))
         .filter_map(|token| token.rsplit('/').next())
-        .any(|program| AGENTS.contains(&program))
+        .any(|word| AgentKind::ALL.iter().any(|agent| agent.program() == word))
 }
 
 fn runs_agent(app: &AppHandle, id: &str) -> bool {
@@ -237,8 +230,13 @@ fn look_soon(app: &AppHandle, sess: &Arc<PtySession>) {
             t.again = false;
         }
         std::thread::sleep(SETTLE);
-        let busy = sess.shell_at_prompt_now().map(|idle| !idle);
         let agent = runs_agent(&app, &sess.id);
+        // What holds an agent's terminal doesn't matter, and can be slow to tell.
+        let busy = if agent {
+            None
+        } else {
+            sess.shell_at_prompt_now().map(|idle| !idle)
+        };
         let (change, more) = {
             let mut all = TERMINALS.lock().unwrap();
             let Some(t) = all.get_mut(&sess.id) else {
@@ -272,7 +270,7 @@ fn tell(app: &AppHandle, sess: &PtySession, change: Option<Change>) {
 
 /// A phone opened the terminal: catch up on one whose shell says nothing.
 pub fn opened(app: &AppHandle, id: &str) {
-    let Some(sess) = session(app, id) else {
+    let Some(sess) = crate::pty::session(&app.state::<PtyState>(), id) else {
         return;
     };
     if !sess.remote && !sess.command_marks.lock().unwrap().names_commands() {
@@ -292,12 +290,6 @@ pub fn exited(app: &AppHandle, sess: &PtySession, closed: bool) {
         all.remove(&sess.id).and_then(|mut t| t.end(how, now()))
     };
     tell(app, sess, change);
-}
-
-fn session(app: &AppHandle, id: &str) -> Option<Arc<PtySession>> {
-    let state = app.state::<PtyState>();
-    let sess = state.sessions.lock().unwrap().get(id).cloned();
-    sess
 }
 
 /// What runs in a terminal, if anything does that isn't an agent.
@@ -329,7 +321,7 @@ pub fn adopted(id: &str, marks: &Scanner) {
 /// Carry on with a command that was running when lpm last quit, in a terminal
 /// taken back since; or how it ended while lpm was away.
 pub fn resume(app: &AppHandle, id: &str, run: &str, since: Option<i64>) -> Option<End> {
-    let Some(sess) = session(app, id) else {
+    let Some(sess) = crate::pty::session(&app.state::<PtyState>(), id) else {
         return Some(End::WithShell);
     };
     let at_prompt = sess.shell_at_prompt_now();

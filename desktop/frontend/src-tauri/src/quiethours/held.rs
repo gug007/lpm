@@ -14,6 +14,10 @@ pub struct Standing {
     pub project: String,
     pub pane: String,
     pub value: String,
+    /// The tab is on a paired computer, where this one can't see what it shows
+    /// now: only later news from it says this is over.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub elsewhere: bool,
 }
 
 impl Standing {
@@ -23,6 +27,15 @@ impl Standing {
             project: project.to_string(),
             pane: pane.to_string(),
             value: value.to_string(),
+            elsewhere: false,
+        })
+    }
+
+    /// The same for a tab on a paired computer, `project` named as it is here.
+    pub fn on_paired(project: &str, pane: &str, value: &str) -> Option<Self> {
+        Self::of(project, pane, value).map(|standing| Self {
+            elsewhere: true,
+            ..standing
         })
     }
 }

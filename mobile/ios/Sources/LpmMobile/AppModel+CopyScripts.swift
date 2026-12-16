@@ -24,8 +24,9 @@ extension AppModel {
     }
 
     func allowCopyScripts(_ project: Project) {
+        guard let shown = copyScripts[project.name] else { return }
         Haptics.tap()
-        client?.allowCopyScripts(project: project.name)
+        client?.allowCopyScripts(project: project.name, setup: shown.setup.toAllow, cleanup: shown.cleanup.toAllow)
     }
 
     /// The script that runs before `project` is deleted, or "" when none will.

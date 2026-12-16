@@ -8,6 +8,9 @@ struct CopyScript: Equatable {
     var repo = ""
     /// The repo's, not allowed yet, so it doesn't run.
     var held = false
+
+    /// What Allow is about. Empty once something else was typed over the repo's.
+    var toAllow: String { held && command == repo ? repo : "" }
 }
 
 struct CopyScripts: Equatable {

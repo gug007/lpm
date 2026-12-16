@@ -415,9 +415,10 @@ enum Wire {
     static func setCopyScripts(project: String, setup: String, cleanup: String) -> String {
         json(["t": "setCopyScripts", "project": project, "setup": setup, "cleanup": cleanup])
     }
-    /// Let the scripts in the repo's .lpm.yml run.
-    static func allowCopyScripts(project: String) -> String {
-        json(["t": "allowCopyScripts", "project": project])
+    /// Let the scripts in the repo's .lpm.yml run, as they were shown; "" for one
+    /// that isn't held.
+    static func allowCopyScripts(project: String, setup: String, cleanup: String) -> String {
+        json(["t": "allowCopyScripts", "project": project, "setup": setup, "cleanup": cleanup])
     }
     /// A project file's text, for the unchanged lines a diff leaves out.
     static func readFile(project: String, path: String) -> String {

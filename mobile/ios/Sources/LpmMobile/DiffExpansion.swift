@@ -41,8 +41,10 @@ enum DiffExpansion {
 
     /// A file's text as the lines a diff counts.
     static func lines(_ text: String) -> [String] {
+        // "\r\n" is a single Character in Swift, so it has to go before the split.
         var lines = text.replacingOccurrences(of: "\r\n", with: "\n")
             .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        // What the newline ending the last line leaves behind isn't a line.
         if lines.last == "" { lines.removeLast() }
         return lines
     }

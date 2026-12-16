@@ -199,6 +199,45 @@ pub(crate) fn set_text_key(doc: &mut serde_norway::Value, key: &str, wanted: &st
     true
 }
 
+/// Sets a key on a project's YAML, or removes it with None. False when nothing
+/// changed.
+pub(crate) fn set_key(
+    doc: &mut serde_norway::Value,
+    key: &str,
+    value: Option<serde_norway::Value>,
+) -> Result<bool, String> {
+    let map = doc
+        .as_mapping_mut()
+        .ok_or_else(|| "The config file isn't valid.".to_string())?;
+    if map.get(key) == value.as_ref() {
+        return Ok(false);
+    }
+    match value {
+        Some(v) => {
+            map.insert(key.into(), v);
+        }
+        None => {
+            map.shift_remove(key);
+        }
+    }
+    Ok(true)
+}
+
+/// A config file parsed as a YAML mapping, or an empty mapping when it is
+/// missing / unreadable / not a mapping (a fresh registry, say).
+pub(crate) fn read_yaml_doc(path: &std::path::Path) -> serde_norway::Value {
+    std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_norway::from_slice::<serde_norway::Value>(&b).ok())
+        .filter(serde_norway::Value::is_mapping)
+        .unwrap_or_else(|| serde_norway::Value::Mapping(serde_norway::Mapping::new()))
+}
+
+/// The project `name` is a copy of, or itself when it's no copy.
+pub(crate) fn original_of(name: &str) -> String {
+    peek_parent(name).unwrap_or_else(|| name.to_string())
+}
+
 /// config.PeekParent: a project's `parent_name`, or None when absent/empty/unreadable.
 pub fn peek_parent(name: &str) -> Option<String> {
     let y = parse_project_yaml(name).ok()?;

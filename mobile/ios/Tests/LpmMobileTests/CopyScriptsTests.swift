@@ -18,6 +18,14 @@ final class CopyScriptsTests: XCTestCase {
         XCTAssertEqual(scripts.summary, "The repo's scripts need your OK")
     }
 
+    func testOnlyARepoScriptThatWasShownIsAllowed() {
+        var script = CopyScript(command: "npm ci", repo: "npm ci", held: true)
+        XCTAssertEqual(script.toAllow, "npm ci")
+        script.command = "make db"
+        XCTAssertEqual(script.toAllow, "")
+        XCTAssertEqual(CopyScript(command: "npm ci", repo: "npm ci").toAllow, "")
+    }
+
     func testARefusalSaysWhy() {
         let frame = inbound(#"{"t": "setCopyScripts", "project": "web", "ok": false, "error": "disk full"}"#)
         guard case .copyScripts("web", nil, "disk full")? = frame else { return XCTFail("\(String(describing: frame))") }

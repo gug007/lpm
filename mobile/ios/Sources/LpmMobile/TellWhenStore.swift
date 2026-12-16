@@ -13,8 +13,8 @@ final class TellWhenStore {
 
     /// What runs in each plain terminal, by terminal id.
     private(set) var runs: [String: TerminalRun] = [:]
-    /// What the Mac will tell of, by `TellWhenWait.id`.
-    private(set) var waits: [String: TellWhenWait] = [:]
+    /// What the Mac will tell of, by `tellWhenId`.
+    private(set) var waits: Set<String> = []
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.tellWhenFeature) == true }
 
@@ -24,37 +24,37 @@ final class TellWhenStore {
         available && term.cli.isEmpty ? runs[term.id] : nil
     }
 
-    func isArmed(_ id: String) -> Bool { waits[id] != nil }
+    func isArmed(_ id: String) -> Bool { waits.contains(id) }
 
     func tell(_ run: TerminalRun, in term: TerminalInfo) {
-        arm(TellWhenWait(id: term.id, project: term.project, name: run.name))
+        arm(term.id)
         client?.tellWhen(project: term.project, terminal: term.id, run: run.run)
     }
 
     func tell(_ run: BackgroundRunInfo) {
-        arm(TellWhenWait(id: run.runId, project: run.project, name: run.label))
+        arm(run.runId)
         client?.tellWhen(project: run.project, runId: run.runId, label: run.label)
     }
 
     func cancel(terminal: String) {
-        waits[terminal] = nil
+        waits.remove(terminal)
         client?.tellWhenCancel(terminal: terminal)
     }
 
     func cancel(runId: String) {
-        waits[runId] = nil
+        waits.remove(runId)
         client?.tellWhenCancel(runId: runId)
     }
 
-    private func arm(_ wait: TellWhenWait) {
-        waits[wait.id] = wait
+    private func arm(_ id: String) {
+        waits.insert(id)
         Haptics.tap()
         askToNotify()
     }
 
     func noteReady(features: Set<String>) {
         guard features.contains(LpmClient.tellWhenFeature) else {
-            waits = [:]
+            waits = []
             return
         }
         client?.requestTellWhenList()
@@ -66,23 +66,21 @@ final class TellWhenStore {
 
     func apply(terminal: String, run: TerminalRun?) { runs[terminal] = run }
 
-    func apply(_ list: [TellWhenWait]) {
-        waits = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
-    }
+    func apply(_ waits: Set<String>) { self.waits = waits }
 
     func apply(_ answer: TellWhenAnswer) {
         if let error = answer.error {
-            waits[answer.id] = nil
+            waits.remove(answer.id)
             Haptics.error()
             say("Couldn't complete that", error)
         } else if let over = answer.over {
-            waits[answer.id] = nil
+            waits.remove(answer.id)
             if !over.isEmpty { say(Self.headsUp, over) }
         }
     }
 
     func apply(_ news: TellWhenNews) {
-        waits[news.id] = nil
+        waits.remove(news.id)
         guard !news.body.isEmpty else { return }
         let serverId = model?.activeRecord?.serverId
         let demo = model?.demoMode == true

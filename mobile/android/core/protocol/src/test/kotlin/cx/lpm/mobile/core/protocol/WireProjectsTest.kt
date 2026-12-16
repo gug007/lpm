@@ -186,8 +186,8 @@ class WireProjectsTest {
             Wire.setCopyScripts("web", "npm ci", "")
         )
         assertFrame(
-            """{ "t": "allowCopyScripts", "project": "web" }""",
-            Wire.allowCopyScripts("web")
+            """{ "t": "allowCopyScripts", "project": "web", "setup": "npm ci", "cleanup": "" }""",
+            Wire.allowCopyScripts("web", "npm ci", "")
         )
     }
 

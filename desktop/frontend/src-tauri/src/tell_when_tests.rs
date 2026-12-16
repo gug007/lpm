@@ -126,3 +126,32 @@ fn waits_survive_the_file() {
     assert!(!text.contains("runId"));
     assert_eq!(serde_json::from_str::<Wait>(&text).unwrap(), w);
 }
+
+#[test]
+fn a_tab_the_phone_closes_itself_is_no_news_to_it_alone() {
+    closes("tw-closer", Closing::Tab("tw-3".into()));
+    assert!(closed_by("tw-closer", "web", "tw-3"));
+    assert!(!closed_by("tw-closer", "web", "tw-4"));
+    assert!(!closed_by("tw-another", "web", "tw-3"));
+    closes("tw-closer", Closing::Project("api".into()));
+    assert!(closed_by("tw-closer", "api", "tw-4"));
+    assert!(!closed_by("tw-closer", "web", "tw-4"));
+}
+
+#[test]
+fn news_kept_for_later_leaves_a_new_wait_on_the_same_tab() {
+    let asked_again = wait("kept-phone", "kept-tab");
+    put(asked_again.clone());
+    keep(Wait {
+        news: Some(News {
+            title: "Web".into(),
+            body: "npm test succeeded.".into(),
+            ts: 1,
+            tab: true,
+        }),
+        ..asked_again.clone()
+    });
+    assert_eq!(list("kept-phone"), vec![asked_again]);
+    assert_eq!(take_missed("kept-phone").len(), 1);
+    assert!(cancel("kept-phone", "kept-tab", ""));
+}

@@ -89,16 +89,7 @@ class ConversationViewRowTest {
             shown.ids()
         )
         assertEquals(5, shown.count { it.inWork })
-        assertEquals(
-            listOf(
-                ConversationStepJoins(below = true),
-                ConversationStepJoins(above = true),
-                ConversationStepJoins(below = true),
-                ConversationStepJoins(above = true),
-                ConversationStepJoins()
-            ),
-            shown.mapNotNull { it.joins }
-        )
+        assertEquals(listOf("steps:r2", "steps:x1"), shown.filter { it.joinsAbove }.ids())
         assertEquals("steps:e1", shown.holder("e1")?.id)
     }
 
@@ -164,7 +155,7 @@ class ConversationViewRowTest {
         val after = detailed(live + tool("e3", "edit")).associateBy { it.id }
         assertSame(before["p"]?.row, after["p"]?.row)
         assertSame(before["steps:e1"]?.row, after["steps:e1"]?.row)
-        assertEquals(ConversationStepJoins(above = true, below = true), after["steps:e2"]?.joins)
+        assertEquals(true, after["steps:e2"]?.joinsAbove)
         assertSame(before["p"]?.row, made.of(listOf(before.getValue("p").row), Focus).single().row)
     }
 }

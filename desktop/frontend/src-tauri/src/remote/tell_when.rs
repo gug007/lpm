@@ -5,15 +5,15 @@
 //! settings, since someone there asked for this one. One that can't be reached
 //! either way hears it when it's back.
 use super::{
-    make_push_device, on_screen_devices, open_tab::send_to_device, post_push, push_collapse_id,
-    relay_body, relay_client, scoped_devices, seal_push, RemoteHub,
+    deliver_push, make_push_device, on_screen_devices, open_tab::send_to_device, push_collapse_id,
+    relay_body, relay_client, scoped_devices, seal_push, Delivery, RemoteHub,
 };
 use crate::remotestore::load_config;
-use crate::tell_when::{self, News, Wait};
+use crate::tell_when::{self, Closing, News, Wait};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, SyncSender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// The phone may send `tellWhen`, `tellWhenCancel` and `tellWhenList`, and hears
@@ -192,51 +192,45 @@ pub(crate) fn list_changed(app: &AppHandle, device: &str) {
     }
 }
 
-/// The phone ended it itself: it closed the tab, or stopped the action. It
-/// doesn't need telling.
-pub(super) fn ended_by_phone(app: &AppHandle, hub: &RemoteHub, device: &str, t: &str, v: &Value) {
+/// The phone closes tabs itself, unless it asked for that once they're done.
+pub(super) fn closes_tabs(device: &str, t: &str, v: &Value) {
     if v.get("whenDone").and_then(Value::as_bool) == Some(true) {
         return;
     }
-    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
-    let mut ended = false;
+    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().into();
     match t {
-        "closeTerminal" => ended = tell_when::cancel(device, field("id"), ""),
-        "cancelActionBackground" => ended = tell_when::cancel(device, "", field("runId")),
-        "closeOtherTerminals" => {
-            let pinned = hub.inner.pinned.lock().unwrap().clone();
-            let project = field("project");
-            for wait in tell_when::list(device) {
-                let id = wait.terminal.as_str();
-                let closes = !id.is_empty()
-                    && id != field("id")
-                    && !pinned.get(id).copied().unwrap_or(false)
-                    && crate::pty::project_of(&app.state::<crate::pty::PtyState>(), id).as_deref()
-                        == Some(project);
-                ended |= closes && tell_when::cancel(device, id, "");
-            }
-        }
+        "closeTerminal" => tell_when::closes(device, Closing::Tab(field("id"))),
+        "closeOtherTerminals" => tell_when::closes(device, Closing::Project(field("project"))),
         _ => {}
     }
-    if ended {
+}
+
+/// The phone stopped the action itself: it doesn't need telling.
+pub(super) fn stops_action(hub: &RemoteHub, device: &str, run_id: &str) {
+    if tell_when::cancel(device, "", run_id) {
         send_to_device(hub, device, &list_frame(device));
     }
 }
 
-/// Tell the phone the news in `wait`. False when nothing reaches it now.
-pub(crate) fn tell(app: &AppHandle, wait: &Wait) -> bool {
+/// Tell the phone the news in `wait`, or keep it for when the phone is back if
+/// nothing reaches it now.
+pub(crate) fn tell(app: &AppHandle, wait: Wait) {
     let Some(hub) = hub(app) else {
-        return false;
+        return tell_when::keep(wait);
     };
     send_to_device(&hub, &wait.device, &list_frame(&wait.device));
-    if tell_on_screen(&hub, wait) {
-        return true;
+    if tell_on_screen(&hub, &wait) {
+        return;
     }
-    let Some(push) = prepare(&hub, wait) else {
-        return false;
+    let Some(push) = prepare(&hub, &wait) else {
+        return tell_when::keep(wait);
     };
-    std::thread::spawn(push);
-    true
+    std::thread::spawn(move || {
+        // The phone may have opened the app while the push was failing.
+        if !push() && !tell_on_screen(&hub, &wait) {
+            tell_when::keep(wait);
+        }
+    });
 }
 
 fn tell_on_screen(hub: &RemoteHub, wait: &Wait) -> bool {
@@ -246,8 +240,9 @@ fn tell_on_screen(hub: &RemoteHub, wait: &Wait) -> bool {
     })
 }
 
-/// The notification, ready to send; None for a phone that has nowhere to send it.
-fn prepare(hub: &RemoteHub, wait: &Wait) -> Option<impl FnOnce() + Send + 'static> {
+/// The notification, ready to send, saying whether it went out; None for a phone
+/// that has nowhere to send it.
+fn prepare(hub: &RemoteHub, wait: &Wait) -> Option<impl FnOnce() -> bool + Send + 'static> {
     let running =
         hub.inner.enabled.load(Ordering::Relaxed) && hub.inner.running.load(Ordering::Relaxed);
     if !running {
@@ -265,9 +260,10 @@ fn prepare(hub: &RemoteHub, wait: &Wait) -> Option<impl FnOnce() + Send + 'stati
     let body = relay_body(&device, blob, Some(&collapse_id), false);
     let (hub, relay) = (hub.clone(), cfg.effective_relay());
     Some(move || {
-        if let Some(client) = relay_client() {
-            post_push(client, &relay, &hub, &device.id, body);
-        }
+        relay_client().is_some_and(|client| {
+            let delivery = deliver_push(client, &relay, &hub, &device.id, body);
+            matches!(delivery, Delivery::Sent)
+        })
     })
 }
 
@@ -277,25 +273,32 @@ pub(crate) fn tell_now(app: &AppHandle, waits: Vec<Wait>) -> Vec<Wait> {
     let Some(hub) = hub(app) else {
         return waits;
     };
-    let (done, sent) = mpsc::channel::<()>();
+    let (done, sent) = mpsc::channel::<String>();
     let mut left = Vec::new();
     for wait in waits {
         if tell_on_screen(&hub, &wait) {
             continue;
         }
-        let Some(push) = prepare(&hub, &wait) else {
-            left.push(wait);
-            continue;
-        };
-        let done = done.clone();
-        std::thread::spawn(move || {
-            push();
-            drop(done);
-        });
+        if let Some(push) = prepare(&hub, &wait) {
+            let (done, told) = (done.clone(), told_key(&wait));
+            std::thread::spawn(move || {
+                if push() {
+                    let _ = done.send(told);
+                }
+            });
+        }
+        left.push(wait);
     }
     drop(done);
-    let _ = sent.recv_timeout(CLOSING_WAIT);
+    let closes = Instant::now() + CLOSING_WAIT;
+    while let Ok(told) = sent.recv_timeout(closes.saturating_duration_since(Instant::now())) {
+        left.retain(|wait| told_key(wait) != told);
+    }
     left
+}
+
+fn told_key(wait: &Wait) -> String {
+    format!("{} {}", wait.device, wait.key())
 }
 
 /// After a start: tell what's left to tell, once the phone server is up.

@@ -54,6 +54,22 @@ class ProjectCopyScriptsTest {
     }
 
     @Test
+    fun `only a repo's script that was shown is allowed`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.COPY_SCRIPTS_FEATURE))
+        socket.receive(listed)
+        socket.receive(scripts("copyScripts", "npm ci", held = true))
+        settle()
+        val web = h.projects.state.value.project("web")!!
+        h.projects.allowCopyScripts(web)
+        h.projects.saveCopyScripts(web, CopyScriptsDraft(setup = "make db"))
+        h.projects.allowCopyScripts(web)
+        val sent = socket.sentOf("allowCopyScripts")
+        assertEquals(listOf("npm ci", ""), sent.map { it.string("setup") })
+        assertEquals(listOf("", ""), sent.map { it.string("cleanup") })
+    }
+
+    @Test
     fun `a refused save is shown and what was typed is dropped`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady(listOf(LpmClient.COPY_SCRIPTS_FEATURE))

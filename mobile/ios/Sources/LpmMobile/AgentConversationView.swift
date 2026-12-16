@@ -141,7 +141,7 @@ struct AgentConversationView: View {
                         let row = drawn.row
                         let above = index > 0 ? shown.drawn[index - 1] : nil
                         // Steps under the "New" divider aren't right under the words.
-                        let space = drawn.joins?.above == true ? 0
+                        let space = drawn.joinsAbove ? 0
                             : spaceAbove(above?.row, row, startsNew: row.id == newRow)
                         ConversationPlacedRow(row: drawn, above: above, space: space, startsNew: row.id == newRow) {
                             // Only the row with the previewed edit is given it, so a new

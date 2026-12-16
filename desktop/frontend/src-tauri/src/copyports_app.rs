@@ -116,7 +116,9 @@ fn fill_slots(original: &str) {
             continue;
         }
         let slot = free_slot(original);
-        let _ = config::edit_project_yaml(&copy, |doc| set_key(doc, "copySlot", Some(slot.into())));
+        let _ = config::edit_project_yaml(&copy, |doc| {
+            config::set_key(doc, "copySlot", Some(slot.into()))
+        });
     }
 }
 
@@ -124,24 +126,6 @@ fn made_at(name: &str) -> SystemTime {
     std::fs::metadata(config::project_path(name))
         .and_then(|m| m.created().or_else(|_| m.modified()))
         .unwrap_or(SystemTime::UNIX_EPOCH)
-}
-
-fn set_key(doc: &mut Yaml, key: &str, value: Option<Yaml>) -> Result<bool, String> {
-    let map = doc
-        .as_mapping_mut()
-        .ok_or_else(|| "The config file isn't valid.".to_string())?;
-    if map.get(key) == value.as_ref() {
-        return Ok(false);
-    }
-    match value {
-        Some(v) => {
-            map.insert(key.into(), v);
-        }
-        None => {
-            map.shift_remove(key);
-        }
-    }
-    Ok(true)
 }
 
 /// What `copyPorts` is written as: true for the usual step, else the step.
@@ -162,7 +146,8 @@ pub fn set_copy_ports(app: AppHandle, name: String, step: Option<i64>) -> Result
     config::validate_name(&name)?;
     let original = config::peek_parent(&name).unwrap_or(name);
     let value = copy_ports_value(step)?;
-    let changed = config::edit_project_yaml(&original, |doc| set_key(doc, "copyPorts", value))?;
+    let changed =
+        config::edit_project_yaml(&original, |doc| config::set_key(doc, "copyPorts", value))?;
     if step.is_some() {
         fill_slots(&original);
     }

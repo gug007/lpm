@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 const CANCELLED: &str = "cancelled";
@@ -178,24 +179,41 @@ fn save(waits: &[Wait]) {
     }
 }
 
+/// Change the list and save it. Terminals ask it about every chunk they print
+/// (`waits_on`), so it isn't held through the write; `SAVING` keeps those in order.
+fn change<T>(change: impl FnOnce(&mut Vec<Wait>) -> T) -> T {
+    static SAVING: Mutex<()> = Mutex::new(());
+    let _saving = SAVING.lock().unwrap();
+    let (changed, now) = {
+        let mut waits = WAITS.lock().unwrap();
+        (change(&mut waits), waits.clone())
+    };
+    save(&now);
+    changed
+}
+
 /// Take the waits `over` picks off the list.
 fn take(over: impl Fn(&Wait) -> bool) -> Vec<Wait> {
-    let mut waits = WAITS.lock().unwrap();
-    let (taken, left): (Vec<_>, Vec<_>) = std::mem::take(&mut *waits)
-        .into_iter()
-        .partition(|w| over(w));
-    *waits = left;
-    if !taken.is_empty() {
-        save(&waits);
+    if !WAITS.lock().unwrap().iter().any(&over) {
+        return Vec::new();
     }
-    taken
+    change(|waits| {
+        let (taken, left) = std::mem::take(waits).into_iter().partition(|w| over(w));
+        *waits = left;
+        taken
+    })
 }
 
 fn put(wait: Wait) {
-    let mut waits = WAITS.lock().unwrap();
-    waits.retain(|w| !w.same(&wait));
-    waits.push(wait);
-    save(&waits);
+    change(|waits| {
+        waits.retain(|w| !(w.same(&wait) && w.asks() == wait.asks()));
+        waits.push(wait);
+    });
+}
+
+/// Keeps news that reached no phone for when its phone is back.
+pub fn keep(wait: Wait) {
+    put(wait);
 }
 
 /// What `device` still waits on.
@@ -298,8 +316,41 @@ pub fn forget(app: &AppHandle, terminal: &str) {
     }
 }
 
+/// What a phone closes: one tab, or tabs all over a project.
+pub enum Closing {
+    Tab(String),
+    Project(String),
+}
+
+/// How long a close may take to end what runs there: the window offers an Undo first.
+const CLOSING_FOR: Duration = Duration::from_secs(15);
+
+static CLOSINGS: Mutex<Vec<(String, Closing, Instant)>> = Mutex::new(Vec::new());
+
+/// `device` is closing tabs: what that cuts off is no news to it.
+pub fn closes(device: &str, closing: Closing) {
+    let mut closings = CLOSINGS.lock().unwrap();
+    closings.retain(|(_, _, at)| at.elapsed() < CLOSING_FOR);
+    closings.push((device.to_string(), closing, Instant::now()));
+}
+
+fn closed_by(device: &str, project: &str, terminal: &str) -> bool {
+    CLOSINGS.lock().unwrap().iter().any(|(by, closing, at)| {
+        by == device
+            && at.elapsed() < CLOSING_FOR
+            && match closing {
+                Closing::Tab(id) => id == terminal,
+                Closing::Project(name) => name == project,
+            }
+    })
+}
+
 pub fn command_ended(app: &AppHandle, project: &str, terminal: &str, ended: &Ended) {
     for mut wait in take(|w| w.terminal == terminal && w.asks()) {
+        if ended.how == End::TabClosed && closed_by(&wait.device, project, terminal) {
+            crate::remote::tell_when::list_changed(app, &wait.device);
+            continue;
+        }
         // The tab may have moved to another project since.
         wait.project = project.to_string();
         let news = wait.news(&ended.how.into(), took(ended));
@@ -321,12 +372,9 @@ pub fn action_ended(app: &AppHandle, run_id: &str) {
     }
 }
 
-/// Tell the phone, or keep the news for when it's back if nothing reaches it.
 fn deliver(app: &AppHandle, mut wait: Wait, news: News) {
     wait.news = Some(news);
-    if !crate::remote::tell_when::tell(app, &wait) {
-        put(wait);
-    }
+    crate::remote::tell_when::tell(app, wait);
 }
 
 /// News `device` couldn't be told when it happened.
@@ -344,8 +392,8 @@ pub fn tell_missed(app: &AppHandle) {
     let oldest = crate::status::now_millis() - MISSED_FOR_MS;
     for wait in take(|w| !w.asks()) {
         let fresh = wait.news.as_ref().is_some_and(|news| news.ts > oldest);
-        if fresh && !crate::remote::tell_when::tell(app, &wait) {
-            put(wait);
+        if fresh {
+            crate::remote::tell_when::tell(app, wait);
         }
     }
 }

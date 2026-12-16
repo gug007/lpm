@@ -1,18 +1,18 @@
 import { switchableCLI, type ModelPick, type SwitchableCLI } from "./agentModelSwitch";
 import { findAICLI } from "./slashCommands";
 
-const VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
+export const FLAG_VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
 
 // Each CLI's own spelling of the model and level flags: how to find one
 // already on the command (it is replaced, not left to fight the new one) and
 // how to write it.
 const FLAGS: Record<SwitchableCLI, Record<keyof ModelPick, { existing: RegExp; write: (v: string) => string }>> = {
   claude: {
-    model: { existing: new RegExp(String.raw`\s--model${VALUE}`, "g"), write: (v) => `--model ${v}` },
-    effort: { existing: new RegExp(String.raw`\s--effort${VALUE}`, "g"), write: (v) => `--effort ${v}` },
+    model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${v}` },
+    effort: { existing: new RegExp(String.raw`\s--effort${FLAG_VALUE}`, "g"), write: (v) => `--effort ${v}` },
   },
   codex: {
-    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${VALUE}`, "g"), write: (v) => `-m ${v}` },
+    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${v}` },
     effort: {
       existing: /\s(?:-c|--config)\s+(?:"model_reasoning_effort=[^"]*"|'model_reasoning_effort=[^']*'|model_reasoning_effort=\S*)/g,
       write: (v) => `-c model_reasoning_effort=${v}`,

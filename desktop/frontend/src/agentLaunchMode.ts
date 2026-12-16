@@ -1,20 +1,19 @@
+import { FLAG_VALUE } from "./agentLaunchModel";
 import { findAICLI } from "./slashCommands";
 
 // The permission mode a tab starts its agent in, as its transcripts name it.
 export type LaunchMode = "plan" | "acceptEdits";
-
-const VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
 
 // Each CLI's own flag for it, and what it replaces: a mode already on the
 // command, and the switch that skips every question, which the pick overrules.
 // Rust offers a mode only where the CLI lists it (agent_launch_modes.rs).
 const FLAGS: Record<string, { existing: RegExp; write: Record<LaunchMode, string> }> = {
   claude: {
-    existing: new RegExp(String.raw`\s(?:--permission-mode${VALUE}|--dangerously-skip-permissions(?=\s|$))`, "g"),
+    existing: new RegExp(String.raw`\s(?:--permission-mode${FLAG_VALUE}|--dangerously-skip-permissions(?=\s|$))`, "g"),
     write: { plan: "--permission-mode plan", acceptEdits: "--permission-mode acceptEdits" },
   },
   gemini: {
-    existing: new RegExp(String.raw`\s(?:--approval-mode${VALUE}|(?:--yolo|-y)(?=\s|$))`, "g"),
+    existing: new RegExp(String.raw`\s(?:--approval-mode${FLAG_VALUE}|(?:--yolo|-y)(?=\s|$))`, "g"),
     write: { plan: "--approval-mode plan", acceptEdits: "--approval-mode auto_edit" },
   },
 };

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { draggedWidth, pageSizeOf } from "./pageWidth";
+import { draggedWidth } from "./pageWidth";
 
 describe("a page's width", () => {
-  it("belongs to the button that set it, or to none after a drag", () => {
-    expect([null, 768, 390, 512].map(pageSizeOf)).toEqual(["full", "tablet", "phone", null]);
-  });
-
   it("grows by the same on both sides, so the edge stays under the pointer", () => {
     expect(draggedWidth(390, 50, 1200)).toBe(490);
     expect(draggedWidth(390, -40.4, 1200)).toBe(309);

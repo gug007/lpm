@@ -129,13 +129,12 @@ private fun HeldRow(onAllow: () -> Unit) {
             LinkButton(stringResource(R.string.copy_scripts_allow), onClick = onAllow)
         }
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                stringResource(R.string.copy_scripts_held),
-                style = LpmTheme.typography.footnote,
-                color = LpmTheme.colors.secondaryLabel
-            )
-        }
+        Text(
+            stringResource(R.string.copy_scripts_held),
+            Modifier.weight(1f),
+            style = LpmTheme.typography.footnote,
+            color = LpmTheme.colors.secondaryLabel
+        )
     }
 }
 

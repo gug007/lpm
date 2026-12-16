@@ -40,7 +40,7 @@ export function AgentConversationSearch(projectName: string, query: string, excl
 export function SetCopyPorts(name: string, step: number | null): Promise<void>;
 export function CopyScripts(name: string): Promise<import("../src/copyScripts").CopyScripts>;
 export function SetCopyScripts(name: string, setup: string, cleanup: string): Promise<import("../src/copyScripts").CopyScripts>;
-export function AllowCopyScripts(name: string): Promise<import("../src/copyScripts").CopyScripts>;
+export function AllowCopyScripts(name: string, setup: string, cleanup: string): Promise<import("../src/copyScripts").CopyScripts>;
 export function PaletteChatSearch(projects: string[], query: string): Promise<{ hits: import("../src/palette/sources/chats").PaletteChatHit[]; searched: number; more: boolean }>;
 export function ListAgentSessions(projectName: string, limit: number, search: string): Promise<{ sessions: unknown[]; hasMore: boolean }>;
 export function ApplyClaudeLimits(...args: any[]): Promise<any>;

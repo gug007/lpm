@@ -129,7 +129,7 @@ fn a_repos_scripts_run_in_a_copy_once_allowed() {
     set_up("web", "web-2", &copy).unwrap();
     assert!(!said.exists());
 
-    let entries = held_entries(&read_yaml(&repo.join(".lpm.yml")));
+    let entries = held_entries(&config::read_yaml_doc(&repo.join(".lpm.yml")));
     repo_trust::allow_only(repo.to_str().unwrap(), &entries).unwrap();
     assert_eq!(setup_held_note("web-2"), None);
     set_up("web", "web-2", &copy).unwrap();
@@ -138,7 +138,7 @@ fn a_repos_scripts_run_in_a_copy_once_allowed() {
     let failing = "echo no database >&2; exit 1";
     let saved = set_copy_scripts("web-2".into(), failing.into(), "make drop".into()).unwrap();
     assert_eq!(saved.cleanup.command, "make drop");
-    let own = read_yaml(&projects.join("web.yml"));
+    let own = config::read_yaml_doc(&projects.join("web.yml"));
     assert_eq!(text(&own, Kind::Setup).as_deref(), Some(failing));
     let e = set_up("web", "web-2", &copy).unwrap_err();
     assert!(e.starts_with("Setup script failed in web-2: "), "{e}");
@@ -150,4 +150,16 @@ fn a_repos_scripts_run_in_a_copy_once_allowed() {
     assert!(cleanup_of("web-2").is_none());
     assert!(copy_scripts("web-2".into()).is_err());
     assert!(copy_scripts("web".into()).is_ok());
+}
+
+#[test]
+fn only_the_scripts_that_were_shown_are_allowed() {
+    let repo = yaml("copySetup: npm ci\ncopyCleanup: ./drop.sh\n");
+    assert_eq!(
+        shown_entries(&repo, "npm ci", "").unwrap(),
+        vec!["copy setup: npm ci".to_string()]
+    );
+    assert!(shown_entries(&repo, "", "").unwrap().is_empty());
+    assert!(shown_entries(&repo, "npm install", "").is_err());
+    assert!(shown_entries(&yaml("{}"), "npm ci", "").is_err());
 }

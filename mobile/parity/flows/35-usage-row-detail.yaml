@@ -6,8 +6,9 @@ tags: [demo, usage]
 # The account in use and the one near its limit show; the others are folded.
 - scrollUntilVisible:
     element: "4 more accounts"
-    centerElement: true
     direction: DOWN
+# The list's last row: the rest of the way, so the bottom bar isn't over it.
+- scroll
 - assertVisible: "Claude, in use"
 - assertVisible: "Codex"
 - assertNotVisible: "Work, pool"
@@ -60,8 +61,8 @@ tags: [demo, usage]
 - assertNotVisible: "The main accounts can switch to this account"
 - scrollUntilVisible:
     element: "Show fewer"
-    centerElement: true
     direction: DOWN
+- scroll
 - tapOn: "Show fewer"
 - waitForAnimationToEnd:
     timeout: 3000

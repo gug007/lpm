@@ -1100,6 +1100,49 @@ fn run_worktree_duplicate(
     settle_worktree(app, plan, true, reinstall_deps)
 }
 
+/// Why making a copy stopped. `made` is the copy when it's there all the same: what
+/// failed came after, its dependencies' install or its setup script.
+#[derive(Debug)]
+pub(crate) struct CopyFailure {
+    pub made: Option<String>,
+    pub message: String,
+}
+
+impl CopyFailure {
+    /// The message for whoever sees nothing but it: the CLI and the phone.
+    pub(crate) fn said(self) -> String {
+        match self.made {
+            Some(_) => format!(
+                "{}\nThe copy is there, but nothing was started in it.",
+                self.message.trim_end()
+            ),
+            None => self.message,
+        }
+    }
+
+    fn of(plan: &DuplicatePlan, message: String) -> Self {
+        Self {
+            made: config::project_exists(&plan.new_name).then(|| plan.new_name.clone()),
+            message,
+        }
+    }
+}
+
+impl From<String> for CopyFailure {
+    fn from(message: String) -> Self {
+        Self {
+            made: None,
+            message,
+        }
+    }
+}
+
+impl From<CopyFailure> for String {
+    fn from(failure: CopyFailure) -> Self {
+        failure.message
+    }
+}
+
 pub(crate) fn duplicate_one(
     app: &AppHandle,
     name: &str,
@@ -1108,7 +1151,7 @@ pub(crate) fn duplicate_one(
     reinstall_deps: bool,
     pull_latest: bool,
     folder_id: Option<&str>,
-) -> Result<String, String> {
+) -> Result<String, CopyFailure> {
     let plan = prepare_duplicate(name, folder_id)?;
     run_duplicate(
         app,
@@ -1117,7 +1160,8 @@ pub(crate) fn duplicate_one(
         exclude_uncommitted,
         reinstall_deps,
         pull_latest,
-    )?;
+    )
+    .map_err(|e| CopyFailure::of(&plan, e))?;
     Ok(plan.new_name)
 }
 
@@ -1128,9 +1172,10 @@ pub(crate) fn duplicate_worktree_one(
     reinstall_deps: bool,
     folder_id: Option<&str>,
     issue: Option<&IssueStart>,
-) -> Result<String, String> {
+) -> Result<String, CopyFailure> {
     let plan = prepare_worktree_duplicate(name, folder_id)?;
-    run_worktree_duplicate(app, &plan, marks, reinstall_deps, issue)?;
+    run_worktree_duplicate(app, &plan, marks, reinstall_deps, issue)
+        .map_err(|e| CopyFailure::of(&plan, e))?;
     Ok(plan.new_name)
 }
 
@@ -1157,6 +1202,7 @@ pub fn duplicate_project(
         pull_latest,
         folder_id.as_deref(),
     )
+    .map_err(String::from)
 }
 
 #[tauri::command(async)]
@@ -1180,6 +1226,7 @@ pub fn duplicate_worktree_project(
         folder_id.as_deref(),
         issue.as_ref(),
     )
+    .map_err(String::from)
 }
 
 /// Outcome of a `start_duplicate_project` copy, delivered via the
@@ -1350,7 +1397,7 @@ pub fn duplicate_projects(
             Ok(new_name) => created.push(new_name),
             Err(e) => {
                 if created.is_empty() {
-                    return Err(e);
+                    return Err(e.message);
                 }
                 break;
             }
@@ -1537,6 +1584,31 @@ fn worktree_repository_root(info: &SrcInfo) -> Option<PathBuf> {
     })
 }
 
+/// Runs a copy's cleanup script, its services stopped first: one that drops a
+/// database needs them off it.
+fn clean_up(app: &AppHandle, name: &str, root: &str, script: &Cleanup) -> Option<String> {
+    let _ = crate::sessions::kill_session_wait(name);
+    script.run(app, name, Path::new(root))
+}
+
+/// What would keep a copy's folder, found before its cleanup script takes down
+/// what the copy needs.
+fn ensure_removable(root: &str, worktree: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    if Path::new(root).exists() {
+        crate::dirdelete::ensure_unused(Path::new(root))?;
+    }
+    let locked = worktree
+        && crate::git::git_out(root, &["rev-parse", "--absolute-git-dir"])
+            .is_ok_and(|dir| Path::new(dir.trim()).join("locked").exists());
+    if locked {
+        return Err(format!(
+            "Git keeps this worktree locked. Run `git worktree unlock {root}`, then try again."
+        ));
+    }
+    Ok(())
+}
+
 /// Tear down a single project: stop its session/forwards/sync, delete its
 /// folder if it's a duplicate (originals keep their source folder), and drop
 /// its config + settings references. Does not emit; callers emit once. Answers
@@ -1571,14 +1643,20 @@ fn remove_one(
             crate::pty::stop_project_terminals(app, name);
         }
     }
-    // A cleanup script that drops a database needs the services off it first.
     #[cfg(not(windows))]
-    let _ = if cleanup.is_some() {
-        crate::sessions::kill_session_wait(name)
-    } else {
-        crate::sessions::kill_session(name)
+    if cleanup.is_none() {
+        let _ = crate::sessions::kill_session(name);
+    }
+    if cleanup.is_some() {
+        ensure_removable(&root, info.as_ref().is_some_and(|i| i.worktree))?;
+    }
+    let cleanup_failed = cleanup
+        .as_ref()
+        .and_then(|script| clean_up(app, name, &root, script));
+    let still_there = |error: String| match cleanup {
+        Some(_) => format!("{error}\nIts cleanup script has already run."),
+        None => error,
     };
-    let cleanup_failed = cleanup.and_then(|script| script.run(app, name, Path::new(&root)));
     crate::portforward::stop_project_forwards(app, name); // tunnels + poller + suggestions
     crate::sshsync::remove_project_sync(app, name); // watcher + local cache dir
 
@@ -1596,9 +1674,10 @@ fn remove_one(
                 worktree_root.as_ref().unwrap(),
                 Path::new(&root),
                 branch.as_deref(),
-            )?;
+            )
+            .map_err(still_there)?;
         } else if !root.trim().is_empty() {
-            config::remove_folder(Path::new(&root))?;
+            config::remove_folder(Path::new(&root)).map_err(still_there)?;
         }
         // Numbered duplicate names get reused; purge per-name state so the
         // next project under this name doesn't inherit the removed one's
@@ -1640,8 +1719,9 @@ pub(crate) fn remove_project_noted(app: AppHandle, name: String) -> Result<Optio
 /// Like `remove_project`, but also sends the project's source folder to the
 /// macOS Trash (restorable) instead of leaving it on disk. Any duplicates that
 /// reference it are torn down too — their folders are deleted from disk, the
-/// same as `remove_project_cascade`. The Trash move runs first, so if it fails
-/// the call aborts before the lpm entry (or any duplicate) is touched.
+/// same as `remove_project_cascade`. The Trash move runs before any of that, so
+/// if it fails the lpm entry and every duplicate stay. Only the duplicates'
+/// cleanup scripts run ahead of it, as they may use the original's folder.
 #[tauri::command(async)]
 pub fn trash_project(app: AppHandle, name: String) -> Result<(), String> {
     if config::peek_worktree(&name) {
@@ -1676,33 +1756,32 @@ pub fn trash_project(app: AppHandle, name: String) -> Result<(), String> {
         let _ = crate::sessions::kill_session_wait(&name);
         crate::pty::stop_project_terminals(&app, &name);
     }
-    let copies = copies_to_remove(&name)?;
-    crate::trash::move_to_trash(Path::new(&root))?;
-    cascade_remove(&app, &name, copies)
-}
-
-/// `name`'s copies with their cleanup scripts, read while the original's folder,
-/// whose `.lpm.yml` may hold them, is still there.
-fn copies_to_remove(name: &str) -> Result<Vec<(String, Option<Cleanup>)>, String> {
-    Ok(config::duplicates_of(name)?
-        .into_iter()
-        .map(|copy| {
-            let cleanup = copy_scripts::cleanup_of(&copy);
-            (copy, cleanup)
-        })
-        .collect())
+    crate::trash::ensure_available(Path::new(&root))?;
+    let mut cleaned = false;
+    for copy in config::duplicates_of(&name)? {
+        if let Some(script) = copy_scripts::cleanup_of(&copy) {
+            let (copy_root, _) = config::project_root(&copy)?;
+            clean_up(&app, &copy, &copy_root, &script);
+            cleaned = true;
+        }
+    }
+    crate::trash::move_to_trash(Path::new(&root)).map_err(|e| match cleaned {
+        true => format!("{e}\nIts copies' cleanup scripts have already run."),
+        false => e,
+    })?;
+    cascade_remove(&app, &name, |_| None)
 }
 
 /// Tear down `name` and every duplicate that references it, emitting once.
-/// Duplicates are flattened to one level, so a single pass over `copies` covers
-/// them all.
+/// Duplicates are flattened to one level, so a single pass over
+/// `config::duplicates_of` covers them all.
 fn cascade_remove(
     app: &AppHandle,
     name: &str,
-    copies: Vec<(String, Option<Cleanup>)>,
+    cleanup_of: impl Fn(&str) -> Option<Cleanup>,
 ) -> Result<(), String> {
-    for (copy, cleanup) in copies {
-        remove_one(app, &copy, cleanup)?;
+    for copy in config::duplicates_of(name)? {
+        remove_one(app, &copy, cleanup_of(&copy))?;
     }
     remove_one(app, name, None)?;
     let _ = app.emit("projects-changed", ());
@@ -1714,8 +1793,7 @@ fn cascade_remove(
 /// its source folder.
 #[tauri::command(async)]
 pub fn remove_project_cascade(app: AppHandle, name: String) -> Result<(), String> {
-    let copies = copies_to_remove(&name)?;
-    cascade_remove(&app, &name, copies)
+    cascade_remove(&app, &name, copy_scripts::cleanup_of)
 }
 
 /// Remove several projects in one pass (used for bulk-pruning duplicates). Each

@@ -19,6 +19,8 @@ pub enum AgentKind {
 struct Spec {
     /// Its name in `lpm hook <id> <event>`, and the frontend's provider id.
     id: &'static str,
+    /// What's typed to start it.
+    program: &'static str,
     /// The short name the Mac's menus give it (agentStatus.ts).
     name: &'static str,
     key_prefix: &'static str,
@@ -43,6 +45,7 @@ impl AgentKind {
         match self {
             Self::Claude => Spec {
                 id: "claude",
+                program: "claude",
                 name: "Claude",
                 key_prefix: "claude_code_",
                 running_look: ("bolt", "#4C8DFF"),
@@ -50,6 +53,7 @@ impl AgentKind {
             },
             Self::Codex => Spec {
                 id: "codex",
+                program: "codex",
                 name: "Codex",
                 key_prefix: "codex_",
                 running_look: ("sparkle", "#10A37F"),
@@ -57,6 +61,7 @@ impl AgentKind {
             },
             Self::Gemini => Spec {
                 id: "gemini",
+                program: "gemini",
                 name: "Gemini",
                 key_prefix: "gemini_",
                 running_look: ("sparkle", "#4796E3"),
@@ -64,6 +69,7 @@ impl AgentKind {
             },
             Self::Cursor => Spec {
                 id: "cursor",
+                program: "cursor-agent",
                 name: "Cursor",
                 key_prefix: "cursor_",
                 running_look: ("bolt", "#8B5CF6"),
@@ -71,6 +77,7 @@ impl AgentKind {
             },
             Self::OpenCode => Spec {
                 id: "opencode",
+                program: "opencode",
                 name: "OpenCode",
                 key_prefix: "opencode_",
                 running_look: ("bolt", "#FAB283"),
@@ -78,6 +85,7 @@ impl AgentKind {
             },
             Self::Omp => Spec {
                 id: "omp",
+                program: "omp",
                 name: "omp",
                 key_prefix: "omp_",
                 running_look: ("bolt", "#F97316"),
@@ -92,6 +100,10 @@ impl AgentKind {
 
     pub fn name(self) -> &'static str {
         self.spec().name
+    }
+
+    pub fn program(self) -> &'static str {
+        self.spec().program
     }
 
     pub fn from_id(id: &str) -> Option<Self> {

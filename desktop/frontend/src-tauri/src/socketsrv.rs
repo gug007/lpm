@@ -629,7 +629,7 @@ fn cmd_duplicate_project(
                 w.flush()?;
             }
             Err(e) => {
-                err = Some(e);
+                err = Some(e.said());
                 break;
             }
         }

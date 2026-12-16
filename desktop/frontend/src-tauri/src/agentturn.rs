@@ -28,6 +28,7 @@
 // Either way an entry changes only if it still holds the report that was
 // observed: a hook that reported in the meantime always wins.
 use crate::agentkind::AgentKind;
+use crate::claude_turn::QueueWatch;
 use crate::pty::{PtySession, PtyState};
 use crate::status::{now_millis, StatusEntry, StatusStore, STATUS_RUNNING, STATUS_WAITING};
 use std::collections::{BTreeSet, HashMap};
@@ -278,6 +279,7 @@ fn steady(recent: &[i64], now: i64) -> bool {
 
 /// Waits out one terminal's watch; a newer key restarts it rather than racing it.
 fn follow(app: &AppHandle, pane: &str) {
+    let mut queue = QueueWatch::default();
     loop {
         let Some(since) = watches().lock().unwrap().get(pane).map(|w| w.since) else {
             return;
@@ -290,7 +292,7 @@ fn follow(app: &AppHandle, pane: &str) {
         let drew = sess.last_output().max(since);
         let click = watches().lock().unwrap().get(pane).is_some_and(|w| w.click);
         let recent = sess.outputs_since(now - CADENCE_MS);
-        let found = if queue_took_over(&sess, pane, since) {
+        let found = if queue_took_over(&mut queue, &sess, pane, since) {
             Some(Outcome::NextTurn)
         } else {
             outcome(since, drew, &recent, click, now)
@@ -313,14 +315,14 @@ fn follow(app: &AppHandle, pane: &str) {
     }
 }
 
-fn queue_took_over(sess: &PtySession, pane: &str, since: i64) -> bool {
+fn queue_took_over(queue: &mut QueueWatch, sess: &PtySession, pane: &str, since: i64) -> bool {
     let queued = watches()
         .lock()
         .unwrap()
         .get(pane)
         .and_then(|w| Some((w.project.clone(), w.queued()?.to_string())));
     queued.is_some_and(|(project, key)| {
-        crate::claude_turn::queue_took_over(&project, &key, sess.claude_account.as_deref(), since)
+        queue.took_over(&project, &key, sess.claude_account.as_deref(), since)
     })
 }
 

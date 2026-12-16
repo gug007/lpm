@@ -39,7 +39,7 @@ final class TellWhenTests: XCTestCase {
 
     func testTheMacsListIsTheOneKept() {
         let store = AppModel().tellWhen
-        store.apply([TellWhenWait(id: "old", project: "web", name: "make")])
+        store.apply(["old"])
         guard case let .waits(waits) = event(
             #"{"t":"tellWhens","waits":[{"project":"web","name":"npm test","terminal":"web-1"},{"project":"web","name":"Deploy","runId":"r"}]}"#)
         else { return XCTFail("not read as the list") }
@@ -55,7 +55,7 @@ final class TellWhenTests: XCTestCase {
         let model = AppModel()
         var said: [String] = []
         model.tellWhen.say = { said += [$0, $1] }
-        model.tellWhen.apply([TellWhenWait(id: "web-1", project: "web", name: "npm test")])
+        model.tellWhen.apply(["web-1"])
         guard case let .answer(over) = event(
             #"{"t":"tellWhen","ok":true,"terminal":"web-1","over":true,"body":"npm test succeeded after 5s."}"#)
         else { return XCTFail("not read as the answer") }
@@ -68,7 +68,7 @@ final class TellWhenTests: XCTestCase {
         let model = AppModel()
         var said: [String] = []
         model.tellWhen.say = { said += [$0, $1] }
-        model.tellWhen.apply([TellWhenWait(id: "r", project: "web", name: "Deploy")])
+        model.tellWhen.apply(["r"])
         guard case let .answer(armed) = event(#"{"t":"tellWhen","ok":true,"runId":"r"}"#),
               case let .answer(refused) = event(
                 #"{"t":"tellWhen","ok":false,"runId":"r","error":"That action is already over."}"#)

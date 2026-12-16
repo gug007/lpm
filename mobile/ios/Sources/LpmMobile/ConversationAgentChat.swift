@@ -47,7 +47,7 @@ struct ConversationAgentChat: View {
                         ForEach(Array(shown.drawn.enumerated()), id: \.element.id) { index, drawn in
                             let row = drawn.row
                             ConversationPlacedRow(row: drawn, above: index > 0 ? shown.drawn[index - 1] : nil,
-                                                  space: drawn.joins?.above == true ? 0 : conversationRowGap) {
+                                                  space: drawn.joinsAbove ? 0 : conversationRowGap) {
                                 ConversationRowView(row: row, live: shown.live,
                                                     open: opened.contains(row.id) || shut.contains(row.id), next: false,
                                                     stoppedAfter: shown.stopped[row.id], preview: nil,

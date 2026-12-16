@@ -105,13 +105,7 @@ struct ParsedDiff {
     /// Parses hunk by hunk so each hunk's common leading indentation is trimmed and
     /// old/new line numbers are assigned by walking from the header's start lines.
     static func parse(_ diff: String) -> [DiffLine] {
-        // "\r\n" is a single Character in Swift, so split a CRLF diff only after
-        // normalizing its line endings.
-        var raw = diff.replacingOccurrences(of: "\r\n", with: "\n")
-            .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        // The newline ending the diff's last line leaves one empty piece behind;
-        // kept, it would render as a phantom numbered context line.
-        if raw.last == "" { raw.removeLast() }
+        let raw = DiffExpansion.lines(diff)
         var out: [DiffLine] = []
         // The old file's line after the last hunk.
         var reached = 1

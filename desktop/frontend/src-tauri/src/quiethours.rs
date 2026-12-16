@@ -60,7 +60,9 @@ pub fn start(app: &AppHandle) {
         }
         // Terminal ids start over with each run, so these can no longer be told
         // from another tab's: they are news until told.
-        held.iter_mut().for_each(|h| h.standing = None);
+        for news in &mut held {
+            news.standing = news.standing.take().filter(|s| s.elsewhere);
+        }
         let _ = held::write(&path(), &held);
         HOLDING.store(true, Ordering::SeqCst);
     }
@@ -136,6 +138,9 @@ fn look() {
 }
 
 fn is_over(app: &AppHandle, standing: &Standing) -> bool {
+    if standing.elsewhere {
+        return false;
+    }
     let store = app.state::<Arc<crate::status::StatusStore>>();
     let pane = store.current_pane(&standing.pane);
     !store
@@ -172,6 +177,7 @@ fn tell(app: &AppHandle, release: Release) {
         project,
         pane,
         value,
+        elsewhere: false,
     }) = standing
     {
         crate::bannerwithdraw::record(&project, &pane, &value, &banner);

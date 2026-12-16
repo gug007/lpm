@@ -1,6 +1,5 @@
 package cx.lpm.mobile.core.protocol
 
-import cx.lpm.mobile.core.model.TellWhenWait
 import cx.lpm.mobile.core.model.TerminalRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -56,10 +55,7 @@ class TellWhenFrameTest {
                  { "project": "web", "name": "npm test", "terminal": "web-1" },
                  { "project": "web", "name": "Deploy", "runId": "r" }, { "project": "web" } ] }"""
         )
-        assertEquals(
-            listOf(TellWhenWait("web-1", "web", "npm test"), TellWhenWait("r", "web", "Deploy")),
-            list.waits
-        )
+        assertEquals(setOf("web-1", "r"), list.waits)
     }
 
     @Test

@@ -69,7 +69,13 @@ struct AgentWidgetPublisher: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .inactive, let mac else { return }
-                Task.detached(priority: .utility) { AgentWidgetStore.confirm(mac) }
+                // iOS kills an app it suspends with the file locked.
+                let hold = BackgroundHold("lpm.agent-widget")
+                hold.on = true
+                Task {
+                    await Task.detached(priority: .utility) { AgentWidgetStore.confirm(mac) }.value
+                    hold.on = false
+                }
             }
     }
 }

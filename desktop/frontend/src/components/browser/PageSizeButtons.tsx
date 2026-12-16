@@ -1,11 +1,10 @@
 import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { useBrowserWidths } from "../../store/browserWidths";
-import { PAGE_WIDTHS, pageSizeOf, type PageSize } from "./pageWidth";
 
-const SIZES: { size: PageSize; Icon: typeof Monitor; title: string }[] = [
-  { size: "full", Icon: Monitor, title: "Full width" },
-  { size: "tablet", Icon: Tablet, title: `Tablet width, ${PAGE_WIDTHS.tablet} px` },
-  { size: "phone", Icon: Smartphone, title: `Phone width, ${PAGE_WIDTHS.phone} px` },
+const SIZES: { size: number | null; Icon: typeof Monitor; title: string }[] = [
+  { size: null, Icon: Monitor, title: "Full width" },
+  { size: 768, Icon: Tablet, title: "Tablet width, 768 px" },
+  { size: 390, Icon: Smartphone, title: "Phone width, 390 px" },
 ];
 
 /** The browser toolbar's page widths. Only the width changes: the page is told
@@ -13,7 +12,6 @@ const SIZES: { size: PageSize; Icon: typeof Monitor; title: string }[] = [
 export function PageSizeButtons({ id, disabled }: { id: string; disabled: boolean }) {
   const width = useBrowserWidths((s) => s.widths[id] ?? null);
   const setWidth = useBrowserWidths((s) => s.setWidth);
-  const current = pageSizeOf(width);
 
   return (
     <div role="group" aria-label="Page width" className="flex shrink-0 items-center">
@@ -22,15 +20,15 @@ export function PageSizeButtons({ id, disabled }: { id: string; disabled: boolea
       )}
       {SIZES.map(({ size, Icon, title }) => (
         <button
-          key={size}
+          key={title}
           type="button"
-          onClick={() => setWidth(id, size === "full" ? null : PAGE_WIDTHS[size])}
+          onClick={() => setWidth(id, size)}
           disabled={disabled}
-          aria-pressed={current === size}
+          aria-pressed={width === size}
           aria-label={title}
           title={title}
           className={`flex h-7 w-6 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-40 ${
-            current === size && !disabled
+            width === size && !disabled
               ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
               : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           }`}

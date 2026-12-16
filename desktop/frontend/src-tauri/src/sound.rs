@@ -43,6 +43,10 @@ pub struct StatusSound {
         skip_serializing_if = "Option::is_none"
     )]
     pub original_id: Option<String>,
+    /// The tab on the machine it runs in, so a Mac in quiet hours can tell its
+    /// later news from another tab's.
+    #[serde(rename = "paneId", default, skip_serializing_if = "String::is_empty")]
+    pub pane_id: String,
 }
 
 /// A `StatusSound` value: news that a turn is still paused (pausedturn.rs),
@@ -77,8 +81,9 @@ impl StatusSound {
         }
     }
 
-    /// This news, naming the project it is about as this machine knows it.
-    pub fn addressed(mut self, project: &str) -> Self {
+    /// This news, naming the project and tab it is about as this machine knows them.
+    pub fn addressed(mut self, project: &str, pane_id: &str) -> Self {
+        self.pane_id = pane_id.to_string();
         self.project_id = project.to_string();
         self.original_id = config::peek_parent(project);
         self

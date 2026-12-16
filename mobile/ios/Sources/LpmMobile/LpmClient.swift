@@ -1336,7 +1336,9 @@ final class LpmClient: NSObject {
     func setCopyScripts(project: String, setup: String, cleanup: String) {
         send(Wire.setCopyScripts(project: project, setup: setup, cleanup: cleanup))
     }
-    func allowCopyScripts(project: String) { send(Wire.allowCopyScripts(project: project)) }
+    func allowCopyScripts(project: String, setup: String, cleanup: String) {
+        send(Wire.allowCopyScripts(project: project, setup: setup, cleanup: cleanup))
+    }
     func requestLinkIcon(url: String) { send(Wire.linkIcon(url: url)) }
     /// Set a duplicate's work status; a nil `status` clears it.
     func setWorkStatus(project: String, status: WorkStatusInput?) {

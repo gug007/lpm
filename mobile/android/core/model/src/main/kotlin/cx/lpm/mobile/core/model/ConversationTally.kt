@@ -89,21 +89,24 @@ internal fun tally(
  * the same step put it right, so it draws as tried again rather than as a failure, or
  * [ConversationTool.gotPast] when another step worked after it (the desktop's markFailures).
  */
-internal fun markFailures(turn: List<ConversationItem>): List<ConversationItem> =
-    turn.mapIndexed { i, item ->
-        val call = item.tool
-            ?.takeIf { it.state == ConversationTool.State.Failed && !it.retried }
-            ?: return@mapIndexed item
-        val later = turn.subList(i + 1, turn.size).mapNotNull { it.tool }.filter {
-            it.state == ConversationTool.State.Done && it.todos == null && !it.isThought
+internal fun markFailures(turn: List<ConversationItem>): List<ConversationItem> {
+    fun ConversationTool.stillFailed() = state == ConversationTool.State.Failed && !retried
+    if (turn.none { it.tool?.stillFailed() == true }) return turn
+    val items = turn.toMutableList()
+    val workedLater = mutableSetOf<Triple<String, String, String>>()
+    for (i in turn.indices.reversed()) {
+        val call = turn[i].tool ?: continue
+        val step = Triple(call.what, call.subject, call.path)
+        if (call.state == ConversationTool.State.Done && call.todos == null && !call.isThought) {
+            workedLater += step
+        } else if (call.stillFailed() && workedLater.isNotEmpty()) {
+            val putRight = step in workedLater
+            val marked = if (putRight) call.copy(retried = true) else call.copy(gotPast = true)
+            items[i] = turn[i].copy(kind = ConversationItem.Kind.Tool(marked))
         }
-        if (later.isEmpty()) return@mapIndexed item
-        val putRight = later.any {
-            it.what == call.what && it.subject == call.subject && it.path == call.path
-        }
-        val marked = if (putRight) call.copy(retried = true) else call.copy(gotPast = true)
-        item.copy(kind = ConversationItem.Kind.Tool(marked))
     }
+    return items
+}
 
 /** How many of a run of calls failed, as its line says it. */
 data class ConversationFailures(

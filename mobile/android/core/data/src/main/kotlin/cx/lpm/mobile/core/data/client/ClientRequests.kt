@@ -190,7 +190,8 @@ fun LpmClient.requestCopyScripts(project: String) = send(Wire.copyScripts(projec
 fun LpmClient.setCopyScripts(project: String, setup: String, cleanup: String) =
     send(Wire.setCopyScripts(project, setup, cleanup))
 
-fun LpmClient.allowCopyScripts(project: String) = send(Wire.allowCopyScripts(project))
+fun LpmClient.allowCopyScripts(project: String, setup: String, cleanup: String) =
+    send(Wire.allowCopyScripts(project, setup, cleanup))
 
 fun LpmClient.requestLinkIcon(url: String) = send(Wire.linkIcon(url))
 

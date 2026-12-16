@@ -16,8 +16,8 @@ extension DemoServer {
             self.pushTellWhens()
         }
         register("tellWhenCancel") { [weak self] o in
-            guard let self, let id = TellWhenWait.id(of: o) else { return }
-            self.world.tellWhenWaits.removeAll { TellWhenWait.id(of: $0) == id }
+            guard let self, let id = tellWhenId(o) else { return }
+            self.world.tellWhenWaits.removeAll { tellWhenId($0) == id }
             self.pushAfter(0.2, ["t": "tellWhenCancel", "ok": true])
             self.pushTellWhens()
         }
@@ -25,7 +25,7 @@ extension DemoServer {
     }
 
     private func demoTellWhen(_ o: [String: Any]) -> [String: Any] {
-        let id = TellWhenWait.id(of: o) ?? ""
+        let id = tellWhenId(o) ?? ""
         let target = o["runId"] == nil ? "terminal" : "runId"
         var reply: [String: Any] = ["t": "tellWhen", target: id]
         var over: String?
@@ -52,7 +52,7 @@ extension DemoServer {
             reply["over"] = true
             reply["body"] = over
         } else {
-            world.tellWhenWaits.removeAll { TellWhenWait.id(of: $0) == id }
+            world.tellWhenWaits.removeAll { tellWhenId($0) == id }
             world.tellWhenWaits.append(["project": o["project"] as? String ?? "", "name": name, target: id])
         }
         return reply
@@ -127,7 +127,7 @@ extension DemoServer {
     func demoForgetCommand(_ id: String) {
         world.terminalRuns[id] = nil
         let before = world.tellWhenWaits.count
-        world.tellWhenWaits.removeAll { TellWhenWait.id(of: $0) == id }
+        world.tellWhenWaits.removeAll { tellWhenId($0) == id }
         if world.tellWhenWaits.count != before { pushTellWhens() }
     }
 
@@ -150,8 +150,8 @@ extension DemoServer {
     }
 
     private func demoTell(_ id: String, project: String, body: String, terminal: Bool) {
-        guard world.tellWhenWaits.contains(where: { TellWhenWait.id(of: $0) == id }) else { return }
-        world.tellWhenWaits.removeAll { TellWhenWait.id(of: $0) == id }
+        guard world.tellWhenWaits.contains(where: { tellWhenId($0) == id }) else { return }
+        world.tellWhenWaits.removeAll { tellWhenId($0) == id }
         push(["t": "tellWhens", "waits": world.tellWhenWaits])
         push(["t": "tellWhenDone", "project": project, "title": world.project(named: project)?.label ?? project,
               "body": body, "ts": Int(Date().timeIntervalSince1970 * 1000), "tab": terminal,

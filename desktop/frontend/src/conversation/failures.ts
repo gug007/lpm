@@ -3,7 +3,10 @@ import type { ConversationItem, ToolItem } from "./types";
 const worked = (item: ConversationItem): item is ToolItem =>
   item.kind === "tool" && item.state === "done" && !item.todos && item.what !== "think";
 
-const sameStep = (a: ToolItem, b: ToolItem) => a.what === b.what && a.subject === b.subject && a.path === b.path;
+const stepOf = ({ what, subject, path }: ToolItem) => JSON.stringify([what, subject, path]);
+
+const stillFailed = (item: ConversationItem): item is ToolItem =>
+  item.kind === "tool" && item.state === "failed" && !item.retried;
 
 // One marked copy per call and mark, so a call the feed didn't change keeps its
 // identity and a view needn't draw it again.
@@ -22,12 +25,17 @@ function marked(item: ToolItem, mark: keyof typeof COPIES): ToolItem {
  *  step put it right, so it draws as tried again rather than as a failure, or
  *  `gotPast` when another step worked after it. */
 export function markFailures(turn: ConversationItem[]): ConversationItem[] {
-  return turn.map((item, i) => {
-    if (item.kind !== "tool" || item.state !== "failed" || item.retried) return item;
-    const later = turn.slice(i + 1).filter(worked);
-    if (later.length === 0) return item;
-    return marked(item, later.some((step) => sameStep(step, item)) ? "retried" : "gotPast");
-  });
+  if (!turn.some(stillFailed)) return turn;
+  const items = turn.slice();
+  const workedLater = new Set<string>();
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (worked(item)) workedLater.add(stepOf(item));
+    else if (stillFailed(item) && workedLater.size > 0) {
+      items[i] = marked(item, workedLater.has(stepOf(item)) ? "retried" : "gotPast");
+    }
+  }
+  return items;
 }
 
 export interface Failures {

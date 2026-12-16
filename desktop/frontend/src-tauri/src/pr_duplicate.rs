@@ -23,8 +23,8 @@ fn run(
     projects_crud::copy_folder(plan, true, reinstall_deps)?;
 
     let root = plan.new_root.to_string_lossy();
-    if let Err(e) =
-        switch_to(&root, number, !ours).and_then(|branch| remember(&root, &branch, number, false))
+    if let Err(e) = switch_to(&root, number, !ours)
+        .and_then(|branch| remember(&root, &branch, number, !ours, false))
     {
         let _ = std::fs::remove_dir_all(&plan.new_root);
         return Err(e);

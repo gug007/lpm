@@ -22,7 +22,6 @@ struct CommitFileDiffScreen: View {
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, HunkSeparator.height)
         .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle(file.name)
         .navigationBarTitleDisplayMode(.inline)

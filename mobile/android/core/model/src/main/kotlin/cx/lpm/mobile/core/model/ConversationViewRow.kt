@@ -2,19 +2,16 @@ package cx.lpm.mobile.core.model
 
 /**
  * A [row] as the reader's view of the chat draws it (the desktop's conversation/viewRows.ts):
- * [inWork] under its turn's work line, beside the line down from it, and [joins] on steps
- * cut from a longer run.
+ * [inWork] under its turn's work line, beside the line down from it, and [joinsAbove] on
+ * steps cut from a run whose earlier ones are right above.
  */
 data class ConversationViewRow(
     val row: ConversationRow,
     val inWork: Boolean = false,
-    val joins: ConversationStepJoins? = null
+    val joinsAbove: Boolean = false
 ) {
     val id: String get() = row.id
 }
-
-/** Whether more of the run some steps were cut from is right [above] or [below] them. */
-data class ConversationStepJoins(val above: Boolean = false, val below: Boolean = false)
 
 /** Said rather than done: what the focus view shows. */
 val ConversationItem.isSaid: Boolean get() = tool == null
@@ -105,7 +102,7 @@ class ConversationViewRows(private val gist: (ConversationTool) -> String?) {
             lines.mapIndexed { at, line ->
                 ConversationViewRow(
                     ConversationRow.Steps(listOfNotNull(line.thought, line.step)),
-                    joins = ConversationStepJoins(above = at > 0, below = at < lines.lastIndex)
+                    joinsAbove = at > 0
                 )
             }
         }

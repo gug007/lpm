@@ -207,6 +207,7 @@ export function BulkDuplicateDialog({
   // duplicating that Mac's own project; no files ever move between machines.
   const projects = useAppStore((s) => s.projects);
   const scripts = useCopyScripts(open ? (project?.name ?? "") : "");
+  const savingScripts = useRef(false);
   const projectDisplay = project
     ? projectDisplayName(project, findParentProject(project, projects))
     : "";
@@ -618,8 +619,13 @@ export function BulkDuplicateDialog({
   };
 
   const handleConfirm = async () => {
-    if (!project || notGitRepo || readingIssue) return;
-    if (scripts.unsaved() && !(await scripts.save())) return;
+    if (!project || notGitRepo || readingIssue || savingScripts.current) return;
+    if (scripts.unsaved()) {
+      savingScripts.current = true;
+      const saved = await scripts.save();
+      savingScripts.current = false;
+      if (!saved) return;
+    }
     // A seeded (composer-triggered) run points at that terminal's agent command
     // for this one duplication — don't let it overwrite the user's remembered
     // "run on each copy" defaults for the normal Duplicate flow.

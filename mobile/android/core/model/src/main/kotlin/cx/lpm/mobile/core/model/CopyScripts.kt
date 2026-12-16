@@ -8,6 +8,9 @@ import kotlinx.serialization.json.JsonObject
  * that one still waits for an OK.
  */
 data class CopyScript(val command: String = "", val repo: String = "", val held: Boolean = false) {
+    /** What Allow is about. Empty once something else was typed over the repo's. */
+    val toAllow: String get() = if (held && command == repo) repo else ""
+
     companion object {
         fun parse(o: JsonObject?): CopyScript = CopyScript(
             command = o?.string("command").orEmpty(),
