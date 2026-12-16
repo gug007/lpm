@@ -23,7 +23,6 @@ import { resumeCmdFor, type AgentSessionSummary } from "../agentSessions";
 import { providerMeta } from "../agentStatus";
 import { cleanPrompt } from "../sessionText";
 import { setFindIntent } from "../store/conversationFindIntent";
-import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
 import { useShallow } from "zustand/react/shallow";
@@ -50,6 +49,7 @@ import {
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, tabChatOf, toggleAgentTabView } from "../conversation/agentTabView";
+import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";

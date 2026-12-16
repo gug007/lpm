@@ -63,7 +63,7 @@ export function remoteTabOf(
     id: t.id,
     // The strip's name, which a running command can stand in for.
     label: label ?? terminalDisplayLabel(t),
-    cli: tabAgent(t) ?? t.hostCli ?? "",
+    cli: tabAgent(t) ?? "",
     pinned: t.pinned === true,
     emoji: t.emoji ?? "",
     // Same fallback the composer uses: an older persisted tree can carry a tab

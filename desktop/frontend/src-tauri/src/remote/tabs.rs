@@ -74,14 +74,13 @@ pub(super) fn with_agent_sessions(hub: &RemoteHub, terminals: &mut [Value]) {
     }
 }
 
-/// Keeps the agent a tab runs. One started from a shell exits back to it, and
-/// the tab is then a plain terminal again.
-pub(super) fn note_cli(clis: &mut HashMap<String, String>, id: &str, cli: &str) {
-    if cli.is_empty() {
-        clis.remove(id);
-    } else {
-        clis.insert(id.to_string(), cli.to_string());
-    }
+/// Records the agent a reported tab runs, and forgets one that exited back to
+/// the shell: a prompt sent for it would go to the shell.
+pub(super) fn note_agent(clis: &mut HashMap<String, String>, id: &str, item: &Value) {
+    match item.get("cli").and_then(Value::as_str).unwrap_or("") {
+        "" => clis.remove(id),
+        cli => clis.insert(id.to_string(), cli.to_string()),
+    };
 }
 
 /// Records the tab list the frontend just reported and says whether anything a
@@ -319,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_started_or_exited_counts_as_a_change() {
+    fn an_agent_started_in_or_exited_from_a_shell_counts_as_a_change() {
         let hub = RemoteHub::default();
         let tab = |cli: &str| json!({ "id": "p-1", "label": "Terminal 1", "cli": cli });
         let ids = || vec!["p-1".to_string()];
@@ -330,12 +329,14 @@ mod tests {
     }
 
     #[test]
-    fn a_tab_is_a_plain_terminal_again_once_its_agent_exits() {
+    fn a_tab_is_no_agents_once_its_agent_exits() {
         let mut clis = HashMap::new();
-        note_cli(&mut clis, "p-1", "claude");
-        note_cli(&mut clis, "p-2", "codex");
-        note_cli(&mut clis, "p-1", "");
-        assert_eq!(clis, HashMap::from([("p-2".into(), "codex".into())]));
+        note_agent(&mut clis, "p-1", &json!({ "cli": "codex" }));
+        note_agent(&mut clis, "p-2", &json!({ "cli": "claude" }));
+        assert_eq!(clis.get("p-1").map(String::as_str), Some("codex"));
+        note_agent(&mut clis, "p-1", &json!({ "cli": "" }));
+        assert!(!clis.contains_key("p-1"));
+        assert!(clis.contains_key("p-2"));
     }
 
     #[test]

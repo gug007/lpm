@@ -459,9 +459,10 @@ struct HubInner {
     // so the frontend is the only source of the id->label mapping. Upsert-only:
     // dead ids linger harmlessly since only live sessions are ever reported.
     labels: Mutex<HashMap<String, String>>,
-    // Live terminal id -> AI CLI ("claude"/"codex"/…), detected by the frontend
-    // from the terminal's launch command; empty/absent for plain shells. Drives
-    // the mobile composer's slash-command autocomplete.
+    // Live terminal id -> AI CLI ("claude"/"codex"/…) the frontend says the
+    // terminal runs; absent for plain shells, one whose agent exited included.
+    // Drives the mobile composer's slash-command autocomplete and which tabs
+    // hold prompts for later.
     clis: Mutex<HashMap<String, String>>,
     // Live terminal id -> the agent conversation it runs, when its transcript is
     // on this Mac. Replaced on every push (a /clear or fork mints a new id), and
@@ -6903,9 +6904,8 @@ pub fn remote_state(hub: State<'_, RemoteHub>) -> Value {
 
 /// Register the current terminal id -> {label, cli, pinned} mapping (from a
 /// project's frontend tab tree) so remote clients show the same names/pins and
-/// offer the right slash commands. Labels/pins are upsert-only and a cli goes
-/// once its agent exits (dead ids linger harmlessly); the id SET is
-/// authoritative per project — it scopes the
+/// offer the right slash commands. Labels/pins are upsert-only (dead ids
+/// linger harmlessly); the id SET is authoritative per project — it scopes the
 /// phone's list to the actual tab tree so orphaned PTYs don't show. An empty push
 /// (e.g. a mirror window before it has adopted the tree) is ignored for the set,
 /// since a genuinely-empty project simply has no live PTYs to list.
@@ -7067,8 +7067,7 @@ pub fn remote_set_terminal_labels(
         if !label.is_empty() {
             label_map.insert(id.to_string(), label.to_string());
         }
-        let cli = item.get("cli").and_then(Value::as_str).unwrap_or("");
-        tabs::note_cli(&mut cli_map, id, cli);
+        tabs::note_agent(&mut cli_map, id, item);
         pin_map.insert(
             id.to_string(),
             item.get("pinned").and_then(Value::as_bool).unwrap_or(false),
