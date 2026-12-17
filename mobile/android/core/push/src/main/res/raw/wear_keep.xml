@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Play services reads this list by name (values/wear.xml), so nothing references
+  it: without it here a release build drops it, and the watch can't find this phone.
+  Shrinking ignores tools:keep anywhere but res/raw.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />
