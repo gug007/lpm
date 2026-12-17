@@ -28,6 +28,22 @@ const START: InstallStep[] = [
   },
 ];
 
+const OPENCODE: InstallStep[] = [
+  {
+    text: "lpm works with OpenCode 1 and 2. Install either one and connect a model provider.",
+    link: { href: "https://opencode.ai/docs/", label: "OpenCode docs" },
+  },
+  {
+    text: "Click + Action in the project's header and pick OpenCode under “Suggested for this project”. If it isn't listed, type OpenCode as the name and opencode as the command.",
+  },
+  {
+    text: "To have the button in every project, open the “Saves for” menu at the top and choose “All my projects”.",
+  },
+  {
+    text: "Click Create action, then the new OpenCode button. It opens in its own tab, in the project's folder, next to your dev servers.",
+  },
+];
+
 export function AgentsGuide() {
   return (
     <Section
@@ -52,6 +68,29 @@ export function AgentsGuide() {
         <DocLink href={docsPath("terminals")}>Terminals</DocLink>{" "}page has the
         config behind those buttons.
       </p>
+
+      <DocsHeading id="opencode">Set up OpenCode</DocsHeading>
+      <InstallStepsList steps={OPENCODE} />
+      <p className={`mt-4 mb-3 ${P}`}>
+        There is nothing else to configure. lpm puts its status plugin in{" "}
+        <code className={CODE}>~/.config/opencode/plugins</code>{" "}itself, and
+        OpenCode loads it when it starts. If your first session shows no
+        status, quit OpenCode, wait a minute and click the button again.
+      </p>
+      <GuideList
+        items={[
+          "The tab and the sidebar show Working, Done or Problem, and Needs you when OpenCode asks a question or wants approval.",
+          "Resume session lists the project's OpenCode sessions, including ones you started outside lpm, and reopens one in a new tab.",
+          "With OpenCode 2, click Chat at the right of the tab bar to read the session as a conversation. OpenCode 1 stays in the terminal view.",
+          "Change models in OpenCode itself. The model menu next to Send and forking are for Claude Code and Codex.",
+          <>
+            Install the{" "}
+            <DocLink href={docsPath("ask-your-agent")}>lpm skills</DocLink>{" "}
+            and OpenCode can start services, read their logs and edit the
+            project&rsquo;s config for you.
+          </>,
+        ]}
+      />
 
       <DocsHeading id="status">Read the status</DocsHeading>
       <GuideList
