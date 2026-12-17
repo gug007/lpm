@@ -1989,15 +1989,22 @@ fn run_check(
 /// fires (mirrors socketsrv.rs's duplicate relay).
 fn emit_or_park(app: &AppHandle, key: &str, target: &str, task: Value) -> Dispatch {
     let payload = json!({ "project": target, "task": task, "select": true });
-    if app.get_window("main").is_some() {
-        let _ = app.emit("remote-run-task", payload);
-        Dispatch::Ran
-    } else {
-        let _ = with_state(|f| {
-            f.jobs.entry(key.to_string()).or_default().pending_task = Some(payload);
+    if !crate::windowready::ready(app) {
+        // Asked again under the lock the drain takes: a window that came up
+        // meanwhile has drained already and wouldn't see this one.
+        let parked = with_state(|f| {
+            let down = !crate::windowready::ready(app);
+            if down {
+                f.jobs.entry(key.to_string()).or_default().pending_task = Some(payload.clone());
+            }
+            down
         });
-        Dispatch::Parked
+        if parked.unwrap_or(true) {
+            return Dispatch::Parked;
+        }
     }
+    let _ = app.emit("remote-run-task", payload);
+    Dispatch::Ran
 }
 
 pub(crate) fn default_ai_cli() -> String {
@@ -5125,14 +5132,17 @@ fn collect_pending_tasks(f: &mut JobsStateFile) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// Re-emit every task a job parked while no main window existed. The frontend
-/// calls this once at startup, after the `remote-run-task` listener is
-/// registered, so a stored payload mounts its copy and runs. A `job-status`
-/// event mirrors the drain so the Jobs view refreshes. A no-op when nothing is
-/// parked.
+/// Re-emit every task a job parked while the main window's interface wasn't up.
+/// The frontend calls this once each time it loads, after the `remote-run-task`
+/// listener is registered, so a stored payload mounts its copy and runs; from
+/// here on the window takes tasks itself. A `job-status` event mirrors the drain
+/// so the Jobs view refreshes. A no-op when nothing is parked.
 #[tauri::command(async)]
 pub fn drain_pending_job_tasks(app: AppHandle) -> Result<(), String> {
-    let tasks = with_state(collect_pending_tasks)?;
+    let tasks = with_state(|f| {
+        crate::windowready::up();
+        collect_pending_tasks(f)
+    })?;
     for (key, payload) in tasks {
         let (project, job_id) = key.split_once('/').unwrap_or((key.as_str(), ""));
         let copy = payload

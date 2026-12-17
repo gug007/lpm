@@ -230,8 +230,15 @@ in `systemctl status` and logs nothing useful. Confirm the display instead:
 ```sh
 systemctl status lpm-xvfb lpm-wm lpm      # lpm-host status, on a container
 DISPLAY=:99 xwininfo -root -children      # the app's window should not be 10x10
-sudo -H lpm connections                    # the app answers = its page is running
+sudo -H lpm status --json                  # windowReady: its page is running
 ```
+
+The app answers without its page, so `appReachable` alone doesn't say that tabs
+can open. When the page's process ends (a graphics driver fault, the kernel out
+of memory), the app logs `the web process of the main window crashed` and loads
+the page again: at once the first time, then up to a minute apart if it keeps
+ending. Terminals keep running through it. Until the page is back `lpm run` fails
+with an error, and automations wait for it.
 
 On a container the app's own output goes to `~/.lpm/logs/host.log` rather than
 the journal — the supervisor writes its decisions there too, so a crash loop is
@@ -243,6 +250,19 @@ Ask the app, not the port: nothing listens on 8766 until you pair, so a missing
 listener on a host you haven't paired yet is the normal state and says nothing
 about whether the app is healthy. `libEGL warning: DRI3 error` in the log is
 expected — there's no GPU.
+
+A host that has a GPU draws lpm's page on it, though nobody sees that page, so a
+driver fault can end the page. To draw it on the CPU instead, add these to
+`/etc/lpm/host.env` and run `sudo systemctl restart lpm`:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1
+WEBKIT_DISABLE_DMABUF_RENDERER=1
+WEBKIT_DISABLE_COMPOSITING_MODE=1
+```
+
+Terminals on the host get these too, so an OpenGL program started in one also
+runs on the CPU unless you unset them there.
 
 One consequence of the app and the session daemon having separate lifetimes: the
 daemon captures its environment when it starts, so editing `/etc/lpm/host.env`

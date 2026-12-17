@@ -287,6 +287,9 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
     let args = rehomed.as_deref().unwrap_or(&parts[1..]);
     match command.as_str() {
         "ping" => "PONG".into(),
+        "window_ready" => {
+            serde_json::json!({ "ready": crate::windowready::ready(app) }).to_string()
+        }
         "set_status" => cmd_set_status(args, store, app),
         "clear_status" => cmd_clear_status(args, store, app),
         "agent_child" => cmd_agent_child(args, app),
@@ -672,7 +675,7 @@ fn cmd_duplicate_project(
         None
     };
     if let Some(task) = run_task {
-        if app.get_window("main").is_some() {
+        if crate::windowready::wait(app, crate::windowready::RELOAD) {
             // Select the first copy so its ProjectDetail mounts and the queued
             // action actually fires — otherwise the task sits queued until the
             // user clicks the copy (unlike the in-app duplicate, which selects).
@@ -684,7 +687,7 @@ fn cmd_duplicate_project(
             }
         } else {
             warning = Some(format!(
-                "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
+                "Copies created, but the task didn't start on them: lpm's window isn't running on your {MACHINE}."
             ));
         }
     }
@@ -742,6 +745,9 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
     if app.get_window("main").is_none() {
         return "ERROR: open the lpm app to run actions".into();
     }
+    if !crate::windowready::wait(app, crate::windowready::RELOAD) {
+        return "ERROR: lpm's window isn't running, so the task didn't start; lpm brings it back by itself, so try again in a minute".into();
+    }
     let prompt = options
         .get("prompt")
         .filter(|p| !p.trim().is_empty())
@@ -778,7 +784,9 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
 /// Queues a task and says which tab it opened. None for a task with no tab of
 /// its own, and for one whose tab is still to come.
 fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
-    let opened = crate::tab_requests::ask(app, "remote-run-task", run).unwrap_or_default();
+    let Some(opened) = crate::tab_requests::ask(app, "remote-run-task", run) else {
+        return "ERROR: lpm's window didn't answer; the task may still start, so look for its tab before running it again".into();
+    };
     if let Some(error) = opened["error"].as_str() {
         return format!("ERROR: {error}");
     }
@@ -1818,6 +1826,7 @@ mod tests {
             "remote_pair",
             "remote_state",
             "remote_revoke",
+            "window_ready",
             "unknown",
         ] {
             assert!(

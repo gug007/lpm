@@ -24,6 +24,7 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
         return Ok(());
     }
 
+    let window = statussock::window_ready(&ctx.socket_path());
     let single = project.is_some();
     let requested = match project {
         Some(q) => vec![resolve_status_target(ctx, Some(q))?],
@@ -44,8 +45,11 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
     }
 
     if as_json {
-        print_json(&render_json(&groups));
+        print_json(&render_json(&groups, window));
         return Ok(());
+    }
+    if window == Some(false) {
+        eprintln!("note: lpm's window isn't running, so no tab can open until lpm brings it back");
     }
 
     let style = Style {
@@ -64,7 +68,7 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
     Ok(())
 }
 
-fn render_json(groups: &[(String, Vec<StatusEntry>)]) -> Value {
+fn render_json(groups: &[(String, Vec<StatusEntry>)], window: Option<bool>) -> Value {
     let now = now_millis();
     let projects: Vec<Value> = groups
         .iter()
@@ -88,7 +92,11 @@ fn render_json(groups: &[(String, Vec<StatusEntry>)]) -> Value {
             })
         })
         .collect();
-    json!({ "appReachable": true, "projects": projects })
+    let mut status = json!({ "appReachable": true, "projects": projects });
+    if let Some(ready) = window {
+        status["windowReady"] = json!(ready);
+    }
+    status
 }
 
 fn render_human(s: &Style, groups: &[(String, Vec<StatusEntry>)]) -> String {
@@ -157,7 +165,7 @@ mod tests {
         let out = render_human(&Style { on: false }, &groups);
         assert!(out.contains("  Paused claude_code_s1"), "{out}");
         assert!(out.contains("waiting on: Run the test suite"), "{out}");
-        let json = render_json(&groups);
+        let json = render_json(&groups, None);
         let status = &json["projects"][0]["statuses"][0];
         assert_eq!(status["value"], "Running");
         assert_eq!(status["shells"][0], "Run the test suite");
@@ -170,7 +178,14 @@ mod tests {
         let out = render_human(&Style { on: false }, &groups);
         assert!(out.contains("  Running claude_code_s1"), "{out}");
         assert!(!out.contains("waiting on"));
-        let json = render_json(&groups);
+        let json = render_json(&groups, None);
         assert!(json["projects"][0]["statuses"][0].get("pausedAt").is_none());
+    }
+
+    #[test]
+    fn says_whether_the_window_is_up_only_when_the_app_does() {
+        assert_eq!(render_json(&[], Some(false))["windowReady"], false);
+        assert_eq!(render_json(&[], Some(true))["windowReady"], true);
+        assert!(render_json(&[], None).get("windowReady").is_none());
     }
 }

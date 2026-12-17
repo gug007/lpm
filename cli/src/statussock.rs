@@ -188,6 +188,14 @@ pub fn read_reply(
     Err("connection closed before a final reply".to_string())
 }
 
+/// Whether the app's window is up to open and change tabs. The app answers
+/// `ping` without it. None from an app too old to say.
+pub fn window_ready(socket_path: &Path) -> Option<bool> {
+    let reply = request_within(socket_path, "window_ready", Duration::from_secs(2)).ok()?;
+    let reply: serde_json::Value = serde_json::from_str(&reply).ok()?;
+    reply.get("ready")?.as_bool()
+}
+
 /// Whether the app's status server is reachable: send `ping`, expect a `PONG`
 /// line. Distinguishes "app not running" from "app running, no statuses" — a
 /// distinction `list_status`'s `None` cannot make on its own.

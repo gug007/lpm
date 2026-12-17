@@ -115,7 +115,12 @@ fn is_app_origin(uri: &str, dev_url: Option<&tauri::Url>) -> bool {
         .any(|app| app.origin() == origin)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn harden(win: &tauri::WebviewWindow) {
+    crate::webprocess::reload_when_ended(win);
+}
+
+#[cfg(target_os = "macos")]
 pub fn harden(_win: &tauri::WebviewWindow) {}
 
 #[cfg(test)]

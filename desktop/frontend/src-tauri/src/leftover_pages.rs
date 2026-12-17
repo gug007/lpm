@@ -32,6 +32,7 @@ pub fn clear_on_reload(webview: &Webview, payload: &PageLoadPayload<'_>) {
     if webview.label() != "main" || payload.event() != PageLoadEvent::Started {
         return;
     }
+    crate::windowready::down();
     let app = webview.app_handle().clone();
     let left: Vec<(String, Leftover)> = app
         .webviews()

@@ -137,6 +137,8 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # Whether there is a display to open (windowcheck.rs). Same version Tauri pulls in.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# The signal that a window's web process ended (webprocess.rs). Also Tauri's own.
+webkit2gtk = { version = "2", features = ["v2_20"] }
 
 # Windows desktop. AF_UNIX sockets (Windows 10 1803+) keep the socket protocols
 # path-based like on Unix; windows-sys covers process control (Job Objects,

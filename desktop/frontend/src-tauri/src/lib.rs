@@ -626,12 +626,15 @@ mod wakeonlan;
 mod walltimer;
 mod watchfilter;
 mod webengine;
+#[cfg(any(target_os = "linux", test))]
+mod webprocess;
 mod weekly_recap;
 mod weekly_recap_git;
 #[cfg(windows)]
 mod wincred;
 #[cfg(any(target_os = "linux", windows, test))]
 mod windowcheck;
+mod windowready;
 #[cfg(windows)]
 mod winfocus;
 #[cfg(windows)]
