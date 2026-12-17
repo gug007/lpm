@@ -10,6 +10,8 @@ import { ConversationAgentBar } from "./ConversationAgentBar";
 import { ConversationAgentStatus } from "./ConversationAgentStatus";
 import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
+import { ConversationFindMarks } from "./ConversationFindMarks";
+import { ConversationSelectionBar } from "./ConversationSelectionBar";
 import { ConversationLoading } from "./ConversationLoading";
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
 import { ConversationStateProvider } from "./ConversationStateProvider";
@@ -78,6 +80,7 @@ export function AgentConversationView({
       ...actions,
       fork: undefined,
       forkCopy: undefined,
+      askAside: undefined,
       openAgent: undefined,
       accounts: undefined,
       projectName,
@@ -96,6 +99,19 @@ export function AgentConversationView({
         <ConversationStateProvider value={state}>
           <div className="absolute inset-0 flex flex-col bg-[var(--terminal-bg)]">
             <ConversationAgentBar agent={agent} onBack={onBack} />
+            {find.open && (
+              <ConversationFindBar
+                find={find}
+                focusKey={focusKey}
+                more={list.more}
+                loadingEarlier={loadingEarlier}
+                onEarlier={loadEarlier}
+                projectName={projectName}
+                sessionId={sessionId}
+                chats={undefined}
+                zoom={zoom}
+              />
+            )}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div
                 ref={scroller}
@@ -116,7 +132,7 @@ export function AgentConversationView({
                     place={rowsPlace}
                     onResize={scroll.onRowsResize}
                     pin={!find.open}
-                    header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom }} />}
+                    header={<div className={`${COLUMN} pt-4`} style={{ zoom }} />}
                     earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom} onLoad={loadEarlier} />}
                     footer={
                       <div className={`${COLUMN} flex flex-col pb-6 pt-2.5`} style={{ zoom }}>
@@ -127,18 +143,8 @@ export function AgentConversationView({
                   />
                 )}
               </div>
-              {find.open && (
-                <ConversationFindBar
-                  find={find}
-                  focusKey={focusKey}
-                  more={list.more}
-                  loadingEarlier={loadingEarlier}
-                  onEarlier={loadEarlier}
-                  projectName={projectName}
-                  sessionId={sessionId}
-                  chats={undefined}
-                />
-              )}
+              {find.open && <ConversationFindMarks find={find} scroller={scroller} />}
+              <ConversationSelectionBar scroller={scroller} active={active} />
             </div>
           </div>
         </ConversationStateProvider>

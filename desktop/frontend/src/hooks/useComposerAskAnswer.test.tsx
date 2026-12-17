@@ -21,6 +21,7 @@ vi.mock("../store/composerDrafts", () => ({
   hasComposerText: () => drafts.text,
   insertComposerText: drafts.insert,
 }));
+vi.mock("../conversation/takeBack", () => ({ takeBack: vi.fn() }));
 vi.mock("../notifications/toast", () => ({ toast: { error: vi.fn() } }));
 
 const question: AgentDialog = {
@@ -68,7 +69,7 @@ describe("the message box answering a question", () => {
     mount();
     target();
     expect(box.target?.option.key).toBe("2");
-    expect(drafts.insert).toHaveBeenCalledWith("t", "h", "Lisb");
+    expect(drafts.insert).toHaveBeenCalledWith("t", "h", "Lisb", false, {});
   });
 
   it("keeps what is already written in the message box", () => {

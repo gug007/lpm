@@ -8,7 +8,8 @@ import { COLUMN } from "./conversationScope";
 // What the agent asks, over the message box and out of the list, so its
 // answers are at hand wherever the reader has scrolled to: the question on its
 // terminal, or the one its reply ends on when there are answers to pick from.
-// A long one keeps to part of the pane and scrolls, with the chat still above.
+// A long one keeps to part of the pane and scrolls, with the chat still above; a
+// short pane is the question's own.
 export function ConversationAskDock({
   terminalId,
   agent,
@@ -40,7 +41,7 @@ export function ConversationAskDock({
 }) {
   if (!reads && !question?.options.length) return null;
   return (
-    <div className={hidden ? "hidden" : "flex max-h-[70%] min-h-0 flex-col"}>
+    <div className={hidden ? "hidden" : "flex max-h-[max(70%,min(100%,18rem))] min-h-0 flex-col"}>
       <div className={`${COLUMN} flex min-h-0 flex-col pb-1.5 pt-1 empty:hidden`} style={{ zoom }}>
         {reads ? (
           <ConversationAsk

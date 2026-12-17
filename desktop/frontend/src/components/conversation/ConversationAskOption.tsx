@@ -11,6 +11,15 @@ const ON =
   "bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_55%,transparent)]";
 const OFF =
   "bg-[color-mix(in_srgb,var(--text-primary)_2.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--text-primary)_12%,transparent)]";
+// In a pick-many question the amber is for the ticked answers, so the one the keys
+// are on has a stronger ring, ticked or not.
+const ON_AIMED =
+  "bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)] shadow-[inset_0_0_0_1.5px_var(--accent-amber)]";
+const OFF_AIMED =
+  "bg-[color-mix(in_srgb,var(--text-primary)_2.5%,transparent)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--text-primary)_45%,transparent)]";
+// A long answer shares its row with the short ones where the card is narrow.
+const LONG_LABEL = 24;
+const SHARES_ROW = "@max-xl:flex-[1_1_10rem]";
 const HOVER = "hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]";
 const BADGE =
   "rounded-full bg-[color-mix(in_srgb,var(--accent-green)_14%,transparent)] px-[7px] py-0.5 text-[11px] font-medium leading-none text-[var(--accent-green-text)]";
@@ -35,7 +44,8 @@ export function ConversationAskOption({
   const ticks = toggles(option);
   const boxed = ticks || (!!option.input && option.checked !== undefined);
   const on = boxed ? option.checked : option.selected;
-  const tone = on ? ON : OFF;
+  const aimed = boxed && option.selected;
+  const tone = on ? (aimed ? ON_AIMED : ON) : aimed ? OFF_AIMED : OFF;
   const submits = option.key === SUBMIT_KEY;
   const shortcut = submits ? "Tab" : option.key;
   const key = <kbd className={`${KEY_CAP} ${on ? CAP_ON : CAP_OFF}`}>{keyLabel(option)}</kbd>;
@@ -60,6 +70,7 @@ export function ConversationAskOption({
         onClick={() => onPick(option)}
         aria-keyshortcuts={shortcut}
         aria-pressed={boxed ? option.checked : undefined}
+        data-highlighted={option.selected || undefined}
         className={`flex min-h-11 w-full items-start gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[var(--text-primary)] ${tone} ${HOVER}`}
       >
         {key}
@@ -85,7 +96,7 @@ export function ConversationAskOption({
       onClick={() => onPick(option)}
       aria-keyshortcuts={shortcut}
       aria-pressed={boxed ? option.checked : undefined}
-      className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-[9px] px-2.5 py-1 text-left text-[13px] font-medium text-[var(--text-primary)] ${tone} ${HOVER}`}
+      className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-[9px] px-2.5 py-1 text-left text-[13px] font-medium text-[var(--text-primary)] ${tone} ${HOVER} ${label.length > LONG_LABEL ? SHARES_ROW : ""}`}
     >
       {key}
       <span className="min-w-0 break-words">{label}</span>

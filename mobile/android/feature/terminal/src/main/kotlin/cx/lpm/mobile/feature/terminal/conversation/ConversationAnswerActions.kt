@@ -92,7 +92,7 @@ internal fun ConversationAnswerActions(
         }
         if (footer.shows(ReplyFooterItem.QUOTE)) {
             ActionIcon(
-                DesignR.drawable.ic_reply,
+                DesignR.drawable.ic_format_quote,
                 stringResource(R.string.conversation_quote),
                 onClick = quote
             )
@@ -132,7 +132,7 @@ internal fun ConversationAnswerActions(
                     ContextMenuItem(
                         title = stringResource(R.string.conversation_quote),
                         onClick = quote,
-                        icon = painterResource(DesignR.drawable.ic_reply)
+                        icon = painterResource(DesignR.drawable.ic_format_quote)
                     )
                 }
                 if (!footer.shows(ReplyFooterItem.PIN)) ConversationPinMenuItem(pin)

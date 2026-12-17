@@ -10,7 +10,7 @@ use crate::status::{StatusEntry, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 /// The phone may send `agentDialog`, and `answerAgent` with `action: "pick"`.
 pub(super) const FEATURE: &str = "agentDialog";
@@ -66,13 +66,35 @@ const WINDOW_WAIT: Duration = Duration::from_millis(500);
 /// screens are kept, as with the phone server off, the window that draws the
 /// terminal says (src/conversation/screenAskRequests.ts); false without one.
 pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
-    let kept = app
-        .try_state::<RemoteHub>()
-        .filter(|hub| super::keeps_output(app, hub));
-    if let Some(hub) = kept {
-        return unreported(&hub, terminal).is_some();
+    match kept(app) {
+        Some(hub) => unreported(&hub, terminal).is_some(),
+        None => window_says(app, json!({ "terminalId": terminal })),
     }
-    let asked = json!({ "terminalId": terminal });
+}
+
+/// Whether it asks something other than `answered` (`asked_on_screen`), which can
+/// stay drawn a while after its answer. The window knows what was answered there.
+pub(crate) fn asks_anew(app: &AppHandle, terminal: &str, answered: Option<&str>) -> bool {
+    match kept(app) {
+        Some(hub) => unreported(&hub, terminal)
+            .is_some_and(|d| Some(agent_dialog::fingerprint(&d).as_str()) != answered),
+        None => window_says(app, json!({ "terminalId": terminal, "anew": true })),
+    }
+}
+
+/// What `terminal` asks on its screen now, where screens are kept.
+pub(crate) fn asked_on_screen(app: &AppHandle, terminal: &str) -> Option<String> {
+    let hub = kept(app)?;
+    let dialog = unreported(&hub, terminal)?;
+    Some(agent_dialog::fingerprint(&dialog))
+}
+
+fn kept(app: &AppHandle) -> Option<State<'_, RemoteHub>> {
+    app.try_state::<RemoteHub>()
+        .filter(|hub| super::keeps_output(app, hub))
+}
+
+fn window_says(app: &AppHandle, asked: Value) -> bool {
     crate::tab_requests::window_open(app)
         && crate::tab_requests::ask_within(app, "screen-asks-request", asked, WINDOW_WAIT)
             == Some(json!(true))

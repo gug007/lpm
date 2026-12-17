@@ -8,9 +8,11 @@ const output = vi.hoisted(() => ({ at: 0 }));
 const takeBackPrompt = vi.hoisted(() => vi.fn());
 const insertComposerText = vi.hoisted(() => vi.fn());
 const noteHandedBack = vi.hoisted(() => vi.fn());
+const ownAnswer = vi.hoisted(() => ({ handBackOwnAnswer: vi.fn(() => false), forgetOwnAnswers: vi.fn() }));
 vi.mock("../agentStop", () => ({ stopAgent }));
 vi.mock("../components/InteractivePane", () => ({ interactivePaneOutputAt: () => output.at }));
 vi.mock("../conversation/takeBack", () => ({ takeBackPrompt, noteHandedBack }));
+vi.mock("../conversation/ownAnswer", () => ownAnswer);
 vi.mock("../store/composerDrafts", () => ({ insertComposerText }));
 
 import { noteSentPrompt, useAgentStop, type AgentStop } from "./useAgentStop";
@@ -120,5 +122,15 @@ describe("useAgentStop", () => {
     await act(async () => stop.stop());
     expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent);
     expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", sent.text, true, sent.images);
+  });
+
+  it("takes back an answer given in the turn, not the prompt that began it", () => {
+    render(true, true);
+    stop.sent({ text: "ask me", images: {} });
+    expect(ownAnswer.forgetOwnAnswers).toHaveBeenCalledWith("t1");
+    ownAnswer.handBackOwnAnswer.mockReturnValueOnce(true);
+    stop.stop();
+    expect(ownAnswer.handBackOwnAnswer).toHaveBeenCalledWith("t1");
+    expect(takeBackPrompt).not.toHaveBeenCalled();
   });
 });

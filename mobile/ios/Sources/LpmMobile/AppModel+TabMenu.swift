@@ -91,6 +91,16 @@ extension AppModel {
         }
     }
 
+    /// Ask about `words` of the conversation's entry `at` in a fork, where they wait
+    /// quoted in the composer. Only Claude's conversation can be cut at an entry.
+    func askAside(_ term: TerminalInfo, at: String, about words: String, onSpawn: @escaping (TerminalInfo) -> Void) {
+        forkTerminal(term, at: term.cli == "claude" ? at : nil) { [weak self] fork in
+            self?.composerStore(for: fork.id, project: fork.project, label: fork.label)
+                .appendParagraph(quotedLines(words))
+            onSpawn(fork)
+        }
+    }
+
     /// Continue the tab's conversation in a fresh copy of the project, which joins
     /// the projects list once the Mac has made it.
     func forkTerminalIntoCopy(_ term: TerminalInfo, at: String? = nil) {

@@ -411,6 +411,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         val pending =
             PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy, stay = stay)
         edit(terminal) { it.copy(sending = it.sending + pending) }
+        if (pending.shell) return
         session.scope.launch {
             do {
                 delay(SENDING_LAPSE_MS)

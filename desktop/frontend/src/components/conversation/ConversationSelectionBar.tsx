@@ -1,0 +1,89 @@
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { Check, Copy, GitFork, Quote, X } from "lucide-react";
+import { writeClipboard } from "../../copyToClipboard";
+import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
+import { Tooltip } from "../ui/Tooltip";
+import { FLOATING_SURFACE, useConversationScope } from "./conversationScope";
+import { selectionSpot } from "./selectionSpot";
+import { useAnswerSelection } from "./useAnswerSelection";
+
+const BUTTON =
+  "flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
+
+// Over words selected in an answer: quoting just those, asking about them in a
+// fork so this chat stays on its task, and copying them. It moves with the
+// words as the conversation scrolls.
+export function ConversationSelectionBar({
+  scroller,
+  active,
+}: {
+  scroller: RefObject<HTMLElement | null>;
+  active: boolean;
+}) {
+  const { quote, askAside } = useConversationScope();
+  const bar = useRef<HTMLDivElement>(null);
+  const selected = useAnswerSelection(scroller, bar, active);
+  const [copied, flash] = useConfirmFlashFor<{ ok: boolean; range: Range }>();
+
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const list = scroller.current;
+    if (!selected || !el || !list) return;
+    const place = () => {
+      const lines = [...selected.range.getClientRects()].filter((line) => line.width > 0);
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const spot = selectionSpot(lines, list.getBoundingClientRect(), size);
+      el.style.visibility = spot ? "visible" : "hidden";
+      if (spot) el.style.transform = `translate(${spot.left}px, ${spot.top}px)`;
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(list);
+    list.addEventListener("scroll", place, { passive: true });
+    return () => {
+      resized.disconnect();
+      list.removeEventListener("scroll", place);
+    };
+  }, [selected, scroller]);
+
+  if (!selected) return null;
+  const { at, text, range } = selected;
+  const take = (into: () => void) => () => {
+    document.getSelection()?.removeAllRanges();
+    into();
+  };
+  const said = copied?.range === range ? copied : null;
+  const CopyIcon = !said ? Copy : said.ok ? Check : X;
+  return (
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label="Selected words"
+      data-find-skip
+      // Pressing a button would otherwise let the selection go first.
+      onMouseDown={(event) => event.preventDefault()}
+      className={`absolute left-0 top-0 z-20 flex items-center gap-0.5 rounded-lg border p-0.5 shadow-lg ${FLOATING_SURFACE}`}
+    >
+      <button type="button" onClick={take(() => quote(text))} className={BUTTON}>
+        <Quote size={13} aria-hidden="true" />
+        Quote
+      </button>
+      {askAside && (
+        <Tooltip content="Ask about it in a fork of this chat" side="bottom">
+          <button type="button" onClick={take(() => askAside(at, text))} className={BUTTON}>
+            <GitFork size={13} aria-hidden="true" />
+            Ask aside
+          </button>
+        </Tooltip>
+      )}
+      <button
+        type="button"
+        onClick={() => void writeClipboard(text).then((ok) => flash({ ok, range }))}
+        className={BUTTON}
+      >
+        <CopyIcon size={13} aria-hidden="true" />
+        <span role="status">{!said ? "Copy" : said.ok ? "Copied" : "Couldn't copy"}</span>
+      </button>
+    </div>
+  );
+}

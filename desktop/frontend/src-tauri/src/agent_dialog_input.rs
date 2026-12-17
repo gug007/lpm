@@ -42,6 +42,9 @@ const CHAT_LABEL: &str = "Chat about this";
 const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 const CLEAR_LINE: &str = "\x15";
+/// Claude takes a longer run of keys for pasted text.
+const CLEARS_AT_ONCE: usize = 16;
+const MAX_CLEARS: usize = 96;
 pub(super) const SHIFT_TAB: &str = "\x1b[Z";
 const TAB: &str = "\t";
 /// Anything longer belongs in the terminal.
@@ -242,10 +245,10 @@ pub fn input_writes(
     text: &str,
     approve: bool,
 ) -> Vec<String> {
-    let line = one_line(text);
+    let answer = typed_in(text);
     if option.amends {
         return match arrows_to(dialog, option) {
-            Some(to) if !line.is_empty() => [to, TAB.into(), line, "\r".into()]
+            Some(to) if !answer.is_empty() => [to, TAB.into(), answer, "\r".into()]
                 .into_iter()
                 .filter(|w| !w.is_empty())
                 .collect(),
@@ -253,21 +256,52 @@ pub fn input_writes(
         };
     }
     let to = arrows_to(dialog, option).unwrap_or_else(|| option.key.clone());
-    let mut writes: Vec<String> = [to, CLEAR_LINE.into(), line.clone()]
-        .into_iter()
+    let mut writes: Vec<String> = std::iter::once(to)
+        .chain(clears(option.text.as_deref().unwrap_or_default()))
+        .chain([answer.clone()])
         .filter(|w| !w.is_empty())
         .collect();
     if approve && option.approves {
         writes.push(SHIFT_TAB.into());
-    } else if option.checked.is_none() && !line.is_empty() {
+    } else if option.checked.is_none() && !answer.is_empty() {
         writes.push("\r".into());
     }
     writes
 }
 
-fn one_line(text: &str) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    words.join(" ").chars().take(MAX_TEXT_CHARS).collect()
+/// The writes that empty a box holding `held`. Each key clears one row, then the
+/// break before it, and an empty box ignores it: enough go for a row a word, and
+/// more where a long one is cut across rows.
+fn clears(held: &str) -> Vec<String> {
+    let rows = held.split_whitespace().count().max(1) + held.chars().count() / 30;
+    let keys = (2 * rows - 1).min(MAX_CLEARS);
+    (0..keys)
+        .step_by(CLEARS_AT_ONCE)
+        .map(|sent| CLEAR_LINE.repeat(CLEARS_AT_ONCE.min(keys - sent)))
+        .collect()
+}
+
+/// `text` as a box takes it: its lines in one paste, where a line break typed
+/// would send the first. Empty lines go, as the box's rows end at one for the
+/// parser.
+fn typed_in(text: &str) -> String {
+    let kept: String = text
+        .replace('\x1b', "")
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split('\n')
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\r")
+        .chars()
+        .take(MAX_TEXT_CHARS)
+        .collect();
+    if kept.contains('\r') {
+        format!("\x1b[200~{kept}\x1b[201~")
+    } else {
+        kept
+    }
 }
 
 /// The Up that takes the highlight off a preview's "Chat about this", where n

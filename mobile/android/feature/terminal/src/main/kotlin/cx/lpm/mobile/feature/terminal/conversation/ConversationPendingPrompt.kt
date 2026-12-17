@@ -30,7 +30,8 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * A prompt sent from here that the transcript doesn't have yet: on its way, typed into
  * the turn under way for the agent to take at its next step, or, when it never showed
- * up, a failure that can go again. [agent] names the agent on that line.
+ * up, a failure that can go again. A shell command runs in the terminal until then.
+ * [agent] names the agent on that line.
  */
 @Composable
 internal fun ConversationPendingPrompt(
@@ -93,7 +94,7 @@ internal fun ConversationPendingPrompt(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (prompt.queued) {
+                if (prompt.queued && !prompt.shell) {
                     Icon(
                         painter = painterResource(DesignR.drawable.ic_schedule),
                         contentDescription = null,
@@ -104,17 +105,27 @@ internal fun ConversationPendingPrompt(
                     ActivityIndicator(size = ActivityIndicatorSize.Mini)
                 }
                 Text(
-                    text = if (prompt.queued) {
-                        stringResource(
+                    text = when {
+                        prompt.shell -> stringResource(R.string.conversation_running)
+
+                        prompt.queued -> stringResource(
                             R.string.conversation_queued,
                             agent ?: stringResource(R.string.conversation_the_agent)
                         )
-                    } else {
-                        stringResource(R.string.conversation_sending)
+
+                        else -> stringResource(R.string.conversation_sending)
                     },
                     style = caption,
                     color = colors.secondaryLabel
                 )
+                if (prompt.shell) {
+                    LinkButton(
+                        text = stringResource(R.string.conversation_dismiss),
+                        onClick = onDismiss,
+                        modifier = Modifier.padding(start = 8.dp),
+                        textStyle = caption
+                    )
+                }
             }
         }
     }

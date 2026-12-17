@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, Reply, Square, Volume2, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Quote, Square, Volume2, X } from "lucide-react";
 import { filesTotal, replyText, type ChatSession, type Turn } from "./session-chat";
 
 const FLASH_MS = 1600;
@@ -99,7 +99,7 @@ export function ReplyFooter({
           title="Quote in reply"
           className={`${ICON_BUTTON} text-[#919191] hover:text-[#e5e5e5]`}
         >
-          <Reply className="h-[13px] w-[13px]" aria-hidden />
+          <Quote className="h-[13px] w-[13px]" aria-hidden />
         </button>
         <span role="status" className="text-[11.5px] [&:not(:empty)]:ml-1">
           {state && <span className={state.tone}>{state.label}</span>}

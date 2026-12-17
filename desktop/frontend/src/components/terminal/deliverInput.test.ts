@@ -123,6 +123,23 @@ describe("deliverInput", () => {
     expect(writes).toEqual(["\x1b[200~and the signup test\x1b[201~", "\r"]);
   });
 
+  it("presses Enter again when nothing was drawn, but never on a question that came up", async () => {
+    const still = target(true);
+    receiver = null;
+    deliverInput(still, "t1", "run the tests");
+    await vi.waitFor(() => expect(still.delivering).toBe(false), 5000);
+    expect(writes.filter((w) => w === "\r")).toHaveLength(3);
+
+    writes.length = 0;
+    const asked = target(true);
+    receiver = null;
+    deliverInput(asked, "t1", "run the tests");
+    asked.term = showing(PERMISSION).term;
+    receiver = null;
+    await vi.waitFor(() => expect(asked.delivering).toBe(false), 5000);
+    expect(writes.filter((w) => w === "\r")).toHaveLength(1);
+  });
+
   describe("into OpenCode", () => {
     const list = (agent: string) =>
       useTerminalTargets.getState().setProjectTargets("web", [{ id: "oc", label: "A", emoji: "", historyKey: "h", agent }]);

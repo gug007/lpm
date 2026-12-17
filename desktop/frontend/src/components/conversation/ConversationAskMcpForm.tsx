@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { McpForm, McpFormAction } from "../../agentDialogMcpForm";
 import { isImeComposing } from "../../imeComposing";
 import { BUTTON, MAIN, MORE, OTHER, PICKED, QUIET } from "./askFormStyle";
+import { PINNED } from "./askPinned";
 import { ConversationAskMcpChoices } from "./ConversationAskMcpChoices";
 
 const ROW = "flex flex-col gap-2 rounded-[10px] px-3 py-2";
@@ -125,7 +126,7 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
           </button>
         )}
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className={`flex flex-wrap gap-1.5 ${PINNED}`}>
         <button type="button" className={MAIN} onClick={() => act({ kind: "accept" })}>
           Accept
         </button>

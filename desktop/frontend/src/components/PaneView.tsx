@@ -294,7 +294,7 @@ export interface PaneViewProps {
   onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
   onKeepOpen: (termId: string) => void;
   onRestartTerminal: (terminalId: string) => void;
-  onForkTerminal: (paneId: string, termId: string, at?: string) => void;
+  onForkTerminal: (paneId: string, termId: string, at?: string, draft?: string) => void;
   // Fork the tab's agent session into a fresh duplicate of the project.
   // Disabled (false) for peer-hosted and SSH-remote projects, whose sessions
   // this Mac can't duplicate.

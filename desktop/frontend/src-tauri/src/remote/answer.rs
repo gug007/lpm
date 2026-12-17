@@ -226,7 +226,11 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             still_asked(&entries, r)?;
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::form_still_shown(hub, &r.terminal, &r.dialog, action)?;
-            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
+            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)?;
+            if matches!(action, crate::agent_dialog::FormAction::Cancel) {
+                super::own_answer::clear(hub, app, &r.terminal);
+            }
+            Ok(())
         }
         MCP_FORM => {
             prompt_still_open(&entries, r)?;
@@ -247,7 +251,9 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
                 &r.text,
                 r.approve,
             )?;
-            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
+            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)?;
+            super::own_answer::note(&r.terminal, &r.text);
+            Ok(())
         }
         REPLY => {
             let text = reply_text(&r.text)?;
@@ -409,7 +415,7 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
     write("\r")?;
     if let Some(s) = &session {
         std::thread::sleep(ENTER_VERIFY);
-        if s.last_output() < enter_at {
+        if s.last_output() < enter_at && !super::dialog::asks_on_screen(app, terminal) {
             write("\r")?;
         }
     }

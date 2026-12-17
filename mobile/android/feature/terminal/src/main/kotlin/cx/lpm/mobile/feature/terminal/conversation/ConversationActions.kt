@@ -64,6 +64,8 @@ internal class ConversationActions(
      */
     val onFork: ((String) -> Unit)? = null,
     val onForkCopy: ((String) -> Unit)? = null,
+    /** Asks about words of an entry, by its id, in a fork; null for an agent that can't fork. */
+    val onAskAside: ((at: String, words: String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     val onRunCommand: ((String) -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},

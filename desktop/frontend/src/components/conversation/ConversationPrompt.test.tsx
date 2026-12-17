@@ -169,6 +169,24 @@ describe("a prompt on its way", () => {
     expect(scope.send).toHaveBeenCalledWith("Ship it");
     expect(onDismiss).toHaveBeenCalledWith("q1");
     act(() => byText("Edit")?.click());
-    expect(scope.edit).toHaveBeenCalledWith("Ship it");
+    expect(scope.edit).toHaveBeenCalledWith("Ship it", {});
+  });
+
+  it("goes again, or back to the composer, with its pictures", () => {
+    const parts = [" /tmp/shot.png ", " Ship it"];
+    show(<ConversationPendingPrompt prompt={pending({ failed: true, parts })} onDismiss={vi.fn()} onShowTerminal={vi.fn()} />);
+    act(() => byText("Retry")?.click());
+    expect(scope.send).toHaveBeenCalledWith(parts);
+    act(() => byText("Edit")?.click());
+    expect(scope.edit).toHaveBeenCalledWith("[Image #1] Ship it", { "1": "/tmp/shot.png" });
+  });
+
+  it("says a shell command is running, not that it didn't arrive", () => {
+    const onShowTerminal = vi.fn();
+    const command = pending({ text: "!npm test", shell: true });
+    show(<ConversationPendingPrompt prompt={command} onDismiss={vi.fn()} onShowTerminal={onShowTerminal} />);
+    expect(container.querySelector("[role='status']")?.textContent).toContain("Running in the terminal");
+    act(() => byText("Show terminal")?.click());
+    expect(onShowTerminal).toHaveBeenCalled();
   });
 });

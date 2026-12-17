@@ -231,7 +231,7 @@ fn should_replace(existing: &StatusEntry, incoming: &StatusEntry) -> bool {
 /// keeps a re-reported entry's timestamp, so value and timestamp name a report —
 /// and a question another asker joined or left since is not the one seen, nor
 /// one an MCP form or question form took over (approving a tool can open its form).
-fn same_report(current: &StatusEntry, seen: &StatusEntry) -> bool {
+pub(crate) fn same_report(current: &StatusEntry, seen: &StatusEntry) -> bool {
     current.value == seen.value
         && current.timestamp == seen.timestamp
         && current.askers == seen.askers

@@ -9,7 +9,8 @@ import UIKit
 /// its sentence is kept in view, and a new value brings it back. `onTapRead` takes a tap
 /// in the words read, by block and how far into its words. `labels`: the words are an
 /// agent's, whose paragraphs opening "Warning:" are callouts. Given `ask`, each next
-/// step the words end on has a button that puts it in the composer.
+/// step the words end on has a button that puts it in the composer. `offers`: what the
+/// menu over selected words has besides the system's.
 struct SelectableMarkdownText: View {
     private let pieces: [Piece]
     private let link: ((String) -> URL?)?
@@ -18,10 +19,11 @@ struct SelectableMarkdownText: View {
     private let follow: Int?
     private let onTapRead: ((Int, Int) -> Void)?
     private let ask: ((String) -> Void)?
+    private let offers: ConversationSelectionOffers?
 
     init(_ text: String, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil, mark: SpokenMark? = nil,
          follow: Int? = nil, onTapRead: ((Int, Int) -> Void)? = nil, labels: Bool = false,
-         ask: ((String) -> Void)? = nil) {
+         ask: ((String) -> Void)? = nil, offers: ConversationSelectionOffers? = nil) {
         let blocks = MarkdownBlock.parse(text, labels: labels)
         pieces = Piece.split(blocks, followUps: ask == nil ? [:] : MarkdownFollowUps.items(blocks))
         self.link = link
@@ -30,6 +32,7 @@ struct SelectableMarkdownText: View {
         self.follow = follow
         self.onTapRead = onTapRead
         self.ask = ask
+        self.offers = offers
     }
 
     var body: some View {
@@ -39,11 +42,11 @@ struct SelectableMarkdownText: View {
                 case .prose(let blocks):
                     MarkdownProseView(blocks: blocks, link: link,
                                       mark: blocks.contains { $0.id == mark?.block } ? mark : nil,
-                                      follow: follow, onTapRead: onTapRead)
+                                      follow: follow, onTapRead: onTapRead, offers: offers)
                 case .followUp(let block, let text):
                     HStack(alignment: .top, spacing: 8) {
                         MarkdownProseView(blocks: [block], link: link, mark: mark?.block == block.id ? mark : nil,
-                                          follow: follow, onTapRead: onTapRead)
+                                          follow: follow, onTapRead: onTapRead, offers: offers)
                         Button {
                             Haptics.tap()
                             ask?(text)
@@ -62,7 +65,7 @@ struct SelectableMarkdownText: View {
                                       reading: mark?.block == piece.id)
                 case .quote(let block):
                     MarkdownProseView(blocks: [block], link: link, mark: mark?.block == block.id ? mark : nil,
-                                      follow: follow, onTapRead: onTapRead)
+                                      follow: follow, onTapRead: onTapRead, offers: offers)
                         .modifier(MarkdownQuoteBar())
                 case .table(let table):
                     MarkdownTableView(table: table, link: link)
@@ -134,6 +137,7 @@ private struct MarkdownProseView: UIViewRepresentable {
     let mark: SpokenMark?
     let follow: Int?
     let onTapRead: ((Int, Int) -> Void)?
+    let offers: ConversationSelectionOffers?
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -160,6 +164,7 @@ private struct MarkdownProseView: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.openURL = openURL
         context.coordinator.onTapRead = onTapRead
+        context.coordinator.offers = offers
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
         let text = MarkdownProse.attributed(blocks, link: link, traits: traits, mark: mark)
         // Set again only when it changed: setting it drops the reader's selection.
@@ -176,6 +181,7 @@ private struct MarkdownProseView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var openURL: OpenURLAction?
         var onTapRead: ((Int, Int) -> Void)?
+        var offers: ConversationSelectionOffers?
         private var followed: Followed?
 
         private struct Followed: Equatable {
@@ -226,6 +232,11 @@ private struct MarkdownProseView: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             true
+        }
+
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
+                      suggestedActions: [UIMenuElement]) -> UIMenu? {
+            offers?.menu(for: range, in: textView, before: suggestedActions)
         }
 
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem,

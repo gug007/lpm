@@ -30,6 +30,8 @@ struct AgentConversationView: View {
     /// tab or a copy of the project; nil where it can't fork there.
     var onFork: ((String) -> Void)? = nil
     var onForkCopy: ((String) -> Void)? = nil
+    /// Asks about words of an entry, by its id, in a fork; nil for an agent that can't fork.
+    var onAskAside: ((String, String) -> Void)? = nil
     /// Opens a new terminal with a shell block's commands typed, ready to run;
     /// nil where the Mac can't.
     var onRunCommand: ((String) -> Void)? = nil
@@ -76,7 +78,8 @@ struct AgentConversationView: View {
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
                                              onEditPrompt: onEditPrompt,
-                                             onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
+                                             onFork: onFork, onForkCopy: onForkCopy, onAskAside: onAskAside,
+                                             onRunCommand: onRunCommand,
                                              opened: $opened, shut: $shut,
                                              agent: named, agentName: named,
                                              projectLabel: model.projectLabel(source.project),
@@ -178,7 +181,8 @@ struct AgentConversationView: View {
                                               onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
                 if awaiting, agent?.state != .working { ConversationAwaiting() }
-                if !ahead, let agent, agent.state == .working {
+                if !ahead, let agent, agent.state == .working,
+                   !ConversationNotices.died(list.items, provider: model.conversationProvider(source)) {
                     ConversationAtWork(source: source, agent: agent, activity: WorkingActivity.of(list.items),
                                        tokens: WorkingActivity.tokens(list.items))
                 }

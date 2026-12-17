@@ -39,7 +39,7 @@ struct ConversationAnswerActions: View {
                 }
             }
             if footer.shows(.quote) {
-                Button { onCompose(quoted) } label: { icon("arrowshape.turn.up.left") }
+                Button { onCompose(quoted) } label: { icon("quote.closing") }
                     .accessibilityLabel("Quote in Reply")
             }
             if footer.shows(.pin), let pinning, pinning.pinned != nil, let pin {
@@ -60,7 +60,7 @@ struct ConversationAnswerActions: View {
                     Button(action: onRead) { Label("Read Aloud", systemImage: "speaker.wave.2") }
                 }
                 if !footer.shows(.quote) {
-                    Button { onCompose(quoted) } label: { Label("Quote in Reply", systemImage: "arrowshape.turn.up.left") }
+                    Button { onCompose(quoted) } label: { Label("Quote in Reply", systemImage: "quote.closing") }
                 }
                 if !footer.shows(.pin) { ConversationPinMenuButton(message: pin) }
                 Button { UIPasteboard.general.string = text } label: {
@@ -116,10 +116,7 @@ struct ConversationAnswerActions: View {
     }
 
     private var quoted: String {
-        MarkdownText.plainText(text)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.isEmpty ? ">" : "> " + $0 }
-            .joined(separator: "\n") + "\n\n"
+        quotedLines(MarkdownText.plainText(text))
     }
 }
 

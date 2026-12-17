@@ -7,6 +7,8 @@ import type { ConversationItem } from "./types";
 export interface PendingPrompt {
   id: string;
   text: string;
+  /** As it was delivered, when it carried pictures: its words and their paths. */
+  parts?: string[];
   /** Epoch ms. */
   at: number;
   /** Sent while the agent was busy with a turn: it takes it at its next step. */
@@ -15,6 +17,8 @@ export interface PendingPrompt {
   failed?: boolean;
   /** A command whose panel is up in the agent's terminal. */
   panel?: boolean;
+  /** A "!" command, which the conversation holds only once it has run. */
+  shell?: boolean;
   /** Sent without scrolling: the reader stays where they are as it lands. */
   stay?: boolean;
 }
@@ -22,7 +26,9 @@ export interface PendingPrompt {
 // A path that starts a message has more slashes to come.
 export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
 
-type Listener = (text: string, stay: boolean) => void;
+export type SentPrompt = Pick<PendingPrompt, "text" | "parts">;
+
+type Listener = (sent: SentPrompt, stay: boolean) => void;
 const listeners = new Map<string, Set<Listener>>();
 
 let staying = false;
@@ -38,17 +44,39 @@ export function sendWithoutScrolling<T>(deliver: () => T): T {
   }
 }
 
-function isAttachedImage(part: string): boolean {
+function attachedImage(part: string): string | null {
   const trimmed = part.trim();
   const path = unquotePastedPath(trimmed).replace(/^'(.*)'$/s, "$1");
-  return isImagePath(path) && isRootedPath(path) && (path !== trimmed || !/\s/.test(path));
+  return isImagePath(path) && isRootedPath(path) && (path !== trimmed || !/\s/.test(path)) ? path : null;
 }
 
-// What a prompt delivered to a terminal reads as: the image paths it carried
-// drop out, since the agent lifts them into attachments.
-export function sentText(input: string | string[]): string {
-  const parts = typeof input === "string" ? [input] : input.filter((part) => !isAttachedImage(part));
-  return parts.join("").replace(/[ \t]{2,}/g, " ").trim();
+const joined = (parts: string[]) => parts.join("").replace(/[ \t]{2,}/g, " ").trim();
+
+// A prompt as it was delivered to a terminal: what it reads as, the image paths
+// it carried left out, since the agent lifts them into attachments.
+export function sentPrompt(input: string | string[]): SentPrompt {
+  if (typeof input === "string") return { text: joined([input]) };
+  const words = input.filter((part) => attachedImage(part) === null);
+  return { text: joined(words), ...(words.length < input.length && { parts: input }) };
+}
+
+export const sentText = (input: string | string[]): string => sentPrompt(input).text;
+
+export const picturesOf = (prompt: PendingPrompt): string[] =>
+  (prompt.parts ?? []).map(attachedImage).filter((path) => path !== null);
+
+// A sent prompt as the composer takes it, each picture a chip where it was.
+export function promptToEdit({ text, parts }: PendingPrompt): { text: string; images: Record<string, string> } {
+  const images: Record<string, string> = {};
+  if (!parts) return { text, images };
+  const written = parts.map((part) => {
+    const path = attachedImage(part);
+    if (path === null) return part;
+    const token = Object.keys(images).length + 1;
+    images[token] = path;
+    return ` [Image #${token}] `;
+  });
+  return { text: joined(written), images };
 }
 
 // Every route a prompt takes into a terminal calls this, for the conversation
@@ -56,9 +84,9 @@ export function sentText(input: string | string[]): string {
 export function notePromptSent(terminalId: string, input: string | string[]): void {
   const set = listeners.get(terminalId);
   if (!set?.size) return;
-  const text = sentText(input);
-  if (!text) return;
-  for (const listener of set) listener(text, staying);
+  const sent = sentPrompt(input);
+  if (!sent.text && !sent.parts) return;
+  for (const listener of set) listener(sent, staying);
 }
 
 export function onPromptSent(terminalId: string, listener: Listener): () => void {

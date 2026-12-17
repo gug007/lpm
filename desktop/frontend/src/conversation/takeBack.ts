@@ -42,14 +42,17 @@ export function noteHandedBack(terminalId: string, text: string | null): void {
  *  behind the chat, where the next message would be added to it. When that is
  *  `sent`, the prompt this composer sent, it comes out of the box and is
  *  returned to go in the composer, whole, as a rewound prompt does. */
-export async function takeBackPrompt(terminalId: string, sent: ComposerHistoryEntry): Promise<ComposerHistoryEntry | null> {
+export const takeBackPrompt = (terminalId: string, sent: ComposerHistoryEntry) => takeBack(terminalId, [sent]);
+
+/** The same for whichever of `sent` Claude puts back, the latest first. */
+export async function takeBack<T extends { text: string }>(terminalId: string, sent: T[]): Promise<T | null> {
   const back = await until(() => {
     const row = heldInput(terminalId);
-    return row !== null && showsSent(row, sent.text);
+    return row !== null && sent.findLast((entry) => showsSent(row, entry.text));
   }, RETURNS_MS);
   if (!back) return null;
   await sendTerminalInput(terminalId, ESC);
   await sleep(SECOND_ESC_MS);
   await sendTerminalInput(terminalId, ESC);
-  return sent;
+  return back;
 }

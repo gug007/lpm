@@ -25,7 +25,7 @@ describe("a permission prompt's Tab to amend", () => {
     const dialog = parseAgentDialog(CLAUDE_BASH, 100)!;
     const no = amendBox(dialog.options[3], "Claude");
     expect(no).toMatchObject({ key: "4", label: "No, and tell Claude what to do differently", input: true, amends: true });
-    expect(inputWrites(dialog, no, "  Use printf\n instead ")).toEqual([`${DOWN}${DOWN}${DOWN}`, "\t", "Use printf instead", "\r"]);
+    expect(inputWrites(dialog, no, "  Use printf\n instead ")).toEqual([`${DOWN}${DOWN}${DOWN}`, "\t", "\x1b[200~Use printf\rinstead\x1b[201~", "\r"]);
     const yes = amendBox(dialog.options[0], "Claude");
     expect(yes.label).toBe("Yes, and tell Claude what to do next");
     expect(inputWrites(dialog, yes, "then commit")).toEqual(["\t", "then commit", "\r"]);

@@ -2,10 +2,16 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import type { ReplyMeta } from "../../conversation/replyMeta";
 import { useSettingsStore } from "../../store/settings";
 import { ConversationAnswer } from "./ConversationAnswer";
-import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
+import {
+  ConversationScopeContext,
+  ConversationStateContext,
+  type ConversationScope,
+  type ConversationState,
+} from "./conversationScope";
 
 const saved = vi.hoisted(() => [] as Record<string, unknown>[]);
 
@@ -69,11 +75,15 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(shown: ReplyMeta = meta) {
+const state = createStore<ConversationState>(() => ({ live: false, revealed: false, stopped: new Map() }));
+
+function show(shown: ReplyMeta = meta, terminalId?: string) {
   act(() =>
     root.render(
-      <ConversationScopeContext.Provider value={scope}>
-        <ConversationAnswer id="t" text="Done." reply latest meta={shown} />
+      <ConversationScopeContext.Provider value={{ ...scope, terminalId }}>
+        <ConversationStateContext.Provider value={state}>
+          <ConversationAnswer id="t" text="Done." reply latest meta={shown} />
+        </ConversationStateContext.Provider>
       </ConversationScopeContext.Provider>,
     ),
   );
@@ -135,5 +145,19 @@ describe("a reply's footer", () => {
     const line = container.querySelector("p[data-find-skip]")?.textContent ?? "";
     expect(line).not.toContain("Worked");
     expect(line).toMatch(/^·Fable 5\.2·High/);
+  });
+
+  it("says Undo right after the files it takes back, and in full without them", () => {
+    const files = [{ path: "/app/src/a.ts", name: "a.ts", added: 30, removed: 4 }];
+    const undoable = { ...meta, files, undo: { checkpoint: "c1", prompt: "Fix the header" } };
+    const line = () => button("Undo this turn")?.closest("div")?.textContent;
+    show(undoable, "term");
+    expect(line()).toMatch(/^·1 file\+30−4Undo·Fable 5\.2·High/);
+    act(() => useSettingsStore.setState({ replyFooter: { items: { files: false } } }));
+    expect(line()).toMatch(/^Undo this turn·Fable 5\.2·High/);
+    act(() => useSettingsStore.setState({ replyFooter: { items: { files: false, model: false, effort: false } } }));
+    expect(line()).toBe("Undo this turn");
+    show(undoable);
+    expect(button("Undo this turn")).toBeNull();
   });
 });

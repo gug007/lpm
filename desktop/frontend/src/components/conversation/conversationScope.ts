@@ -29,16 +29,19 @@ export interface ConversationActions {
   isFile: (path: AnswerPath) => Promise<boolean>;
   reviewChanges: () => void;
   /** Sends a prompt to the tab's agent, saying why when it can't; false when it couldn't go. */
-  send: (text: string) => boolean;
+  send: (input: string | string[]) => boolean;
   showTerminal: () => void;
   /** Into the composer, as a quote or as the text to send again. */
   quote: (text: string) => void;
-  edit: (text: string) => void;
+  /** `images`: the paths of the pictures its [Image #N] marks stand for. */
+  edit: (text: string, images?: Record<string, string>) => void;
   /** The tab's composer, drawn where a sent prompt was to change it and send it again. */
   composer: (edit: PromptEdit) => ReactNode;
   /** Into a new tab, or a copy of the project, ending with the turn of entry `at`; absent for a session that can't fork there. */
   fork?: (at: string) => void;
   forkCopy?: (at: string) => void;
+  /** Quotes words of entry `at` in a fork of the session, so this chat stays on its task; absent for an agent that can't fork. */
+  askAside?: (at: string, text: string) => void;
   /** Onto another Claude account; absent where the tab can't move. */
   accounts?: AccountMove;
   /** The tab a reply read aloud is from, for the player to name and go back to. */
@@ -191,4 +194,4 @@ export const ASK_DOT =
 /** A question the agent waits on: a plain surface, so the question and its
  *  answers read; the amber is left to the ring, the header and the answer ↵ would pick. */
 export const ASK_CARD =
-  "bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_32%,transparent),0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent-amber)_70%,transparent),0_8px_24px_rgba(0,0,0,0.14)]";
+  "border border-[color-mix(in_srgb,var(--accent-amber)_32%,transparent)] bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:border-[color-mix(in_srgb,var(--accent-amber)_70%,transparent)]";

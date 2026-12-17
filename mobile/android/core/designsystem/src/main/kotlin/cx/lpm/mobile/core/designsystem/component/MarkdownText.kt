@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +58,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
  * quick tap on its words (a block and the character in its words), and each new
  * [followSpoken] brings what's spoken, its sentence or else its block, into view.
  * [labels]: the words are an agent's, whose paragraphs opening "Warning:" are callouts.
- * Given [ask], each next step the words end on has a button that asks for it.
+ * Given [ask], each next step the words end on has a button that asks for it. The menu
+ * over selected words has [selectionOffers] too.
  */
 @Composable
 fun MarkdownText(
@@ -75,7 +75,8 @@ fun MarkdownText(
     onSpokenTap: ((block: Int, offset: Int) -> Unit)? = null,
     followSpoken: Int? = null,
     labels: Boolean = false,
-    ask: ((String) -> Unit)? = null
+    ask: ((String) -> Unit)? = null,
+    selectionOffers: List<SelectionOffer> = emptyList()
 ) {
     val blocks = remember(text, labels) { MarkdownBlock.parse(text, labels) }
     val asks = ask != null
@@ -146,7 +147,7 @@ fun MarkdownText(
         }
     }
     if (selectable) {
-        SelectionContainer(modifier.then(hold).fillMaxWidth(), content = content)
+        MarkdownSelection(selectionOffers, modifier.then(hold).fillMaxWidth(), content)
     } else {
         Box(modifier.then(hold).fillMaxWidth()) { content() }
     }

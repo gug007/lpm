@@ -4,38 +4,29 @@ import SwiftUI
 /// files it changed, which open their list under the reply, the model and level that
 /// wrote it, the tokens it took and what they'd cost at API prices, and when it came,
 /// as `ConversationReplyMeta.tagged` says them and the reader chose to see them. A
-/// tap on the line shows it all.
+/// tap on the line shows it all. Undo comes right after the files, the ones it takes
+/// back, and stays when every detail is turned off.
 struct ConversationReplyMetaLine<Details: View>: View {
+    @Environment(AppModel.self) private var model
     let parts: [(item: ReplyFooterItem, text: String)]
     var changes: ConversationChanges?
     var filesOpen = false
     var onFiles: () -> Void = {}
+    var undo: ConversationUndoTurnButton?
     @ViewBuilder let details: () -> Details
     @State private var showsDetails = false
 
     var body: some View {
-        if !parts.isEmpty {
+        let undo = model.canUndoTurn ? self.undo : nil
+        if !parts.isEmpty || undo != nil {
+            let split = undo == nil ? parts.count : parts.prefix { $0.item == .worked || $0.item == .files }.count
             HStack(spacing: 4) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
-                    if i > 0 { Text("·").accessibilityHidden(true) }
-                    if part.item == .files, let changes {
-                        Button(action: onFiles) {
-                            HStack(spacing: 3) {
-                                Text(part.text)
-                                DiffStat(added: changes.added, removed: changes.removed)
-                                Image(systemName: filesOpen ? "chevron.up" : "chevron.down")
-                                    .font(.system(size: 8, weight: .semibold))
-                            }
-                            .fixedSize()
-                            .frame(minHeight: 28)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityValue(filesOpen ? "Expanded" : "Collapsed")
-                    } else {
-                        Text(part.text)
-                    }
+                run(parts[..<split])
+                if let undo {
+                    undo
+                    if split < parts.count { dot }
                 }
+                run(parts[split...])
             }
             .font(.caption)
             .foregroundStyle(.tertiary)
@@ -50,5 +41,34 @@ struct ConversationReplyMetaLine<Details: View>: View {
                     .presentationCompactAdaptation(.popover)
             }
         }
+    }
+
+    private var dot: some View { Text("·").accessibilityHidden(true) }
+
+    private func run(_ parts: ArraySlice<(item: ReplyFooterItem, text: String)>) -> some View {
+        ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+            if i > 0 { dot }
+            if part.item == .files, let changes {
+                filesButton(part.text, changes)
+            } else {
+                Text(part.text)
+            }
+        }
+    }
+
+    private func filesButton(_ text: String, _ changes: ConversationChanges) -> some View {
+        Button(action: onFiles) {
+            HStack(spacing: 3) {
+                Text(text)
+                DiffStat(added: changes.added, removed: changes.removed)
+                Image(systemName: filesOpen ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+            }
+            .fixedSize()
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(filesOpen ? "Expanded" : "Collapsed")
     }
 }

@@ -310,6 +310,11 @@ internal fun TerminalRoute(
                             } else {
                                 null
                             },
+                            onAskAside = if (state.canFork) {
+                                { at, words -> viewModel.askAside(at, words, openSpawned) }
+                            } else {
+                                null
+                            },
                             onRunCommand = if (state.canTypeInNewTerminal) {
                                 { command -> viewModel.typeInNewTerminal(command, openSpawned) }
                             } else {

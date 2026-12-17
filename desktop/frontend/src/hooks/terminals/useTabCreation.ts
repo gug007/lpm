@@ -14,6 +14,7 @@ import { terminalStartFailed } from "./terminalStartFailed";
 import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
 import { claudeResumeSessionId, resumableSessionOf } from "../../agentSession";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
+import { startComposerDraft } from "../../store/composerDrafts";
 import { useTerminalCommands } from "../../store/terminalCommands";
 import {
   getProjectTerminals,
@@ -356,12 +357,13 @@ export function useTabCreation({
   // Fork a live agent session into a sibling tab: the new terminal continues
   // the tab's conversation (Claude --fork-session / Codex resume) while the
   // original keeps running. From the Claude conversation entry `at`, the fork
-  // holds the conversation up to the end of that entry's turn. Id-addressed so
+  // holds the conversation up to the end of that entry's turn. `draft` waits in
+  // the fork's input. Id-addressed so
   // a mirror-forwarded fork can't hit the wrong tab after a concurrent
   // reorder/close.
   const forkTerminal = useCallback(
-    async (paneId: string, termId: string, at?: string) => {
-      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId, at);
+    async (paneId: string, termId: string, at?: string, draft?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId, at, draft);
       const current = treeRef.current;
       if (!current) return;
       const tab = findPane(current, paneId)?.tabs.find((t) => t.id === termId);
@@ -387,8 +389,11 @@ export function useTabCreation({
       }
       const launch = buildForkLaunch(tab.resumeCmd, written)!;
       const from = resumableSessionOf(tab)?.sessionId;
+      const historyKey = crypto.randomUUID();
+      if (draft) startComposerDraft(historyKey, draft);
       addTerminal(
         makeTerminal(id, forkLabel(tab.label), {
+          historyKey,
           startCmd: launch.startCmd ?? tab.startCmd,
           resumeCmd: launch.resumeCmd,
           actionName: tab.actionName,

@@ -56,6 +56,7 @@ import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.composer.editPrompt
 import cx.lpm.mobile.feature.terminal.composer.takeBack
+import cx.lpm.mobile.feature.terminal.conversation.quoted
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 import cx.lpm.mobile.feature.terminal.settings.conversationView
 import cx.lpm.mobile.feature.terminal.settings.setConversationView
@@ -472,6 +473,21 @@ class TerminalViewModel @AssistedInject constructor(
     fun fork(at: String, onSpawn: (TerminalInfo) -> Unit) {
         val terminal = uiState.value.terminal ?: return
         terminals?.forkTerminal(terminal, onSpawn, at)
+    }
+
+    /**
+     * Ask about [words] of the conversation's entry [at] in a fork, where they wait quoted
+     * in the composer, then hand that tab on. Only Claude's conversation can be cut at an
+     * entry.
+     */
+    fun askAside(at: String, words: String, onSpawn: (TerminalInfo) -> Unit) {
+        val terminal = uiState.value.terminal ?: return
+        val composers = session?.store<ComposerSessions>()
+        val ask = { fork: TerminalInfo ->
+            composers?.store(fork.id, fork.project, fork.label)?.appendParagraph(quoted(words))
+            onSpawn(fork)
+        }
+        terminals?.forkTerminal(terminal, ask, at.takeIf { terminal.cli == "claude" })
     }
 
     /** A new terminal in the tab's project with [command] typed at its prompt, then hand it on. */

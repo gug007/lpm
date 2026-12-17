@@ -4,7 +4,9 @@ use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_answers::answered;
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_claude::tool_results;
-use crate::agent_conversation_codex::{error, item_id, output, script};
+use crate::agent_conversation_codex::{error, item_id};
+use crate::agent_conversation_codex_commands::{output, script};
+use crate::agent_conversation_codex_edits::renamed_to;
 use crate::agent_conversation_opencode_detail as opencode;
 use crate::agent_conversation_plan as plan;
 use crate::agent_conversation_proposal::proposed;
@@ -16,7 +18,8 @@ use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Read};
+use std::path::Path;
 
 /// What a phone has room to read. Output keeps its end, where a command says how
 /// it went.
@@ -295,6 +298,7 @@ fn codex_parts(item: &Value, nth: usize) -> Vec<Part> {
         "FileChange" => {
             let change = item.get("changes").and_then(Value::as_object);
             if let Some((path, change)) = change.and_then(|changes| changes.iter().nth(nth)) {
+                let path = renamed_to(change).unwrap_or(path);
                 parts.extend(part("File", Style::Code, path));
                 parts.extend(part("", Style::Diff, str_of(change, "unified_diff")));
                 parts.extend(part("Contents", Style::Code, str_of(change, "content")));
@@ -341,23 +345,42 @@ pub(crate) fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_default()
 }
 
-/// The transcript's lines that hold `needle`, until `visit` says to stop. They run
-/// to megabytes, so the rest are passed over unparsed.
+/// The transcript's lines that hold `needle`, until `visit` says to stop: its
+/// own file's, then those of the conversation it was forked from. They run to
+/// megabytes, so the rest are passed over unparsed.
 pub(crate) fn each_line_with(
     transcript: &Transcript,
     needle: &str,
     mut visit: impl FnMut(&str) -> bool,
 ) -> io::Result<()> {
-    let mut reader = BufReader::with_capacity(256 << 10, File::open(&transcript.path)?);
+    if !lines_with(&transcript.path, u64::MAX, needle, &mut visit)? {
+        return Ok(());
+    }
+    for stretch in transcript.earlier() {
+        if !lines_with(&stretch.path, stretch.len, needle, &mut visit)? {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+/// Whether `visit` wants more than the first `len` bytes of `path` had.
+fn lines_with(
+    path: &Path,
+    len: u64,
+    needle: &str,
+    visit: &mut impl FnMut(&str) -> bool,
+) -> io::Result<bool> {
+    let mut reader = BufReader::with_capacity(256 << 10, File::open(path)?.take(len));
     let mut line = Vec::new();
     loop {
         line.clear();
         if reader.read_until(b'\n', &mut line)? == 0 {
-            return Ok(());
+            return Ok(true);
         }
         let text = String::from_utf8_lossy(&line);
         if text.contains(needle) && !visit(&text) {
-            return Ok(());
+            return Ok(false);
         }
     }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { AgentAsks } from "../../bridge/commands";
 import { subscribePaneOutput } from "../components/terminal/paneOutput";
-import { screenAsks } from "./screenAsks";
+import { justAnswered } from "./answeredAsk";
+import { screenQuestion } from "./screenAsks";
 
 // A question draws in a few writes.
 const DRAWN_MS = 250;
@@ -14,19 +15,26 @@ const QUIET_MS = 500;
  *  the status still says it finished, or works: Claude in auto mode reports an
  *  approval only seconds after it asks, so lpm is told of it here. Read again
  *  only once the terminal draws, and from a `working` agent once it stops
- *  drawing, so a chat left open costs nothing; null reads nothing. */
+ *  drawing, so a chat left open costs nothing; null reads nothing. A question
+ *  already up as the agent starts working may be the one just answered, so lpm
+ *  hears of it only if it stays. */
 export function useScreenAsk(terminalId: string | null, working = false): boolean {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!terminalId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let settle: ReturnType<typeof setTimeout> | undefined;
     let asked = false;
+    let told = false;
     const read = () => {
       timer = undefined;
-      const asks = screenAsks(terminalId);
-      if (asks && !asked && working) void AgentAsks(terminalId).catch(() => {});
-      asked = asks;
-      setAsking(asks);
+      const question = screenQuestion(terminalId);
+      asked = !!question;
+      setAsking(asked);
+      if (!working || settle) return;
+      const anew = !!question && !justAnswered(terminalId, question);
+      if (anew && !told) void AgentAsks(terminalId).catch(() => {});
+      told = anew;
     };
     const stop = subscribePaneOutput(terminalId, () => {
       if (!working || asked) {
@@ -36,9 +44,16 @@ export function useScreenAsk(terminalId: string | null, working = false): boolea
       clearTimeout(timer);
       timer = setTimeout(read, QUIET_MS);
     });
+    if (working) {
+      settle = setTimeout(() => {
+        settle = undefined;
+        if (asked) read();
+      }, QUIET_MS);
+    }
     read();
     return () => {
       stop();
+      clearTimeout(settle);
       clearTimeout(timer);
       setAsking(false);
     };

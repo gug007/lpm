@@ -355,4 +355,39 @@ describe("ConversationAsk", () => {
       vi.useRealTimers();
     }
   });
+
+  describe("with several answers to pick", () => {
+    const box = (key: string, label: string, selected: boolean) =>
+      ({ key, label, description: "", selected, checked: false, typed: false }) as AgentDialog["options"][number];
+    const many: AgentDialog = {
+      question: "Which extras?",
+      details: [],
+      options: [box("1", "Gift cards", false), box("2", "Coupons", true)].map((o) => ({ ...o, description: "About it" })),
+      submit: { key: "\t", label: "Submit", description: "", selected: false, typed: false },
+    };
+    const press = async (key: string, on: Element) => {
+      await act(async () => {
+        on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      });
+    };
+
+    it("shows which answer the keys are on, and ticks it with Space", async () => {
+      show(many);
+      const on = container.querySelectorAll("[data-highlighted]");
+      expect([...on].map((el) => el.textContent)).toEqual(["2CouponsAbout it"]);
+      await press(" ", container.querySelector("section")!);
+      expect(screen.answer).toHaveBeenCalledWith("t", many, many.options[1]);
+    });
+
+    it("leaves Space on a focused button to the button", async () => {
+      show(many);
+      await press(" ", buttons()[1]);
+      expect(screen.answer).not.toHaveBeenCalled();
+    });
+
+    it("keeps Submit in view under the answers that scroll", () => {
+      show(many);
+      expect(button("⇥Submit").parentElement!.className).toContain("sticky");
+    });
+  });
 });

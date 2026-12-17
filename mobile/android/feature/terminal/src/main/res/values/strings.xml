@@ -73,6 +73,7 @@
     <string name="conversation_open_diff">Open Diff</string>
     <string name="conversation_queued">Sent · %1$s reads it at its next step</string>
     <string name="conversation_sending">Sending…</string>
+    <string name="conversation_running">Running in the terminal</string>
     <string name="conversation_not_reached">Didn\'t reach the agent</string>
     <string name="conversation_retry">Retry</string>
     <string name="conversation_edit">Edit</string>
@@ -179,6 +180,7 @@
     <string name="conversation_read_undo_hint">Mark it unread</string>
     <string name="conversation_read_aloud">Read aloud</string>
     <string name="conversation_share">Share</string>
+    <string name="conversation_ask_aside">Ask Aside</string>
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>
     <string name="conversation_read_aloud_menu">Read Aloud</string>

@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.PromptChip
 import cx.lpm.mobile.core.model.PromptPiece
 import cx.lpm.mobile.core.model.PromptPieces
+import cx.lpm.mobile.core.model.linkAddress
 
 /** What a sent prompt's body does with what it names. */
 internal class ConversationPromptLinks(
@@ -185,7 +186,7 @@ private fun AnnotatedString.Builder.linked(
 ) {
     var at = 0
     for (m in PAGE.findAll(text)) {
-        val address = m.value.trimEnd { it in ".,;:!?)]}'\"" }
+        val address = linkAddress(m.value)
         paths(text.substring(at, m.range.first), files, tint, open)
         val shown = address.replaceFirst(SCHEME, "").removeSuffix("/")
         val style = SpanStyle(color = tint, textDecoration = TextDecoration.Underline)

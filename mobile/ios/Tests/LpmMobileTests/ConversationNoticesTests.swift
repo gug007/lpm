@@ -21,6 +21,14 @@ final class ConversationNoticesTests: XCTestCase {
         ]
         XCTAssertEqual(ConversationNotices.stoppedAfter(items), ["n": 64])
     }
+
+    func testOnlyACodexTurnThatFailedLastHasDied() {
+        let prompt = item(["id": "p", "kind": "prompt", "text": "p"])
+        let error = item(["id": "e", "kind": "notice", "text": "Usage limit", "notice": "error"])
+        XCTAssertTrue(ConversationNotices.died([prompt, error], provider: "codex"))
+        XCTAssertFalse(ConversationNotices.died([prompt, error], provider: "claude"))
+        XCTAssertFalse(ConversationNotices.died([prompt, error, prompt], provider: "codex"))
+    }
 }
 
 final class ConversationRewindTests: XCTestCase {

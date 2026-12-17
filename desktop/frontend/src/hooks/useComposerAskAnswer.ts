@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { sameDialog } from "../agentDialog";
 import { readAgentDialog, useAgentDialog, writeAgentDialog } from "../agentDialogScreen";
+import { asWritten, forgetOwnAnswers, noteOwnAnswer } from "../conversation/ownAnswer";
 import { toast } from "../notifications/toast";
 import { clearAskAnswer, dropAskAnswer, settleAskAnswer, useAskAnswer } from "../store/askAnswer";
 import { hasComposerText, insertComposerText } from "../store/composerDrafts";
@@ -19,14 +20,22 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
   useEffect(() => {
     if (target && !sameDialog(dialog ?? readAgentDialog(terminalId), target.dialog)) clearAskAnswer(terminalId);
   }, [target, dialog, terminalId]);
-  useEffect(() => () => dropAskAnswer(terminalId), [terminalId]);
+  useEffect(
+    () => () => {
+      dropAskAnswer(terminalId);
+      forgetOwnAnswers(terminalId);
+    },
+    [terminalId],
+  );
 
   const started = useRef<typeof target>(null);
   useEffect(() => {
     if (!target || started.current === target) return;
     started.current = target;
     const held = target.option.text;
-    if (held && !hasComposerText(terminalId, historyKey)) insertComposerText(terminalId, historyKey, held);
+    if (!held || hasComposerText(terminalId, historyKey)) return;
+    const { text, images } = asWritten(terminalId, held);
+    insertComposerText(terminalId, historyKey, text, false, images);
   }, [target, terminalId, historyKey]);
 
   const latest = useRef(build);
@@ -40,6 +49,7 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
         const line = typeof payload === "string" ? payload : payload.join("");
         const result = await writeAgentDialog(terminalId, now.dialog, now.option, line, approve);
         if (result === "sent") {
+          noteOwnAnswer(terminalId, { question: now.dialog.question, written: { text, images }, typed: line, historyKey });
           settleAskAnswer(terminalId, now);
           return true;
         }
@@ -50,7 +60,7 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
       }
       return false;
     },
-    [terminalId],
+    [terminalId, historyKey],
   );
   const cancel = useCallback(() => clearAskAnswer(terminalId), [terminalId]);
 

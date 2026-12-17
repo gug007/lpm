@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { notePromptSent, sendWithoutScrolling, onPromptSent, sentText, settlePending, type PendingPrompt } from "./pending";
+import {
+  notePromptSent,
+  onPromptSent,
+  picturesOf,
+  promptToEdit,
+  sendWithoutScrolling,
+  sentPrompt,
+  sentText,
+  settlePending,
+  type PendingPrompt,
+} from "./pending";
 import type { ConversationItem } from "./types";
 
 const prompt = (id: string, text = id): ConversationItem => ({ id, kind: "prompt", text });
@@ -19,6 +29,30 @@ describe("sentText", () => {
 
   it("keeps prose that only names an image", () => {
     expect(sentText(["rename logo.png to icon.png", " /tmp/a.png "])).toBe("rename logo.png to icon.png");
+  });
+});
+
+describe("a prompt that carried pictures", () => {
+  const parts = ["put ", ' "/tmp/My Shots/a.png" ', " over ", " /tmp/b.png "];
+  const pending: PendingPrompt = { ...sent("x"), ...sentPrompt(parts) };
+
+  it("keeps them beside its words", () => {
+    expect(pending).toMatchObject({ text: "put over", parts });
+    expect(picturesOf(pending)).toEqual(["/tmp/My Shots/a.png", "/tmp/b.png"]);
+    expect(picturesOf(sent("no picture"))).toEqual([]);
+  });
+
+  it("goes back to the composer with each where it was", () => {
+    expect(promptToEdit(pending)).toEqual({
+      text: "put [Image #1] over [Image #2]",
+      images: { "1": "/tmp/My Shots/a.png", "2": "/tmp/b.png" },
+    });
+    expect(promptToEdit(sent("no picture"))).toEqual({ text: "no picture", images: {} });
+  });
+
+  it("settles with no words at all", () => {
+    const only = { ...sent("x"), ...sentPrompt([" /tmp/b.png "]) };
+    expect(settlePending([only], [reply("a"), prompt("b", "")], "a")).toEqual([]);
   });
 });
 
@@ -63,17 +97,21 @@ describe("settlePending", () => {
 });
 
 describe("notePromptSent", () => {
-  it("reaches only the views on that terminal, and only with words", () => {
+  it("reaches only the views on that terminal, with something to show", () => {
     const here = vi.fn();
     const there = vi.fn();
     const stop = onPromptSent("t1", here);
     onPromptSent("t2", there)();
     notePromptSent("t1", "go");
     notePromptSent("t1", ["/tmp/only.png"]);
+    notePromptSent("t1", "  ");
     notePromptSent("t2", "go");
     stop();
     notePromptSent("t1", "again");
-    expect(here.mock.calls).toEqual([["go", false]]);
+    expect(here.mock.calls).toEqual([
+      [{ text: "go" }, false],
+      [{ text: "", parts: ["/tmp/only.png"] }, false],
+    ]);
     expect(there).not.toHaveBeenCalled();
   });
 
@@ -89,6 +127,6 @@ describe("notePromptSent", () => {
     ).toThrow("gone");
     notePromptSent("t1", "again");
     stop();
-    expect(here.mock.calls).toEqual([["stay", true], ["go", false], ["again", false]]);
+    expect(here.mock.calls).toEqual([[{ text: "stay" }, true], [{ text: "go" }, false], [{ text: "again" }, false]]);
   });
 });

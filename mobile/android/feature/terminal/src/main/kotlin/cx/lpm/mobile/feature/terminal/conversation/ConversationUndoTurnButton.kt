@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -30,8 +33,9 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * Under a finished turn whose files lpm saved before it started: takes back what the
  * turn changed, after saying what goes. [held] while the agent works, since it may be
- * changing the same files. [inline] sits among the reply's buttons, as an icon. The
- * desktop's ConversationUndoTurn (iOS `ConversationUndoTurnButton`).
+ * changing the same files. [inline] is words in the reply's line, just "Undo" where it
+ * comes right [afterFiles]. The desktop's ConversationUndoTurn (iOS
+ * `ConversationUndoTurnButton`).
  */
 @Composable
 internal fun ConversationUndoTurnButton(
@@ -39,7 +43,8 @@ internal fun ConversationUndoTurnButton(
     actions: ConversationActions,
     held: Boolean,
     modifier: Modifier = Modifier,
-    inline: Boolean = false
+    inline: Boolean = false,
+    afterFiles: Boolean = false
 ) {
     val onUndo = actions.onUndoTurn ?: return
     val haptics = LocalHapticFeedback.current
@@ -58,18 +63,20 @@ internal fun ConversationUndoTurnButton(
     if (inline) {
         Box(
             modifier
-                .size(width = 34.dp, height = 30.dp)
+                .heightIn(min = 30.dp)
                 .clip(shape)
                 .alpha(dim)
                 .clickable(role = Role.Button, onClick = tap)
-                .then(described),
+                .then(described)
+                .padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_undo),
-                contentDescription = label,
-                tint = colors.secondaryLabel,
-                modifier = Modifier.size(18.dp)
+            Text(
+                text = if (afterFiles) stringResource(R.string.undo_turn_undo) else label,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+                style = LpmTheme.typography.caption1,
+                color = colors.secondaryLabel,
+                maxLines = 1
             )
         }
     } else {

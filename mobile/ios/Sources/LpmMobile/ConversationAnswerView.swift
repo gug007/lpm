@@ -42,6 +42,8 @@ struct ConversationAnswer: View, Equatable {
     var pin: PinnableMessage?
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
+    /// Asks about words of it in a fork; nil where the agent can't fork.
+    var onAskAside: ((String) -> Void)?
     var onRunCommand: ((String) -> Void)?
 
     static func == (a: Self, b: Self) -> Bool {
@@ -50,7 +52,7 @@ struct ConversationAnswer: View, Equatable {
             && a.last == b.last && a.pin == b.pin
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
-            && (a.onRunCommand == nil) == (b.onRunCommand == nil)
+            && (a.onAskAside == nil) == (b.onAskAside == nil) && (a.onRunCommand == nil) == (b.onRunCommand == nil)
     }
 
     var body: some View {
@@ -64,7 +66,9 @@ struct ConversationAnswer: View, Equatable {
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil,
                                    follow: read ? model.speech.follow.token : nil,
                                    onTapRead: read ? { model.speech.jump(block: $0, offset: $1) } : nil,
-                                   labels: true, ask: reply ? onCompose : nil)
+                                   labels: true, ask: reply ? onCompose : nil,
+                                   offers: ConversationSelectionOffers(onQuote: { onCompose(quotedLines($0)) },
+                                                                       onAskAside: onAskAside))
                 .environment(\.openURL, OpenURLAction { url in
                     guard let path = links.path(of: url) else { return .systemAction }
                     onOpenPath(path)
@@ -95,22 +99,24 @@ struct ConversationAnswer: View, Equatable {
     }
 
     private func metaLine(_ shown: [(item: ReplyFooterItem, text: String)]) -> some View {
-        ConversationReplyMetaLine(parts: shown, changes: meta?.changes, filesOpen: filesOpen, onFiles: onFiles) {
+        ConversationReplyMetaLine(parts: shown, changes: meta?.changes, filesOpen: filesOpen, onFiles: onFiles,
+                                  undo: undo(shown)) {
             if let meta {
                 ConversationReplyDetails(meta: meta, provider: provider, options: model.agentLaunch.options)
             }
         }
     }
 
+    private func undo(_ shown: [(item: ReplyFooterItem, text: String)]) -> ConversationUndoTurnButton? {
+        guard let undo = meta?.undo, let source else { return nil }
+        return ConversationUndoTurnButton(undo: undo, source: source, held: undoHeld, inline: true,
+                                          afterFiles: shown.contains { $0.item == .files })
+    }
+
     private func actions(_ read: Bool, _ samples: [ReplyFooterItem: String]) -> some View {
-        HStack(spacing: 0) {
-            ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
-                { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
-            }, onCompose: onCompose, pin: pin, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
-            if let undo = meta?.undo, let source {
-                ConversationUndoTurnButton(undo: undo, source: source, held: undoHeld, inline: true)
-            }
-        }
+        ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
+            { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
+        }, onCompose: onCompose, pin: pin, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
     }
 
     private var isRead: Bool { reading.map { model.speech.isReading($0.id) } ?? false }

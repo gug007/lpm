@@ -1,0 +1,55 @@
+# Words selected in an answer can be quoted on their own: the selection menu's Quote
+# puts them in the tab's composer, and Ask Aside in a fork's, so the chat stays on
+# its task.
+appId: cx.lpm.mobile
+name: 243-quote-selection
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
+# The tab's composer holds a draft; sending it gets a reply with no link to press.
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- longPressOn: "Good call.*"
+- extendedWaitUntil:
+    visible: "Ask Aside"
+    timeout: 5000
+- assertVisible: "Quote"
+- assertVisible: "Copy"
+- takeScreenshot: 1-menu
+- tapOn: "Quote"
+- extendedWaitUntil:
+    visible: "> \\w+\\s*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-quoted
+- longPressOn: "Good call.*"
+- extendedWaitUntil:
+    visible: "Ask Aside"
+    timeout: 5000
+- tapOn: "Ask Aside"
+- extendedWaitUntil:
+    visible: "Forked from.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "> \\w+\\s*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-aside

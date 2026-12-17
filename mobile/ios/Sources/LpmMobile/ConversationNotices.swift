@@ -16,6 +16,13 @@ enum ConversationNoticeKind: String {
 }
 
 enum ConversationNotices {
+    /// The turn failed, which Codex reports nothing of: its tab reads as working a
+    /// few seconds on, after the chat says the turn stopped.
+    static func died(_ items: [ConversationItem], provider: String) -> Bool {
+        guard provider == "codex", case .notice(_, .error?)? = items.last?.kind else { return false }
+        return true
+    }
+
     /// How long each stopped turn ran before it was stopped, by its notice: seconds
     /// from its prompt, where both say when. The desktop's conversation/notices.ts.
     static func stoppedAfter(_ items: [ConversationItem]) -> [String: Int] {

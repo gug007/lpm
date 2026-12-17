@@ -7,7 +7,7 @@ import { withoutQuestion } from "../../conversation/ask";
 import { useChatView } from "../../conversation/chatView";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { forkMarksKey, type ForkMark } from "../../conversation/forkMarks";
-import { stoppedAfter } from "../../conversation/notices";
+import { noticeKind, stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
 import { conversationRows, livePlan } from "../../conversation/rows";
@@ -30,6 +30,7 @@ import { ConversationAskDock } from "./ConversationAskDock";
 import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
+import { ConversationFindMarks } from "./ConversationFindMarks";
 import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationCommentsPill } from "./ConversationCommentsPill";
 import { ConversationJumpButton } from "./ConversationJumpButton";
@@ -41,6 +42,7 @@ import { ConversationPlan } from "./ConversationPlan";
 import { ConversationCommands } from "./ConversationCommands";
 import { ConversationRewind } from "./ConversationRewind";
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
+import { ConversationSelectionBar } from "./ConversationSelectionBar";
 import { ConversationStateProvider } from "./ConversationStateProvider";
 import { ConversationTray } from "./ConversationTray";
 import { ConversationWorking } from "./ConversationWorking";
@@ -147,13 +149,15 @@ export function ConversationView({
     live,
     active,
     panels: panelAgent(provider),
+    provider,
+    sessionId,
   });
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
   // until the agent writes something back or its working line shows.
   const awaiting =
     !status?.pause &&
-    (pending.some((prompt) => !prompt.queued && !prompt.failed && !prompt.panel) ||
+    (pending.some((prompt) => !prompt.queued && !prompt.failed && !prompt.panel && !prompt.shell) ||
       (pending.length === 0 && (status?.state === "working" || ahead) && (!last || startsTurn(last))));
   // A finished reply that ends on a question waits on the reader, and the
   // composer says it takes the answer.
@@ -267,7 +271,10 @@ export function ConversationView({
     [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived],
   );
   const lateAsk = useLateAsk(needsYou, busy);
-  const workingShown = busy && !lateAsk.asking && !screenAsk;
+  // Codex reports nothing as a turn dies, so its tab reads as working a few
+  // seconds on (codex_turn.rs). The chat already says the turn stopped.
+  const died = provider === "codex" && last?.kind === "notice" && noticeKind(last) === "error";
+  const workingShown = busy && !died && !lateAsk.asking && !screenAsk;
   const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || Boolean(list.error);
   const unstarted = list.items.length === 0 && !live && pending.length === 0;
 
@@ -286,6 +293,19 @@ export function ConversationView({
           className="terminal-surface conversation-surface absolute inset-0 z-10 flex flex-col bg-[var(--terminal-bg)] text-[var(--text-primary)]"
         >
           {pinsShown && <ConversationPinsBar pins={pins} scroller={scroller} place={rowsPlace} zoom={zoom.zoom} />}
+          {find.open && !agentOpen && (
+            <ConversationFindBar
+              find={find}
+              focusKey={focusKey}
+              more={list.more}
+              loadingEarlier={loadingEarlier}
+              onEarlier={loadEarlier}
+              projectName={projectName}
+              sessionId={sessionId}
+              chats={actions.chats}
+              zoom={zoom.zoom}
+            />
+          )}
           <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Without anchoring off, Chromium would also keep the place when earlier entries go in, moving it twice. */}
           <div
@@ -313,7 +333,7 @@ export function ConversationView({
                 place={rowsPlace}
                 onResize={scroll.onRowsResize}
                 pin={!find.open && pins.placed.length === 0}
-                header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }} />}
+                header={<div className={`${COLUMN} pt-4`} style={{ zoom: zoom.zoom }} />}
                 earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom.zoom} onLoad={loadEarlier} />}
                 footer={
                   <div
@@ -353,19 +373,9 @@ export function ConversationView({
             />
           ) : (
             <>
-              {find.open && (
-                <ConversationFindBar
-                  find={find}
-                  focusKey={focusKey}
-                  more={list.more}
-                  loadingEarlier={loadingEarlier}
-                  onEarlier={loadEarlier}
-                  projectName={projectName}
-                  sessionId={sessionId}
-                  chats={actions.chats}
-                />
-              )}
-              <ConversationBackToReading scroller={scroller} lower={find.open} />
+              {find.open && <ConversationFindMarks find={find} scroller={scroller} />}
+              <ConversationSelectionBar scroller={scroller} active={active} />
+              <ConversationBackToReading scroller={scroller} />
               <ConversationCommentsPill lifted={!scroll.atEnd} />
               {!scroll.atEnd && (
                 <ConversationJumpButton

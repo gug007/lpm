@@ -18,6 +18,8 @@ export interface ConversationFind {
   count: number;
   /** The match shown, from 0; -1 with none. */
   current: number;
+  /** Where each match is, as last found. */
+  matches: RefObject<Range[]>;
   show: () => void;
   close: () => void;
   search: (query: string) => void;
@@ -121,6 +123,7 @@ export function useConversationFind(
     searching,
     count: found.count,
     current: found.current,
+    matches: ranges,
     show: useCallback(() => {
       place.hold();
       setOpen(true);

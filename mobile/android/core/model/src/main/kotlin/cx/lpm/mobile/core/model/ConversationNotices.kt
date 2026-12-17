@@ -23,6 +23,14 @@ enum class ConversationNoticeKind {
 
 object ConversationNotices {
     /**
+     * The turn failed, which Codex reports nothing of: its tab reads as working a few
+     * seconds on, after the chat says the turn stopped.
+     */
+    fun died(items: List<ConversationItem>, codex: Boolean): Boolean = codex &&
+        (items.lastOrNull()?.kind as? ConversationItem.Kind.Notice)?.notice ==
+        ConversationNoticeKind.Error
+
+    /**
      * How long each stopped turn ran before it was stopped, by its notice: seconds
      * from its prompt, where both say when. The desktop's conversation/notices.ts.
      */

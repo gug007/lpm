@@ -7,12 +7,12 @@ import { findResultsLabel } from "../terminal/terminalFind";
 import { ConversationChatHits, chatHitId } from "./ConversationChatHits";
 import { ConversationFindButton } from "./ConversationFindButton";
 import { ConversationFindScope, type FindScope } from "./ConversationFindScope";
-import type { ConversationActions } from "./conversationScope";
+import { COLUMN, FLOATING_SURFACE, HAIRLINE, type ConversationActions } from "./conversationScope";
 import type { ConversationFind } from "./useConversationFind";
 
-// Find in the conversation, over its top right corner, or in every chat of the
-// project, listed under it. `focusKey` changes each time the shortcut asks
-// again, to land in the field.
+// Find in the conversation, in a row of its own over it that covers none of it,
+// or in every chat of the project, listed under the row. `focusKey` changes each
+// time the shortcut asks again, to land in the field.
 export function ConversationFindBar({
   find,
   focusKey,
@@ -22,6 +22,7 @@ export function ConversationFindBar({
   projectName,
   sessionId,
   chats,
+  zoom,
 }: {
   find: ConversationFind;
   focusKey: number;
@@ -32,6 +33,7 @@ export function ConversationFindBar({
   projectName: string;
   sessionId: string | undefined;
   chats: ConversationActions["chats"];
+  zoom: number;
 }) {
   const field = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -63,11 +65,9 @@ export function ConversationFindBar({
   return (
     <div
       role="search"
-      className={`absolute right-4 top-2 z-20 flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] shadow-lg ${
-        everywhere ? "w-[min(440px,calc(100%-2rem))]" : "w-[min(380px,calc(100%-2rem))]"
-      }`}
+      className={`@container relative z-30 shrink-0 border-b bg-[var(--terminal-bg)] ${HAIRLINE}`}
     >
-      <div className="flex items-center gap-1 py-1 pl-2.5 pr-1">
+      <div className={`${COLUMN} relative flex flex-wrap items-center gap-x-1 py-1.5 @lg:flex-nowrap`} style={{ zoom }}>
         <Search size={13} aria-hidden="true" className="shrink-0 text-[var(--text-muted)]" />
         <input
           ref={field}
@@ -95,7 +95,7 @@ export function ConversationFindBar({
           aria-controls={everywhere ? listId : undefined}
           aria-activedescendant={everywhere && at >= 0 ? chatHitId(listId, at) : undefined}
           spellCheck={false}
-          className="h-6 min-w-0 flex-1 bg-transparent text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+          className="ml-1 h-7 min-w-0 flex-1 bg-transparent text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
         />
         {!everywhere && find.searching && (
           <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-[var(--text-muted)]">
@@ -120,34 +120,34 @@ export function ConversationFindBar({
             </ConversationFindButton>
           </>
         )}
-        <ConversationFindButton label="Close" onClick={find.close}>
-          <X size={13} />
-        </ConversationFindButton>
-      </div>
-      {chats && (
-        <ConversationFindScope
-          scope={scope}
-          label={chats.label}
-          count={find.searching ? find.count : null}
-          onScope={pickScope}
-        />
-      )}
-      {everywhere && (
-        <div className="border-t border-[var(--border)] p-1">
-          <ConversationChatHits
-            listId={listId}
+        {chats && (
+          <ConversationFindScope
+            scope={scope}
             label={chats.label}
-            query={find.query}
-            groups={groups}
-            result={search.result}
-            searching={search.searching}
-            error={search.error}
-            selected={at}
-            onSelect={setSelected}
-            onOpen={open}
+            count={everywhere && find.searching ? find.count : null}
+            onScope={pickScope}
           />
-        </div>
-      )}
+        )}
+        <ConversationFindButton label="Close" onClick={find.close}>
+          <X size={14} />
+        </ConversationFindButton>
+        {everywhere && (
+          <div className={`absolute inset-x-6 top-full mt-1 rounded-lg border p-1 shadow-lg ${FLOATING_SURFACE}`}>
+            <ConversationChatHits
+              listId={listId}
+              label={chats.label}
+              query={find.query}
+              groups={groups}
+              result={search.result}
+              searching={search.searching}
+              error={search.error}
+              selected={at}
+              onSelect={setSelected}
+              onOpen={open}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

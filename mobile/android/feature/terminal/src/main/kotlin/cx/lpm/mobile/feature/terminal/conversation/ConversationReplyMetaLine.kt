@@ -38,7 +38,8 @@ import cx.lpm.mobile.feature.terminal.R
  * it changed, which open their list under the reply ([filesOpen], [onFiles]), the model
  * and level that wrote it, the tokens it took and what they'd cost at API prices, and when
  * it came, as the reply footer chooses them ([parts] of [meta]). A tap on the line shows it
- * all: [details], every part.
+ * all: [details], every part. [undo], told whether the files are right before it, comes
+ * after them, the ones it takes back, and stays when every detail is turned off.
  */
 @Composable
 internal fun ConversationReplyMetaLine(
@@ -47,28 +48,15 @@ internal fun ConversationReplyMetaLine(
     details: List<ConversationReplyMeta.Part>,
     modifier: Modifier = Modifier,
     filesOpen: Boolean = false,
-    onFiles: () -> Unit = {}
+    onFiles: () -> Unit = {},
+    undo: (@Composable (afterFiles: Boolean) -> Unit)? = null
 ) {
-    if (parts.isEmpty()) return
+    if (parts.isEmpty() && undo == null) return
     var showsDetails by remember { mutableStateOf(false) }
     val changes = meta.changes
     val files = parts.firstOrNull { it.item == ReplyFooterItem.FILES }?.takeIf { changes != null }
-    // Runs of words, and null for the files' button between them where it shows.
-    val runs = remember(parts, files) {
-        buildList {
-            val words = mutableListOf<String>()
-            parts.forEach { part ->
-                if (part == files) {
-                    if (words.isNotEmpty()) add(words.joinToString(" · "))
-                    words.clear()
-                    add(null)
-                } else {
-                    words += part.text
-                }
-            }
-            if (words.isNotEmpty()) add(words.joinToString(" · "))
-        }
-    }
+    val canUndo = undo != null
+    val runs = remember(parts, files, canUndo) { runsOf(parts, files, canUndo) }
     Box(modifier) {
         Row(
             Modifier
@@ -82,13 +70,19 @@ internal fun ConversationReplyMetaLine(
             verticalAlignment = Alignment.CenterVertically
         ) {
             runs.forEachIndexed { at, run ->
-                if (at > 0) Words("·", Modifier.clearAndSetSemantics {})
-                if (run != null) {
+                if (at > 0 && run != Run.Undo) Words("·", Modifier.clearAndSetSemantics {})
+                when (run) {
                     // Only the last words give way, so the line cuts off at its end.
-                    val last = at == runs.lastIndex
-                    Words(run, if (last) Modifier.weight(1f, fill = false) else Modifier)
-                } else if (files != null && changes != null) {
-                    FilesButton(files.text, changes.added, changes.removed, filesOpen, onFiles)
+                    is Run.Said -> Words(
+                        run.text,
+                        if (at == runs.lastIndex) Modifier.weight(1f, fill = false) else Modifier
+                    )
+
+                    Run.Files -> if (files != null && changes != null) {
+                        FilesButton(files.text, changes.added, changes.removed, filesOpen, onFiles)
+                    }
+
+                    Run.Undo -> undo?.invoke(files != null)
                 }
             }
         }
@@ -96,6 +90,29 @@ internal fun ConversationReplyMetaLine(
             ConversationReplyDetailsPopup(meta, details) { showsDetails = false }
         }
     }
+}
+
+private sealed interface Run {
+    data class Said(val text: String) : Run
+    data object Files : Run
+    data object Undo : Run
+}
+
+/** Runs of words, with the files' button and Undo between them where they show. */
+private fun runsOf(
+    parts: List<ConversationReplyMeta.Part>,
+    files: ConversationReplyMeta.Part?,
+    canUndo: Boolean
+): List<Run> = buildList {
+    fun say(said: List<ConversationReplyMeta.Part>) {
+        if (said.isNotEmpty()) add(Run.Said(said.joinToString(" · ") { it.text }))
+    }
+    val (before, after) = parts.filter { it != files }
+        .partition { it.item == ReplyFooterItem.WORKED }
+    say(before)
+    if (files != null) add(Run.Files)
+    if (canUndo) add(Run.Undo)
+    say(after)
 }
 
 @Composable

@@ -9,6 +9,7 @@
 //! (agent_conversation_source.rs).
 use crate::agent_conversation_claude::ClaudeParser;
 use crate::agent_conversation_codex::CodexParser;
+use crate::agent_conversation_codex_fork::Stretch;
 pub(crate) use crate::agent_conversation_source::Reader;
 use crate::agent_conversation_source::Source;
 use crate::agent_conversation_turn::Context;
@@ -292,6 +293,14 @@ impl Transcript {
             .and_then(Path::file_name)
             .is_some_and(|dir| dir == "subagents")
     }
+
+    /// The files a fork's conversation starts in, when it keeps only its own part.
+    pub(crate) fn earlier(&self) -> Vec<Stretch> {
+        match self.provider {
+            AgentProvider::Codex => crate::agent_conversation_codex_fork::earlier(&self.path),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// The transcript of a session, or `None` while the CLI hasn't started one.
@@ -408,8 +417,27 @@ impl Tail {
             seen: len,
             partial: start > 0,
         };
+        if start == 0 {
+            reader.partial = reader.read_earlier(window - len);
+        }
         reader.read_on(start > 0)?;
         Ok(reader)
+    }
+
+    /// The last `window` bytes of what a fork's conversation held before its own
+    /// file, and whether it goes back further.
+    fn read_earlier(&mut self, window: u64) -> bool {
+        let stretches = self.transcript.earlier();
+        let total: u64 = stretches.iter().map(|stretch| stretch.len).sum();
+        let mut skip = total.saturating_sub(window);
+        for stretch in &stretches {
+            let from = skip.min(stretch.len);
+            skip -= from;
+            if let Ok(bytes) = read_between(&stretch.path, from, stretch.len) {
+                self.feed(&bytes, from > 0);
+            }
+        }
+        total > window
     }
 
     fn lost(&self) -> bool {
@@ -419,9 +447,15 @@ impl Tail {
     /// newline is a record the agent is still writing. A window that opens
     /// mid-file opens mid-record (`mid_line`), and that fragment is not one.
     fn read_on(&mut self, mid_line: bool) -> io::Result<()> {
-        let bytes = read_from(&self.transcript.path, self.offset)?;
+        let bytes = read_between(&self.transcript.path, self.offset, u64::MAX)?;
+        self.offset += self.feed(&bytes, mid_line) as u64;
+        Ok(())
+    }
+
+    /// How many of `bytes` were whole lines.
+    fn feed(&mut self, bytes: &[u8], mid_line: bool) -> usize {
         let Some(end) = bytes.iter().rposition(|b| *b == b'\n').map(|at| at + 1) else {
-            return Ok(());
+            return 0;
         };
         let start = if mid_line {
             bytes
@@ -434,8 +468,7 @@ impl Tail {
         for line in String::from_utf8_lossy(&bytes[start..end]).lines() {
             self.parser.feed(line);
         }
-        self.offset += end as u64;
-        Ok(())
+        end
     }
 }
 
@@ -470,11 +503,11 @@ impl Source for Tail {
     }
 }
 
-fn read_from(path: &Path, offset: u64) -> io::Result<Vec<u8>> {
+fn read_between(path: &Path, from: u64, to: u64) -> io::Result<Vec<u8>> {
     let mut file = File::open(path)?;
-    file.seek(SeekFrom::Start(offset))?;
+    file.seek(SeekFrom::Start(from))?;
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
+    file.take(to - from).read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 

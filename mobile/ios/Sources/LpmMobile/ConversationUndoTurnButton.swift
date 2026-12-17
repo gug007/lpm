@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Under a finished turn whose files lpm saved before it started: takes back what the
 /// turn changed, after saying what goes. Held while the agent works, since it may be
-/// changing the same files. `inline` sits among the reply's buttons, as an icon. The
-/// desktop's ConversationUndoTurn.
+/// changing the same files. `inline` is words in the reply's line, just "Undo" where it
+/// comes right `afterFiles`. The desktop's ConversationUndoTurn.
 struct ConversationUndoTurnButton: View {
     @Environment(AppModel.self) private var model
     let undo: TurnUndo
@@ -11,17 +11,20 @@ struct ConversationUndoTurnButton: View {
     /// The tab's agent is at work.
     let held: Bool
     var inline = false
+    var afterFiles = false
 
     var body: some View {
         if model.canUndoTurn {
             let checking = model.undoTurns.checking.contains(source.terminal)
             Button(action: tap) {
                 if inline {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 15))
+                    Text(afterFiles ? "Undo" : UndoTurnText.label)
                         .foregroundStyle(.secondary)
-                        .frame(width: 34, height: 30)
+                        .fixedSize()
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 30)
                         .contentShape(Rectangle())
+                        .padding(.trailing, -6)
                 } else {
                     Label(UndoTurnText.label, systemImage: "arrow.uturn.backward")
                         .font(.footnote)

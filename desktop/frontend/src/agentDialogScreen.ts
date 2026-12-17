@@ -3,6 +3,7 @@ import { interactivePaneOutputAt, interactiveSessions } from "./components/Inter
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
+import { noteAnswered } from "./conversation/answeredAsk";
 import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
 import { keepMcpText, withMcpText } from "./agentDialogMcpText";
 import { screenDialog } from "./components/terminal/screenDialog";
@@ -50,6 +51,7 @@ export async function answerAgentDialog(
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
   if (!now || !sameDialog(now, shown)) return "changed";
+  noteAnswered(terminalId, now);
   await sendTerminalInput(terminalId, answerKeys(now, option));
   return "sent";
 }
@@ -77,6 +79,7 @@ export async function actOnMcpForm(
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
   if (!now?.mcpForm || !sameDialog(now, shown)) return "changed";
+  if (action.kind === "accept" || action.kind === "decline") noteAnswered(terminalId, now);
   const writes = mcpFormWrites(now.mcpForm, action);
   await sendWrites(terminalId, writes, MCP_FORM_GAP_MS);
   if (action.kind === "text" && writes.length) keepMcpText(terminalId, now.mcpForm, action.text);
@@ -94,6 +97,7 @@ export async function writeAgentDialog(
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
   if (!now || !sameDialog(now, shown)) return "changed";
+  noteAnswered(terminalId, now);
   await sendWrites(terminalId, inputWrites(now, option, text, approve));
   return "sent";
 }

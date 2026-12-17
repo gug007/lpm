@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from "react";
+import { linkAddress } from "../../conversation/linkAddress";
 import { basename } from "../../path";
 import { openExternal } from "../messageLinks";
 import { splitByPaths } from "./answerPaths";
 import { ConversationPathLink } from "./ConversationPathLink";
 
 const URL_RE = /https?:\/\/[^\s<>"'`]+/g;
-const URL_TAIL = /[.,;:!?)\]}'"]+$/;
 
 // A long path shows as its file's name, the whole of it on hover.
 function shownPath(written: string): string {
@@ -29,7 +29,7 @@ export function ConversationPromptText({ text }: { text: string }) {
   const out: ReactNode[] = [];
   let at = 0;
   for (const m of text.matchAll(URL_RE)) {
-    const url = m[0].replace(URL_TAIL, "");
+    const url = linkAddress(m[0]);
     if (m.index > at) out.push(<Fragment key={at}>{withPaths(text.slice(at, m.index))}</Fragment>);
     out.push(
       <a

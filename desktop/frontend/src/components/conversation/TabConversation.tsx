@@ -41,7 +41,7 @@ interface TabConversationProps {
   label: string;
   canFork: boolean;
   canForkCopy: boolean;
-  onFork: (paneId: string, terminalId: string, at?: string) => void;
+  onFork: (paneId: string, terminalId: string, at?: string, draft?: string) => void;
   onForkCopy: (paneId: string, terminalId: string, label: string, at?: string) => void;
   /** Moves a Claude tab to another account; absent where that isn't possible. */
   onSwitchAccount?: (terminalId: string, account: string, label: string) => void;
@@ -95,8 +95,8 @@ export function TabConversation({
   // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.
   const forksAt = canFork && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
-    const toComposer = (text: string) => {
-      if (!insertComposerText(terminalId, historyKey, text, true)) useComposerStore.getState().setOpen(true);
+    const toComposer = (text: string, images?: Record<string, string>) => {
+      if (!insertComposerText(terminalId, historyKey, text, true, images)) useComposerStore.getState().setOpen(true);
     };
     const agentAway = () => {
       const { session, launchCmd } = latest.current;
@@ -123,9 +123,9 @@ export function TabConversation({
           ? ((await loadFileIndex(cwd))?.byName.has(raw) ?? false)
           : (await filesExist([raw], cwd, sshRoot))[0],
       reviewChanges: () => latest.current.onReviewChanges(latest.current.paneId),
-      send: (text) => {
+      send: (input) => {
         if (agentAway()) return false;
-        if (sendToTerminal(projectName, terminalId, text)) return true;
+        if (sendToTerminal(projectName, terminalId, input)) return true;
         toast.error("Couldn't send it. Try from the terminal.");
         return false;
       },
@@ -138,6 +138,12 @@ export function TabConversation({
         forksAt && canForkCopy
           ? (at) => latest.current.onForkCopy(latest.current.paneId, terminalId, latest.current.label, at)
           : undefined,
+      askAside: canFork
+        ? (at, text) => {
+            useComposerStore.getState().setOpen(true);
+            latest.current.onFork(latest.current.paneId, terminalId, forksAt ? at : undefined, formatQuote(text));
+          }
+        : undefined,
       accounts: movable
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
@@ -148,7 +154,7 @@ export function TabConversation({
       openTab: (id) => useAppStore.getState().focusProjectTerminal(projectName, id),
       recent,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, forksAt, canForkCopy, movable, canOpenChats, projectLabel, recent]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, forksAt, canForkCopy, movable, canOpenChats, projectLabel, recent]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);

@@ -64,7 +64,13 @@ internal fun ConversationAnswer(
             onSpokenTap = reading?.onSpokenTap,
             followSpoken = reading?.follow,
             labels = true,
-            ask = if (reply) onCompose else null
+            ask = if (reply) onCompose else null,
+            selectionOffers = selectionOffers(
+                onQuote = { onCompose(quoted(it)) },
+                onAskAside = at?.let { id ->
+                    actions.onAskAside?.let { ask -> { words -> ask(id, words) } }
+                }
+            )
         )
         if (media.made.isNotEmpty()) {
             ConversationMediaMade(media.made, actions.media, Modifier.padding(top = 8.dp))
@@ -90,7 +96,18 @@ internal fun ConversationAnswer(
                             },
                             details = parts,
                             filesOpen = filesOpen,
-                            onFiles = onFiles
+                            onFiles = onFiles,
+                            undo = meta.undo?.takeIf { actions.onUndoTurn != null }?.let { undo ->
+                                { afterFiles ->
+                                    ConversationUndoTurnButton(
+                                        undo,
+                                        actions,
+                                        undoHeld,
+                                        inline = true,
+                                        afterFiles = afterFiles
+                                    )
+                                }
+                            }
                         )
                     }
                 },
@@ -108,7 +125,6 @@ internal fun ConversationAnswer(
                     onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } },
                     pin = pin
                 )
-                meta?.undo?.let { ConversationUndoTurnButton(it, actions, undoHeld, inline = true) }
             }
             val changes = meta?.changes
             if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {

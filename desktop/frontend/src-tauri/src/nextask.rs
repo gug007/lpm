@@ -30,15 +30,30 @@ const LOOKS: [Duration; 3] = [
 /// A question can still be drawn this long after the key that answered it.
 const REDRAW_MS: i64 = 300;
 
-/// When a key that can answer a question last went to each terminal.
-static ANSWERED: LazyLock<Mutex<HashMap<String, i64>>> = LazyLock::new(Default::default);
+/// When a key that can answer a question last went to each terminal, and what its
+/// screen asked then.
+static ANSWERED: LazyLock<Mutex<HashMap<String, (i64, Option<String>)>>> =
+    LazyLock::new(Default::default);
 
-pub fn answered(pane: &str, at: i64) {
-    ANSWERED.lock().unwrap().insert(pane.to_string(), at);
+pub fn answered(app: &AppHandle, pane: &str, at: i64) {
+    let asked = crate::remote::asked_on_screen(app, pane);
+    ANSWERED
+        .lock()
+        .unwrap()
+        .insert(pane.to_string(), (at, asked));
+}
+
+fn last_answer(pane: &str) -> (i64, Option<String>) {
+    ANSWERED
+        .lock()
+        .unwrap()
+        .get(pane)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn answered_at(pane: &str) -> i64 {
-    ANSWERED.lock().unwrap().get(pane).copied().unwrap_or(0)
+    last_answer(pane).0
 }
 
 /// Whether `next`, published over `last`, says its agent went back to work from
@@ -82,6 +97,9 @@ pub fn agent_asks(app: AppHandle, terminal_id: String) {
     let Some(project) = crate::pty::project_of(&pty, &terminal_id) else {
         return;
     };
+    if !asks_next(&app, &terminal_id) {
+        return;
+    }
     let since_answer = now_millis() - answered_at(&terminal_id);
     let store = app.state::<Arc<StatusStore>>();
     for working in store.live_agent_entries_on(&project, &terminal_id) {
@@ -90,6 +108,16 @@ pub fn agent_asks(app: AppHandle, terminal_id: String) {
             crate::socketsrv::publish(&app, &store, &project, asked);
         }
     }
+}
+
+/// Whether `pane` asks another question than the one last answered. That one can
+/// stay on screen for a while: until a slow terminal draws again, and while the
+/// agent runs its hooks.
+fn asks_next(app: &AppHandle, pane: &str) -> bool {
+    let (at, asked) = last_answer(pane);
+    let drew = crate::pty::session(&app.state::<crate::pty::PtyState>(), pane)
+        .is_none_or(|s| s.last_output() > at);
+    drew && crate::remote::asks_anew(app, pane, asked.as_deref())
 }
 
 fn at_work(entry: &StatusEntry, since_answer: i64) -> bool {
@@ -122,7 +150,11 @@ fn follow(app: &AppHandle, asked: StatusEntry, held: Option<StatusEntry>) {
             else {
                 return;
             };
-            let asks = crate::remote::asks_on_screen(&app, pane);
+            let asks = if held.is_some() {
+                crate::remote::asks_on_screen(&app, pane)
+            } else {
+                asks_next(&app, pane)
+            };
             if due(held.is_some(), asks, now_millis() - answered_at(pane)) {
                 let next = held.unwrap_or_else(|| asking(now, &asked));
                 crate::socketsrv::publish(&app, &store, &project, next);

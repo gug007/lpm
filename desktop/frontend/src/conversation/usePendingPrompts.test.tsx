@@ -17,17 +17,27 @@ const ran: ConversationItem = { id: "r", kind: "text", text: "Uploading" };
 let pending: PendingPrompt[] = [];
 let root: Root;
 
+let chats = 0;
+let sessionId = "";
+
 function Probe({ items, live }: { items: ConversationItem[]; live: boolean }) {
   const list: ConversationList = { items, more: false, loaded: true };
-  pending = usePendingPrompts("t1", list, { live, active: true, panels: null }).pending;
+  pending = usePendingPrompts("t1", list, { live, active: true, panels: null, provider: "claude", sessionId }).pending;
   return null;
 }
 
 const show = (items: ConversationItem[], live: boolean) => act(() => root.render(<Probe items={items} live={live} />));
 
+function leave() {
+  act(() => root.unmount());
+  pending = [];
+  root = createRoot(document.createElement("div"));
+}
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
+  sessionId = `s${chats++}`;
   root = createRoot(document.createElement("div"));
 });
 
@@ -54,5 +64,32 @@ describe("usePendingPrompts", () => {
     act(() => notePromptSent("t1", "hello"));
     act(() => vi.advanceTimersByTime(20_000));
     expect(pending.map((p) => [p.text, p.failed])).toEqual([["hello", true]]);
+  });
+
+  it("gives a shell command all the time it takes", () => {
+    show([reply], false);
+    act(() => notePromptSent("t1", "!npm test"));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(pending.map((p) => [p.shell, p.failed])).toEqual([[true, undefined]]);
+
+    show([reply, { id: "p", kind: "prompt", text: "! npm test" }], false);
+    expect(pending).toEqual([]);
+  });
+
+  it("still holds one that failed when the chat is opened again", () => {
+    show([reply], false);
+    act(() => notePromptSent("t1", "hello"));
+    act(() => vi.advanceTimersByTime(20_000));
+    leave();
+    show([reply], false);
+    expect(pending.map((p) => [p.text, p.failed])).toEqual([["hello", true]]);
+  });
+
+  it("settles one that landed while the chat was closed", () => {
+    show([reply], false);
+    act(() => notePromptSent("t1", "/lesson-publish"));
+    leave();
+    show([reply, asked, ran], false);
+    expect(pending).toEqual([]);
   });
 });

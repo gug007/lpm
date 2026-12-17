@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Ellipsis, Reply } from "lucide-react";
+import { Ellipsis, Quote } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { footerWaits } from "../../conversation/replyFooter";
@@ -15,7 +15,6 @@ import { ConversationChangedFiles } from "./ConversationChangedFiles";
 import { ConversationNextSteps } from "./ConversationNextSteps";
 import { ConversationPinMark } from "./ConversationPinMark";
 import { ConversationReplyMeta } from "./ConversationReplyMeta";
-import { ConversationUndoTurn } from "./ConversationUndoTurn";
 import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
 import { MediaShots } from "./media/MediaShots";
@@ -39,6 +38,7 @@ import { useReplyFooter } from "./useReplyFooter";
 // A reply's line says what its turn came to; the files it changed open under it.
 // What lpm made for it shows large under its words, other pictures it names small after that.
 // The newest reply ends with the next steps it offers, as buttons.
+// Words selected in it offer a bar of their own (ConversationSelectionBar).
 // In the compact chat, words in the middle of a turn keep one ⋯ in the column's
 // margin, holding the rest, so nothing covers their last line.
 export function ConversationAnswer({
@@ -122,7 +122,7 @@ export function ConversationAnswer({
       className={`group/entry relative min-w-0 text-[var(--text-primary)] ${compact ? "leading-normal" : "leading-[1.55]"}`}
     >
       <ConversationPinMark pin={pin} />
-      <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
+      <div ref={shown} data-answer className={lead ? "flex flex-col gap-2.5" : undefined}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
         <NextStepsContext.Provider value={latest ? nextSteps : null}>
           <ConversationMarkdown text={text} answer followUps={reply} />
@@ -138,12 +138,11 @@ export function ConversationAnswer({
           actions={[
             ...(inRow.copy ? [copyAction(shownText)] : []),
             ...(readAloud && inRow.read ? [readAloud] : []),
-            ...(inRow.quote ? [{ ...quoteIt, icon: Reply }] : []),
+            ...(inRow.quote ? [{ ...quoteIt, icon: Quote }] : []),
             ...(pin.action && inRow.pin ? [pin.action] : []),
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
         />
-        {reply && meta?.undo && <ConversationUndoTurn undo={meta.undo} inline />}
         {reply && meta && (
           <ConversationReplyMeta
             meta={meta}

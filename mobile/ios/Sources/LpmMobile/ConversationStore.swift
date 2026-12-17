@@ -64,6 +64,8 @@ struct PendingPrompt: Identifiable, Equatable {
     let queued: Bool
     /// Sent without scrolling: the reader stays where they are.
     var stay = false
+    /// A "!" command, which the conversation holds only once it has run.
+    var shell: Bool { text.hasPrefix("!") }
     /// Never showed up in the conversation: it didn't reach the agent.
     var failed = false
 }
@@ -349,6 +351,7 @@ final class ConversationStore {
         let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
         let prompt = PendingPrompt(text: text, queued: busy, stay: stay)
         lists[terminal, default: ConversationList()].sending.append(prompt)
+        guard !prompt.shell else { return }
         Task { [weak self] in
             repeat {
                 try? await Task.sleep(for: Self.sendingLapse)

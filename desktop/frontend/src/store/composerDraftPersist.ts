@@ -133,6 +133,11 @@ function hookUnload(): void {
   window.addEventListener("pagehide", flushPending);
 }
 
+/** Writes a draft at once, for a tab another window may be about to show. */
+export function persistDraft(historyKey: string, draft: ComposerDraft): void {
+  write(historyKey, draft);
+}
+
 // The draft is held by reference and serialized only at fire time: the composer
 // keeps mutating that same object as the user types, so one timer per key covers
 // every keystroke in the window without re-cloning image maps on each one.

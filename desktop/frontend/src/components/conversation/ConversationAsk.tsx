@@ -7,6 +7,7 @@ import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
 import { sameQuestion, stepAsked } from "../../conversation/ask";
+import { forgetOwnAnswers, handBackOwnAnswer } from "../../conversation/ownAnswer";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
@@ -23,12 +24,14 @@ import { ConversationAskStep } from "./ConversationAskStep";
 import { ConversationAskTabs } from "./ConversationAskTabs";
 import { ConversationAskQuestion } from "./ConversationAskQuestion";
 import { ConversationScreenTail } from "./ConversationScreenTail";
+import { MORE_BELOW, PINNED } from "./askPinned";
 import { ASK_CARD } from "./conversationScope";
+import { useAskHighlight } from "./useAskHighlight";
 
 const NO_STEPS: ToolItem[] = [];
 // Where it's given less room than it takes, what it's about gives way first,
-// then the card scrolls.
-const CARD = `group/ask flex min-h-0 flex-col gap-2.5 overflow-y-auto rounded-[14px] p-3.5 ${ASK_CARD}`;
+// then the card scrolls under its answers.
+const CARD = `group/ask @container flex min-h-0 scroll-pb-14 flex-col gap-2.5 overflow-y-auto rounded-[14px] p-[13px] ${ASK_CARD}`;
 // After a form action's keys, before the next is worked out from the screen.
 const SETTLE_MS = 150;
 // A question still up this long after its answer didn't take it, or is the same one
@@ -106,6 +109,7 @@ export function ConversationAsk({
     if (!fromBox || !ends(fromBox.dialog, fromBox.option)) return;
     answered.current = dialog;
     setSent(true);
+    forgetOwnAnswers(terminalId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromBox]);
   useEffect(() => {
@@ -113,6 +117,7 @@ export function ConversationAsk({
     const timer = setTimeout(() => setSent(false), dialog ? STUCK_MS : UNREAD_MS);
     return () => clearTimeout(timer);
   }, [sent, dialog]);
+  useAskHighlight(card, dialog);
   const shown = !!dialog && !sent;
   useLayoutEffect(() => {
     if (!late) return;
@@ -165,7 +170,10 @@ export function ConversationAsk({
     answerAgentDialog(terminalId, dialog, option)
       .then((result) => {
         if (result === "changed") return setChanged(true);
-        if (ends(dialog, option)) close(!!option.chat || refuses(option) || !!dialog.tabs);
+        if (!ends(dialog, option)) return;
+        close(!!option.chat || refuses(option) || !!dialog.tabs);
+        if (option.chat) handBackOwnAnswer(terminalId);
+        else forgetOwnAnswers(terminalId);
       })
       .catch(failed);
   };
@@ -187,7 +195,10 @@ export function ConversationAsk({
     actOnAgentDialog(terminalId, dialog, action)
       .then((result) => {
         if (result === "changed") setChanged(true);
-        else if (action.kind === "cancel") close(true);
+        else if (action.kind === "cancel") {
+          close(true);
+          handBackOwnAnswer(terminalId);
+        }
       })
       .catch(failed);
   };
@@ -231,6 +242,7 @@ export function ConversationAsk({
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.key === " " && e.target instanceof HTMLButtonElement) return;
     const key = askKey(e, dialog);
     if (!key) return;
     e.preventDefault();
@@ -246,7 +258,7 @@ export function ConversationAsk({
   const inBox = boxed && sameDialog(boxed.dialog, dialog) ? boxed.option.key : null;
   const listed = !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
   const options = (
-    <div className={listed ? "flex min-w-0 flex-1 flex-col gap-1.5" : "flex flex-wrap gap-1.5"}>
+    <div className={listed ? "flex min-w-0 flex-1 flex-col gap-1.5" : `flex flex-wrap gap-1.5 ${PINNED}`}>
       {dialog.options.map((option) => (
         <ConversationAskOption
           key={option.key}
@@ -298,7 +310,7 @@ export function ConversationAsk({
         />
       )}
       {dialog.submit && (
-        <div className="flex">
+        <div className={`flex ${PINNED}`}>
           <ConversationAskOption option={dialog.submit} listed={false} onPick={pick} />
         </div>
       )}
@@ -321,6 +333,7 @@ export function ConversationAsk({
       {changed && (
         <p className="text-xs text-[var(--accent-red-text)]">The question changed on screen. Look again.</p>
       )}
+      {listed && !dialog.submit && <div aria-hidden="true" className={MORE_BELOW} />}
     </section>
   );
 }

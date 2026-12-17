@@ -344,3 +344,22 @@ fn reasoning_reads_how_long_it_took_and_its_summary() {
         "**Planning the fix**\n\nStart with the queue."
     );
 }
+
+#[test]
+fn a_pasted_picture_leaves_no_mark_in_the_words() {
+    let items = parse(&[item(
+        "1",
+        json!({"type": "UserMessage", "content": [
+            {"type": "local_image", "path": "/tmp/shot.png"},
+            {"type": "text", "text": "[Image #1] make it taller"},
+        ]}),
+    )]);
+    match &items[0].body {
+        Body::Prompt { text, images, .. } => {
+            assert_eq!((text.as_str(), *images), ("make it taller", 1));
+        }
+        other => panic!("not a prompt: {other:?}"),
+    }
+    let written = parse(&[asked("1", "what is [Image #1]?")]);
+    assert!(matches!(&written[0].body, Body::Prompt { text, .. } if text == "what is [Image #1]?"));
+}

@@ -7,9 +7,12 @@ use crate::agent_conversation::{
     PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_artifact::Artifacts;
-use crate::agent_conversation_outcome::test_summary;
+use crate::agent_conversation_claude::without_image_marks;
+use crate::agent_conversation_codex_commands::{command_run, script};
+use crate::agent_conversation_codex_edits::file_changes;
+use crate::agent_conversation_codex_turns::{compacted_by_hand, place, place_by_time, Current};
 use crate::agent_conversation_thought as thought;
-use crate::agent_conversation_tools::{exited, files, last_line, one_line, short_command, tried};
+use crate::agent_conversation_tools::{last_line, one_line, tried};
 use crate::agent_conversation_turn::{Context, TurnTally};
 use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
@@ -24,6 +27,7 @@ pub(crate) struct CodexParser {
     /// Turns were taken away from before what was read.
     lost: bool,
     turn: TurnTally,
+    current: Current,
     artifacts: Artifacts,
 }
 
@@ -55,6 +59,7 @@ impl CodexParser {
             return;
         };
         if str_of(&record, "type") == "turn_context" {
+            self.current.is(payload);
             self.turn.codex_context(payload);
             return;
         }
@@ -66,7 +71,10 @@ impl CodexParser {
                 self.turn.write(&mut self.items);
             }
             "item_completed" => self.completed(payload, at),
+            "task_started" => self.current.is(payload),
+            "task_complete" => self.ended(payload, at),
             "turn_aborted" => {
+                self.current.ended(payload);
                 let id = format!("{}:aborted", str_of(payload, "turn_id"));
                 self.push(id, at, notice(NoticeKind::Interrupted, "Interrupted"));
             }
@@ -93,24 +101,21 @@ impl CodexParser {
             "UserMessage" => {
                 let text = texts(item).join("\n\n");
                 let images = list(item, "content").filter(|b| is_image(b)).count();
+                let text = match images {
+                    0 => text,
+                    _ => without_image_marks(&text),
+                };
                 if !text.is_empty() || images > 0 {
-                    let text = capped(&text, PROMPT_CHARS);
-                    let body = Body::Prompt {
-                        text,
-                        images,
-                        turn: None,
-                        origin: None,
-                        checkpoint: None,
-                    };
-                    self.push(id, at, body);
+                    self.push(id, at, prompt(&text, images));
                     self.turn.started(self.items.len() - 1);
                 }
             }
             "AgentMessage" => self.said(id, at, &texts(item).join("\n\n")),
             "Plan" => self.said(id, at, str_of(item, "text")),
-            "CommandExecution" => self.push(id, at, Body::Tool(command_run(item))),
+            "CommandExecution" => self.ran(id, at, payload, item),
             "FileChange" => {
-                for (n, call) in file_changes(item).into_iter().enumerate() {
+                for (n, mut call) in file_changes(item).into_iter().enumerate() {
+                    settle(&mut call, item);
                     self.push(format!("{id}#{n}"), at, Body::Tool(call));
                 }
             }
@@ -162,6 +167,47 @@ impl CodexParser {
         }
     }
 
+    /// A command, in the turn it was started in.
+    fn ran(&mut self, id: String, at: Option<i64>, payload: &Value, item: &Value) {
+        let run = Body::Tool(command_run(item));
+        if str_of(item, "source") == "user_shell" {
+            let to = at.map_or(self.items.len(), |at| place_by_time(&self.items, at));
+            let typed = prompt(&format!("! {}", script(item)), 0);
+            self.insert(to, format!("{id}#typed"), at, typed);
+            return self.insert(to + 1, id, at, run);
+        }
+        let turn = str_of(payload, "turn_id");
+        if !self.current.past(turn) {
+            return self.push(id, at, run);
+        }
+        match at.and_then(|at| place(&self.items, turn, at)) {
+            Some(to) => self.insert(to, id, at, run),
+            None => {
+                self.lost = true;
+                self.push(id, at, run);
+            }
+        }
+    }
+
+    /// A turn that's over: why, when it failed, and the prompt a /compact was.
+    fn ended(&mut self, payload: &Value, at: Option<i64>) {
+        self.current.ended(payload);
+        let turn = str_of(payload, "turn_id");
+        let reason = error(payload);
+        if !reason.is_empty() {
+            let reason = capped(reason, TEXT_CHARS);
+            self.push(
+                format!("{turn}:error"),
+                at,
+                notice(NoticeKind::Error, &reason),
+            );
+        }
+        if let Some(to) = compacted_by_hand(&self.items, turn) {
+            let began = self.items[to].at;
+            self.insert(to, format!("{turn}:compact"), began, prompt("/compact", 0));
+        }
+    }
+
     fn message(&mut self, record: &Value, payload: &Value, at: Option<i64>) {
         if self.typed {
             return;
@@ -169,13 +215,7 @@ impl CodexParser {
         let text = texts(payload).join("\n\n");
         let id = self.untyped_id(str_of(record, "timestamp"));
         let body = match str_of(payload, "role") {
-            "user" if !injected(&text) => Body::Prompt {
-                text: capped(&text, PROMPT_CHARS),
-                images: 0,
-                turn: None,
-                origin: None,
-                checkpoint: None,
-            },
+            "user" if !injected(&text) => prompt(&text, 0),
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),
                 media: Vec::new(),
@@ -223,6 +263,25 @@ impl CodexParser {
     fn push(&mut self, id: String, at: Option<i64>, body: Body) {
         self.items.push(Item { id, at, body });
     }
+
+    fn insert(&mut self, to: usize, id: String, at: Option<i64>, body: Body) {
+        let opens_turn = to == self.items.len() && matches!(body, Body::Prompt { .. });
+        self.items.insert(to, Item { id, at, body });
+        self.turn.inserted(to);
+        if opens_turn {
+            self.turn.started(to);
+        }
+    }
+}
+
+fn prompt(text: &str, images: usize) -> Body {
+    Body::Prompt {
+        text: capped(text, PROMPT_CHARS),
+        images,
+        turn: None,
+        origin: None,
+        checkpoint: None,
+    }
 }
 
 /// The words in a list of them: strings, or parts that hold a "text".
@@ -249,6 +308,8 @@ fn matters(line: &str, typed: bool) -> bool {
         || line.contains("\"turn_context\"")
         || line.contains("\"token_count\"")
         || line.contains("\"turn_aborted\"")
+        || line.contains("\"task_started\"")
+        || line.contains("\"task_complete\"")
         || line.contains("\"thread_rolled_back\"")
         || (!typed && line.contains("\"type\":\"message\""))
 }
@@ -283,7 +344,7 @@ fn injected(text: &str) -> bool {
 
 /// A call still running reads as it goes ("Running"), one that's over as it went
 /// ("Ran"), and one that failed says why when Codex does.
-fn settle(call: &mut ToolCall, item: &Value) {
+pub(crate) fn settle(call: &mut ToolCall, item: &Value) {
     match str_of(item, "status") {
         "failed" | "declined" => {
             call.over(ToolState::Failed);
@@ -297,122 +358,10 @@ fn settle(call: &mut ToolCall, item: &Value) {
     }
 }
 
-fn command_run(item: &Value) -> ToolCall {
-    let parsed: Vec<&Value> = list(item, "parsed_cmd").collect();
-    let every = |kind: &str| !parsed.is_empty() && parsed.iter().all(|p| str_of(p, "type") == kind);
-    let mut call = if every("read") {
-        let paths: Vec<&str> = parsed.iter().map(|p| str_of(p, "path")).collect();
-        let mut call = ToolCall::new(What::Read, "Reading", files(&paths))
-            .code()
-            .then("Read");
-        if let [one] = paths[..] {
-            call.path = absolute(one, str_of(item, "cwd"));
-        }
-        call
-    } else if every("search") {
-        ToolCall::new(
-            What::Search,
-            "Searching",
-            one_line(str_of(parsed[0], "query")),
-        )
-        .code()
-        .then("Searched")
-    } else if every("list_files") {
-        match one_line(str_of(parsed[0], "path")) {
-            path if path.is_empty() => ToolCall::new(What::Search, "Listing", "files"),
-            path => ToolCall::new(What::Search, "Listing", path).code(),
-        }
-        .then("Listed")
-    } else {
-        ToolCall::new(What::Run, "Running", short_command(&script(item)))
-            .code()
-            .then("Ran")
-    };
-    settle(&mut call, item);
-    let tests = (call.what == What::Run && call.state != ToolState::Running)
-        .then(|| test_summary(output(item)))
-        .flatten();
-    if let Some(tests) = tests {
-        call.note = tests;
-    } else if let Some(code) = item.get("exit_code").and_then(Value::as_i64) {
-        if code != 0 && call.state == ToolState::Failed {
-            call.note = exited(code, output(item));
-        }
-    } else if str_of(item, "status") == "declined" {
-        call.note = "denied".into();
-    }
-    call
-}
-
 /// Why a call failed, as Codex writes it: a string, or `{ message }`.
 pub(crate) fn error(item: &Value) -> &str {
     let error = item.get("error").unwrap_or(&Value::Null);
     error.as_str().unwrap_or_else(|| str_of(error, "message"))
-}
-
-/// What a command printed.
-pub(crate) fn output(item: &Value) -> &str {
-    ["aggregated_output", "formatted_output", "stdout"]
-        .iter()
-        .map(|key| str_of(item, key))
-        .find(|text| !text.is_empty())
-        .unwrap_or_default()
-}
-
-/// What the shell was given to run.
-pub(crate) fn script(item: &Value) -> String {
-    let words: Vec<&str> = list(item, "command").filter_map(Value::as_str).collect();
-    match words[..] {
-        [_, flag, script] if flag.starts_with('-') || flag.starts_with('/') => script.to_string(),
-        _ => words.join(" "),
-    }
-}
-
-/// Codex names a file as its command did, from the folder it ran in.
-pub(crate) fn absolute(path: &str, cwd: &str) -> String {
-    let rooted = path.starts_with(['/', '\\', '~']) || path.as_bytes().get(1) == Some(&b':');
-    if rooted || cwd.is_empty() {
-        return path.to_string();
-    }
-    format!("{}/{path}", cwd.trim_end_matches(['/', '\\']))
-}
-
-/// Each file of a change, in the order of their paths.
-fn file_changes(item: &Value) -> Vec<ToolCall> {
-    let Some(changes) = item.get("changes").and_then(Value::as_object) else {
-        return Vec::new();
-    };
-    changes
-        .iter()
-        .map(|(path, change)| {
-            let kind = str_of(change, "type");
-            let (doing, done) = match kind {
-                "add" => ("Creating", "Created"),
-                "delete" => ("Deleting", "Deleted"),
-                _ => ("Editing", "Edited"),
-            };
-            let mut call = ToolCall::file(What::Edit, doing, path).then(done);
-            match kind {
-                "add" => call.added = Some(str_of(change, "content").lines().count()),
-                "delete" => {}
-                _ => {
-                    let (added, removed) = diff_counts(str_of(change, "unified_diff"));
-                    (call.added, call.removed) = (Some(added), Some(removed));
-                }
-            }
-            settle(&mut call, item);
-            call
-        })
-        .collect()
-}
-
-fn diff_counts(diff: &str) -> (usize, usize) {
-    let counted = |sign: char, header: &str| {
-        diff.lines()
-            .filter(|line| line.starts_with(sign) && !line.starts_with(header))
-            .count()
-    };
-    (counted('+', "+++ "), counted('-', "--- "))
 }
 
 fn web_search(item: &Value) -> Option<ToolCall> {

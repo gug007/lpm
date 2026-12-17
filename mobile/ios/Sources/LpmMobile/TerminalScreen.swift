@@ -146,6 +146,8 @@ struct TerminalScreen: View {
                                               ? { model.forkTerminal(term, at: $0, onSpawn: openSpawned) } : nil,
                                           onForkCopy: model.canUseTabMenu && term.canForkCopy && term.cli == "claude"
                                               ? { forkingAt = $0 } : nil,
+                                          onAskAside: model.canUseTabMenu && term.canFork
+                                              ? { model.askAside(term, at: $0, about: $1, onSpawn: openSpawned) } : nil,
                                           onRunCommand: model.canTypeInNewTerminal
                                               ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil,
                                           onOpenTerminal: openSpawned)

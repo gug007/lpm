@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { runsAsShell } from "../composerShell";
+import { Kept } from "./kept";
 import type { ConversationList } from "./list";
 import { isCommand, newestSettled, onPromptSent, settlePending, type PendingPrompt } from "./pending";
 import { useCommandPanel, type PanelAgent } from "./useCommandPanel";
@@ -9,6 +11,15 @@ const LAPSE_MS = 12_000;
 
 let nextId = 0;
 
+interface Left {
+  pending: PendingPrompt[];
+  known: string | null | undefined;
+}
+
+// The prompts still on their way as each chat was left for its terminal, or
+// that never got there: they're back with the chat.
+const left = new Kept<Left>(20);
+
 // The prompts sent to this tab that its conversation doesn't hold yet, oldest
 // first, and a way to put away one that failed. Settled before paint, so a
 // prompt never shows twice. `panels` is the agent whose commands can open one in
@@ -16,23 +27,44 @@ let nextId = 0;
 export function usePendingPrompts(
   terminalId: string,
   list: ConversationList,
-  { live, active, panels }: { live: boolean; active: boolean; panels: PanelAgent | null },
+  {
+    live,
+    active,
+    panels,
+    provider,
+    sessionId,
+  }: { live: boolean; active: boolean; panels: PanelAgent | null; provider: string; sessionId: string },
 ) {
-  const [pending, setPending] = useState<PendingPrompt[]>([]);
+  const chat = `${terminalId}\u0000${sessionId}`;
+  const [pending, setPending] = useState<PendingPrompt[]>(() => left.get(chat)?.pending ?? []);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
   const listRef = useRef(list);
   listRef.current = list;
   const liveRef = useRef(live);
   liveRef.current = live;
-  const known = useRef<string | null | undefined>(undefined);
+  const known = useRef<string | null | undefined>(left.get(chat)?.known);
   const idleSince = useRef(Date.now());
 
   useEffect(
     () =>
-      onPromptSent(terminalId, (text, stay) => {
+      onPromptSent(terminalId, (sent, stay) => {
         const queued = liveRef.current && listRef.current.items.length > 0;
-        setPending((was) => [...was, { id: `pending:${nextId++}`, text, at: Date.now(), queued, ...(stay && { stay }) }]);
+        const shell = runsAsShell(provider, sent.text);
+        setPending((was) => [
+          ...was,
+          { id: `pending:${nextId++}`, ...sent, at: Date.now(), queued, ...(shell && { shell }), ...(stay && { stay }) },
+        ]);
       }),
-    [terminalId],
+    [terminalId, provider],
+  );
+
+  useEffect(
+    () => () => {
+      // Whether a panel is still up is read afresh.
+      left.set(chat, { pending: pendingRef.current.filter((prompt) => !prompt.panel), known: known.current });
+    },
+    [chat],
   );
 
   useLayoutEffect(() => {
@@ -50,7 +82,7 @@ export function usePendingPrompts(
 
   useEffect(() => {
     // Only the screen tells what became of some commands, and it's read while the chat shows.
-    const judged = (prompt: PendingPrompt) => !prompt.failed && !prompt.panel && (active || !panels || !isCommand(prompt));
+    const judged = (prompt: PendingPrompt) => !prompt.failed && !prompt.panel && !prompt.shell && (active || !panels || !isCommand(prompt));
     const waiting = pending.filter(judged);
     if (live || waiting.length === 0) return;
     const due = (prompt: PendingPrompt) => Math.max(prompt.at, idleSince.current) + LAPSE_MS;

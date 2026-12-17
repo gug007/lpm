@@ -19,7 +19,7 @@ export function useSentPrompts(
   setUnfolded: Dispatch<SetStateAction<ReadonlySet<string>>>,
 ): SentNote {
   const [sent, flashSent] = useConfirmFlash();
-  const shown = useRef(0);
+  const shown = useRef(pending.length);
   useLayoutEffect(() => {
     const grew = pending.length > shown.current;
     shown.current = pending.length;

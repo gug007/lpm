@@ -7,6 +7,7 @@
 import {
   deletePersistedDraft,
   loadPersistedDraft,
+  persistDraft,
   schedulePersistDraft,
 } from "./composerDraftPersist";
 import { forgetChips } from "./composerChipMemory";
@@ -211,6 +212,14 @@ export function deliverPromptDraft(
     return;
   }
   saveComposerDraft(terminalId, { tabs: [tab], activeTabId: tab.id, history: [] }, durable);
+}
+
+// What a tab about to open has waiting in its input. Only on disk, where the
+// composer looks for it: the window that shows the tab may not be this one, and
+// a copy held here would still count as unsent once it's sent from there.
+export function startComposerDraft(historyKey: string, text: string): void {
+  const tab = tabFromPrompt(text, {});
+  persistDraft(historyKey, { tabs: [tab], activeTabId: tab.id, history: [] });
 }
 
 // Text such as an "@path" mention handed to a terminal's input from elsewhere in

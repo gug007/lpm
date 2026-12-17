@@ -21,7 +21,9 @@
 //   has drawn nothing for SILENCE_MS since the agent last reported — unless its
 //   transcript shows the turn still going, as it does while Claude's fullscreen
 //   view is scrolled away from its spinner (claude_turn.rs) — and any entry
-//   whose reported pid is dead. A session whose finish is being held
+//   whose reported pid is dead. A Codex turn that died on an error is said to
+//   have failed as soon as its pane goes quiet, its rollout telling
+//   (codex_turn.rs). A session whose finish is being held
 //   (donehold.rs) or whose sub-agents still work draws nothing while it waits,
 //   and is left alone.
 //
@@ -30,7 +32,9 @@
 use crate::agentkind::AgentKind;
 use crate::claude_turn::QueueWatch;
 use crate::pty::{PtySession, PtyState};
-use crate::status::{now_millis, StatusEntry, StatusStore, STATUS_RUNNING, STATUS_WAITING};
+use crate::status::{
+    now_millis, same_report, StatusEntry, StatusStore, STATUS_ERROR, STATUS_RUNNING, STATUS_WAITING,
+};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
@@ -179,7 +183,7 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         return;
     }
     if key.is_some() || input.contains(&b'\r') {
-        crate::nextask::answered(&sess.id, now);
+        crate::nextask::answered(app, &sess.id, now);
     }
     let Some(key) = key else {
         return;
@@ -482,6 +486,16 @@ fn sweep(app: &AppHandle) -> bool {
             if store.clear_if_unchanged(&project, &entry.key, &entry) {
                 changed.insert(project);
             }
+        } else if !waiting_on_work
+            && sess.is_some_and(|s| gone_quiet(&entry, s.last_output(), now))
+            && crate::codex_turn::failed(app, &project, &entry)
+        {
+            if store
+                .get(&project, &entry.key)
+                .is_some_and(|held| same_report(&held, &entry))
+            {
+                crate::socketsrv::publish(app, &store, &project, errored(&entry));
+            }
         } else {
             left = true;
         }
@@ -523,6 +537,27 @@ fn is_stale(
         && !waiting_on_work
         && !sess.output_paused()
         && silent(entry, sess.last_output(), now, goes_on)
+}
+
+/// Whether a working entry has drawn nothing for longer than it goes between
+/// frames. A tool call can; no turn dies in the middle of one.
+fn gone_quiet(entry: &StatusEntry, last_output: i64, now: i64) -> bool {
+    let heard = last_output.max(entry.timestamp).max(entry.reported_at);
+    entry.value == STATUS_RUNNING && !entry.tool && now - heard >= QUIET_MS
+}
+
+/// What the agent's own hook would report of a turn that died on an error.
+fn errored(running: &StatusEntry) -> StatusEntry {
+    StatusEntry {
+        key: running.key.clone(),
+        value: STATUS_ERROR.into(),
+        icon: "warning".into(),
+        color: "#ef4444".into(),
+        timestamp: now_millis(),
+        pane_id: running.pane_id.clone(),
+        reporter_pid: running.reporter_pid,
+        ..Default::default()
+    }
 }
 
 /// Whether a working entry has gone quiet for longer than it can while at work:

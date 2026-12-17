@@ -60,6 +60,8 @@ internal fun ConversationRoute(
     projectPath: (String) -> String? = { null },
     onFork: ((String) -> Unit)? = null,
     onForkCopy: ((String) -> Unit)? = null,
+    /** Asks about words of an entry, by its id, in a fork; null for an agent that can't fork. */
+    onAskAside: ((at: String, words: String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     onRunCommand: ((String) -> Unit)? = null,
     /** Puts another of the project's tabs on screen; null where it can't. */
@@ -182,6 +184,7 @@ internal fun ConversationRoute(
         onShowTerminal,
         onFork,
         onForkCopy,
+        onAskAside,
         onRunCommand,
         onOpenTerminal,
         reading,
@@ -215,6 +218,7 @@ internal fun ConversationRoute(
             undoChecking = { undoChecking.value },
             onFork = onFork,
             onForkCopy = onForkCopy,
+            onAskAside = onAskAside,
             onRunCommand = onRunCommand,
             onPick = { option -> ask?.let { viewModel.pick(it, option) } },
             onAnswerInComposer = { option ->

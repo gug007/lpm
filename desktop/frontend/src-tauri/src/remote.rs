@@ -80,6 +80,7 @@ mod mcp_text;
 mod mentions;
 mod notify_levels;
 mod open_tab;
+mod own_answer;
 mod paused;
 pub(crate) mod peer_ask;
 mod phone_jobs;
@@ -110,7 +111,7 @@ mod withdraw;
 mod undo_turn;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
-pub(crate) use dialog::{asks_on_screen, sees_screens};
+pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sees_screens};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};

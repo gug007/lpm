@@ -100,7 +100,10 @@ data class PendingPrompt(
     val failed: Boolean = false,
     /** Sent without scrolling: the reader stays where they are. */
     val stay: Boolean = false
-)
+) {
+    /** A "!" command, which the conversation holds only once it has run. */
+    val shell: Boolean get() = text.startsWith("!")
+}
 
 /** What a tool call's opened line shows. */
 sealed interface ConversationDetail {

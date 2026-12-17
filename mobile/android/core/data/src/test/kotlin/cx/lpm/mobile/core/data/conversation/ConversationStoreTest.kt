@@ -396,6 +396,18 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a shell command has all the time it takes`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        f.h.terminals.submit(TERM, "!npm test")
+        settleAlive(f.socket, 60_000)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
+        assertTrue(f.list.sending.single().shell)
+    }
+
+    @Test
     fun `a prompt that shows up settles the oldest still on its way, not a failed one`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())

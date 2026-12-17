@@ -14,7 +14,7 @@ interface Pressed {
 /** What a key pressed on the question card does, as it would in the terminal:
  *  a number or Enter answers, Tab and ←/→ move between a form's questions, Tab
  *  presses a pick-many question's Submit,
- *  ↑/↓ move the highlight, n writes a preview's note and Esc cancels. */
+ *  ↑/↓ move the highlight, Space ticks the highlighted box, n writes a preview's note and Esc cancels. */
 export function askKey(e: Pressed, dialog: AgentDialog): AskKey {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   const form = !!dialog.tabs;
@@ -32,11 +32,12 @@ export function askKey(e: Pressed, dialog: AgentDialog): AskKey {
       return { form: { kind: "cancel" } };
     case "n":
       return dialog.note !== undefined ? { note: true } : null;
-    case "Enter": {
-      const on = dialog.options.find((option) => option.selected) ?? (dialog.submit?.selected ? dialog.submit : undefined);
-      return on ? { pick: on } : null;
-    }
+    case " ":
+      return pickOf(dialog.options.find((option) => option.selected && option.checked !== undefined));
+    case "Enter":
+      return pickOf(dialog.options.find((option) => option.selected) ?? (dialog.submit?.selected ? dialog.submit : undefined));
   }
-  const option = /^\d$/.test(e.key) ? dialog.options.find((o) => o.key === e.key) : undefined;
-  return option ? { pick: option } : null;
+  return pickOf(/^\d$/.test(e.key) ? dialog.options.find((o) => o.key === e.key) : undefined);
 }
+
+const pickOf = (option: AgentDialogOption | undefined): AskKey => (option ? { pick: option } : null);

@@ -29,6 +29,15 @@ describe("askKey", () => {
     expect(press("7", prompt)).toBeNull();
   });
 
+  it("ticks the highlighted box of a pick-many question with Space", () => {
+    const box = (key: string, selected: boolean) => ({ ...prompt.options[0], key, selected, checked: false });
+    const submit = { ...prompt.options[0], key: "submit", label: "Submit", selected: false };
+    const many: AgentDialog = { ...prompt, options: [box("1", false), box("2", true)], submit };
+    expect(press(" ", many)).toEqual({ pick: many.options[1] });
+    expect(press(" ", { ...many, options: [box("1", false)], submit: { ...submit, selected: true } })).toBeNull();
+    expect(press(" ", prompt)).toBeNull();
+  });
+
   it("moves between a form's questions, and only a form's", () => {
     expect(press("Tab", form)).toEqual({ form: { kind: "step", by: 1 } });
     expect(press("Tab", form, { shiftKey: true })).toEqual({ form: { kind: "step", by: -1 } });

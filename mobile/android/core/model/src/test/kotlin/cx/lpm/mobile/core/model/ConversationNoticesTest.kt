@@ -2,7 +2,9 @@ package cx.lpm.mobile.core.model
 
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversationNoticesTest {
@@ -31,6 +33,16 @@ class ConversationNoticesTest {
             ConversationItem("e", Kind.Notice("API Error", ConversationNoticeKind.Error), 70_000)
         )
         assertEquals(mapOf("n" to 64), ConversationNotices.stoppedAfter(items))
+    }
+
+    @Test
+    fun `only a Codex turn that failed last has died`() {
+        val prompt = ConversationItem("p", Kind.Prompt("p", 0))
+        val error =
+            ConversationItem("e", Kind.Notice("Usage limit", ConversationNoticeKind.Error))
+        assertTrue(ConversationNotices.died(listOf(prompt, error), codex = true))
+        assertFalse(ConversationNotices.died(listOf(prompt, error), codex = false))
+        assertFalse(ConversationNotices.died(listOf(prompt, error, prompt), codex = true))
     }
 
     @Test

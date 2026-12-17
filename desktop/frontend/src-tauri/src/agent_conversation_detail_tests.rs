@@ -166,6 +166,21 @@ fn a_codex_change_shows_the_file_its_line_is_about() {
 }
 
 #[test]
+fn a_renamed_codex_file_is_the_one_it_became() {
+    let (_dir, transcript) = written(
+        AgentProvider::Codex,
+        &[
+            json!({"payload": {"type": "item_completed", "turn_id": "turn", "item": {
+                "type": "FileChange", "id": "f",
+                "changes": {"/p/a.ts": {"type": "update", "unified_diff": "@@ -1 +1 @@\n-x\n+y", "move_path": "/p/b.ts"}},
+            }}}),
+        ],
+    );
+    let parts = read(&transcript, "turn:f#0").unwrap().unwrap();
+    assert_eq!(brief(&parts)[0], ("File", Style::Code, "/p/b.ts"));
+}
+
+#[test]
 fn a_subagent_shows_its_report_without_what_claude_code_adds() {
     let parts = claude_call(
         "Agent",

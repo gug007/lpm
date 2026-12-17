@@ -5,17 +5,11 @@ import { FLOATING_PILL, FLOATING_SURFACE } from "./conversationScope";
 
 // Back to the words being read, once the reader scrolled away from them in this
 // conversation. Closing it leaves them where they are.
-export function ConversationBackToReading({
-  scroller,
-  lower,
-}: {
-  scroller: RefObject<HTMLElement | null>;
-  lower: boolean;
-}) {
+export function ConversationBackToReading({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
   const lost = useLostReading((s) => (s.lost && s.lost.scroller === scroller.current ? s.lost : null));
   if (!lost) return null;
   return (
-    <div className={`${FLOATING_PILL} ${FLOATING_SURFACE} ${lower ? "top-12" : "top-3"} z-20`}>
+    <div className={`${FLOATING_PILL} ${FLOATING_SURFACE} top-3 z-20`}>
       <button
         type="button"
         onClick={lost.back}

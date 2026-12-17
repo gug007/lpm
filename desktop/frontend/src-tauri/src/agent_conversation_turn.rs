@@ -59,6 +59,13 @@ impl TurnTally {
         self.replies.clear();
     }
 
+    /// An entry was put in at `to`, ahead of those that follow.
+    pub(crate) fn inserted(&mut self, to: usize) {
+        if let Some(at) = self.prompt.as_mut().filter(|at| **at >= to) {
+            *at += 1;
+        }
+    }
+
     /// Entries from `len` on were taken away.
     pub(crate) fn cut(&mut self, len: usize) {
         if self.prompt.is_some_and(|at| at >= len) {

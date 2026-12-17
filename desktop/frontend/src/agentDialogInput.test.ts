@@ -151,21 +151,28 @@ describe("answering from a text box", () => {
     expect(answerKeys(dialog, dialog.options[1])).toBe("2");
   });
 
-  it("writes the answer in: to the box, cleared, typed on one line, then Enter", () => {
+  it("writes the answer in: to the box, cleared, its lines in one paste, then Enter", () => {
     const dialog = parseAgentDialog(CITY("Lisb"), COLS)!;
-    expect(inputWrites(dialog, dialog.options[2], " Lisbon,\nthen Porto ")).toEqual([
+    expect(inputWrites(dialog, dialog.options[2], " Lisbon,\r\n\n then  Porto\x1b ")).toEqual([
       `${DOWN}${DOWN}`,
       "\x15",
-      "Lisbon, then Porto",
+      "\x1b[200~Lisbon,\rthen Porto\x1b[201~",
       "\r",
     ]);
-    const there = parseAgentDialog(CITY("Lisb", 3), COLS)!;
-    expect(inputWrites(there, there.options[2], "Lisbon")).toEqual(["\x15", "Lisbon", "\r"]);
+    const there = parseAgentDialog(CITY("Type something.", 3), COLS)!;
+    expect(inputWrites(there, there.options[2], " Lisbon\n")).toEqual(["\x15", "Lisbon", "\r"]);
+  });
+
+  it("empties a box of many rows a few keys at a time, as a longer run would be pasted", () => {
+    const held = parseAgentDialog(CITY(Array.from({ length: 12 }, (_, i) => `w${i}`).join(" ")), COLS)!;
+    const writes = inputWrites(held, held.options[2], "Lisbon");
+    expect(writes.slice(1, -2).map((keys) => keys.length)).toEqual([16, 9]);
+    expect(writes.slice(1, -2).join("")).toBe("\x15".repeat(25));
   });
 
   it("ticks a pick-many box without Enter, and approves a plan with Shift+Tab", () => {
     const many = parseAgentDialog(EXTRAS, COLS)!;
-    expect(inputWrites(many, many.options[2], "Bow tie and card")).toEqual(["\x15", "Bow tie and card"]);
+    expect(inputWrites(many, many.options[2], "Bow tie and card")).toEqual(["\x15".repeat(3), "Bow tie and card"]);
     const plan = parseAgentDialog(PLAN("Tell Claude what to change"), COLS)!;
     expect(inputWrites(plan, plan.options[2], "Say hi", true)).toEqual(["\x15", "Say hi", "\x1b[Z"]);
     expect(inputWrites(plan, plan.options[2], "Say hi")).toEqual(["\x15", "Say hi", "\r"]);

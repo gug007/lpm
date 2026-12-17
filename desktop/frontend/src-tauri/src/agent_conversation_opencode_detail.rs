@@ -1,7 +1,7 @@
 //! What one of OpenCode's tool calls was given and what came back, read when
 //! its line is opened.
 use crate::agent_conversation::{first_of, list, str_of};
-use crate::agent_conversation_codex::absolute;
+use crate::agent_conversation_codex_commands::absolute;
 use crate::agent_conversation_detail::{ending_part, part, pretty, questions, todos, Part, Style};
 use crate::agent_conversation_opencode::message as why;
 use crate::agent_conversation_opencode_tools::{answers, background, files, output, report};

@@ -30,6 +30,9 @@ const OWN_ANSWER = "Type something.";
 const PLAN_CHANGE = "Tell Claude what to change";
 const CHAT_LABEL = "Chat about this";
 const CLEAR_LINE = "\x15";
+// Claude takes a longer run of keys for pasted text.
+const CLEARS_AT_ONCE = 16;
+const MAX_CLEARS = 96;
 export const SHIFT_TAB = "\x1b[Z";
 /** The key a pick-many question's `submit` types. */
 export const SUBMIT_KEY = "\t";
@@ -141,6 +144,27 @@ export function arrowAnswer(dialog: AgentDialog, option: AgentDialogOption): str
   return arrows === null ? null : `${arrows}\r`;
 }
 
+/** The writes that empty a box holding `held`. Each key clears one row, then the
+ *  break before it, and an empty box ignores it: enough go for a row a word, and
+ *  more where a long one is cut across rows. */
+function clears(held: string): string[] {
+  const rows = held.split(/\s+/).length + Math.floor(held.length / 30);
+  const keys = CLEAR_LINE.repeat(Math.min(2 * rows - 1, MAX_CLEARS));
+  return keys.match(new RegExp(`.{1,${CLEARS_AT_ONCE}}`, "g")) ?? [];
+}
+
+/** `text` as a box takes it: its lines in one paste, where a line break typed
+ *  would send the first. Empty lines go, as the box's rows end at one for the
+ *  parser. */
+function typedIn(text: string): string {
+  const lines = text
+    .replaceAll("\x1b", "")
+    .split(/\r\n?|\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  return lines.length > 1 ? `\x1b[200~${lines.join("\r")}\x1b[201~` : (lines[0] ?? "");
+}
+
 /** The writes that leave `text` as the answer in `option`'s box: move there,
  *  clear what it held, type, then send it with Enter, or with Shift+Tab to
  *  approve a plan with it. A pick-many box is ticked by its text and waits for
@@ -148,14 +172,14 @@ export function arrowAnswer(dialog: AgentDialog, option: AgentDialogOption): str
  *  without text or where the screen shows no row highlighted. Each is its own
  *  write, as a key the terminal reads apart. */
 export function inputWrites(dialog: AgentDialog, option: AgentDialogOption, text: string, approve = false): string[] {
-  const line = text.replace(/\s+/g, " ").trim();
+  const answer = typedIn(text);
   if (option.amends) {
     const arrows = arrowsTo(dialog, option);
-    return arrows === null || !line ? [] : [arrows, TAB, line, "\r"].filter(Boolean);
+    return arrows === null || !answer ? [] : [arrows, TAB, answer, "\r"].filter(Boolean);
   }
-  const writes = [arrowsTo(dialog, option) ?? option.key, CLEAR_LINE, line].filter(Boolean);
+  const writes = [arrowsTo(dialog, option) ?? option.key, ...clears(option.text ?? ""), answer].filter(Boolean);
   if (approve && option.approves) writes.push(SHIFT_TAB);
-  else if (option.checked === undefined && line) writes.push("\r");
+  else if (option.checked === undefined && answer) writes.push("\r");
   return writes;
 }
 

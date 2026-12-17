@@ -51,6 +51,7 @@ function Harness({ chats }: { chats: ConversationActions["chats"] }) {
     searching: query.trim() !== "",
     count: 0,
     current: -1,
+    matches: { current: [] },
     show: () => {},
     close,
     search: setQuery,
@@ -66,6 +67,7 @@ function Harness({ chats }: { chats: ConversationActions["chats"] }) {
       projectName="app"
       sessionId="open"
       chats={chats}
+      zoom={1}
     />
   );
 }

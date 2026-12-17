@@ -228,21 +228,37 @@ fn picking_a_text_box_only_moves_into_it() {
 }
 
 #[test]
-fn an_answer_is_written_in_cleared_on_one_line_then_entered() {
+fn an_answer_is_written_in_cleared_then_entered() {
     let dialog = parse(&city("Lisb", 1), COLS).unwrap();
     assert_eq!(
-        input_writes(&dialog, &dialog.options[2], " Lisbon,\nthen Porto ", false),
+        input_writes(
+            &dialog,
+            &dialog.options[2],
+            " Lisbon,\r\n\n then  Porto\x1b ",
+            false
+        ),
         [
             format!("{DOWN}{DOWN}"),
             "\x15".into(),
-            "Lisbon, then Porto".into(),
+            "\x1b[200~Lisbon,\rthen Porto\x1b[201~".into(),
             "\r".into()
         ]
     );
-    let there = parse(&city("Lisb", 3), COLS).unwrap();
+    let there = parse(&city("Type something.", 3), COLS).unwrap();
     assert_eq!(
-        input_writes(&there, &there.options[2], "Lisbon", false),
+        input_writes(&there, &there.options[2], " Lisbon\n", false),
         ["\x15", "Lisbon", "\r"]
+    );
+}
+
+#[test]
+fn a_box_of_many_rows_is_emptied_a_few_keys_at_a_time() {
+    let held: Vec<String> = (0..12).map(|i| format!("w{i}")).collect();
+    let dialog = parse(&city(&held.join(" "), 1), COLS).unwrap();
+    let writes = input_writes(&dialog, &dialog.options[2], "Lisbon", false);
+    assert_eq!(
+        writes[1..writes.len() - 2],
+        ["\x15".repeat(16), "\x15".repeat(9)]
     );
 }
 
@@ -251,7 +267,7 @@ fn a_pick_many_box_waits_for_submit_and_a_plan_takes_shift_tab() {
     let many = parse(&extras(), COLS).unwrap();
     assert_eq!(
         input_writes(&many, &many.options[2], "Bow tie and card", false),
-        ["\x15", "Bow tie and card"]
+        ["\x15\x15\x15", "Bow tie and card"]
     );
     let plan = parse(&plan("Tell Claude what to change"), COLS).unwrap();
     assert_eq!(
@@ -279,7 +295,7 @@ fn a_permission_prompts_yes_and_no_take_words_with_tab() {
         [
             format!("{DOWN}{DOWN}{DOWN}"),
             "\t".into(),
-            "Use printf instead".into(),
+            "\x1b[200~Use printf\rinstead\x1b[201~".into(),
             "\r".into()
         ]
     );

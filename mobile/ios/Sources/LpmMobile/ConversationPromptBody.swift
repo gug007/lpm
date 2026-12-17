@@ -104,8 +104,7 @@ struct ConversationPromptBody: View, Equatable {
         var out = AttributedString()
         var at = text.startIndex
         for m in text.matches(of: Self.page) {
-            var address = String(m.output)
-            while let last = address.last, ".,;:!?)]}'\"".contains(last) { address.removeLast() }
+            let address = LinkAddress.of(m.output)
             let end = text.index(m.range.lowerBound, offsetBy: address.count)
             out += paths(text[at..<m.range.lowerBound])
             var shown = address.replacing(#/^https?:\/\//#, with: "")

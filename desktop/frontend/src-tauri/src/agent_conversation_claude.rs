@@ -637,7 +637,7 @@ fn prompt(content: &Value) -> Option<Said> {
 
 /// Without the "[Image #1]" the CLI types where an image was pasted: the images
 /// are counted beside the words.
-fn without_image_marks(text: &str) -> String {
+pub(crate) fn without_image_marks(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find("[Image #") {

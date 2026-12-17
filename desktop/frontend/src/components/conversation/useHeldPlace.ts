@@ -23,9 +23,9 @@ export interface HeldPlace {
   letGo(): void;
 }
 
-// Find opening and shutting draws the column's top taller or shorter, and rows
-// with their folds open or shut, above the reader and around them: the row they
-// were reading stays where it is on the screen, until they or the list move it.
+// Find opening and shutting draws rows with their folds open or shut, above the
+// reader and around them: the row they were reading stays as far down the
+// conversation's view, until they or the list move it.
 export function useHeldPlace(
   scroller: RefObject<HTMLDivElement | null>,
   list: RefObject<HTMLDivElement | null>,

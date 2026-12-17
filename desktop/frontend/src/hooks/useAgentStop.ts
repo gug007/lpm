@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { stopAgent } from "../agentStop";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
+import { forgetOwnAnswers, handBackOwnAnswer } from "../conversation/ownAnswer";
 import { noteHandedBack, takeBackPrompt } from "../conversation/takeBack";
 import { insertComposerText, type ComposerHistoryEntry } from "../store/composerDrafts";
 
@@ -51,6 +52,7 @@ export function useAgentStop(
       sent: (sent) => {
         prompt.current = sent;
         stoppedAt.current = null;
+        forgetOwnAnswers(terminalId);
         noteHandedBack(terminalId, null);
       },
       stop: () => {
@@ -60,7 +62,7 @@ export function useAgentStop(
         stoppedAt.current = now;
         stopAgent(terminalId, agent);
         const sent = prompt.current;
-        if (!sent || !backToComposer.current) return;
+        if (!backToComposer.current || handBackOwnAnswer(terminalId) || !sent) return;
         void takeBackPrompt(terminalId, sent).then((back) => {
           if (!back) return;
           insertComposerText(terminalId, historyKey, back.text, true, back.images);

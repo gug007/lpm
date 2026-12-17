@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifyPaneOutput } from "../components/terminal/paneOutput";
+import { noteAnswered } from "./answeredAsk";
 import { useScreenAsk } from "./useScreenAsk";
 
 const screen = vi.hoisted(() => ({ read: vi.fn(), rows: [] as string[] }));
@@ -113,6 +114,45 @@ describe("useScreenAsk", () => {
     show("t1");
     expect(asking).toBe(true);
     expect(bridge.AgentAsks).not.toHaveBeenCalled();
+  });
+
+  it("tells lpm nothing of the question just answered, still drawn as the agent starts working", () => {
+    screen.read.mockReturnValue({});
+    show("t1");
+    show("t1", true);
+    expect(asking).toBe(true);
+    wait(300);
+    screen.read.mockReturnValue(null);
+    notifyPaneOutput("t1");
+    wait(60_000);
+    expect(asking).toBe(false);
+    expect(bridge.AgentAsks).not.toHaveBeenCalled();
+  });
+
+  it("tells lpm nothing of a question answered from here, however long it stays drawn", () => {
+    const question = { question: "Which color?", details: [], options: [] };
+    screen.read.mockReturnValue(question);
+    show("t1");
+    noteAnswered("t1", question);
+    show("t1", true);
+    notifyPaneOutput("t1");
+    wait(1500);
+    expect(asking).toBe(true);
+    expect(bridge.AgentAsks).not.toHaveBeenCalled();
+    screen.read.mockReturnValue({ ...question, question: "Which size?" });
+    notifyPaneOutput("t1");
+    wait(250);
+    expect(bridge.AgentAsks).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells lpm of a question that stays up once the agent works", () => {
+    screen.read.mockReturnValue({});
+    show("t1", true);
+    wait(500);
+    expect(bridge.AgentAsks.mock.calls).toEqual([["t1"]]);
+    notifyPaneOutput("t1");
+    wait(250);
+    expect(bridge.AgentAsks).toHaveBeenCalledTimes(1);
   });
 
   it("sees a working agent's question go while it draws on", () => {

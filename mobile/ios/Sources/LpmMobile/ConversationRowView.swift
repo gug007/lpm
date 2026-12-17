@@ -16,6 +16,8 @@ struct ConversationRowActions {
     /// tab or a copy of the project; nil where it can't fork there.
     let onFork: ((String) -> Void)?
     let onForkCopy: ((String) -> Void)?
+    /// Asks about words of an entry, by its id, in a fork; nil for an agent that can't fork.
+    var onAskAside: ((String, String) -> Void)?
     /// Opens a new terminal with a shell block's commands typed; nil where the Mac can't.
     var onRunCommand: ((String) -> Void)?
     /// The work rows opened, finished turns' and runs of steps', by row.
@@ -82,6 +84,7 @@ struct ConversationRowView: View, Equatable {
             && (a.actions.onFork == nil) == (b.actions.onFork == nil)
             && (a.actions.onRewind == nil) == (b.actions.onRewind == nil)
             && (a.actions.onForkCopy == nil) == (b.actions.onForkCopy == nil)
+            && (a.actions.onAskAside == nil) == (b.actions.onAskAside == nil)
             && (a.actions.onRunCommand == nil) == (b.actions.onRunCommand == nil)
             && (a.actions.onOpenTab == nil) == (b.actions.onOpenTab == nil)
     }
@@ -171,6 +174,7 @@ struct ConversationRowView: View, Equatable {
                            onOpenPath: actions.onOpenPath,
                            onCompose: actions.onCompose, pin: pin, onFork: actions.onFork.map { fork in { fork(at) } },
                            onForkCopy: actions.onForkCopy.map { fork in { fork(at) } },
+                           onAskAside: actions.onAskAside.map { ask in { ask(at, $0) } },
                            onRunCommand: actions.onRunCommand)
             .equatable()
     }
@@ -197,7 +201,8 @@ private extension ConversationItem {
 
 /// A prompt sent from here that the transcript doesn't have yet: on its way,
 /// typed into the turn under way for the agent to take at its next step, or, when
-/// it never showed up, a failure that can go again.
+/// it never showed up, a failure that can go again. A shell command runs in the
+/// terminal until then.
 struct ConversationPendingPrompt: View {
     let prompt: PendingPrompt
     /// The agent, as the line names it.
@@ -217,6 +222,17 @@ struct ConversationPendingPrompt: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { failure; choices }
                     VStack(alignment: .trailing, spacing: 4) { failure; HStack(spacing: 12) { choices } }
+                }
+                .font(.caption)
+                .padding(.trailing, 6)
+            } else if prompt.shell {
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        ProgressView().controlSize(.mini)
+                        Text("Running in the terminal")
+                    }
+                    .foregroundStyle(.secondary)
+                    Button("Dismiss", action: onDismiss)
                 }
                 .font(.caption)
                 .padding(.trailing, 6)

@@ -35,6 +35,7 @@ import { BrowserOpenURL } from "../../../bridge/runtime";
 import { forkedSessionOf } from "../../forkSession";
 import { toast } from "../../notifications/toast";
 import { collectTerminals, makePaneLeaf, makeTerminal } from "../../paneTree";
+import { loadComposerDraft } from "../../store/composerDrafts";
 import { useTabCreation } from "./useTabCreation";
 import { useTreeCore } from "./useTreeCore";
 
@@ -186,6 +187,18 @@ describe("useTabCreation", () => {
 
       expect(forkedSessionOf(forked().startCmd)).toBe("src");
       expect(toast.info).toHaveBeenCalledTimes(1);
+    });
+
+    it("has the words asked about waiting in the fork's input", async () => {
+      claudeTab();
+      bridge.CopyClaudeSessionForFork.mockResolvedValue(true);
+
+      await act(() => tabs.forkTerminal("p1", "pty-1", "u2", "> twice\n\n"));
+
+      const draft = loadComposerDraft("pty-2", forked().historyKey);
+      expect(draft?.tabs.map((tab) => tab.text)).toEqual(["> twice\n\n"]);
+      const asked = collectTerminals(core.tree!).find((t) => t.id === "pty-1")!;
+      expect(loadComposerDraft("pty-1", asked.historyKey)).toBeUndefined();
     });
 
     it("into a copy, checks the cut before the copy is made and cuts it there", async () => {

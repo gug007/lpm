@@ -61,7 +61,9 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // letters as its keys, so anything sent now would answer it and be lost. The
   // message box answers in the question's own box (answerBox) before it gets here.
   const opencode = runsOpenCode(terminalId);
-  if (screenDialog(session.term) || (opencode && openCodeAsks(screenLines(session.term)))) {
+  const asksOnScreen = () =>
+    screenDialog(session.term) !== null || (opencode && openCodeAsks(screenLines(session.term)));
+  if (asksOnScreen()) {
     toast.error("Answer the question first", {
       description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
       // The answers are under it, at the foot of the chat.
@@ -133,16 +135,19 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // all follows the CR within the grace window it was swallowed mid-collapse:
   // wait for quiet again (bounded) and re-send, up to CR_MAX_RETRIES. When
   // output DID follow, never retry — the message likely landed and a stray
-  // extra Enter (e.g. into a permission dialog) would be harmful.
+  // extra Enter (e.g. into a permission dialog) would be harmful. Output that
+  // only came in during the second wait, or a question now on screen, counts too.
   const submitCr = async () => {
     for (let attempt = 0; ; attempt++) {
       if (session.sessionDead) return;
+      if (attempt > 0 && asksOnScreen()) return;
       await sendTerminalInput(terminalId, "\r");
       const crSentAt = performance.now();
       await waitUntil(() => session.lastOutputAt >= crSentAt, CR_VERIFY_GRACE_MS, crSentAt);
       if (!crWasSwallowed(session.lastOutputAt, crSentAt)) return;
       if (attempt >= CR_MAX_RETRIES) return;
       await waitGated(settled, PASTE_CEILING_MS, performance.now());
+      if (!crWasSwallowed(session.lastOutputAt, crSentAt)) return;
     }
   };
 

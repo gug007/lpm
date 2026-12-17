@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationNotices
 import cx.lpm.mobile.core.model.WorkingActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -421,7 +422,9 @@ internal fun Modifier.readable(): Modifier =
     widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
 
 /** The agent the status is of, which only has one while it works. */
-private fun atWork(state: ConversationUiState) = state.agent?.takeIf { state.working }
+private fun atWork(state: ConversationUiState) = state.agent?.takeIf {
+    state.working && !ConversationNotices.died(state.items, codex = it.provider == "Codex")
+}
 
 /**
  * The list index of the newest row: after the end, the status, the lines awaiting an
