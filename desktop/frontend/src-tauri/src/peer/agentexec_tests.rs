@@ -1,18 +1,5 @@
 use super::*;
 
-#[test]
-fn the_shells_job_control_notices_are_dropped_and_nothing_else() {
-    let mut n = Notices::default();
-    let first = n.pass(b"bash: cannot set terminal process group (-1): Inappropriate ioctl for device\nbash: no job");
-    assert!(first.is_empty());
-    let rest = n.pass(b" control in this shell\nreal error\nmore");
-    assert_eq!(rest, b"real error\nmore");
-    assert_eq!(n.pass(b"!"), b"!");
-    let mut quiet = Notices::default();
-    assert!(quiet.pass(b"partial").is_empty());
-    assert_eq!(quiet.rest(), b"partial");
-}
-
 fn printed(rx: &std::sync::mpsc::Receiver<String>) -> (String, String) {
     let mut out = (String::new(), String::new());
     for frame in rx.try_iter() {
@@ -28,42 +15,80 @@ fn printed(rx: &std::sync::mpsc::Receiver<String>) -> (String, String) {
     out
 }
 
+/// The exit code of `command` run to its end, and what it sent back.
+#[cfg(unix)]
+fn ran(command: &str, cwd: &Path, env: &Env) -> (Option<i32>, String, String) {
+    let start = Start::new();
+    let mut child = spawn(command, &start, cwd, env).unwrap();
+    let (tx, rx) = std::sync::mpsc::sync_channel(64);
+    let (done, ended) = channel();
+    let pass = |pipe: Box<dyn Read + Send>, stream| {
+        pass_on(
+            pipe,
+            tx.clone(),
+            "c1".into(),
+            stream,
+            start.filter(),
+            done.clone(),
+        );
+    };
+    pass(Box::new(child.stdout.take().unwrap()), "o");
+    pass(Box::new(child.stderr.take().unwrap()), "e");
+    drop((tx, done));
+    let code = child.wait().unwrap().code();
+    drain(&ended);
+    let (out, err) = printed(&rx);
+    (code, out, err)
+}
+
 #[cfg(unix)]
 #[test]
 fn a_command_prints_both_streams_and_ends_with_its_code() {
     let dir = tempfile::tempdir().unwrap();
-    let mut child = spawn("pwd; echo oops >&2; exit 3", dir.path(), &Env::new()).unwrap();
-    let (tx, rx) = std::sync::mpsc::sync_channel(64);
-    let (done, ended) = channel();
-    pass_on(
-        child.stdout.take().unwrap(),
-        tx.clone(),
-        "c1".into(),
-        "o",
-        done.clone(),
-    );
-    pass_on(child.stderr.take().unwrap(), tx, "c1".into(), "e", done);
-    assert_eq!(child.wait().unwrap().code(), Some(3));
-    drain(&ended);
-    let (out, err) = printed(&rx);
-    let name = dir
-        .path()
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
-    assert!(out.trim_end().ends_with(&name), "{out}");
-    assert!(err.ends_with("oops\n"), "{err}");
+    let real = std::fs::canonicalize(dir.path()).unwrap();
+    let (code, out, err) = ran("pwd -P; echo oops >&2; exit 3", dir.path(), &Env::new());
+    assert_eq!(code, Some(3));
+    assert_eq!(out, format!("{}\n", real.display()));
+    assert_eq!(err, "oops\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn what_the_startup_files_print_is_not_the_commands() {
+    let home = tempfile::tempdir().unwrap();
+    for file in [
+        ".zshrc",
+        ".zprofile",
+        ".bash_profile",
+        ".bashrc",
+        ".profile",
+    ] {
+        let greeting = "echo 'Welcome back!'; printf 'no end of line' >&2\n";
+        std::fs::write(home.path().join(file), greeting).unwrap();
+    }
+    let at = home.path().to_string_lossy().into_owned();
+    let env = Env::from([("HOME", at.clone()), ("ZDOTDIR", at)]);
+    let (code, out, err) = ran("echo 1.4.0; echo why >&2", home.path(), &env);
+    assert_eq!(code, Some(0));
+    assert_eq!((out.as_str(), err.as_str()), ("1.4.0\n", "why\n"));
 }
 
 #[cfg(unix)]
 #[test]
 fn a_background_process_holding_the_output_open_does_not_hold_the_answer() {
     let dir = tempfile::tempdir().unwrap();
-    let mut child = spawn("sleep 30 & echo started", dir.path(), &Env::new()).unwrap();
+    let start = Start::new();
+    let mut child = spawn("sleep 30 & echo started", &start, dir.path(), &Env::new()).unwrap();
     let (tx, rx) = std::sync::mpsc::sync_channel(64);
     let (done, ended) = channel();
-    pass_on(child.stdout.take().unwrap(), tx, "c1".into(), "o", done);
+    pass_on(
+        child.stdout.take().unwrap(),
+        tx,
+        "c1".into(),
+        "o",
+        start.filter(),
+        done,
+    );
     let pid = child.id();
     assert!(child.wait().unwrap().success());
     let started = std::time::Instant::now();
@@ -78,7 +103,14 @@ fn a_background_process_holding_the_output_open_does_not_hold_the_answer() {
 fn stopping_a_command_ends_what_it_started_too() {
     use std::io::BufRead;
     let dir = tempfile::tempdir().unwrap();
-    let mut child = spawn("sleep 30 & echo \"bg=$!\"; wait", dir.path(), &Env::new()).unwrap();
+    let start = Start::new();
+    let mut child = spawn(
+        "sleep 30 & echo \"bg=$!\"; wait",
+        &start,
+        dir.path(),
+        &Env::new(),
+    )
+    .unwrap();
     let stdout = child.stdout.take().unwrap();
     let bg: u32 = std::io::BufReader::new(stdout)
         .lines()
@@ -108,7 +140,8 @@ fn a_stopped_command_goes_no_further_down_its_line() {
     let dir = tempfile::tempdir().unwrap();
     let marker = dir.path().join("went-on");
     let line = format!("echo up; sleep 30; touch '{}'", marker.display());
-    let mut child = spawn(&line, dir.path(), &Env::new()).unwrap();
+    let start = Start::new();
+    let mut child = spawn(&line, &start, dir.path(), &Env::new()).unwrap();
     let mut lines = std::io::BufRead::lines(std::io::BufReader::new(child.stdout.take().unwrap()));
     assert!(lines.any(|l| l.is_ok_and(|l| l == "up")));
     std::thread::sleep(Duration::from_millis(300));

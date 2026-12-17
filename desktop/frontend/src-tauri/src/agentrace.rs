@@ -61,12 +61,18 @@ pub(crate) fn order(computers: &[&str], prefer: &str, spared: bool, runs: &Runs)
     spots
 }
 
+/// How long a computer that was asked may say nothing at all before the next one
+/// is asked too: one that went to sleep still counts as connected for a while.
+pub(crate) const ANSWERS_IN: Duration = Duration::from_secs(3);
+
 /// The computers a command may still go to, by index.
 struct Field<S> {
     left: VecDeque<usize>,
     open: Vec<usize>,
     /// Another one was wanted when none was left.
     wanting: bool,
+    /// The last one asked and when, until it says something.
+    silent: Option<(usize, Instant)>,
     start: S,
 }
 
@@ -78,6 +84,7 @@ impl<S: FnMut(usize)> Field<S> {
         };
         self.wanting = false;
         self.open.push(spot);
+        self.silent = Some((spot, Instant::now()));
         (self.start)(spot);
         true
     }
@@ -87,19 +94,29 @@ impl<S: FnMut(usize)> Field<S> {
         self.left.retain(|s| *s != spot);
     }
 
+    fn heard_from(&mut self, spot: usize) {
+        self.silent.take_if(|(asked, _)| *asked == spot);
+    }
+
+    /// How long the last one asked may still say nothing.
+    fn may_wait(&self, silence: Duration) -> Option<Duration> {
+        self.silent
+            .map(|(_, at)| silence.saturating_sub(at.elapsed()))
+    }
+
     /// Whether one of them still may take it, the next one tried if need be.
     fn goes_on(&mut self) -> bool {
         !self.open.is_empty() || self.step()
     }
 }
 
-/// Stand in line at the `spots`, the next one once those before it are busy or
-/// a question about one has been open for `patience`, until one is free. `say`
-/// passes a `PROGRESS` word on.
+/// Stand in line at the `spots`, the next one once those before it are busy, say
+/// nothing for `silence`, or a question about one has been open for `patience`,
+/// until one is free. `say` passes a `PROGRESS` word on.
 pub(crate) fn race<R>(
     spots: Vec<usize>,
     events: &Receiver<(usize, Event<R>)>,
-    patience: Duration,
+    (silence, patience): (Duration, Duration),
     start: impl FnMut(usize),
     mut say: impl FnMut(&str) -> std::io::Result<()>,
 ) -> Result<(usize, R), String> {
@@ -107,6 +124,7 @@ pub(crate) fn race<R>(
         left: spots.into(),
         open: Vec::new(),
         wanting: false,
+        silent: None,
         start,
     };
     field.step();
@@ -117,7 +135,17 @@ pub(crate) fn race<R>(
             asked = None;
             field.step();
         }
-        let word = match events.recv_timeout(TICK) {
+        let left = field.may_wait(silence);
+        if left.is_some_and(|left| left.is_zero()) {
+            field.silent = None;
+            field.step();
+            continue;
+        }
+        let event = events.recv_timeout(left.map_or(TICK, |left| left.min(TICK)));
+        if let Ok((spot, _)) = &event {
+            field.heard_from(*spot);
+        }
+        let word = match event {
             Err(RecvTimeoutError::Timeout) => "tick",
             Err(RecvTimeoutError::Disconnected) => return Err("the command was lost".into()),
             Ok((_, Event::Stopped)) => return Err(crate::workruns::STOPPED.into()),

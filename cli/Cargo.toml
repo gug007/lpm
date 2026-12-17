@@ -1,6 +1,6 @@
 [package]
 name = "lpm-cli"
-version = "0.76.0"
+version = "0.76.1"
 edition = "2021"
 description = "Command-line companion for the lpm desktop app"
 
@@ -19,6 +19,9 @@ dunce = "1"
 # terminal); the image/svg/pic renderers would pull in a decoder stack for output
 # nothing here can display.
 qrcode = { version = "0.14", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # Windows 10 1803+ speaks AF_UNIX, so the CLI dials the app's socket by path on
 # every platform.

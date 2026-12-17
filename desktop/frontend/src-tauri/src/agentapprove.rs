@@ -4,12 +4,13 @@
 // ends with the tab and is never handed to a process outside it, and a copy's
 // yes never lets the tab run commands. A yes for the whole project is kept with
 // the project's computers (agentgrant.rs).
+use crate::agentexec::TICK;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub(crate) const REQUEST_EVENT: &str = "agent-files-request";
@@ -228,11 +229,6 @@ pub(crate) fn capitalized(s: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Wait for the answer to `req`.
-pub(crate) fn ask(app: &AppHandle, req: Request) -> Result<Decision, String> {
-    ask_unless(app, req, &AtomicBool::new(false))
-}
-
 /// Take back a question whose answer no longer matters. What was to ask it is
 /// told first (`ask_unless`), so one on its way isn't shown after this.
 pub(crate) fn withdraw(app: &AppHandle, id: &str) {
@@ -246,12 +242,68 @@ pub(crate) fn withdraw(app: &AppHandle, id: &str) {
     }
 }
 
-/// [`ask`], but not once `over`: [`withdraw`] ends one already asked.
+/// Wait for the answer to `req`, unless it is `over` already; [`withdraw`] ends
+/// a question asked before that.
 pub(crate) fn ask_unless(
     app: &AppHandle,
     req: Request,
     over: &AtomicBool,
 ) -> Result<Decision, String> {
+    let answer = show(app, &req, over)?;
+    answer.recv_timeout(WAIT).map_err(|_| unanswered(app, &req))
+}
+
+/// Wait for the answer to `req` on behalf of a program that may end before it
+/// comes: `there` is asked every [`TICK`] whether that still listens. Once it
+/// doesn't, the question goes too, and a yes that came too late for it is none.
+pub(crate) fn ask_while(
+    app: &AppHandle,
+    req: Request,
+    mut there: impl FnMut() -> bool,
+) -> Result<Decision, String> {
+    let answer = show(app, &req, &AtomicBool::new(false))?;
+    match wait_while(&answer, WAIT, TICK, &mut there) {
+        Waited::For(decision) => Ok(decision),
+        Waited::TooLong => Err(unanswered(app, &req)),
+        Waited::Alone => {
+            withdraw(app, &req.id);
+            Err("what asked is gone, so nothing was done".into())
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Waited {
+    For(Decision),
+    TooLong,
+    /// What asked is gone.
+    Alone,
+}
+
+fn wait_while(
+    answer: &Receiver<Decision>,
+    most: Duration,
+    tick: Duration,
+    there: &mut dyn FnMut() -> bool,
+) -> Waited {
+    let until = Instant::now() + most;
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        match answer.recv_timeout(left.min(tick)) {
+            Ok(decision) if there() => return Waited::For(decision),
+            Ok(_) => return Waited::Alone,
+            Err(RecvTimeoutError::Timeout) if left > tick => {
+                if !there() {
+                    return Waited::Alone;
+                }
+            }
+            Err(_) => return Waited::TooLong,
+        }
+    }
+}
+
+/// Put `req` on the list the dialog shows, and say so.
+fn show(app: &AppHandle, req: &Request, over: &AtomicBool) -> Result<Receiver<Decision>, String> {
     if crate::sys::headless() {
         return Err(format!(
             "nobody is at this computer to allow {}. Run it on a computer with lpm open",
@@ -259,7 +311,6 @@ pub(crate) fn ask_unless(
         ));
     }
     let (tx, rx) = sync_channel(1);
-    let id = req.id.clone();
     {
         let mut list = pending().lock().unwrap();
         if over.load(Ordering::SeqCst) {
@@ -270,19 +321,21 @@ pub(crate) fn ask_unless(
             answer: tx,
         });
     }
-    let _ = app.emit(REQUEST_EVENT, &req);
+    let _ = app.emit(REQUEST_EVENT, req);
     if !crate::statusnotify::window_attended(app) {
         let (title, body) = req.what.notice(&req.machine);
         crate::statusnotify::notify_now(app, title, &body);
     }
-    rx.recv_timeout(WAIT).map_err(|_| {
-        pending().lock().unwrap().retain(|p| p.req.id != id);
-        let _ = app.emit(REQUEST_EVENT, ());
-        format!(
-            "nobody answered in lpm within 5 minutes, so {}",
-            req.what.words().1
-        )
-    })
+    Ok(rx)
+}
+
+fn unanswered(app: &AppHandle, req: &Request) -> String {
+    pending().lock().unwrap().retain(|p| p.req.id != req.id);
+    let _ = app.emit(REQUEST_EVENT, ());
+    format!(
+        "nobody answered in lpm within 5 minutes, so {}",
+        req.what.words().1
+    )
 }
 
 pub(crate) fn count(files: u64) -> String {
@@ -337,140 +390,5 @@ fn take_answer(id: &str, decision: Decision) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tab_grant_holds_only_for_the_same_shell() {
-        grant(Kind::Copy, "tab-1", "mac-a", 100);
-        assert!(granted(Kind::Copy, "tab-1", "mac-a", 100));
-        assert!(
-            !granted(Kind::Copy, "tab-1", "mac-a", 101),
-            "the tab was reopened"
-        );
-        assert!(
-            !granted(Kind::Copy, "tab-1", "mac-b", 100),
-            "another computer"
-        );
-        assert!(!granted(Kind::Copy, "tab-2", "mac-a", 100), "another tab");
-    }
-
-    #[test]
-    fn a_tab_allowed_to_copy_still_asks_before_it_runs_a_command() {
-        grant(Kind::Copy, "tab-3", "mac-a", 7);
-        assert!(!granted(Kind::Run, "tab-3", "mac-a", 7));
-        grant(Kind::Run, "tab-3", "mac-a", 7);
-        assert!(granted(Kind::Run, "tab-3", "mac-a", 7));
-    }
-
-    #[test]
-    fn a_request_says_its_kind_beside_its_own_fields() {
-        let who = Caller {
-            tab: Some(("tab-9".into(), 9)),
-            agent: "Claude".into(),
-        };
-        let run = What::Run {
-            command: "ls".into(),
-            cwd: "Studio:~".into(),
-            code: None,
-            brings: Vec::new(),
-            setup: None,
-            parts: None,
-        };
-        let v = serde_json::to_value(Request::new(&who, "app", "Studio", run, true)).unwrap();
-        assert_eq!(v["kind"], "run");
-        assert_eq!(v["command"], "ls");
-        assert_eq!(v["tabGrant"], true);
-        assert!(v.get("files").is_none());
-        let outside = Caller {
-            tab: None,
-            agent: String::new(),
-        };
-        let copy = What::Copy {
-            pulling: true,
-            from: "a".into(),
-            to: "b".into(),
-            files: 1,
-            bytes: 2,
-            sensitive: Vec::new(),
-            replaces: false,
-        };
-        let v = serde_json::to_value(Request::new(&outside, "app", "Studio", copy, true)).unwrap();
-        assert_eq!(
-            (v["kind"].as_str(), v["project"].as_str()),
-            (Some("copy"), Some(""))
-        );
-        assert_eq!(v["tabGrant"], false);
-    }
-
-    #[test]
-    fn an_answered_request_leaves_the_list_at_once() {
-        let who = Caller {
-            tab: Some(("tab-answer".into(), 11)),
-            agent: "Claude".into(),
-        };
-        let run = What::Run {
-            command: "npm test".into(),
-            cwd: "Studio:~".into(),
-            code: None,
-            brings: Vec::new(),
-            setup: None,
-            parts: None,
-        };
-        let req = Request::new(&who, "app", "Studio", run, false);
-        let id = req.id.clone();
-        let (tx, rx) = sync_channel(1);
-        pending().lock().unwrap().push(Pending { req, answer: tx });
-        take_answer(&id, Decision::Tab).unwrap();
-        assert!(
-            pending().lock().unwrap().iter().all(|p| p.req.id != id),
-            "still listed after its answer"
-        );
-        assert_eq!(
-            rx.try_recv().unwrap(),
-            Decision::Once,
-            "no tab grant offered"
-        );
-        assert!(take_answer(&id, Decision::Once).is_err(), "answered twice");
-    }
-
-    #[test]
-    fn a_yes_for_the_project_holds_only_where_it_was_offered() {
-        for (offered, wanted) in [(true, Decision::Project), (false, Decision::Once)] {
-            let who = Caller {
-                tab: Some(("tab-project".into(), 12)),
-                agent: "Claude".into(),
-            };
-            let run = What::Run {
-                command: "npm test".into(),
-                cwd: "Studio:~".into(),
-                code: None,
-                brings: Vec::new(),
-                setup: None,
-                parts: None,
-            };
-            let mut req = Request::new(&who, "app", "Studio", run, true);
-            req.project_grant = offered;
-            let id = req.id.clone();
-            let (tx, rx) = sync_channel(1);
-            pending().lock().unwrap().push(Pending { req, answer: tx });
-            take_answer(&id, Decision::Project).unwrap();
-            assert_eq!(rx.try_recv().unwrap(), wanted);
-        }
-    }
-
-    #[test]
-    fn the_notice_names_the_command_and_where_it_runs() {
-        let run = What::Run {
-            command: "npm test".into(),
-            cwd: "Studio:~".into(),
-            code: None,
-            brings: Vec::new(),
-            setup: None,
-            parts: None,
-        };
-        let (title, body) = run.notice("Studio");
-        assert_eq!(title, "An agent wants to run a command");
-        assert_eq!(body, "On Studio: npm test. Open lpm to allow or deny it.");
-    }
-}
+#[path = "agentapprove_tests.rs"]
+mod tests;

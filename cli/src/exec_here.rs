@@ -5,6 +5,8 @@
 
 use crate::control;
 use crate::error::RunError;
+#[cfg(unix)]
+use crate::exec_group;
 use crate::exec_output::Output;
 use crate::statussock::{self, net::UnixStream};
 use serde_json::Value;
@@ -21,6 +23,19 @@ const RUNNING: &str = "LPM_EXEC_IN_TURN";
 /// in the background holds its output open.
 const LINGER: Duration = Duration::from_secs(2);
 
+/// What Git sets for the hooks and scripts it runs, to say which repository they
+/// are for. The command runs in another one: the copy of the code.
+const ITS_REPOSITORY: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+];
+
 /// `line` through `shell`, without a terminal to read from, as on another
 /// computer. On Windows the line travels in the environment, out of reach of how
 /// MSYS reads arguments.
@@ -32,6 +47,9 @@ fn command(shell: &str, line: &str) -> Command {
             .env("LPM_EXEC_LINE", line);
     } else {
         cmd.arg(line);
+    }
+    for name in ITS_REPOSITORY {
+        cmd.env_remove(name);
     }
     cmd
 }
@@ -80,7 +98,11 @@ fn follow(
     if output.is_kept() {
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
+    #[cfg(unix)]
+    exec_group::own_session(&mut cmd);
     let mut child = cmd.env(RUNNING, "1").spawn()?;
+    #[cfg(unix)]
+    let _watch = exec_group::Watch::over(child.id(), app);
     let _ = writeln!(app, "pid {}", child.id());
     let (out, err) = (collect(child.stdout.take()), collect(child.stderr.take()));
     let status = child.wait()?;
@@ -99,7 +121,7 @@ pub fn run(
     cmd.current_dir(cwd);
     let (code, out, err) = follow(app, cmd, output)
         .map_err(|e| RunError::Internal(format!("couldn't run the command: {e}")))?;
-    let _ = writeln!(app, "done");
+    let _ = writeln!(app, "code {code}\ndone");
     output.stdout = out;
     output.stderr.extend(err);
     Ok(code)
@@ -170,7 +192,15 @@ mod tests {
             .unwrap()
             .parse::<u32>()
             .is_ok());
-        assert_eq!(lines[1..], ["done"]);
+        assert_eq!(lines[1..], ["code 3", "done"]);
+    }
+
+    #[test]
+    fn a_git_hooks_repository_is_not_the_one_the_command_uses() {
+        let cmd = command("/bin/sh", "git status");
+        for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+            assert!(cmd.get_envs().any(|set| set == (name.as_ref(), None)));
+        }
     }
 
     /// The app's side of setup scripts: says `replies` in turn, and returns what

@@ -14,12 +14,13 @@
 use crate::agentapprove::{self, Caller};
 use crate::agentbatch::{self, Batch};
 use crate::agentcode::Code;
-use crate::agentexec::{self, Along, Ask};
+use crate::agentexec::{self, Along, Ask, Failed};
 use crate::agentlook::{able, pick, Place, Reserved, Taken};
 use crate::agentrace::{DENIED, HERE, NONE_ON, STOPPED};
-use crate::peerclient::{take_computer, PeerClientHub, PEER_DISCONNECTED, PEER_NOT_CONNECTED};
+use crate::peerclient::{is_lost, take_computer, PeerClientHub, PEER_REQUEST_TIMED_OUT};
 use crate::runfolder::{Sent, CODE_GONE};
 use crate::runqueue::{Turn, TURN_GONE};
+use crate::runresults::Before;
 use crate::runsetup::{self, Setup};
 use crate::workruns::{self, Run};
 use serde_json::{json, Value};
@@ -51,16 +52,18 @@ pub(crate) struct Job {
 
 /// Keep the turn while `lpm exec`, the process `peer`, runs the command here. It
 /// says `pid <n>` for each process it starts, the setup script first when there
-/// is one, `setup ok` or `setup failed` after that, and `done` when the command is
-/// over. When it goes without that, the command is stopped, as it is on another computer.
-/// Returns whether it ran to its end.
+/// is one, `setup ok` or `setup failed` after that, and `code <n>` and `done` when
+/// the command is over. When it goes without that, the command is stopped, as it is
+/// on another computer. Returns the exit code of one that ran to its end, which an
+/// `lpm exec` from before it was told leaves out.
 fn hold(
     lines: &mut Lines,
     peer: Option<u32>,
     mut started: impl FnMut(u32, u64),
     mut set_up: impl FnMut(bool),
-) -> bool {
+) -> Option<i32> {
     let mut running = None;
+    let mut code = 0;
     for line in lines {
         let line = match line {
             Ok(line) => line,
@@ -68,10 +71,14 @@ fn hold(
             Err(_) => break,
         };
         match line.as_str() {
-            "done" => return true,
+            "done" => return Some(code),
             "setup ok" => set_up(true),
             "setup failed" => set_up(false),
             _ => {
+                if let Some(ended) = line.strip_prefix("code ") {
+                    code = ended.parse().unwrap_or(0);
+                    continue;
+                }
                 let pid = line.strip_prefix("pid ").and_then(|p| p.parse().ok());
                 running = pid.and_then(|pid| child_of(pid, peer));
                 if let Some((pid, start)) = running {
@@ -83,7 +90,7 @@ fn hold(
     if let Some((pid, start)) = running {
         hang_up(pid, start);
     }
-    false
+    None
 }
 
 /// Stop `pid` and all it started, if it is still the process that began at `start`.
@@ -139,18 +146,15 @@ fn run(
             Taken::Here(turn) => return run_here(job, turn, peer, lines, w),
             Taken::There(place, turn) => (place, turn),
         };
-        let error = match run_there(job, &place, &turn, w) {
+        let failed = match run_there(job, &place, &turn, w) {
             Ok(reply) => return Ok(Some(reply)),
-            Err(e) => e,
+            Err(failed) => failed,
         };
         let name = &place.computer().name;
-        let lost = [PEER_DISCONNECTED, PEER_NOT_CONNECTED].contains(&error.as_str());
-        // The connection went and came back before the command started.
-        let dropped = [CODE_GONE, TURN_GONE].contains(&error.as_str());
-        if !lost && !dropped {
-            return Err(error);
-        }
-        if lost && job.ask.once || tries == TRIES {
+        let Some(ran) = lost(&failed) else {
+            return Err(failed.why);
+        };
+        if ran && job.ask.once || tries == TRIES {
             return Err(format!(
                 "the connection to {name} was lost while it ran this"
             ));
@@ -161,14 +165,30 @@ fn run(
     }
 }
 
+/// Whether the computer was lost rather than the command refused, and then
+/// whether the command may have run there. One that answers nothing while the
+/// code is sent is lost too, long before its connection is given up on.
+fn lost(failed: &Failed) -> Option<bool> {
+    let why = failed.why.as_str();
+    // The connection went and came back before the command started.
+    if [CODE_GONE, TURN_GONE].contains(&why) {
+        return Some(false);
+    }
+    let silent = !failed.sent && why == PEER_REQUEST_TIMED_OUT;
+    (silent || is_lost(why)).then_some(failed.sent)
+}
+
 fn run_there(
     job: &Job,
     place: &Place,
     turn: &Reserved,
     w: &mut impl Write,
-) -> Result<Value, String> {
+) -> Result<Value, Failed> {
     let computer = place.computer();
-    writeln!(w, "PROGRESS on {}", hex::encode(&computer.name)).map_err(|_| STOPPED)?;
+    writeln!(w, "PROGRESS on {}", hex::encode(&computer.name)).map_err(|_| Failed {
+        why: STOPPED.into(),
+        sent: false,
+    })?;
     let along = Along {
         code: &job.code,
         sent: &job.sent,
@@ -193,8 +213,9 @@ fn run_here(
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }
+    let before = Before::of(&folder, &job.code.bring);
     let mut reply = json!({ "ok": true, "here": true, "shell": crate::sys::login_shell(),
-        "cwd": job.code.start_in(&folder) });
+        "cwd": job.code.start_in(&folder)? });
     let setup = job.setup.as_ref().filter(|s| s.is_due(&folder));
     if let Some(setup) = setup {
         setup.begins(&folder);
@@ -214,15 +235,16 @@ fn run_here(
         let reply = json!({ "ok": error.is_none(), "error": error });
         let _ = writeln!(w, "{reply}").and_then(|_| w.flush());
     };
-    if !hold(lines, peer, started, set_up) {
+    let Some(code) = hold(lines, peer, started, set_up) else {
         return Ok(None);
-    }
+    };
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }
     let mut reply = json!({ "ok": true });
     if !job.code.bring.is_empty() {
-        reply["brought"] = job.code.bring_here(&job.sent, &folder, w);
+        let before = (code != 0).then_some(&before);
+        reply["brought"] = job.code.bring_here(&job.sent, &folder, before, w);
     }
     drop(turn);
     Ok(Some(reply))

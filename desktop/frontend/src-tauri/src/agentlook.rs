@@ -6,7 +6,7 @@
 use crate::agentany::Job;
 use crate::agentapprove::{self, Decision};
 use crate::agentexec::{self, LONGEST};
-use crate::agentrace::{note_run, order, race, runs, Event, HERE, STOPPED};
+use crate::agentrace::{note_run, order, race, runs, Event, ANSWERS_IN, HERE, STOPPED};
 use crate::peerclient::{Computer, PeerClientHub};
 use crate::runqueue::{Turn, HEAVY};
 use crate::{agentgrant, workchoice, worksharing};
@@ -361,7 +361,7 @@ pub(crate) fn pick(job: &Arc<Job>, w: &mut impl Write) -> Result<Taken, String> 
         let look = look.clone();
         std::thread::spawn(move || look.try_at(i));
     };
-    let won = race(spots, &rx, PATIENCE, start, |word| {
+    let won = race(spots, &rx, (ANSWERS_IN, PATIENCE), start, |word| {
         if word != "tick" {
             job.run.waits();
         }

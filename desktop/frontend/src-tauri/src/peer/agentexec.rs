@@ -11,6 +11,7 @@
 // closed terminal would stop it. A command that brought its code along waits for
 // its turn first and runs in that code's folder (agentwork.rs).
 use super::agentfiles::{policy_of, SERVED_EVENT};
+use super::agentstart::{Filter, Start};
 use super::{agentwork, result_frame, PeerHub};
 use crate::runsetup;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -184,10 +185,8 @@ type Env = BTreeMap<&'static str, String>;
 /// run that a command starts in turn would wait for that command.
 const IN_TURN: &str = "LPM_EXEC_IN_TURN";
 
-/// The command runs in a subshell so an `exit` in it ends only the subshell:
-/// exiting the interactive login shell itself makes bash print "logout".
-fn spawn(command: &str, cwd: &Path, env: &Env) -> std::io::Result<Child> {
-    let mut cmd = crate::shellpath::login_line(cwd, &format!("( {command}\n)"));
+fn spawn(command: &str, start: &Start, cwd: &Path, env: &Env) -> std::io::Result<Child> {
+    let mut cmd = crate::shellpath::login_line(cwd, &start.line(command));
     cmd.envs(env)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -197,61 +196,28 @@ fn spawn(command: &str, cwd: &Path, env: &Env) -> std::io::Result<Child> {
     cmd.spawn()
 }
 
-/// Drops the lines an interactive shell prints first when it has no terminal
-/// ("no job control in this shell"); everything after them passes untouched.
-#[derive(Default)]
-struct Notices {
-    past: bool,
-    held: Vec<u8>,
-}
-
-impl Notices {
-    fn pass(&mut self, bytes: &[u8]) -> Vec<u8> {
-        if self.past {
-            return bytes.to_vec();
-        }
-        self.held.extend_from_slice(bytes);
-        while let Some(end) = self.held.iter().position(|&b| b == b'\n') {
-            let line = String::from_utf8_lossy(&self.held[..end]);
-            if !crate::shellpath::is_job_control_notice(line.trim_end_matches('\r')) {
-                self.past = true;
-                return std::mem::take(&mut self.held);
-            }
-            self.held.drain(..=end);
-        }
-        Vec::new()
-    }
-
-    fn rest(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.held)
-    }
-}
-
 fn out_frame(id: &str, stream: &str, bytes: &[u8]) -> String {
     json!({ "t": "agentExecOut", "id": id, "s": stream, "d": B64.encode(bytes) }).to_string()
 }
 
-/// Send what `pipe` prints as `agentExecOut` frames, waiting for room so
-/// nothing is dropped. `done` goes when the pipe ends.
+/// Send what `pipe` prints once the command has started as `agentExecOut` frames,
+/// waiting for room so nothing is dropped. `done` goes when the pipe ends.
 fn pass_on(
     mut pipe: impl Read + Send + 'static,
     out: SyncSender<String>,
     id: String,
     stream: &'static str,
+    mut filter: Filter,
     done: Sender<()>,
 ) {
     std::thread::spawn(move || {
         let _done = done;
-        let mut notices = Notices {
-            past: stream == "o",
-            ..Default::default()
-        };
         let mut buf = vec![0u8; CHUNK];
         loop {
             let (bytes, ended) = match pipe.read(&mut buf) {
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Ok(0) | Err(_) => (notices.rest(), true),
-                Ok(n) => (notices.pass(&buf[..n]), false),
+                Ok(0) | Err(_) => (filter.rest(), true),
+                Ok(n) => (filter.pass(&buf[..n]), false),
             };
             if !bytes.is_empty() && out.send(out_frame(&id, stream, &bytes)).is_err() {
                 return;
@@ -281,17 +247,33 @@ fn follow(
     listed: &Listed,
 ) -> Result<ExitStatus, String> {
     let id = &listed.0 .1;
+    let start = Start::new();
     let mut child =
-        spawn(command, cwd, env).map_err(|e| format!("couldn't start the command: {e}"))?;
+        spawn(command, &start, cwd, env).map_err(|e| format!("couldn't start the command: {e}"))?;
     if !listed.started(child.id()) {
         stop(child.id());
     }
     let (done, ended) = channel();
     if let Some(pipe) = child.stdout.take() {
-        pass_on(pipe, out.clone(), id.clone(), streams[0], done.clone());
+        let filter = start.filter();
+        pass_on(
+            pipe,
+            out.clone(),
+            id.clone(),
+            streams[0],
+            filter,
+            done.clone(),
+        );
     }
     if let Some(pipe) = child.stderr.take() {
-        pass_on(pipe, out.clone(), id.clone(), streams[1], done);
+        pass_on(
+            pipe,
+            out.clone(),
+            id.clone(),
+            streams[1],
+            start.filter(),
+            done,
+        );
     }
     let status = child.wait();
     listed.ended();
@@ -377,7 +359,7 @@ fn run(
     crate::agentfiles::log(logged);
     let mut reply = json!({ "code": status.code(), "signal": signal, "cwd": cwd_text });
     if let Some(landed) = landed {
-        if let Some(results) = landed.results() {
+        if let Some(results) = landed.results(!status.success()) {
             reply["results"] = results;
             // Under the list's lock: a connection that went has been taken off
             // it, and would never give the turn back.

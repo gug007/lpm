@@ -225,6 +225,11 @@ pub(crate) fn request(
     req
 }
 
+/// Whether the program on the other end of `w` still reads it.
+pub(crate) fn still_there(w: &mut impl Write) -> bool {
+    writeln!(w, "PROGRESS tick").and_then(|_| w.flush()).is_ok()
+}
+
 /// A person's yes, unless the tab or its project was already allowed to run
 /// commands there.
 fn approve(
@@ -242,7 +247,7 @@ fn approve(
     let req = request(app, who, ask, computer, cwd, code);
     let project = req.project.clone();
     let _ = writeln!(w, "PROGRESS waiting");
-    let decision = agentapprove::ask(app, req)?;
+    let decision = agentapprove::ask_while(app, req, || still_there(w))?;
     if decision == Decision::Deny {
         return Err(DENIED.into());
     }
@@ -353,7 +358,7 @@ fn run(
             ask.project = project;
         }
         approve(app, w, &computer, &ask, &cwd, None, &who)?;
-        return run_on(app, w, &computer, &ask, &cwd, None, &who);
+        return Ok(run_on(app, w, &computer, &ask, &cwd, None, &who)?);
     };
     ask.set_project(app, &who, &code);
     let setup = Setup::of(&ask.project, &code.root, &sent);
@@ -366,7 +371,21 @@ fn run(
         turn: None,
         run: &Run::new(app, &ask.project, &ask.command),
     };
-    run_on(app, w, &computer, &ask, &cwd, Some(along), &who)
+    Ok(run_on(app, w, &computer, &ask, &cwd, Some(along), &who)?)
+}
+
+/// Why a command sent to another computer has no exit code.
+#[derive(Debug)]
+pub(crate) struct Failed {
+    pub(crate) why: String,
+    /// Its code had arrived, so it may have run there.
+    pub(crate) sent: bool,
+}
+
+impl From<Failed> for String {
+    fn from(failed: Failed) -> String {
+        failed.why
+    }
 }
 
 /// Run the allowed command on `computer`: the reply `lpm exec` reads.
@@ -378,7 +397,7 @@ pub(crate) fn run_on(
     cwd: &str,
     along: Option<Along>,
     who: &Caller,
-) -> Result<Value, String> {
+) -> Result<Value, Failed> {
     let hub = app.state::<PeerClientHub>();
     let id = uuid::Uuid::new_v4().to_string();
     let mut frame = json!({ "command": ask.command, "cwd": cwd });
@@ -392,7 +411,9 @@ pub(crate) fn run_on(
             run,
         }) => {
             run.runs_on(&computer.slug);
-            let sent = code.send(sent, hub.inner(), &computer.slug, &id, run, w)?;
+            let sent = code
+                .send(sent, hub.inner(), &computer.slug, &id, run, w)
+                .map_err(|why| Failed { why, sent: false })?;
             frame["work"] = sent.work();
             frame["work"]["turn"] = json!(turn);
             frame["work"]["setup"] = json!(setup.map(Setup::frame));
@@ -409,7 +430,7 @@ pub(crate) fn run_on(
         "side": "asked", "op": "run", "machine": computer.name, "command": ask.command,
         "cwd": cwd, "code": code, "agent": who.agent, "project": ask.project, "error": error,
     }));
-    let done = result?;
+    let done = result.map_err(|why| Failed { why, sent: true })?;
     let mut reply = json!({
         "ok": true, "machine": computer.name, "cwd": done["cwd"], "code": done["code"],
         "signal": done["signal"],

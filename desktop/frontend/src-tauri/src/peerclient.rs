@@ -64,6 +64,20 @@ const REMOTE_PAIR_UNSUPPORTED: &str = "this host needs to update lpm to show its
 pub(crate) const PEER_NOT_CONNECTED: &str = "peer not connected";
 pub(crate) const PEER_DISCONNECTED: &str = "peer disconnected";
 pub(crate) const PEER_REQUEST_TIMED_OUT: &str = "peer request timed out";
+const PEER_TURNED_OFF: &str = "peer turned off";
+const PEER_REMOVED: &str = "peer removed";
+
+/// Whether a request failed with `error` because the connection went: lost, or
+/// ended by the user here.
+pub(crate) fn is_lost(error: &str) -> bool {
+    [
+        PEER_NOT_CONNECTED,
+        PEER_DISCONNECTED,
+        PEER_TURNED_OFF,
+        PEER_REMOVED,
+    ]
+    .contains(&error)
+}
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 /// A host answers every ping, so a link this quiet is dead even though no
 /// FIN or RST came to say so (the host asleep, its network gone). Long enough
@@ -3228,7 +3242,7 @@ pub async fn peer_uninstall_host(
     if !outcome.is_null() {
         return Ok(outcome);
     }
-    hub.drop_peer(&slug, "peer removed", Tell::Nothing)?;
+    hub.drop_peer(&slug, PEER_REMOVED, Tell::Nothing)?;
     Ok(hub.peers_state())
 }
 
@@ -3504,7 +3518,7 @@ pub async fn peer_remove(hub: State<'_, PeerClientHub>, slug: String) -> Result<
         let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(FORGET_GRACE)).await;
     }
     let tell = if told { Tell::Verify } else { Tell::Now };
-    hub.drop_peer(&slug, "peer removed", tell)?;
+    hub.drop_peer(&slug, PEER_REMOVED, tell)?;
     Ok(hub.peers_state())
 }
 
@@ -3553,7 +3567,7 @@ pub async fn peer_set_enabled(
     if enabled {
         hub.start_conn(&slug);
     } else {
-        hub.stop_conn(&slug, "peer turned off");
+        hub.stop_conn(&slug, PEER_TURNED_OFF);
     }
     emit_state_changed(&hub);
     Ok(hub.peers_state())

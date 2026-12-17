@@ -8,7 +8,7 @@ fn sleeper() -> std::process::Child {
 }
 
 /// What [`hold`] returns and heard when `lpm exec`, the process `peer`, says `lines`.
-fn said(lines: &[String], peer: u32) -> (bool, Vec<u32>, Vec<bool>) {
+fn said(lines: &[String], peer: u32) -> (Option<i32>, Vec<u32>, Vec<bool>) {
     let mut lines = lines.iter().cloned().map(Ok);
     let (mut started, mut set_up) = (Vec::new(), Vec::new());
     let ended = hold(
@@ -29,7 +29,7 @@ fn still_runs(child: &mut std::process::Child) -> bool {
 fn a_command_whose_lpm_exec_is_gone_is_stopped() {
     let mut child = sleeper();
     let (ended, started, _) = said(&[format!("pid {}", child.id())], std::process::id());
-    assert!(!ended);
+    assert_eq!(ended, None);
     assert_eq!(started, [child.id()]);
     let since = std::time::Instant::now();
     child.wait().unwrap();
@@ -40,9 +40,14 @@ fn a_command_whose_lpm_exec_is_gone_is_stopped() {
 fn a_finished_command_and_one_of_somebody_elses_are_left_alone() {
     let mut child = sleeper();
     let pid = format!("pid {}", child.id());
-    assert!(said(&[pid.clone(), "done".into()], std::process::id()).0);
+    let ended = |lines: &[&str]| {
+        let lines: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+        said(&lines, std::process::id()).0
+    };
+    assert_eq!(ended(&[&pid, "code 3", "done"]), Some(3));
+    assert_eq!(ended(&[&pid, "done"]), Some(0), "an older lpm exec");
     let (ended, started, _) = said(&[pid], std::process::id() + 1);
-    assert!(!ended && started.is_empty());
+    assert!(ended.is_none() && started.is_empty());
     assert!(still_runs(&mut child));
     child.kill().unwrap();
     child.wait().unwrap();
@@ -61,11 +66,34 @@ fn the_setup_script_goes_first_and_says_whether_it_worked() {
         word("done"),
     ];
     let (ended, started, set_up) = said(&lines, std::process::id());
-    assert!(ended);
+    assert_eq!(ended, Some(0));
     assert_eq!(started, [script.id(), command.id()]);
     assert_eq!(set_up, [false, true]);
     for child in [&mut script, &mut command] {
         child.kill().unwrap();
         child.wait().unwrap();
     }
+}
+
+#[test]
+fn a_lost_computer_is_told_from_a_command_that_failed_there() {
+    let lost = |why: &str, sent| {
+        super::lost(&Failed {
+            why: why.into(),
+            sent,
+        })
+    };
+    for why in [
+        "peer disconnected",
+        "peer not connected",
+        "peer turned off",
+        "peer removed",
+    ] {
+        assert_eq!(lost(why, true), Some(true), "{why}");
+        assert_eq!(lost(why, false), Some(false), "{why}");
+    }
+    assert_eq!(lost(PEER_REQUEST_TIMED_OUT, false), Some(false));
+    assert_eq!(lost(PEER_REQUEST_TIMED_OUT, true), None, "it ran for a day");
+    assert_eq!(lost(CODE_GONE, true), Some(false), "it never started");
+    assert_eq!(lost(&crate::agentcode::not_sent("app"), true), None);
 }

@@ -123,7 +123,7 @@ fn a_run_here_gets_the_code_as_it_was_asked_and_its_results_come_back() {
     runfolder::prepare(&folder, None, || Some(project.clone())).unwrap();
     let pack = packing::pack(&cwd, sent.target(), &[]).unwrap();
     runfolder::land(&folder.to_string_lossy(), Some(&pack), &sent).unwrap();
-    let start = code.start_in(&folder);
+    let start = code.start_in(&folder).unwrap();
     assert_eq!(start, folder.join("web"));
     assert_eq!(read(&start, "a.txt"), "as asked\n");
 
@@ -131,10 +131,35 @@ fn a_run_here_gets_the_code_as_it_was_asked_and_its_results_come_back() {
     write(&folder, "web/b.txt", "formatted\n");
     write(&folder, "web/a.txt", "formatted\n");
     let mut said = Vec::new();
-    let brought = code.bring_here(&sent, &folder, &mut said);
+    let brought = code.bring_here(&sent, &folder, None, &mut said);
     assert_eq!(brought["files"], 2, "{brought}");
     assert_eq!(brought["changedHere"], json!(["web/a.txt"]));
     assert_eq!(read(&project, "out/report.txt"), "passed");
     assert_eq!(read(&project, "web/b.txt"), "formatted\n");
     assert_eq!(read(&project, "web/a.txt"), "edited later\n");
+
+    // The next run fails before it makes a report: the one here is newer.
+    write(&project, "out/report.txt", "made here since");
+    let before = Before::of(&folder, &code.bring);
+    let brought = code.bring_here(&sent, &folder, Some(&before), &mut said);
+    assert_eq!(brought["files"], 0, "{brought}");
+    assert!(brought["missing"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("out")));
+    assert_eq!(read(&project, "out/report.txt"), "made here since");
+    write(&folder, "out/report.txt", "2 failed");
+    let brought = code.bring_here(&sent, &folder, Some(&before), &mut said);
+    assert_eq!(brought["files"], 1, "{brought}");
+    assert_eq!(read(&project, "out/report.txt"), "2 failed");
+
+    let ignored = project.join("out").to_string_lossy().into_owned();
+    let code = Code::at(&ignored, &[]).unwrap();
+    assert!(code.start_in(&folder).is_ok(), "an earlier run left it");
+    std::fs::remove_dir_all(folder.join("out")).unwrap();
+    assert_eq!(
+        code.start_in(&folder),
+        Err(not_sent("out")),
+        "Git ignores it, so it wasn't sent"
+    );
 }

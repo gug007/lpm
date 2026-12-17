@@ -48,7 +48,7 @@ fn a_run_starts_in_its_folder_and_holds_its_turn_until_its_results_are_copied() 
     let landed = work.land("npm test", &|| true, |_| {}).unwrap().unwrap();
     assert_eq!(landed.cwd, folder.join("app"));
     std::fs::write(folder.join("app/report.txt"), "ok").unwrap();
-    let results = landed.results().unwrap();
+    let results = landed.results(false).unwrap();
     assert_eq!(results["changed"], json!(["app/report.txt"]));
 
     let real = std::fs::canonicalize(&folder).unwrap();
@@ -73,6 +73,28 @@ fn a_run_starts_in_its_folder_and_holds_its_turn_until_its_results_are_copied() 
     next.join().unwrap();
     assert!(!readable("mac-a", &real));
     assert!(!folder.join("app/report.txt").exists());
+}
+
+#[test]
+fn a_run_that_failed_names_the_results_an_earlier_one_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = sender(&dir.path().join("here"));
+    let folder = dir.path().join("runs/k/proj");
+    let land = |id: &str| {
+        let mut frame = arrived(&root, &folder, "mac-a", id);
+        frame["work"]["bring"] = json!(["out"]);
+        let work = claim("mac-a", 900, &frame).unwrap().unwrap();
+        work.land("npm test", &|| true, |_| {}).unwrap().unwrap()
+    };
+    drop(land("f1"));
+    std::fs::write(folder.join(".git/info/exclude"), "out/\n").unwrap();
+    std::fs::create_dir(folder.join("out")).unwrap();
+    std::fs::write(folder.join("out/old.txt"), "an earlier run's").unwrap();
+    let landed = land("f2");
+    std::fs::write(folder.join("out/new.txt"), "this one's").unwrap();
+    let failed = landed.results(true).unwrap();
+    assert_eq!(failed["untouched"], json!(["out/old.txt"]));
+    assert!(landed.results(false).unwrap()["untouched"].is_null());
 }
 
 #[test]

@@ -395,7 +395,7 @@ fn approve(
     };
     let req = Request::new(who, project, &plan.machine, copy, plan.sensitive.is_empty());
     let _ = writeln!(w, "PROGRESS waiting");
-    let decision = agentapprove::ask(app, req)?;
+    let decision = agentapprove::ask_while(app, req, || crate::agentexec::still_there(w))?;
     if decision == Decision::Deny {
         return Err("the copy was denied in lpm".into());
     }

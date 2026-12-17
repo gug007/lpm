@@ -654,8 +654,10 @@ command starts and logs `{ side: "host", op: "run", command, cwd, code }` to
 host, and a tab allowed to copy is not allowed to run. On the socket,
 `agent_exec --request-hex=<JSON>` answers `PROGRESS waiting`, then `PROGRESS
 out|err <hex>` as the command prints and `PROGRESS tick` every 2 s while it is
-quiet, then `{ ok, machine, cwd, code, signal }`; a write that fails (the CLI
-went away) sends `agentExecKill`.
+quiet or the question is open, then `{ ok, machine, cwd, code, signal }`; a write
+that fails (the CLI went away) takes the question back or sends `agentExecKill`.
+The host's login shell prints a random word on both streams just before the
+command, and only what comes after it is sent (`peer/agentstart.rs`).
 
 ## Agent commands with their code
 
@@ -684,7 +686,7 @@ for 30 days.
 - `{ "t": "agentWorkPut", "id", "b64" }` → `{}` — the next piece of the pack, at
   most 1 MiB raw; 1 GiB in all. A transfer no command claims is dropped with
   `agentWorkDone`, with its connection, or after 10 minutes.
-- `agentExec` with `"work": { id, head, snapshot, sub, keep }` — runs the command
+- `agentExec` with `"work": { id, head, snapshot, sub, keep, bring }` — runs the command
   on that code, in its folder `sub`; `cwd` is only for show. These runs take turns
   across every paired computer, and with this one's own `--on any` runs. One that
   waits hears what goes first as `{ "t": "agentExecState", "id", "state":
@@ -699,25 +701,29 @@ for 30 days.
   stderr. When it fails the command runs all the same, and it runs again next time.
 - With `keep`, the `result` also holds `results: { root, changed, error? }`,
   `changed` being the files that no longer read as they were sent (ignored ones
-  left out), and the run keeps its turn. Until `{ "t": "agentWorkDone", "id",
-  "work" }`, the command's id and the transfer's, or until the connection goes,
-  that computer may read `root` with `agentManifest` and `agentRead` whatever its
-  `files` setting says.
+  left out), and the run keeps its turn. After a command that failed, `untouched`
+  names the files under the `bring` paths that were there before it and still are
+  the same (`runresults.rs`): an earlier run's, for the client to leave. Until `{
+  "t": "agentWorkDone", "id", "work" }`, the command's id and the transfer's, or
+  until the connection goes, that computer may read `root` with `agentManifest`
+  and `agentRead` whatever its `files` setting says.
 
-`--on any` (client `agentany.rs`, `agentlook.rs` and `agentrace.rs`, host `peer/agentturn.rs`,
-same feature) picks the computer before it sends anything, out of this one and
-each connected one with the same `hostPlatform` that allows it, or with another one
-that the user chose to use anyway. The command stands
-in one's line and, once that one is busy or a question about it has been open for
-30 seconds, in the next one's too; the first turn wins and the rest are given
-back. The one that has gone longest without a run from here is tried first, or the
-one `--prefer` names; this one goes last while it is on battery and the user spares
-it. A computer short of memory (`memroom.rs`) gives no turn until
-it has room, or for 15 minutes; when all of them are, the command runs on this one.
-A computer that connects or is switched on meanwhile joins the race, and one that
-goes or is switched off leaves it; a command that already runs there finishes. When
-the connection is lost while one runs, the command starts over on a free computer, at
-most twice, unless `--once` was given. `--on here` is this computer's line alone.
+`--on any` (client `agentany.rs`, `agentlook.rs` and `agentrace.rs`, host
+`peer/agentturn.rs`, same feature) picks the computer before it sends anything,
+out of this one and each connected one with the same `hostPlatform` that allows
+it, or with another one that the user chose to use anyway. The command stands in
+one's line and, once that one is busy, has said nothing for 3 seconds or a
+question about it has been open for 30 seconds, in the next one's too; the first
+turn wins and the rest are given back. The one that has gone longest without a run
+from here is tried first, or the one `--prefer` names; this one goes last while it
+is on battery and the user spares it. A computer short of memory (`memroom.rs`)
+gives no turn until it has room, or for 15 minutes; when all of them are, the
+command runs on this one. A computer that connects or is switched on meanwhile
+joins the race, and one that goes or is switched off leaves it; a command that
+already runs there finishes. When the connection is lost or switched off while one
+runs, the command starts over on a free computer, at most twice, unless `--once`
+was given and it may have run there already. So it does when a computer stops
+answering while the code is sent. `--on here` is this computer's line alone.
 `--parts N` is N such commands that share their code and one answer (`agentbatch.rs`).
 
 The user can switch computers off for a project in the menu at its foot
@@ -741,7 +747,8 @@ just as it would on another one, and results are copied back by the same rules.
 The client copies back the files under each `--bring` path that weren't in the
 code or that the command changed, unless the same file (size and time) is here
 already, over the ones here, whose old versions are kept for 7 days. A file that
-also changed here since the code was sent is left alone and named in the reply.
+also changed here since the code was sent is left alone and named in the reply,
+and after a command that failed one it never touched stays there.
 Deletions stay on the host.
 
 ## Terminal streaming

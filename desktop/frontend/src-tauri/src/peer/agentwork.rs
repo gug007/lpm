@@ -11,6 +11,7 @@ use crate::ignoredhost::str_arg;
 use crate::runfolder::CODE_GONE;
 use crate::runfolder::{self, Sent};
 use crate::runqueue::{Turn, HEAVY, TURN_GONE};
+use crate::runresults::Before;
 use crate::runsetup::Setup;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -152,6 +153,9 @@ pub(super) struct Work {
     /// Where in the folder the command starts.
     sub: String,
     keep: bool,
+    /// What it brings back, from the folder; a computer from before it was sent
+    /// names nothing.
+    bring: Vec<String>,
     setup: Option<Setup>,
     /// Its turn, when it waited for one before it sent the code.
     turn: Option<Turn>,
@@ -163,6 +167,7 @@ pub(super) struct Landed {
     pub(super) cwd: PathBuf,
     target: String,
     keep: bool,
+    before: Before,
     /// The setup script this folder still needs.
     pub(super) setup: Option<Setup>,
     turn: Turn,
@@ -198,6 +203,7 @@ pub(super) fn claim(device: &str, conn_id: u64, v: &Value) -> Result<Option<Work
         },
         sub,
         keep: work["keep"].as_bool().unwrap_or(false),
+        bring: serde_json::from_value(work["bring"].clone()).unwrap_or_default(),
         turn,
     }))
 }
@@ -224,13 +230,14 @@ impl Work {
             crate::ignoredpath::resolve(folder, &self.sub)?
         };
         if !cwd.is_dir() {
-            return Err(format!("{} isn't in the code that was sent", self.sub));
+            return Err(crate::agentcode::not_sent(&self.sub));
         }
         Ok(Some(Landed {
             folder: folder.clone(),
             cwd,
             target: self.sent.target().to_string(),
             keep: self.keep,
+            before: Before::of(folder, &self.bring),
             setup: self.setup.filter(|setup| setup.is_due(folder)),
             turn,
         }))
@@ -238,11 +245,14 @@ impl Work {
 }
 
 impl Landed {
-    /// What the run changed of the code it was sent, when its results are wanted.
-    pub(super) fn results(&self) -> Option<Value> {
+    /// What the run changed of the code it was sent, when its results are wanted,
+    /// and after one that `failed` those it never touched.
+    pub(super) fn results(&self, failed: bool) -> Option<Value> {
         self.keep.then(|| {
             let root = self.folder.to_string_lossy();
             match runfolder::changed_since(&root, &self.target) {
+                Ok(changed) if failed => json!({ "root": root, "changed": changed,
+                    "untouched": self.before.untouched(&self.folder) }),
                 Ok(changed) => json!({ "root": root, "changed": changed }),
                 Err(e) => json!({ "root": root, "changed": [], "error": e }),
             }

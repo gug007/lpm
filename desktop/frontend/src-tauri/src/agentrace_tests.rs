@@ -16,7 +16,7 @@ fn raced(
     let won = race(
         spots,
         &rx,
-        Duration::ZERO,
+        (Duration::from_millis(50), Duration::ZERO),
         |spot| {
             tried.push(spot);
             events(spot).into_iter().for_each(|e| tx.send(e).unwrap());
@@ -78,6 +78,32 @@ fn another_computer_is_tried_while_a_question_stays_open() {
     assert_eq!(won, Ok((0, "turn")));
     assert_eq!(tried, [1, 0]);
     assert_eq!(said, ["waiting"]);
+}
+
+#[test]
+fn the_next_computer_is_tried_when_the_one_before_says_nothing() {
+    let (won, tried, said) = raced(vec![1, 0], |spot| match spot {
+        0 => vec![(0, Event::Won("turn"))],
+        _ => vec![],
+    });
+    assert_eq!(won, Ok((0, "turn")));
+    assert_eq!(tried, [1, 0]);
+    assert_eq!(said, ["tick"]);
+}
+
+#[test]
+fn a_silent_computer_still_takes_it_once_it_answers() {
+    let (tx, rx) = channel();
+    let late = tx.clone();
+    let start = |spot| {
+        if spot == 0 {
+            tx.send((0, Event::Busy)).unwrap();
+            late.send((1, Event::Won("turn"))).unwrap();
+        }
+    };
+    let waits = (Duration::from_millis(50), Duration::from_secs(60));
+    let won = race(vec![1, 0], &rx, waits, start, |_| Ok(()));
+    assert_eq!(won, Ok((1, "turn")));
 }
 
 #[test]
@@ -180,6 +206,12 @@ fn it_goes_on_until_lpm_exec_is_gone() {
     let (tx, rx): (Sender<(usize, Event<()>)>, _) = channel();
     tx.send((0, Event::Busy)).unwrap();
     let gone = |_: &str| Err(std::io::ErrorKind::BrokenPipe.into());
-    let won = race(vec![0], &rx, Duration::ZERO, |_| {}, gone);
+    let won = race(
+        vec![0],
+        &rx,
+        (Duration::from_secs(1), Duration::ZERO),
+        |_| {},
+        gone,
+    );
     assert_eq!(won, Err(STOPPED.into()));
 }

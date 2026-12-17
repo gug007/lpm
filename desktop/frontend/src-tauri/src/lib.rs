@@ -487,6 +487,7 @@ mod runfolder;
 mod runguard;
 mod runguard_starts;
 mod runqueue;
+mod runresults;
 mod runsetup;
 #[cfg(windows)]
 mod runjob;

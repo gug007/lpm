@@ -79,15 +79,16 @@ fn refuse(why: impl Into<String>) -> RunError {
     RunError::Internal(why.into())
 }
 
-/// What can't go together. `spot` is [`ANY`] or [`HERE`] when it's one of them.
-fn check(spot: Option<&str>, line: &str, along: &Along) -> Result<(), RunError> {
+/// What can't go together. `spot` is [`ANY`] or [`HERE`] when it's one of them,
+/// and `in_turn` whether this already runs in this computer's turn.
+fn check(spot: Option<&str>, line: &str, along: &Along, in_turn: bool) -> Result<(), RunError> {
     if let Some(spot) = spot {
         if !along.changes {
             return Err(refuse(format!(
                 "--on {spot} needs --with-changes: the command runs on a copy of the code here"
             )));
         }
-        if exec_here::in_turn() {
+        if in_turn {
             return Err(refuse(format!(
                 "this already runs in this computer's turn, so --on {spot} would wait for itself. \
                  Run the command directly"
@@ -202,7 +203,7 @@ pub fn run(
 ) -> Result<(), RunError> {
     let line = command_line(words)?;
     let spot = [ANY, HERE].into_iter().find(|s| on.eq_ignore_ascii_case(s));
-    check(spot, &line, &along)?;
+    check(spot, &line, &along, exec_here::in_turn())?;
     let mut request = json!({ "on": spot.unwrap_or(on), "command": line });
     // Its own verb: an app from before it must refuse, not run the command on
     // whatever code is there.
@@ -290,8 +291,9 @@ mod tests {
             change(&mut along);
             along
         };
-        let ok =
-            |spot, line, change: &dyn Fn(&mut Along)| check(spot, line, &along(change)).is_ok();
+        let ok = |spot, line, change: &dyn Fn(&mut Along)| {
+            check(spot, line, &along(change), false).is_ok()
+        };
         assert!(ok(Some(ANY), "x", &|_| {}));
         assert!(ok(None, "x", &|a| a.changes = false));
         assert!(!ok(Some(ANY), "x", &|a| a.changes = false));
@@ -304,5 +306,7 @@ mod tests {
         assert!(ok(Some(HERE), "t {part}", &split));
         assert!(!ok(Some(ANY), "t {parts}", &split), "every one the same");
         assert!(!ok(None, "t {part}", &split));
+        assert!(check(Some(ANY), "x", &along(&|_| {}), true).is_err());
+        assert!(check(None, "x", &along(&|_| {}), true).is_ok());
     }
 }

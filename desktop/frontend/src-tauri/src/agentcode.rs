@@ -7,7 +7,8 @@
 //! same code wherever each one goes.
 //!
 //! `--bring PATH` copies results back to the same place here: the files there
-//! that weren't in the code sent, and those the command changed. A file that
+//! that weren't in the code sent, and those the command changed, but after a
+//! failure none an earlier run left there (runresults.rs). A file that
 //! changed here in the meantime is left alone, and what is replaced is kept for
 //! a week, as for any copy (ignoredwrite.rs).
 use crate::git::git_out;
@@ -20,6 +21,7 @@ use crate::ignoredrun::{self, AgentCopy, Outcome, Remote, Side};
 use crate::ignoredscan::FileRec;
 use crate::peerclient::PeerClientHub;
 use crate::runfolder::{self, changed_since, split_names, Sent};
+use crate::runresults::{same, Before};
 use crate::workruns::{self, Run};
 use serde_json::{json, Value};
 use std::cell::Cell;
@@ -44,6 +46,14 @@ pub(crate) struct Code {
     sub: String,
     /// What to copy back, from `root`.
     pub(crate) bring: Vec<String>,
+}
+
+/// Why a command can't start in `sub`.
+pub(crate) fn not_sent(sub: &str) -> String {
+    format!(
+        "{sub} isn't in the copy of the code this runs on: Git ignores it, or it has no \
+         files. Run this from another folder of the project"
+    )
 }
 
 /// `raw`, typed in `sub`, as a path from the repository's root.
@@ -162,22 +172,29 @@ impl Code {
     }
 
     /// Where in `folder`, which holds this code, the command starts.
-    pub(crate) fn start_in(&self, folder: &Path) -> PathBuf {
-        self.sub.split('/').fold(folder.to_path_buf(), |dir, part| {
-            if part.is_empty() {
-                dir
-            } else {
-                dir.join(part)
-            }
-        })
+    pub(crate) fn start_in(&self, folder: &Path) -> Result<PathBuf, String> {
+        let parts = self.sub.split('/').filter(|part| !part.is_empty());
+        let dir = parts.fold(folder.to_path_buf(), |dir, part| dir.join(part));
+        if !dir.is_dir() {
+            return Err(not_sent(&self.sub));
+        }
+        Ok(dir)
     }
 
-    /// Copy the results of a run in `folder` here back into the project.
-    pub(crate) fn bring_here(&self, sent: &Sent, folder: &Path, w: &mut impl Write) -> Value {
+    /// Copy the results of a run in `folder` here back into the project; of one
+    /// that failed, those it changed `before`.
+    pub(crate) fn bring_here(
+        &self,
+        sent: &Sent,
+        folder: &Path,
+        before: Option<&Before>,
+        w: &mut impl Write,
+    ) -> Value {
         let source = Side::Here(folder.to_path_buf());
+        let untouched = before.map_or_else(Vec::new, |before| before.untouched(folder));
         brought(
             changed_since(&folder.to_string_lossy(), sent.target())
-                .and_then(|there| self.copy_back(sent, &source, there, w)),
+                .and_then(|there| self.copy_back(sent, &source, there, untouched, w)),
         )
     }
 
@@ -226,17 +243,20 @@ impl Code {
     }
 
     /// Copy what the paths to bring hold at `source` into the project, `there`
-    /// being the files changed at it since `sent`.
+    /// being the files changed at it since `sent` and `untouched` the ones to leave.
     fn copy_back(
         &self,
         sent: &Sent,
         source: &Side,
         there: Vec<String>,
+        untouched: Vec<String>,
         w: &mut impl Write,
     ) -> Result<Value, String> {
         let (root, bring) = (&self.root, &self.bring);
         let names = |v: Vec<String>| v.into_iter().collect::<HashSet<_>>();
-        let found = source.files(bring)?;
+        let untouched = names(untouched);
+        let mut found = source.files(bring)?;
+        found.retain(|f| !untouched.contains(&f.path));
         let paths: Vec<String> = found.iter().map(|f| f.path.clone()).collect();
         let missing: Vec<&String> = bring
             .iter()
@@ -337,15 +357,6 @@ fn sort_out(
     out
 }
 
-/// Whether the file here is the one an earlier run brought back: a copy keeps
-/// its time.
-fn same(here: &FileRec, there: &FileRec) -> bool {
-    here.size == there.size
-        && here.link == there.link
-        && here.exec == there.exec
-        && (here.mtime == there.mtime || here.link.is_some())
-}
-
 impl SentCode<'_> {
     /// The code's part of the command's `agentExec` frame.
     pub(crate) fn work(&self) -> Value {
@@ -355,6 +366,7 @@ impl SentCode<'_> {
             "snapshot": self.sent.snapshot,
             "sub": self.code.sub,
             "keep": !self.code.bring.is_empty(),
+            "bring": self.code.bring,
         })
     }
 
@@ -370,10 +382,12 @@ impl SentCode<'_> {
             cwd: string_of(results, "root"),
             agent: Some(AgentCopy { force: false }),
         });
+        // An older lpm there doesn't say what the run left as it was.
+        let untouched = serde_json::from_value(results["untouched"].clone()).unwrap_or_default();
         brought(
             serde_json::from_value(results["changed"].clone())
                 .map_err(|_| "the other computer didn't say what the command changed".to_string())
-                .and_then(|there| self.code.copy_back(self.sent, &source, there, w)),
+                .and_then(|there| self.code.copy_back(self.sent, &source, there, untouched, w)),
         )
     }
 }

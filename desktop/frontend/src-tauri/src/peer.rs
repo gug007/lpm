@@ -41,6 +41,7 @@ use tungstenite::{accept_hdr, Error as WsError, Message, WebSocket};
 
 mod agentexec;
 mod agentfiles;
+mod agentstart;
 mod agentturn;
 mod agentwork;
 mod guest;

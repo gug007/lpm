@@ -20,6 +20,8 @@ mod cp;
 #[allow(dead_code)]
 mod copyports;
 mod exec;
+#[cfg(unix)]
+mod exec_group;
 mod exec_here;
 mod exec_output;
 mod exec_parts;
@@ -381,7 +383,8 @@ in, uncommitted changes included, goes to a folder lpm keeps there for it, and t
 in this same folder of it. Files git ignores stay here, and what the command leaves in ignored \
 folders there (installed packages, build output) is kept for the next run. The project's setup script \
 (copySetup in its config), when it has one, runs there first, and again once its package lists change. \
-These runs take turns on the other computer. --bring copies files the command made or changed back to the same place here.\n\n\
+These runs take turns on the other computer. --bring copies files the command made or changed back to the same place here; \
+after one that failed, nothing that an earlier run left there.\n\n\
 --on any, with --with-changes, runs the command on the first free computer: this one, or any \
 connected one that allows commands and has the same system, or another one the user chose there. These runs go one at a time on each, so \
 several started together spread over all of them. When more than one is free they take turns, and \
