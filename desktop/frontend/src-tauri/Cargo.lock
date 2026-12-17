@@ -2942,6 +2942,7 @@ dependencies = [
  "grep-matcher",
  "grep-regex",
  "grep-searcher",
+ "gtk",
  "hex",
  "if-addrs",
  "ignore",

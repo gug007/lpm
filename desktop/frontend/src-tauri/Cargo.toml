@@ -134,6 +134,10 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 # launch hands off to the running instance, which shows its window.
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
+# Whether there is a display to open (windowcheck.rs). Same version Tauri pulls in.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
 # Windows desktop. AF_UNIX sockets (Windows 10 1803+) keep the socket protocols
 # path-based like on Unix; windows-sys covers process control (Job Objects,
 # Toolhelp snapshots, console control events) and the OS integrations.

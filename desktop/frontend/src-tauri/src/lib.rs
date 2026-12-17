@@ -624,6 +624,8 @@ mod weekly_recap;
 mod weekly_recap_git;
 #[cfg(windows)]
 mod wincred;
+#[cfg(any(target_os = "linux", windows, test))]
+mod windowcheck;
 #[cfg(windows)]
 mod winfocus;
 #[cfg(windows)]
@@ -1045,6 +1047,9 @@ pub fn run() {
     // the host device list (peer.rs) and the client peer list (peerclient.rs).
     let peer_hub = peer::PeerHub::default();
     let peer_client_hub = peerclient::PeerClientHub::new(peer_hub.config_arc());
+
+    #[cfg(any(target_os = "linux", windows))]
+    windowcheck::require_window_system();
 
     let builder = tauri::Builder::default();
     #[cfg(not(target_os = "macos"))]
