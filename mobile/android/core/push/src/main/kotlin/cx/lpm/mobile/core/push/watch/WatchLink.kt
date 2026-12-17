@@ -56,7 +56,7 @@ class WatchLink @Inject constructor(
 
     private suspend fun listed(): WatchReply {
         val glance = feed.listed()
-        return WatchReply(items = glance.items, working = glance.working)
+        return WatchReply(items = glance.items, working = glance.working, noMac = glance.noMac)
     }
 
     /** Presses the button; null once the Mac took the answer, else why not. */

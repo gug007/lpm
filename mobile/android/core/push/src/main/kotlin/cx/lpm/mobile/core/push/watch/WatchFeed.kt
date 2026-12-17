@@ -10,6 +10,8 @@ import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.di.ApplicationScope
+import cx.lpm.mobile.core.data.mac.MacStore
+import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.AgentAnswer
 import cx.lpm.mobile.core.data.push.DemoAlerts
@@ -51,7 +53,9 @@ class WatchFeed @Inject constructor(
     @param:ApplicationScope private val scope: CoroutineScope,
     private val demo: DemoAlerts,
     private val session: MacSession,
-    private val widget: AgentWidgetStore
+    private val widget: AgentWidgetStore,
+    private val macStore: MacStore,
+    private val prefs: AppPreferences
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val wanted = Channel<Unit>(Channel.CONFLATED)
@@ -81,10 +85,18 @@ class WatchFeed @Inject constructor(
         val glance = WatchGlance(
             context.watchItems(shown(), agents),
             System.currentTimeMillis(),
-            agents.working
+            agents.working,
+            noMac()
         )
         leave(glance)
         return glance
+    }
+
+    /** The watch's request may have started the process, so the saved Macs load first. */
+    private suspend fun noMac(): Boolean {
+        if (session.state.value.demoMode) return false
+        if (!prefs.isLoaded) prefs.load()
+        return macStore.loadRecords().isEmpty()
     }
 
     /** Every Mac's agents as this phone knows them now. */
@@ -161,7 +173,13 @@ class WatchFeed @Inject constructor(
      * and in Demo Mode the demo Mac's.
      */
     internal fun shown(): List<WatchItems.Shown> = posted() + demo.current().map { alert ->
-        WatchItems.Shown(DEMO + alert.statusKey, alert, alert.ts ?: 0L, context.watchButtons(alert))
+        WatchItems.Shown(
+            DEMO + alert.statusKey,
+            alert,
+            alert.ts ?: 0L,
+            context.watchButtons(alert),
+            demo = true
+        )
     }
 
     private fun posted(): List<WatchItems.Shown> = manager.activeNotifications.mapNotNull { sbn ->

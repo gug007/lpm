@@ -68,7 +68,9 @@ fun NeedsYouScreen(
                     Text(
                         when {
                             state.loading -> stringResource(R.string.wear_checking)
-                            else -> state.problem ?: stringResource(R.string.wear_nothing)
+                            state.problem != null -> state.problem
+                            state.noMac -> stringResource(R.string.wear_no_mac)
+                            else -> stringResource(R.string.wear_nothing)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

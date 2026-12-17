@@ -37,7 +37,7 @@ extension WatchItems {
                          headline: ask.flatMap { $0.question.isEmpty ? nil : $0.question } ?? "Waiting for you",
                          details: details, code: kind == .permission ? code(in: details) : nil,
                          date: Date(millis: agent.row.since ?? agent.asOf), buttons: buttons,
-                         asOf: Date(millis: agent.asOf))
+                         asOf: Date(millis: agent.asOf), demo: agent.macId == DemoServer.serverId ? true : nil)
     }
 }
 

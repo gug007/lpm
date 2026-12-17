@@ -8,6 +8,8 @@ struct WatchGlance: Codable, Equatable {
     var updated: Date
     /// The agents at work, for the list alone: the complication shows who needs you.
     var working: WatchWorking?
+    /// True when the iPhone has no Mac to hear from, so an empty list says to connect one.
+    var noMac: Bool?
 
     static let widgetKind = "lpm.needsYou"
     /// How long the complication trusts a list before it marks it as old.

@@ -1,7 +1,8 @@
 import LocalAuthentication
 
 /// A press that acts on the Mac needs the Watch on its owner's wrist and
-/// unlocked, as a notification's button needs the iPhone unlocked.
+/// unlocked, as a notification's button needs the iPhone unlocked. The demo Mac's
+/// items and plans don't ask.
 enum WristCheck {
     /// Nil when the Watch may act; else what the user has to do first.
     static func confirm() async -> String? {

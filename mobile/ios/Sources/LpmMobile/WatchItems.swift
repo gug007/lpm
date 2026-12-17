@@ -10,6 +10,7 @@ enum WatchItems {
         let id: String
         let content: UNNotificationContent
         let date: Date
+        var demo = false
     }
 
     /// The notifications showing, and in Demo Mode the demo Mac's alerts.
@@ -84,7 +85,7 @@ enum WatchItems {
         if headline.isEmpty { headline = "Waiting for you" }
         return WatchItem(id: note.id, kind: kind, title: content.title, from: from, headline: headline,
                          details: details, code: kind == .permission ? code(in: details) : nil,
-                         date: note.date, buttons: buttons)
+                         date: note.date, buttons: buttons, demo: note.demo ? true : nil)
     }
 
     private static func unprefixed(_ text: String, by from: String) -> String {

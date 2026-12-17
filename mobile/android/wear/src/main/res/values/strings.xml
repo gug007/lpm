@@ -4,6 +4,7 @@
     <string name="wear_needs_you">Needs you</string>
     <string name="wear_checking">Checking…</string>
     <string name="wear_nothing">Nothing needs you.</string>
+    <string name="wear_no_mac">Open lpm Link on your phone and connect to your computer, or try the demo.</string>
     <plurals name="wear_working_count">
         <item quantity="one">%1$d working</item>
         <item quantity="other">%1$d working</item>
@@ -49,9 +50,11 @@
     <string name="wear_unlock_watch">Unlock your watch to answer from it.</string>
     <string name="wear_lpm">lpm</string>
     <string name="wear_lpm_nothing">lpm: nothing needs you</string>
+    <string name="wear_lpm_no_mac">lpm: not connected</string>
     <string name="wear_lpm_line">lpm: %1$s</string>
     <string name="wear_lpm_heading">lpm · %1$s</string>
     <string name="wear_nothing_short">Nothing needs you</string>
+    <string name="wear_no_mac_short">Not connected to a computer</string>
     <string name="wear_needs_you_label">needs you</string>
     <string name="wear_need_you_label">need you</string>
     <plurals name="wear_need_you">

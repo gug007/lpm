@@ -14,6 +14,9 @@ struct NeedsYouWidgetView: View {
         return entry.stale ? tint.opacity(0.45) : tint
     }
     private var count: String { "\(items.count)" }
+    private var noMac: Bool { entry.glance?.noMac == true }
+    private var nothing: String { noMac ? "Not connected to a computer" : "Nothing needs you" }
+    private var inlineNothing: String { noMac ? "not connected" : "nothing needs you" }
 
     var body: some View {
         switch family {
@@ -27,7 +30,7 @@ struct NeedsYouWidgetView: View {
                 Text(count)
                     .font(.title2.weight(.bold))
             }
-            .accessibilityLabel(entry.glance?.needYou ?? "Nothing needs you")
+            .accessibilityLabel(items.isEmpty ? nothing : entry.glance?.needYou ?? "")
         case .accessoryCorner:
             ZStack {
                 AccessoryWidgetBackground()
@@ -38,7 +41,7 @@ struct NeedsYouWidgetView: View {
             }
             .widgetLabel(items.isEmpty ? "lpm" : (items.count == 1 ? "needs you" : "need you"))
         case .accessoryInline:
-            Text(items.isEmpty ? "lpm: nothing needs you" : "lpm: \(entry.glance?.needYou ?? "")")
+            Text("lpm: \(items.isEmpty ? inlineNothing : entry.glance?.needYou ?? "")")
         default:
             rectangle
         }
@@ -66,7 +69,7 @@ struct NeedsYouWidgetView: View {
                         .lineLimit(2)
                 }
             } else {
-                Text("Nothing needs you")
+                Text(nothing)
                     .font(.headline)
             }
         }

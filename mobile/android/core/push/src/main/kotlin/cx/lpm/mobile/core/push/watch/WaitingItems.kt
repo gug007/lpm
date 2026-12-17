@@ -4,6 +4,7 @@ import android.content.Context
 import cx.lpm.mobile.core.data.push.AgentAnswer
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.serverIdsMatch
+import cx.lpm.mobile.core.demo.DemoServer
 import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.push.R
 import cx.lpm.mobile.core.watch.WatchButton
@@ -50,7 +51,8 @@ private fun Context.item(agent: WatchAgents.Agent): WatchItem {
         code = if (allows) WatchItems.code(details) else null,
         date = agent.row.since ?: agent.asOf,
         buttons = ask?.let(::waitingButtons).orEmpty(),
-        asOf = agent.asOf
+        asOf = agent.asOf,
+        demo = agent.macId == DemoServer.SERVER_ID
     )
 }
 

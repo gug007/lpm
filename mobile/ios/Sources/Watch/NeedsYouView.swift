@@ -9,6 +9,10 @@ struct NeedsYouView: View {
     @State private var talking = false
     @State private var showingWork = false
 
+    private var nothing: String {
+        phone.noMac ? "Open lpm Link on your iPhone and connect to your computer, or try the demo." : "Nothing needs you."
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -20,7 +24,7 @@ struct NeedsYouView: View {
                     }
                 }
                 if phone.items.isEmpty {
-                    Text(phone.loading ? "Checking…" : phone.problem ?? "Nothing needs you.")
+                    Text(phone.loading ? "Checking…" : phone.problem ?? nothing)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

@@ -20,6 +20,8 @@ final class PhoneLink {
     private(set) var items: [WatchItem] = []
     /// The agents at work as that list came, which grow old on their own clock.
     private(set) var working: WatchWorking?
+    /// The iPhone has no Mac to hear from.
+    private(set) var noMac = false
     /// When the iPhone sent the list.
     private(set) var updated: Date?
     private(set) var loading = false
@@ -36,6 +38,7 @@ final class PhoneLink {
         if let saved = WatchGlance.load() {
             items = saved.items
             working = saved.working
+            noMac = saved.noMac == true
             updated = saved.updated
         }
         guard WCSession.isSupported() else { return }
@@ -69,7 +72,7 @@ final class PhoneLink {
     /// Press `button` on `item`. A press that didn't go through leaves the item
     /// to press again only while the iPhone still lists it with that button.
     func answer(_ item: WatchItem, _ button: WatchButton, text: String?) async -> AnswerOutcome {
-        if let locked = await WristCheck.confirm() { return .retry(locked) }
+        if item.demo != true, let locked = await WristCheck.confirm() { return .retry(locked) }
         let reply = await send(.answer(item: item.id, action: button.id, text: text))
         keep(reply)
         guard let error = reply.error else { return .sent }
@@ -86,7 +89,7 @@ final class PhoneLink {
     }
 
     func run(_ plan: WatchPlan) async -> WatchReply {
-        if let locked = await WristCheck.confirm() { return .failed(locked) }
+        if plan.demo != true, let locked = await WristCheck.confirm() { return .failed(locked) }
         return await send(.talkRun(plan: plan.id))
     }
 
@@ -98,12 +101,14 @@ final class PhoneLink {
         guard let items = reply.items else { return }
         let now = Date()
         let news = updated.map { last in
-            now.timeIntervalSince(last) > 60 || !WatchGlance(items: self.items, updated: last).shows(items)
+            now.timeIntervalSince(last) > 60 || noMac != (reply.noMac == true)
+                || !WatchGlance(items: self.items, updated: last).shows(items)
         } ?? true
         self.items = items
         working = reply.working
+        noMac = reply.noMac == true
         updated = now
-        WatchGlance(items: items, updated: now, working: working).save()
+        WatchGlance(items: items, updated: now, working: working, noMac: reply.noMac).save()
         if news { WidgetCenter.shared.reloadTimelines(ofKind: WatchGlance.widgetKind) }
     }
 
@@ -116,6 +121,7 @@ final class PhoneLink {
            let items = context.items {
             self.items = items
             working = context.working
+            noMac = context.noMac == true
         }
         onSettled?()
     }

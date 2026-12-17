@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -123,7 +124,7 @@ class WatchLinkTest {
         )
     )
 
-    private suspend fun TestScope.link(): Pair<TestSession, WatchLink> {
+    private suspend fun TestScope.link(paired: Boolean = true): Pair<TestSession, WatchLink> {
         val t = TestSession(
             this,
             setOf(
@@ -135,7 +136,7 @@ class WatchLinkTest {
         )
         t.credentials.load()
         t.prefs.load()
-        t.savedMac(name = "MacBook Pro")
+        if (paired) t.savedMac(name = "MacBook Pro")
         t.prober.reachable += "192.168.1.20"
         val handler = AnswerHandler(
             AgentAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device),
@@ -167,7 +168,15 @@ class WatchLinkTest {
         return t to
             WatchLink(
                 app,
-                WatchFeed(app, backgroundScope, DemoAlerts(t.session), t.session, widget),
+                WatchFeed(
+                    app,
+                    backgroundScope,
+                    DemoAlerts(t.session),
+                    t.session,
+                    widget,
+                    t.macStore,
+                    t.prefs
+                ),
                 handler,
                 talk,
                 backgroundScope
@@ -218,6 +227,7 @@ class WatchLinkTest {
         assertEquals("rm -rf build", item.details[item.code!!])
         assertEquals(listOf("Tell Claude…", "Allow", "Deny"), item.buttons.map { it.title })
         assertEquals(listOf("Codex"), listed.working!!.agents.map { it.agent })
+        assertFalse(item.demo)
         assertEquals(
             "Write an answer first.",
             link.ask(WatchRequest.Answer(item.id, item.buttons[0].id, " ")).error
@@ -288,6 +298,7 @@ class WatchLinkTest {
         val job = items.single { it.id == "demo:automation:release-notes" }
         assertEquals("Publish the v2.4 release notes to the blog?", job.headline)
         assertEquals(listOf("Publish", "Not yet"), job.buttons.map { it.title })
+        assertEquals(listOf(job.id), items.filter { it.demo }.map { it.id })
 
         val reply = async {
             link.ask(WatchRequest.Answer(job.id, job.buttons.first { it.title == "Publish" }.id))
@@ -299,6 +310,43 @@ class WatchLinkTest {
         assertNull(answered.error)
         assertEquals(listOf("c1"), answered.items!!.map { it.id })
         assertEquals(listOf("c1"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aPhoneWithoutAMacSaysSoUntilTheDemoStarts() = runTest {
+        val (t, link) = link(paired = false)
+        manager.cancelAll()
+        val listed = link.ask(WatchRequest.Items)
+        assertEquals(emptyList<Any>(), listed.items)
+        assertTrue(listed.noMac)
+
+        t.enterDemo()
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        val demo = link.ask(WatchRequest.Items)
+        assertFalse(demo.noMac)
+        assertTrue(demo.items!!.isNotEmpty())
+        assertTrue(demo.items!!.all { it.demo })
+    }
+
+    @Test
+    fun aPhoneWithASavedMacItCantReachStillHasOne() = runTest {
+        val (_, link) = link()
+        manager.cancelAll()
+        assertFalse(link.ask(WatchRequest.Items).noMac)
+    }
+
+    @Test
+    fun onlyTheDemoMacsPlanIsADemo() = runTest {
+        val (t, link) = link()
+        t.enterDemo()
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        val reply = async { link.ask(WatchRequest.TalkPlan("start claude in storefront")) }
+        testScheduler.advanceTimeBy(5_000)
+        testScheduler.runCurrent()
+
+        assertTrue(reply.await().plan!!.demo)
     }
 
     @Test

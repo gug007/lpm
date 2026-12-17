@@ -19,7 +19,7 @@ enum WatchDemoItems {
             guard !content.categoryIdentifier.isEmpty else { return nil }
             let ts = payload["ts"] as? Int ?? 0
             let shown = WatchItems.Shown(id: "demo:\(key)", content: content,
-                                         date: Date(timeIntervalSince1970: TimeInterval(ts) / 1000))
+                                         date: Date(timeIntervalSince1970: TimeInterval(ts) / 1000), demo: true)
             return Alert(shown: shown, category: category)
         }
     }

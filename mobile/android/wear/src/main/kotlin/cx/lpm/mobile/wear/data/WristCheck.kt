@@ -11,7 +11,7 @@ import javax.inject.Singleton
 /**
  * A press that acts on the Mac needs the watch locked to its owner, as a notification's
  * button needs the phone unlocked (iOS `WristCheck`). A Wear OS watch with a screen lock
- * locks itself once it leaves the wrist.
+ * locks itself once it leaves the wrist. The demo Mac's items and plans don't ask.
  */
 @Singleton
 class WristCheck @Inject constructor(@param:ApplicationContext private val context: Context) {

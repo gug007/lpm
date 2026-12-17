@@ -20,6 +20,8 @@ data class NeedsYouUiState(
     /** When the phone sent the list. */
     val updated: Long? = null,
     val loading: Boolean = false,
+    /** The phone has no Mac to hear from. */
+    val noMac: Boolean = false,
     val problem: String? = null
 )
 
@@ -33,6 +35,7 @@ class NeedsYouViewModel @Inject constructor(private val phone: PhoneLink) : View
                 working = glance?.working,
                 updated = glance?.updated,
                 loading = status.loading,
+                noMac = glance?.noMac == true,
                 problem = status.problem
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NeedsYouUiState())

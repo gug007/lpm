@@ -17,7 +17,9 @@ data class WatchPlan(
     /** The run button, as the phone's plan sheet names it: Approve, or Schedule. */
     val button: String,
     /** What the plan lacks that the watch can choose: its project or its agent. */
-    val pick: WatchPick? = null
+    val pick: WatchPick? = null,
+    /** The demo Mac's, so running it acts on nothing real. */
+    val demo: Boolean = false
 )
 
 /** What the Mac answered a Talk question with ("is the agent done?"): a sentence and its lines. */

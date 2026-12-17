@@ -109,7 +109,8 @@ a commit's line under its subject (hash ·
   complication stay current between launches; away from the app, the watch's waiting and
   working agents are also read from the Mac's last push to the live notification, kept
   in its extras, where iOS reads its Live Activity; a press that acts on the Mac needs the
-  watch to have a screen lock and be unlocked, where iOS checks wrist detection; the
+  watch to have a screen lock and be unlocked, where iOS checks wrist detection (the demo
+  Mac's needs neither); the
   watch's input screen (voice, handwriting or keyboard) takes written answers and Talk
   sentences where iOS dictates into a text field; Wear OS has no Double Tap, so a
   prompt's Allow isn't the watch's primary action; and a bridged notification carries
@@ -368,7 +369,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | WidgetKit (Usage widget: app-group file the app writes while a Mac is live, with each row's windows so the widget keeps the countdowns moving; a timeline entry a minute for an hour) | Glance (`:feature:usage`): a file in `filesDir` the live session writes, redrawn by an inexact non-wakeup alarm each minute while it has rows |
 | WidgetKit (Token activity widget: app-group file the app writes after a 30-day `stats` read; its pills run an App Intent in the widget; a timeline entry at midnight) | Glance (`:feature:usage`): a file in `filesDir` the live session writes; the pills run an `ActionCallback`; `updatePeriodMillis` of an hour moves "Today" past midnight |
 | `UIApplicationShortcutItem` (the app icon's quick actions, written as the app leaves the screen) | `ShortcutManagerCompat` dynamic shortcuts (`AppShortcutPublisher`), written when the process stops; a pick opens through `PushNotifier.ACTION_OPEN` as a notification tap does |
-| WatchConnectivity (`sendMessage` with a reply handler; `updateApplicationContext` for the list) | Wearable Data Layer: `MessageClient.sendRequest` to the node with the `lpm_link_phone` capability, answered by `WatchListenerService` (`onRequest`); the list left as an urgent `DataItem` at `/lpm/glance` for a node with `lpm_link_watch`, read by the watch's `GlanceListenerService`. Both apps declare their capability in `android_wear_capabilities` |
+| WatchConnectivity (`sendMessage` with a reply handler; `updateApplicationContext` for the list) | Wearable Data Layer: `MessageClient.sendRequest` to the node with the `lpm_link_phone` capability, answered by `WatchListenerService` (`onRequest`); the list left as an urgent `DataItem` at `/lpm/glance` for a node with `lpm_link_watch`, read by the watch's `GlanceListenerService`. Both apps declare their capability in `android_wear_capabilities`, which a release build drops without its `tools:keep` in `res/raw/wear_keep.xml` (shrinking ignores one in `res/values`) |
 | watchOS app (SwiftUI, `NavigationStack`) | Wear OS app (`:wear`): Compose for Wear OS Material 3, Navigation 3 with `SwipeDismissableSceneStrategy`, Hilt |
 | WidgetKit on the watch (`accessoryCircular/Corner/Inline/Rectangular`, a timeline entry for when the list turns old) | `Material3TileService` (tile) and `SuspendingTimelineComplicationDataSourceService` (`SHORT_TEXT`, `LONG_TEXT`), each with an entry for when the list turns old; redrawn by `TileService.getUpdater` and `ComplicationDataSourceUpdateRequester` when the phone's list is news |
 | Watch dictation and Scribble in a `TextField` | `RemoteInputIntentHelper.createActionRemoteInputIntent` (voice, handwriting or keyboard) |
@@ -506,7 +507,9 @@ Needs an account:
   `APPS=wear VERSION_CODE=<phone's code>` sends the watch alone, and `TRACK=internal`
   sends it to `wear:internal`. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
   adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
-  `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist.
+  `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist. The
+  reviewer instructions (App content → Sign in details) have to say to start the demo on
+  the phone first.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
   It refuses to run without the upload key or `google-services.json`; `assembleRelease`
   (CI) still builds unsigned. Bump `versionCode` for every upload; `versionName` follows

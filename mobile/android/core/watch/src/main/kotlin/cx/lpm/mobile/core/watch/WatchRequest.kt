@@ -42,6 +42,8 @@ data class WatchReply(
     val items: List<WatchItem>? = null,
     /** With [items]: the agents at work; null with none, or from an older phone. */
     val working: WatchWorking? = null,
+    /** With [items]: the phone has no Mac to hear from, nor the demo. */
+    val noMac: Boolean = false,
     val plan: WatchPlan? = null,
     /** Talk: what the Mac answered a question with. */
     val answer: WatchAnswer? = null,

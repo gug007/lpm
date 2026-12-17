@@ -12,10 +12,14 @@ import cx.lpm.mobile.wear.R
 class GlanceWords(private val context: Context, private val glance: WatchGlance?) {
     val count: Int get() = glance?.items?.size ?: 0
 
-    /** "2 need you", or "Nothing needs you". */
+    private val noMac: Boolean get() = glance?.noMac == true
+
+    /** "2 need you", or "Nothing needs you", or that the phone has no Mac. */
     val needYou: String
         get() = if (count == 0) {
-            context.getString(R.string.wear_nothing_short)
+            context.getString(
+                if (noMac) R.string.wear_no_mac_short else R.string.wear_nothing_short
+            )
         } else {
             context.resources.getQuantityString(R.plurals.wear_need_you, count, count)
         }
@@ -39,7 +43,7 @@ class GlanceWords(private val context: Context, private val glance: WatchGlance?
     /** "lpm: 2 need you", in one line. */
     val inline: String
         get() = if (count == 0) {
-            context.getString(R.string.wear_lpm_nothing)
+            context.getString(if (noMac) R.string.wear_lpm_no_mac else R.string.wear_lpm_nothing)
         } else {
             context.getString(R.string.wear_lpm_line, needYou)
         }

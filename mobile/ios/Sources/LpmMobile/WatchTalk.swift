@@ -49,7 +49,7 @@ final class WatchTalk {
         let made = Kept(id: UUID().uuidString, plan: plan, serverId: serverId, wording: wording,
                         candidates: reply.candidates)
         kept = made
-        return WatchReply(plan: Self.shown(made.plan, id: made.id, wording: wording, candidates: made.candidates))
+        return WatchReply(plan: Self.shown(made))
     }
 
     func pick(_ id: String, option: String) -> WatchReply {
@@ -60,7 +60,13 @@ final class WatchTalk {
         }
         made.plan = picked
         kept = made
-        return WatchReply(plan: Self.shown(picked, id: id, wording: made.wording, candidates: made.candidates))
+        return WatchReply(plan: Self.shown(made))
+    }
+
+    private static func shown(_ made: Kept) -> WatchPlan {
+        var plan = shown(made.plan, id: made.id, wording: made.wording, candidates: made.candidates)
+        if made.serverId == DemoServer.serverId { plan.demo = true }
+        return plan
     }
 
     static func shown(_ plan: TalkPlan, id: String, wording: TalkWording, candidates: [String]) -> WatchPlan {

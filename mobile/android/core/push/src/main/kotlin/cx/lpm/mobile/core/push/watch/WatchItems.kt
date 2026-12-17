@@ -19,7 +19,8 @@ internal object WatchItems {
         val id: String,
         val alert: PushAlert,
         val date: Long,
-        val buttons: List<WatchButton>
+        val buttons: List<WatchButton>,
+        val demo: Boolean = false
     )
 
     fun items(shown: List<Shown>): List<WatchItem> =
@@ -62,7 +63,8 @@ internal object WatchItems {
             details = details,
             code = if (kind == WatchKind.Permission) code(details) else null,
             date = shown.date,
-            buttons = shown.buttons
+            buttons = shown.buttons,
+            demo = shown.demo
         )
     }
 

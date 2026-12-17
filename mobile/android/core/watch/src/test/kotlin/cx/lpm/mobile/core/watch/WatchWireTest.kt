@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.watch
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -64,6 +65,21 @@ class WatchWireTest {
         assertEquals(answered, WatchWire.reply(WatchWire.encode(answered)))
         val glance = WatchGlance(listOf(item), updated = 5)
         assertEquals(glance, WatchWire.glance(WatchWire.encode(glance)))
+    }
+
+    @Test
+    fun theDemoAndAPhoneWithoutAMacReadBackAsSent() {
+        val reply = WatchReply(items = listOf(item.copy(demo = true)), noMac = true)
+        assertEquals(reply, WatchWire.reply(WatchWire.encode(reply)))
+        val glance = WatchGlance(emptyList(), updated = 5, noMac = true)
+        assertEquals(glance, WatchWire.glance(WatchWire.encode(glance)))
+    }
+
+    @Test
+    fun anItemFromAnOlderPhoneIsARealMacs() {
+        val old = WatchWire.encode(WatchReply(items = listOf(item))).decodeToString()
+        assertFalse("demo" in old)
+        assertFalse(WatchWire.reply(old.encodeToByteArray())!!.items!!.single().demo)
     }
 
     @Test

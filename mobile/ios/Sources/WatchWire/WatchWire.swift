@@ -21,6 +21,8 @@ struct WatchReply: Codable, Equatable {
     var items: [WatchItem]?
     /// With `items`: the agents at work; nil with none, or from an older iPhone.
     var working: WatchWorking?
+    /// With `items`: true when the iPhone has no Mac to hear from, nor the demo.
+    var noMac: Bool?
     var plan: WatchPlan?
     /// Talk: what the Mac answered a question with.
     var answer: WatchAnswer?
@@ -65,6 +67,8 @@ struct WatchItem: Codable, Equatable, Hashable, Identifiable {
     let buttons: [WatchButton]
     /// For an agent without a notification, when the iPhone last knew it was waiting.
     var asOf: Date? = nil
+    /// True for the demo Mac's, so a press acts on nothing real.
+    var demo: Bool? = nil
 }
 
 /// One of a notification's buttons, as the iPhone registered it.
@@ -96,6 +100,8 @@ struct WatchPlan: Codable, Equatable, Hashable {
     let button: String
     /// What the plan lacks that the Watch can choose: its project or its agent.
     let pick: WatchPick?
+    /// True for the demo Mac's, so running it acts on nothing real.
+    var demo: Bool? = nil
 }
 
 /// What the Mac answered a Talk question with ("is the agent done?").

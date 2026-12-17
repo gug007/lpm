@@ -47,7 +47,9 @@ data class WatchItem(
     /** None when only the phone can answer it. */
     val buttons: List<WatchButton>,
     /** For an agent without a notification, when the phone last knew it was waiting. */
-    val asOf: Long? = null
+    val asOf: Long? = null,
+    /** The demo Mac's, so a press acts on nothing real. */
+    val demo: Boolean = false
 ) {
     /** A permission prompt's two buttons that send at once: Deny and Allow. */
     val pair: Pair<WatchButton, WatchButton>?

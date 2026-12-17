@@ -12,7 +12,9 @@ data class WatchGlance(
     val items: List<WatchItem>,
     val updated: Long,
     /** The agents at work, for the list alone: the tile and complication show who needs you. */
-    val working: WatchWorking? = null
+    val working: WatchWorking? = null,
+    /** The phone has no Mac to hear from, so an empty list says to connect one. */
+    val noMac: Boolean = false
 ) {
     /** The prompts and questions an agent or automation can't go on without. */
     val blocking: Int get() = items.count { it.kind.blocks }
@@ -31,8 +33,10 @@ data class WatchGlance(
          * once a minute has passed: they stop showing an old list as old. That the phone
          * still knows of the same wait isn't.
          */
-        fun isNews(old: WatchGlance?, items: List<WatchItem>, now: Long): Boolean =
-            old == null || old.items.undated() != items.undated() || now - old.updated > 60_000L
+        fun isNews(old: WatchGlance?, new: WatchGlance): Boolean = old == null ||
+            old.noMac != new.noMac ||
+            old.items.undated() != new.items.undated() ||
+            new.updated - old.updated > 60_000L
 
         private fun List<WatchItem>.undated() = map { it.copy(asOf = null) }
     }

@@ -68,7 +68,15 @@ class RecapPushTest {
             LiveNotifier(app, t.prefs, t.macStore),
             t.prefs,
             DefaultAgentReminders(app, t.session, t.prefs),
-            WatchFeed(app, backgroundScope, DemoAlerts(t.session), t.session, widget)
+            WatchFeed(
+                app,
+                backgroundScope,
+                DemoAlerts(t.session),
+                t.session,
+                widget,
+                t.macStore,
+                t.prefs
+            )
         )
         notifier.createChannels()
         return notifier to t.credentials.loadPushKey()!!

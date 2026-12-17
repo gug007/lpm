@@ -71,6 +71,7 @@ final class WatchDemoTests: XCTestCase {
 
         XCTAssertEqual(items.map(\.id), ["demo:claude_code_\(terminal)", "demo:automation:release-notes"])
         XCTAssertEqual(items.map(\.kind), [.question, .question])
+        XCTAssertEqual(items.map(\.demo), [true, true])
         XCTAssertEqual(items[0].from, "Claude")
         XCTAssertEqual(items[0].headline, "Update the cart badge to match the new checkout flow?")
         XCTAssertEqual(items[0].buttons.filter { !$0.written }.map(\.title), ["Yes, update it", "Not now"])

@@ -28,7 +28,7 @@ class GlanceStore @Inject constructor(@param:ApplicationContext private val cont
     val glance: StateFlow<WatchGlance?> = mutable.asStateFlow()
 
     fun keep(glance: WatchGlance) {
-        val news = WatchGlance.isNews(mutable.value, glance.items, glance.updated)
+        val news = WatchGlance.isNews(mutable.value, glance)
         mutable.value = glance
         prefs.edit { putString(KEY, WatchWire.encode(glance).decodeToString()) }
         if (news) redrawSurfaces()

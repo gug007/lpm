@@ -32,12 +32,20 @@ class WatchGlanceTest {
 
     @Test
     fun aChangedListOrAMinuteOldOneIsNews() {
-        assertTrue(WatchGlance.isNews(null, glance.items, 0))
-        assertTrue(WatchGlance.isNews(glance, glance.items.drop(1), 1_000_001))
-        assertFalse(WatchGlance.isNews(glance, glance.items, 1_000_000 + 60_000))
+        assertTrue(WatchGlance.isNews(null, glance))
+        val soon = glance.copy(updated = 1_000_001)
+        assertTrue(WatchGlance.isNews(glance, soon.copy(items = glance.items.drop(1))))
+        assertFalse(WatchGlance.isNews(glance, glance.copy(updated = 1_000_000 + 60_000)))
         val again = glance.items.map { it.copy(asOf = 1_000_001) }
-        assertFalse(WatchGlance.isNews(glance, again, 1_000_001))
-        assertTrue(WatchGlance.isNews(glance, glance.items, 1_000_000 + 60_001))
+        assertFalse(WatchGlance.isNews(glance, soon.copy(items = again)))
+        assertTrue(WatchGlance.isNews(glance, glance.copy(updated = 1_000_000 + 60_001)))
+    }
+
+    @Test
+    fun aPhoneThatGainedOrLostItsMacIsNews() {
+        val none = WatchGlance(emptyList(), updated = 1_000_000, noMac = true)
+        assertTrue(WatchGlance.isNews(none, WatchGlance(emptyList(), updated = 1_000_001)))
+        assertFalse(WatchGlance.isNews(none, none.copy(updated = 1_000_001)))
     }
 
     @Test

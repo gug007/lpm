@@ -126,6 +126,17 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertNil(WatchWire.decode(WatchReply.self, from: ["json": "not data"]))
     }
 
+    func testAReplyFromAnOlderIPhoneIsARealMacs() throws {
+        let old = Data(#"{"items":[{"id":"n1","kind":"question","title":"API","from":"Claude","headline":"Ship it?","#.utf8)
+            + Data(#""details":[],"date":0,"buttons":[]}]}"#.utf8)
+        let reply = try XCTUnwrap(WatchWire.decode(WatchReply.self, from: [WatchWire.key: old]))
+        XCTAssertEqual(reply.items?.map(\.id), ["n1"])
+        XCTAssertNil(reply.items?.first?.demo)
+        XCTAssertNil(reply.noMac)
+        let none = WatchReply(items: [], noMac: true)
+        XCTAssertEqual(WatchWire.decode(WatchReply.self, from: WatchWire.message(none)), none)
+    }
+
     func testATalkPlanReadsAsTheSheetWordsIt() throws {
         let wording = TalkWording(projects: [Project(["name": "billing-api", "label": "Billing API"])],
                                   agents: [AgentOption(["id": "claude", "label": "Claude Code"])], tabs: [])

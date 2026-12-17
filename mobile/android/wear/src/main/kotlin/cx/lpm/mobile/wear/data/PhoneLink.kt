@@ -66,7 +66,7 @@ class PhoneLink @Inject constructor(
      * again only while the phone still lists it with that button.
      */
     suspend fun answer(item: WatchItem, button: WatchButton, text: String?): AnswerOutcome {
-        wrist.confirm()?.let { return AnswerOutcome.Retry(it) }
+        if (!item.demo) wrist.confirm()?.let { return AnswerOutcome.Retry(it) }
         val reply = phone.send(WatchRequest.Answer(item.id, button.id, text))
         keep(reply)
         val error = reply.error ?: return AnswerOutcome.Sent
@@ -82,12 +82,12 @@ class PhoneLink @Inject constructor(
         phone.send(WatchRequest.TalkPick(plan.id, option.id))
 
     suspend fun run(plan: WatchPlan): WatchReply {
-        wrist.confirm()?.let { return WatchReply.failed(it) }
+        if (!plan.demo) wrist.confirm()?.let { return WatchReply.failed(it) }
         return phone.send(WatchRequest.TalkRun(plan.id))
     }
 
     private fun keep(reply: WatchReply) {
         val items = reply.items ?: return
-        store.keep(WatchGlance(items, System.currentTimeMillis(), reply.working))
+        store.keep(WatchGlance(items, System.currentTimeMillis(), reply.working, reply.noMac))
     }
 }

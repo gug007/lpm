@@ -4,6 +4,7 @@ import android.content.Context
 import cx.lpm.mobile.core.data.talk.TalkPlanned
 import cx.lpm.mobile.core.data.talk.TalkRan
 import cx.lpm.mobile.core.data.talk.TalkRequests
+import cx.lpm.mobile.core.demo.DemoServer
 import cx.lpm.mobile.core.model.TalkKind
 import cx.lpm.mobile.core.model.TalkPlan
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -99,7 +100,8 @@ class WatchTalk @Inject constructor(
             footnote = made.wording.footnote(plan),
             canRun = plan.canRun,
             button = if (plan.later) "Schedule" else "Approve",
-            pick = lacking(made)
+            pick = lacking(made),
+            demo = made.serverId == DemoServer.SERVER_ID
         )
     }
 
