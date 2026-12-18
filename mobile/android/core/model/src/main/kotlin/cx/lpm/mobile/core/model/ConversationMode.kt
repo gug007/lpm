@@ -32,3 +32,14 @@ data class ConversationMode(
         }
     }
 }
+
+/**
+ * The mode a chat's agent is in, for its "…" menu: [switching] while a pick is on its way
+ * to the Mac, [ready] while the link can carry one.
+ */
+class AgentModeChoice(
+    val mode: ConversationMode,
+    val switching: Boolean,
+    val ready: Boolean,
+    val onPick: (AgentModeOption) -> Unit
+)

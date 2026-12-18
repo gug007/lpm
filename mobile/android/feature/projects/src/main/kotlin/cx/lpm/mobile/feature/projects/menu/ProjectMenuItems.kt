@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
@@ -27,6 +28,8 @@ import cx.lpm.mobile.feature.projects.R as ProjectsR
 class ProjectMenuActions(
     /** What an agent tab's screen shows; null when there's only its terminal. */
     val view: TerminalViewChoice? = null,
+    /** The mode that terminal's chat agent is in, to switch; null leaves the item out. */
+    val mode: AgentModeChoice? = null,
     /** Mark that terminal's finished agent read, or unread again; null leaves the item out. */
     val markRead: (() -> Unit)? = null,
     val markUnread: (() -> Unit)? = null,
@@ -61,8 +64,8 @@ class ProjectMenuActions(
 )
 
 /**
- * The project's "More" menu: View over an agent's tab, Mark as Read or Unread, Find in
- * Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
+ * The project's "More" menu: View over an agent's tab, its chat's Mode, Mark as Read or
+ * Unread, Find in Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
  * Account, Status, its profiles, then Rename, Configure and Terminal Settings.
  */
 @Composable
@@ -81,7 +84,8 @@ fun ColumnScope.ProjectMenuItems(
         actions.finishPaused,
         actions.undoTurns
     )
-    if (terminalItems.any { it != null }) {
+    if (actions.mode != null || terminalItems.any { it != null }) {
+        actions.mode?.let { AgentModeSubmenu(it) }
         actions.markRead?.let {
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.reply_mark_read),

@@ -227,7 +227,7 @@ struct TerminalScreen: View {
             .navigationTitle(term.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis, besideMode: mode != nil) }
+                ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis) }
             }
             .followsGitChanges(term.project)
             .projectMenuToolbar(project: liveProject, terminal: term,
@@ -235,11 +235,10 @@ struct TerminalScreen: View {
                                 onUndoTurns: model.canUndoTurn && !term.cli.isEmpty && conversation == nil
                                     ? { pickingTurn = true } : nil,
                                 viewMode: views,
+                                modeMenu: conversation.flatMap { source in
+                                    mode.map { ConversationModeMenu(source: source, mode: $0) }
+                                },
                                 onSpawnedTerminal: openSpawned)
-            // After the menu's, whose buttons then keep the bar's end.
-            .toolbar {
-                if let conversation, let mode { ConversationModeItem(source: conversation, mode: mode) }
-            }
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
             .tabMenuConfirmations(forkingIntoCopy: Binding(get: { forkingAt.map { _ in term } },
                                                            set: { if $0 == nil { forkingAt = nil } }),

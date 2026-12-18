@@ -115,13 +115,14 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
 )
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(
-    projectMenu = { project, terminal, session, view, onFind, onUndoTurns, onSpawned ->
+    projectMenu = { project, terminal, session, view, mode, onFind, onUndoTurns, onSpawned ->
         ProjectMenuToolbar(
             project = project.name,
             session = session,
             onNavigate = navigator::navigate,
             terminal = terminal,
             view = view,
+            mode = mode,
             onFind = onFind,
             onUndoTurns = onUndoTurns,
             onSpawnedTerminal = onSpawned,

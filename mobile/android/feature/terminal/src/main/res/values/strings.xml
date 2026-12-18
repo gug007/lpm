@@ -29,8 +29,6 @@
     <string name="terminal_last_answer">Last answer</string>
 
     <!-- Conversation -->
-    <string name="conversation_mode">Mode</string>
-    <string name="conversation_mode_now">Mode: %1$s</string>
     <string name="conversation_show_earlier">Show Earlier</string>
     <string name="conversation_error">Couldn\'t Load the Conversation</string>
     <string name="conversation_empty">No Conversation Yet</string>

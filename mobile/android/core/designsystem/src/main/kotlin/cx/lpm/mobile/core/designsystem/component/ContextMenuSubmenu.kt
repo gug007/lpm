@@ -21,6 +21,7 @@ fun ContextMenuSubmenu(
     icon: Painter? = null,
     iconDescription: String? = null,
     subtitle: String? = null,
+    enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val controller = LocalContextMenuController.current
@@ -31,6 +32,7 @@ fun ContextMenuSubmenu(
         icon = icon,
         iconDescription = iconDescription,
         subtitle = subtitle,
+        enabled = enabled,
         trailing = {
             Glyph(
                 painter = painterResource(R.drawable.ic_chevron_right),

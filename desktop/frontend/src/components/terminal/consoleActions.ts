@@ -1,9 +1,10 @@
-import type { IBufferLine, Terminal } from "@xterm/xterm";
+import type { IBuffer, IBufferLine, Terminal } from "@xterm/xterm";
 import { toast } from "../../notifications/toast";
 import { SaveTextFile, SetClipboardText } from "../../../bridge/commands";
 
-// Rows `from` to `to` of the buffer, with lines the terminal only wrapped to
-// fit joined back into one. `read` gives a row's text.
+// Rows `from` to `to` of the buffer (the active one unless told), with lines
+// the terminal only wrapped to fit joined back into one. `read` gives a row's
+// text.
 /** The rows the terminal's screen shows now. */
 export function screenLines(term: Terminal): string[] {
   const top = term.buffer.active.baseY;
@@ -14,13 +15,13 @@ export function bufferLines(
   term: Terminal,
   from = 0,
   to = term.buffer.active.length,
-  read = (line: IBufferLine) => line.translateToString(true),
+  read: (line: IBufferLine, y: number) => string = (line) => line.translateToString(true),
+  buf: IBuffer = term.buffer.active,
 ): string[] {
-  const buf = term.buffer.active;
   const lines: string[] = [];
   for (let i = from; i < to; i++) {
     const line = buf.getLine(i);
-    const text = line ? read(line) : "";
+    const text = line ? read(line, i) : "";
     if (line?.isWrapped && lines.length > 0) lines[lines.length - 1] += text;
     else lines.push(text);
   }

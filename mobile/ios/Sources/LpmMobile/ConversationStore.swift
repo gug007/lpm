@@ -108,6 +108,8 @@ final class ConversationStore {
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
     @ObservationIgnored private let pins = MacRequests<[ConversationPin]>(timeout: .seconds(20))
     @ObservationIgnored private let modes = MacRequests<ConversationMode>(timeout: .seconds(20))
+    /// The tabs whose agent is being switched to another mode.
+    private(set) var switchingMode: Set<String> = []
     /// Prompts' attached images by "terminal/entry/index", fetched as they show.
     private(set) var images: [String: ConversationImage] = [:]
     @ObservationIgnored private let pictures = MacRequests<Data>(timeout: .seconds(30))
@@ -252,6 +254,8 @@ final class ConversationStore {
 
     /// Switches the agent to a mode; gives what went wrong.
     func setMode(_ source: AnswerSource, _ mode: String) async -> String? {
+        switchingMode.insert(source.key)
+        defer { switchingMode.remove(source.key) }
         do {
             let now = try await modes.request { [weak self] reqId in
                 self?.client?.setAgentMode(project: source.project, terminalId: source.terminal, mode: mode, reqId: reqId)

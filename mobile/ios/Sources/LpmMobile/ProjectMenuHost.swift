@@ -16,6 +16,8 @@ struct ProjectMenuHost: ViewModifier {
     var onUndoTurns: (() -> Void)? = nil
     // What an agent tab's screen shows; nil when there's only its terminal.
     let viewMode: Binding<TerminalViewMode>?
+    // The mode that terminal's chat agent is in, while its chat shows it.
+    var modeMenu: ConversationModeMenu? = nil
     // Run a terminal action and switch to the terminal it spawns.
     let onSpawnedTerminal: ((TerminalInfo) -> Void)?
 
@@ -207,6 +209,7 @@ struct ProjectMenuHost: ViewModifier {
                                       onMarkRead: markRead,
                                       onMarkUnread: markUnread,
                                       viewMode: viewMode,
+                                      modeMenu: modeMenu,
                                       renamesTab: terminal != nil,
                                       onRename: rename,
                                       onAbout: model.canEditAbout ? { editingAbout = true } : nil,
@@ -278,9 +281,11 @@ extension View {
     func projectMenuToolbar(project: Project, terminal: TerminalInfo? = nil, git: ProjectGitScreens? = nil,
                             onFind: (() -> Void)? = nil, onUndoTurns: (() -> Void)? = nil,
                             viewMode: Binding<TerminalViewMode>? = nil,
+                            modeMenu: ConversationModeMenu? = nil,
                             onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil) -> some View {
         modifier(ProjectMenuHost(project: project, terminal: terminal, sharedGit: git, onFind: onFind,
-                                 onUndoTurns: onUndoTurns, viewMode: viewMode, onSpawnedTerminal: onSpawnedTerminal))
+                                 onUndoTurns: onUndoTurns, viewMode: viewMode, modeMenu: modeMenu,
+                                 onSpawnedTerminal: onSpawnedTerminal))
     }
 }
 

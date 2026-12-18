@@ -33,6 +33,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.stopProject
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -70,7 +71,7 @@ import kotlinx.coroutines.launch
  * for its actions when it has some, and the "…" menu (green while it runs, a
  * spinner while a Start/Stop is out), plus everything that menu opens. On a
  * terminal's screen ([terminal]) its Rename names that tab, [view] leads the menu on
- * an agent's, then come Mark as Read or Mark as Unread once that agent finished, [onFind]
+ * an agent's, then come its chat's [mode], Mark as Read or Mark as Unread once that agent finished, [onFind]
  * while the tab is live here, Mark as finished while its agent is paused and [onUndoTurns]
  * where its agent shows no chat. [onSpawnedTerminal] is told about a terminal an action run
  * spawns.
@@ -83,6 +84,7 @@ fun ProjectMenuToolbar(
     modifier: Modifier = Modifier,
     terminal: TerminalInfo? = null,
     view: TerminalViewChoice? = null,
+    mode: AgentModeChoice? = null,
     onFind: (() -> Unit)? = null,
     onUndoTurns: (() -> Unit)? = null,
     onSpawnedTerminal: (TerminalInfo) -> Unit = {},
@@ -124,6 +126,7 @@ fun ProjectMenuToolbar(
     val askToNotify = rememberAskToNotify(viewModel::notificationsDenied)
     val actions = ProjectMenuActions(
         view = view,
+        mode = mode,
         find = onFind,
         undoTurns = onUndoTurns,
         finishPaused = paused?.let {

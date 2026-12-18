@@ -10,8 +10,6 @@ struct TerminalTitle: View {
     let term: TerminalInfo
     /// The bar's middle, in global coordinates.
     let axis: CGFloat?
-    /// Its chat's mode has a button beside it.
-    var besideMode = false
 
     private var offline: Bool { !model.demoMode && !model.link.isReady }
 
@@ -25,7 +23,7 @@ struct TerminalTitle: View {
             hint: "Lists your agents. Swipe up or down to switch to another.",
             step: step
         ) : nil
-        BarTitle(name: term.label, project: term.project, stale: offline, axis: axis, movesOver: besideMode, menu: menu) {
+        BarTitle(name: term.label, project: term.project, stale: offline, axis: axis, menu: menu) {
             if offline {
                 BarConnectionLine(line: model.link.statusLine)
             } else if let agent, let since = agent.since {

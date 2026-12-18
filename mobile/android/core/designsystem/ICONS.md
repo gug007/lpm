@@ -322,4 +322,4 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `person.crop.circle.badge.clock` | `pending_actions` | 22 dp | Git section and Git menu "Waiting for your review" | |
 | `doc.text.magnifyingglass` | `find_in_page` | 22 dp | a pull request's "Files changed" row | |
 | `text.bubble.fill` | `chat_bubble` (fill) | 13 dp | how many notes you left on a pull request's file | |
-| `checklist` / `pencil` / `hand.raised` / `wand.and.stars` / `exclamationmark.shield` (chat mode) | `checklist` / `edit` / `back_hand` / `auto_fix_high` / `gpp_maybe` | 24 dp in the header, 22 dp in its menu | a chat's Mode button and its choices: Plan First, Accept Edits, Ask First, Auto, any other | "Mode: Plan First" (as each is named) |
+| `checklist` / `pencil` / `hand.raised` / `wand.and.stars` / `exclamationmark.shield` (chat mode) | `checklist` / `edit` / `back_hand` / `auto_fix_high` / `gpp_maybe` | 22 dp | a chat's Mode in the "…" menu and its choices: Plan First, Accept Edits, Ask First, Auto, any other | |

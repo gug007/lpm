@@ -92,8 +92,6 @@ internal fun TerminalScreen(
     trailing: @Composable RowScope.() -> Unit = {},
     connectionBanner: @Composable () -> Unit = {},
     findBar: @Composable () -> Unit = {},
-    /** Its chat's mode has a button beside the title, which moves over rather than narrows. */
-    besideMode: Boolean = false,
     limitBar: @Composable () -> Unit = {},
     conversation: @Composable () -> Unit = {},
     /** Undoing the agent's turns over the tab: the question, the list, the toast. */
@@ -125,7 +123,7 @@ internal fun TerminalScreen(
                     )
                 },
                 trailing = trailing,
-                keepTitleCentered = !besideMode
+                keepTitleCentered = true
             ) {
                 TerminalTitle(
                     label = terminal.label,

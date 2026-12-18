@@ -1,5 +1,6 @@
 # New Tab starts an agent in a mode: Plan First has it write a plan to OK before it
-# changes anything. The chat's header says the mode, and a tap there switches it.
+# changes anything. The chat's "…" menu says the mode, and its Mode switches it: iOS
+# reads that row as "Mode, Plan First", Android may read its title and subtitle apart.
 appId: cx.lpm.mobile
 name: 236-agent-mode
 tags: [demo, terminal, agents, conversation]
@@ -46,11 +47,17 @@ tags: [demo, terminal, agents, conversation]
 - extendedWaitUntil:
     visible: ".*write a plan for you to OK.*"
     timeout: 15000
-- assertVisible: "Mode: Plan First"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 3-chat-plans
-- tapOn: "Mode: Plan First"
+# Its replies have a More of their own, under the header's.
+- tapOn:
+    text: "More"
+    index: 0
+- extendedWaitUntil:
+    visible: "Mode, Plan First|Plan First"
+    timeout: 5000
+- tapOn: "Mode, Plan First|Plan First"
 - extendedWaitUntil:
     visible: "Ask First"
     timeout: 5000
@@ -59,11 +66,22 @@ tags: [demo, terminal, agents, conversation]
 - takeScreenshot: 4-switch
 - tapOn: "Accept Edits"
 - extendedWaitUntil:
-    visible: "Mode: Accept Edits"
+    notVisible: "Ask First"
+    timeout: 5000
+- tapOn:
+    text: "More"
+    index: 0
+- extendedWaitUntil:
+    visible: "Mode, Accept Edits|Accept Edits"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 5-switched
+- tapOn:
+    point: "50%,90%"
+- extendedWaitUntil:
+    notVisible: "Mode, Accept Edits|Accept Edits"
+    timeout: 5000
 # The pick is remembered for the next tab.
 - runFlow: subflows/back.yaml
 - extendedWaitUntil:

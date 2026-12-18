@@ -47,6 +47,8 @@ struct ProjectRunControl: View {
     var onMarkUnread: (() -> Void)? = nil
     /// What an agent tab's screen shows; nil when there's only its terminal.
     let viewMode: Binding<TerminalViewMode>?
+    /// The mode that terminal's chat agent is in, to switch; nil leaves the row out.
+    var modeMenu: ConversationModeMenu? = nil
     // On a terminal's screen Rename names that tab, not the project.
     let renamesTab: Bool
     let onRename: () -> Void
@@ -79,7 +81,9 @@ struct ProjectRunControl: View {
                 TerminalViewMenu(mode: viewMode)
                 Divider()
             }
-            if onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil || onMarkUnread != nil {
+            if modeMenu != nil || onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil
+                || onMarkUnread != nil {
+                if let modeMenu { modeMenu }
                 if let onMarkRead {
                     Button(action: onMarkRead) { Label("Mark as Read", systemImage: "envelope.open") }
                 }

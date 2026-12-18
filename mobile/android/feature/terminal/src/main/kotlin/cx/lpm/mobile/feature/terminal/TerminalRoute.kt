@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
@@ -38,7 +39,6 @@ import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.rememberTerminalWebController
 import cx.lpm.mobile.feature.terminal.composer.ComposerRoute
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
-import cx.lpm.mobile.feature.terminal.conversation.ConversationModeMenu
 import cx.lpm.mobile.feature.terminal.conversation.ConversationModeUiState
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
@@ -187,27 +187,21 @@ internal fun TerminalRoute(
                     )
                 },
                 modifier = modifier,
-                besideMode = mode.mode != null,
                 trailing = {
                     val onFind = { findOpen = true }
                     val onUndoTurns = { pickingTurn = true }
-                    mode.mode?.let { now ->
-                        ConversationModeMenu(
-                            mode = now,
-                            switching = mode.switching,
-                            ready = state.connectionReady,
-                            onPick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                modeModel.pick(it)
-                            }
-                        )
-                    }
                     slots.projectMenu(
                         this,
                         project,
                         terminal,
                         key.session,
                         views,
+                        mode.mode?.let { now ->
+                            AgentModeChoice(now, mode.switching, state.connectionReady) {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                modeModel.pick(it)
+                            }
+                        },
                         onFind.takeIf { state.showsComposer && !state.showsConversation },
                         onUndoTurns.takeIf {
                             undoModel.canUndoTurn() && terminal.cli.isNotEmpty() &&

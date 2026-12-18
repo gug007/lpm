@@ -48,7 +48,8 @@ import {
   type FindResults,
 } from "./terminal/terminalFind";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
-import { stripAnsi } from "./terminal/filterLines";
+import { screenText } from "./terminal/screenText";
+import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
 import { registerCommandLinkProvider } from "./terminal/commandLinkProvider";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
@@ -164,30 +165,15 @@ const ACK_SIZE = 5000;
 const HIDDEN_BACKLOG_CAP = 2 * 1024 * 1024;
 
 // A copy this soon after a selection gesture reported to a mouse-owning app
-// asks the app to copy its own selection (Ctrl+C — Claude Code's only copy
-// trigger). The on-screen copy hint is what verifies the selection is still
-// alive at fire time; the window just bounds how long a stale gesture can
+// asks the app to copy its own selection (Ctrl+C, which Claude Code and Codex
+// both copy on). The on-screen copy hint is what verifies the selection is
+// still alive at fire time; the window just bounds how long a stale gesture can
 // authorize one, since a bare Ctrl+C doubles as an interrupt.
 const APP_SELECTION_WINDOW_MS = 60000;
 // An app may write the clipboard only on the heels of the user's own input to
 // its terminal (a copy is always an answer to a keystroke or click there).
 // Anything later — or from a session the user isn't touching — is dropped.
 const APP_CLIPBOARD_INPUT_WINDOW_MS = 15000;
-// While its selection is active, Claude Code advertises how to lift it in its
-// status row, and the form depends on its copyOnSelect setting: with it off,
-// " · ctrl+c to copy" (Ctrl+C copies the selection); with it on, it has
-// already copied the selection at mouseup and the row instead reads
-// "shift+click to native select" (or "option+click …" on some configs).
-// Either advertisement proves the app's selection is still alive, and Ctrl+C
-// is safe to send while it is: Claude consumes it — copying when copyOnSelect
-// is off, clearing the already-copied selection when on — so it never lands
-// as an interrupt. Requiring one of these rows (and only in the last drawn
-// rows where the status line lives) means transcript prose merely mentioning
-// a chord can't authorize a Ctrl+C. The status row is the last non-blank row:
-// Claude draws inline (blank screen below its chrome) in short sessions and
-// bottom-anchored in full ones, so fixed bottom offsets miss it.
-const APP_COPY_HINT_RE = /·\s*ctrl\+c to copy|(?:shift|option)\+click to native select/i;
-const APP_COPY_HINT_ROWS = 3;
 
 // Serialized so two copies arriving close together can't land out of order
 // and leave the clipboard holding the older payload.
@@ -281,7 +267,7 @@ interface InteractiveSession {
   osc52Disposable: IDisposable | null;
   mouseModesDisposable: IDisposable | null;
 
-  // Copy routed to the mouse-owning app (Claude Code's Ctrl+C-with-selection);
+  // Copy routed to the mouse-owning app (Ctrl+C while it holds a selection);
   // exposed so the context menu shares the ⌘C path's gates.
   canAppCopy: () => boolean;
   tryAppCopy: () => boolean;
@@ -352,16 +338,14 @@ export function interactivePaneOutputAt(terminalId: string): number {
   return interactiveSessions.get(terminalId)?.lastOutputAt ?? 0;
 }
 
-// Plain-text snapshot of a terminal's recent scrollback + screen, for the
-// composer's "@<terminal>" mention. xterm's SerializeAddon replays the buffer
-// with ANSI intact, so strip it; bounded to the last `maxLines` scrollback rows
-// so a long-lived session can't dump its whole history into a prompt. Returns ""
-// when there's no live session (or the addon failed to load).
+// Plain-text snapshot of a terminal's screen plus up to `maxLines` scrollback
+// rows, so a long-lived session can't dump its whole history into a prompt.
+// Returns "" when there's no live session.
 export function captureInteractivePaneLog(terminalId: string, maxLines: number): string {
-  const serialize = interactiveSessions.get(terminalId)?.serialize;
-  if (!serialize) return "";
+  const term = interactiveSessions.get(terminalId)?.term;
+  if (!term) return "";
   try {
-    return stripAnsi(serialize.serialize({ scrollback: maxLines }));
+    return screenText(term, maxLines);
   } catch {
     return "";
   }
@@ -589,21 +573,6 @@ function writeTerminalError(terminalId: string, err: unknown): void {
   const term = interactiveSessions.get(terminalId)?.term;
   if (!term) return;
   term.write(`\r\n\x1b[31mlpm upload failed: ${msg}\x1b[0m\r\n`);
-}
-
-function viewportShowsAppCopyHint(term: Terminal): boolean {
-  const buf = term.buffer.active;
-  const end = Math.min(buf.viewportY + term.rows, buf.length);
-  let checked = 0;
-  for (let y = end - 1; y >= buf.viewportY && checked < APP_COPY_HINT_ROWS; y--) {
-    const line = buf.getLine(y);
-    if (!line) continue;
-    const text = line.translateToString(true);
-    if (!/\S/.test(text)) continue;
-    checked++;
-    if (APP_COPY_HINT_RE.test(text)) return true;
-  }
-  return false;
 }
 
 function createInteractiveSession(
