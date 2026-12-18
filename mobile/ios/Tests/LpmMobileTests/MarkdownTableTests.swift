@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import LpmMobile
 
@@ -56,5 +57,23 @@ final class MarkdownTableTests: XCTestCase {
 
     func testPlainTextKeepsTheCellsApartByTabs() {
         XCTAssertEqual(MarkdownText.plainText("| a | b |\n|---|---|\n| 1 | 2 |"), "a\tb\n1\t2")
+    }
+
+    @MainActor
+    func testALongCellWrapsAndItsRowGrowsToHoldIt() throws {
+        let short = try tableHeight("01 Fits its content")
+        let long = try tableHeight(Array(repeating: "01 Fits its content · 02 Steps first", count: 5).joined(separator: " · "))
+        XCTAssertGreaterThan(long, short * 2)
+    }
+
+    @MainActor
+    private func tableHeight(_ cell: String) throws -> CGFloat {
+        let markdown = "| Row | Variants |\n|---|---|\n| Layout & structure | \(cell) |"
+        let table = try XCTUnwrap(MarkdownBlock.parse(markdown).lazy.compactMap { block -> MarkdownTable? in
+            guard case .table(let table) = block.kind else { return nil }
+            return table
+        }.first)
+        return UIHostingController(rootView: MarkdownTableView(table: table))
+            .sizeThatFits(in: CGSize(width: 390, height: CGFloat.infinity)).height
     }
 }
