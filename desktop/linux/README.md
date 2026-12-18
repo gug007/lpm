@@ -6,8 +6,8 @@ the Mac's sidebar.
 
 The app is not rewritten for this. The host's build is the same app with only its
 webview left out: its window's page — the same frontend, with the same tabs,
-automations and phone link — runs in Node beside the binary, drawing nothing. No
-display, window manager or GPU is involved.
+automations and phone link — runs in Node, drawing nothing. No display, window
+manager or GPU is involved.
 
 ## What the machine has to be
 
@@ -15,6 +15,10 @@ display, window manager or GPU is involved.
   linked, so the Ubuntu it was built on is the floor; below it the app installs
   cleanly and then dies on missing symbols.
 - **x86-64.** There is no arm64 host build yet.
+- **Node 20 or newer, or a way to fetch it.** The page runs on the machine's own
+  Node when it is new enough; otherwise the installer downloads the one the
+  release was built with from nodejs.org. A machine that can't reach nodejs.org
+  needs Node 20+ installed first.
 
 A machine booted with systemd is the shape this is built around: the app is one
 unit. A container — a rented GPU box, a dev sandbox, anything whose PID 1 is a
@@ -37,15 +41,22 @@ sudo ./install.sh
 ```
 
 It installs whichever runtime dependencies are missing (`apt`, without upgrading
-anything already there), puts the binaries in `/opt/lpm` with the page
-(`page/`) and the Node that runs it (`node/`) beside them, links the CLI onto
-`PATH`, enables the unit — or the supervisor, on a machine with no service
-manager — and waits for the app to answer. The runtime is small: GTK's
+anything already there), sets up Node (below), puts the binaries in `/opt/lpm`
+with the page (`page/`) beside them, links the CLI onto `PATH`, enables the
+unit — or the supervisor, on a machine with no service manager — and waits for
+the app to answer. The runtime is small: GTK's
 libraries, which Tauri links though nothing is drawn, plus `git` and `iproute2`.
 Pass `--no-deps` to skip the apt step on a machine where they are already
 present — make sure `git` is, since the app shells out to it for diffs and
 syncing. Services need nothing installed: they run in lpm's own session daemon,
 which is part of the `lpm-desktop` binary.
+
+The page's Node is `/opt/lpm/node/bin/node`. On a machine whose `node` (or
+`nodejs`) is 20 or newer, that is a link to it, so upgrading the machine's Node
+upgrades lpm's; run the installer again if you later remove it or go below 20.
+Elsewhere it is the Node the release was built and tested with, fetched from
+nodejs.org and checked against the release's `node.sha256`, and an update
+fetches it again only when a release pins a newer one.
 
 On a systemd host it also drops `/etc/needrestart/conf.d/lpm.conf`, which tells
 needrestart to leave `lpm.service` alone. Without it, an apt run that touches

@@ -272,10 +272,113 @@ if [ -n "$RETIRE_AT" ] && [ -n "$ENABLE_AT" ] && [ "$UNITS_AT" -lt "$RETIRE_AT" 
 else
     no "display units retired at '$RETIRE_AT', lpm.service at '$UNITS_AT', enabled at '$ENABLE_AT'"
 fi
-grep -qF '[ -f "$SRC/page/page.mjs" ] && [ -x "$SRC/node/bin/node" ]' "$INSTALL" &&
-    ok "a tarball without the page and its Node is refused" || no "install.sh would install a desktop build"
-grep -qF 'mv "$PREFIX/page.new" "$PREFIX/page"' "$INSTALL" && grep -qF '"$PREFIX/node/bin/node"' "$INSTALL" &&
-    ok "the page and its Node are installed beside the app" || no "install.sh leaves out page/ or node/"
+grep -qF '[ -f "$SRC/page/page.mjs" ] && [ -f "$SRC/node.sh" ]' "$INSTALL" &&
+    ok "a tarball without the page or node.sh is refused" || no "install.sh would install a desktop build"
+grep -qF 'mv "$PREFIX/page.new" "$PREFIX/page"' "$INSTALL" &&
+    ok "the page is installed beside the app" || no "install.sh leaves out page/"
+NODE_AT=$(line_of 'install_node')
+APP_AT=$(line_of 'install -m755 "$SRC/lpm-desktop" "$PREFIX/lpm-desktop"')
+if [ -n "$NODE_AT" ] && [ -n "$APP_AT" ] && [ "$NODE_AT" -lt "$APP_AT" ]; then
+    ok "Node is set up before anything is replaced, so a failed download changes nothing"
+else
+    no "install_node at '$NODE_AT', the app replaced at '$APP_AT'"
+fi
+
+echo "== the page's Node =="
+# node.sh against a fake machine Node and a fake nodejs.org: curl serves a
+# release built here, and node.sha256 holds its real checksums.
+. "$HERE/node.sh"
+load "$INSTALL" as_service_account
+SERVICE_USER=root SERVICE_HOME=/root SERVICE_LPM_DIR=
+NROOT=$ROOT/node
+FIX=$NROOT/dist
+SRC=$NROOT/src
+PREFIX=$NROOT/opt
+REL=node-v22.9.0-linux-x64
+mkdir -p "$FIX" "$SRC" "$PREFIX" "$NROOT/build/$REL/bin"
+printf '#!/bin/sh\necho v22.9.0\n' > "$NROOT/build/$REL/bin/node"
+chmod +x "$NROOT/build/$REL/bin/node"
+echo license > "$NROOT/build/$REL/LICENSE"
+tar -czf "$FIX/$REL.tar.gz" -C "$NROOT/build" "$REL"
+WANT=$REL.tar.gz
+if command -v xz >/dev/null 2>&1; then
+    tar -cJf "$FIX/$REL.tar.xz" -C "$NROOT/build" "$REL"
+    WANT=$REL.tar.xz
+fi
+(cd "$FIX" && sha256sum "$REL".tar.*) > "$SRC/node.sha256"
+
+# The machine's node and nodejs: the version in state/node-version, or none.
+cat > "$BIN/node" <<EOF
+#!/bin/sh
+v=\$(cat "$STATE/node-version" 2>/dev/null) || exit 127
+case "\$1" in
+    -v) echo "v\$v" ;;
+    -p) echo "\${v%%.*}" ;;
+esac
+EOF
+cp "$BIN/node" "$BIN/nodejs"
+cat > "$BIN/curl" <<EOF
+#!/bin/sh
+out= url=
+while [ \$# -gt 0 ]; do
+    case "\$1" in
+        -o) out=\$2; shift ;;
+        --retry) shift ;;
+        -*) ;;
+        *) url=\$1 ;;
+    esac
+    shift
+done
+echo "\$url" >> "$STATE/fetched"
+[ ! -f "$STATE/offline" ] || exit 6
+cp "$FIX/\${url##*/}" "\$out"
+EOF
+chmod +x "$BIN/node" "$BIN/nodejs" "$BIN/curl"
+fetched() { cat "$STATE/fetched" 2>/dev/null; }
+run_node() {
+    rm -f "$STATE/fetched"
+    install_node > "$STATE/node-out" 2>&1
+}
+
+echo 22.3.0 > "$STATE/node-version"
+run_node
+check "a machine with Node 22 gets lpm linked to it" "$(readlink "$PREFIX/node/bin/node")" "$BIN/node"
+check "  and nothing is downloaded" "$(fetched)" ""
+
+echo 18.19.1 > "$STATE/node-version"
+run_node
+check "Node 18 is too old: the release's Node is fetched from nodejs.org" "$(fetched)" "https://nodejs.org/dist/v22.9.0/$WANT"
+[ -f "$PREFIX/node/bin/node" ] && [ ! -L "$PREFIX/node/bin/node" ] && [ -f "$PREFIX/node/LICENSE" ] &&
+    ok "  checked, and unpacked with its licence" || no "the fetched Node is not at node/bin/node: $(cat "$STATE/node-out")"
+check "  and it runs" "$("$PREFIX/node/bin/node")" "v22.9.0"
+[ ! -e "$PREFIX/node.new" ] && [ -z "$(ls "$PREFIX/node" | grep tar)" ] && ok "  leaving no download behind" ||
+    no "a download or node.new was left in $PREFIX"
+run_node
+check "an update that pins the same Node fetches nothing" "$(fetched)" ""
+
+echo 20.0.0 > "$STATE/node-version"
+run_node
+check "once the machine has Node 20, lpm moves to it" "$(readlink "$PREFIX/node/bin/node")" "$BIN/node"
+
+rm -f "$STATE/node-version"
+cp "$FIX/$WANT" "$NROOT/good"
+printf x >> "$FIX/$WANT"
+run_node && no "a download that doesn't match its checksum was installed" ||
+    check "a download that doesn't match its checksum is refused" "$(grep -c "doesn't match the checksum" "$STATE/node-out")" 1
+check "  and lpm keeps the Node it had" "$(readlink "$PREFIX/node/bin/node")" "$BIN/node"
+[ ! -e "$PREFIX/node.new" ] && ok "  with nothing left half-unpacked" || no "node.new was left behind"
+mv "$NROOT/good" "$FIX/$WANT"
+
+touch "$STATE/offline"
+run_node && no "a machine that can't reach nodejs.org passed" ||
+    check "a machine that can't reach nodejs.org is told to install Node 20 itself" \
+        "$(grep -c 'Install Node 20 or newer' "$STATE/node-out")" 1
+rm -f "$STATE/offline"
+
+mv "$SRC/node.sha256" "$NROOT/sums"
+run_node && no "a tarball with no node.sha256 fetched a Node anyway" ||
+    check "with no Node here and no node.sha256, it says which is missing" "$(grep -c 'no node.sha256' "$STATE/node-out")" 1
+mv "$NROOT/sums" "$SRC/node.sha256"
 
 rm -rf "$ROOT"
 echo

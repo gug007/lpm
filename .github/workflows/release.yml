@@ -279,16 +279,15 @@ jobs:
           npx tauri build --no-bundle --features headless --config "{\"version\":\"$VERSION\"}" -- --no-default-features
           npm run build:headless
 
-      # A server can't be counted on to have Node, or a new enough one, so the
-      # host carries the Node this job built its page with.
-      - name: Fetch the page's Node
+      # The host runs its page on the server's own Node when that is 20 or newer.
+      # Elsewhere install.sh fetches the Node this job built the page with, from
+      # nodejs.org, and checks it against these sums (desktop/linux/node.sh).
+      - name: Pin the page's Node
         run: |
           v=$(node -p process.version)
-          name=node-$v-linux-x64
-          curl -fsSLO "https://nodejs.org/dist/$v/$name.tar.xz"
-          curl -fsSL "https://nodejs.org/dist/$v/SHASUMS256.txt" | grep " $name.tar.xz\$" | sha256sum -c -
-          mkdir -p node-runtime
-          tar -xJf "$name.tar.xz" -C node-runtime --strip-components=1 "$name/bin/node" "$name/LICENSE"
+          curl -fsSL "https://nodejs.org/dist/$v/SHASUMS256.txt" | grep -E "  node-$v-linux-x64\.tar\.(gz|xz)\$" > node.sha256
+          cat node.sha256
+          [ "$(wc -l < node.sha256)" = 2 ]
 
       # The embedded frontend is the difference between a working binary and one
       # that starts and shows a connection error. Cheap to prove, so prove it.
@@ -300,22 +299,25 @@ jobs:
 
       - name: Stage tarball
         run: |
-          mkdir -p lpm-host/page lpm-host/node/bin
+          mkdir -p lpm-host/page
           cp desktop/frontend/src-tauri/target/release/lpm-desktop lpm-host/
           cp desktop/frontend/src-tauri/binaries/lpm-cli-x86_64-unknown-linux-gnu lpm-host/lpm
           cp desktop/frontend/src-tauri/binaries/lpm-tailnet-x86_64-unknown-linux-gnu lpm-host/lpm-tailnet
           cp -R desktop/frontend/dist-headless/. lpm-host/page/
-          cp node-runtime/bin/node lpm-host/node/bin/
-          cp node-runtime/LICENSE lpm-host/node/
+          cp node.sha256 lpm-host/
           cp desktop/linux/*.service desktop/linux/*.sh desktop/linux/README.md lpm-host/
-          chmod +x lpm-host/lpm-desktop lpm-host/lpm lpm-host/lpm-tailnet lpm-host/node/bin/node lpm-host/install.sh lpm-host/uninstall.sh lpm-host/host-cleanup.sh lpm-host/hostctl.sh
+          chmod +x lpm-host/lpm-desktop lpm-host/lpm lpm-host/lpm-tailnet lpm-host/install.sh lpm-host/uninstall.sh lpm-host/host-cleanup.sh lpm-host/hostctl.sh
 
-      # What gets installed, run as a server runs it: no display, the page in
-      # the Node beside it. A host that can't keep a terminal's output moving is
+      # What gets installed, run as a server with no Node of its own runs it: the
+      # pinned Node fetched and checked as install.sh does, and the page on it
+      # with no display. A host that can't keep a terminal's output moving is
       # caught here rather than on someone's server.
       - name: Smoke-test the host
         run: |
-          PATH="$PWD/lpm-host/node/bin:$PATH" sh desktop/linux/tests/headless-smoke.sh \
+          prefix=$(mktemp -d)
+          PREFIX=$prefix SRC=$PWD/lpm-host sh -ec '. "$SRC/node.sh"; install_pinned_node'
+          "$prefix/node/bin/node" --version
+          PATH="$prefix/node/bin:$PATH" sh desktop/linux/tests/headless-smoke.sh \
             lpm-host/lpm-desktop lpm-host/page lpm-host/lpm
 
       - name: Pack tarball

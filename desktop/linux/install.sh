@@ -54,12 +54,14 @@ trap on_exit EXIT
 
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 [ -f "$SRC/lpm-desktop" ] || { echo "lpm-desktop not found next to install.sh" >&2; exit 1; }
-# The app's window runs out of sight in Node, from page/ with node/ beside it.
-# A tarball without them is a desktop build, which can't start with no display.
-[ -f "$SRC/page/page.mjs" ] && [ -x "$SRC/node/bin/node" ] || {
-    echo "page/ or node/ is missing next to install.sh: this is not a host build of lpm" >&2
+# The app's window runs out of sight in Node, from page/, on the Node node.sh
+# picks. A tarball without them is a desktop build, which can't start with no
+# display.
+[ -f "$SRC/page/page.mjs" ] && [ -f "$SRC/node.sh" ] || {
+    echo "page/ or node.sh is missing next to install.sh: this is not a host build of lpm" >&2
     exit 1
 }
+. "$SRC/node.sh"
 
 # What supervises lpm here. Units are the shape on a normal server; a container
 # has no service manager to install them into, so there the same three processes
@@ -252,9 +254,14 @@ if [ "$SKIP_DEPS" = "0" ]; then
     fi
 fi
 
+# Before anything is replaced: a download that fails leaves the lpm that was
+# running as it was.
+STEP=node
+install -d "$PREFIX"
+install_node
+
 STEP=binaries
 echo "==> Installing binaries into $PREFIX"
-install -d "$PREFIX"
 install -m755 "$SRC/lpm-desktop" "$PREFIX/lpm-desktop"
 install -m755 "$SRC/lpm" "$PREFIX/lpm"
 # Built-in Tailscale, found by the app beside its own executable. Tarballs from
@@ -264,8 +271,6 @@ if [ -f "$SRC/lpm-tailnet" ]; then
 fi
 # Swapped in whole: a page from two releases mixed would load chunks that were
 # never built together.
-install -d "$PREFIX/node/bin"
-install -m755 "$SRC/node/bin/node" "$PREFIX/node/bin/node"
 rm -rf "$PREFIX/page.new"
 cp -R "$SRC/page" "$PREFIX/page.new"
 rm -rf "$PREFIX/page"

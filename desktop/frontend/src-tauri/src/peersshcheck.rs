@@ -1,6 +1,6 @@
 //! What a server is, asked once before anything is downloaded to it.
 //!
-//! The installer finds most of this out for itself, but only after a 100 MB
+//! The installer finds most of this out for itself, but only after a 45 MB
 //! download, and in its own words on its own terminal. Asking first turns an
 //! ARM box, a Fedora machine, an old Ubuntu or a full disk into one plain
 //! sentence before the server has been touched, and tells the setup whether it
@@ -12,13 +12,13 @@ use crate::peertunnel::SshTarget;
 const MARK: &str = "LPM_SYS:";
 /// The installer's own floor (install.sh `NEED_GLIBC`): Ubuntu 22.04.
 const NEED_GLIBC: (u32, u32) = (2, 35);
-/// The release unpacked next to its tarball: the app, its page and the Node
-/// that runs it.
-const TMP_NEED_MB: u64 = 400;
+/// The release unpacked next to its tarball: the app and its page.
+const TMP_NEED_MB: u64 = 220;
 /// The GTK runtime apt fetches on a machine that has never had it, plus lpm
 /// itself.
 const ROOT_NEED_MB: u64 = 550;
-/// lpm alone, where the runtime is already there.
+/// lpm alone, where the runtime is already there, with the Node it fetches
+/// on a machine that has none new enough.
 const ROOT_NEED_MB_WITH_RUNTIME: u64 = 350;
 
 #[derive(Debug, Default, Clone, PartialEq)]
