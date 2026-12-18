@@ -1,3 +1,5 @@
+import type { SocialNetwork } from "./socialPost";
+
 export interface Lesson {
   id: string;
   title: string;
@@ -311,6 +313,12 @@ export const LESSONS: readonly Lesson[] = [
 
 export const MAKER_X_URL = "https://x.com/gurgenabagyan";
 export const MAKER_LINKEDIN_URL = "https://www.linkedin.com/in/gug007/";
+
+/** Where lpm's news is posted. */
+export const MAKER_NETWORKS: { network: SocialNetwork; name: string; url: string }[] = [
+  { network: "x", name: "X", url: MAKER_X_URL },
+  { network: "linkedin", name: "LinkedIn", url: MAKER_LINKEDIN_URL },
+];
 
 export const lessonUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 

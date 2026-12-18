@@ -7,7 +7,6 @@ import { DictationShortcut } from "./components/dictation/DictationShortcut";
 import { DICTATION_AVAILABLE } from "./hooks/useVoiceDictation";
 import { Sidebar } from "./components/Sidebar";
 import { ProjectDetail } from "./components/ProjectDetail";
-import { FeedbackModal } from "./components/FeedbackModal";
 import { findParentProject, projectDisplayName } from "./components/ProjectNameDisplay";
 import { PortConflictDialog } from "./components/PortConflictDialog";
 import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog";
@@ -55,7 +54,6 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   useSystemThemeSync();
 
   const setSidebarCollapsed = useAppStore((s) => s.setSidebarCollapsed);
-  const setFeedbackOpen = useAppStore((s) => s.setFeedbackOpen);
   const startProject = useAppStore((s) => s.startProject);
   const stopProject = useAppStore((s) => s.stopProject);
   const toggleService = useAppStore((s) => s.toggleService);
@@ -150,7 +148,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
           onUsage={() => FocusMainWindow(undefined, "usage")}
           onScheduled={() => FocusMainWindow(undefined, "scheduled")}
           onMobile={() => FocusMainWindow(undefined, "mobile")}
-          onFeedback={() => setFeedbackOpen(true)}
+          onFeedback={() => FocusMainWindow(undefined, "support")}
           onSettings={() => FocusMainWindow(undefined, "settings")}
           onAddProject={() => FocusMainWindow(undefined, undefined, true)}
           onBulkDuplicate={bulkDuplicate}
@@ -201,7 +199,6 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
           </div>
         </main>
       </div>
-      <FeedbackModal />
       <PortConflictDialog />
       <ArchiveProjectDialog />
       <CloseGuardHost />

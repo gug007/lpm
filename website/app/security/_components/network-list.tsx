@@ -23,6 +23,10 @@ const CONNECTIONS: Connection[] = [
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },
   {
+    what: "Support chat",
+    body: "Only when you start one. The desktop app first searches lpm's public issues and pull requests on GitHub for up to three words from your report, leaving out paths, addresses and your project names, without your account. It then downloads lpm's public source for your version from GitHub, again without your account, into a copy on your computer, and your own agent CLI works in it under your account, with anything you attach. A pull request goes to GitHub only once you agree, through your own GitHub sign-in.",
+  },
+  {
     what: "Cloud voices and images",
     body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro and the video voice on your Mac stay offline.",
   },

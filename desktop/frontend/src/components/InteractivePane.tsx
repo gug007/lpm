@@ -92,6 +92,7 @@ import {
   TerminalClaimControl,
 } from "../../bridge/commands";
 import { useEndedTerminals } from "../store/endedTerminals";
+import { provideDeliverToPane } from "../store/terminalTargets";
 import "@xterm/xterm/css/xterm.css";
 import { MACHINE } from "../machineWords";
 
@@ -308,6 +309,10 @@ interface InteractiveSession {
 
 const interactiveSessions = new Map<string, InteractiveSession>();
 export { interactiveSessions };
+provideDeliverToPane((terminalId, input) => {
+  const session = interactiveSessions.get(terminalId);
+  return session ? deliverInput(session, terminalId, input) : undefined;
+});
 
 function disposeSession(s: InteractiveSession) {
   s.destroy();

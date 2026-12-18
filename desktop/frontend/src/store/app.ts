@@ -235,6 +235,9 @@ interface AppState {
   settingsMachine: string | null;
   sidebarCollapsed: boolean;
   feedbackOpen: boolean;
+  // What the feedback window opens with, carried over from the support chat.
+  feedbackSeed: string;
+  supportOpen: boolean;
   // The Usage dashboard is an overlay, not a main-area view — a detached window
   // can request it via FocusMainWindow("usage"), so it lives in the store.
   usageOpen: boolean;
@@ -285,6 +288,8 @@ interface AppState {
   openMachineSettings: (slug: string) => void;
   setSidebarCollapsed: (next: boolean | ((prev: boolean) => boolean)) => void;
   setFeedbackOpen: (open: boolean) => void;
+  openFeedbackWith: (text: string) => void;
+  setSupportOpen: (open: boolean) => void;
   setUsageOpen: (open: boolean) => void;
 
   selectProject: (name: string) => void;
@@ -940,6 +945,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   settingsMachine: null,
   sidebarCollapsed: false,
   feedbackOpen: false,
+  feedbackSeed: "",
+  supportOpen: false,
   usageOpen: false,
   visited: new Set<string>(),
   mruProjects: [],
@@ -979,6 +986,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     })),
 
   setFeedbackOpen: (feedbackOpen) => set({ feedbackOpen }),
+
+  openFeedbackWith: (feedbackSeed) => set({ feedbackSeed, feedbackOpen: true, supportOpen: false }),
+
+  setSupportOpen: (supportOpen) => set({ supportOpen }),
 
   setUsageOpen: (usageOpen) => set({ usageOpen }),
 

@@ -135,6 +135,8 @@ interface InputComposerProps {
   // buttons, so the box keeps a single row instead of stacking a second one.
   footer?: ReactNode;
   aside?: ReactNode;
+  // Host tools placed after the built-in ones, such as a way to attach files.
+  leading?: ReactNode;
   // Locks the field: nothing can be typed and no AI action can run.
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
@@ -176,6 +178,7 @@ export function InputComposer({
   header,
   footer,
   aside,
+  leading,
   disabled,
   tokenMenu,
 }: InputComposerProps) {
@@ -890,7 +893,10 @@ export function InputComposer({
 
         {terminalInput ? (
           <div className="flex items-center justify-between gap-2 px-2 pb-1">
-            <div className="flex shrink-0 items-center gap-1">{tools}</div>
+            <div className="flex shrink-0 items-center gap-1">
+              {tools}
+              {leading}
+            </div>
             <div className="flex min-w-0 items-center gap-1.5">
               {aside}
               {mic}
@@ -901,6 +907,7 @@ export function InputComposer({
           <div className="flex items-center justify-start gap-1 px-2 pb-2">
             {mic}
             {tools}
+            {leading}
             {footer}
           </div>
         )}

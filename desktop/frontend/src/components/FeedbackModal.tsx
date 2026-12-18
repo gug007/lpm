@@ -52,6 +52,11 @@ export function FeedbackModal() {
       startOver();
       return;
     }
+    const seed = useAppStore.getState().feedbackSeed;
+    if (seed) {
+      setText(seed);
+      useAppStore.setState({ feedbackSeed: "" });
+    }
     GetVersion()
       .then(setVersion)
       .catch(() => setVersion(""));

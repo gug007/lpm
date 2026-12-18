@@ -90,7 +90,7 @@ export const commandActs: CommandActs = {
   usage: () => app().setUsageOpen(true),
   addProject: () => app().addProject(),
   connectPhone: () => app().connectPhone(),
-  feedback: () => app().setFeedbackOpen(true),
+  feedback: () => app().setSupportOpen(true),
   toggleSidebar: () => app().setSidebarCollapsed((v) => !v),
   board: () => showBoard(),
   projectView: (project: string, target: ProjectDetailTarget) => app().openProjectDetailView(project, target),

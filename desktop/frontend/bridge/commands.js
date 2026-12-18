@@ -380,6 +380,30 @@ export function StartCloneProject(name, url, branch, destParent, cloneId) {
 export function CancelClone(id) {
   return invoke("cancel_clone", { id });
 }
+export function PrepareSupportSandbox(chatId, version, cloneId) {
+  return invoke("prepare_support_sandbox", { chatId, version, cloneId });
+}
+export function SearchSupportReports(terms) {
+  return invoke("search_support_reports", { terms });
+}
+export function SupportGithubStatus() {
+  return invoke("support_github_status");
+}
+export function SupportFix(path) {
+  return invoke("support_fix", { path });
+}
+export function SaveSupportAttachment(name, content) {
+  return invoke("save_support_attachment", { name, content });
+}
+export function TakeSupportScreenshot() {
+  return invoke("take_support_screenshot");
+}
+export function PickSupportFile() {
+  return invoke("pick_support_file");
+}
+export function ReadAppLog(lines) {
+  return invoke("read_app_log", { lines });
+}
 export function StartDuplicateProject(name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
   return invoke("start_duplicate_project", { name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId });
 }

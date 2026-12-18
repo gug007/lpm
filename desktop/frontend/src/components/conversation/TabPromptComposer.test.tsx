@@ -18,6 +18,7 @@ vi.mock("../../hooks/useAgentModelSwitch", () => ({
   useAgentModelSwitch: () => ({ applying: false, refresh: () => ({ model: "", effort: "" }), apply: () => {} }),
 }));
 vi.mock("../../store/terminalTargets", () => ({
+  provideDeliverToPane: () => {},
   sendToTerminal: (_project: string, _terminal: string, input: unknown) => {
     calls.sent.push(input);
     return calls.delivers;

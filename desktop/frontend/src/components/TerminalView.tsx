@@ -1118,8 +1118,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // manual send takes, minus the toast: the sending composer names the tab it
   // picked, so a failure is reported there rather than twice.
   const submitPromptFromElsewhere = useCallback(
-    (terminalId: string, input: string | string[]): boolean => {
-      const ok = terminalHandles.current.get(terminalId)?.submitInput(input) ?? false;
+    (terminalId: string, input: string | string[]): boolean | undefined => {
+      const handle = terminalHandles.current.get(terminalId);
+      if (!handle) return undefined;
+      const ok = handle.submitInput(input);
       if (ok) noteInputSent(terminalId, input);
       return ok;
     },

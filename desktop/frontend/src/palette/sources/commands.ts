@@ -70,7 +70,7 @@ const APP_COMMANDS: CommandDef[] = [
   },
   { id: "add-project", title: "Add a project…", keywords: "new folder clone ssh", run: (a) => a.addProject() },
   { id: "phone", title: "Connect your phone…", keywords: "mobile lpm link ios android", run: (a) => a.connectPhone() },
-  { id: "feedback", title: "Send feedback…", keywords: "bug idea", run: (a) => a.feedback() },
+  { id: "feedback", title: "Get support…", keywords: "feedback bug idea help issue fix", run: (a) => a.feedback() },
   { id: "updates", title: "Check for updates", keywords: "update upgrade new version release", run: (a) => a.checkUpdates() },
   { id: "sidebar", title: "Show or hide the sidebar", shortcut: cmd("b"), run: (a) => a.toggleSidebar() },
 ];

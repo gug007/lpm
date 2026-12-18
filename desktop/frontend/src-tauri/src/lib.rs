@@ -103,6 +103,7 @@ mod aigen;
 mod aigen_agent_limit;
 mod aigen_limit;
 mod aigen_split;
+mod applog;
 mod appnap;
 mod approvalgrace;
 mod attention_badge;
@@ -549,6 +550,10 @@ mod statusnotify;
 #[cfg(any(windows, test))]
 mod statusrelay;
 mod statusroute;
+mod support_attach;
+mod support_fix;
+mod support_reports;
+mod support_sandbox;
 mod syncbatch;
 mod synckeys;
 mod syncstate;
@@ -888,6 +893,11 @@ use status::seen::*;
 use status::unread::mark_tab_unread;
 use status::*;
 use statusnotify::notify_unattended;
+use support_attach::{pick_support_file, save_support_attachment, take_support_screenshot};
+use support_fix::{support_fix, support_github_status};
+use support_reports::search_support_reports;
+use support_sandbox::prepare_support_sandbox;
+use applog::read_app_log;
 use tab_close::terminal_unsent_text;
 use tab_requests::answer_tab_request;
 use tabshare::{
@@ -1048,6 +1058,7 @@ pub fn run() {
     sys::ensure_path();
     #[cfg(windows)]
     sys::drop_unusable_std_handles();
+    applog::start();
     #[cfg(windows)]
     sys::keep_std_handles_from_children();
 

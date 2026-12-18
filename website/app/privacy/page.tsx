@@ -99,6 +99,25 @@ export default function PrivacyPage() {
             you send it. lpm hosts no model of its own.
           </li>
           <li>
+            <strong>Support chat</strong>: only when you start one. The
+            desktop app searches lpm&rsquo;s public issues and pull requests on
+            GitHub for up to three words from your report, leaving out paths,
+            addresses and your project names, then downloads lpm&rsquo;s public
+            source for your version, both without your account. Your own agent
+            CLI works in that copy under your account, so its provider receives
+            your report and anything you attach: a screenshot, a file, or lines
+            of lpm&rsquo;s log or a project&rsquo;s config that you review
+            first, with names, paths and credentials taken out. Nothing goes to
+            GitHub from the chat until you agree, through your own sign-in.
+          </li>
+          <li>
+            <strong>lpm&rsquo;s log</strong>: when started from Finder, the
+            Start menu or a desktop launcher, the desktop app writes its
+            warnings and errors to ~/.lpm/logs/desktop.log, kept under 2 MB on
+            your computer. It goes nowhere unless you attach lines of it to a
+            support chat.
+          </li>
+          <li>
             <strong>Cloud voices and images</strong>: only with an API key you
             saved in lpm. Text to Speech&rsquo;s OpenAI and Google voices, lpm
             generate and cloud-narrated videos send the text

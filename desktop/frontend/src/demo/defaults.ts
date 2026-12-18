@@ -2,7 +2,7 @@
 // Rust return type. defaults.test.ts fails on a bridge command that is neither
 // handled by a demo module nor listed here.
 const NULL: string[] = [
-  "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item",
+  "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item", "prepare_support_sandbox", "support_fix",
   "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
   "agent_asks", "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
@@ -76,6 +76,7 @@ const NULL: string[] = [
 ];
 
 const EMPTY_LIST: string[] = [
+  "search_support_reports",
   "remote_tab_phones",
   "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_start",
   "duplicate_projects", "follow_list", "get_suggested_ports",
@@ -97,6 +98,8 @@ const FALSE: string[] = [
 ];
 
 const EMPTY_STRING: string[] = [
+  "support_github_status", "save_support_attachment", "take_support_screenshot",
+  "pick_support_file", "read_app_log",
   "claude_limits_account", "create_agent_skill", "export_config",
   "generate_action_yaml", "generate_claude_statusline",
   "generate_project_config", "get_platform", "github_set_star",

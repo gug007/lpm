@@ -168,8 +168,8 @@ export function useAppEvents(): void {
       selectProject,
       setView,
       setUsageOpen,
+      setSupportOpen,
       connectPhone,
-      setFeedbackOpen,
       addProject,
       triggerRemoteAction,
       triggerRemoteTerminalOp,
@@ -322,6 +322,11 @@ export function useAppEvents(): void {
         useTalkStore.getState().open();
         return;
       }
+      // Support runs its agent in a terminal this window owns.
+      if (view === "support") {
+        setSupportOpen(true);
+        return;
+      }
       // "mobile" is the Add a project picker's Phone screen, not a view.
       if (view === "mobile") {
         connectPhone();
@@ -359,7 +364,7 @@ export function useAppEvents(): void {
       setView("pr-instructions");
     });
     const cancelFeedback = EventsOn("menu-open-feedback", () => {
-      setFeedbackOpen(true);
+      setSupportOpen(true);
     });
     const cancelStar = EventsOn("menu-star-github", starOnGithub);
     const cancelFocusTerminal = onFocusMainTerminal(({ projectName, terminalId }) =>

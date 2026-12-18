@@ -27,6 +27,16 @@ pub(crate) enum Failure {
     Git(String),
 }
 
+impl Failure {
+    /// What the user is told.
+    pub(crate) fn message(&self) -> String {
+        match self {
+            Failure::Cancelled => CANCELLED.to_string(),
+            Failure::Git(msg) => map_clone_error(msg),
+        }
+    }
+}
+
 /// A clone checks its folder and git's settings before it starts, so a cancel
 /// can arrive first. The last few such cancels are kept for their clone to find.
 const EARLY_CANCELS_KEPT: usize = 32;

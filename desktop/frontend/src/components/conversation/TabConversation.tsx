@@ -5,19 +5,12 @@ import type { ForkMark } from "../../conversation/forkMarks";
 import { setAgentTabView } from "../../conversation/agentTabView";
 import { heldFromAgent } from "../../conversation/heldFromAgent";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
-import { toast } from "../../notifications/toast";
 import { useAppStore } from "../../store/app";
-import { joinAbs, relTo } from "../../path";
 import { useComposerStore } from "../../store/composer";
-import { insertComposerText } from "../../store/composerDrafts";
-import { openFileViewer } from "../../store/fileViewer";
-import { sendToTerminal } from "../../store/terminalTargets";
 import { formatQuote } from "../composerQuote";
-import { loadFileIndex } from "../terminal/fileIndex";
-import { filesExist, openPrinted } from "../terminal/pathLinkProvider";
 import { ConversationView } from "./ConversationView";
 import type { ConversationActions, RecentChats } from "./conversationScope";
-import { TabPromptComposer, type PromptComposerTab } from "./TabPromptComposer";
+import { terminalChatActions } from "./terminalChatActions";
 
 interface TabConversationProps {
   paneId: string;
@@ -95,44 +88,22 @@ export function TabConversation({
   // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.
   const forksAt = canFork && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
-    const toComposer = (text: string, images?: Record<string, string>) => {
-      if (!insertComposerText(terminalId, historyKey, text, true, images)) useComposerStore.getState().setOpen(true);
-    };
-    const agentAway = () => {
-      const { session, launchCmd } = latest.current;
-      return heldFromAgent({ projectName, terminalId, provider: session.provider, launchCmd });
-    };
-    const tab: PromptComposerTab = {
-      terminalId,
-      historyKey,
-      projectName,
-      cwd,
-      label: () => latest.current.label,
-      session: () => latest.current.session,
-      agentAway,
-    };
     return {
-      openFile: (path) => openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd }),
-      openDiff: (path) =>
-        openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd, diff: true }),
-      relative: (path) => relTo(path, cwd),
-      resolve: (path) => joinAbs(cwd, path),
-      openPath: (path) => void openPrinted(path, cwd, sshRoot),
-      isFile: async ({ raw, bare }) =>
-        bare
-          ? ((await loadFileIndex(cwd))?.byName.has(raw) ?? false)
-          : (await filesExist([raw], cwd, sshRoot))[0],
+      ...terminalChatActions({
+        terminalId,
+        historyKey,
+        projectName,
+        cwd,
+        sshRoot,
+        label: () => latest.current.label,
+        session: () => latest.current.session,
+        agentAway: () => {
+          const { session, launchCmd } = latest.current;
+          return heldFromAgent({ projectName, terminalId, provider: session.provider, launchCmd });
+        },
+      }),
       reviewChanges: () => latest.current.onReviewChanges(latest.current.paneId),
-      send: (input) => {
-        if (agentAway()) return false;
-        if (sendToTerminal(projectName, terminalId, input)) return true;
-        toast.error("Couldn't send it. Try from the terminal.");
-        return false;
-      },
       showTerminal,
-      quote: (text) => toComposer(formatQuote(text)),
-      edit: toComposer,
-      composer: (edit) => <TabPromptComposer edit={edit} tab={tab} />,
       fork: forksAt ? (at) => latest.current.onFork(latest.current.paneId, terminalId, at) : undefined,
       forkCopy:
         forksAt && canForkCopy
@@ -147,7 +118,6 @@ export function TabConversation({
       accounts: movable
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
-      origin: () => ({ projectName, terminalId, label: latest.current.label }),
       chats: canOpenChats
         ? { label: projectLabel, open: (session, query) => latest.current.onOpenChat?.(session, query) }
         : undefined,

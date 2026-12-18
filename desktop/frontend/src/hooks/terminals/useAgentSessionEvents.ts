@@ -22,7 +22,7 @@ export interface AgentSessionEvent {
   sessionId: string;
 }
 
-function isAgentSessionEvent(payload: unknown): payload is AgentSessionEvent {
+export function isAgentSessionEvent(payload: unknown): payload is AgentSessionEvent {
   if (!payload || typeof payload !== "object") return false;
   const event = payload as Partial<AgentSessionEvent>;
   return (

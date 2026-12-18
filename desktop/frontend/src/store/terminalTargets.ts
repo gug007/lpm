@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { AgentSessionRef } from "../agentSession";
+import { notePromptSent } from "../conversation/pending";
 
 // Every terminal tab this window has mounted, and how to put a prompt into one.
 //
@@ -76,13 +77,22 @@ function sameChat(a: AgentSessionRef | null | undefined, b: AgentSessionRef | nu
 }
 
 // Kept out of the store: a submit isn't render state, and it must stay reachable
-// from a plain call site (the picker's confirm) without a hook.
-type SubmitToTerminal = (terminalId: string, input: string | string[]) => boolean;
+// from a plain call site (the picker's confirm) without a hook. A submitter
+// answers undefined for a terminal that isn't one of its view's tabs.
+type SubmitToTerminal = (terminalId: string, input: string | string[]) => boolean | undefined;
 const submitters = new Map<string, SubmitToTerminal>();
 
 export function registerProjectSubmit(project: string, submit: SubmitToTerminal | null): void {
   if (submit) submitters.set(project, submit);
   else submitters.delete(project);
+}
+
+// Any terminal drawn on screen, by its id: how a terminal no project view holds,
+// such as the support chat's agent, takes a prompt. InteractivePane provides it.
+let deliverToPane: SubmitToTerminal = () => undefined;
+
+export function provideDeliverToPane(deliver: SubmitToTerminal): void {
+  deliverToPane = deliver;
 }
 
 // True once the prompt is on its way. False means nothing was written — the tab
@@ -93,5 +103,9 @@ export function sendToTerminal(
   terminalId: string,
   input: string | string[],
 ): boolean {
-  return submitters.get(project)?.(terminalId, input) ?? false;
+  const viewed = submitters.get(project)?.(terminalId, input);
+  if (viewed !== undefined) return viewed;
+  if (!deliverToPane(terminalId, input)) return false;
+  notePromptSent(terminalId, input);
+  return true;
 }

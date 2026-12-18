@@ -190,6 +190,7 @@ pub fn start_auto_check(app: AppHandle) {
             if SystemTime::now() >= next_check && check_and_emit(&app).is_ok() {
                 next_check = SystemTime::now() + AUTO_CHECK_INTERVAL;
             }
+            crate::applog::trim();
             std::thread::sleep(AUTO_CHECK_TICK);
         }
     });

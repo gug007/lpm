@@ -207,7 +207,7 @@ pub(crate) fn folder_hash(tree: &serde_json::Value, folder: &str) -> Option<Stri
         .and_then(|e| e.get("sha")?.as_str().map(str::to_string))
 }
 
-fn github_client() -> Result<&'static reqwest::blocking::Client, String> {
+pub(crate) fn github_client() -> Result<&'static reqwest::blocking::Client, String> {
     static CLIENT: std::sync::OnceLock<Option<reqwest::blocking::Client>> =
         std::sync::OnceLock::new();
     CLIENT

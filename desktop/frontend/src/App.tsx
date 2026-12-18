@@ -28,6 +28,7 @@ import { EmptyState, EmptyStateNoProjects } from "./components/EmptyState";
 import { ProjectsLoadFailed } from "./components/ProjectsLoadFailed";
 import { ProjectsLoadingSkeleton } from "./components/ProjectsLoadingSkeleton";
 import { FeedbackModal } from "./components/FeedbackModal";
+import { SupportModal } from "./components/support/SupportModal";
 import { WeeklyRecapModal } from "./components/recap/WeeklyRecapModal";
 import { useWeeklyRecapToast } from "./components/recap/useWeeklyRecapToast";
 import { useGithubStarToast } from "./components/useGithubStarToast";
@@ -147,7 +148,7 @@ export default function App() {
   const connectPhone = useAppStore((s) => s.connectPhone);
   const phonePickerOpen = useAppStore((s) => s.addProjectPickerOpen && s.addProjectStart === "phone");
   const setUsageOpen = useAppStore((s) => s.setUsageOpen);
-  const setFeedbackOpen = useAppStore((s) => s.setFeedbackOpen);
+  const setSupportOpen = useAppStore((s) => s.setSupportOpen);
   const setSidebarCollapsed = useAppStore((s) => s.setSidebarCollapsed);
   const selectProject = useAppStore((s) => s.selectProject);
   const openProjectDetailView = useAppStore((s) => s.openProjectDetailView);
@@ -363,7 +364,7 @@ export default function App() {
           onUsage={() => setUsageOpen(true)}
           onScheduled={() => setView("scheduled")}
           onMobile={connectPhone}
-          onFeedback={() => setFeedbackOpen(true)}
+          onFeedback={() => setSupportOpen(true)}
           onSettings={() => setView("settings")}
           onAddProject={addProject}
           onBulkDuplicate={bulkDuplicate}
@@ -468,6 +469,7 @@ export default function App() {
       </div>
       <UsageModal open={usageOpen} onClose={() => setUsageOpen(false)} />
       <FeedbackModal />
+      <SupportModal />
       <WeeklyRecapModal />
       <NewProjectPicker />
       <AddSSHProjectModal />

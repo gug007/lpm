@@ -293,10 +293,7 @@ fn run_clone(
     })?;
     if let Err(failure) = crate::clonerun::clone_for_app(app, clone_id, &argv) {
         crate::clonerun::remove_partial(dest);
-        return Err(match failure {
-            crate::clonerun::Failure::Cancelled => crate::clonerun::CANCELLED.to_string(),
-            crate::clonerun::Failure::Git(msg) => crate::clonerun::map_clone_error(&msg),
-        });
+        return Err(failure.message());
     }
 
     let (services, detected) = services_for(dest);
