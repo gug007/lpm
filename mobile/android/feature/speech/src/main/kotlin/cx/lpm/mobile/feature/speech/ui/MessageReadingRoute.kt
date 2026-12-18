@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.speech.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import cx.lpm.mobile.feature.speech.data.SpeechState
  * Reading [markdown] aloud from its message's own button; [sourceId] tells the reader
  * which message is playing. Only the message being read is drawn again as the voice
  * moves, marking the sentence and word it's at; a tap on its words reads on from there.
+ * A long press on the button offers the engine and the speed ([ReadAloudMenu]).
  */
 @Composable
 fun rememberMessageReading(
@@ -49,12 +51,24 @@ fun rememberMessageReading(
         }
     }
     val jump = rememberJump(viewModel)
+    val menu: @Composable ColumnScope.() -> Unit = remember(viewModel, sourceId, toggle, session) {
+        {
+            val prefs by viewModel.prefsState.collectAsStateWithLifecycle()
+            ReadAloudMenu(
+                engine = prefs.engine,
+                rate = prefs.rate,
+                onEngine = { viewModel.readWith(it, sourceId, session, toggle) },
+                onRate = viewModel::setRate
+            )
+        }
+    }
     return MessageReading(
         mode = now?.mode,
         mark = now?.mark,
         toggle = toggle,
         onSpokenTap = jump.takeIf { now != null },
-        follow = now?.follow
+        follow = now?.follow,
+        menu = menu
     )
 }
 

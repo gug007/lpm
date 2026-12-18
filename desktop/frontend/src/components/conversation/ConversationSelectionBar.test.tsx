@@ -7,6 +7,11 @@ import { ConversationScopeContext, type ConversationScope } from "./conversation
 
 const writeClipboard = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../../copyToClipboard", () => ({ writeClipboard }));
+const tts = vi.hoisted(() => ({ read: vi.fn(), enabled: true }));
+vi.mock("../../store/tts", () => ({ useTTSStore: { getState: () => ({ read: tts.read }) } }));
+vi.mock("../../store/settings", () => ({
+  useSettingsStore: (select: (s: { ttsEnabled: boolean }) => unknown) => select({ ttsEnabled: tts.enabled }),
+}));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -62,6 +67,8 @@ beforeEach(() => {
   quote.mockReset();
   askAside.mockReset();
   writeClipboard.mockClear();
+  tts.read.mockClear();
+  tts.enabled = true;
 });
 
 afterEach(() => {
@@ -98,6 +105,23 @@ describe("ConversationSelectionBar", () => {
     await act(async () => button("Copy").click());
     expect(writeClipboard).toHaveBeenCalledWith("queue");
     expect(bar()!.textContent).toContain("Copied");
+  });
+
+  it("reads the words aloud from the chat they're in, and lets them go", () => {
+    const origin = { projectName: "app", terminalId: "t1", label: "Queue" };
+    show({ origin: () => origin });
+    select(words("#first"), 4, words("#first"), 17);
+    act(() => button("Read").click());
+    expect(tts.read).toHaveBeenCalledWith("queue retries", null, origin);
+    expect(document.getSelection()!.toString()).toBe("");
+  });
+
+  it("offers no Read while reading aloud is off", () => {
+    tts.enabled = false;
+    show();
+    select(words("#first"), 4, words("#first"), 17);
+    expect(button("Read")).toBeUndefined();
+    expect(button("Copy")).toBeDefined();
   });
 
   it("stays away from prompts, and from words across two replies", () => {

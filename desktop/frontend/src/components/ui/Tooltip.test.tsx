@@ -251,3 +251,38 @@ describe("Tooltip with an arrow", () => {
     expect(tooltip()?.querySelector("[aria-hidden]")).toBeNull();
   });
 });
+
+describe("Tooltip that may flip", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // A 300 px card for a 28 px button whose top is at triggerTop, in a 900 px window.
+  function show(triggerTop: number, flip: boolean) {
+    vi.stubGlobal("innerHeight", 900);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("tooltip-in") ? new DOMRect(0, 0, 320, 300) : new DOMRect(400, triggerTop, 28, 28);
+    });
+    act(() =>
+      root.render(
+        <Tooltip content="card" side="bottom" wide flip={flip}>
+          <button type="button">read</button>
+        </Tooltip>,
+      ),
+    );
+    hover();
+    return document.querySelector<HTMLElement>(".tooltip-in")!;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens above a trigger too near the window's bottom for it", () => {
+    expect(show(800, true).style.top).toBe(`${800 - 300 - 8}px`);
+  });
+
+  it("stays on its side where it fits", () => {
+    expect(show(200, true).style.top).toBe(`${200 + 28 + 8}px`);
+  });
+
+  it("is only pushed back inside the window when it isn't asked to flip", () => {
+    expect(show(800, false).style.top).toBe(`${900 - 8 - 300}px`);
+  });
+});

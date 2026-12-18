@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What a turn's reply offers under it, as the desktop's row does: Copy, which
 /// answers with a check, Read aloud, which while it reads says how the reading stands
-/// and stops it, Quote in Reply, and More with the rest. A button left out of the row
+/// and stops it, and held offers the engine and speed, Quote in Reply, and More with
+/// the rest. A button left out of the row
 /// in Customize Footer moves into More, where Pin is until it's switched on.
 struct ConversationAnswerActions: View {
     let text: String
@@ -34,8 +35,12 @@ struct ConversationAnswerActions: View {
                 if reading {
                     SpeechReadingPill(action: onRead)
                 } else if footer.shows(.read) {
-                    Button(action: onRead) { icon("speaker.wave.2") }
-                        .accessibilityLabel("Read aloud")
+                    Menu {
+                        SpeechQuickMenu(onRead: onRead)
+                    } label: {
+                        icon("speaker.wave.2")
+                    } primaryAction: { onRead() }
+                    .accessibilityLabel("Read aloud")
                 }
             }
             if footer.shows(.quote) {

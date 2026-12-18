@@ -5,9 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ReadingMode
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import org.junit.Assert.assertEquals
@@ -38,6 +41,25 @@ class ReadAloudToggleTest {
         compose.onNodeWithContentDescription("Stop reading").assertIsDisplayed().performClick()
         compose.onNodeWithText("Reading", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(1, taps)
+    }
+
+    @Test
+    fun aLongPressOnTheSpeakerOrThePillOpensItsMenu() {
+        var mode by mutableStateOf<ReadingMode?>(null)
+        compose.setContent {
+            LpmTheme {
+                ReadAloudToggle(mode = mode, onClick = {}, menu = {
+                    ContextMenuItem(title = "Mac", onClick = {})
+                })
+            }
+        }
+        compose.onNodeWithContentDescription("Read aloud").performTouchInput { longClick() }
+        compose.onNodeWithText("Mac").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Mac").assertDoesNotExist()
+
+        mode = ReadingMode.Speaking
+        compose.onNodeWithContentDescription("Stop reading").performTouchInput { longClick() }
+        compose.onNodeWithText("Mac").assertIsDisplayed()
     }
 
     @Test

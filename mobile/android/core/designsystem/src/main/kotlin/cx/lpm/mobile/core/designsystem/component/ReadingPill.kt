@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,23 +37,35 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * What a message's read-aloud button becomes while that message is read: the voice's
  * bars and how it's going ("Preparing", "Reading", "Paused"). A tap stops the reading,
- * so it's named "Stop reading" as the stop button it replaced was.
+ * so it's named "Stop reading" as the stop button it replaced was; [onLongClick] is a
+ * long press (the engine and speed menu).
  */
 @Composable
-fun ReadingPill(mode: ReadingMode, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ReadingPill(
+    mode: ReadingMode,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
+) {
     val tint = LpmTheme.colors.tint
     val stop = stringResource(R.string.reading_stop)
     Row(
         modifier
             .height(26.dp)
             .background(tint.copy(alpha = 0.12f), CircleShape)
-            .clickableNoIndication(onClick = onClick)
+            .clickableNoIndication(onClick = onClick, onLongClick = onLongClick)
             .clearAndSetSemantics {
                 contentDescription = stop
                 role = Role.Button
                 onClick {
                     onClick()
                     true
+                }
+                if (onLongClick != null) {
+                    onLongClick {
+                        onLongClick()
+                        true
+                    }
                 }
             }
             .padding(horizontal = 10.dp),

@@ -21,7 +21,7 @@ class SpeechLinkTest {
         lateinit var fixture: SpeechFixture
         val t = TestSession(this, setOf(SessionStore.Factory { SpeechLink(it) { fixture.store } }))
         fixture = SpeechFixture(this, t.prefs)
-        val vm = SpeechViewModel(fixture.store, t.sessions)
+        val vm = SpeechViewModel(fixture.store, t.sessions, t.prefs)
         t.prefs.setSpeechEngine(SpeechPrefs.ENGINE_MAC)
         t.enterDemo()
 

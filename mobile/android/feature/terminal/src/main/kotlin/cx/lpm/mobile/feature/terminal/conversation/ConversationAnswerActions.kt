@@ -1,8 +1,9 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,10 +40,11 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
  * with a check, Read aloud, which while it reads ([reading]) says how the reading
- * stands and stops it, Quote in Reply, and More with the rest. A button the [footer]
- * leaves out of the row moves into More, where Pin, for a message that can be ([pin]),
- * is until it's switched on. More ends with Customize Footer: [onFooter] saves what it
- * picks, and [samples] are this reply's own details, said beside their switches.
+ * stands and stops it, and held opens [readMenu] (the engine and speed), Quote in
+ * Reply, and More with the rest. A button the [footer] leaves out of the row moves
+ * into More, where Pin, for a message that can be ([pin]), is until it's switched on.
+ * More ends with Customize Footer: [onFooter] saves what it picks, and [samples] are
+ * this reply's own details, said beside their switches.
  */
 @Composable
 internal fun ConversationAnswerActions(
@@ -54,6 +56,7 @@ internal fun ConversationAnswerActions(
     samples: Map<ReplyFooterItem, String> = emptyMap(),
     reading: ReadingMode? = null,
     onRead: (() -> Unit)? = null,
+    readMenu: (@Composable ColumnScope.() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
     onForkCopy: (() -> Unit)? = null,
     pin: PinnableMessage? = null
@@ -64,6 +67,7 @@ internal fun ConversationAnswerActions(
     val context = LocalContext.current
     val colors = LpmTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
+    var readMenuOpen by remember { mutableStateOf(false) }
     var customizing by remember { mutableStateOf(false) }
     val copyPlain = { flash.copy(markdownPlainText(text)) }
     val quote = { onCompose(quoted(markdownPlainText(text))) }
@@ -79,15 +83,31 @@ internal fun ConversationAnswerActions(
                 onClick = copyPlain
             )
         }
-        onRead?.let {
-            if (reading != null) {
-                ReadingPill(reading, onClick = it, modifier = Modifier.padding(horizontal = 4.dp))
-            } else if (footer.shows(ReplyFooterItem.READ)) {
-                ActionIcon(
-                    DesignR.drawable.ic_volume_up,
-                    stringResource(R.string.conversation_read_aloud),
-                    onClick = it
-                )
+        if (onRead != null && (reading != null || footer.shows(ReplyFooterItem.READ))) {
+            val hold = readMenu?.let { { readMenuOpen = true } }
+            Box {
+                if (reading != null) {
+                    ReadingPill(
+                        reading,
+                        onClick = onRead,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        onLongClick = hold
+                    )
+                } else {
+                    ActionIcon(
+                        DesignR.drawable.ic_volume_up,
+                        stringResource(R.string.conversation_read_aloud),
+                        onLongClick = hold,
+                        onClick = onRead
+                    )
+                }
+                readMenu?.let {
+                    ContextMenu(
+                        expanded = readMenuOpen,
+                        onDismissRequest = { readMenuOpen = false },
+                        content = it
+                    )
+                }
             }
         }
         if (footer.shows(ReplyFooterItem.QUOTE)) {
@@ -187,13 +207,14 @@ private fun ActionIcon(
     @DrawableRes icon: Int,
     label: String,
     tint: Color = LpmTheme.colors.secondaryLabel,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Box(
         Modifier
             .size(width = 34.dp, height = 30.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(

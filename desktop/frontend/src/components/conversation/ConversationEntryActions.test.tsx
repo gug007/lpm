@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Volume2 } from "lucide-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({
@@ -65,4 +66,23 @@ it("says on the button when the clipboard can't be reached, not in a toast", asy
   expect(status()).toBe("Couldn't copy");
   act(() => vi.advanceTimersByTime(1000));
   expect(status()).toBe("");
+});
+
+it("opens an action's card after a moment's rest in place of its label", () => {
+  act(() =>
+    root.render(
+      <ConversationEntryActions
+        inline
+        className=""
+        actions={[{ label: "Read aloud", icon: Volume2, onClick: () => {}, card: <span>Kokoro, OpenAI, Google</span> }]}
+      />,
+    ),
+  );
+  const read = host.querySelector<HTMLButtonElement>('button[aria-label="Read aloud"]')!;
+  act(() => read.parentElement!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  expect(document.body.textContent).not.toContain("Kokoro, OpenAI, Google");
+
+  act(() => vi.advanceTimersByTime(300));
+  expect(document.body.textContent).toContain("Kokoro, OpenAI, Google");
+  expect(tooltip()).toBeUndefined();
 });

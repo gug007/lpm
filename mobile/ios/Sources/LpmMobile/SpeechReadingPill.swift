@@ -2,14 +2,16 @@ import SwiftUI
 
 /// What a message being read aloud shows in place of its speaker button: whether it's
 /// preparing, reading or paused, with bars that move while the voice does. A tap stops
-/// it, as the button that started it.
+/// it, as the button that started it; held, it switches the engine or the speed.
 struct SpeechReadingPill: View {
     @Environment(AppModel.self) private var model
     let action: () -> Void
 
     var body: some View {
         let store = model.speech
-        Button(action: action) {
+        Menu {
+            SpeechQuickMenu()
+        } label: {
             HStack(spacing: 6) {
                 if store.isLoading {
                     ProgressView()
@@ -29,7 +31,7 @@ struct SpeechReadingPill: View {
             .background(Color.accentColor.opacity(0.12), in: Capsule())
             .frame(minHeight: 30)
             .contentShape(Capsule())
-        }
+        } primaryAction: { action() }
         .buttonStyle(.plain)
         .padding(.horizontal, 4)
         .accessibilityLabel("Stop reading")

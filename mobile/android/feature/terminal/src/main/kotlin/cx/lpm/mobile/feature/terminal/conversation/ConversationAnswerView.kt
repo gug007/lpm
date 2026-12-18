@@ -121,6 +121,7 @@ internal fun ConversationAnswer(
                     samples = remember(parts) { parts.associate { it.item to it.text } },
                     reading = reading?.mode,
                     onRead = reading?.toggle,
+                    readMenu = reading?.menu,
                     onFork = at?.let { id -> actions.onFork?.let { fork -> { fork(id) } } },
                     onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } },
                     pin = pin

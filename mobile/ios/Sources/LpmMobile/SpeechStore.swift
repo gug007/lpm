@@ -64,7 +64,7 @@ final class SpeechStore {
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let forwarder = SpeechDelegate()
     @ObservationIgnored private(set) var segments: [SpeechSegment] = []
-    @ObservationIgnored private var marks: SpeechMarks?
+    @ObservationIgnored private(set) var marks: SpeechMarks?
     /// Characters before each segment, for the progress bar.
     @ObservationIgnored private var prefixChars: [Int] = []
     @ObservationIgnored private var totalChars = 0

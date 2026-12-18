@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { toast } from "../notifications/toast";
 import { EventsOn } from "../../bridge/runtime";
 import { AudioOutputLatency, StartTTS, StopTTS, PauseTTS, ResumeTTS } from "../../bridge/commands";
-import { getSettings, saveSettings, useSettingsStore } from "./settings";
+import { getSettings, saveSettings, useSettingsStore, type Settings } from "./settings";
 import { preprocessForTTS, resumeOffset } from "../tts/textProcessor";
 import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
 import type { SpokenToken } from "../tts/timedWords";
@@ -163,7 +163,10 @@ async function speakFrom(offset: number) {
   const line = createTimeline(segment);
   segChar = offset + rest.length - rest.trimStart().length;
   timeline = line;
+  const wasKokoro = kokoro;
   kokoro = !isCloudEngine(getSettings().ttsEngine);
+  // A switch to a cloud voice mid-reading leaves Kokoro nothing to say.
+  if (wasKokoro && !kokoro) StopTTS();
   restartOnResume = false;
   getPlayer().start();
   if (!frame) frame = requestAnimationFrame(tick);
@@ -279,9 +282,17 @@ export const useTTSStore = create<TTSState>((set, get) => ({
   },
 }));
 
+// The voice a reading is heard in: its engine, and that engine's model and voice.
+function voiceOf(s: Settings): string {
+  if (s.ttsEngine === "openai") return `openai ${s.ttsOpenAiModel} ${s.ttsOpenAiVoice}`;
+  if (s.ttsEngine === "google") return `google ${s.ttsGoogleModel} ${s.ttsGoogleVoice}`;
+  return `kokoro ${s.ttsVoice}`;
+}
+
 export function initTTSEvents() {
+  // A new speed or voice goes on from the sentence being heard.
   useSettingsStore.subscribe((s, prev) => {
-    if (s.ttsSpeed === prev.ttsSpeed) return;
+    if (s.ttsSpeed === prev.ttsSpeed && voiceOf(s) === voiceOf(prev)) return;
     const { status, progress } = useTTSStore.getState();
     if (status === "playing" || status === "loading") void speakFrom(resumeAt(progress / 100));
     else if (status === "paused") restartOnResume = true;

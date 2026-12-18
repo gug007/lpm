@@ -197,13 +197,15 @@ private struct AutomationMessage: View {
                     if isReading {
                         SpeechReadingPill(action: read)
                     } else {
-                        Button(action: read) {
+                        Menu {
+                            SpeechQuickMenu(onRead: read)
+                        } label: {
                             Image(systemName: "speaker.wave.2")
                                 .font(.system(size: 14))
                                 .foregroundStyle(Color.secondary)
                                 .frame(width: 30, height: 28, alignment: .leading)
                                 .contentShape(Rectangle())
-                        }
+                        } primaryAction: { read() }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Read aloud")
                     }

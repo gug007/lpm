@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 
@@ -18,3 +19,20 @@ fun Modifier.clickableNoIndication(
     role = role,
     onClick = onClick
 )
+
+/** [clickableNoIndication] that also answers a long press, when there's [onLongClick]. */
+fun Modifier.clickableNoIndication(
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    role: Role = Role.Button
+): Modifier = if (onLongClick == null) {
+    clickableNoIndication(onClick = onClick, role = role)
+} else {
+    combinedClickable(
+        interactionSource = null,
+        indication = null,
+        role = role,
+        onLongClick = onLongClick,
+        onClick = onClick
+    )
+}

@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Check, X, type LucideIcon } from "lucide-react";
 import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
 import { Tooltip } from "../ui/Tooltip";
@@ -6,6 +6,8 @@ import { Tooltip } from "../ui/Tooltip";
 // A failure stays up longer than a success: it's the one worth reading.
 const FAILED_MS = 2500;
 const POP = "motion-safe:animate-[confirm-pop_160ms_cubic-bezier(0.2,0.9,0.3,1.3)]";
+// A card waits a moment, so passing over the row on the way elsewhere doesn't open it.
+const CARD_DELAY_MS = 300;
 
 export interface EntryAction {
   label: string;
@@ -21,6 +23,8 @@ export interface EntryAction {
   /** Set or not (a pin): tinted and filled while it's on. */
   on?: boolean;
   spin?: boolean;
+  /** Shown in place of the label while it's hovered: a card with buttons of its own (Read aloud's engines). */
+  card?: ReactNode;
 }
 
 // What an entry offers: a row that stays under it when `inline`, otherwise a
@@ -36,7 +40,7 @@ export function ConversationEntryActions({
   inline?: boolean;
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin }, i) => {
+  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin, card }, i) => {
     const answer = flashed?.label === label ? flashed : null;
     const Shown = !answer ? Icon : answer.ok ? Check : X;
     const tone = !answer
@@ -46,7 +50,12 @@ export function ConversationEntryActions({
         : "text-[var(--accent-red-text)]";
     return (
       // Under a reply the tooltip opens below the row, off the words it copies.
-      <Tooltip key={i} content={answer?.said ?? label} side={inline ? "bottom" : "top"}>
+      <Tooltip
+        key={i}
+        content={answer?.said ?? card ?? label}
+        side={inline ? "bottom" : "top"}
+        {...(card && !answer ? { interactive: true, wide: true, flush: true, flip: true, delay: CARD_DELAY_MS } : {})}
+      >
         <button
           type="button"
           aria-label={label}

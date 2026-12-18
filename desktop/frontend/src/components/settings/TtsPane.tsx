@@ -4,6 +4,7 @@ import { MACHINE } from "../../machineWords";
 import { isMac } from "../../platform";
 import { rowProps } from "../../settings-registry";
 import { isCloudEngine, type SpeechProvider } from "../../speech";
+import { TTS_SPEEDS } from "../../tts/speeds";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsSelect } from "../SettingsSelect";
@@ -13,17 +14,10 @@ import { KokoroEngineRow } from "./KokoroEngineRow";
 import { TtsCloudRows } from "./TtsCloudRows";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 
-const SPEEDS = [
-  { value: 0.5, label: "0.5x" },
-  { value: 0.75, label: "0.75x" },
-  { value: 1.0, label: "1.0x" },
-  { value: 1.25, label: "1.25x" },
-  { value: 1.5, label: "1.5x" },
-  { value: 1.75, label: "1.75x" },
-  { value: 2.0, label: "2.0x" },
-  { value: 2.5, label: "2.5x" },
-  { value: 3.0, label: "3.0x" },
-];
+const SPEEDS = TTS_SPEEDS.map((value) => ({
+  value,
+  label: `${Number.isInteger(value * 10) ? value.toFixed(1) : value.toFixed(2)}x`,
+}));
 
 type Engine = "kokoro" | SpeechProvider;
 

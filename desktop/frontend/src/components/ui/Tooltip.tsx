@@ -32,6 +32,9 @@ interface TooltipProps {
   // An interactive card whose buttons each finish the job: a click on one
   // takes it down.
   dismissOnClick?: boolean;
+  // Above or below the trigger, whichever the card fits on when `side` has no
+  // room for it. Not with `arrow`, which stays on `side`.
+  flip?: boolean;
 }
 
 const GAP = 8;
@@ -52,7 +55,7 @@ const ARROW: Record<Side, { edge: Side; borders: string }> = {
   left: { edge: "right", borders: "border-r border-t" },
 };
 
-export function Tooltip({ content, children, side = "top", align = "center", wide = false, maxWidth, flush = false, arrow, maxLines, delay = 0, triggerClassName = "inline-flex", disabled = false, interactive = false, dismissOnClick = false }: TooltipProps) {
+export function Tooltip({ content, children, side = "top", align = "center", wide = false, maxWidth, flush = false, arrow, maxLines, delay = 0, triggerClassName = "inline-flex", disabled = false, interactive = false, dismissOnClick = false, flip = false }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLSpanElement>(null);
   const showTimer = useRef<number | null>(null);
@@ -161,7 +164,11 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
         : align === "end" ? tr.bottom - tt.height
         : tr.top + tr.height / 2 - tt.height / 2;
     } else {
-      top = side === "top" ? tr.top - tt.height - GAP : tr.bottom + GAP;
+      const above = tr.top - tt.height - GAP;
+      const below = tr.bottom + GAP;
+      const fitsAbove = above >= EDGE_MARGIN;
+      const fitsBelow = below + tt.height <= window.innerHeight - EDGE_MARGIN;
+      top = side === "top" ? (flip && !fitsAbove && fitsBelow ? below : above) : flip && !fitsBelow && fitsAbove ? above : below;
       left =
         align === "start" ? tr.left
         : align === "end" ? tr.right - tt.width
@@ -178,7 +185,7 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
     const arrowAt = Math.min(Math.max(along, ARROW_INSET), edge - ARROW_INSET);
 
     setPos((p) => (p && p.top === top && p.left === left && p.arrowAt === arrowAt ? p : { top, left, arrowAt }));
-  }, [side, align, sideways]);
+  }, [side, align, sideways, flip]);
 
   // Placed before paint, then again whenever its content changes size while
   // it's up (a toggle that swaps a one-liner for a card): a top-placed tooltip

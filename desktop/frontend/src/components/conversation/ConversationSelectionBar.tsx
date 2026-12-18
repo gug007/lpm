@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { Check, Copy, GitFork, Quote, X } from "lucide-react";
+import { Check, Copy, GitFork, Quote, Volume2, X } from "lucide-react";
 import { writeClipboard } from "../../copyToClipboard";
 import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
+import { useSettingsStore } from "../../store/settings";
+import { useTTSStore } from "../../store/tts";
+import { preprocessForTTS } from "../../tts/textProcessor";
 import { Tooltip } from "../ui/Tooltip";
 import { FLOATING_SURFACE, useConversationScope } from "./conversationScope";
 import { selectionSpot } from "./selectionSpot";
@@ -11,8 +14,8 @@ const BUTTON =
   "flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
 
 // Over words selected in an answer: quoting just those, asking about them in a
-// fork so this chat stays on its task, and copying them. It moves with the
-// words as the conversation scrolls.
+// fork so this chat stays on its task, copying them, and, with Read aloud on,
+// hearing them. It moves with the words as the conversation scrolls.
 export function ConversationSelectionBar({
   scroller,
   active,
@@ -20,7 +23,8 @@ export function ConversationSelectionBar({
   scroller: RefObject<HTMLElement | null>;
   active: boolean;
 }) {
-  const { quote, askAside } = useConversationScope();
+  const { quote, askAside, origin } = useConversationScope();
+  const canRead = useSettingsStore((s) => Boolean(s.ttsEnabled));
   const bar = useRef<HTMLDivElement>(null);
   const selected = useAnswerSelection(scroller, bar, active);
   const [copied, flash] = useConfirmFlashFor<{ ok: boolean; range: Range }>();
@@ -84,6 +88,16 @@ export function ConversationSelectionBar({
         <CopyIcon size={13} aria-hidden="true" />
         <span role="status">{!said ? "Copy" : said.ok ? "Copied" : "Couldn't copy"}</span>
       </button>
+      {canRead && (
+        <button
+          type="button"
+          onClick={take(() => void useTTSStore.getState().read(preprocessForTTS(text), null, origin?.() ?? null))}
+          className={BUTTON}
+        >
+          <Volume2 size={13} aria-hidden="true" />
+          Read
+        </button>
+      )}
     </div>
   );
 }

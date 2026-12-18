@@ -25,6 +25,7 @@ import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
 import { useKept } from "./useKept";
 import { useMessagePin } from "./useMessagePin";
+import { ReadAloudCard } from "./ReadAloudCard";
 import { useReadAloud } from "./useReadAloud";
 import { useReplyFooter } from "./useReplyFooter";
 
@@ -137,7 +138,9 @@ export function ConversationAnswer({
           className={reply ? "shrink-0" : gutter ? "-top-1 left-full ml-0.5" : "-top-3.5 right-0"}
           actions={[
             ...(inRow.copy ? [copyAction(shownText)] : []),
-            ...(readAloud && inRow.read ? [readAloud] : []),
+            ...(readAloud && inRow.read
+              ? [{ ...readAloud, card: <ReadAloudCard reading={!!readAloud.active} onRead={readAloud.onClick} /> }]
+              : []),
             ...(inRow.quote ? [{ ...quoteIt, icon: Quote }] : []),
             ...(pin.action && inRow.pin ? [pin.action] : []),
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },

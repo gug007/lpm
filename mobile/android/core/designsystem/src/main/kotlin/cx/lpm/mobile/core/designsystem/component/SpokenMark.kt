@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.designsystem.component
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextRange
 
 /**
@@ -15,14 +17,16 @@ enum class ReadingMode { Preparing, Speaking, Paused }
  * A message read aloud from its own button: how it's going ([mode], null when it isn't
  * read), what to mark in it, and the tap. While it's read, [onSpokenTap] reads on from
  * a character of a block's words, and [follow] changes each time the screen should bring
- * what's spoken into view; null while the reader isn't followed.
+ * what's spoken into view; null while the reader isn't followed. [menu] fills the
+ * [ContextMenu] a long press on the button opens: the engine and the speed.
  */
 class MessageReading(
     val mode: ReadingMode?,
     val mark: SpokenMark?,
     val toggle: () -> Unit,
     val onSpokenTap: ((block: Int, offset: Int) -> Unit)? = null,
-    val follow: Int? = null
+    val follow: Int? = null,
+    val menu: (@Composable ColumnScope.() -> Unit)? = null
 )
 
 /**

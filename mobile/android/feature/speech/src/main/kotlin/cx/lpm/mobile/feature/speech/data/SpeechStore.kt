@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.speech.data
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.SpeechPrefs
+import cx.lpm.mobile.core.data.prefs.setSpeechEngine
 import cx.lpm.mobile.core.data.prefs.setSpeechRate
 import cx.lpm.mobile.core.data.prefs.speechPrefs
 import cx.lpm.mobile.feature.speech.data.SpeechState.Mode
@@ -49,6 +50,7 @@ class SpeechStore @Inject constructor(
     val state: StateFlow<SpeechState> = mutableState.asStateFlow()
 
     private var clip: ClipPlayer? = null
+    private var reading: SpeechReading? = null
     private var marks: SpeechMarks? = null
     private var pendingReqId: String? = null
 
@@ -114,6 +116,7 @@ class SpeechStore @Inject constructor(
         val prefs = prefs.speechPrefs
         val segments = reading.segments
         progress.reset(segments)
+        this.reading = reading
         marks = reading.marks
         // Settings can have moved the speed since the last reading.
         mutableState.update {
@@ -200,6 +203,7 @@ class SpeechStore @Inject constructor(
         pendingReqId = null
         pendingStart = null
         progress.reset(emptyList())
+        reading = null
         marks = null
         mutableState.update { SpeechState(rate = it.rate, error = it.error) }
         // A run keeps the audio and the media controls between readings.
@@ -306,6 +310,17 @@ class SpeechStore @Inject constructor(
             return
         }
         if (pendingReqId == null) restart(from = progress.index)
+    }
+
+    /**
+     * Read with [engine] from now on. A message being read goes on in it from the
+     * sentence being heard; Catch up takes it from its next reading.
+     */
+    fun useEngine(engine: String, requestSpeech: (reqId: String, text: String) -> Unit) {
+        if (engine == prefs.speechPrefs.engine) return
+        prefs.setSpeechEngine(engine)
+        val now = reading?.takeIf { state.value.isActive && run == null } ?: return
+        read(now, from = state.value.segment ?: 0, requestSpeech = requestSpeech)
     }
 
     fun dismissError() = mutableState.update { it.copy(error = null) }
