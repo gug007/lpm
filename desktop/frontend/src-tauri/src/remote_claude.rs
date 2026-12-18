@@ -14,10 +14,10 @@
 use crate::claude_account_pin::{set_claude_account_choice, AccountChoiceArg};
 use crate::claude_pool::{claude_pool_state, set_claude_pool, PoolPatch};
 use crate::config;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// In `features` when this Mac answers `readUsage`.
 pub(crate) const READ_USAGE_FEATURE: &str = "readUsage";

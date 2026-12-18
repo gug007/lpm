@@ -8,13 +8,14 @@
 use super::approval::Request;
 use super::progress;
 use crate::logins::{self, fill, Code, Login, Rule, Secret};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use zeroize::Zeroizing;
 
 /// Forwarded to every paired Mac: `kind` "ask" (a new request), "code" (the

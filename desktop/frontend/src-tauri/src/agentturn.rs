@@ -32,13 +32,14 @@
 use crate::agentkind::AgentKind;
 use crate::claude_turn::QueueWatch;
 use crate::pty::{PtySession, PtyState};
+use crate::rt::AppHandle;
 use crate::status::{
     now_millis, same_report, StatusEntry, StatusStore, STATUS_ERROR, STATUS_RUNNING, STATUS_WAITING,
 };
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Longer than any working agent goes between frames (Claude ≤0.34 s, Codex
 /// ≤0.11 s, a background-agent footer 1 s); shorter than a person notices.

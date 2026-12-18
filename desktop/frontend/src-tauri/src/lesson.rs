@@ -4,11 +4,12 @@
 //! where the screen recorder expects it. Never compiled into release builds'
 //! behaviour: `socket()` is `None` there whatever the environment says.
 use crate::ipc::{UnixListener, UnixStream};
+use crate::rt::{AppHandle, Webview, Window};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, Window};
+use tauri::{LogicalPosition, LogicalSize, Manager, State};
 
 pub const SOCKET_ENV: &str = "LPM_LESSON_SOCKET";
 

@@ -22,11 +22,12 @@
 // take over (the manual "Take control" button). When the owner stops presenting
 // (tab switch, window/phone close) ownership transfers to a remaining presenter
 // so control is never stranded on a surface that no longer shows the terminal.
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 pub const EVENT_CHANGED: &str = "terminal-control-changed";
 

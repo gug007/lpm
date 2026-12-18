@@ -6,10 +6,10 @@
 // answers from a worker thread, without the host's window, so a headless host
 // has them too.
 use crate::mcp_servers::{self as mcp, Agent, ServerInput};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// The phone may send the `mcpServer*` verbs and gets `mcpServersChanged`.
 pub const FEATURE: &str = "mcpServers";

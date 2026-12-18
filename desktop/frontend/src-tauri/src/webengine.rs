@@ -47,7 +47,7 @@ fn disable_dmabuf(user_set: bool, nvidia: bool, headless: bool) -> bool {
 /// It also asks the user before a page reads the clipboard, which a terminal's
 /// Ctrl+Shift+V does; the app's own pages read it without that prompt.
 #[cfg(windows)]
-pub fn harden(win: &tauri::WebviewWindow) {
+pub fn harden(win: &crate::rt::WebviewWindow) {
     crate::winfocus::attach(win);
     use tauri::Manager;
     let dev_url = if tauri::is_dev() {
@@ -115,13 +115,14 @@ fn is_app_origin(uri: &str, dev_url: Option<&tauri::Url>) -> bool {
         .any(|app| app.origin() == origin)
 }
 
-#[cfg(target_os = "linux")]
-pub fn harden(win: &tauri::WebviewWindow) {
+#[cfg(all(target_os = "linux", feature = "desktop"))]
+pub fn harden(win: &crate::rt::WebviewWindow) {
     crate::webprocess::reload_when_ended(win);
 }
 
-#[cfg(target_os = "macos")]
-pub fn harden(_win: &tauri::WebviewWindow) {}
+/// A headless host's page comes back by itself when it ends (headless/page.rs).
+#[cfg(any(target_os = "macos", feature = "headless"))]
+pub fn harden(_win: &crate::rt::WebviewWindow) {}
 
 #[cfg(test)]
 mod tests {

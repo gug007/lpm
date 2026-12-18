@@ -8,13 +8,14 @@
 use super::seen::{is_finished, keeps_finished};
 use super::{StatusEntry, StatusStore};
 use crate::config;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// Changes come in bursts while agents work; one write covers a burst.
 const SAVE_AFTER: Duration = Duration::from_secs(2);

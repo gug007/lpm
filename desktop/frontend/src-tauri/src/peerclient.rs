@@ -13,6 +13,7 @@
 // thread per connection, no tokio in the connection path.
 use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::peer::{self, PeerEntry, SharedConfig};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -22,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 use tungstenite::{Error as WsError, Message, WebSocket};
 
 mod agentfiles;

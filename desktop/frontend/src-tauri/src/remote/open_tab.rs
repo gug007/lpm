@@ -7,10 +7,11 @@ use super::{
 };
 use crate::remotepresence::display_name;
 use crate::remotestore::{load_config, Device};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 /// The phone may send `revealTerminal`. Only a computer with a screen offers it.
 pub(super) const FEATURE: &str = "revealTab";

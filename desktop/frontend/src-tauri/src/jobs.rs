@@ -7,6 +7,7 @@ use crate::config;
 use crate::jobcal::{self, AtValue, DateRule, DaysValue, IntervalLimits, ParsedDays, DAY_NAMES};
 use crate::notifychannels::NotificationEvent;
 use crate::projects_crud::CopyMarks;
+use crate::rt::AppHandle;
 use crate::sendto;
 use askform::Ask;
 use chrono::{Datelike, TimeZone};
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const TICK: Duration = Duration::from_secs(60);
 // Five minutes, not one: the scheduler ticks once a minute, a run can easily

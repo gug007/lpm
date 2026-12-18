@@ -3,12 +3,13 @@
 // and a phone can read and arm them; the main window watches for the event and
 // runs the action as a click would (src/runAfter/runner.ts). Like a pull
 // request armed to merge, a wait lasts as long as lpm runs.
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const CHANGED_EVENT: &str = "run-after-changed";
 

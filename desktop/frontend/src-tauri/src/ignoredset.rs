@@ -6,9 +6,10 @@ use crate::ignoredkeep::{self, SyncList};
 use crate::ignoredstep::{bring_all_in_step, Choice, Peer};
 use crate::ignoredsync::{check_same_repo, here, machine_name, there, Target, BUSY};
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// Keep `paths` in step with each of `targets`. `prefer` is `newest`, `here`,
 /// or the slug of the computer whose version wins where they differ now.

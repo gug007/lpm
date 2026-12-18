@@ -13,13 +13,41 @@ rust-version = "1.89"
 name = "lpm_desktop_lib"
 crate-type = ["rlib"]
 
+# One app, two ways to show it. `desktop` (the default, every desktop build) is
+# Tauri's own default feature set: the system webview draws the page. `headless`
+# is a Linux server's build: no webview and no display, and the same page runs
+# out of sight in Node (src/headless, and ../src/headless for the page). Build
+# it with `--no-default-features --features headless`.
+[features]
+default = ["desktop"]
+desktop = [
+    "tauri/wry",
+    "tauri/compression",
+    "tauri/common-controls-v6",
+    "tauri/dynamic-acl",
+    "tauri/x11",
+    "tauri/dbus",
+    "dep:webkit2gtk",
+]
+headless = [
+    "tauri/dynamic-acl",
+    "tauri/compression",
+    "dep:tauri-runtime",
+    "dep:tauri-utils",
+    "dep:http",
+    "dep:url",
+    "dep:raw-window-handle",
+]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 cc = "1"
 embed-resource = "3"
 
 [dependencies]
-tauri = { version = "2", features = ["unstable"] }  # unstable = multiwebview (in-pane browser)
+# Default features off so a headless host's build can leave the webview out;
+# `desktop` turns Tauri's own defaults back on (see [features]).
+tauri = { version = "2", default-features = false, features = ["unstable"] }  # unstable = multiwebview (in-pane browser)
 tauri-plugin-opener = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-global-shortcut = "2"
@@ -100,6 +128,13 @@ sentry = { version = "0.49", default-features = false, features = ["backtrace", 
 # this reads their headers and text. 0.11: 1.x needs a newer Rust.
 mail-parser = { version = "0.11", features = ["full_encoding"] }
 
+# The headless build's own Tauri runtime (headless/). Same versions Tauri pulls in.
+tauri-runtime = { version = "2", optional = true }
+tauri-utils = { version = "2", optional = true }
+http = { version = "1", optional = true }
+url = { version = "2", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+
 # objc2 for the in-pane browser's per-webview NSAppearance override (window theme
 # is app-wide on macOS). Versions match what Tauri already pulls in.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -138,7 +173,7 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 # The signal that a window's web process ended (webprocess.rs). Also Tauri's own.
-webkit2gtk = { version = "2", features = ["v2_20"] }
+webkit2gtk = { version = "2", features = ["v2_20"], optional = true }
 
 # Windows desktop. AF_UNIX sockets (Windows 10 1803+) keep the socket protocols
 # path-based like on Unix; windows-sys covers process control (Job Objects,

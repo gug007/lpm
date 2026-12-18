@@ -6,9 +6,10 @@
 
 #[cfg(target_os = "macos")]
 mod imp {
+    use crate::rt::AppHandle;
     use std::ffi::{c_char, c_int, CStr, CString};
     use std::sync::{Mutex, OnceLock};
-    use tauri::{AppHandle, Emitter, Manager};
+    use tauri::{Emitter, Manager};
 
     extern "C" {
         fn setupDockMenu();
@@ -101,7 +102,7 @@ mod imp {
 pub use imp::{install, refresh, set_keep_awake};
 
 #[cfg(not(target_os = "macos"))]
-pub fn install(_app: &tauri::AppHandle) {}
+pub fn install(_app: &crate::rt::AppHandle) {}
 #[cfg(not(target_os = "macos"))]
 pub fn refresh(_projects: &[(String, bool)]) {}
 #[cfg(not(target_os = "macos"))]

@@ -1,10 +1,10 @@
 // The quick terminal's window: frameless, above every other window, along the
 // top of the screen the pointer is on. Hiding keeps it (and its shell) alive for
 // the next press; the app that was in front before gets the keyboard back.
+use crate::rt::{AppHandle, WebviewWindow};
 use std::sync::Mutex;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 pub const LABEL: &str = "quick-terminal";

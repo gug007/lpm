@@ -9,9 +9,9 @@ use crate::ci_commits::recent_commit_checks;
 use crate::pr_merge_watch::MergeWatch;
 use crate::pull_request::branch_pull_request_with_merge;
 use crate::remote::git_result_reply;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// The phone may send `gitChecks` and `gitChecksRerun`.
 pub const FEATURE: &str = "gitChecks";

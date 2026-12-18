@@ -8,14 +8,14 @@
 //! why. At most one card's page is open; an app's page, in a tab, stays until
 //! its tab closes it. Linux has no child webviews over the app (see
 //! browser.rs), so the frontend draws the page in a sandboxed frame there.
+use crate::rt::AppHandle;
 use base64::Engine;
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Url, WebviewBuilder,
-    WebviewUrl,
+    Emitter, LogicalPosition, LogicalSize, Manager, State, Url, WebviewBuilder, WebviewUrl,
 };
 
 use crate::browser::{EMBEDDED, OFFSCREEN};
@@ -126,7 +126,7 @@ pub fn popup_view_open(
 
 /// A loaded page moves onto its card, unless the card has closed or the page is
 /// already there.
-fn show_loaded(app: &AppHandle, webview: tauri::Webview) {
+fn show_loaded(app: &AppHandle, webview: crate::rt::Webview) {
     let rect = app
         .state::<PopupPages>()
         .0
@@ -145,7 +145,7 @@ fn show_loaded(app: &AppHandle, webview: tauri::Webview) {
 /// whose address doesn't parse, so on Windows the webview's own
 /// NavigationCompleted says when the page has loaded.
 #[cfg(windows)]
-fn watch_load(webview: &tauri::Webview, app: AppHandle) {
+fn watch_load(webview: &crate::rt::Webview, app: AppHandle) {
     let label = webview.label().to_string();
     let _ = webview.with_webview(move |pv| unsafe {
         let Ok(core) = pv.controller().CoreWebView2() else {
@@ -258,7 +258,7 @@ pub fn popup_view_close(
     Ok(())
 }
 
-fn place(webview: &tauri::Webview, rect: Rect) -> Result<(), String> {
+fn place(webview: &crate::rt::Webview, rect: Rect) -> Result<(), String> {
     crate::browser::place(webview, rect.x, rect.y, rect.width, rect.height)
 }
 

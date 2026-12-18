@@ -7,13 +7,14 @@
 //! The counts live here, in the app, so a service is brought back while lpm is
 //! open. paneexit.rs hands over every pane it just looked at, once a second.
 use crate::config;
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use crate::sessionproto::PaneInfo;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub const TRIES: u32 = 5;
 const FIRST_WAIT: Duration = Duration::from_secs(2);

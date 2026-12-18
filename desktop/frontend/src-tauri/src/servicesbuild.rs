@@ -2,12 +2,13 @@
 // update on purpose — that is what keeps services up through one — so after an
 // update it is still the build from before, until its last service stops (it
 // retires then) or the services are restarted onto this one.
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use crate::sessionclient as client;
 use crate::sessionproto::Request;
 use serde::Serialize;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]

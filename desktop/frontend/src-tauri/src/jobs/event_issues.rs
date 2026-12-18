@@ -151,7 +151,7 @@ fn summary(n: &IssueNews) -> String {
     }
 }
 
-pub(crate) fn issue_news(app: &tauri::AppHandle, mut n: IssueNews) {
+pub(crate) fn issue_news(app: &crate::rt::AppHandle, mut n: IssueNews) {
     let (kind, change) = match &n.change {
         Change::Labeled(labels) => (EventKind::IssueLabeled, labels.join(",")),
         Change::Assigned => (EventKind::IssueAssigned, "assigned".to_string()),

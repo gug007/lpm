@@ -7,9 +7,9 @@
 use super::approval::{Answer, Decision, From, Request, Session, APPROVING, ASKING, CODE};
 use super::relay::{self, Remote};
 use crate::logins::{self, capture, fill, Found, Rule};
+use crate::rt::AppHandle;
 use std::io::Write;
 use std::time::Duration;
-use tauri::AppHandle;
 
 const ASK_WAIT: Duration = Duration::from_secs(5 * 60);
 const CODE_WAIT: Duration = Duration::from_secs(5 * 60);

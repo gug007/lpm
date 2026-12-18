@@ -207,27 +207,22 @@ unset SUDO_USER
 
 echo "== which dependencies are missing =="
 load "$INSTALL" installed
-echo "install ok installed" > "$STATE/pkg-xvfb"
+echo "install ok installed" > "$STATE/pkg-procps"
 echo "install ok installed" > "$STATE/pkg-libgtk-3-0t64"
 echo "deinstall ok config-files" > "$STATE/pkg-git"
-installed xvfb && ok "an installed package" || no "xvfb reported missing"
+installed procps && ok "an installed package" || no "procps reported missing"
 installed libgtk-3-0 && ok "a package renamed for t64" || no "libgtk-3-0t64 not recognised"
 installed git && no "removed-but-configured counted as installed" || ok "a removed package with config left"
 installed iproute2 && no "an absent package counted as installed" || ok "an absent package"
 
 load "$INSTALL" missing_deps
-NEED_WEBKIT=$(sed -n 's/^NEED_WEBKIT=//p' "$INSTALL")
-DEPS="xvfb libwebkit2gtk-4.1-0 git"
-echo "install ok installed" > "$STATE/pkg-libwebkit2gtk-4.1-0"
-echo "2.36.0-2ubuntu1" > "$STATE/ver-libwebkit2gtk-4.1-0"
-check "a WebKitGTK below the floor is still installed" "$(installed libwebkit2gtk-4.1-0 && echo yes)" "yes"
-check "and is handed to apt with what is missing" "$(missing_deps)" " libwebkit2gtk-4.1-0 git"
-echo "2.46.5-0ubuntu0.22.04.1" > "$STATE/ver-libwebkit2gtk-4.1-0"
-check "one at or above it is left alone" "$(missing_deps)" " git"
-rm -f "$STATE/pkg-libwebkit2gtk-4.1-0" "$STATE/ver-libwebkit2gtk-4.1-0"
-echo "install ok installed" > "$STATE/pkg-libwebkit2gtk-4.1-0t64"
-echo "2.36.0-1" > "$STATE/ver-libwebkit2gtk-4.1-0t64"
-check "the floor holds for a t64 name too" "$(missing_deps)" " libwebkit2gtk-4.1-0 git"
+DEPS=$(sed -n 's/^DEPS="\(.*\)"$/\1/p' "$INSTALL")
+check "apt gets what is missing, and only that" "$(missing_deps)" " git iproute2"
+case " $DEPS " in
+    *" xvfb "* | *matchbox* | *webkit* | *x11-utils*)
+        no "a host asks apt for a display or a webview it no longer uses: $DEPS" ;;
+    *) ok "no display, window manager or webview among the dependencies" ;;
+esac
 
 echo "== the needrestart exclusion =="
 NR=$(sed -n "/NEEDRESTART_CONF.new\" <<'EOF'/,/^EOF\$/p" "$INSTALL" | sed '1d;$d')
@@ -244,20 +239,16 @@ if command -v perl >/dev/null 2>&1; then
             my @hit = grep { $unit =~ /$_/ && $nrconf{override_rc}{$_} == 0 } keys %{$nrconf{override_rc}};
             print "$unit\n" if @hit && $unit =~ /lpm/;
         }' lpm.service lpm-xvfb.service lpm-wm.service lpmx.service lpm-other.service xlpm.service lpm.serviced.service 2>&1 | tr '\n' ' ')
-    check "it parses, and holds back exactly lpm's three units" "$matched" "lpm.service lpm-xvfb.service lpm-wm.service "
+    check "it parses, and holds back exactly lpm's unit" "$matched" "lpm.service "
 else
     echo "  skip perl is not installed"
 fi
 
-echo "== the app is told it is a host =="
-# The same binary is a Linux desktop app too, so the OS no longer says which it
-# is. The unit says so, and an update has to carry that to hosts installed
-# before it did — so the units are rewritten and reloaded on every run, ahead of
-# the restart that picks them up.
-grep -qx 'Environment=LPM_HEADLESS=1' "$HERE/lpm.service" && ok "lpm.service sets LPM_HEADLESS=1" ||
-    no "lpm.service does not set LPM_HEADLESS=1"
+echo "== an update carries the unit =="
+# What the unit says has to reach hosts installed before it said it, so it is
+# rewritten and reloaded on every run, ahead of the restart that picks it up.
 line_of() { grep -nF -- "$1" "$INSTALL" | head -n 1 | cut -d: -f1; }
-UNITS_AT=$(line_of 'install -m644 "$SRC/lpm-xvfb.service" "$SRC/lpm-wm.service" "$SRC/lpm.service" "$UNIT_DIR/"')
+UNITS_AT=$(line_of 'install -m644 "$SRC/lpm.service" "$UNIT_DIR/"')
 RELOAD_AT=$(line_of 'systemctl daemon-reload')
 RESTART_AT=$(line_of 'systemctl restart lpm.service')
 if [ -n "$UNITS_AT" ] && [ -n "$RELOAD_AT" ] && [ -n "$RESTART_AT" ] &&
@@ -267,7 +258,24 @@ else
     no "units at '$UNITS_AT', reload at '$RELOAD_AT', restart at '$RESTART_AT'"
 fi
 grep -qF 'install -m755 "$SRC/hostctl.sh" "$PREFIX/hostctl.sh"' "$INSTALL" &&
-    ok "and a container's supervisor, which sets it there" || no "install.sh no longer installs hostctl.sh"
+    ok "and a container's supervisor, its counterpart there" || no "install.sh no longer installs hostctl.sh"
+
+echo "== no display =="
+grep -qiE 'xvfb|matchbox|DISPLAY=' "$HERE/lpm.service" && no "lpm.service still asks for a display" ||
+    ok "lpm.service runs the app with no display"
+[ ! -e "$HERE/lpm-xvfb.service" ] && [ ! -e "$HERE/lpm-wm.service" ] && ok "no display units ship" ||
+    no "lpm-xvfb.service or lpm-wm.service still ships"
+RETIRE_AT=$(line_of 'for unit in lpm-wm.service lpm-xvfb.service; do')
+ENABLE_AT=$(line_of 'systemctl --quiet enable lpm.service')
+if [ -n "$RETIRE_AT" ] && [ -n "$ENABLE_AT" ] && [ "$UNITS_AT" -lt "$RETIRE_AT" ] && [ "$RETIRE_AT" -lt "$ENABLE_AT" ]; then
+    ok "an update retires the old display units once the new lpm.service no longer needs them"
+else
+    no "display units retired at '$RETIRE_AT', lpm.service at '$UNITS_AT', enabled at '$ENABLE_AT'"
+fi
+grep -qF '[ -f "$SRC/page/page.mjs" ] && [ -x "$SRC/node/bin/node" ]' "$INSTALL" &&
+    ok "a tarball without the page and its Node is refused" || no "install.sh would install a desktop build"
+grep -qF 'mv "$PREFIX/page.new" "$PREFIX/page"' "$INSTALL" && grep -qF '"$PREFIX/node/bin/node"' "$INSTALL" &&
+    ok "the page and its Node are installed beside the app" || no "install.sh leaves out page/ or node/"
 
 rm -rf "$ROOT"
 echo

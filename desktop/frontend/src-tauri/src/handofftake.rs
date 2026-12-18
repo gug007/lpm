@@ -9,11 +9,12 @@ use crate::handoff::{
 };
 use crate::handoffhost::MAX_SESSION_BYTES;
 use crate::handoffland::{self, Handed};
+use crate::rt::AppHandle;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
 use std::io::Write;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use tempfile::TempPath;
 
 /// Take an agent session from the paired computer `slug`'s project at

@@ -8,6 +8,7 @@ mod guest;
 
 use crate::linkwatch::{InboundWatch, Pace, Woke};
 use crate::peer::drain;
+use crate::rt::AppHandle;
 use crate::sharenoise;
 use crate::sharerelaydial::{dial, RelayWs};
 use guest::{welcome, Inbox, Wake};
@@ -17,7 +18,7 @@ use std::io;
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Url};
+use tauri::Url;
 use tungstenite::{Error as WsError, Message};
 use zeroize::Zeroizing;
 

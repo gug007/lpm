@@ -11,6 +11,7 @@ use crate::agentfiles;
 use crate::ignoredrun::{self, AgentCopy, Remote, Side};
 use crate::ignoredscan::FileRec;
 use crate::peerclient::{names_computer, take_computer, Computer, PeerClientHub};
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::cell::Cell;
@@ -18,7 +19,7 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The sensitive files a request names; the rest are counted.

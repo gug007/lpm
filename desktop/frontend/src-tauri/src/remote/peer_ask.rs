@@ -3,8 +3,9 @@
 //! typed in only while the same report still waits and the screen still shows
 //! that question (answer.rs). Answered in Rust, so a headless host answers too.
 use super::RemoteHub;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub(crate) const READ_CMD: &str = "agent_ask_read";
 pub(crate) const PICK_CMD: &str = "agent_ask_pick";

@@ -1,6 +1,6 @@
 //! What a server is, asked once before anything is downloaded to it.
 //!
-//! The installer finds most of this out for itself, but only after a 40 MB
+//! The installer finds most of this out for itself, but only after a 100 MB
 //! download, and in its own words on its own terminal. Asking first turns an
 //! ARM box, a Fedora machine, an old Ubuntu or a full disk into one plain
 //! sentence before the server has been touched, and tells the setup whether it
@@ -12,13 +12,14 @@ use crate::peertunnel::SshTarget;
 const MARK: &str = "LPM_SYS:";
 /// The installer's own floor (install.sh `NEED_GLIBC`): Ubuntu 22.04.
 const NEED_GLIBC: (u32, u32) = (2, 35);
-/// The release unpacked next to its tarball.
-const TMP_NEED_MB: u64 = 160;
-/// The desktop runtime apt fetches on a machine that has never had it, plus
-/// lpm itself.
-const ROOT_NEED_MB: u64 = 700;
+/// The release unpacked next to its tarball: the app, its page and the Node
+/// that runs it.
+const TMP_NEED_MB: u64 = 400;
+/// The GTK runtime apt fetches on a machine that has never had it, plus lpm
+/// itself.
+const ROOT_NEED_MB: u64 = 550;
 /// lpm alone, where the runtime is already there.
-const ROOT_NEED_MB_WITH_RUNTIME: u64 = 200;
+const ROOT_NEED_MB_WITH_RUNTIME: u64 = 350;
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct System {
@@ -55,7 +56,7 @@ fn script() -> String {
          m glibc \"$(ldd --version 2>/dev/null | head -1 | awk '{{print $NF}}')\"; \
          m tmp_kb \"$(df -Pk \"${{TMPDIR:-/tmp}}\" 2>/dev/null | awk 'NR==2{{print $4}}')\"; \
          m root_kb \"$(df -Pk / 2>/dev/null | awk 'NR==2{{print $4}}')\"; \
-         dpkg-query -W -f='${{Status}}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'ok installed' && m runtime yes; \
+         dpkg-query -W -f='${{Status}}\n' libgtk-3-0 libgtk-3-0t64 2>/dev/null | grep -q 'ok installed' && m runtime yes; \
          lpm connections >/dev/null 2>&1 && m app yes; \
          {}",
         crate::peerssh::installed_probe_body()
@@ -281,10 +282,10 @@ mod tests {
     #[test]
     fn a_full_disk_says_how_much_is_needed() {
         let mut sys = ubuntu();
-        sys.root_free_mb = Some(300);
+        sys.root_free_mb = Some(400);
         let why = sys.refusal("build-box").unwrap();
-        assert!(why.contains("300 MB of free disk space"), "{why}");
-        assert!(why.contains("about 700 MB"), "{why}");
+        assert!(why.contains("400 MB of free disk space"), "{why}");
+        assert!(why.contains("about 550 MB"), "{why}");
         sys.runtime = true;
         assert_eq!(
             sys.refusal("build-box"),

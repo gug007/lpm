@@ -13,10 +13,11 @@ use crate::lpm_commands_ops as ops;
 use crate::lpm_commands_shared as shared;
 use crate::lpm_commands_usage as usage;
 use crate::lpm_skill_updates::{SkillUpdates, UpdateResult};
+use crate::rt::AppHandle;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub(crate) const CHANGED_EVENT: &str = "lpm-commands-changed";
 

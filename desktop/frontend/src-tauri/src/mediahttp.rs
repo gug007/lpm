@@ -3,7 +3,7 @@
 //! load `lpm-media://`. The same handler is served over loopback HTTP instead,
 //! under a random per-run token so no other page or local user can guess a URL.
 
-use tauri::AppHandle;
+use crate::rt::AppHandle;
 
 /// `http://127.0.0.1:<port>/<token>`; the media path follows as one
 /// percent-encoded segment. Starts the listener on first use.
@@ -27,8 +27,8 @@ mod server {
     use std::net::{TcpListener, TcpStream};
     use std::time::Duration;
 
+    use crate::rt::AppHandle;
     use tauri::http::Response;
-    use tauri::AppHandle;
 
     /// A request head is a request line and a few headers; anything longer isn't
     /// a media loader.

@@ -48,13 +48,14 @@
 // the pty/session house style.
 use crate::ipc::{UnixListener, UnixStream};
 use crate::jobsocket::job_ref;
+use crate::rt::AppHandle;
 use crate::status::{now_millis, StatusEntry, StatusStore};
 use crate::sys::MACHINE;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Bind the socket and serve forever on a background thread. Failure is logged,
 /// not fatal — the rest of the app still runs (badges just stay dark). When

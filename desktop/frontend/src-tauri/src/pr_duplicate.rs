@@ -5,7 +5,7 @@
 //! A fork's code gets no trust and no install, as in `pr_worktree`.
 use crate::pr_worktree::{read, remember, switch_to};
 use crate::projects_crud::{self, CopyMarks, DuplicatePlan};
-use tauri::AppHandle;
+use crate::rt::AppHandle;
 
 fn prepare(name: &str, number: u64) -> Result<DuplicatePlan, String> {
     projects_crud::prepare_named_copy(name, &format!("pr{number}"))

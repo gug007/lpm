@@ -10,6 +10,7 @@ use super::{
     PUSH_PLATFORM_FCM,
 };
 use crate::remotestore::Device;
+use crate::rt::AppHandle;
 use crate::status::{
     now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR, STATUS_RUNNING, STATUS_WAITING,
 };
@@ -18,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `liveActivity`.
 pub(super) const FEATURE: &str = "liveActivity";

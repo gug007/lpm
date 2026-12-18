@@ -4,11 +4,12 @@
 //! phone is away. A tap on it opens the app, which shows who is asking.
 use super::{broadcast, has_clients, mac_alert, RemoteHub};
 use crate::remotestore::load_config;
+use crate::rt::AppHandle;
 use crate::tabshare::{self, Knock};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// The phone may send `tabShares`, `shareTab` and `shareEdit`.
 pub(super) const FEATURE: &str = "tabShare";

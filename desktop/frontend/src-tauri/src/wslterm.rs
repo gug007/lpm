@@ -1,9 +1,9 @@
 // A terminal in a WSL project: the distro user's own login shell in the
 // folder, carrying what lpm's agent hooks in the distro need to report back.
+use crate::rt::AppHandle;
 use crate::wsl::Target;
 use portable_pty::CommandBuilder;
 use std::collections::BTreeMap;
-use tauri::AppHandle;
 
 /// The login shell, from the account database when nothing set $SHELL.
 const LOGIN_SHELL: &str =

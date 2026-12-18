@@ -186,8 +186,36 @@ pub(crate) fn show_terminal(state: &PtyState, id: &str) -> bool {
 /// replayed: the screen a reloaded window had for it is gone.
 pub(crate) fn hide_terminal(state: &PtyState, id: &str) {
     if let Some(sess) = session(state, id) {
-        sess.shown.store(false, Ordering::Release);
+        hide(&sess);
     }
+}
+
+/// `hide_terminal` for every terminal as the main window reloads, but those of a
+/// project another window still shows: their output keeps going there, and only
+/// its count starts over, as the main window may have been the one acking it.
+pub(crate) fn hide_main_terminals(state: &PtyState, shown_elsewhere: impl Fn(&str) -> bool) {
+    let sessions: Vec<_> = state.sessions.lock().unwrap().values().cloned().collect();
+    for sess in sessions {
+        if shown_elsewhere(&sess.project()) {
+            release_flow(&sess);
+        } else {
+            hide(&sess);
+        }
+    }
+}
+
+fn hide(sess: &PtySession) {
+    sess.shown.store(false, Ordering::Release);
+    release_flow(sess);
+}
+
+/// A screen that is gone acks nothing it was sent: the count starts over, and
+/// output held back for it moves again.
+pub(super) fn release_flow(sess: &PtySession) {
+    let mut f = sess.flow.lock().unwrap();
+    f.unacked = 0;
+    f.paused = false;
+    sess.resume.notify_one();
 }
 
 pub(crate) fn is_hosted(state: &PtyState, id: &str) -> bool {
@@ -204,20 +232,14 @@ pub(super) fn host_meta(sess: &PtySession) -> crate::termhosted::Meta {
 
 /// Rebuild a window's fresh screen for a terminal the app took back from the
 /// host, from the host's record of its output up to `upto`, then show it the
-/// output live. The flow count starts over with it: a screen that is gone acks
-/// nothing it was sent.
+/// output live, its flow count started over.
 pub(super) fn replay(app: &AppHandle, sess: &Arc<PtySession>, upto: u64) {
     let text = if sess.hosted {
         crate::termhosted::replay(&sess.id, upto, REPLAY_CAP).unwrap_or_default()
     } else {
         String::new()
     };
-    {
-        let mut f = sess.flow.lock().unwrap();
-        f.unacked = 0;
-        f.paused = false;
-        sess.resume.notify_one();
-    }
+    release_flow(sess);
     let _ = app.emit(&format!("pty-replay-{}", sess.id), &text);
     sess.shown.store(true, Ordering::Release);
     add_unacked(sess, text.chars().count() as i64);

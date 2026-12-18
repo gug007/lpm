@@ -9,10 +9,11 @@ use crate::gitbring::lock_landing;
 use crate::ignoredkeep::{self, SyncList};
 use crate::ignoredrun::{changed, copy, on_all, on_both, Remote, Side};
 use crate::peerclient::{PeerClientHub, IGNORED_SYNC_UNSUPPORTED, PEER_NOT_CONNECTED};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 /// The biggest file the .env comparison reads from each side.
 const TEXT_MAX: u64 = 256 * 1024;

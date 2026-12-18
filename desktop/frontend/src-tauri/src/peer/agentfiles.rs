@@ -10,13 +10,14 @@
 use super::{host_state_value, result_frame, save_config, PeerHub};
 use crate::agentfiles::{self, Access, Policy, Scope};
 use crate::ignoredhost::{self, str_arg};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// Shown on this machine when a paired computer's agent copied files here.
 pub(crate) const SERVED_EVENT: &str = "agent-files-served";
@@ -391,6 +392,18 @@ fn served(app: &AppHandle, hub: &PeerHub, device_id: &str, op: &str, files: u64,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_desktop_lets_a_new_device_in_and_a_server_does_not() {
+        let expected = if cfg!(feature = "headless") {
+            Policy::default()
+        } else if crate::sys::headless() {
+            return;
+        } else {
+            Policy::OPEN
+        };
+        assert_eq!(starting_policy(), expected);
+    }
 
     #[test]
     fn a_path_with_dot_dot_is_refused_before_it_is_looked_up() {

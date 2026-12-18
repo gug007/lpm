@@ -52,7 +52,7 @@ pub(crate) struct MailNews {
     pub(crate) url: String,
 }
 
-pub(crate) fn mail_received(app: &tauri::AppHandle, n: MailNews) {
+pub(crate) fn mail_received(app: &crate::rt::AppHandle, n: MailNews) {
     if !is_wanted(EventKind::MailReceived) {
         return;
     }

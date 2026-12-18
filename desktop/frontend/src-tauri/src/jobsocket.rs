@@ -18,10 +18,11 @@
 //   mark_all_jobs_seen                               → {ok}
 //   test_job_check <project> --check-hex=HEX         → {ok, work, output}
 
+use crate::rt::AppHandle;
 use crate::socketsrv::parse_options;
 use serde_json::json;
 use std::collections::HashMap;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 struct Target {
     source: String,

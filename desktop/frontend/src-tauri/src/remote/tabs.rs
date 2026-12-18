@@ -3,10 +3,11 @@
 //! shown since it started has its saved tabs restored when a phone or a paired
 //! Mac asks for them, instead of reading as a project with no terminals.
 use super::{broadcast, has_clients, project_terminals, RemoteHub, TERMINALS_CHANGED_EVENT};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Listener, Manager};
+use tauri::{Emitter, Listener, Manager};
 
 /// Asks the main window to restore a project's saved tabs without putting it on
 /// screen.

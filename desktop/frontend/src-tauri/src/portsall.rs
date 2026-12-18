@@ -5,11 +5,12 @@
 use crate::peerclient::PeerClientHub;
 use crate::ports::{process_parents, sessions_of, walk_to_owner};
 use crate::portsprobe::listening_ports;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub(crate) const LIST_CMD: &str = "list_listening_ports";
 pub(crate) const KILL_CMD: &str = "kill_port_holder";

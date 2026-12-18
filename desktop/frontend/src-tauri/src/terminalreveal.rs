@@ -8,10 +8,11 @@
 //!
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::status::{StatusEntry, StatusStore, STATUS_ERROR, STATUS_WAITING};
 use serde::Deserialize;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const EVENT: &str = "reveal-tab-request";
 

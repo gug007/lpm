@@ -4,12 +4,13 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use crate::ipc::UnixStream;
+use crate::rt::AppHandle;
 use crate::updateidle::Scheduled;
 use crate::updates::{Observer, Target};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// `update_check` → the release check, the build the services run on, and any
 /// install waiting to start. A check that fails says why in `error`; the rest

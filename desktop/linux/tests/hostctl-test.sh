@@ -5,12 +5,14 @@
 #
 #     sh desktop/linux/tests/hostctl-test.sh
 #
-# The real stack is Xvfb + matchbox + lpm-desktop. None of those exist on the Mac
-# this is usually written on, and none of them are what is being tested: the
-# subject is the supervisor's own logic — detaching, pid file identity,
-# restart-on-failure, and stopping its three processes without touching the ones
-# that deliberately escaped it. So each is replaced with a script that does
-# exactly the observable part, and the test runs anywhere.
+# The real app is lpm-desktop, which doesn't exist on the Mac this is usually
+# written on and isn't what is being tested: the subject is the supervisor's own
+# logic — detaching, pid file identity, restart-on-failure, and stopping the app
+# without touching the processes that deliberately escaped it. So it is replaced
+# with a script that does exactly the observable part, and the test runs
+# anywhere. Xvfb and a window manager are faked too, though the supervisor no
+# longer runs either: to catch it starting one, and to stand in for the ones an
+# earlier version left running.
 set -u
 
 HOSTCTL=${HOSTCTL:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/hostctl.sh}
@@ -18,7 +20,12 @@ HOSTCTL=${HOSTCTL:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/hostctl.sh}
 ROOT=$(mktemp -d)
 BIN=$ROOT/bin
 STATE=$ROOT/state
-mkdir -p "$BIN" "$STATE" "$ROOT/home" "$ROOT/run" "$ROOT/x11"
+mkdir -p "$BIN" "$STATE" "$ROOT/home" "$ROOT/run"
+
+# The supervisor drops a display it inherits: an SSH session's forwarded one
+# would outlive the session in every terminal on the host.
+export DISPLAY=localhost:10.0
+unset GDK_BACKEND
 
 PASS=0
 FAIL=0
@@ -27,26 +34,20 @@ no() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (want '$3', got '$2')"; fi; }
 
 # ---- fakes -----------------------------------------------------------------
-# Xvfb: creates the socket the display probe looks for, then blocks.
-cat > "$BIN/Xvfb" <<EOF
+# An X server, a window manager and the display probe: each notes in x.log that
+# it ran, and the two servers then block as the real ones do.
+for prog in Xvfb matchbox-window-manager; do
+    cat > "$BIN/$prog" <<EOF
 #!/bin/sh
-echo "\$\$" > "$STATE/xvfb.pid"
-touch "$STATE/x11-unix/X\${1#:}" 2>/dev/null || true
-trap 'rm -f "$STATE/x11-unix/X\${1#:}"; exit 0' TERM INT
-while :; do sleep 0.2; done
-EOF
-
-cat > "$BIN/xdpyinfo" <<EOF
-#!/bin/sh
-# usage: xdpyinfo -display :N
-[ -e "$STATE/x11-unix/X\${2#:}" ]
-EOF
-
-cat > "$BIN/matchbox-window-manager" <<EOF
-#!/bin/sh
-echo "\$\$" > "$STATE/wm.pid"
+echo "$prog \$*" >> "$STATE/x.log"
 trap 'exit 0' TERM INT
 while :; do sleep 0.2; done
+EOF
+done
+cat > "$BIN/xdpyinfo" <<EOF
+#!/bin/sh
+echo "xdpyinfo \$*" >> "$STATE/x.log"
+exit 1
 EOF
 
 # The app: records the environment it was handed, spawns an untracked child that
@@ -54,10 +55,10 @@ EOF
 cat > "$BIN/lpm-desktop" <<EOF
 #!/bin/sh
 echo "\$\$" >> "$STATE/app.pids"
-{ echo "HOME=\$HOME"; echo "DISPLAY=\$DISPLAY"; echo "SHELL=\${SHELL:-}";
-  echo "PWD=\$PWD"; echo "DMABUF=\${WEBKIT_DISABLE_DMABUF_RENDERER:-}";
-  echo "A11Y=\${NO_AT_BRIDGE:-}"; echo "MARK=\${LPM_TEST_MARK:-}";
-  echo "HEADLESS=\${LPM_HEADLESS:-}"; } > "$STATE/app.env"
+{ echo "HOME=\$HOME"; echo "DISPLAY=\${DISPLAY-unset}"; echo "SHELL=\${SHELL:-}";
+  echo "GDK=\${GDK_BACKEND-unset}"; echo "PWD=\$PWD";
+  echo "DMABUF=\${WEBKIT_DISABLE_DMABUF_RENDERER-unset}";
+  echo "GL=\${LIBGL_ALWAYS_SOFTWARE-unset}"; echo "MARK=\${LPM_TEST_MARK:-}"; } > "$STATE/app.env"
 if [ ! -f "$STATE/escapee.pid" ]; then
     # Stands in for the session daemon: started by the app, not tracked by the
     # supervisor, and expected to outlive the stop.
@@ -72,7 +73,6 @@ esac
 EOF
 
 chmod +x "$BIN"/*
-mkdir -p "$STATE/x11-unix"
 
 # ---- harness ---------------------------------------------------------------
 PATH="$BIN:$PATH"
@@ -82,18 +82,21 @@ printf 'SHELL=/bin/from-env-file\nLPM_TEST_MARK=env-file\n' > "$ROOT/host.env"
 ctl() {
     LPM_PREFIX="$BIN" LPM_HOME="$ROOT/home" LPM_APP="$BIN/lpm-desktop" \
         LPM_RUN_DIR="$ROOT/run" LPM_LOG_DIR="$ROOT/logs" \
-        LPM_ENV_FILE="$ROOT/host.env" LPM_DISPLAY=77 LPM_RESTART_SEC=1 \
-        LPM_STOP_WAIT=5 LPM_XVFB=Xvfb LPM_WM=matchbox-window-manager \
+        LPM_ENV_FILE="$ROOT/host.env" LPM_RESTART_SEC=1 LPM_STOP_WAIT=5 \
         sh "$HOSTCTL" "$@"
 }
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 pidof_file() { cat "$1" 2>/dev/null; }
-# The fake Xvfb writes its socket under $STATE, so point the probe there too.
-STATE_X=$STATE/x11-unix
 
-# The app rewrites app.env on every start, so which display it was handed is
-# waited for rather than read once.
-on_display() { wait_for 'grep -qx "DISPLAY=:'"$1"'" "'"$STATE"'/app.env" 2>/dev/null' 10; }
+# Started the way a leftover ends up: its parent already gone, so init reaps it
+# once it is stopped. As a child of this shell it would linger as a zombie, and a
+# zombie still answers kill -0. Prints its pid.
+orphan() { # pid-file, program, args...
+    f=$1
+    shift
+    sh -c '"$@" >/dev/null 2>&1 & echo $! > "$0"' "$f" "$@"
+    cat "$f"
+}
 
 wait_for() { # predicate-command, seconds
     i=0
@@ -113,22 +116,17 @@ SUP=$(sed -n 1p "$ROOT/run/host.pid")
 alive "$SUP" && ok "supervisor is alive" || no "supervisor died"
 wait_for '[ -s "$STATE/app.pids" ]' 10 && ok "app started" || no "app never started"
 APP=$(sed -n 1p "$STATE/app.pids")
-XVFB=$(pidof_file "$STATE/xvfb.pid")
-WM=$(pidof_file "$STATE/wm.pid")
-alive "$XVFB" && ok "display is up" || no "no display"
-alive "$WM" && ok "window manager is up" || no "no window manager"
 
 echo "== environment handed to the app =="
 val() { sed -n "s/^$1=//p" "$STATE/app.env"; }
 check "HOME is the service home" "$(val HOME)" "$ROOT/home"
-check "DISPLAY follows LPM_DISPLAY" "$(val DISPLAY)" ":77"
+check "no DISPLAY is set for it, not even the caller's" "$(val DISPLAY)" "unset"
+check "nor a GDK_BACKEND" "$(val GDK)" "unset"
 check "host.env is exported, not just sourced" "$(val SHELL)" "/bin/from-env-file"
 check "extra host.env keys reach the app" "$(val MARK)" "env-file"
 check "working directory is the service home" "$(val PWD)" "$ROOT/home"
-check "dmabuf renderer is off" "$(val DMABUF)" "1"
-check "a11y bridge is off" "$(val A11Y)" "1"
-# The same binary is a desktop app elsewhere; this is what makes it a host here.
-check "the app is told nobody is at this machine" "$(val HEADLESS)" "1"
+check "no webview settings: there is no webview" "$(val DMABUF)" "unset"
+check "terminals keep the machine's own OpenGL" "$(val GL)" "unset"
 
 echo "== status / double start =="
 ctl status > "$ROOT/out" 2>&1
@@ -149,15 +147,11 @@ echo "== stop =="
 echo stay > "$STATE/app-mode"
 wait_for '[ -s "$STATE/app.pids" ] && kill -0 $(tail -n 1 "$STATE/app.pids") 2>/dev/null' 10
 APP=$(tail -n 1 "$STATE/app.pids")
-XVFB=$(pidof_file "$STATE/xvfb.pid")
-WM=$(pidof_file "$STATE/wm.pid")
 ESCAPEE=$(pidof_file "$STATE/escapee.pid")
 ctl stop > "$ROOT/out" 2>&1
 grep -q "stopped here" "$ROOT/out" && ok "stop reports it stopped" || no "stop: $(cat "$ROOT/out")"
 alive "$SUP" && no "supervisor still alive after stop" || ok "supervisor is gone"
 alive "$APP" && no "app still alive after stop" || ok "app is gone"
-alive "$XVFB" && no "display still alive after stop" || ok "display is gone"
-alive "$WM" && no "window manager still alive after stop" || ok "window manager is gone"
 alive "$ESCAPEE" && ok "a process the app detached survives (session daemon, agents)" ||
     no "stop killed a detached process it does not own"
 [ -f "$ROOT/run/host.pid" ] && no "pid file left behind" || ok "pid file removed"
@@ -177,6 +171,12 @@ wait_for '! kill -0 '"$SUP"' 2>/dev/null' 10 && ok "supervisor exits when the ap
 [ -f "$ROOT/run/host.pid" ] && no "pid file left behind after a clean exit" || ok "pid file removed on clean exit"
 check "exactly one app start" "$(wc -l < "$STATE/app.pids" | tr -d ' ')" "1"
 
+echo "== the app alone =="
+# Its page runs in Node beside it, so nothing above — a start, a crash and its
+# restart, a clean exit — brought up anything for it to draw into.
+[ -s "$STATE/x.log" ] && no "it ran: $(cat "$STATE/x.log")" ||
+    ok "no X server, window manager or display probe was run"
+
 echo "== a pid file naming somebody else =="
 echo stay > "$STATE/app-mode"
 sh -c 'trap "" TERM; while :; do sleep 5; done' &
@@ -189,53 +189,34 @@ ctl stop > "$ROOT/out" 2>&1
 alive "$STRANGER" && ok "stop leaves a stranger alone" || no "stop killed an unrelated process"
 kill -KILL "$STRANGER" 2>/dev/null
 
-echo "== the display belongs to something else =="
-# An image that runs its own X server on the configured display. Refusing to
-# start there is what left a host un-updatable from the Mac: the installer runs
-# `restart` on every upgrade, and its advice — set LPM_DISPLAY — is not something
-# the Mac can carry out.
-echo stay > "$STATE/app-mode"
-: > "$STATE/app.pids"
-rm -f "$STATE/app.env"
-touch "$STATE/x11-unix/X77"
-ctl start > "$ROOT/out" 2>&1
-check "start succeeds anyway" "$?" "0"
-wait_for '[ -s "$STATE/app.pids" ]' 10 && ok "the app still comes up" || no "start said: $(cat "$ROOT/out")"
-on_display 78 && ok "on the first free display" || no "app DISPLAY=$(val DISPLAY)"
-grep -q "belongs to something else — using :78" "$ROOT/logs/host.log" &&
-    ok "and the move is in the log, not silent" ||
-    no "log: $(tail -n 5 "$ROOT/logs/host.log" 2>/dev/null)"
-ctl status > "$ROOT/out" 2>&1
-grep -q "display :78" "$ROOT/out" && ok "status names the display it settled on" ||
-    no "status: $(cat "$ROOT/out")"
-ctl stop > /dev/null 2>&1
-[ -e "$STATE/x11-unix/X77" ] && ok "the other server is left alone" || no "stop took down :77"
-rm -f "$STATE/x11-unix/X77"
-
 echo "== an lpm nothing is supervising =="
-# The supervisor killed outright, which is how a container ends up with the app,
-# the window manager and the display running and nothing on the machine naming
-# them. Every start then found :77 taken and gave up.
+# The supervisor killed outright, which is how a container ends up with the app
+# running and nothing on the machine naming it.
 echo stay > "$STATE/app-mode"
 : > "$STATE/app.pids"
 ctl start > /dev/null 2>&1
 wait_for '[ -s "$STATE/app.pids" ]' 10
 SUP=$(sed -n 1p "$ROOT/run/host.pid")
 ORPHAN=$(tail -n 1 "$STATE/app.pids")
-OXVFB=$(pidof_file "$STATE/xvfb.pid")
 kill -KILL "$SUP" 2>/dev/null
+# Somebody else's X server and window manager, on the display the old
+# supervisor used by default. This pid file has no display= line, so nothing
+# says they were ever lpm's.
+THEIRX=$(orphan "$STATE/theirx.pid" "$BIN/Xvfb" :99)
+THEIRWM=$(orphan "$STATE/theirwm.pid" "$BIN/matchbox-window-manager")
 rm -f "$STATE/app.env"
 ctl start > "$ROOT/out" 2>&1
-check "start exit code with an orphaned stack" "$?" "0"
+check "start exit code with an orphaned app" "$?" "0"
 wait_for '! kill -0 '"$ORPHAN"' 2>/dev/null' 15 && ok "the unsupervised app is stopped" ||
     no "a second app was started alongside the first"
-alive "$OXVFB" && no "its display is still up" || ok "and its display with it"
 wait_for '[ "$(wc -l < "$STATE/app.pids" | tr -d " ")" -ge 2 ]' 10 &&
     ok "a supervised app takes its place" || no "nothing came back: $(cat "$ROOT/out")"
-on_display 77 && ok "on the display it was configured for" || no "app DISPLAY=$(val DISPLAY)"
 grep -q "unsupervised" "$ROOT/logs/host.log" && ok "the log says what it found" ||
     no "log: $(tail -n 5 "$ROOT/logs/host.log" 2>/dev/null)"
+alive "$THEIRX" && ok "an X server that isn't lpm's is left alone" || no "start stopped somebody else's X server"
+alive "$THEIRWM" && ok "and so is a window manager" || no "start stopped somebody else's window manager"
 ctl stop > /dev/null 2>&1
+kill -TERM "$THEIRX" "$THEIRWM" 2>/dev/null
 
 echo "== stop reaches one too =="
 : > "$STATE/app.pids"
@@ -251,6 +232,40 @@ wait_for '! kill -0 '"$ORPHAN"' 2>/dev/null' 15 && ok "and stops it" ||
     no "stop reported an lpm it did not stop"
 ctl stop > "$ROOT/out" 2>&1
 grep -q "not running" "$ROOT/out" && ok "with nothing left, it says so" || no "stop: $(cat "$ROOT/out")"
+
+echo "== a display an earlier version left running =="
+# The supervisor before this one ran an X server and a window manager beside the
+# app, and one killed outright left all three up. Its pid file, with the
+# display=:N line only it wrote, is what says they are lpm's — and nothing says
+# that of an X server on another display.
+old_stack() {
+    : > "$STATE/app.pids"
+    ctl start > /dev/null 2>&1
+    wait_for '[ -s "$STATE/app.pids" ]' 10
+    kill -KILL "$(sed -n 1p "$ROOT/run/host.pid")" 2>/dev/null
+    printf 'display=:77\n' >> "$ROOT/run/host.pid"
+    ORPHAN=$(tail -n 1 "$STATE/app.pids")
+    OLDX=$(orphan "$STATE/oldx.pid" "$BIN/Xvfb" :77 -screen 0 1400x900x24 -nolisten tcp)
+    OLDWM=$(orphan "$STATE/oldwm.pid" "$BIN/matchbox-window-manager" -use_titlebar no)
+}
+echo stay > "$STATE/app-mode"
+OTHERX=$(orphan "$STATE/otherx.pid" "$BIN/Xvfb" :78)
+for cmd in restart start; do
+    old_stack
+    ctl "$cmd" > "$ROOT/out" 2>&1
+    check "$cmd exit code" "$?" "0"
+    alive "$ORPHAN" && no "$cmd left the old app running" || ok "$cmd stops the old app"
+    alive "$OLDX" && no "$cmd left its X server running" || ok "and its X server"
+    alive "$OLDWM" && no "$cmd left its window manager running" || ok "and its window manager"
+    alive "$OTHERX" && ok "an X server on another display is left alone" ||
+        no "$cmd stopped somebody else's X server"
+    wait_for 'A=$(tail -n 1 "$STATE/app.pids"); [ "$A" != "'"$ORPHAN"'" ] && kill -0 "$A" 2>/dev/null' 10 &&
+        ok "a supervised app comes up" || no "no app after $cmd: $(cat "$ROOT/out")"
+    grep -q '^display=' "$ROOT/run/host.pid" 2>/dev/null && no "the new pid file names a display" ||
+        ok "the new pid file has no display= line, so this happens once"
+    ctl stop > /dev/null 2>&1
+done
+kill -TERM "$OTHERX" 2>/dev/null
 
 echo "== a missing app binary =="
 LPM_PREFIX="$BIN" LPM_HOME="$ROOT/home" LPM_APP="$BIN/not-installed" \

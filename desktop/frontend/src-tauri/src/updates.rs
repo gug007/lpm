@@ -18,6 +18,7 @@
 // auto-check thread is started.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
+use crate::rt::AppHandle;
 use crate::updatechannel::{Asset, Channel, Choice, Found};
 use crate::updatejob::UpdateJob;
 #[cfg(windows)]
@@ -34,7 +35,7 @@ use std::time::SystemTime;
 use tauri::Emitter;
 #[cfg(any(target_os = "macos", windows))]
 use tauri::Manager;
-use tauri::{AppHandle, State};
+use tauri::State;
 
 pub(crate) const DEV_BUILD: &str = "Updates aren't available in development builds.";
 

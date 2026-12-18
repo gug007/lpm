@@ -7,6 +7,7 @@
 // answering another Mac with the same bot: that update isn't confirmed for
 // two minutes, so that Mac can still read it.
 
+use crate::rt::AppHandle;
 use crate::telegram::{api, client, ApiError};
 use crate::telegramanswer::{self, Seen};
 use crate::telegramasks;
@@ -16,7 +17,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Listener};
+use tauri::{Emitter, Listener};
 
 const LONG_POLL_SECS: u64 = 25;
 const FOREIGN_GRACE: Duration = Duration::from_secs(120);

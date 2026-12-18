@@ -6,11 +6,12 @@
 use super::RemoteHub;
 use crate::action_exec::clip;
 use crate::agent_dialog::{self, AgentDialog, FormAction, McpFormAction};
+use crate::rt::AppHandle;
 use crate::status::{StatusEntry, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 
 /// The phone may send `agentDialog`, and `answerAgent` with `action: "pick"`.
 pub(super) const FEATURE: &str = "agentDialog";

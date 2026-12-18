@@ -2,6 +2,7 @@
 // on stderr becomes `clone-progress` events for the clone's id, and a cancel
 // ends git's whole process tree so the caller can delete the partial folder.
 use crate::cloneprogress::{self, Progress};
+use crate::rt::AppHandle;
 use std::collections::{HashMap, VecDeque};
 use std::io::Read;
 use std::path::Path;
@@ -9,7 +10,7 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub(crate) const PROGRESS_EVENT: &str = "clone-progress";
 pub(crate) const CANCELLED: &str = "Clone cancelled.";

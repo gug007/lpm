@@ -1,10 +1,12 @@
 name: Linux host
 
-# The same binary that is the Linux desktop app also runs headless on a Linux
-# server that a Mac drives over the peer protocol. Nobody develops on Linux, so
-# without this job the `#[cfg(not(target_os = "macos"))]` branches are only ever
-# typechecked by eye. This compiles and tests them on every push; desktop-ci.yml
-# packages and launches the desktop build.
+# The app that is the Linux desktop app also runs headless on a Linux server
+# that a Mac drives over the peer protocol: the same crate built without its
+# webview (`--features headless`), its page run in Node. Nobody develops on
+# Linux, so without this job the `#[cfg(not(target_os = "macos"))]` branches are
+# only ever typechecked by eye. This compiles and tests them on every push, and
+# runs the host build with no display; desktop-ci.yml packages and launches the
+# desktop build.
 #
 # Pinned to 24.04 rather than ubuntu-latest, which is moving to 26.04: a new
 # release's WebKitGTK packaging is adopted on purpose, not found as a red build.
@@ -24,6 +26,9 @@ on:
       - "scripts/apt-install.sh"
       - "tailnet/**"
       - "desktop/linux/**"
+      - "desktop/frontend/src/headless/**"
+      - "desktop/frontend/vite.headless.config.ts"
+      - "desktop/frontend/package-lock.json"
       - ".github/workflows/linux-host.yml"
   pull_request:
     paths:
@@ -38,6 +43,10 @@ on:
       # container host. Shell is the one part of a host nothing else here
       # type-checks, and it only reaches a user through this workflow.
       - "desktop/linux/**"
+      # The host's page: the frontend built for Node.
+      - "desktop/frontend/src/headless/**"
+      - "desktop/frontend/vite.headless.config.ts"
+      - "desktop/frontend/package-lock.json"
       # Iterating on CI means commits that touch ONLY this file. Without it
       # listed here, the re-runs stop firing after the first push.
       - ".github/workflows/linux-host.yml"
@@ -155,10 +164,28 @@ jobs:
         working-directory: desktop/frontend/src-tauri
         run: cargo test --lib
 
-  # A runnable binary for trying an UNRELEASED commit on a real Linux box. On
-  # request only: it's the slow path (a release link, not a typecheck), and
-  # shipped builds don't come from here — `release.yml` builds the tarball that
-  # users actually download. Run it with:
+      # The host's build: the same crate with Tauri's webview left out and its
+      # own runtime in (src/headless). Run here with no display, as a server runs
+      # it, its page the frontend built for Node.
+      - name: Check the headless host build
+        working-directory: desktop/frontend/src-tauri
+        run: cargo check --all-targets --no-default-features --features headless
+
+      - name: Smoke-test the headless host
+        run: |
+          (cd desktop/frontend/src-tauri && cargo build --no-default-features --features headless)
+          (cd desktop/frontend && npm run build:headless)
+          sh desktop/linux/tests/headless-smoke.sh \
+            desktop/frontend/src-tauri/target/debug/lpm-desktop \
+            desktop/frontend/dist-headless \
+            desktop/frontend/src-tauri/binaries/lpm-cli-x86_64-unknown-linux-gnu
+
+  # A runnable host for trying an UNRELEASED commit on a real Linux box: the
+  # binary, its page and the CLI, laid out as the release tarball has them. Put
+  # Node 20+ on PATH, or at node/bin/node beside the binary. On request only:
+  # it's the slow path (a release link, not a typecheck), and shipped builds
+  # don't come from here — `release.yml` builds the tarball that users actually
+  # download. Run it with:
   #     gh workflow run linux-host.yml --ref <branch>
   binary:
     if: github.event_name == 'workflow_dispatch'
@@ -204,15 +231,17 @@ jobs:
         working-directory: desktop/frontend
         run: |
           npm ci
-          npx tauri build --no-bundle
+          npx tauri build --no-bundle --features headless -- --no-default-features
+          npm run build:headless
 
       - name: Stage artifact
         run: |
-          mkdir -p out
+          mkdir -p out/page
           cp desktop/frontend/src-tauri/target/release/lpm-desktop out/
           cp desktop/frontend/src-tauri/binaries/lpm-cli-* out/ || true
           cp desktop/frontend/src-tauri/target/release/lpm-tailnet out/
-          chmod +x out/*
+          chmod +x out/lpm*
+          cp -R desktop/frontend/dist-headless/. out/page/
           ls -lh out/
 
       - uses: actions/upload-artifact@v7

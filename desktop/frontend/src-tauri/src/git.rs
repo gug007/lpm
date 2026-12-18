@@ -1,6 +1,7 @@
 // Git subsystem — port of desktop/git.go + desktop/watcher.go. All commands are
 // synchronous `git`/`gh` subprocess wrappers; the watcher uses the `notify`
 // crate. Struct JSON field names must match what the frontend deserializes.
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -9,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 // ---- helpers ----------------------------------------------------------------
 

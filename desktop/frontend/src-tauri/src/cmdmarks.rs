@@ -4,8 +4,9 @@
 //! draws. The scanner picks them out of the pane's output where the pane runs,
 //! so a tab can name what runs in it even while nothing is drawing it; a paired
 //! Mac hears the same event forwarded (peer.rs).
+use crate::rt::AppHandle;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const EVENT: &str = "terminal-command";
 

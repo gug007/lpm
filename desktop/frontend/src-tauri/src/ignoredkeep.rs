@@ -9,6 +9,7 @@
 use crate::ignoredrun::{Remote, Side};
 use crate::ignoredstep::{bring_all_in_step, Peer};
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
@@ -16,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const EVERY: Duration = Duration::from_secs(30);
 

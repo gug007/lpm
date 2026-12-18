@@ -11,12 +11,13 @@
 //! own and from then on sends that client its changes.
 use crate::agent_limits::{AgentLimitsStore, LimitWindow, ProviderLimits};
 use crate::claude_dirs::MAIN_LOGIN;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// This computer trades usage limits over a peer link.
 pub const LIMITS_FEATURE: &str = "agentLimits";

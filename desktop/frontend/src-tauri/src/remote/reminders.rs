@@ -4,8 +4,9 @@
 //! opens the phone's Usage screen.
 use super::{broadcast, has_clients, mac_alert, RemoteHub};
 use crate::limit_reminders::{self, LimitReminder};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// The phone may send `limitReminders`, `setLimitReminder` and
 /// `clearLimitReminder`.

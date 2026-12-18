@@ -7,12 +7,13 @@
 // the tab (closing a tab or quitting lpm takes the shell with it, and the window
 // keeps the agent to resume).
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub const ENDED_EVENT: &str = "agent-session-ended";
 

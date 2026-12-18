@@ -3,6 +3,7 @@
 //! written on, paired computers' projects included.
 
 use crate::config;
+use crate::rt::AppHandle;
 use crate::status::now_millis;
 use crate::todos_day::{bring_up_due, clean_day, today};
 use crate::todos_images;
@@ -14,7 +15,7 @@ use chrono::NaiveDate;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 pub(crate) const CHANGED_EVENT: &str = "todos-changed";
 

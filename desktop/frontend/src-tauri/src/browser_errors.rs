@@ -5,12 +5,13 @@
 //! webviews stay out of every capability and ipc_gate.rs still turns away their
 //! calls. The page could post one itself, so what arrives is untrusted text,
 //! capped in size, number and rate here whatever the script did.
+use crate::rt::{AppHandle, Webview};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Emitter, Manager, Webview};
+use tauri::{Emitter, Manager};
 
 use crate::untrusted::{one_line, plain};
 

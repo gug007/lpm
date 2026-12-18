@@ -5,8 +5,9 @@
 //! (seen.rs), its finish was announced once already: nothing announces it again.
 use super::{now_millis, StatusEntry, StatusStore, STATUS_DONE};
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// The key `agent` reports under on `pane`: its session's when it keys by one
 /// and the tab knows it, the pane's otherwise, as the hooks fall back to.

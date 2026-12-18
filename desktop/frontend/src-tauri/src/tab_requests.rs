@@ -1,12 +1,13 @@
 //! A question only the window that owns the tabs can answer, such as which tab a
 //! task opened, asked from a thread that waits for the reply.
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Long enough for a project not shown since lpm started to bring its saved tabs
 /// back first.

@@ -1,13 +1,14 @@
 //! Locking or sleeping this computer from a phone, and Sleep When Agents Finish:
 //! once no agent here works or waits for an answer and no automation runs, the
 //! computer tells the phones and goes to sleep.
+use crate::rt::AppHandle;
 use crate::syspower::{can_lock, can_sleep, lock_screen, sleep_now};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::mpsc::{channel, Sender, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// The phone may send `power`, `lockScreen`, `sleepNow` and `sleepWhenIdle`.
 pub(super) const FEATURE: &str = "power";

@@ -1,9 +1,10 @@
 //! Whether the main window's interface is up and listening for tasks. The window
 //! itself outlives its page: while that loads, or after its process ended
 //! (webprocess.rs), what is sent to it reaches nobody.
+use crate::rt::AppHandle;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Long enough for a page that just ended to load again.
 pub const RELOAD: Duration = Duration::from_secs(10);

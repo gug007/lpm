@@ -1,11 +1,12 @@
 //! WebKit's own way for a page to post to the app that shows it, under a name
 //! used for nothing else.
+use crate::rt::{AppHandle, Webview};
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_foundation::NSString;
 use objc2_web_kit::{WKScriptMessage, WKScriptMessageHandler, WKUserContentController};
-use tauri::{AppHandle, Manager, Webview};
+use tauri::Manager;
 
 use super::{received, CHANNEL};
 

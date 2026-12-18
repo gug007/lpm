@@ -23,7 +23,7 @@ const RELEASES: &str = "https://github.com/gug007/lpm/releases";
 const HOST_TARBALL: &str = "lpm-host-linux-amd64.tar.gz";
 
 /// Generous, because it covers the whole remote install: curl, tar, an apt run
-/// that fetches a GTK/WebKit runtime on a cold machine, and the installer's own
+/// that fetches a GTK runtime on a cold machine, and the installer's own
 /// wait for the app to answer. Killing this only kills the local ssh — apt keeps
 /// going on the host — so an over-tight deadline leaves a half-configured box
 /// behind and reports a timeout that wasn't one.
@@ -874,10 +874,9 @@ mod tests {
         );
     }
 
-    // A host with no service manager — a container — runs the display, the
-    // window manager and the app under hostctl.sh rather than three units, so
-    // `systemctl stop` there is a no-op that leaves a webview and an X server
-    // running on a machine with nothing left to find them by. The removal we
+    // A host with no service manager — a container — runs the app under
+    // hostctl.sh rather than a unit, so `systemctl stop` there is a no-op that
+    // leaves lpm running on a machine with nothing left to find it by. The removal we
     // pipe in is the only thing that can end them.
     #[test]
     fn the_embedded_uninstaller_stops_a_container_host() {

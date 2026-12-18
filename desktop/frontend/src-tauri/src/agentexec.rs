@@ -12,6 +12,7 @@ use crate::agentbatch::Part;
 use crate::agentcode::Code;
 use crate::agentrace::DENIED;
 use crate::peerclient::{take_computer, Computer, PeerClientHub};
+use crate::rt::AppHandle;
 use crate::runfolder::Sent;
 use crate::runsetup::Setup;
 use crate::workruns::{self, Run};
@@ -25,7 +26,7 @@ use std::io::Write;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Advertised in `ready`: this host runs the agentExec frames (peer/agentexec.rs).
 pub(crate) const FEATURE: &str = "agentExec";

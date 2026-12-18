@@ -11,6 +11,7 @@ use crate::gitbringapply as ga;
 use crate::handoffland::{self, Handed};
 use crate::ignoredhost::str_arg;
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -21,7 +22,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub const HANDOFF_FEATURE: &str = "handoff";
 /// A Codex or OpenCode session moves as its session memory: `handoffLand` takes

@@ -5,10 +5,11 @@
 use super::RemoteHub;
 use crate::issue_branch::{name_for, IssueStart};
 use crate::remote_agents::{launch_request, new_terminal_request, text};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `startFromIssue`.
 pub const FEATURE: &str = "startFromIssue";

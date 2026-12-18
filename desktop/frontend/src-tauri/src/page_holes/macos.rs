@@ -4,6 +4,7 @@
 //! whose hit testing can't be overridden from outside.
 use std::cell::RefCell;
 
+use crate::rt::Webview;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
@@ -11,7 +12,6 @@ use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{kCAFillRuleEvenOdd, CALayer, CAShapeLayer, CATransaction};
-use tauri::Webview;
 
 use super::{now, Cut, Hole};
 

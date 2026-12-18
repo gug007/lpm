@@ -5,12 +5,13 @@
 use super::reply::{match_project, match_tab, text_of};
 use super::{TalkContext, TalkTab, TalkTodo};
 use crate::gitbringrun::string_of;
+use crate::rt::AppHandle;
 use crate::todos_model::TodoStatus;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const UP_NEXT: usize = 3;
 const LINES_MAX: usize = 8;

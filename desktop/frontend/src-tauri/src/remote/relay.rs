@@ -8,10 +8,11 @@ use super::{ClientWs, POLL, READ_SILENCE_DEAD, READ_SILENCE_PING, WRITE_TIMEOUT}
 use crate::linkwatch::{InboundWatch, Pace, Woke};
 use crate::peer::QUICK_FOR;
 use crate::peerclient::{PeerClientHub, PhoneChannelError};
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::sync::mpsc::TryRecvError;
 use std::time::Instant;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 use tungstenite::{Error as WsError, Message};
 
 /// The machine isn't connected to this Mac right now. The phone keeps trying.

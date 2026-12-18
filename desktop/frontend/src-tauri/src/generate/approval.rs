@@ -1,11 +1,12 @@
 // A person's yes before an agent spends money on an image or a clip. The agent's
 // `lpm generate` waits here while lpm shows the prompt, the model and the cost;
 // a missing key is asked for in the same card, so nobody has to leave the tab.
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 use super::models::Provider;
 

@@ -9,6 +9,7 @@
 // and answers through the connection's out-queue, because a blocking handler
 // would stall that connection's reads. Chunks are strictly in order and appended as they land, so
 // nothing bigger than one chunk is ever held in memory here either.
+use crate::rt::AppHandle;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
@@ -18,7 +19,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Advertised in `ready`. A client only streams to a host it has seen this from;
 /// anything older still gets the one-frame upload command.

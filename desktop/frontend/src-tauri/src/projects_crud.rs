@@ -7,11 +7,12 @@ use crate::config;
 use crate::copy_scripts::{self, Cleanup};
 use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
+use crate::rt::AppHandle;
 use crate::sys::TRASH;
 use serde::Deserialize;
 use serde_norway::{Mapping, Value as Yaml};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

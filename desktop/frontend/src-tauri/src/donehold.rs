@@ -24,6 +24,7 @@
 // Any newer report from the agent drops the held Done: the next turn speaks for
 // the session, and its own Stop reports the finish.
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use crate::status::{
     is_live, now_millis, StatusEntry, StatusStore, STATUS_RUNNING, STATUS_WAITING,
 };
@@ -31,7 +32,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Longer than Claude takes to start a turn that was due when the last one
 /// stopped (observed: 20-40 ms); shorter than anyone waits on a chime.

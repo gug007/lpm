@@ -4,11 +4,12 @@
 // it. Each run keeps its pid under its run id so the card can stop it: a dev
 // server started this way would otherwise run on with nothing showing it.
 use crate::actions::{self, ActionDone, ActionOutput, ActionPlan};
+use crate::rt::AppHandle;
 use crate::{config, proctree};
 use std::collections::{BTreeMap, HashMap};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const STOPPED_ERR: &str = "stopped";
 

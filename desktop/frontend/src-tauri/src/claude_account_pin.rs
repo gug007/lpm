@@ -1,9 +1,10 @@
 use crate::claude_dirs::MAIN_LOGIN;
 use crate::claude_pool_store::MAX_MEMBERS;
 use crate::config;
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_norway::Value as Yaml;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const PIN: &str = "claudeAccount";
 const LIST: &str = "claudeAccounts";

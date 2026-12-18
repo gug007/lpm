@@ -1,11 +1,12 @@
 // Hand-implemented commands. Listed in REAL in scripts/gen-tauri-bindings.mjs
 // so they are excluded from the generated stubs but still in the handler list.
 use crate::config;
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use crate::status::StatusStore;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 /// Overwrite a ProjectInfo's `statusEntries` ([] by default) with the live
 /// per-pane status rows so badges render, and `seenEntries` with the finished

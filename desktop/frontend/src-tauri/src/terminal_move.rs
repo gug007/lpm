@@ -1,9 +1,10 @@
 // Moving a running terminal to another project on this computer: the tab
 // changes project while its shell, and any agent in it, keeps running in the
 // folder it started in. What the tab's agents report goes with it.
+use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Files terminal `id` under project `to`, returning the folder its shell
 /// started in, where it keeps running.

@@ -4,13 +4,14 @@
 // (setting, agents); every git condition is checked here, right before the merge.
 use crate::config;
 use crate::git::git_out;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_norway::Value as Yaml;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const KEY: &str = "autoPull";
 

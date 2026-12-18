@@ -7,8 +7,9 @@
 // and — in a release build — other dev instances are dropped (a dev + prod app on
 // one Mac shouldn't offer to pair with each other).
 use crate::mdns::{self, DiscoveredPeer};
+use crate::rt::AppHandle;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 static REFS: Mutex<u32> = Mutex::new(0);
 

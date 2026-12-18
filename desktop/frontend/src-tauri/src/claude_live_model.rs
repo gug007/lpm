@@ -6,10 +6,11 @@
 //! button reads them through `claude_session_state`, the Conversation view's
 //! context meter through `agent_conversation_usage`. Held in memory: Claude says
 //! it all again on its next redraw after a restart.
+use crate::rt::AppHandle;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 // Status lines arrive from every Claude session on the machine, inside lpm or
 // not; the oldest are dropped past this many.

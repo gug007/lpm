@@ -4,8 +4,9 @@
 //! while the page around it stays up and keeps running. The frontend says where
 //! the popups are (src/pageHoles). An action card's page is left alone: it's
 //! part of a popup itself. Linux has no pages over the app to cut.
+use crate::rt::{AppHandle, Webview};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::Manager;
 
 use crate::browser;
 use crate::popup_view;

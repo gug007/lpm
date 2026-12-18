@@ -64,7 +64,7 @@ fn live() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
 /// the next terminal in the distro starts it again if it stopped (the distro
 /// was shut down).
 #[cfg(windows)]
-pub(crate) fn ensure_bridge(app: &tauri::AppHandle, distro: &str) {
+pub(crate) fn ensure_bridge(app: &crate::rt::AppHandle, distro: &str) {
     use std::io::BufRead;
     use std::process::Stdio;
     if !live().lock().unwrap().insert(distro.to_string()) {

@@ -12,13 +12,13 @@ const LONGEST_WAIT: Duration = Duration::from_secs(60);
 /// longer each time it ends soon after. It never gives up, as a host has nobody
 /// there to start lpm over.
 #[derive(Default)]
-struct Reloads {
+pub(crate) struct Reloads {
     ended: Option<Instant>,
     again: u32,
 }
 
 impl Reloads {
-    fn wait(&mut self, now: Instant) -> Duration {
+    pub(crate) fn wait(&mut self, now: Instant) -> Duration {
         let settled = self
             .ended
             .is_none_or(|ended| now.duration_since(ended) >= SETTLED);
@@ -31,8 +31,8 @@ impl Reloads {
     }
 }
 
-#[cfg(target_os = "linux")]
-pub fn reload_when_ended(win: &tauri::WebviewWindow) {
+#[cfg(all(target_os = "linux", feature = "desktop"))]
+pub fn reload_when_ended(win: &crate::rt::WebviewWindow) {
     use gtk::glib::{self, prelude::ObjectExt};
     use std::cell::RefCell;
     use webkit2gtk::{BackForwardListExt, WebProcessTerminationReason as Reason, WebViewExt};

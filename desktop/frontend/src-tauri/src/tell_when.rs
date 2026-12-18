@@ -9,13 +9,13 @@
 //! still be told about.
 use crate::actions::BgRunSnapshot;
 use crate::config;
+use crate::rt::AppHandle;
 use crate::termrun::{End, Ended, Run};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
 
 const CANCELLED: &str = "cancelled";
 const MAX_LABEL: usize = 80;

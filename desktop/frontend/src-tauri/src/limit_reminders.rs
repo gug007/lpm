@@ -5,11 +5,12 @@
 //! build and the app share it; only the copy holding the lock beside it fires.
 use crate::agent_limits::now_secs;
 use crate::config;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const CHANGED_EVENT: &str = "limit-reminders-changed";
 

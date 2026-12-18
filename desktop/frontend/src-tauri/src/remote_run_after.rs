@@ -2,12 +2,13 @@
 // what the action can wait for right now, the waits the Mac holds
 // (run_after.rs), and arming or ending one. The Mac's main window does the
 // watching and the running, so a wait armed here behaves as one armed there.
+use crate::rt::AppHandle;
 use crate::run_after::{self, Wait};
 use crate::status::{StatusEntry, StatusStore, STATUS_RUNNING, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `runAfterList`, `runAfterOptions`, `runAfterArm` and
 /// `runAfterCancel`, and hears `runAfter` frames whenever the waits change.

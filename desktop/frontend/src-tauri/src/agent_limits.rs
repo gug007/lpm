@@ -12,6 +12,7 @@
 // suppressing no-op re-emits like status.rs's should_replace. Claude readings
 // are also traded with connected computers (agent_limits_share.rs), since an
 // account's limits move wherever it is used.
+use crate::rt::AppHandle;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -21,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 const CODEX_TAIL_BYTES: u64 = 1 << 20; // read at most the last 1 MiB of a rollout
 const WATCH_SETTLE: Duration = Duration::from_millis(500);

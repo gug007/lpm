@@ -8,6 +8,7 @@
 // The switch (tailnet_cmds.rs) lives in ~/.lpm/tailnet.json; the node's keys live in
 // ~/.lpm/tailnet/ (tailnet-dev/ for a debug build, which is a separate device).
 // The child exits when its stdin closes, so it never outlives the app.
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -17,7 +18,7 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const BIN: &str = if cfg!(windows) {
     "lpm-tailnet.exe"

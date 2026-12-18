@@ -8,6 +8,7 @@
     "dev:demo": "vite --config vite.demo.config.ts",
     "build": "tsc && vite build",
     "build:demo": "vite build --config vite.demo.config.ts",
+    "build:headless": "vite build --config vite.headless.config.ts",
     "build:phone-diagram": "vite build --config vite.phone-diagram.config.ts",
     "build:cli": "node ../../scripts/build-cli.mjs",
     "build:tailnet": "node ../../scripts/build-tailnet.mjs",

@@ -8,6 +8,7 @@
 // .await, so the reader uses two std threads (read -> bounded channel ->
 // flush) mirroring pty.go's two goroutines, and commands are sync fns.
 use crate::config;
+use crate::rt::AppHandle;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -16,11 +17,13 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 #[path = "ptyhost.rs"]
 mod host;
-pub(crate) use host::{adopt_hosted, hide_terminal, is_hosted, open_pty, show_terminal, Io};
+pub(crate) use host::{
+    adopt_hosted, hide_main_terminals, hide_terminal, is_hosted, open_pty, show_terminal, Io,
+};
 use host::{host_meta, register, replay, Terminal};
 
 // Constants mirror pty.go exactly (watermarks count UTF-8 runes, not bytes).
@@ -1248,11 +1251,7 @@ fn close_session(app: &AppHandle, state: &PtyState, id: &str) -> Option<i32> {
     if store.clear_pane(&project, id) {
         let _ = app.emit("status-changed", &project);
     }
-    {
-        let mut f = sess.flow.lock().unwrap();
-        f.paused = false;
-        sess.resume.notify_one();
-    }
+    host::release_flow(&sess);
     *sess.closed.write().unwrap() = true;
     let child = sess.child.lock().unwrap();
     child.process_id().map(|p| p as i32)

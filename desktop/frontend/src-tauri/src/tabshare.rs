@@ -8,12 +8,13 @@
 // Shares live in memory only, so quitting lpm ends them and nobody keeps a way
 // into a terminal past the session it was shared for.
 use crate::peer::{self, PeerHub};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 mod machines;
 mod people;

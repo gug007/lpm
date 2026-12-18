@@ -5,12 +5,13 @@
 //! rewritten, and no login, credential or setting in either dir is touched.
 use crate::claude_dirs::{find_transcript, modified, AccountDir};
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::status::{StatusStore, STATUS_RUNNING};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 
 /// How long an interrupted turn gets to save where it stopped.
 const INTERRUPT_WAIT: Duration = Duration::from_secs(2);

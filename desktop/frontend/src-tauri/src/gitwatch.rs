@@ -3,10 +3,11 @@
 // live refresh away from another's. Viewers of the same project share one
 // watcher, and a paired Mac's watches end with its connection.
 use crate::git::{spawn_watch, watch_path, ActiveWatch};
+use crate::rt::AppHandle;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 
 /// The viewer a call that names none stands for: an lpm that predates owners.
 const MAIN: &str = "main";

@@ -8,10 +8,11 @@
 
 use super::{send_to_device, terminal_alive, PeerHub};
 use crate::control::{ControlState, Owner};
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::collections::HashSet;
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const KIND: &str = "peer";
 

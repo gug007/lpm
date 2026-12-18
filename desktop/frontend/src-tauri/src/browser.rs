@@ -11,12 +11,11 @@
 // beside the app instead of floating it over the pane, and ignores its bounds
 // (tauri#16132). Pages open in the system browser there, and the frontend shows
 // its own fallback pane (ExternalBrowserPane.tsx).
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl,
-};
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl};
 
 /// A full page navigation reverts the webview to the window (app) appearance, so
 /// the chosen light/dark is kept here and re-asserted on each navigation.
@@ -61,7 +60,7 @@ struct UrlChanged {
 }
 
 pub(crate) fn place(
-    wv: &tauri::Webview,
+    wv: &crate::rt::Webview,
     x: f64,
     y: f64,
     width: f64,
@@ -187,7 +186,7 @@ pub fn inspect_browser(app: AppHandle, id: String) -> Result<(), String> {
 /// the browser tabs' pages get this: the app's own windows stay closed to it,
 /// which is why it isn't Tauri's app-wide `devtools` feature.
 #[cfg(target_os = "macos")]
-fn allow_inspector(wv: &tauri::Webview, show: bool) {
+fn allow_inspector(wv: &crate::rt::Webview, show: bool) {
     use objc2::{class, msg_send, runtime::AnyObject, sel};
     use objc2_foundation::NSString;
     let _ = wv.with_webview(move |pv| unsafe {
@@ -218,7 +217,7 @@ fn allow_inspector(wv: &tauri::Webview, show: bool) {
 }
 
 #[cfg(windows)]
-fn allow_inspector(wv: &tauri::Webview, show: bool) {
+fn allow_inspector(wv: &crate::rt::Webview, show: bool) {
     let _ = wv.with_webview(move |pv| unsafe {
         let Ok(core) = pv.controller().CoreWebView2() else {
             return;
@@ -235,7 +234,7 @@ fn allow_inspector(wv: &tauri::Webview, show: bool) {
 // Linux has no in-pane page (see the top of this file): its pages open in the
 // system browser, which brings its own inspector.
 #[cfg(target_os = "linux")]
-fn allow_inspector(_wv: &tauri::Webview, _show: bool) {}
+fn allow_inspector(_wv: &crate::rt::Webview, _show: bool) {}
 
 #[tauri::command(async)]
 pub fn set_browser_bounds(
@@ -329,7 +328,7 @@ pub fn set_browser_theme(
 }
 
 #[cfg(target_os = "macos")]
-fn apply_webview_appearance(wv: &tauri::Webview, dark: bool) {
+fn apply_webview_appearance(wv: &crate::rt::Webview, dark: bool) {
     use objc2::{class, msg_send, runtime::AnyObject};
     use objc2_foundation::NSString;
     // NSAppearanceName values are plain NSStrings; built by literal to avoid
@@ -352,4 +351,4 @@ fn apply_webview_appearance(wv: &tauri::Webview, dark: bool) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn apply_webview_appearance(_wv: &tauri::Webview, _dark: bool) {}
+fn apply_webview_appearance(_wv: &crate::rt::Webview, _dark: bool) {}

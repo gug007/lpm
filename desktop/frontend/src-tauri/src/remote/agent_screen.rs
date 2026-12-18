@@ -1,8 +1,9 @@
 //! An agent's terminal screen as the Mac's copy of its output draws it, for the
 //! steps the Mac drives there for a phone (rewind.rs, agent_status.rs).
 use super::RemoteHub;
+use crate::rt::AppHandle;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub(super) const POLL: Duration = Duration::from_millis(60);
 

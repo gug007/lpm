@@ -6,12 +6,13 @@
 // the engine's own snapshot rather than from the page.
 use crate::browser::EMBEDDED;
 use crate::browser_snapshot::{capture, Clip};
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const SCRIPT: &str = include_str!("browser_pick.js");
 const KEY_SLOT: &str = "__LPM_PICK_KEY__";
@@ -151,7 +152,7 @@ pub fn cancel_browser_pick(id: String) {
 fn wait_for_pick(
     app: &AppHandle,
     id: &str,
-    wv: &tauri::Webview,
+    wv: &crate::rt::Webview,
     key: &str,
     stop: &AtomicBool,
 ) -> Result<Option<BrowserPick>, String> {
@@ -177,7 +178,7 @@ fn wait_for_pick(
     }
 }
 
-fn ask(wv: &tauri::Webview, probe: &str) -> Answer {
+fn ask(wv: &crate::rt::Webview, probe: &str) -> Answer {
     let (tx, rx) = mpsc::channel();
     let sent = wv.eval_with_callback(probe.to_string(), move |raw| {
         let _ = tx.send(raw);

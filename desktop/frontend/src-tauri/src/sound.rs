@@ -1,10 +1,11 @@
 use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
 use crate::quiethours::Standing;
+use crate::rt::AppHandle;
 use crate::status::{now_millis, StatusEntry};
 use serde_json::Value;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
 
 /// Carries a status transition to the machines paired with this one, so a host

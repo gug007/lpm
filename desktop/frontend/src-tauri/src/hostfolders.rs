@@ -7,9 +7,10 @@
 // Which folders are folded is part of that layout: one folded on any Mac is
 // folded on all of them.
 use crate::config;
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// Advertised in `ready`: this host answers READ_CMD and EDIT_CMD.
 pub(crate) const HOST_FOLDERS_FEATURE: &str = "hostFolders";

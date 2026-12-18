@@ -7,12 +7,13 @@
 use crate::action_exec;
 use crate::action_labels::{self, Ctx};
 use crate::config::{self, SshSettings};
+use crate::rt::AppHandle;
 use std::collections::{BTreeMap, HashMap};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const TICK: Duration = Duration::from_secs(1);
 const WATCH_TICKS: u32 = 5;

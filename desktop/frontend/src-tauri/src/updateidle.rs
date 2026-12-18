@@ -7,6 +7,7 @@
 // their prompts (updatebusy.rs).
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
+use crate::rt::AppHandle;
 use crate::updatebusy::{self, Busy};
 use crate::updates::{Observer, Target};
 use serde::Serialize;
@@ -14,7 +15,7 @@ use serde_json::Value;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub const SCHEDULED_EVENT: &str = "update-scheduled";
 const SETTING: &str = "installUpdatesWhenIdle";

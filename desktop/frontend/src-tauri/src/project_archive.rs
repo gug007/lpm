@@ -4,10 +4,11 @@
 // name → when it was archived (ms since the epoch), kept per machine. A
 // project's duplicates and worktrees are archived with it.
 use crate::config;
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub const KEY: &str = "archivedProjects";
 

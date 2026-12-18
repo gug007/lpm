@@ -6,9 +6,10 @@
 //! second or two, so the caller builds this off the connection's read loop.
 use crate::config;
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub(super) fn frame(app: &AppHandle, project: &str) -> Value {
     let root = config::project_root(project).ok();

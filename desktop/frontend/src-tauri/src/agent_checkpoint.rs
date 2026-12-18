@@ -7,11 +7,12 @@
 use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
 use crate::agent_checkpoint_store::{self as store, Record};
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusEntry, STATUS_DONE, STATUS_ERROR};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// A folder found outside Git is asked again after this.
 const ASK_AGAIN: Duration = Duration::from_secs(300);

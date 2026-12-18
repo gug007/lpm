@@ -4,7 +4,7 @@
 //! left to the frontend (see `page_still`).
 use std::ptr::null_mut;
 
-use tauri::Webview;
+use crate::rt::Webview;
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, ScreenToClient, SetWindowRgn,

@@ -42,7 +42,7 @@ thread_local! {
     static FORWARDING: Cell<bool> = const { Cell::new(false) };
 }
 
-pub fn attach(win: &tauri::WebviewWindow) {
+pub fn attach(win: &crate::rt::WebviewWindow) {
     let Ok(top) = win.hwnd() else {
         return;
     };

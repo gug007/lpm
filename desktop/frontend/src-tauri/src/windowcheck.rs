@@ -33,9 +33,9 @@ fn no_display(display: Option<&str>, headless: bool) -> String {
         None => "lpm can't open a window: no display is set.".to_string(),
     };
     let remedy = if headless {
-        "On a server lpm runs as a service with a display of its own.\n\
-         Start it with: systemctl start lpm (in a container: lpm-host start)\n\
-         See what's wrong with: systemctl status lpm-xvfb lpm-wm lpm (in a container: lpm-host status)"
+        "This is lpm's desktop build. A server runs its host build, which needs no display:\n\
+         install lpm-host-linux-amd64.tar.gz with its install.sh, then\n\
+         start it with: systemctl start lpm (in a container: lpm-host start)"
     } else {
         "Open lpm from your desktop session."
     };
@@ -90,7 +90,7 @@ mod tests {
     fn a_display_that_does_not_answer_is_named() {
         let text = no_display(Some(":99"), true);
         assert!(text.contains("the display :99"), "{text}");
-        assert!(text.contains("systemctl status lpm-xvfb"), "{text}");
+        assert!(text.contains("lpm-host-linux-amd64.tar.gz"), "{text}");
     }
 
     #[test]

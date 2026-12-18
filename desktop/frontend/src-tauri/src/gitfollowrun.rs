@@ -8,11 +8,12 @@
 use crate::gitbring::{Follow as FollowContext, Request};
 use crate::gitfollowstore::{self as store, Follow};
 use crate::peerclient::{PeerClientHub, PEER_NOT_CONNECTED, PEER_REQUEST_TIMED_OUT};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const STATE_TIMEOUT: Duration = Duration::from_secs(30);
 

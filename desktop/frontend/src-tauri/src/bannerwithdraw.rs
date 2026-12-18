@@ -9,10 +9,11 @@
 //
 // macOS only: there the app can read back what it delivered. The notification
 // plugin keeps no handle on Windows or Linux, so banners there stay as before.
+use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use crate::statusbanner::Banner;
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 struct Announced {
     project: String,

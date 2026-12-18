@@ -1,11 +1,13 @@
 # Running lpm on a Linux host
 
-lpm's desktop app is macOS-only to look at, but the same binary runs headless on a
-Linux server so agents and services keep running when the laptop closes. A Mac
-drives it over the peer protocol and its projects appear in the Mac's sidebar.
+lpm runs headless on a Linux server so agents and services keep running when the
+laptop closes. A Mac drives it over the peer protocol and its projects appear in
+the Mac's sidebar.
 
-The app is not rewritten for this — it runs as itself, drawing into a virtual
-display. That is why there is a window manager in the stack.
+The app is not rewritten for this. The host's build is the same app with only its
+webview left out: its window's page — the same frontend, with the same tabs,
+automations and phone link — runs in Node beside the binary, drawing nothing. No
+display, window manager or GPU is involved.
 
 ## What the machine has to be
 
@@ -14,15 +16,14 @@ display. That is why there is a window manager in the stack.
   cleanly and then dies on missing symbols.
 - **x86-64.** There is no arm64 host build yet.
 
-A machine booted with systemd is the shape this is built around: the app, the
-virtual display and the window manager are three units. A container — a rented
-GPU box, a dev sandbox, anything whose PID 1 is a shell — has nothing to install
-those into, so the installer sets up [the same three processes under a
+A machine booted with systemd is the shape this is built around: the app is one
+unit. A container — a rented GPU box, a dev sandbox, anything whose PID 1 is a
+shell — has nothing to install it into, so the installer runs [the app under a
 supervisor](#hosts-with-no-service-manager) instead. Both are the same install
 command; it works out which it is looking at.
 
 The glibc check runs before apt touches anything, so a machine that can't run
-this says so in one line rather than after a 300MB download.
+this says so in one line rather than after a download.
 
 ## Install
 
@@ -36,23 +37,26 @@ sudo ./install.sh
 ```
 
 It installs whichever runtime dependencies are missing (`apt`, without upgrading
-anything already there), puts the binaries in `/opt/lpm`, links the CLI onto
-`PATH`, enables the three units — or the supervisor, on a machine with no service
-manager — and waits for the app to answer. Pass `--no-deps` to skip the apt step on a machine where the runtime is
-already present — in which case make sure `git` is installed too, since the app
-shells out to it for diffs and syncing. Services need nothing installed: they run
-in lpm's own session daemon, which is part of the `lpm-desktop` binary.
+anything already there), puts the binaries in `/opt/lpm` with the page
+(`page/`) and the Node that runs it (`node/`) beside them, links the CLI onto
+`PATH`, enables the unit — or the supervisor, on a machine with no service
+manager — and waits for the app to answer. The runtime is small: GTK's
+libraries, which Tauri links though nothing is drawn, plus `git` and `iproute2`.
+Pass `--no-deps` to skip the apt step on a machine where they are already
+present — make sure `git` is, since the app shells out to it for diffs and
+syncing. Services need nothing installed: they run in lpm's own session daemon,
+which is part of the `lpm-desktop` binary.
 
 On a systemd host it also drops `/etc/needrestart/conf.d/lpm.conf`, which tells
-needrestart to leave lpm's three units alone. Without it, an apt run that
-touches the display's libraries — this installer's, or a later unattended
-upgrade — restarts the display, and the app and every agent go down with it.
+needrestart to leave `lpm.service` alone. Without it, an apt run that touches
+the GTK libraries the app links — this installer's, or a later unattended
+upgrade — restarts the app in the middle of its agents' work.
 
 The installer does *not* wait for the peer server, because there isn't one yet:
 hosting stays off until you pair, below.
 
-`lpm.service` pulls in the display and the window manager through `Requires=`, so
-enabling that one unit brings up the whole stack, at boot too.
+A host installed before lpm stopped needing a display also has `lpm-xvfb.service`
+and `lpm-wm.service`. The installer disables and removes them on its way through.
 
 It runs as root, which is what a dedicated box usually is. To run it as someone
 else, add a drop-in with `User=`, and set `HOME=` and `WorkingDirectory=`
@@ -64,9 +68,16 @@ Mac's *Update lpm there*, keep working on such a host, and the uninstaller clean
 up that account's skills and `~/.lpm` rather than root's.
 
 Building by hand is possible but has a trap worth knowing: the build must go
-through the Tauri CLI (`npx tauri build --no-bundle`). A plain
-`cargo build --release` produces a binary that still points at the dev server and
-shows "Could not connect to 127.0.0.1" on a machine with no dev server running.
+through the Tauri CLI. In `desktop/frontend`:
+
+```sh
+npx tauri build --no-bundle --features headless -- --no-default-features
+npm run build:headless    # the page, in dist-headless/
+```
+
+Put `dist-headless/` beside the binary as `page/`, and Node 20 or newer as
+`node/bin/node` (or on `PATH`). A plain `cargo build --release` produces a binary
+that still takes itself for a dev build served from `127.0.0.1`.
 
 ## Hosts with no service manager
 
@@ -74,21 +85,21 @@ A container is not a small VM: its PID 1 is whatever the image starts, usually a
 shell, and `systemctl` either isn't there or answers "System has not been booted
 with systemd". There is nothing to install a unit into. On such a machine the
 installer puts `hostctl.sh` in `/opt/lpm`, links it onto `PATH` as `lpm-host`,
-and starts the same three processes under it:
+and starts the app under it:
 
 ```sh
-lpm-host start     # display, window manager, app — detached
+lpm-host start     # the app, detached
 lpm-host status    # whether lpm is running here, and where its log is
-lpm-host stop      # those three, and nothing else
+lpm-host stop      # the app, and nothing else
 lpm-host restart
 ```
 
-It keeps the same lifetimes the units do. The app is restarted if it dies and
+It keeps the same lifetimes the unit does. The app is restarted if it dies and
 left alone if it exits cleanly (`Restart=on-failure`), and a stop takes down only
-the display, the window manager and the app — the session daemon carrying this
-machine's services forks into its own session and scheduled job agents `setsid`
-away, so neither is in the supervisor's process group, which is the same split
-`KillMode=process` gives the unit.
+the app and its page — the session daemon carrying this machine's services forks
+into its own session and scheduled job agents `setsid` away, so neither is in the
+supervisor's process group, which is the same split `KillMode=process` gives the
+unit.
 
 **Nothing here survives the container restarting.** There is no boot to hook
 into, so a restarted container comes back with no lpm on it and the Mac sees a
@@ -99,35 +110,17 @@ that handled:
 /opt/lpm/hostctl.sh start && exec sleep infinity   # or whatever the image already runs
 ```
 
-Two container-specific things the installer can't fix for you:
-
-- **`/dev/shm`.** Docker's default is 64MB and WebKit renders through shared
-  memory. The installer says so if it sees a small one; `--shm-size=1g` when you
-  create the container is the fix.
-- **No session bus and no GPU.** The supervisor exports
-  `WEBKIT_DISABLE_DMABUF_RENDERER`, `WEBKIT_DISABLE_COMPOSITING_MODE`,
-  `LIBGL_ALWAYS_SOFTWARE` and `NO_AT_BRIDGE` for exactly this, since the
-  accessibility bridge otherwise waits on a D-Bus connection nothing will answer.
-  All of them are defaults: anything you set in `/etc/lpm/host.env` wins.
-
 `hostctl.sh` reads that same `host.env`, so a host set up this way takes its
 `SHELL` and anything else you put there from one file, as the unit does. The
 installer merges into that file rather than rewriting it — upgrades keep whatever
 you set — and owns exactly one line in it, `SHELL`, so re-running the installer is
 still how a login shell that was detected wrong gets corrected.
 
-Two things the supervisor sorts out for itself on the way up, both of which used
-to be a host that could never be updated again:
-
-- **The display is taken.** Some images run their own X server on `:99`. The
-  supervisor moves to the first free display above it and logs which one; nothing
-  outside the host depends on the number. `lpm-host status` names the one it
-  settled on.
-- **An lpm is running that nothing is supervising.** A supervisor killed outright
-  leaves the app, the window manager and the display up with nothing naming them.
-  `start` and `stop` both find that stack — by the app's own path and this host's
-  display number — and end it, rather than reporting that lpm is not running on a
-  machine where it plainly is.
+One thing the supervisor sorts out for itself on the way up, which used to be a
+host that could never be updated again: **an lpm is running that nothing is
+supervising.** A supervisor killed outright leaves the app up with nothing naming
+it. `start` and `stop` both find it — by the app's own path — and end it, rather
+than reporting that lpm is not running on a machine where it plainly is.
 
 ## Pairing
 
@@ -223,46 +216,32 @@ restarting lpm on the host itself.
 
 ## When it doesn't come up
 
-The failure mode to know: if the window manager isn't running, the app's window is
-created 10x10 and never mapped, so the page never executes. The app looks healthy
-in `systemctl status` and logs nothing useful. Confirm the display instead:
-
 ```sh
-systemctl status lpm-xvfb lpm-wm lpm      # lpm-host status, on a container
-DISPLAY=:99 xwininfo -root -children      # the app's window should not be 10x10
+systemctl status lpm                       # lpm-host status, on a container
+journalctl -u lpm -n 50                    # the app's log, its page's included
 sudo -H lpm status --json                  # windowReady: its page is running
 ```
 
 The app answers without its page, so `appReachable` alone doesn't say that tabs
-can open. When the page's process ends (a graphics driver fault, the kernel out
-of memory), the app logs `the web process of the main window crashed` and loads
-the page again: at once the first time, then up to a minute apart if it keeps
-ending. Terminals keep running through it. Until the page is back `lpm run` fails
-with an error, and automations wait for it.
+can open. The page is a Node process beside the app
+(`/opt/lpm/node/bin/node /opt/lpm/page/page.mjs`) whose console goes to the app's
+log. When it ends (the kernel out of memory, a fault), the app logs `the page of
+the main window ended` and starts it again: at once the first time, then up to a
+minute apart if it keeps ending. Terminals keep running through it, and their
+output keeps moving. Until the page is back `lpm run` fails with an error, and
+automations wait for it.
 
 On a container the app's own output goes to `~/.lpm/logs/host.log` rather than
 the journal — the supervisor writes its decisions there too, so a crash loop is
-visible as the restarts it is, and so is a display it had to move to or an
-unsupervised lpm it stopped on the way up. `DISPLAY=:99` in the commands above is
-the default, not a promise: take the number from `lpm-host status`.
+visible as the restarts it is, and so is an unsupervised lpm it stopped on the
+way up.
 
 Ask the app, not the port: nothing listens on 8766 until you pair, so a missing
 listener on a host you haven't paired yet is the normal state and says nothing
-about whether the app is healthy. `libEGL warning: DRI3 error` in the log is
-expected — there's no GPU.
+about whether the app is healthy.
 
-A host that has a GPU draws lpm's page on it, though nobody sees that page, so a
-driver fault can end the page. To draw it on the CPU instead, add these to
-`/etc/lpm/host.env` and run `sudo systemctl restart lpm`:
-
-```sh
-LIBGL_ALWAYS_SOFTWARE=1
-WEBKIT_DISABLE_DMABUF_RENDERER=1
-WEBKIT_DISABLE_COMPOSITING_MODE=1
-```
-
-Terminals on the host get these too, so an OpenGL program started in one also
-runs on the CPU unless you unset them there.
+Nothing on the host is drawn, terminals included. Their output still reaches
+every computer and phone that opens them.
 
 One consequence of the app and the session daemon having separate lifetimes: the
 daemon captures its environment when it starts, so editing `/etc/lpm/host.env`

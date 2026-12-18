@@ -1,10 +1,11 @@
 //! One AI at a time on a project's merge conflicts, whoever asked for it: the
 //! desktop's Merge dialog or a phone. Phones are told each step
 //! (remote/conflicts.rs), so one that was locked meanwhile finds it still going.
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// A run started, said what it's doing, or ended.
 pub(crate) const EVENT: &str = "merge-conflict-run";

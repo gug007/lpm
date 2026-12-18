@@ -6,10 +6,10 @@ use super::agent_screen::{cols, gone, input_on_screen, is_claude, on_screen, unt
 use super::RemoteHub;
 use crate::agent_rewind::shows_input;
 use crate::agent_status_screen::{self as screen, StatusGroup, StatusWindow};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
-use tauri::AppHandle;
 
 /// The phone may send `agentStatus`.
 pub(super) const FEATURE: &str = "agentStatus";

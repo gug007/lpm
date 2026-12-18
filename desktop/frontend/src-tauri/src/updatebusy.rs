@@ -5,10 +5,11 @@
 // after a restart, but not those. Terminals the terminal host runs hold
 // nothing back: the restart leaves them running (termkeep.rs).
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Busy {

@@ -1,8 +1,8 @@
 //! The scripts a project's copies run, read and changed from a phone as the
 //! desktop's Duplicate dialog does (copy_scripts.rs).
 use crate::copy_scripts as scripts;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::AppHandle;
 
 pub(super) fn reply(app: &AppHandle, t: &str, v: &Value) -> Value {
     let field = |k: &str| v[k].as_str().unwrap_or_default().to_string();

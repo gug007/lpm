@@ -10,12 +10,13 @@ use crate::config;
 use crate::configclassify::{
     fold_event, settings_changed, settings_digests, touches_skills, Dirty,
 };
+use crate::rt::AppHandle;
 use crate::syncsurface::sync_global_dirs;
 use std::path::PathBuf;
 use std::sync::mpsc::{sync_channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const SETTLE: Duration = Duration::from_millis(500);
 

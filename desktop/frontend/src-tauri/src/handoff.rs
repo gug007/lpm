@@ -15,6 +15,7 @@ use crate::handoffhost::{CHUNK_BYTES, MAX_PACK_BYTES, MAX_SESSION_BYTES};
 use crate::handoffland::{self, Handed};
 use crate::peerclient::PeerClientHub;
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 use tempfile::TempPath;
 
 pub(crate) const QUICK_TIMEOUT: Duration = Duration::from_secs(30);

@@ -71,7 +71,7 @@ pub struct Anchor {
 /// Mail, AirDrop and any messenger that takes images.
 #[tauri::command(async)]
 pub fn share_png_image(
-    app: tauri::AppHandle,
+    app: crate::rt::AppHandle,
     b64_data: String,
     name: String,
     anchor: Anchor,
@@ -85,7 +85,7 @@ pub fn share_png_image(
 }
 
 #[cfg(target_os = "macos")]
-fn show_share_sheet(app: &tauri::AppHandle, path: &Path, anchor: Anchor) -> Result<(), String> {
+fn show_share_sheet(app: &crate::rt::AppHandle, path: &Path, anchor: Anchor) -> Result<(), String> {
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
     use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
@@ -117,7 +117,11 @@ fn show_share_sheet(app: &tauri::AppHandle, path: &Path, anchor: Anchor) -> Resu
 }
 
 #[cfg(not(target_os = "macos"))]
-fn show_share_sheet(_app: &tauri::AppHandle, _path: &Path, _anchor: Anchor) -> Result<(), String> {
+fn show_share_sheet(
+    _app: &crate::rt::AppHandle,
+    _path: &Path,
+    _anchor: Anchor,
+) -> Result<(), String> {
     Err("Sharing to apps works on macOS; copy or save the image instead".into())
 }
 

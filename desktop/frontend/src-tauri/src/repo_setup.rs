@@ -3,10 +3,11 @@
 //! user says yes.
 use crate::config::{self, ServiceFull};
 use crate::detect::other_tools::{self, ToolService};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// What adopting a folder writes when its files say nothing to run.
 const PLACEHOLDER: &str = "echo 'configure me'";

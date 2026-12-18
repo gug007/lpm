@@ -12,11 +12,12 @@
 // Pause/Resume are SIGSTOP/SIGCONT; Stop wakes (SIGCONT) then kills. Windows
 // has no such signals, so it suspends and resumes the process's threads.
 use crate::config;
+use crate::rt::AppHandle;
 use std::io::{BufRead, Write};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 const NOT_INSTALLED: &str = "Kokoro isn't installed. Install it in Settings → Text to Speech.";
 

@@ -8,6 +8,7 @@
 // use `--update` (never clobber a newer file on the other side) + `--force`.
 // Windows has no usable rsync and moves tar streams instead (sshsync_tar.rs).
 use crate::config::{self, SshSettings};
+use crate::rt::AppHandle;
 use notify::{RecursiveMode, Watcher};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -18,7 +19,7 @@ use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const PULL_TTL: Duration = Duration::from_secs(5); // skip re-pull within this window
 const SYNC_DEBOUNCE: Duration = Duration::from_millis(1500); // coalesce fs bursts

@@ -5,11 +5,12 @@
 // takes the plan windows its stream reports (`rate_limit_event`), as a fresh
 // reading of that account.
 use crate::agent_limits::{AgentLimitsStore, LimitWindow, ProviderLimits};
+use crate::rt::AppHandle;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const TIMEOUT: Duration = Duration::from_secs(90);
 

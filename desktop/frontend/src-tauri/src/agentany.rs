@@ -18,6 +18,7 @@ use crate::agentexec::{self, Along, Ask, Failed};
 use crate::agentlook::{able, pick, Place, Reserved, Taken};
 use crate::agentrace::{DENIED, HERE, NONE_ON, STOPPED};
 use crate::peerclient::{is_lost, take_computer, PeerClientHub, PEER_REQUEST_TIMED_OUT};
+use crate::rt::AppHandle;
 use crate::runfolder::{Sent, CODE_GONE};
 use crate::runqueue::{Turn, TURN_GONE};
 use crate::runresults::Before;
@@ -26,7 +27,7 @@ use crate::workruns::{self, Run};
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Write};
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Past this many computers lost in the middle of one command, something else is
 /// wrong than a computer going to sleep.

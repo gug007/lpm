@@ -9,12 +9,13 @@ use super::{
     relay_body, relay_client, scoped_devices, seal_push, Delivery, RemoteHub,
 };
 use crate::remotestore::load_config;
+use crate::rt::AppHandle;
 use crate::tell_when::{self, Closing, News, Wait};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, SyncSender};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `tellWhen`, `tellWhenCancel` and `tellWhenList`, and hears
 /// `terminalRun`. Left out for a phone another computer relays here: its

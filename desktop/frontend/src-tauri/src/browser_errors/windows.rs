@@ -1,7 +1,8 @@
 //! WebView2 has one way for a page to post to the app that shows it, and Tauri
 //! listens on it too. Tauri reads only messages that are strings, so the page
 //! sends an object, which only this listener reads.
-use tauri::{AppHandle, Manager, Webview};
+use crate::rt::{AppHandle, Webview};
+use tauri::Manager;
 use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
 use windows_core::PWSTR;
 

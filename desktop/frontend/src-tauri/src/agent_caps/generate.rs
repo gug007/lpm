@@ -82,7 +82,7 @@ fn run_dir(cwd: &str) -> String {
 /// `gen_id`.
 #[tauri::command(async)]
 pub fn generate_agent_skill(
-    app: tauri::AppHandle,
+    app: crate::rt::AppHandle,
     cli: String,
     model: String,
     effort: String,

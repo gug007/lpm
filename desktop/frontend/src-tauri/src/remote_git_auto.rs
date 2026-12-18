@@ -8,13 +8,13 @@
 // end, keeps the latest state per project, and broadcasts every change to all
 // paired phones; a phone that reconnects asks `gitAutoState` to catch up.
 use crate::aigen_limit::{Ai, Retry};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::AppHandle;
 
 const PENDING: &str = "pending";
 const RUNNING: &str = "running";

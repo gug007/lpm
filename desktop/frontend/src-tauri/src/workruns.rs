@@ -1,11 +1,12 @@
 //! The commands that run on a project's code for `lpm exec` now, or wait to
 //! (agentexec.rs, agentany.rs), as the menu at its foot lists them, and the stop
 //! the user gives one there.
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// With the project whose menu it is, or nothing when it may be any.
 pub(crate) const CHANGED_EVENT: &str = "work-sharing-changed";

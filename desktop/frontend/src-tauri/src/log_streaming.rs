@@ -3,6 +3,7 @@
 // when a pane's content changes. Keyed by project FILE name here, and by
 // connection too for a paired Mac's windows (peerlogwatch.rs). Uses a std thread
 // + AtomicBool cancel flag (PTY-style; no tokio).
+use crate::rt::AppHandle;
 use crate::{config, sessions};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -10,7 +11,7 @@ use std::hash::Hash;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 const CAPTURE_LINES: i64 = 1000;
 const POLL: Duration = Duration::from_millis(500);

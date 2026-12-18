@@ -8,11 +8,11 @@ pub(crate) mod models;
 mod plan;
 pub(crate) mod providers;
 
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
-use tauri::AppHandle;
 
 use approval::{Decision, Request};
 use models::{Kind, Provider};

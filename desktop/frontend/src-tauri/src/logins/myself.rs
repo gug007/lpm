@@ -4,10 +4,10 @@
 // after an agent's sign-in.
 use super::capture::{self, Watch};
 use super::{activity, health, sites};
+use crate::rt::AppHandle;
 use crate::signin::approval::Request;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use tauri::AppHandle;
 
 struct Open {
     url: String,

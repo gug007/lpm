@@ -11,9 +11,9 @@ use crate::jobs::event_runs;
 use crate::pr_watch_state::{Pull, RepoState, Review};
 use crate::pr_watch_text as text;
 use crate::repo_watch::{listeners, local_repos, Checkout, Turn, TICK};
+use crate::rt::AppHandle;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
-use tauri::AppHandle;
 
 pub fn start(app: AppHandle) {
     let _ = std::thread::Builder::new()

@@ -6,6 +6,7 @@
 // calls and a mid-open key import can't publish a stale store.
 use crate::notes_blobs::BlobStore;
 use crate::notes_store::{Attachment, Chat, Message, SearchHit, Store};
+use crate::rt::AppHandle;
 use crate::{config, vault};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -14,7 +15,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, State};
+use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
 const MAX_DROPPED_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
