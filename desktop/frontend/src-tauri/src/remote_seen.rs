@@ -1,10 +1,11 @@
 // Seen and archived agents from the phone (status/seen.rs): the same archive,
 // mark-seen and mark-unread the desktop sidebar offers. No replies — the
 // `status-changed` a change emits refreshes the desktop and every phone.
+use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use serde_json::Value;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// The phone may send `archiveStatus`, `markStatusSeen` and `markStatusUnread`,
 /// and gets `seenEntries`, `seen` and `seenAgentsShown`.

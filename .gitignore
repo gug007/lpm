@@ -5,6 +5,7 @@ docs/superpowers/
 
 # Desktop app
 desktop/frontend/dist/
+desktop/frontend/dist-headless/
 desktop/frontend/node_modules/
 desktop/frontend/src-tauri/target/
 

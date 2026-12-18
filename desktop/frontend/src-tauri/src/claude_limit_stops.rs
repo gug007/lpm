@@ -7,10 +7,11 @@ use crate::agent_limits::now_secs;
 use crate::claude_dirs::MAIN_LOGIN;
 use crate::claude_limit_hits::Stop;
 use crate::claude_pool_pick::{live, Member, Pick, PickKind, Skip, Win};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static STOPS: Mutex<Vec<TabStop>> = Mutex::new(Vec::new());

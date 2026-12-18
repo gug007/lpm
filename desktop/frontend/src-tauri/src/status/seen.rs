@@ -8,11 +8,12 @@ use super::{
     is_agent_key, now_millis, retain_in, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR,
 };
 use crate::config;
+use crate::rt::AppHandle;
 use serde_json::Value;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 const MINUTE_MS: i64 = 60_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;

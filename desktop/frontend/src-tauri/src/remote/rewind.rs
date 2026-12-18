@@ -8,12 +8,13 @@ use super::agent_screen::{gone, input_on_screen, is_claude, on_screen, until, PO
 use super::RemoteHub;
 use crate::agent_checkpoint_restore as checkpoints;
 use crate::agent_rewind::{self as screen, RESTORE_BOTH, RESTORE_CHAT};
+use crate::rt::AppHandle;
 use crate::status::{is_live, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `rewindAgent`.
 pub(super) const FEATURE: &str = "rewindAgent";

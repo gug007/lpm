@@ -6,6 +6,7 @@
 // the suggestions list is empty in practice (only a manually-forwarded port is
 // "marked", and it's then filtered out as already-forwarding). Manual forwarding
 // works end-to-end. Frontend is event-driven: it refetches on "ports-changed".
+use crate::rt::AppHandle;
 use crate::{config, osproc, ports};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -15,7 +16,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(4);
 const DIAL_TIMEOUT: Duration = Duration::from_millis(200);

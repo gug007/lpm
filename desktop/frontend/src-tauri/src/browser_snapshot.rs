@@ -21,7 +21,7 @@ pub(crate) struct Clip {
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn capture(wv: &tauri::Webview, clip: Clip) -> Option<String> {
+pub(crate) fn capture(wv: &crate::rt::Webview, clip: Clip) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD as B64, Engine};
     use block2::RcBlock;
     use objc2::msg_send;
@@ -99,25 +99,25 @@ fn png_of(image: *mut objc2::runtime::AnyObject) -> Option<Vec<u8>> {
 /// WebView2 has no snapshot of a rect, so this asks Chromium's DevTools
 /// protocol, whose clip is in page coordinates (scroll included).
 #[cfg(windows)]
-pub(crate) fn capture(wv: &tauri::Webview, clip: Clip) -> Option<String> {
+pub(crate) fn capture(wv: &crate::rt::Webview, clip: Clip) -> Option<String> {
     screenshot(wv, capture_params(clip))
 }
 
 /// The page as it shows now, as base64 JPEG.
 #[cfg(windows)]
-pub(crate) fn capture_visible(wv: &tauri::Webview) -> Option<String> {
+pub(crate) fn capture_visible(wv: &crate::rt::Webview) -> Option<String> {
     let params = serde_json::json!({ "format": "jpeg", "quality": 90 });
     screenshot(wv, params.to_string())
 }
 
 /// Only Windows needs one: macOS darkens the page itself (page_holes/macos.rs).
 #[cfg(not(windows))]
-pub(crate) fn capture_visible(_wv: &tauri::Webview) -> Option<String> {
+pub(crate) fn capture_visible(_wv: &crate::rt::Webview) -> Option<String> {
     None
 }
 
 #[cfg(windows)]
-fn screenshot(wv: &tauri::Webview, params: String) -> Option<String> {
+fn screenshot(wv: &crate::rt::Webview, params: String) -> Option<String> {
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
     use windows_core::HSTRING;
 
@@ -173,7 +173,7 @@ fn screenshot_data(json: &str) -> Option<String> {
 
 // Linux has no in-pane page (see browser.rs), so there is nothing to photograph.
 #[cfg(target_os = "linux")]
-pub(crate) fn capture(_wv: &tauri::Webview, _clip: Clip) -> Option<String> {
+pub(crate) fn capture(_wv: &crate::rt::Webview, _clip: Clip) -> Option<String> {
     None
 }
 

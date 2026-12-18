@@ -9,12 +9,13 @@
 // readConfig/saveConfig verbs (remote.rs) round-trip through the exact same
 // logic as the desktop commands — no duplicate-parent/rename drift.
 use crate::config;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 static CONFIG_APPLY_LOCK: Mutex<()> = Mutex::new(());
 

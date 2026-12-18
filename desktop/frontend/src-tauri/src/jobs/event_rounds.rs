@@ -10,9 +10,9 @@ use super::{
     SKIPPED_CI_ROUNDS, SKIPPED_REVIEW_ROUNDS,
 };
 use crate::ci_fix_loop_rules::MAX_ROUNDS;
+use crate::rt::AppHandle;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use tauri::AppHandle;
 
 #[derive(Debug, PartialEq)]
 enum Round {

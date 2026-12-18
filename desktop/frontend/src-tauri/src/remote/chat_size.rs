@@ -5,7 +5,8 @@
 //! big enough. The twin of coveredSize.ts, which does it for a window here.
 use crate::control::ControlState;
 use crate::pty;
-use tauri::{AppHandle, Manager};
+use crate::rt::AppHandle;
+use tauri::Manager;
 
 const COLS: u16 = 80;
 const ROWS: u16 = 45;

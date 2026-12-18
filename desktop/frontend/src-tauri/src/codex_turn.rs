@@ -8,9 +8,10 @@ use crate::agent_conversation_codex::error;
 use crate::agent_last_answer::{collect_tail, complete_lines, transcript_path};
 use crate::agent_usage::timestamp_millis;
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use crate::status::StatusEntry;
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const TAIL_BYTES: u64 = 64 << 10;
 /// A turn that has written this much since it began is taken to be going on.

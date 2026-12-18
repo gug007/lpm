@@ -18,10 +18,11 @@ pub use def::Agent;
 pub use form::{Form, ServerInput};
 pub use list::Row;
 
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const CHANGED_EVENT: &str = "mcp-servers-changed";
 

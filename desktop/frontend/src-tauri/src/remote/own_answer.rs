@@ -5,10 +5,10 @@
 use super::agent_screen::{input_on_screen, is_claude, until};
 use super::RemoteHub;
 use crate::agent_rewind as screen;
+use crate::rt::AppHandle;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
-use tauri::AppHandle;
 
 const ESC: &str = "\x1b";
 /// Claude puts the answer back as the question closes, well inside this.

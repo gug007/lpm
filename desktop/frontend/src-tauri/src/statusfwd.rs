@@ -8,11 +8,12 @@
 // can't connect a forward to a local AF_UNIX socket.
 use crate::config::{self, SshSettings};
 use crate::osproc;
+use crate::rt::AppHandle;
 use std::collections::{HashMap, HashSet};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(8);
 const WATCHDOG_INTERVAL: Duration = Duration::from_secs(20);

@@ -3,9 +3,10 @@
 // ValidateTemplateRefs (needs the unported extends/template-resolution graph)
 // — we validate YAML syntax only.
 use crate::config;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::io::ErrorKind;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 #[derive(Serialize)]
 pub struct TemplateInfo {

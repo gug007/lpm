@@ -9,6 +9,7 @@
 // long enough to notice can be shown.
 use crate::gitbringapply::next_chunk;
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use crate::upload::basename;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -19,7 +20,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 const BEGIN_TIMEOUT: Duration = Duration::from_secs(15);
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(60);

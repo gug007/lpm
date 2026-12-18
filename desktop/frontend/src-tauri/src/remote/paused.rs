@@ -1,10 +1,11 @@
 //! A paused agent on the phones (pausedturn.rs): the notice that it is still
 //! paused, and Mark as finished sent back from the phone.
 use super::{alert_payload, mac_alert, PushJob, RemoteHub};
+use crate::rt::AppHandle;
 use crate::sound::StatusSound;
 use crate::status::STATUS_DONE;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `finishPaused`.
 pub const FEATURE: &str = "finishPaused";

@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::rt::AppHandle;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 use crate::config::{ensure_ssh_control_dir, SshSettings};
 use crate::file_browser::{checked_rel, host_target};

@@ -6,13 +6,14 @@
 use crate::notifychannels::NotificationEvent;
 use crate::pull_request::{branch_pull_request_with_merge, PullRequestInfo};
 use crate::pull_request_merge::{held_by_rules, merge, method_flag};
+use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const EVENT: &str = "pr-merge-watch";
 

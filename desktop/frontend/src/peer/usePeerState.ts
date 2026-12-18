@@ -143,7 +143,7 @@ export interface PeerClient {
   // connect. Empty until its next connect for an entry paired before hosts sent
   // it — treat unknown as a Mac, never as Linux.
   platform?: string;
-  // Whether nobody is at the machine: a host under Xvfb rather than someone's
+  // Whether nobody is at the machine: a Linux host rather than someone's
   // desktop. null from a build that predates it, where Linux always meant a host
   // (see peer/platform.ts).
   headless?: boolean | null;

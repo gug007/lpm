@@ -7,12 +7,13 @@
 use crate::agent_usage::{agent_usage_stats, AgentUsageStats};
 use crate::agent_usage_merge::merge;
 use crate::peerclient::{PeerClientHub, PhoneMachine};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 pub(crate) const ALL: &str = "all";
 pub(crate) const LOCAL: &str = "local";

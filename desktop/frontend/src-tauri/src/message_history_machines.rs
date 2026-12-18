@@ -13,8 +13,9 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 use crate::message_history::{self, HistoryRow, MessageHistoryState, QueryInput};
 use crate::peerclient::PeerClientHub;

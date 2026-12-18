@@ -2,12 +2,12 @@
 // A copy that speaks its local app API records for lpm, which draws its own
 // recorder (voicetotext_api.rs); an older copy is toggled through its URL
 // scheme and pastes into the focused field itself.
+use crate::rt::AppHandle;
 use crate::talkplan::TalkProject;
 #[cfg(target_os = "macos")]
 use crate::voicetotext_api::{self as api, Unavailable};
 #[cfg(target_os = "macos")]
 use std::process::Command;
-use tauri::AppHandle;
 
 #[tauri::command]
 pub fn voice_to_text_available() -> bool {

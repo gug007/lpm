@@ -3,7 +3,7 @@
 // panes show other sites and keep their own size. Every window applies the
 // saved size when it starts; a change made in one reaches the others here.
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, Runtime, Webview};
+use tauri::{Emitter, Manager, Runtime, Webview};
 
 /// The sizes Settings offers, smallest first.
 const SIZES: [f64; 4] = [0.9, 1.0, 1.1, 1.25];
@@ -48,7 +48,11 @@ pub(crate) fn zoom_new<R: Runtime>(webview: &Webview<R>) {
 /// Draw every page lpm owns at `size` and answer with the size applied. A
 /// window starting up asks for the size already in effect: only it is drawn.
 #[tauri::command(async)]
-pub fn set_interface_size(app: AppHandle, webview: Webview, size: f64) -> f64 {
+pub fn set_interface_size(
+    app: crate::rt::AppHandle,
+    webview: crate::rt::Webview,
+    size: f64,
+) -> f64 {
     let zoom = snap(size);
     let was = std::mem::replace(&mut *ZOOM.lock().unwrap_or_else(|e| e.into_inner()), zoom);
     if was == zoom {

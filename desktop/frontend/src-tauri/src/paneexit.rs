@@ -4,10 +4,11 @@
 //! Without it a service that died kept its green dot until something else made
 //! the projects reload. autorestart.rs takes the same look to bring back the
 //! ones that are set to.
+use crate::rt::AppHandle;
 use crate::sessionproto::PaneInfo;
 use std::collections::BTreeSet;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const POLL: Duration = Duration::from_secs(1);
 

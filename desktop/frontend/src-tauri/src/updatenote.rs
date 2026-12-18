@@ -5,12 +5,13 @@
 // to the work running then: the agents the terminal host kept, counted again
 // once it has handed them back, and whatever stopped with lpm.
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

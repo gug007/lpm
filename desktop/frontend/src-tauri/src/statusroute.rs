@@ -7,6 +7,7 @@
 // every transition to all of its Macs (sound.rs).
 use crate::notifychannels::NotificationEvent;
 use crate::quiethours::Standing;
+use crate::rt::AppHandle;
 use crate::sound::{StatusSound, STATUS_SOUND_EVENT};
 use crate::status::{now_millis, StatusEntry, STATUS_RUNNING};
 use serde_json::json;
@@ -14,7 +15,6 @@ use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
-use tauri::AppHandle;
 
 #[derive(Default)]
 struct Activity {

@@ -5,10 +5,11 @@
 // rebuilt from the panes' service labels on every read. Remote projects run each pane
 // through ssh (see config::ssh_command_line). Deferred to Phase 4b: port
 // pollers/forwards and the unix-socket status server.
+use crate::rt::AppHandle;
 use crate::{config, sessions};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 #[derive(Clone, Default)]
 pub struct RunState {

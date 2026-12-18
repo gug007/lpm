@@ -11,12 +11,13 @@
 //! were scripts has no such line, and its branch tells.
 use crate::config::{self, repo_trust};
 use crate::copy_script_run;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_norway::Value as Yaml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const OPT_OUT: &str = "copyScripts";
 /// The phone may send `copyScripts`, `setCopyScripts` and `allowCopyScripts`.

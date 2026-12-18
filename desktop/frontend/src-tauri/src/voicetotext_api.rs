@@ -3,6 +3,7 @@
 // voice-to-text repo). lpm keeps one connection, sends start/stop/cancel, and
 // forwards every event to the webview, which draws its own recorder.
 use crate::ipc::UnixStream;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -11,7 +12,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const EVENT: &str = "voice-to-text";
 

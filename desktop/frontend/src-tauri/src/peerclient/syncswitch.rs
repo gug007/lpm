@@ -10,9 +10,10 @@
 //! person here sees what would change before it runs (FirstSyncPrompt.tsx).
 use super::{autosync_engine, emit_state_changed, is_linux_host, PeerClientHub, PeerConn};
 use crate::peer::{self, PeerConfig, PeerDevice, PeerEntry, PeerHub};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 
 /// Whether to ask about sync with this computer: the two never synced and
 /// nobody has chosen on either of them. A server is never asked about.

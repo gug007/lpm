@@ -5,8 +5,9 @@
 // none lives in the global config, which holds far more than jobs. So the job
 // editor writes only its `jobs:` here, one job at a time, answered in Rust so a
 // host whose page is busy or down still takes it.
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// Advertised in `ready`: this host answers SAVE_CMD and DELETE_CMD.
 pub(crate) const HOST_JOBS_FEATURE: &str = "hostJobs";

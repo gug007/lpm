@@ -8,8 +8,9 @@
 // one, so with a page open the main window would look closed.
 use crate::bounds::{self, read_logical_bounds, valid_bounds};
 use crate::config;
+use crate::rt::{AppHandle, WebviewWindow, Window};
 use std::sync::Arc;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewWindow, Window, WindowEvent};
+use tauri::{LogicalPosition, LogicalSize, Manager, WindowEvent};
 
 pub fn attach(win: &WebviewWindow) {
     let app = win.app_handle().clone();

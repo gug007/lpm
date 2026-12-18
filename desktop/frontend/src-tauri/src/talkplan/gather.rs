@@ -2,9 +2,10 @@
 //! projects, the agents its window offers, open agent tabs and saved to-dos.
 use super::{TalkAction, TalkAgent, TalkCan, TalkProject, TalkTab, TalkTodo};
 use crate::gitbringrun::string_of;
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 fn names_of(p: &Value, key: &str) -> Vec<Value> {
     p.get(key)

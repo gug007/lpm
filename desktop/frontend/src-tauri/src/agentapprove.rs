@@ -5,13 +5,14 @@
 // yes never lets the tab run commands. A yes for the whole project is kept with
 // the project's computers (agentgrant.rs).
 use crate::agentexec::TICK;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub(crate) const REQUEST_EVENT: &str = "agent-files-request";
 const WAIT: Duration = Duration::from_secs(5 * 60);

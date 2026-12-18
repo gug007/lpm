@@ -1,19 +1,20 @@
 #!/bin/sh
 # Run lpm on a machine with no service manager.
 #
-# The supported host is a systemd box, where the stack is three units —
-# lpm-xvfb, lpm-wm, lpm — and this file is never installed. A container is the
-# other common shape: a rented GPU box, a dev sandbox, anything whose PID 1 is a
-# shell. There is nothing there to install a unit into, so this is the same
-# stack expressed as one supervised process tree.
+# The supported host is a systemd box, where the app is the lpm unit and this
+# file is never installed. A container is the other common shape: a rented GPU
+# box, a dev sandbox, anything whose PID 1 is a shell. There is nothing there to
+# install a unit into, so this is the same unit expressed as one supervised
+# process tree.
 #
 #     lpm-host start|stop|restart|status
 #
-# It brings up the virtual display, the window manager and the app, restarts the
-# app if it dies, and on stop takes down exactly its own three processes.
-# Services and scheduled job agents survive: lpm's session daemon forks into its
-# own session and job agents `setsid` away, so neither is in this process group.
-# That is the same lifetime split KillMode=process gives the unit.
+# It starts the app, restarts it if it dies, and on stop takes down exactly that
+# one process. There is no display to bring up first: the app's page runs in
+# Node beside it. Services and scheduled job agents survive: lpm's session
+# daemon forks into its own session and job agents `setsid` away, so neither is
+# in this process group. That is the same lifetime split KillMode=process gives
+# the unit.
 #
 # What it deliberately does NOT do is survive the container. Nothing here runs
 # at boot, because a container has no boot — if it restarts, this has to run
@@ -32,6 +33,11 @@ set -u
 # Before the settings below rather than inside `supervise`, and that ordering is
 # load-bearing: `stop` has to work out the same pid file path that the running
 # supervisor wrote, and it can only do that if both read the same file.
+#
+# A display is the one thing not taken from whoever ran this: the unit starts
+# with none, and an SSH session's forwarded one would outlive its session in
+# every terminal opened here. host.env can still name one.
+unset DISPLAY WAYLAND_DISPLAY
 ENV_FILE=${LPM_ENV_FILE:-/etc/lpm/host.env}
 if [ -r "$ENV_FILE" ]; then
     set -a
@@ -45,15 +51,7 @@ PREFIX=${LPM_PREFIX:-/opt/lpm}
 # manager that specifier is literally /root, so a container install that used a
 # different home would put ~/.lpm somewhere the other paths don't look.
 SERVICE_HOME=${LPM_HOME:-/root}
-DISPLAY_NUM=${LPM_DISPLAY:-99}
-# How far above that to look when the configured display turns out to be taken.
-# Seventeen X servers on one machine is not a busy host, it is a wrong
-# LPM_DISPLAY, and saying so beats hunting up to :99999.
-DISPLAY_SCAN=16
 APP=${LPM_APP:-$PREFIX/lpm-desktop}
-XVFB=${LPM_XVFB:-Xvfb}
-WM=${LPM_WM:-matchbox-window-manager}
-SCREEN=${LPM_SCREEN:-1400x900x24}
 # The unit's RestartSec, and its Restart=on-failure: a clean exit is the app
 # being told to quit, and restarting that would make the host unstoppable.
 RESTART_SEC=${LPM_RESTART_SEC:-5}
@@ -66,8 +64,8 @@ usage() {
     cat <<EOF
 Usage: lpm-host start|stop|restart|status
 
-  start     Bring up the display, the window manager and lpm, detached.
-  stop      Stop those three. Services and agents keep running.
+  start     Start lpm, detached.
+  stop      Stop it. Services and agents keep running.
   restart   Both, in that order.
   status    Whether lpm is running here, and where its log is.
 EOF
@@ -188,53 +186,43 @@ stop_pid() {
         i=$((i + 1))
     done
     alive "$p" && kill -KILL "$p" 2>/dev/null
-    # Reap it. These are the supervisor's own children, and a crash loop that
-    # never collects them leaves two zombies per restart on a process that is
-    # expected to run for months. Returns at once — it is already dead.
+    # Reap it, when it is this shell's own child. Returns at once — it is
+    # already dead.
     wait "$p" 2>/dev/null
     return 0
 }
 
-display_up() {
-    d=${1:-$DISPLAY_NUM}
-    if command -v xdpyinfo >/dev/null 2>&1; then
-        xdpyinfo -display ":$d" >/dev/null 2>&1
-    else
-        [ -S "/tmp/.X11-unix/X$d" ]
-    fi
-}
-
-# The first display above the configured one that nothing answers on.
-free_display() {
-    n=$((DISPLAY_NUM + 1))
-    last=$((DISPLAY_NUM + DISPLAY_SCAN))
-    while [ "$n" -le "$last" ]; do
-        display_up "$n" || { printf '%s\n' "$n"; return 0; }
-        n=$((n + 1))
-    done
-    return 1
-}
-
 # An lpm running here that this supervisor does not own. A supervisor killed
-# outright — OOM, `kill -9`, a container losing its PID 1 — leaves the app, the
-# window manager and the display running with nothing left on the machine naming
-# them, and so does a stack somebody brought up by hand. Every later start then
-# found the display taken and gave up, which made the host impossible to update
-# from the Mac: the installer's `restart` stops what the pid file names, and the
-# pid file named nothing.
+# outright — OOM, `kill -9`, a container losing its PID 1 — leaves the app
+# running with nothing left on the machine naming it, and so does an app somebody
+# started by hand. The installer's `restart` stops what the pid file names, and
+# the pid file names nothing.
 #
-# Stopped rather than worked around: a second app against the same ~/.lpm is a
+# Stopped rather than run alongside: a second app against the same ~/.lpm is a
 # worse failure than the one being fixed. Only reached once read_pid has said
-# nothing of ours is alive, and only the app's own path and this host's display
-# number are matched — an X server on another display is not ours to end. The
-# window manager would exit with the display anyway; it goes explicitly so that
-# it doesn't depend on that.
+# nothing of ours is alive, and only the app's own path is matched.
 reclaim_orphans() {
     orphans=$(prog_pids "$APP")
     [ -n "$orphans" ] || return 1
     for p in $orphans; do stop_pid "$p" 10; done
-    for p in $(prog_pids "$WM"); do stop_pid "$p" 5; done
-    for p in $(prog_pids "$XVFB" ":$DISPLAY_NUM"); do stop_pid "$p" 5; done
+    return 0
+}
+
+# For a host upgraded from the supervisor before this one, which also ran an X
+# display and a window manager for the app. Killed outright, it left both up,
+# and nothing here starts or stops either any more. Its pid file is the trace:
+# only it wrote a display=:N line and the pid file written now has none, so this
+# does anything at most once. Only what it started — the window manager by name
+# and the X server on that display, never one on any other — and the app first,
+# because it draws into that display.
+stop_old_display() {
+    d=$(sed -n 's/^display=://p' "$PID_FILE" 2>/dev/null | sed -n 1p)
+    case "$d" in
+        '' | *[!0-9]*) return 0 ;;
+    esac
+    reclaim_orphans || :
+    for p in $(prog_pids matchbox-window-manager); do stop_pid "$p" 5; done
+    for p in $(prog_pids Xvfb ":$d"); do stop_pid "$p" 5; done
     return 0
 }
 
@@ -243,10 +231,7 @@ reclaim_orphans() {
 # The long-running half. Runs in the foreground of a detached process that
 # `start` spawns; everything it writes is already going to the log.
 
-XVFB_PID=
-WM_PID=
 APP_PID=
-DISPLAY_NOTED=
 
 # The app's own `ssh -N` forwards are spawned with null stdio, so nothing ever
 # ends them on a broken pipe and there is no SIGTERM handler in the app to reap
@@ -270,74 +255,12 @@ sweep_forwards() {
     return 0
 }
 
-# The app first: it draws into the display, so taking the display first turns an
-# orderly shutdown into a crash the app might well log as one.
-teardown() {
-    stop_pid "${APP_PID:-}" 10
-    stop_pid "${WM_PID:-}" 5
-    stop_pid "${XVFB_PID:-}" 5
-    APP_PID=
-    WM_PID=
-    XVFB_PID=
-}
-
 on_term() {
     echo "[hostctl] stopping"
-    teardown
+    stop_pid "${APP_PID:-}" 10
     sweep_forwards
     rm -f "$PID_FILE"
     exit 0
-}
-
-start_display() {
-    if display_up; then
-        # Not ours: reclaim_orphans took down anything of lpm's before this ran.
-        # An image that runs its own X server on :99 is a real shape — a
-        # browser-automation base, a sandbox sharing /tmp/.X11-unix — and
-        # refusing to start there left a host nobody could update from the Mac,
-        # with the only advice ("set LPM_DISPLAY") not something the Mac can act
-        # on. So move: which display this host draws into is an implementation
-        # detail of this host, and nothing outside it depends on the number.
-        moved=$(free_display) || {
-            echo "[hostctl] :$DISPLAY_NUM and the $DISPLAY_SCAN displays above it are all in use — set LPM_DISPLAY to a free number" >&2
-            return 1
-        }
-        echo "[hostctl] display :$DISPLAY_NUM belongs to something else — using :$moved"
-        DISPLAY_NUM=$moved
-        export DISPLAY=":$DISPLAY_NUM"
-    fi
-    # An X server killed outright leaves its lock file behind, and the next start
-    # then refuses the display nothing is actually using. Only removed once the
-    # check above has established that no server is answering on it.
-    rm -f "/tmp/.X$DISPLAY_NUM-lock" 2>/dev/null
-    "$XVFB" ":$DISPLAY_NUM" -screen 0 "$SCREEN" -nolisten tcp &
-    XVFB_PID=$!
-    i=0
-    while [ "$i" -lt 50 ]; do
-        display_up && return 0
-        alive "$XVFB_PID" || {
-            echo "[hostctl] the virtual display exited immediately — is $XVFB installed?" >&2
-            return 1
-        }
-        sleep 0.2
-        i=$((i + 1))
-    done
-    echo "[hostctl] the virtual display never came up" >&2
-    return 1
-}
-
-# Not optional and not obvious: with a bare X server and no window manager the
-# app's window is created 10x10 and never mapped, so its page never runs. The app
-# looks perfectly healthy from the outside — this only shows up in a screenshot.
-start_wm() {
-    "$WM" -use_titlebar no &
-    WM_PID=$!
-    sleep 0.5
-    alive "$WM_PID" || {
-        echo "[hostctl] the window manager exited immediately — is $WM installed?" >&2
-        return 1
-    }
-    return 0
 }
 
 supervise() {
@@ -355,27 +278,6 @@ supervise() {
     # host.env was read at the top of this script, so everything it set is
     # already exported and already visible to the settings above.
     export HOME="$SERVICE_HOME"
-    export DISPLAY=":$DISPLAY_NUM"
-    # Defaults, not overrides: an operator who set any of these in host.env meant
-    # it. Every one of them is about a machine with no GPU and no session bus,
-    # which is every container this runs in.
-    #
-    # The DMABUF renderer and compositing path assume a real driver; under
-    # llvmpipe they range from wasteful to a blank window that logs nothing. The
-    # accessibility bridge is worse — with no session bus it blocks on a D-Bus
-    # connection that will never be answered, before the page ever runs.
-    : "${WEBKIT_DISABLE_DMABUF_RENDERER:=1}"
-    : "${WEBKIT_DISABLE_COMPOSITING_MODE:=1}"
-    : "${LIBGL_ALWAYS_SOFTWARE:=1}"
-    : "${GDK_BACKEND:=x11}"
-    : "${NO_AT_BRIDGE:=1}"
-    : "${GTK_A11Y:=none}"
-    export WEBKIT_DISABLE_DMABUF_RENDERER WEBKIT_DISABLE_COMPOSITING_MODE
-    export LIBGL_ALWAYS_SOFTWARE GDK_BACKEND NO_AT_BRIDGE GTK_A11Y
-    # The unit's Environment=LPM_HEADLESS=1: the same binary is also a desktop
-    # app, and this is what tells it nobody is at this machine.
-    : "${LPM_HEADLESS:=1}"
-    export LPM_HEADLESS
 
     # The unit's WorkingDirectory=%h. An image whose root account has no home
     # directory is a real thing, and the app keeps everything it owns under it.
@@ -383,19 +285,7 @@ supervise() {
     cd "$HOME" 2>/dev/null || cd / || return 1
 
     while :; do
-        if ! start_display || ! start_wm; then
-            teardown
-            rm -f "$PID_FILE"
-            return 1
-        fi
-        # Recorded here rather than with the pid above, because it is not always
-        # the display that was configured. Appended, never rewritten: nothing
-        # added to this file can then leave it momentarily not naming its pid.
-        [ -n "$DISPLAY_NOTED" ] || {
-            printf 'display=:%s\n' "$DISPLAY_NUM" >> "$PID_FILE"
-            DISPLAY_NOTED=1
-        }
-        echo "[hostctl] starting $APP on :$DISPLAY_NUM"
+        echo "[hostctl] starting $APP"
         # Backgrounded and waited on rather than run in the foreground: a POSIX
         # shell runs a trap only once the current foreground command finishes, so
         # a foreground app would swallow every stop signal until it exited on its
@@ -405,7 +295,6 @@ supervise() {
         wait "$APP_PID"
         rc=$?
         APP_PID=
-        teardown
         if [ "$rc" -eq 0 ]; then
             echo "[hostctl] lpm exited cleanly; not restarting"
             rm -f "$PID_FILE"
@@ -435,6 +324,7 @@ do_start() {
         echo "lpm is already running here (pid $PID)."
         return 0
     fi
+    stop_old_display
     rm -f "$PID_FILE"
     [ -x "$APP" ] || {
         echo "$APP is not there — was the install interrupted?" >&2
@@ -454,12 +344,12 @@ do_start() {
     i=0
     while [ "$i" -lt 100 ]; do
         if read_pid; then
-            # The pid file is written before the display comes up, so that a
-            # stop can still reach a supervisor stuck starting. That makes its
-            # appearance too weak to report success on: a display already in use
-            # ends the supervisor a moment later, and the installer would go on
-            # to wait 90 seconds for an app that was never going to run. Give it
-            # long enough to fail, and read the log if it did.
+            # The pid file is written before anything else, so that a stop can
+            # still reach a supervisor stuck starting. That makes its appearance
+            # too weak to report success on: a supervisor that ends a moment
+            # later would leave the installer waiting 90 seconds for an app that
+            # was never going to run. Give it long enough to fail, and read the
+            # log if it did.
             sleep 0.5
             if read_pid; then
                 echo "lpm is starting here (pid $PID). Log: $LOG"
@@ -477,16 +367,15 @@ do_start() {
 
 do_stop() {
     if ! read_pid; then
-        rm -f "$PID_FILE"
         # Which is not the same as nothing running: a supervisor killed outright
-        # leaves its stack up with nothing naming it, and answering "not running"
-        # to a machine where lpm is plainly running is exactly how a host ends up
-        # impossible to update — the installer runs this before every start.
-        if reclaim_orphans; then
-            echo "lpm was running here unsupervised; stopped it."
-            return 0
-        fi
-        echo "lpm is not running here."
+        # leaves the app up with nothing naming it, and answering "not running"
+        # to a machine where lpm is plainly running is a stop that stopped
+        # nothing — the installer runs this before every start.
+        said="lpm is not running here."
+        reclaim_orphans && said="lpm was running here unsupervised; stopped it."
+        stop_old_display
+        rm -f "$PID_FILE"
+        echo "$said"
         return 0
     fi
     pid=$PID
@@ -499,9 +388,9 @@ do_stop() {
     done
     if alive "$pid"; then
         # The supervisor's own handler is the precise way to do this, so this
-        # only runs when it never got there. Its group holds the display, the
-        # window manager and the app; the session daemon and the job agents left
-        # it when they forked away. Only if it leads that group, though — started
+        # only runs when it never got there. Its group holds the app; the
+        # session daemon and the job agents left it when they forked away. Only
+        # if it leads that group, though — started
         # without setsid it shares the group of whoever ran the install, and
         # killing that group ends the shell asking for the stop, along with the
         # SSH session it very likely arrived on.
@@ -519,13 +408,7 @@ do_stop() {
 
 do_status() {
     if read_pid; then
-        # What the supervisor settled on, which is not always what is configured:
-        # a display that was taken at start time moves the whole stack, and a
-        # status line naming the other one sends people to look at the wrong X
-        # server.
-        d=$(sed -n 's/^display=//p' "$PID_FILE" 2>/dev/null | sed -n 1p)
-        [ -n "$d" ] || d=":$DISPLAY_NUM"
-        echo "lpm is running here (pid $PID, display $d)."
+        echo "lpm is running here (pid $PID)."
         echo "Log: $LOG"
         return 0
     fi

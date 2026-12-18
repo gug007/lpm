@@ -337,7 +337,7 @@ fn resolve_remote_abs(ssh: &crate::config::SshSettings, dir: &str) -> Result<Str
 /// answer then says what the app was given.
 #[tauri::command]
 pub async fn open_file_in_editor(
-    app_handle: tauri::AppHandle,
+    app_handle: crate::rt::AppHandle,
     hub: State<'_, PeerClientHub>,
     editor_id: String,
     abs_path: String,

@@ -5,6 +5,7 @@
 //! lives there.
 
 use crate::config;
+use crate::rt::AppHandle;
 use crate::send_later_model::{
     check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch, NewPrompt,
     PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 pub const CHANGED_EVENT: &str = "send-later-changed";
 

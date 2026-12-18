@@ -25,12 +25,17 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
 
 - No comments unless the reasoning isn't clear from the code itself
 - The desktop app targets macOS, Linux and Windows, and Linux is also a
-  headless *host* (the same binary on a server, driven from a Mac). macOS
-  behaviour must not change when another platform is added: gate platform code
-  with `#[cfg(target_os = "macos")]` / `#[cfg(windows)]` / `#[cfg(unix)]` and give
-  every platform a working path or a clear error — never an unconditional
-  `scutil`/`lsof`/`pbcopy`/`open`/`osascript`/Keychain call, `std::os::unix`
-  import or `libc` call
+  headless *host* (the same app on a server, driven from a Mac): the `headless`
+  build of the same crate (`--no-default-features --features headless`), with
+  no webview — its page, the same frontend, runs in Node (`src-tauri/src/headless`,
+  `src/headless`). Name Tauri's app, window and webview types through `crate::rt`
+  so both builds share every line of the rest, and check Rust changes there too
+  with `cargo check --all-targets --no-default-features --features headless` on
+  Linux. macOS behaviour must not change when another platform is added: gate
+  platform code with `#[cfg(target_os = "macos")]` / `#[cfg(windows)]` /
+  `#[cfg(unix)]` and give every platform a working path or a clear error — never
+  an unconditional `scutil`/`lsof`/`pbcopy`/`open`/`osascript`/Keychain call,
+  `std::os::unix` import or `libc` call
 - Use the shared seams instead of raw platform APIs: `ipc` (socket types),
   `osproc` (kill/alive/detach, and `osproc::command` so console children don't
   flash a window on Windows), `fsperm` (mode bits, locks), `sys` (PATH, `which`,

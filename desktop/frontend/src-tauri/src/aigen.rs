@@ -6,12 +6,13 @@
 // action-yaml context (config.rs lacks them yet).
 use crate::config;
 use crate::gitresolve_run::Run;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const LPM_ACTION_REFERENCE: &str = include_str!("../../../../lpm-config/references/actions.md");
 const MAX_OUTPUT: usize = 4 * 1024 * 1024;

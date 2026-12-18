@@ -3,12 +3,13 @@
 //! the main window, which runs it as its own Approve does. A phone's `can`
 //! names the kinds of plan it shows besides an agent started now.
 use super::RemoteHub;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use crate::talkplan::{TalkCan, TalkContext, TalkFocus, TalkPlan};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `talkPlan` and `talkRun`.
 pub const FEATURE: &str = "talk";

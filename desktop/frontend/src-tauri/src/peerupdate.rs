@@ -7,9 +7,9 @@
 // `result` only comes when it stops short — a finished install restarts lpm here,
 // and the asking Mac reads the connection dropping as exactly that.
 use crate::peer::result_frame;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// Advertised in `ready` by a host whose lpm can install its own updates. A
 /// client never sends the frames to a host without it.

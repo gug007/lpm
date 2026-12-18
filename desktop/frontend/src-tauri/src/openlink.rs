@@ -2,9 +2,10 @@
 //! or one of its tabs; `lpm://new?project=<name>[&agent=<cli>][&prompt=<text>]`
 //! fills the project's new-tab box. Any page can open an `lpm://` link, so none
 //! of them starts or sends anything: the person presses Return for that.
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Url};
+use tauri::{Emitter, Url};
 
 /// Tells the main window a link is waiting (take_open_link).
 pub const EVENT: &str = "open-link";

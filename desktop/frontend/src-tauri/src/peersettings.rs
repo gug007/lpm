@@ -7,10 +7,11 @@
 // those; `settingsSet` writes a patch of them and refreshes this machine's UI.
 use crate::peer::result_frame;
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use serde_json::{json, Map, Value};
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// Advertised in `ready` for clients from when only the default project
 /// directory, `checkOrigin` and `doubleClickToToggle` were shared. Those are

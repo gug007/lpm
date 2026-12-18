@@ -525,12 +525,14 @@ pub fn macos_major() -> Option<u32> {
 
 /// True when this process is a headless lpm host (a Linux server driven from a
 /// Mac): no one sits at this machine, so chimes, approval prompts and the like
-/// belong to the paired Mac. The host's supervisors set `LPM_HEADLESS=1`; a host
-/// installed before that variable existed is recognised by its install prefix.
-/// Every desktop build (macOS, a Linux desktop, Windows) is not headless.
+/// belong to the paired Mac. The `headless` build always is; a desktop build is
+/// when `LPM_HEADLESS=1` says so or it runs from a host's install prefix.
 pub fn headless() -> bool {
     static HEADLESS: OnceLock<bool> = OnceLock::new();
     *HEADLESS.get_or_init(|| {
+        if cfg!(feature = "headless") {
+            return true;
+        }
         if let Ok(v) = std::env::var("LPM_HEADLESS") {
             return matches!(v.trim(), "1" | "true" | "yes");
         }

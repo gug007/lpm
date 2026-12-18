@@ -4,11 +4,12 @@
 // which lands here as StatusEntry rows keyed by (project, key). The store feeds
 // the `statusEntries` array of each ProjectInfo (so badges render) and the
 // pane-level ClearStatus command (tab-click dismiss of Done/Error).
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 mod moving;
 pub mod saved;

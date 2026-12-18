@@ -3,10 +3,11 @@
 //! waiting in it. The window that owns the tabs queues it in Send later
 //! (sendLater/whenDoneRequest.ts) and says what it did.
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use serde::Deserialize;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const EVENT: &str = "when-done-request";
 

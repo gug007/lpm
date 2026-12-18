@@ -4,10 +4,11 @@
 // lets them in; when one has signed them out, it tells the person.
 use super::{activity, fill, sites, Rule};
 use crate::agentbrowser;
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::sync::OnceLock;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const SITES_EVENT: &str = "sites-changed";
 

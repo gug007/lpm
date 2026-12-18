@@ -12,11 +12,12 @@ use crate::lpm_commands::{project_place, project_store, CommandFs, LocalFs};
 use crate::lpm_commands_cmds::CHANGED_EVENT;
 use crate::lpm_commands_snapshot::CommandFile;
 use crate::peersync::{item_key, ItemDigest, WireItem};
+use crate::rt::AppHandle;
 use crate::skillsync;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub(crate) const KIND: &str = "kept-skill";
 

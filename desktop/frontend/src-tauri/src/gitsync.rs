@@ -12,9 +12,10 @@ use crate::gitbring::{self, Done, Follow, Request};
 use crate::gitbringrun::progress;
 use crate::gitfollowstore::{self as store, Follow as FollowRecord};
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// Tried in order when this Mac has no projects to take a hint from.
 const FALLBACK_PARENTS: [&str; 2] = ["Projects", "Developer"];

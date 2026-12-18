@@ -4,8 +4,8 @@
 //! menu at its foot (workchoice.rs).
 use crate::agentapprove::{Caller, Decision, Kind};
 use crate::peerclient::Computer;
+use crate::rt::AppHandle;
 use crate::{workchoice, worksharing};
-use tauri::AppHandle;
 
 pub(crate) fn granted(app: &AppHandle, who: &Caller, computer: &Computer) -> bool {
     who.granted(Kind::Run, &computer.slug)

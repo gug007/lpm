@@ -6,10 +6,11 @@
 use crate::agent_checkpoint::{keep, repo_of, with_worktree};
 use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
 use crate::agent_checkpoint_store::{self as store, Record};
+use crate::rt::AppHandle;
 use crate::status::{now_millis, StatusStore};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const GONE: &str = "lpm no longer keeps the files from before this turn.";
 const NOT_GIT: &str = "This folder isn't in a Git repository any more.";

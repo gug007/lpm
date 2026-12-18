@@ -3,11 +3,12 @@
 //! step wherever it changes, and queuing, sending now and taking one off from
 //! there. The main window types them in, as it does the desktop's.
 use super::{broadcast, has_clients, RemoteHub};
+use crate::rt::AppHandle;
 use crate::send_later::{self, SendLaterStore, CHANGED_EVENT};
 use crate::send_later_model::{NewPrompt, PromptState, ScheduledPrompt, KIND_DONE};
 use serde_json::{json, Value};
 use std::sync::Arc;
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// The phone may send `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`.
 pub(super) const FEATURE: &str = "queuedPrompts";

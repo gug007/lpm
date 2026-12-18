@@ -3,7 +3,8 @@
 //! duplicate's About never lands on its parent.
 
 use crate::config;
-use tauri::{AppHandle, Emitter};
+use crate::rt::AppHandle;
+use tauri::Emitter;
 
 const MAX_CHARS: usize = 4000;
 

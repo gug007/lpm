@@ -9,10 +9,11 @@
 //! a phone whose pings go unanswered hangs up.
 use super::group_copies_into_folder;
 use crate::projects_crud::{self, CopyMarks};
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
     let (app, out, v) = (app.clone(), out.clone(), v.clone());

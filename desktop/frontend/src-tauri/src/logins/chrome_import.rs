@@ -5,11 +5,11 @@
 
 use super::activity::{self, Entry as Act};
 use super::{Code, NewLogin, Rule, Share};
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 

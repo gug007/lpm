@@ -2,8 +2,8 @@
 // the Update button can say whether now is a good time before anyone presses it.
 // Agents in terminals the host runs carry on (termkeep.rs). Work in a terminal
 // lpm runs itself stops, and so does a background action, which runs inside lpm.
+use crate::rt::AppHandle;
 use serde::Serialize;
-use tauri::AppHandle;
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]

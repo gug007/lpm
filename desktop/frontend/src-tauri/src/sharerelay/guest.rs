@@ -2,11 +2,11 @@
 // Noise handshake, then a guest session (peer/guest.rs) over the room's link.
 use super::{ConnId, Out, HANDSHAKE_WAIT, POLL};
 use crate::peer::{Arrivals, GuestLink, Incoming};
+use crate::rt::AppHandle;
 use crate::sharenoise;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
 
 /// What wakes a browser guest's session when a message for it comes, once the
 /// session watches for one.

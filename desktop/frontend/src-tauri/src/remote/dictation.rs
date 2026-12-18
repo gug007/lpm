@@ -6,12 +6,12 @@
 // its own and never touches the desktop's. Closing that socket cancels the take,
 // which is how a phone that went away ends it.
 use super::RemoteWatch;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::Arc;
-use tauri::AppHandle;
 
 /// The phone may send `dictateStart`, `dictateAudio`, `dictateStop` and
 /// `dictateCancel`. Offered only while an installed VoiceToText takes audio from

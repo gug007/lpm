@@ -6,9 +6,10 @@
 // backend file-drop registration is needed (unlike the Go version).
 use crate::bounds;
 use crate::config;
+use crate::rt::AppHandle;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 const EVENT_CHANGED: &str = "detached-changed";
 pub(crate) const LABEL_PREFIX: &str = "detached-";
@@ -221,7 +222,7 @@ fn open_window(
     Ok(())
 }
 
-fn attach_events(app: &AppHandle, project_name: &str, label: &str, win: &tauri::WebviewWindow) {
+fn attach_events(app: &AppHandle, project_name: &str, label: &str, win: &crate::rt::WebviewWindow) {
     let app = app.clone();
     let name = project_name.to_string();
     let label = label.to_string();

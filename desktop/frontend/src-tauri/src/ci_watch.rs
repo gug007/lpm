@@ -8,6 +8,7 @@
 use crate::ci_checks::{commit_checks, short_sha, CommitChecksInfo};
 use crate::notifychannels::NotificationEvent;
 use crate::pull_request::PrCheck;
+use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -15,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub(crate) const RESULT_EVENT: &str = "ci-result";
 // A connected computer's, under a name of its own: forwarding it on as this

@@ -4,9 +4,10 @@
 //! it opens the app, which shows the request.
 use super::{broadcast, has_clients, mac_alert, RemoteHub};
 use crate::generate::approval::{self, Request};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{Listener, Manager};
 
 /// The phone may send `generateRequests` and `answerGenerate`.
 pub(super) const FEATURE: &str = "generateApproval";

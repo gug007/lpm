@@ -5,9 +5,9 @@ use super::event_happening::{matches, Happening};
 use super::event_runs::{busy, deliver, is_wanted, offer, today};
 use super::events::EventKind;
 use super::{state_key, Schedule};
+use crate::rt::AppHandle;
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
-use tauri::AppHandle;
 
 /// Whose pull requests are worth asking the forge about: those of the projects
 /// with a job that would react now.

@@ -8,11 +8,13 @@
 # this machine, under + above your projects → Another computer.
 set -eu
 
-# git is what the app shells out to for diffs and syncing. Services need nothing
-# installed: they run in lpm's own session daemon, which is part of the
-# lpm-desktop binary. iproute2 is softer still: it provides `ss`, which the app's
-# port detection prefers before falling back to lsof.
-DEPS="xvfb matchbox-window-manager x11-utils libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 git iproute2"
+# The host's build draws nothing and needs no display, but Tauri still links
+# GTK's libraries, so they have to be there to load. git is what the app shells
+# out to for diffs and syncing. Services need nothing installed: they run in
+# lpm's own session daemon, which is part of the lpm-desktop binary. iproute2 is
+# softer still: it provides `ss`, which the app's port detection prefers before
+# falling back to lsof.
+DEPS="libgtk-3-0 git iproute2"
 PREFIX=/opt/lpm
 UNIT_DIR=/etc/systemd/system
 ENV_FILE=/etc/lpm/host.env
@@ -52,6 +54,14 @@ trap on_exit EXIT
 
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 [ -f "$SRC/lpm-desktop" ] || { echo "lpm-desktop not found next to install.sh" >&2; exit 1; }
+# The app's window runs out of sight in Node, from page/, on the Node node.sh
+# picks. A tarball without them is a desktop build, which can't start with no
+# display.
+[ -f "$SRC/page/page.mjs" ] && [ -f "$SRC/node.sh" ] || {
+    echo "page/ or node.sh is missing next to install.sh: this is not a host build of lpm" >&2
+    exit 1
+}
+. "$SRC/node.sh"
 
 # What supervises lpm here. Units are the shape on a normal server; a container
 # has no service manager to install them into, so there the same three processes
@@ -68,24 +78,10 @@ else
     # ship without it. Nothing else in this install needs it, so it is asked for
     # only where it might be missing.
     DEPS="$DEPS procps"
-    # WebKit renders through shared memory, and Docker's default 64MB /dev/shm is
-    # where that shows up as a webview that dies on the first real page rather
-    # than as anything naming the limit. Not fatal — plenty of images raise it,
-    # and the app may well fit — but it is the first thing to check afterwards.
-    SHM_KB=$(df -Pk /dev/shm 2>/dev/null | awk 'NR==2{print $2}')
-    case "$SHM_KB" in
-        [0-9]*)
-            if [ "$SHM_KB" -lt 262144 ]; then
-                echo "    note: /dev/shm is $((SHM_KB / 1024))MB here. If the app starts and its window dies," >&2
-                echo "    re-create this container with --shm-size=1g." >&2
-            fi
-            ;;
-    esac
 fi
 
 # Runs BEFORE apt, deliberately: failing after it means a machine that spent
-# minutes fetching a 300MB desktop runtime for an app that was never going to
-# start on it, and an error that describes a symptom rather than the box.
+# minutes fetching GTK's runtime for an app that was never going to start on it, and an error that describes a symptom rather than the box.
 #
 # The app is an ordinary dynamically-linked binary, so the Ubuntu it was built on
 # is the floor for the Ubuntu it runs on. Below that it installs perfectly and
@@ -186,13 +182,14 @@ resolve_service_account
 STEP=deps
 if [ "$SUPERVISOR" = "systemd" ]; then
     # needrestart, which apt runs after installs and unattended upgrades, restarts
-    # lpm-xvfb when its libraries change, and PartOf= carries that up to the app,
-    # ending every agent on the box. One assignment that adds a key, never the
-    # whole hash: a syntax error in any conf.d file stops needrestart machine-wide.
+    # lpm when the GTK libraries it links change: an apt run nobody connects with
+    # lpm would restart the app in the middle of its agents' work. One assignment
+    # that adds a key, never the whole hash: a syntax error in any conf.d file
+    # stops needrestart machine-wide.
     install -d "$(dirname "$NEEDRESTART_CONF")"
     cat > "$NEEDRESTART_CONF.new" <<'EOF'
 # Written by lpm's installer; its uninstaller removes it.
-$nrconf{override_rc}{qr(^lpm(-xvfb|-wm)?\.service$)} = 0;
+$nrconf{override_rc}{qr(^lpm\.service$)} = 0;
 EOF
     if command -v perl >/dev/null 2>&1 &&
         ! perl -e 'my %nrconf = (override_rc => {}); eval do { local $/; <STDIN> }; die $@ if $@' \
@@ -205,18 +202,11 @@ EOF
     fi
 fi
 
-# The WebKitGTK the app links against has a floor too, and an older one — 22.04's
-# release pocket has 2.36 — still counts as installed while the app, missing
-# symbols, never starts. So it is handed to apt to bring up like a missing one.
-NEED_WEBKIT=2.40
-
 # Ubuntu 24.04 renamed several of these with a t64 suffix; apt resolves the old
-# name, dpkg doesn't. With a minimum version, anything older counts as missing.
+# name, dpkg doesn't.
 installed() {
     for name in "$1" "${1}t64"; do
-        dpkg-query -W -f='${Status}' "$name" 2>/dev/null | grep -q 'install ok installed' || continue
-        [ -n "${2:-}" ] || return 0
-        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$name" 2>/dev/null)" ge "$2" && return 0
+        dpkg-query -W -f='${Status}' "$name" 2>/dev/null | grep -q 'install ok installed' && return 0
     done
     return 1
 }
@@ -224,11 +214,7 @@ installed() {
 # What apt still has to install, each name preceded by a space.
 missing_deps() {
     for pkg in $DEPS; do
-        case "$pkg" in
-            libwebkit2gtk-*) floor=$NEED_WEBKIT ;;
-            *) floor= ;;
-        esac
-        installed "$pkg" $floor || printf ' %s' "$pkg"
+        installed "$pkg" || printf ' %s' "$pkg"
     done
 }
 
@@ -238,12 +224,8 @@ if [ "$SKIP_DEPS" = "0" ]; then
         echo "  $DEPS" >&2
         exit 1
     }
-    # The app is a real desktop app drawing into a virtual display, so the GTK /
-    # WebKit runtime is required even though nobody will ever look at it. The
-    # window manager is required too: without one the window is created 10x10 and
-    # never mapped, and the page never runs. Only what is missing or too old is
-    # installed, and nothing else here is upgraded: an lpm update is not the
-    # moment to move this machine's libraries.
+    # Only what is missing is installed, and nothing else here is upgraded: an
+    # lpm update is not the moment to move this machine's libraries.
     MISSING=$(missing_deps)
     if [ -z "$MISSING" ]; then
         echo "==> Runtime dependencies are already installed"
@@ -272,9 +254,14 @@ if [ "$SKIP_DEPS" = "0" ]; then
     fi
 fi
 
+# Before anything is replaced: a download that fails leaves the lpm that was
+# running as it was.
+STEP=node
+install -d "$PREFIX"
+install_node
+
 STEP=binaries
 echo "==> Installing binaries into $PREFIX"
-install -d "$PREFIX"
 install -m755 "$SRC/lpm-desktop" "$PREFIX/lpm-desktop"
 install -m755 "$SRC/lpm" "$PREFIX/lpm"
 # Built-in Tailscale, found by the app beside its own executable. Tarballs from
@@ -282,6 +269,12 @@ install -m755 "$SRC/lpm" "$PREFIX/lpm"
 if [ -f "$SRC/lpm-tailnet" ]; then
     install -m755 "$SRC/lpm-tailnet" "$PREFIX/lpm-tailnet"
 fi
+# Swapped in whole: a page from two releases mixed would load chunks that were
+# never built together.
+rm -rf "$PREFIX/page.new"
+cp -R "$SRC/page" "$PREFIX/page.new"
+rm -rf "$PREFIX/page"
+mv "$PREFIX/page.new" "$PREFIX/page"
 ln -sf "$PREFIX/lpm" /usr/local/bin/lpm
 
 STEP=env
@@ -304,9 +297,8 @@ echo "==> Recording SHELL=$LOGIN_SHELL in $ENV_FILE"
 install -d "$(dirname "$ENV_FILE")"
 # Merged, not rewritten. This file is the machine's, not the installer's: the
 # units and hostctl.sh read it for everything a particular host needs set, and
-# truncating it here undid all of that on every upgrade — including the
-# LPM_DISPLAY the supervisor's own "display in use" error asks for, which then
-# survived exactly until the next update. The SHELL line is the one the installer
+# truncating it here undid all of that on every upgrade, leaving each setting to
+# survive exactly until the next update. The SHELL line is the one the installer
 # owns, so that one is replaced: re-running the installer is how a login shell
 # that was detected wrong gets fixed.
 ENV_NEW=$ENV_FILE.new
@@ -326,10 +318,18 @@ if [ "$SUPERVISOR" = "systemd" ]; then
     # off this cgroup, and the supervisor a container gets instead does the same
     # job from its own process group.
     install -m755 "$SRC/host-cleanup.sh" "$PREFIX/host-cleanup.sh"
-    install -m644 "$SRC/lpm-xvfb.service" "$SRC/lpm-wm.service" "$SRC/lpm.service" "$UNIT_DIR/"
+    install -m644 "$SRC/lpm.service" "$UNIT_DIR/"
     systemctl daemon-reload
-    # lpm.service pulls in the display and window manager through Requires=, so
-    # this one enable brings up the whole stack, at boot too.
+    # The virtual display and window manager a host before this one ran the app
+    # in. The new lpm.service no longer names them, so they go without it.
+    for unit in lpm-wm.service lpm-xvfb.service; do
+        [ -f "$UNIT_DIR/$unit" ] || continue
+        echo "==> Removing $unit: lpm no longer needs a display"
+        systemctl --quiet disable --now "$unit" 2>/dev/null || :
+        rm -f "$UNIT_DIR/$unit"
+        RETIRED=1
+    done
+    [ -z "${RETIRED:-}" ] || systemctl daemon-reload
     systemctl --quiet enable lpm.service || { echo "could not enable lpm.service" >&2; exit 1; }
 
     STEP=restart
@@ -382,8 +382,8 @@ pair_command() {
     fi
 }
 
-# A small box can take ~30s to get through Xvfb, the window manager and the
-# webview; a slow start is not a failure.
+# A small box can take a while to load the app and its page; a slow start is not
+# a failure.
 i=0
 while [ "$i" -lt 90 ]; do
     resolve_service_account
@@ -416,7 +416,7 @@ done
 
 echo "lpm was installed but never answered as $SERVICE_USER in ${SERVICE_LPM_DIR:-$SERVICE_HOME/.lpm}. Check:" >&2
 if [ "$SUPERVISOR" = "systemd" ]; then
-    echo "  systemctl status lpm-xvfb lpm-wm lpm" >&2
+    echo "  systemctl status lpm" >&2
     echo "  journalctl -u lpm -n 50" >&2
     journal=$(journalctl -u lpm -n 15 --no-pager -o cat 2>/dev/null) || journal=
     if [ -n "$journal" ]; then

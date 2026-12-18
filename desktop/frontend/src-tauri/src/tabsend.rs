@@ -7,11 +7,12 @@
 //!
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::send_later_model::NewPrompt;
 use crate::status::StatusStore;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const EVENT: &str = "send-tab-request";
 

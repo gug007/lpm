@@ -142,8 +142,7 @@ if command -v systemctl >/dev/null 2>&1; then
     done
 fi
 
-# A container install has no units: the display, the window manager and the app
-# run under a supervisor instead. Its own stop is the precise way to end them, so
+# A container install has no units: the app runs under a supervisor instead. Its own stop is the precise way to end them, so
 # try that first.
 if [ -x "$PREFIX/hostctl.sh" ]; then
     echo "==> Stopping lpm"
@@ -151,9 +150,9 @@ if [ -x "$PREFIX/hostctl.sh" ]; then
 elif command -v ps >/dev/null 2>&1; then
     # The supervisor without the script that knows how to stop it — someone
     # deleted /opt/lpm by hand and is now running this to finish the job. Left
-    # alone it holds a webview and an X server open forever, with nothing on the
-    # machine left to find it by. The command line has to still be the
-    # supervisor: a pid file outlives its process and pids are reused.
+    # alone it keeps lpm running forever, with nothing on the machine left to
+    # find it by. The command line has to still be the supervisor: a pid file
+    # outlives its process and pids are reused.
     for pid_file in /run/lpm/host.pid "$SERVICE_HOME/.lpm/host.pid"; do
         [ -r "$pid_file" ] || continue
         pid=$(sed -n 1p "$pid_file" 2>/dev/null)

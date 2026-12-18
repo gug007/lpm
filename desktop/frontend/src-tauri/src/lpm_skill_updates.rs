@@ -8,6 +8,7 @@
 use crate::lpm_commands::{current, global_store, LpmCommands};
 use crate::lpm_commands_cmds::{dispatch, Reply, Request};
 use crate::lpm_skill_sources::{self as sources, Found, Origin, SourceKind};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Read;
@@ -15,7 +16,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::AppHandle;
 
 const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 const UPDATE_LIMIT: Duration = Duration::from_secs(5 * 60);

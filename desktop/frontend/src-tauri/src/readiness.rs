@@ -8,13 +8,14 @@
 // next tick and ends.
 use crate::config::{ServiceFull, SpawnInfo};
 use crate::readyplan::{Phase, Plan, ProbeResult};
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use crate::sessions;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const LOCAL_TICK: Duration = Duration::from_millis(250);
 const REMOTE_TICK: Duration = Duration::from_secs(1);

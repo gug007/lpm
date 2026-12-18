@@ -3,9 +3,10 @@
 // to add an hour: a toast in the app, a banner when nobody is at it, and a
 // notification on the phones. A connected computer's heads-up shows here too.
 use crate::notifychannels::NotificationEvent;
+use crate::rt::AppHandle;
 use crate::statusnotify::{notify_now, should_notify};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub(crate) const HEADS_UP_EVENT: &str = "keep-awake-heads-up";
 // A connected computer's, under a name of its own: forwarding it on as this

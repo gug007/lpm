@@ -16,11 +16,11 @@ use super::{
     resolve_jobs, resolve_standalone_jobs, spawn_pipeline, state_key, under_way, with_state,
     JobResolved, Schedule, Trigger,
 };
+use crate::rt::AppHandle;
 use crate::sessionproto::PaneInfo;
 use crate::status::StatusEntry;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
-use tauri::AppHandle;
 
 pub(super) fn today() -> String {
     chrono::Local::now().date_naive().to_string()

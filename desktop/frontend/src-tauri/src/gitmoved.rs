@@ -3,9 +3,10 @@
 //! other project — an auto pull, a tap on a phone, a click on a connected Mac —
 //! went unseen here, on connected Macs and on phones until their next origin
 //! check, and their ↓/↑ marks kept offering what was already done.
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::sync::OnceLock;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 

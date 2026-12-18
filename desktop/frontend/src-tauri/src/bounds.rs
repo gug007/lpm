@@ -1,10 +1,10 @@
 // Window-bounds helpers shared by the main window (mainwindow.rs) and detached
 // windows (detached.rs): size validation + the physical->logical conversion
 // (Tauri getters report physical pixels; builders/setters take logical).
+use crate::rt::{AppHandle, Window};
 use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Window};
 
 const BOUNDS_SETTLE: Duration = Duration::from_millis(300);
 

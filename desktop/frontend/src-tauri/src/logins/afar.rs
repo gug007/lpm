@@ -5,9 +5,10 @@
 // the server's.
 use super::commands::SitesPage;
 use crate::peerclient::{parse_prefixed, PeerClientHub};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const SERVER_WAIT: Duration = Duration::from_secs(20);
 

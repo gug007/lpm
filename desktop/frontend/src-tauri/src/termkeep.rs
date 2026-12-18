@@ -4,6 +4,7 @@
 // host still runs before any window asks about its tabs, along with what those
 // agents were last seen doing, and each pane replays the output it missed.
 use crate::pty::{self, PtyState};
+use crate::rt::AppHandle;
 use crate::status::{StatusEntry, StatusStore};
 use crate::termhosted::Meta;
 use std::collections::{BTreeSet, HashSet};
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
 
 /// Settings key that turns hosting off, for a machine where it misbehaves.
 const SETTING: &str = "keepTerminalsRunning";

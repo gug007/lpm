@@ -18,6 +18,7 @@ mod window;
 pub use held::Standing;
 pub use window::{is_time, Window, SETTINGS_KEY};
 
+use crate::rt::AppHandle;
 use crate::statusbanner::Banner;
 use chrono::Local;
 use held::{Held, News, Release, Summary};
@@ -25,7 +26,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// The release while someone is at the main window, shown there as a toast:
 /// macOS draws no banner for the app in front.

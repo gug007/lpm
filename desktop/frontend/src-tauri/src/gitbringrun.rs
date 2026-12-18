@@ -5,6 +5,7 @@
 use crate::gitbring::{check_cancelled, local_root, Done, Progress, Request};
 use crate::gitbringapply as ga;
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(180); // packing a large repo is slow
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(60);

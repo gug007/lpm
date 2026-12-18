@@ -56,7 +56,7 @@ impl PreviewRoots {
 /// machine doesn't hold (an SSH project's, a paired computer's), which the
 /// viewer renders from its text instead.
 #[tauri::command(async)]
-pub fn html_preview_root(app: AppHandle, path: String) -> Option<String> {
+pub fn html_preview_root(app: crate::rt::AppHandle, path: String) -> Option<String> {
     if crate::mediapeer::split_peer_path(&path).is_some() {
         return None;
     }

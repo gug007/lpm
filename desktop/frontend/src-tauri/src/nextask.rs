@@ -12,13 +12,14 @@
 // - The question was answered: a look at the screen says at once when the next one
 //   takes its place.
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use crate::status::{
     now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The looks, each this long after the last: past the moment the answered
 /// question takes to leave the screen, and again for a slow one to come up.

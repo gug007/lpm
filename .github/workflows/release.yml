@@ -260,8 +260,14 @@ jobs:
       # MUST go through the Tauri CLI, not `cargo build --release`. Asset
       # embedding is driven by the env the CLI sets up for tauri-build, not by the
       # cargo profile: a plain cargo build yields a binary that still points at
-      # devUrl and shows "Could not connect to 127.0.0.1" on a machine with no dev
-      # server. --no-bundle skips the macOS-only bundle targets.
+      # devUrl rather than the app's own tauri:// origin. --no-bundle skips the
+      # bundle targets.
+      #
+      # The host's build of the same app: no webview, so nothing to draw into and
+      # no display to need (src-tauri/src/headless). Its window's page is the
+      # frontend built for Node, which runs it out of sight. WebKitGTK's headers
+      # are still installed above: Tauri's runtime crate names its types, though
+      # the binary never loads it.
       - name: Build
         working-directory: desktop/frontend
         env:
@@ -270,7 +276,18 @@ jobs:
           LPM_CLI_TARGET: x86_64-unknown-linux-gnu
         run: |
           npm ci --prefer-offline --no-audit --no-fund
-          npx tauri build --no-bundle --config "{\"version\":\"$VERSION\"}"
+          npx tauri build --no-bundle --features headless --config "{\"version\":\"$VERSION\"}" -- --no-default-features
+          npm run build:headless
+
+      # The host runs its page on the server's own Node when that is 20 or newer.
+      # Elsewhere install.sh fetches the Node this job built the page with, from
+      # nodejs.org, and checks it against these sums (desktop/linux/node.sh).
+      - name: Pin the page's Node
+        run: |
+          v=$(node -p process.version)
+          curl -fsSL "https://nodejs.org/dist/$v/SHASUMS256.txt" | grep -E "  node-$v-linux-x64\.tar\.(gz|xz)\$" > node.sha256
+          cat node.sha256
+          [ "$(wc -l < node.sha256)" = 2 ]
 
       # The embedded frontend is the difference between a working binary and one
       # that starts and shows a connection error. Cheap to prove, so prove it.
@@ -282,12 +299,29 @@ jobs:
 
       - name: Stage tarball
         run: |
-          mkdir -p lpm-host
+          mkdir -p lpm-host/page
           cp desktop/frontend/src-tauri/target/release/lpm-desktop lpm-host/
           cp desktop/frontend/src-tauri/binaries/lpm-cli-x86_64-unknown-linux-gnu lpm-host/lpm
           cp desktop/frontend/src-tauri/binaries/lpm-tailnet-x86_64-unknown-linux-gnu lpm-host/lpm-tailnet
+          cp -R desktop/frontend/dist-headless/. lpm-host/page/
+          cp node.sha256 lpm-host/
           cp desktop/linux/*.service desktop/linux/*.sh desktop/linux/README.md lpm-host/
           chmod +x lpm-host/lpm-desktop lpm-host/lpm lpm-host/lpm-tailnet lpm-host/install.sh lpm-host/uninstall.sh lpm-host/host-cleanup.sh lpm-host/hostctl.sh
+
+      # What gets installed, run as a server with no Node of its own runs it: the
+      # pinned Node fetched and checked as install.sh does, and the page on it
+      # with no display. A host that can't keep a terminal's output moving is
+      # caught here rather than on someone's server.
+      - name: Smoke-test the host
+        run: |
+          prefix=$(mktemp -d)
+          PREFIX=$prefix SRC=$PWD/lpm-host sh -ec '. "$SRC/node.sh"; install_pinned_node'
+          "$prefix/node/bin/node" --version
+          PATH="$prefix/node/bin:$PATH" sh desktop/linux/tests/headless-smoke.sh \
+            lpm-host/lpm-desktop lpm-host/page lpm-host/lpm
+
+      - name: Pack tarball
+        run: |
           tar czf lpm-host-linux-amd64.tar.gz lpm-host
           ls -lh lpm-host-linux-amd64.tar.gz
 
@@ -298,9 +332,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Linux desktop app: the binary build-linux ships for servers, packaged for
-  # a person at the machine instead — deb, rpm and AppImage, each with a menu
-  # entry and the CLI. 22.04 for the same glibc floor as build-linux. Not a
+  # The Linux desktop app: the app build-linux ships for servers, built with its
+  # webview and packaged for a person at the machine instead — deb, rpm and
+  # AppImage, each with a menu entry and the CLI. 22.04 for the same glibc floor as build-linux. Not a
   # dependency of `release`: these assets are attached afterwards by their own
   # job, so a failure here never holds back the DMGs.
   build-linux-desktop:

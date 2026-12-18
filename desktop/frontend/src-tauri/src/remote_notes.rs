@@ -15,11 +15,12 @@ use crate::notes_cmds::{
     notes_edit_message, notes_list_chats, notes_list_messages, notes_read_attachment,
     notes_rename_chat, notes_search, NotesAttachmentInput, NotesState,
 };
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Attachments cross the phone link inline as base64 inside a single JSON text
 /// frame, so they are capped far below the desktop's 100MB drop limit. The

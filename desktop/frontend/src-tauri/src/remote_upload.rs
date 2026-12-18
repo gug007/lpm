@@ -4,9 +4,9 @@
 // WebSocket frame. Replies are phone-shaped — `{t: <verb>, id, ok, …}` with the
 // `reqId` echoed — and `uploadDone` hands back the path quoted for pasting, as
 // the one-frame `upload` does.
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// Answer one of `uploadBegin`, `uploadChunk`, `uploadDone`, `uploadAbort`.
 pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {

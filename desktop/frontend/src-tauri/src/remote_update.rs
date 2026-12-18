@@ -9,13 +9,14 @@
 // lpm, so a phone learns it landed from the version on its next `ready`.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
+use crate::rt::AppHandle;
 use crate::updatechannel::Channel;
 use crate::updates::UpdateInfo;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// A phone asks on every connect; GitHub answers 60 unauthenticated checks an
 /// hour, shared with the app's own. A phone's Check for Updates (`force`) skips it.

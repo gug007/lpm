@@ -37,6 +37,7 @@ use crate::remotestore::{
     config_status, is_dev_instance, load_config, refresh_devices, try_refresh_devices, update,
     Device, RemoteConfig, StoreError,
 };
+use crate::rt::AppHandle;
 use crate::status::{StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR, STATUS_WAITING};
 use crate::sys::MACHINE;
 use crate::{config, pty, services};
@@ -52,7 +53,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Listener, Manager, State};
+use tauri::{Emitter, Listener, Manager, State};
 use tungstenite::{accept, Error as WsError, Message, WebSocket};
 
 mod agent_mode;

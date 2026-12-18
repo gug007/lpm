@@ -40,10 +40,11 @@ pub(crate) use win::*;
 #[cfg(windows)]
 mod win {
     use super::*;
+    use crate::rt::AppHandle;
     use crate::updatejob::JobGuard;
     use crate::updates::{Observer, Target};
     use serde_json::Value;
-    use tauri::{AppHandle, Emitter};
+    use tauri::Emitter;
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{
         CreateProcessW, ResumeThread, TerminateProcess, CREATE_SUSPENDED, PROCESS_INFORMATION,

@@ -5,8 +5,9 @@
 // With a project it opens in that project's Automations tab, on that project's
 // runs; without one it is the global.yml automation, on the app-wide page.
 
+use crate::rt::AppHandle;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 fn failure(error: impl Into<String>) -> String {
     json!({ "ok": false, "error": error.into() }).to_string()

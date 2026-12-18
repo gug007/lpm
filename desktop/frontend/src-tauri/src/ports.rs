@@ -6,6 +6,7 @@
 // none of that renders for local projects yet).
 use crate::config;
 use crate::portsprobe::{lookup_holders, Holder};
+use crate::rt::AppHandle;
 use crate::services::ServiceState;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -13,7 +14,7 @@ use std::net::TcpListener;
 #[cfg(unix)]
 use std::process::Command;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, State};
+use tauri::State;
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct PortConflictInfo {

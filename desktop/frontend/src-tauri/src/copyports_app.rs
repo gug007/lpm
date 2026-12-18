@@ -4,11 +4,12 @@
 //! which the CLI shares.
 use crate::config::{self, ServiceFull};
 use crate::copyports::{self, Shift};
+use crate::rt::AppHandle;
 use serde_norway::Value as Yaml;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
 use std::time::SystemTime;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// Services whose port the project's own file sets: a copy keeps those where
 /// they are, the way it keeps anything else it overrides.

@@ -7,9 +7,10 @@
 // ("telegram:releases"); the bare service means its default target.
 
 use crate::notifychannels::NotificationEvent;
+use crate::rt::AppHandle;
 use serde_json::json;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const LPM: &str = "lpm";
 

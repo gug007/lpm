@@ -9,11 +9,12 @@ use crate::keepawake;
 use crate::keepawake_headsup::{self, HeadsUp};
 use crate::keepawake_hold::supported;
 use crate::keepawake_model::{parse_mode, span_minutes, Mode, PrefsPatch, Saved, Session};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Listener, Manager};
+use tauri::{Emitter, Listener, Manager};
 
 pub(crate) const CHANGED_EVENT: &str = "keep-awake-changed";
 

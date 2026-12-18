@@ -1,10 +1,11 @@
 // File operations + native folder picker — port of desktop/openin.go file ops
 // and BrowseFolder. BrowseFolder uses tauri-plugin-dialog's blocking picker.
 use crate::config::expand_home;
+use crate::rt::AppHandle;
 use std::path::PathBuf;
 #[cfg(target_os = "macos")]
 use std::process::Command;
-use tauri::{AppHandle, Manager, State};
+use tauri::{Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 pub(crate) const READ_FILE_MAX_BYTES: usize = 5 * 1024 * 1024;

@@ -8,7 +8,8 @@
 // On Linux and Windows the app itself belongs to its installer (package
 // manager, AppImage file, Windows Apps settings), so "Remove" runs the same
 // cleanup, leaves the app and ~/.lpm in place, and says where to finish.
-use tauri::{AppHandle, State};
+use crate::rt::AppHandle;
+use tauri::State;
 
 #[cfg(target_os = "macos")]
 fn applescript_escape(s: &str) -> String {

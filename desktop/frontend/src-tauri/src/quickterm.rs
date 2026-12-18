@@ -4,10 +4,11 @@
 // The window itself lives in quicktermwin.rs.
 use crate::config;
 use crate::quicktermwin;
+use crate::rt::{AppHandle, Rt};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State, Wry};
+use tauri::{Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcut, GlobalShortcutExt, Shortcut, ShortcutState};
 
 const SETTINGS_KEY: &str = "quickTerminal";
@@ -87,7 +88,7 @@ fn wayland_session(session_type: Option<&str>, wayland_display: bool) -> bool {
 }
 
 fn ensure_plugin(app: &AppHandle) -> Result<(), Problem> {
-    if app.try_state::<GlobalShortcut<Wry>>().is_some() {
+    if app.try_state::<GlobalShortcut<Rt>>().is_some() {
         return Ok(());
     }
     let plugin = tauri_plugin_global_shortcut::Builder::new()
@@ -105,7 +106,7 @@ fn release(app: &AppHandle, state: &QuickTermState) {
     let Some(shortcut) = state.active.lock().unwrap().take() else {
         return;
     };
-    if app.try_state::<GlobalShortcut<Wry>>().is_some() {
+    if app.try_state::<GlobalShortcut<Rt>>().is_some() {
         let _ = app.global_shortcut().unregister(shortcut);
     }
 }

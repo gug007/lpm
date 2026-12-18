@@ -19,12 +19,13 @@ mod install_tests;
 mod tests;
 
 use crate::config;
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, LazyLock, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 const CAP: Duration = Duration::from_millis(300);
 

@@ -7,8 +7,8 @@
 // pane ids may name a tab that reconnected since; the store follows those
 // (status.rs `current_pane`).
 use crate::config::{self, SshSettings};
+use crate::rt::AppHandle;
 use std::time::Duration;
-use tauri::AppHandle;
 
 /// Long enough for ssh to have bound the remote socket, or given up on it.
 const SETTLE: Duration = Duration::from_secs(3);

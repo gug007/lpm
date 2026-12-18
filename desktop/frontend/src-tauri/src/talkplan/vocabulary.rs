@@ -16,7 +16,7 @@ fn shown<'a>(label: &'a str, name: &'a str) -> &'a str {
 }
 
 /// The words to hint for a Talk take over `projects`, with their open agent tabs.
-pub(crate) fn vocabulary_for(app: &tauri::AppHandle, projects: &[TalkProject]) -> Vec<String> {
+pub(crate) fn vocabulary_for(app: &crate::rt::AppHandle, projects: &[TalkProject]) -> Vec<String> {
     vocabulary(projects, &super::open_tabs(app, projects))
 }
 

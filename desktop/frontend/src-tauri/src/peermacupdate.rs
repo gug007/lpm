@@ -7,9 +7,10 @@
 // Whether it was the restart or the network is for the caller to judge from the
 // last step it saw.
 use crate::peerclient::{PeerClientHub, PEER_DISCONNECTED};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// Covers the check, the download and the swap on a slow connection; the far
 /// end gives up on the download itself well before this.

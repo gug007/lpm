@@ -2,8 +2,9 @@
 //! passing again. A tap opens the project.
 use super::{mac_alert, notify_levels, RemoteHub};
 use crate::ci_watch::CiResult;
+use crate::rt::AppHandle;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 struct Alert<'a> {
     project: &'a str,

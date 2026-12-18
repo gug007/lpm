@@ -10,10 +10,10 @@ use crate::agent_conversation::Body;
 use crate::agent_conversation_feed::Feed;
 use crate::agent_rewind as screen;
 use crate::remote_answers::AgentSession;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
 
 /// The phone may send `stopAgent`.
 pub(super) const FEATURE: &str = "stopAgent";

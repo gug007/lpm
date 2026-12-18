@@ -6,10 +6,11 @@ use super::{broadcast, git_ai_opts, git_result_reply, has_clients, RemoteHub};
 use crate::gitresolve::MergeState;
 use crate::gitresolve_run::{self, Run};
 use crate::ignoredhost::str_arg;
+use crate::rt::AppHandle;
 use crate::{config, gitresolve};
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{AppHandle, Listener};
+use tauri::Listener;
 
 /// `git` carries `merge`, and the phone may send `gitMerge…` and `gitConflict…`.
 pub(super) const FEATURE: &str = "gitConflicts";

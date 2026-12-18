@@ -2,12 +2,13 @@
 //! has them, and the same changes to them. Every answer carries the whole list,
 //! so the CLI names what it changed from one reply.
 
+use crate::rt::AppHandle;
 use crate::todos::TodoStore;
 use crate::todos_day::{held, parse_day, text_of, today};
 use crate::todos_model::{TodoChange, TodoStatus, GONE};
 use serde::Deserialize;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 #[derive(Deserialize, Default)]
 #[serde(default)]

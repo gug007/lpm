@@ -7,13 +7,14 @@
 use crate::agentapprove::Caller;
 use crate::agentrace::HERE;
 use crate::peerclient::{self, Computer, PeerClientHub};
+use crate::rt::AppHandle;
 use crate::workchoice::{self, Choice};
 use crate::workruns::{self, Command, CHANGED_EVENT};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Listener, Manager, State};
+use tauri::{Emitter, Listener, Manager, State};
 
 /// The project of the tab `who` runs in, when its code is on this computer.
 pub(crate) fn tab_project(app: &AppHandle, who: &Caller) -> Option<String> {

@@ -10,12 +10,12 @@ use crate::jobs::event_runs;
 use crate::mail_accounts::{self, Account};
 use crate::mail_imap::{self, Imap, Tls, WAIT};
 use crate::mail_message;
+use crate::rt::AppHandle;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
-use tauri::AppHandle;
 
 const TICK: Duration = Duration::from_secs(10);
 const RENEW: Duration = Duration::from_secs(9 * 60);

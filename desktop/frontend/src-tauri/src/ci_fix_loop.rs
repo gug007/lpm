@@ -12,6 +12,7 @@ use crate::ci_fix_loop_rules::{
 pub use crate::ci_fix_loop_rules::{first_prompt, FixLoop, Phase, MAX_ROUNDS};
 use crate::notifychannels::NotificationEvent;
 use crate::pull_request::branch_pull_request_with_merge;
+use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusStore};
 use crate::statusnotify::{notify, should_notify};
 use serde_json::json;
@@ -19,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 pub const EVENT: &str = "ci-fix-loop";
 

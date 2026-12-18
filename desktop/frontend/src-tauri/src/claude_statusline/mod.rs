@@ -190,7 +190,7 @@ fn remove_claude_statusline_at(path: &Path) -> Result<(), String> {
 /// filesystem side effect, then tells paired phones about the new state — they
 /// have no other way to learn Claude usage was switched off here.
 #[tauri::command(async)]
-pub fn apply_claude_limits(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn apply_claude_limits(app: crate::rt::AppHandle, enabled: bool) -> Result<(), String> {
     let path = claude_settings_path();
     if enabled {
         install_claude_statusline_at(&path)?;

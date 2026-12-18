@@ -3,6 +3,7 @@
 //! terminal — an agent's status, a program in front of the shell — goes with the
 //! request. Also the tabs `lpm run` opened, whose agents take a moment to start.
 use crate::pty::PtyState;
+use crate::rt::AppHandle;
 use crate::status::{StatusStore, STATUS_WAITING};
 use crate::sys::MACHINE;
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const EVENT: &str = "close-tab-request";
 /// How long an agent `lpm run` launched has to say it started.

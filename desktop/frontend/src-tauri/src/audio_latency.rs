@@ -9,16 +9,17 @@
 // and some memory, and only read-aloud needs it.
 
 #[tauri::command(async)]
-pub fn audio_output_latency(app: tauri::AppHandle) -> f64 {
+pub fn audio_output_latency(app: crate::rt::AppHandle) -> f64 {
     imp::watch(&app);
     imp::latency().unwrap_or(0.0)
 }
 
 #[cfg(target_os = "macos")]
 mod imp {
+    use crate::rt::AppHandle;
     use std::ffi::c_void;
     use std::sync::OnceLock;
-    use tauri::{AppHandle, Emitter};
+    use tauri::Emitter;
 
     #[repr(C)]
     struct PropertyAddress {
@@ -140,7 +141,7 @@ mod imp {
         None
     }
 
-    pub fn watch(_app: &tauri::AppHandle) {}
+    pub fn watch(_app: &crate::rt::AppHandle) {}
 }
 
 #[cfg(test)]

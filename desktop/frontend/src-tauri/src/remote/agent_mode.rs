@@ -6,12 +6,12 @@ use super::agent_screen::{gone, input_on_screen, is_claude, on_screen, until};
 use super::RemoteHub;
 use crate::agent_rewind::shows_input;
 use crate::agent_screen_mode::{self as screen, Mode, ShownMode};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::mpsc::SyncSender;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
-use tauri::AppHandle;
 
 const BACK_TAB: &str = "\x1b[Z";
 /// Claude names the next mode well inside this.

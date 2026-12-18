@@ -3,8 +3,8 @@
 // or one that hangs. The user hears it is still paused — on this Mac, the Mac
 // they use, and their phones, under the switches a finish would ring — and
 // marks it finished from the tab, the sidebar or the phone when it is.
+use crate::rt::AppHandle;
 use crate::sound::{StatusSound, PAUSED_NEWS};
-use tauri::AppHandle;
 
 /// Tell the user the turn behind `key` on `pane_id` is still paused, `age` ms
 /// after it stopped, naming the shells it waits on. Nothing when every one of

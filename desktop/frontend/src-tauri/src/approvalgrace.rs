@@ -9,12 +9,13 @@
 // agent (its call finishing, the turn ending) or the user answering. A call's
 // own start doesn't settle it: that PreToolUse can land after the request it
 // preceded, since each hook delivers in the background.
+use crate::rt::AppHandle;
 use crate::status::{StatusEntry, StatusStore};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// Longer than a session-approved patch takes to apply; short enough that a
 /// real question is still news when it shows.

@@ -9,10 +9,11 @@ use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
 use crate::projectnotify::{self, About};
 use crate::quiethours::Standing;
+use crate::rt::AppHandle;
 use crate::sound::StatusSound;
 use crate::statusbanner::Banner;
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
 
 /// Some window of the app is on screen and frontmost — someone is looking at it

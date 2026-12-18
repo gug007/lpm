@@ -8,10 +8,10 @@ use crate::config;
 use crate::git::git_out;
 use crate::projects_crud::{self, CopyMarks, DuplicatePlan};
 use crate::pull_request::{gh_out, GH_QUIET};
+use crate::rt::AppHandle;
 use serde::Deserialize;
 use std::path::Path;
 use std::sync::LazyLock;
-use tauri::AppHandle;
 
 const PULL_KEY: &str = "lpm-pr";
 /// The commit a branch lpm made started at.

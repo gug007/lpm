@@ -14,12 +14,13 @@
 use crate::gitfollowrun::Outcome;
 use crate::gitfollowstore::{self as store, Follow};
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 /// How often to ask a Mac that cannot tell us itself. The answer has to be
 /// measured the same way on both Macs to be comparable, which means a real index

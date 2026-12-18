@@ -11,11 +11,12 @@
 use crate::agentkind::AgentKind;
 use crate::cmdmarks::{Mark, Scanner};
 use crate::pty::{PtySession, PtyState};
+use crate::rt::AppHandle;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// How long after some output a terminal is looked at. Telling takes a look at
 /// every process on Windows.

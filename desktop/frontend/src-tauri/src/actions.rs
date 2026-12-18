@@ -14,6 +14,7 @@
 // tree mid-flight.
 // stderr is merged into stdout via dup2(1,2) so lines interleave in write order,
 // matching Go's single os.Pipe (Windows hands both handles one pipe instead).
+use crate::rt::AppHandle;
 use crate::{config, ports, proctree};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -21,7 +22,7 @@ use std::io::{BufRead, Read};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub const CANCELLED_ERR: &str = "cancelled";
 

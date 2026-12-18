@@ -5,12 +5,13 @@
 //! in whatever the agent shows by then.
 use super::RemoteHub;
 use crate::agentkind::AgentKind;
+use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 /// The phone may send `answerAgent`.
 pub(super) const FEATURE: &str = "answerAgent";

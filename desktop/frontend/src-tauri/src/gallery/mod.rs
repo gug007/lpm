@@ -5,10 +5,11 @@ mod requests;
 pub(crate) mod videos;
 
 use crate::generate::ledger::{self, Record};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 pub use requests::note_video_request;
 

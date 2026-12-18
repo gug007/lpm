@@ -1,9 +1,9 @@
 // The commit dialog's Split: an AI reads the selected changes and groups them
 // into a few commits by topic, each with its own message. The dialog then
 // commits the groups one after another.
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use tauri::AppHandle;
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 pub struct CommitGroup {

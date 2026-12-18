@@ -5,11 +5,12 @@
 // popover pages results with keyset pagination (ORDER BY at DESC, seq DESC) +
 // a WHERE cursor, rather than loading everything. One serialized connection
 // behind a Mutex, opened lazily on first use (mirrors notes_store).
+use crate::rt::AppHandle;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
-use tauri::{AppHandle, State};
+use tauri::State;
 
 use crate::config;
 use crate::message_history_original::{original_of, scope_clause};

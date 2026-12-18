@@ -1,8 +1,9 @@
 // How many agents wait on an answer, on the app's icon: the Dock badge on macOS,
 // an overlay on the Windows taskbar button, and the launcher count on Linux
 // desktops that have Unity's launcher API (the rest show nothing).
+use crate::rt::AppHandle;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 static SHOWN: Mutex<u32> = Mutex::new(0);
 
@@ -22,12 +23,12 @@ pub fn set_attention_badge(app: AppHandle, count: u32) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn show(win: &tauri::Window, count: u32) -> tauri::Result<()> {
+fn show(win: &crate::rt::Window, count: u32) -> tauri::Result<()> {
     win.set_badge_count((count > 0).then_some(i64::from(count)))
 }
 
 #[cfg(windows)]
-fn show(win: &tauri::Window, count: u32) -> tauri::Result<()> {
+fn show(win: &crate::rt::Window, count: u32) -> tauri::Result<()> {
     let icon = (count > 0)
         .then(|| tauri::image::Image::new_owned(overlay_pixels(count), OVERLAY_SIZE, OVERLAY_SIZE));
     win.set_overlay_icon(icon)

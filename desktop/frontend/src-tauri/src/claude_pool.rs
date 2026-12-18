@@ -16,11 +16,12 @@ use crate::claude_pool_members::{ident_of, members, Ident};
 use crate::claude_pool_pick::{pick, Member, Pick, SWITCH_AT};
 use crate::claude_pool_store::{self as store, Mode, PoolFile, MAIN_KEY, MAX_MEMBERS};
 use crate::config::{self, ClaudeEnv};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, OnceLock};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static WAKE: OnceLock<SyncSender<()>> = OnceLock::new();

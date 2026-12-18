@@ -5,11 +5,12 @@
 use crate::agent_activity::{collect_activity, local_date, Activity};
 use crate::agent_usage::{collect_usage_events, ProjectMatcher, UsageEvent};
 use crate::peerclient::PeerClientHub;
+use crate::rt::AppHandle;
 use crate::weekly_recap_git::{repo_keys, user_commits, RecapCommit};
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 #[path = "weekly_recap_computers.rs"]
 mod computers;

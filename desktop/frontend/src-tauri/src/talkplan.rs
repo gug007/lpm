@@ -1,9 +1,9 @@
 //! The Talk button's planner: one spoken or typed sentence becomes a plan the
 //! owner approves before anything runs. The AI CLI only sorts the sentence
 //! into answers; every answer is checked here against what this machine has.
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::AppHandle;
 
 mod answer;
 mod check;

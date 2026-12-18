@@ -23,6 +23,7 @@
 // to loopback by default (LAN/tailnet is an explicit opt-in).
 use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
 use crate::ptyring::PtyRings;
+use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use crate::{config, pty};
 use serde::{Deserialize, Serialize};
@@ -35,7 +36,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Listener, Manager, State};
+use tauri::{Emitter, Listener, Manager, State};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::{accept_hdr, Error as WsError, Message, WebSocket};
 
@@ -348,7 +349,7 @@ pub(crate) struct PeerEntry {
     #[serde(default)]
     pub platform: String, // the remote's "macos" / "linux" / "windows". Empty until its next connect re-reports it
     #[serde(default)]
-    pub headless: Option<bool>, // the remote's `hostHeadless`: nobody is at it (a host under Xvfb). None = a build that predates it, where Linux always meant a host
+    pub headless: Option<bool>, // the remote's `hostHeadless`: nobody is at it (a Linux host). None = a build that predates it, where Linux always meant a host
     #[serde(default)]
     pub ssh: crate::peertunnel::SshTarget, // set => reach this peer by forwarding `port` over SSH instead of dialling `host` directly
     #[serde(default)]
@@ -3720,10 +3721,10 @@ mod tests {
         assert_eq!(hub.host_config().pairing_code, "AAAA-BBBB");
         assert_eq!(hub.host_config().devices.len(), 1);
 
-        // Its agents may work here from the start; off stays off below.
+        // It starts as this machine starts every device; off stays off below.
         assert_eq!(
             hub.host_config().devices[0].agent_files,
-            crate::agentfiles::Policy::OPEN
+            agentfiles::starting_policy()
         );
         hub.inner.config.lock().unwrap().host.devices[0].agent_files = Default::default();
 

@@ -6,9 +6,10 @@ use super::manage::{self, Change};
 use super::sites::{self, Act, Row};
 use super::totp::Totp;
 use super::{Code, NewLogin, Rule, Share};
+use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use zeroize::Zeroizing;
 
 const ACTIVITY: usize = 50;

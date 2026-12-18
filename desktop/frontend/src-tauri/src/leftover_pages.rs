@@ -4,10 +4,11 @@
 //! close them. As the new interface starts loading, a browser tab's page is moved
 //! out of sight, for its tab to take back as it was, and the rest close: a card
 //! is gone, and a mini app's tab opens its page anew.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use crate::rt::{AppHandle, Webview};
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
-use tauri::{AppHandle, Manager, State, Webview};
+use tauri::{Manager, State};
 
 use crate::browser::{self, BrowserState, LABEL_PREFIX};
 use crate::popup_view::{self, is_popup_label};
@@ -34,6 +35,10 @@ pub fn clear_on_reload(webview: &Webview, payload: &PageLoadPayload<'_>) {
     }
     crate::windowready::down();
     let app = webview.app_handle().clone();
+    let elsewhere = shown_elsewhere(&app);
+    crate::pty::hide_main_terminals(&app.state::<crate::pty::PtyState>(), |project| {
+        elsewhere.contains(project)
+    });
     let left: Vec<(String, Leftover)> = app
         .webviews()
         .into_keys()
@@ -61,6 +66,18 @@ pub fn clear_on_reload(webview: &Webview, payload: &PageLoadPayload<'_>) {
             }
         }
     });
+}
+
+/// The projects whose terminals a window that isn't reloading still shows: each
+/// detached window's, and the global terminals while the quick terminal's
+/// window is there.
+fn shown_elsewhere(app: &AppHandle) -> HashSet<String> {
+    let detached = app.state::<crate::detached::DetachedState>();
+    let mut projects: HashSet<String> = detached.labels.lock().unwrap().keys().cloned().collect();
+    if app.get_webview_window(crate::quicktermwin::LABEL).is_some() {
+        projects.insert(crate::config::RESERVED_PROJECT_NAME.to_string());
+    }
+    projects
 }
 
 /// The browser pages still open from before a reload, with the address each is

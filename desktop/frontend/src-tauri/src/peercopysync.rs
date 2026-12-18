@@ -12,9 +12,10 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use crate::rt::AppHandle;
 use notify::{RecursiveMode, Watcher};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 use crate::peerclient::PeerClientHub;
 

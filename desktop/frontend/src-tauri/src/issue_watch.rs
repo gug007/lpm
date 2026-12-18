@@ -11,10 +11,10 @@ use crate::issue_watch_state::{fresh_news, News, Seen};
 use crate::jobs::event_issues::{issue_news, IssueNews, IssuesWanted, Listen};
 use crate::jobs::event_runs;
 use crate::repo_watch::{listeners, local_repos, Checkout, Turn, TICK};
+use crate::rt::AppHandle;
 use chrono::Utc;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
-use tauri::AppHandle;
 
 const LINEAR_SOURCE: &str = "linear";
 

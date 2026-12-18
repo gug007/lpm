@@ -9,9 +9,9 @@
 use crate::aigen::AgentCommand;
 use crate::lpm_commands::{effective, list_stores, stores_for, LpmCommands};
 use crate::lpm_commands_cmds::{dispatch, Reply, Request};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 /// The phone may send the `lpmCommand*` verbs, and the `slash` reply carries
 /// lpm skills.

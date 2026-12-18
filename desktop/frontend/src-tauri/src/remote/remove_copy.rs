@@ -1,9 +1,9 @@
 //! A phone deletes a copy. Its cleanup script can take minutes, so this runs off
 //! the read loop, and what went wrong in it comes back as a `warning`.
+use crate::rt::AppHandle;
 use crate::tell_when::{self, Closing};
 use serde_json::json;
 use std::sync::mpsc::SyncSender;
-use tauri::AppHandle;
 
 pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, device: &str, name: String) {
     let (app, out, device) = (app.clone(), out.clone(), device.to_string());

@@ -248,6 +248,8 @@ mod handoff;
 mod handoffhost;
 mod handoffland;
 mod handofftake;
+#[cfg(feature = "headless")]
+mod headless;
 mod hookform;
 mod hooks;
 mod host_file;
@@ -482,6 +484,7 @@ mod repo_watch;
 mod restartspec;
 mod review_threads;
 mod rowstats;
+mod rt;
 mod run_after;
 mod runfolder;
 mod runguard;
@@ -632,7 +635,7 @@ mod weekly_recap;
 mod weekly_recap_git;
 #[cfg(windows)]
 mod wincred;
-#[cfg(any(target_os = "linux", windows, test))]
+#[cfg(all(feature = "desktop", any(target_os = "linux", windows, test)))]
 mod windowcheck;
 mod windowready;
 #[cfg(windows)]
@@ -1057,10 +1060,10 @@ pub fn run() {
     let peer_hub = peer::PeerHub::default();
     let peer_client_hub = peerclient::PeerClientHub::new(peer_hub.config_arc());
 
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(all(any(target_os = "linux", windows), feature = "desktop"))]
     windowcheck::require_window_system();
 
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::<rt::Rt>::new();
     #[cfg(not(target_os = "macos"))]
     let builder = lifecycle::with_single_instance(builder);
 

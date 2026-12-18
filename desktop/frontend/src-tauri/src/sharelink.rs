@@ -1,8 +1,9 @@
 //! `lpm://join?i=<invite>`, the link lpm.cx's join page opens: a shared tab's
 //! invite, handed to the main window's Join dialog. Nothing joins by itself;
 //! the person clicks Join there, and the host still lets them in.
+use crate::rt::AppHandle;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Url};
+use tauri::{Emitter, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 /// Tells the main window a join link is waiting (take_share_join_link).

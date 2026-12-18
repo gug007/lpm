@@ -13,6 +13,7 @@
 use super::agentfiles::{policy_of, SERVED_EVENT};
 use super::agentstart::{Filter, Start};
 use super::{agentwork, result_frame, PeerHub};
+use crate::rt::AppHandle;
 use crate::runsetup;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -24,7 +25,7 @@ use std::process::{Child, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 const CHUNK: usize = 32 * 1024;
 /// How long output may still come after the command exits.

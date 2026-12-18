@@ -6,12 +6,13 @@
 // the current config to ~/.lpm.backup-<ts> first, then merges the archive in:
 // projects honor `overwrite` (kept ones reported as skipped); top-level files
 // always clobber; settings.json always merges (preserving per-machine keys).
+use crate::rt::AppHandle;
 use crate::{config, fsperm};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 // The top-level files, per-machine settings keys, and exported dirs all come from
 // syncsurface.rs, the single manifest shared with peersync.rs so the two surfaces

@@ -2,8 +2,9 @@
 // while it's closed. macOS runs it as a launch agent in the person's own
 // session, which is where `open` can start an app. Other systems say it isn't
 // offered there yet.
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 /// Whether this machine can open lpm from a phone, and whether it's set up to.
 pub(crate) fn state() -> Value {

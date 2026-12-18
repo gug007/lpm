@@ -3,11 +3,12 @@
 // Dock, so launching lpm again shows the running instance's window instead, and
 // quitting is an explicit action (Ctrl+Shift+Q or the app menu). An instance a
 // second launch can't reach has no way back to a hidden window, so closing quits it.
+use crate::rt::AppHandle;
 #[cfg(not(target_os = "macos"))]
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 #[cfg(not(target_os = "macos"))]
 static RELAUNCH_REOPENS: AtomicBool = AtomicBool::new(false);
@@ -96,7 +97,9 @@ pub fn show_main(app: &AppHandle) {
 /// headless host (no window to show, possibly no session bus) and for a
 /// separate data directory, which is a separate instance by design.
 #[cfg(not(target_os = "macos"))]
-pub fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+pub fn with_single_instance(
+    builder: tauri::Builder<crate::rt::Rt>,
+) -> tauri::Builder<crate::rt::Rt> {
     let own_data_dir = std::env::var_os(crate::config::DIR_ENV).is_some_and(|v| !v.is_empty());
     // The plugin unwraps the bus address it parses, so a blank one would panic.
     let blank_bus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some_and(|v| v.is_empty());

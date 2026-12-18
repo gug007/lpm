@@ -6,11 +6,12 @@
 // never the `lpm` socket an agent talks to.
 use super::{PeerClientHub, PeerConn};
 use crate::agentfiles::{self, Access, Policy, Scope};
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 
 const POLICY_TIMEOUT: Duration = Duration::from_secs(15);
 const UNSUPPORTED: &str = "that computer needs a newer lpm for agents to copy files";

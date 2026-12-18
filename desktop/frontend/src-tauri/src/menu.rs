@@ -8,10 +8,11 @@
 // show the main window and emit the events the frontend already listens for
 // (menu-open-settings / menu-open-feedback). Dock menu + traffic-light
 // repositioning (objc2-only, cosmetic/niche) are intentionally not ported.
+use crate::rt::AppHandle;
 use tauri::menu::MenuEvent;
 #[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadataBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
 
 const ID_SETTINGS: &str = "lpm-menu-settings";
 const ID_FEEDBACK: &str = "lpm-menu-feedback";

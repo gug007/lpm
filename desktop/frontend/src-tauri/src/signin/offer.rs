@@ -3,10 +3,11 @@
 // while, until they save it or say not now.
 use super::approval::Request;
 use crate::logins::{self, capture::Seen, totp::Totp, Code, NewLogin, Rule, Share};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use zeroize::Zeroizing;
 
 pub(crate) const OFFER_EVENT: &str = "signin-offer";

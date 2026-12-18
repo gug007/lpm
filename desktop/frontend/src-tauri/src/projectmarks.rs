@@ -8,9 +8,9 @@
 //   set_project_status <project> --clear
 use crate::commands_real::{set_project_label, set_work_status, WorkStatusPatch};
 use crate::config::{self, WORK_STATES, WORK_STATE_CUSTOM};
+use crate::rt::AppHandle;
 use crate::socketsrv::{parse_options, reply};
 use serde_json::Value;
-use tauri::AppHandle;
 
 const USAGE: &str =
     "ERROR: usage: set_project_status <project> --status=NAME [--note=X] [--emoji=X] | --clear";

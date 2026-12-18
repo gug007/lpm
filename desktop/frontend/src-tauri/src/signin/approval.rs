@@ -4,11 +4,12 @@
 // sign-in to approve, signing in themselves) while signin/flow.rs waits on the
 // person's answers.
 use crate::logins::{Code, Rule};
+use crate::rt::AppHandle;
 use serde::Serialize;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use zeroize::Zeroizing;
 
 pub(crate) const REQUEST_EVENT: &str = "signin-request";
