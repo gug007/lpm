@@ -97,6 +97,8 @@ export type DownloadSource =
   | "vs-cmux-cta"
   | "vs-conductor-hero"
   | "vs-conductor-cta"
+  | "conductor-alts-hero"
+  | "conductor-alts-cta"
   | "vs-compose-hero"
   | "vs-compose-cta"
   | "procfile-hero"

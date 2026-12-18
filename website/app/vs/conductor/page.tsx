@@ -10,7 +10,7 @@ import { QuickAnswer } from "@/components/vs/quick-answer";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
 import {
-  AUTOMATIONS_PATH,
+  CONDUCTOR_ALTERNATIVES_PATH,
   MOBILE_PATH,
   PARALLEL_PATH,
   VS_BASE_PATH,
@@ -243,10 +243,10 @@ lpm status --json`}
               "Worktree, full copy or the agent's own flag, weighed for parallel work.",
           },
           {
-            href: AUTOMATIONS_PATH,
-            title: "Schedule Claude Code tasks",
+            href: CONDUCTOR_ALTERNATIVES_PATH,
+            title: "Conductor alternatives",
             description:
-              "Agent prompts that run on a timer, after a failed CI run or when another agent finishes.",
+              "Pane, T3 Code, Paseo, Orca and six more, on platforms, price, license and phone apps.",
           },
           {
             href: MOBILE_PATH,

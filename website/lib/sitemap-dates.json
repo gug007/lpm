@@ -12,6 +12,7 @@
   "/claude-code-multiple-accounts": "2026-12-10",
   "/claude-code-statusline-generator": "2026-12-13",
   "/claude-code-terminal-ui": "2026-12-06",
+  "/conductor-alternatives": "2026-12-18",
   "/connect-ai-agents": "2026-12-11",
   "/copy-text-from-claude-code-and-codex": "2026-12-07",
   "/demo": "2026-11-12",
@@ -45,7 +46,7 @@
   "/terms": "2026-04-17",
   "/vs": "2026-12-11",
   "/vs/cmux": "2026-12-11",
-  "/vs/conductor": "2026-12-11",
+  "/vs/conductor": "2026-12-18",
   "/vs/iterm2": "2026-12-11",
   "/vs/tmux": "2026-12-11"
 }

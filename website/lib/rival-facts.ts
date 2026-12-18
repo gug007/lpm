@@ -73,7 +73,7 @@ export const CONDUCTOR_FACTS = {
   ],
   agents: "Claude Code, Codex, Cursor, OpenCode, Muse Code and Antigravity",
   cloudPlans: "Pro, Teams and Enterprise",
-  latestRelease: "0.105.0 on December 11, 2026",
+  latestRelease: "0.106.0 on December 17, 2026",
   platforms: "macOS",
   price: "$0 for the app; its site lists no prices for paid plans",
   devServers: "Run actions you write",
@@ -166,6 +166,78 @@ export const EMDASH_CLASSIC_FACTS = {
   price: "$0",
   devServers: "a run script you write",
   license: "Apache-2.0",
+} satisfies RivalFacts;
+
+export const PANE_FACTS = {
+  checked: "2026-12-18",
+  sources: [
+    { href: "https://runpane.com/", label: "Pane's homepage" },
+    { href: "https://runpane.com/pricing", label: "its pricing page" },
+    {
+      href: "https://github.com/greenfield-inc/Pane",
+      label: "the Pane repository",
+    },
+    {
+      href: "https://github.com/greenfield-inc/Pane/blob/main/docs/IMPORTING_FROM_ANOTHER_TOOL.md",
+      label: "its guide to importing from another tool",
+    },
+  ],
+  platforms: "Windows (x64, ARM64), macOS, Linux and WSL",
+  price: "$0",
+  phoneApp: "free, iPhone and Android",
+  devServers: "a run script you write, with ten ports per Pane",
+  license: "AGPL-3.0",
+} satisfies RivalFacts;
+
+export const T3_CODE_FACTS = {
+  checked: "2026-12-18",
+  sources: [
+    { href: "https://t3.codes/", label: "T3 Code's homepage" },
+    {
+      href: "https://github.com/pingdotgg/t3code",
+      label: "the T3 Code repository",
+    },
+    {
+      href: "https://github.com/pingdotgg/t3code/blob/main/docs/user/t3-json.md",
+      label: "its t3.json reference",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0",
+  phoneApp: "iPhone and Android",
+  devServers: "actions you list in t3.json",
+  license: "MIT",
+} satisfies RivalFacts;
+
+export const PASEO_FACTS = {
+  checked: "2026-12-18",
+  sources: [
+    { href: "https://paseo.sh/", label: "Paseo's homepage and FAQ" },
+    { href: "https://paseo.sh/docs/worktrees", label: "its worktree docs" },
+    {
+      href: "https://github.com/getpaseo/paseo",
+      label: "the Paseo repository",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0",
+  phoneApp: "iPhone and Android",
+  devServers: "services you list in paseo.json",
+  license: "Apache-2.0",
+} satisfies RivalFacts;
+
+export const CLAUDE_SQUAD_FACTS = {
+  checked: "2026-12-18",
+  sources: [
+    {
+      href: "https://github.com/smtg-ai/claude-squad",
+      label: "the Claude Squad repository",
+    },
+  ],
+  platforms: "macOS, Linux (needs tmux)",
+  price: "$0",
+  license: "AGPL-3.0",
+  latestRelease: "1.0.20 on August 20, 2026",
 } satisfies RivalFacts;
 
 export const ONEPASSWORD_CLAUDE_FACTS = {
