@@ -108,8 +108,8 @@ export const DEVICES_AREA: FeatureArea = {
     },
     {
       title: "Continue on another computer",
-      body: "Move a Claude Code conversation to the same project on a paired computer from the tab's Continue on menu. lpm pauses Claude, carries the work in progress over, and the session picks up there. Bring it back the same way.",
-      note: "Claude Code tabs only.",
+      body: "Move a Claude Code, Codex or OpenCode conversation to the same project on a paired computer from the tab's Continue on menu. lpm pauses the agent, carries the work in progress over, and the session picks up there. Bring it back the same way.",
+      note: "Claude Code moves as it is; Codex and OpenCode continue from shared memory.",
       since: "0.7.63",
     },
   ],

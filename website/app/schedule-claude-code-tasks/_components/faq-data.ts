@@ -42,6 +42,6 @@ export const FAQS = [
   {
     question: "Can an automation start when CI fails or a service crashes?",
     answer:
-      "Yes. Set its When to Event and pick CI fails, A service crashes or An agent finishes. CI follows the commits you push from this computer, with the GitHub CLI signed in. A crash is noticed within a minute. When an agent finishes, the job can run a prompt or a command, not an action. Each job reacts once per commit, or once a day, and a CI job stops after three runs in a row on a branch until CI passes there. Like every automation, it runs while lpm is open and your computer is awake, on local projects.",
+      "Yes. Set its When to Event and pick CI fails, A service crashes, An agent finishes, A PR is opened, A PR gets a review, An email arrives, An issue gets a label or An issue is assigned to me. CI follows the commits you push from this computer, with the GitHub or GitLab CLI signed in. A crash is noticed within a minute. When an agent finishes, the job can run a prompt or a command, not an action. Each job reacts once per commit, or once a day, and a CI job stops after three runs in a row on a branch until CI passes there. Like every automation, it runs while lpm is open and your computer is awake, on local projects.",
   },
 ];

@@ -19,6 +19,14 @@ const CONNECTIONS: Connection[] = [
     body: "When a project's About holds a link, the desktop app asks that link's site for its icon, from the site's home page, never the link itself, and keeps it on your computer for 30 days. Phones get the icon from your computer.",
   },
   {
+    what: "Your Git hosts",
+    body: "Your own git and the GitHub or GitLab CLI, under your accounts. Check for new commits, under Settings › Git, fetches each project's remote at most every 10 minutes until you turn it off. Automations that start on pull requests, CI or issues ask GitHub or GitLab every two minutes while one is on.",
+  },
+  {
+    what: "Lesson thumbnails",
+    body: "When the app suggests a video lesson, its picture loads from YouTube's image server (i.ytimg.com).",
+  },
+  {
     what: "AI features",
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },
@@ -28,7 +36,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Cloud voices and images",
-    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro and the video voice on your Mac stay offline.",
+    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro downloads its model once, from PyPI and Hugging Face; it and the video voice on your Mac send your text nowhere.",
   },
   {
     what: "Your other devices",
@@ -45,6 +53,10 @@ const CONNECTIONS: Connection[] = [
   {
     what: "Linear",
     body: "Only if you paste a Linear API key into an automation that starts on Linear issues. While one does, the desktop app asks Linear's API for new issues every two minutes with that key, which stays in your computer's secret store. What it reads goes only to the automation's run on your computer.",
+  },
+  {
+    what: "Telegram",
+    body: "Only if you add a Telegram bot in Settings › Notifications. Automation results then go to your chat through Telegram's Bot API, and while one waits for your answer the desktop app asks Telegram for replies. The bot token stays in your computer's secret store.",
   },
   {
     what: "Push alerts",

@@ -16,7 +16,7 @@ const ROWS = [
   },
   {
     label: "The size",
-    body: "lpm runs its normal app on the server with no screen, display or browser engine: its interface runs out of sight on the server's own Node 20 or newer, or on one the installer fetches when there isn't one, and apt adds only the GTK libraries the app links. lpm wants a few hundred megabytes of memory. A 2 GB / 2 vCPU box is a comfortable floor before your own services.",
+    body: "lpm runs its normal app on the server with no screen, display or browser engine: its interface runs out of sight on the server's own Node 20 or newer, or on one the installer fetches when there isn't one, and apt adds GTK's libraries, git and iproute2 when they're missing. lpm wants a few hundred megabytes of memory. A 2 GB / 2 vCPU box is a comfortable floor before your own services.",
   },
   {
     label: "The cost",
@@ -24,7 +24,7 @@ const ROWS = [
   },
   {
     label: "Still yours to install",
-    body: "Your toolchain — git, Node, the agent CLIs, whatever your project builds with. lpm sets itself up, not your stack, and it does not guess at what you build with.",
+    body: "Your toolchain — Node for your project, the agent CLIs, whatever your project builds with. lpm sets itself up, not your stack, and it does not guess at what you build with.",
   },
   {
     label: "Signing in there",

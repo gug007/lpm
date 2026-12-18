@@ -9,7 +9,7 @@ export const ALTERNATIVES: { key: AlternativeKey; label: string }[] = [
   { key: "iterm2", label: "iTerm2" },
   { key: "terminal", label: "Terminal.app" },
   { key: "tmux", label: "tmux" },
-  { key: "hyper", label: "Hyper" },
+  { key: "hyper", label: "Hyper (archived)" },
   { key: "warp", label: "Warp" },
 ];
 

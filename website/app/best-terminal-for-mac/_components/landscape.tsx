@@ -22,7 +22,7 @@ const ROWS: Row[] = [
   {
     name: "Warp",
     whatItIs:
-      "AI-native terminal with block-based input. Open source — the client has been AGPLv3 since April 2026.",
+      "AI-native terminal with block-based input. Open source since April 2026: the client is AGPLv3 and its UI crates MIT.",
     whereItShines:
       "AI assistance built into the shell itself: suggestions, command generation, agent features.",
     howLpmDiffers:
@@ -49,7 +49,7 @@ const ROWS: Row[] = [
   {
     name: "Kitty",
     whatItIs:
-      "OpenGL-rendered emulator for macOS and Linux, set up in a single kitty.conf file.",
+      "OpenGL-rendered emulator for macOS, Linux and BSD, set up in a single kitty.conf file.",
     whereItShines:
       "Keyboard control: split layouts, tabs, and kittens — small programs that extend it, from remote file editing to Unicode input.",
     howLpmDiffers:

@@ -65,7 +65,7 @@ export default function FromConductor() {
           <Link href={vsPath("conductor")} className={LINK_CLASS}>
             lpm vs Conductor
           </Link>{" "}
-          compares the two row by row, including the four places Conductor is
+          compares the two row by row, including the three places Conductor is
           ahead. If you pick Pane instead, it reads conductor.json for your
           scripts, and Paseo reads the same .worktreeinclude file Conductor
           does.

@@ -78,14 +78,13 @@ export default function StayInLoop() {
               From the lpm CLI
             </h3>
             <p className={BODY}>
-              List, run, stop, pause and resume automations, read their history
+              Create, edit, list, run, stop, pause and resume automations, read their history
               or live output, and reply to an AI job, from any terminal or from
               another agent. Add{" "}
               <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[12px] text-gray-700 dark:bg-white/[0.06] dark:text-gray-300">
                 --json
               </code>{" "}
-              for output scripts can parse. The desktop app needs to be running,
-              and jobs are created in the app or on the phone.
+              for output scripts can parse. The desktop app needs to be running.
             </p>
           </div>
           <div className="mt-6 min-w-0 lg:mt-0">

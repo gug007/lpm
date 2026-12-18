@@ -98,7 +98,7 @@ export function InstallGuide() {
         installer put it there, Update installs it and restarts lpm, or waits
         until your agents finish. Elsewhere, Download opens the release, and
         you install it the way you installed lpm. The Linux AppImage carries
-        its update information, so AppImageUpdate can update it in place. Settings &rarr; Updates switches
+        its update information, so AppImageUpdate can update it in place. Update channel, under Settings &rarr; General &rarr; Updates, switches
         between the Stable and Beta channels.
       </p>
 

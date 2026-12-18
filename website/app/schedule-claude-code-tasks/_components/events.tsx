@@ -7,7 +7,7 @@ const EVENTS: { icon: LucideIcon; title: string; example: string; body: string }
     icon: CircleX,
     title: "CI fails",
     example: "When CI fails on main",
-    body: "A commit you pushed from this computer fails its checks. Name branches to narrow it. It needs the GitHub CLI signed in.",
+    body: "A commit you pushed from this computer fails its checks. Name branches to narrow it. It needs the GitHub or GitLab CLI signed in.",
   },
   {
     icon: Zap,
@@ -52,6 +52,11 @@ export default function Events() {
             </li>
           ))}
         </ul>
+        <p className="mx-auto mt-6 max-w-3xl text-center text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+          Five more: A PR is opened, A PR gets a review, An email arrives in
+          Gmail, An issue gets a label, and An issue is assigned to me, on
+          GitHub, GitLab or Linear.
+        </p>
 
         <div className="mx-auto mt-10 max-w-3xl">
           <CodeBlock filename="Fix CI in a fresh worktree">

@@ -12,8 +12,8 @@ export function EditorSection() {
       description={
         <>
           You rarely need a text editor. Open a project&rsquo;s config in lpm
-          and you get one tab per layer — User, Repo, and Global — with three
-          ways to change it.
+          and a switch at the top picks the file you change — This project,
+          Shared or All projects — with three ways to change it.
         </>
       }
     >
@@ -23,10 +23,10 @@ export function EditorSection() {
           then services, actions, terminals, and profiles as fields you fill
           in.
         </FeatureCard>
-        <FeatureCard icon={Code} title="Source">
+        <FeatureCard icon={Code} title="YAML">
           One click switches to the YAML, with schema hints as you type. ⌘S
           (Ctrl+S on Windows and Linux) saves, and invalid YAML is refused.
-          Repo and Global always open here.
+          Shared and All projects always open here.
         </FeatureCard>
         <FeatureCard icon={Sparkles} title="Generate with AI">
           Pick an installed AI CLI — Claude Code, Codex, Gemini CLI, or

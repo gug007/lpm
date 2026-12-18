@@ -86,7 +86,9 @@ export default function CodeSigningPage() {
       </p>
       <p className={`mt-3 ${P}`}>
         A Windows installer signed under this policy names SignPath Foundation
-        as its publisher.
+        as its publisher. Until SignPath&rsquo;s release certificate is in
+        place, the installer ships unsigned, so SmartScreen may warn: compare
+        its checksum as the security page shows.
       </p>
 
       <DocsHeading id="what">What gets signed</DocsHeading>
@@ -131,7 +133,7 @@ export default function CodeSigningPage() {
       <DocsHeading id="privacy">Privacy</DocsHeading>
       <p className={P}>
         The desktop app sends a daily usage count, which carries no ID, and
-        crash reports, which leave out your code, prompts and project names.
+        crash reports, which leave out your code, prompts and terminal output.
         You can turn both off in Settings, and the Windows installer asks
         before either is sent. The app also checks GitHub for new versions.
         The{" "}

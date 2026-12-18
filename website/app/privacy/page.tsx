@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: December 7, 2026
+        Last updated: December 18, 2026
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -44,14 +44,17 @@ export default function PrivacyPage() {
           lpm is an open-source project. The <strong>software itself</strong>{" "}
           (the lpm desktop app and the lpm Link apps for iPhone and Android)
           runs on your own machines. It does not collect, transmit, or share
-          any personal data. Two things reach the network on their own: the
-          desktop app&rsquo;s update check and, if you pair a phone, push
-          notifications. Two more are on until you turn them off: the desktop
-          app&rsquo;s crash reports, and its daily usage ping, which lets us
+          any personal data. On its own, the desktop app checks GitHub for
+          updates and fetches your projects&rsquo; Git remotes for new commits,
+          and if you pair a phone it sends push notifications. Two more are on
+          until you turn them off: the desktop app&rsquo;s crash reports, and
+          its daily usage ping, which lets us
           count how many computers use lpm without telling them apart. On Android, two Google
           components the app is built with also talk to Google: one reads the
-          pairing QR code, the other delivers notifications. All of this is
-          described below.
+          pairing QR code, the other delivers notifications. Features you set
+          up yourself, such as Gmail, Linear or Telegram automations, a shared
+          tab or a cloud voice, reach only the service you chose. All of this
+          is described below.
         </p>
         <p>
           This <strong>website</strong> (lpm.cx) uses a small amount of
@@ -123,12 +126,47 @@ export default function PrivacyPage() {
             support chat.
           </li>
           <li>
+            <strong>Your Git hosts</strong>: your own git and the GitHub or
+            GitLab CLI connect under your accounts. Check for new commits,
+            under Settings &rsaquo; Git, fetches each project&rsquo;s remote
+            at most every 10 minutes until you turn it off, and automations
+            that start on pull requests, CI or issues ask GitHub or GitLab
+            every two minutes while one is on.
+          </li>
+          <li>
+            <strong>Lesson thumbnails</strong>: when the app suggests a video
+            lesson, its picture loads from YouTube&rsquo;s image server
+            (i.ytimg.com).
+          </li>
+          <li>
+            <strong>Gmail, Linear and Telegram</strong>: only if you set them
+            up for automations. An automation that starts on email holds one
+            encrypted connection to Gmail&rsquo;s mail server; one that starts
+            on Linear issues asks Linear&rsquo;s API every two minutes; with a
+            Telegram bot added under Settings &rsaquo; Notifications, results go
+            to your chat through Telegram&rsquo;s Bot API, and the app asks it
+            for your replies. Each password, key or token stays in your
+            computer&rsquo;s secret store, and what is read goes only to the
+            automation&rsquo;s run on your computer.
+          </li>
+          <li>
+            <strong>Shared tabs</strong>: only when you share a terminal tab
+            with someone&rsquo;s browser. It joins through lpm&rsquo;s relay on
+            Cloudflare, encrypted end to end between their browser and your
+            computer, so the relay can&rsquo;t read it.
+          </li>
+          <li>
+            <strong>Built-in Tailscale</strong>: only if you sign in to
+            Tailscale in lpm. Then it joins your tailnet through
+            Tailscale&rsquo;s servers, under your own Tailscale account.
+          </li>
+          <li>
             <strong>Cloud voices and images</strong>: only with an API key you
             saved in lpm. Text to Speech&rsquo;s OpenAI and Google voices, lpm
             generate and cloud-narrated videos send the text
             or prompt from your computer straight to OpenAI or Google (Gemini
             or Cloud Text-to-Speech), billed to your key, and that provider
-            receives it. Kokoro and the video voice on your Mac stay offline.
+            receives it. Kokoro downloads its model once, from PyPI and Hugging Face, then speaks on your computer; it and the video voice on your Mac send your text nowhere.
           </li>
           <li>
             <strong>Crash reports</strong> are on until you turn off Send
@@ -139,9 +177,10 @@ export default function PrivacyPage() {
             version, operating system version and processor type, and the
             app&rsquo;s own recent events. Your code, terminal output, prompts
             and project settings are never part of it. The error text can name
-            the project it was about, but any file path in it is cut to where
-            it starts, like ~/.lpm/&hellip;, so your home folder name and the
-            folders and files you keep aren&rsquo;t in it. Anything that looks
+            the project it was about, but a file path under your home folder,
+            a drive letter or a mounted disk is cut to where it starts, like
+            ~/.lpm/&hellip;, so your home folder name and the folders and files
+            you keep there aren&rsquo;t in it. Anything that looks
             like a password or token is removed too, before it leaves your
             computer. A report has no account or name on
             it, and Sentry is set to keep neither the address it came from nor
@@ -232,6 +271,12 @@ export default function PrivacyPage() {
             computer or a Linux server running lpm, over whatever route reaches them
             (your home network, Tailscale, or an address you enter). Nothing is
             sent to any server we control.
+          </li>
+          <li>
+            Dictation recognizes your words on the phone. If the phone
+            hasn&rsquo;t downloaded speech recognition for your language, iOS
+            sends the audio to Apple&rsquo;s servers instead, under Apple&rsquo;s
+            privacy policy.
           </li>
           <li>
             Camera access is used to scan the pairing QR code and, when you tap
@@ -371,6 +416,10 @@ export default function PrivacyPage() {
             Google Analytics opt-out add-on
           </a>
           .
+        </p>
+        <p>
+          Lesson videos load YouTube&rsquo;s player, from
+          youtube-nocookie.com, only when you press play.
         </p>
       </section>
 

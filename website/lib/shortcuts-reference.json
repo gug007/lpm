@@ -246,19 +246,19 @@
           "macos": {
             "id": "agent-view",
             "label": "Terminal or chat",
-            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "description": "Shows a Claude Code, Codex or OpenCode tab as a chat, or back as its terminal",
             "keys": "⌘⇧Y"
           },
           "windows": {
             "id": "agent-view",
             "label": "Terminal or chat",
-            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "description": "Shows a Claude Code, Codex or OpenCode tab as a chat, or back as its terminal",
             "keys": "Ctrl+Alt+Shift+Y"
           },
           "linux": {
             "id": "agent-view",
             "label": "Terminal or chat",
-            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "description": "Shows a Claude Code, Codex or OpenCode tab as a chat, or back as its terminal",
             "keys": "Ctrl+Alt+Shift+Y"
           }
         },
@@ -713,6 +713,27 @@
             "label": "New line",
             "description": "Without sending",
             "keys": "Shift+Enter"
+          }
+        },
+        {
+          "id": "send-in-place",
+          "macos": {
+            "id": "send-in-place",
+            "label": "Send without scrolling",
+            "description": "The chat stays where you're reading",
+            "keys": "⌘⇧↵"
+          },
+          "windows": {
+            "id": "send-in-place",
+            "label": "Send without scrolling",
+            "description": "The chat stays where you're reading",
+            "keys": "Ctrl+Shift+Enter"
+          },
+          "linux": {
+            "id": "send-in-place",
+            "label": "Send without scrolling",
+            "description": "The chat stays where you're reading",
+            "keys": "Ctrl+Shift+Enter"
           }
         },
         {

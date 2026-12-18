@@ -23,7 +23,7 @@ const LIMITS = [
   },
   {
     title: "Local projects only",
-    body: "Automations aren't available for SSH projects. Claude Code runs use your default Claude login, not an account pinned to the project.",
+    body: "Automations aren't available for SSH projects. Claude Code runs use the project's pinned account, or the one you pick for the job.",
   },
 ];
 

@@ -109,7 +109,8 @@ export const serviceFields: Field[] = [
       <>
         The port this service listens on. It&rsquo;s a label and a conflict
         check, not an assignment: lpm shows it next to the service in the Start
-        menu, offers it under Open in browser until it sees the port the
+        menu, offers it under Open in lpm (Open in browser on Linux) until it
+        sees the port the
         service actually opened, and checks that nothing else holds it when
         you press Start. lpm doesn&rsquo;t pass it to your command — put the
         port in <code className="font-mono">cmd</code>{" "}or{" "}

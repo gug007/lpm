@@ -16,7 +16,7 @@ const FAQS: QA[] = [
   {
     question: "Does lpm replace a git GUI like GitKraken or the GitHub diff view?",
     answer:
-      "For reviewing your own changes before you commit, often yes. lpm gives you a file-by-file diff, a Commit dialog, and Create PR in the same workspace as your terminals, services, and AI agents, with no browser tab and no second app. It focuses on the read-and-commit loop: there is no branch graph, no hunk-by-hunk staging, and no review comments, so keep a git client or GitHub around for those.",
+      "For reviewing your own changes before you commit, often yes. lpm gives you a file-by-file diff, a Commit dialog, and Create PR in the same workspace as your terminals, services, and AI agents, with no browser tab and no second app. It focuses on the read-and-commit loop: you can comment on changed lines and send the comments to an agent, but there is no hunk-by-hunk staging, so keep a git client around for that.",
   },
   {
     question: "Can I review the changes an AI coding agent made?",

@@ -225,7 +225,7 @@ export const FEATURE_INDEX: IndexGroup[] = [
       {
         icon: CalendarClock,
         title: "Automations",
-        body: "Run prompts, commands and actions on a schedule, or when CI fails, a service crashes or an agent finishes. lpm has to be open on an awake computer.",
+        body: "Run prompts, commands and actions on a schedule, or when CI fails, a service crashes, an agent finishes, a pull request or email arrives, or an issue lands on you. lpm has to be open on an awake computer.",
         href: AUTOMATIONS_PATH,
       },
       {

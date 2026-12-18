@@ -131,9 +131,8 @@ worktreeFiles:
         </ul>
 
         <p className="mt-6 text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          Two things have no lpm counterpart: line comments sent from the diff,
-          and a cloud machine to run a workspace on. If you lean on either,
-          keep Conductor for that work.
+          One thing has no lpm counterpart: a cloud machine to run a workspace
+          on. If you lean on it, keep Conductor for that work.
         </p>
       </div>
     </section>

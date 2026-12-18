@@ -76,7 +76,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Drive a browser from a script",
-    lpm: "browser tabs, not scriptable",
+    lpm: "a Chrome per project that agents and scripts drive through LPM_BROWSER",
     competitor: "snapshot, click, type, evaluate JS",
   },
   {

@@ -149,9 +149,9 @@ export function ConductorGuide() {
       </p>
       <CodeBlock filename=".lpm.yml">{RUN_EXAMPLE}</CodeBlock>
       <p className={P}>
-        Open the project&rsquo;s config in lpm and add them on the Repo tab,
+        Open the project&rsquo;s config in lpm and add them under Shared,
         which saves this <code className={CODE}>.lpm.yml</code>{" "}in the
-        repository so your teammates get it too, or on the User tab to keep
+        repository so your teammates get it too, or under This project to keep
         them to yourself. See{" "}
         <DocLink href={docsPath("editor")}>Editing in the app</DocLink>. Or
         paste your Conductor scripts into Claude Code or Codex in the project

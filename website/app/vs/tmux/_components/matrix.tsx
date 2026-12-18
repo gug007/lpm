@@ -71,7 +71,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Remap every key and script custom layouts in a config file",
-    lpm: "three remappable app hotkeys, plus a shortcut per action",
+    lpm: "ten remappable app hotkeys (nine on Windows and Linux), plus a shortcut per action",
     competitor: "via .tmux.conf",
   },
   {

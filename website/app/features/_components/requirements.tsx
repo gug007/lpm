@@ -47,7 +47,7 @@ const REQUIREMENTS: Requirement[] = [
   {
     icon: GitPullRequest,
     title: "Git and GitHub",
-    body: "Git for review and commits. Pull request features also need the GitHub CLI (gh), signed in.",
+    body: "Git for review and commits. Pull request features also need the GitHub CLI (gh) or, for GitLab, glab, signed in.",
   },
   {
     icon: Smartphone,

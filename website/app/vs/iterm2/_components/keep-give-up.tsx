@@ -6,7 +6,7 @@ const KEEP = [
   "Search inside any pane",
   "10,000 lines of scrollback in every pane",
   "Clickable links",
-  "Eight terminal themes including one-dark, dracula, nord and solarized-dark",
+  "Eleven terminal themes, light and dark, including one-dark, dracula, nord and solarized-dark",
   "A font size you zoom with ⌘+ and ⌘−",
   "Splits and tabs",
   "Full Unicode",

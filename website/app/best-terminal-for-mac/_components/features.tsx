@@ -55,8 +55,8 @@ const FEATURES: Feature[] = [
         <Link href={PROJECT_SIDEBAR_PATH} className={LINK}>
           sidebar with live state
         </Link>
-        . Click one, press ⌘1–⌘9, or hold Ctrl and tap Tab for the ones you
-        used last. No more <code className="text-xs">cd ~/code/long/path</code>
+        . Click one, or press ⌘1–⌘9 for the first nine. Ctrl+Tab steps back
+        through the tabs you used last. No more <code className="text-xs">cd ~/code/long/path</code>
         {", "}no more &ldquo;which Terminal.app window was that?&rdquo;.
       </>
     ),

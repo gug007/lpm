@@ -1,5 +1,5 @@
 {
-  "version": "0.7.68",
+  "version": "0.7.96",
   "commands": [
     {
       "name": "config",
@@ -106,8 +106,69 @@
       "options": []
     },
     {
+      "name": "todo",
+      "about": "List, add, change and run the to-dos on the app's To-dos page",
+      "usage": "lpm todo [OPTIONS]",
+      "subcommands": [
+        {
+          "name": "list",
+          "about": "List the current project's to-dos, or every project's outside one [alias: ls]"
+        },
+        {
+          "name": "show",
+          "about": "Print a to-do's whole text"
+        },
+        {
+          "name": "add",
+          "about": "Write down a to-do for the current project"
+        },
+        {
+          "name": "edit",
+          "about": "Change a to-do's text, project or day"
+        },
+        {
+          "name": "done",
+          "about": "Mark to-dos done"
+        },
+        {
+          "name": "reopen",
+          "about": "Put done or reviewed to-dos back to be done"
+        },
+        {
+          "name": "move",
+          "about": "Change a waiting to-do's place in the list"
+        },
+        {
+          "name": "run",
+          "about": "Start an agent on a to-do in a new terminal tab"
+        },
+        {
+          "name": "remove",
+          "about": "Delete to-dos [alias: rm]"
+        }
+      ],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": ""
+        },
+        {
+          "flags": "--all",
+          "about": "Every project's, and the Inbox's"
+        },
+        {
+          "flags": "--inbox",
+          "about": "The ones with no project picked yet"
+        },
+        {
+          "flags": "--done",
+          "about": "Also the ones done in the last 30 days"
+        }
+      ]
+    },
+    {
       "name": "skills",
-      "about": "List, show, add, edit, and remove /name skills every agent can read",
+      "about": "List, show, add, edit, and remove /name skills every agent can read, and share and update the ones from skills.sh or a git clone",
       "usage": "lpm skills <COMMAND>",
       "subcommands": [
         {
@@ -129,6 +190,18 @@
         {
           "name": "remove",
           "about": "Delete a skill [alias: rm]"
+        },
+        {
+          "name": "share",
+          "about": "Share a global skill not made in lpm with your other computers, or stop with --off"
+        },
+        {
+          "name": "updates",
+          "about": "Where each global skill not made in lpm came from, and which have a newer version"
+        },
+        {
+          "name": "update",
+          "about": "Get the newest version of skills from skills.sh or a git clone"
         }
       ],
       "options": []
@@ -406,7 +479,80 @@
       "options": [
         {
           "flags": "--on <NAME[:PATH]>",
-          "about": "The computer, and optionally the folder there: NAME or NAME:PATH"
+          "about": "The computer, and optionally the folder there: NAME or NAME:PATH. With --with-changes also \"any\", the first free one, this one included, or \"here\", this one"
+        },
+        {
+          "flags": "--with-changes",
+          "about": "Send the code in this folder's Git repository there first, uncommitted changes included, and run the command on it"
+        },
+        {
+          "flags": "--bring <PATH>",
+          "about": "A file or folder to copy back here once the command ends, whether or not it worked; repeat it for more"
+        },
+        {
+          "flags": "--prefer <NAME>",
+          "about": "With --on any, the computer to use when it is free: NAME, or \"here\""
+        },
+        {
+          "flags": "--parts <N>",
+          "about": "With --on any, run the command this many times (2 to 64), each on the first free computer: {part} and {parts} in it stand for the numbers"
+        },
+        {
+          "flags": "--once",
+          "about": "With --on any, don't run the command again on another computer when the connection to the one that ran it is lost"
+        }
+      ]
+    },
+    {
+      "name": "browser",
+      "about": "The project's agent browser: a Chrome its agents drive through LPM_BROWSER",
+      "usage": "lpm browser [OPTIONS] [COMMAND]",
+      "subcommands": [
+        {
+          "name": "status",
+          "about": "Show the agent browser's address and whether it's running (the default)"
+        },
+        {
+          "name": "open",
+          "about": "Open the agent browser, at URL if given, to sign in to a site agents need"
+        },
+        {
+          "name": "stop",
+          "about": "Close the agent browser; its sign-ins stay for next time"
+        },
+        {
+          "name": "url",
+          "about": "Print the address agents connect to: the value of LPM_BROWSER"
+        },
+        {
+          "name": "use",
+          "about": "Choose the browser agents use: lpm's own, or your Chrome (my-chrome)"
+        },
+        {
+          "name": "extension",
+          "about": "Set up the lpm extension for My Chrome mode and show how to add it to Chrome"
+        }
+      ],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project; omit to infer from the environment / cwd"
+        }
+      ]
+    },
+    {
+      "name": "signin",
+      "about": "Get signed back in to a website the agent browser is signed out of, and wait until it is (or the user says no). The agent never sees a password",
+      "usage": "lpm signin [OPTIONS] <URL>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--reason <REASON>",
+          "about": "Why you need it, in a few words the user will see"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project; omit to infer from the environment"
         }
       ]
     },
@@ -451,6 +597,34 @@
       "options": []
     },
     {
+      "name": "focus",
+      "about": "Put a terminal tab on screen (via the running app)",
+      "usage": "lpm focus [OPTIONS] [TAB]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to look in; omit to infer from the environment / cwd. A tab's id is found wherever it is, and with no tab every project is searched"
+        },
+        {
+          "flags": "--no-raise",
+          "about": "Switch the tab without bringing the window forward or taking focus"
+        }
+      ]
+    },
+    {
+      "name": "send",
+      "about": "Send a prompt to an open agent tab (via the running app)",
+      "usage": "lpm send [OPTIONS] <TAB> <TEXT>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to look in; omit to infer from the environment / cwd. A tab's id is found wherever it is"
+        }
+      ]
+    },
+    {
       "name": "clear-status",
       "about": "Clear an agent-status key on a project (via the running app)",
       "usage": "lpm clear-status [OPTIONS] <KEY>",
@@ -475,6 +649,22 @@
         {
           "flags": "-p, --project <PROJECT>",
           "about": "Project to rename; omit for the current one (in an automation run, the copy it works in)"
+        }
+      ]
+    },
+    {
+      "name": "about",
+      "about": "Show or set a project's About: a few lines on what it's for, with the links to its ticket or thread (the sidebar shows those links' icons)",
+      "usage": "lpm about [OPTIONS] [TEXT]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--clear",
+          "about": "Take the About off"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to show or set; omit for the current one (in an automation run, the copy it works in)"
         }
       ]
     },
@@ -515,6 +705,10 @@
         {
           "flags": "--label <LABEL>",
           "about": "Display label in <project-name>-<short-description> form. Repeat in creation order"
+        },
+        {
+          "flags": "--about <ABOUT>",
+          "about": "A few lines on what the copy is for, with the links to its ticket or thread; the sidebar shows those links' icons. Repeat in creation order"
         },
         {
           "flags": "--group <GROUP>",
@@ -563,6 +757,10 @@
         {
           "flags": "--label <LABEL>",
           "about": "Display label in <project-name>-<short-description> form. Repeat in creation order"
+        },
+        {
+          "flags": "--about <ABOUT>",
+          "about": "A few lines on what the copy is for, with the links to its ticket or thread; the sidebar shows those links' icons. Repeat in creation order"
         },
         {
           "flags": "--group <GROUP>",
@@ -649,6 +847,18 @@
         {
           "flags": "--force",
           "about": "Close it even if its agent, a command or an unsent message goes with it"
+        }
+      ]
+    },
+    {
+      "name": "when-done",
+      "about": "Queue a prompt for this tab, sent once another tab's agent finishes its turn",
+      "usage": "lpm when-done [OPTIONS] <TAB> <PROMPT>...",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to find the tab's name in; omit for this tab's own. A tab's id is found wherever it is"
         }
       ]
     },

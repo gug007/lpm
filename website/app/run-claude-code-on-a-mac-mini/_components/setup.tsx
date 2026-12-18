@@ -4,12 +4,12 @@ import { SETUP_STEPS } from "./setup-steps";
 
 const NOTES = [
   {
-    label: "Close the window, don't quit",
-    body: "Closing lpm's window on the Mac mini only hides it, and Claude Code and Codex keep working. Quitting lpm there ends their tabs mid-task. The project's services keep running either way.",
+    label: "Close the window, or quit",
+    body: "Closing lpm's window on the Mac mini only hides it, and Claude Code and Codex keep working. Quitting asks first when an agent is mid-task, and by default it keeps working with lpm closed. The project's services keep running either way.",
   },
   {
     label: "Update between runs",
-    body: "Updating lpm on the Mac mini, from its own Update button or from your laptop, restarts lpm there, and that stops its Claude Code and Codex tabs the same way a quit does.",
+    body: "Updating lpm on the Mac mini, from its own Update button or from your laptop, restarts lpm there, and Claude Code and Codex keep working through the restart.",
   },
   {
     label: "If it sleeps anyway",

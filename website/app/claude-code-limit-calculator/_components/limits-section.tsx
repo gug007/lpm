@@ -8,7 +8,7 @@ export default function LimitsSection() {
         <SectionHeader
           eyebrow="The windows"
           title="How Claude Code and Codex limits reset"
-          description="Both agents count usage against a short window and a weekly one. Here's what each plan does, with links to the rules."
+          description="Most plans count usage against a five-hour window and a weekly one; Claude Ultra and ChatGPT Pro have only the weekly limit. Here's what each plan does, with links to the rules."
           className="mb-0"
         />
         <LimitsExplainer />

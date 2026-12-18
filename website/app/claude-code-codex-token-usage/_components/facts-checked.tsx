@@ -35,6 +35,10 @@ const SOURCES = [
     label: "Claude Max plan limits",
   },
   {
+    href: "https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan",
+    label: "Claude Ultra plan limits",
+  },
+  {
     href: "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan",
     label: "Claude Pro plan limits",
   },

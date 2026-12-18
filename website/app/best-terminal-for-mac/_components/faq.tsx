@@ -20,7 +20,7 @@ const FAQS: QA[] = [
   {
     question: "Is Ghostty better than iTerm2?",
     answer:
-      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither starts your dev servers or tracks coding agents; lpm does, and it runs happily next to either.",
+      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither starts your dev servers, and only iTerm2, since 3.7, shows Claude Code's status; lpm does both, and it runs happily next to either.",
   },
   {
     question: "Does lpm run natively on Apple silicon Macs?",
@@ -81,7 +81,7 @@ const FAQS: QA[] = [
   {
     question: "Does lpm have split panes, search, and themes?",
     answer:
-      "Yes. ⌘D splits a pane to the right and ⌘⇧D splits it down, ⌘F searches any terminal or service log with an optional filter mode, and you can pick one of eight color themes, any installed monospace font, and a font size from 8 to 24. Each project remembers its own pane layout.",
+      "Yes. ⌘D splits a pane to the right and ⌘⇧D splits it down, ⌘F searches any terminal or service log with an optional filter mode, and you can pick one of eleven color themes, any installed monospace font, and a font size from 8 to 24. Each project remembers its own pane layout.",
   },
   {
     question: "Can I browse and edit files in lpm?",

@@ -7,7 +7,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Can I check my Claude usage on the free plan?",
     answer:
-      "Yes, on claude.ai under Settings > Usage. The free plan has a session limit that resets every five hours, and that page shows it as a bar with the time left, not as tokens. The free plan doesn't include Claude Code, so there's no /usage: Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account. Once you use it, /usage shows your plan bars and lpm's Stats view counts the tokens each session used.",
+      "Yes, on claude.ai under Settings > Usage. The free plan has a five-hour session limit and a weekly limit, and that page shows them as bars with the time left, not as tokens. The free plan doesn't include Claude Code, so there's no /usage: Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account. Once you use it, /usage shows your plan bars and lpm's Stats view counts the tokens each session used.",
   },
   {
     question:
@@ -78,7 +78,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "What can I do when I hit my Claude Code or Codex usage limit?",
     answer:
-      "Wait for the reset, use a free reset if you have one, or pay to keep going. Claude Code 2.1.234 and later can wait in the open session and continue the interrupted task after the reset, and /rate-limit-options lists the other choices. Anthropic occasionally gives eligible plans a free limit reset, used from Settings > Usage on claude.ai or in Claude Desktop, and paid plans can turn on usage credits or upgrade. When Codex hits a limit, the current turn finishes; you can redeem an earned reset from /usage if you have one, Plus and Pro can buy credits, or you can switch to an API key. In lpm, press ⌥↵ (Alt+Enter on Windows and Linux) and choose Limit resets: your next prompt goes out 30 seconds after the window resets, once the agent is idle, in a local Claude Code or Codex terminal.",
+      "Wait for the reset, use a free reset if you have one, or pay to keep going. Claude Code 2.1.234 and later can wait in the open session and continue the interrupted task after the reset, and /rate-limit-options lists the other choices. Anthropic occasionally gives eligible plans a free limit reset, used from Settings > Usage on claude.ai or in Claude Desktop, and paid plans can turn on usage credits or upgrade. When Codex hits a limit, its usage dashboard shows when it resets; you can redeem an earned reset from /usage if you have one, Plus and Pro can use credits, or you can switch to an API key. In lpm, press ⌥↵ (Alt+Enter on Windows and Linux) and choose Limit resets: your next prompt goes out 30 seconds after the window resets, once the agent is idle, in a local Claude Code or Codex terminal.",
   },
   {
     question: "How much does Claude Code cost, and is lpm's estimate my bill?",

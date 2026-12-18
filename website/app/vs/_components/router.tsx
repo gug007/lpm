@@ -164,7 +164,7 @@ const GROUPS: Group[] = [
       {
         id: "pm2",
         name: "PM2",
-        what: "A production process supervisor: keep-alive with backoff, cluster mode across cores, boot persistence, log rotation.",
+        what: "A production process supervisor: keep-alive with optional backoff, cluster mode across cores, boot persistence, log rotation through pm2-logrotate.",
         switchIf:
           "you are driving a production daemon through a dev loop you sit and watch.",
         stayIf: (
@@ -208,7 +208,7 @@ const GROUPS: Group[] = [
         switchIf:
           "you are on Windows or Linux, or you want each checkout to come up with its services, plus local automations and a free phone app.",
         stayIf:
-          "you rely on its cloud workspaces, line comments sent back to the agent, or teammates prompting in one workspace.",
+          "you rely on its cloud workspaces or teammates prompting in one workspace.",
       },
     ],
   },

@@ -96,7 +96,7 @@ export default function ReviewCommit() {
           </ul>
         </div>
         <p className="mt-10 text-center text-xs text-gray-500 dark:text-gray-400 max-w-xl mx-auto leading-relaxed">
-          No branch graph and no hunk-by-hunk staging: the commit dialog commits
+          No hunk-by-hunk staging: the commit dialog commits
           whole files, and your shell is there for everything else.
         </p>
       </div>

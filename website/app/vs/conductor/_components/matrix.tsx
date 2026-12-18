@@ -50,7 +50,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Comments on changed lines, handed to the agent",
-    lpm: "not built in; edit the diff, or say it in the agent's tab",
+    lpm: "comment on changed lines, then send every comment to one of the project's agents as one message",
     competitor: "comment on a line and it goes to the agent",
   },
   {
@@ -105,7 +105,7 @@ export default function Matrix() {
     <FeatureMatrix
       id="matrix"
       title="Conductor and lpm, row by row"
-      description="Eighteen rows. Four go to Conductor: ports set aside per workspace, comments on diff lines, hosted cloud workspaces, and teammates working in one workspace."
+      description="Eighteen rows. Three go to Conductor: ports set aside per workspace, hosted cloud workspaces, and teammates working in one workspace."
       competitorName="Conductor"
       rows={ROWS}
       footnote={

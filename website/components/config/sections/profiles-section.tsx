@@ -55,13 +55,10 @@ export function ProfilesSection() {
 
       <Callout title="What does a plain Start run?">
         <p>
-          With no profiles, <Strong>Start</Strong>{" "}runs every service. Once a
-          project has profiles, Start runs the profile you last started since
-          opening the app — otherwise the first profile in alphabetical order,
-          which is how the dropdown lists them. In the examples above,
-          that&rsquo;s <code className="font-mono">frontend</code>. To choose
-          what a plain Start runs from the beginning, give that profile a name
-          that sorts first.
+          Until you pick a profile, <Strong>Start</Strong>{" "}runs the one
+          named <code className="font-mono">default</code>, or every service
+          when there&rsquo;s none. To choose what a plain Start runs, name
+          that profile <code className="font-mono">default</code>.
         </p>
       </Callout>
     </Section>

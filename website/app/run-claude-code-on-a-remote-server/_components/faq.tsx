@@ -71,7 +71,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Do I have to install anything on the server myself?",
     answer:
-      "lpm installs itself, including the system packages it needs and, on a systemd server, a service that starts it on boot. Your own toolchain is still yours: git, Node, and the agent CLIs you want to run there are not installed for you, because lpm does not guess at your stack. Install them once on the server and every project on it can use them.",
+      "lpm installs itself, including the system packages it needs and, on a systemd server, a service that starts it on boot. Your own toolchain is still yours: Node for your project and the agent CLIs you want to run there are not installed for you, because lpm does not guess at your stack. Install them once on the server and every project on it can use them.",
   },
   {
     question:

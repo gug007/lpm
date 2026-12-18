@@ -15,7 +15,7 @@ const STEPS = [
     icon: GitPullRequest,
     title: "Commit or open a PR with AI",
     body: "Have your own agent CLI write the commit message from the diff, or run Auto Create PR: commit, push and an AI-written pull request in one step, on a new branch if you’re on the default one.",
-    note: "Pull requests need GitHub and the gh CLI.",
+    note: "Pull requests need the GitHub CLI (gh) or, for GitLab, glab, signed in.",
   },
   {
     icon: Trash2,

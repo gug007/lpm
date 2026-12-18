@@ -26,7 +26,7 @@ const STATUSES: Status[] = [
   },
   {
     icon: LockKeyhole,
-    text: "The CLI and lpm Link send no analytics. The desktop app's crash reports and its daily usage ping, which carries no ID, can be turned off in Settings",
+    text: "The CLI and lpm Link send us no analytics. The desktop app's crash reports and its daily usage ping, which carries no ID, can be turned off in Settings",
     chip: "No tracking",
   },
   {

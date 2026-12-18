@@ -34,7 +34,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What happens to a Codex session if the Mac mini sleeps or restarts?",
     answer:
-      "If the Mac mini sleeps, Codex pauses with everything else on it until it wakes, and your laptop shows the Mac mini as not responding. If it restarts, or lpm quits or updates there, Codex stops mid-task; when you open the project again, its tab resumes the conversation, so you can ask it to carry on. Keep the Mac mini plugged in, turn on Prevent automatic sleeping when the display is off in System Settings → Energy or lpm's Keep awake, leave Open at login on in lpm's settings, and turn on Start up automatically after a power failure.",
+      "If the Mac mini sleeps, Codex pauses with everything else on it until it wakes, and your laptop shows the Mac mini as not responding. If the Mac mini restarts, Codex stops mid-task; when you open the project again, its tab resumes the conversation, so you can ask it to carry on. Keep the Mac mini plugged in, turn on Prevent automatic sleeping when the display is off in System Settings → Energy or lpm's Keep awake, leave Open at login on in lpm's settings, and turn on Start up automatically after a power failure.",
   },
   {
     question: "Can a headless Mac mini run Claude Code, with no display attached?",
@@ -54,7 +54,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Can I use a Windows PC or my old MacBook instead of a Mac mini?",
     answer:
-      "Yes. Any Mac or PC running lpm can run your Claude Code and Codex sessions, including a Windows PC or a Linux desktop; on Windows, turning on Allow control asks for a firewall permission the first time. An old MacBook works too if it stays plugged in with its lid open: Keep this Mac awake holds only on power, and closing a laptop's lid still puts it to sleep.",
+      "Yes. Any Mac or PC running lpm can run your Claude Code and Codex sessions, including a Windows PC or a Linux desktop; on Windows, turning on Allow control asks for a firewall permission the first time. An old MacBook works too if it stays plugged in with its lid open: Keep awake holds on power, or on battery down to a level you pick, but closing a laptop's lid still puts it to sleep.",
   },
   {
     question: "Is the connection between my laptop and the Mac mini encrypted?",

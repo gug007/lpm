@@ -54,7 +54,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is there an iTerm2 for Windows or Linux?",
     answer:
-      "No. iTerm2 is a Mac app — its current release, 3.7.9, needs macOS 13 or later. Terminals that do run elsewhere: on Windows, Microsoft's Windows Terminal, WezTerm, Warp or Alacritty; on Linux, Ghostty, Kitty, WezTerm, Warp or Alacritty. lpm also runs on Windows 11 and x86-64 Linux, in beta, so the projects come with you even when the emulator changes.",
+      "No. iTerm2 is a Mac app — its current release, 3.7.10, needs macOS 13 or later. Terminals that do run elsewhere: on Windows, Microsoft's Windows Terminal, WezTerm, Warp or Alacritty; on Linux, Ghostty, Kitty, WezTerm, Warp or Alacritty. lpm also runs on Windows 11 and x86-64 Linux, in beta, so the projects come with you even when the emulator changes.",
   },
   {
     question: "Can I run lpm from the iTerm2 command line?",

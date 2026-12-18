@@ -87,8 +87,8 @@ export default function BestTerminalForMacPage() {
       <Hero />
       <QuickPicks />
       <ComparisonBasis
-        reviewed="October 28, 2026"
-        reviewedIso="2026-10-28"
+        reviewed="December 18, 2026"
+        reviewedIso="2026-12-18"
         sources={[
           { href: "https://ghostty.org/docs/about", label: "Ghostty" },
           {

@@ -34,8 +34,8 @@ export const EXPLAINERS: Explainer[] = [
       "Anthropic doesn't publish a token number. Max gives five times Pro's usage every five hours and every week, and Ultra, formerly Max 20x, ten times Pro's weekly usage.",
     ],
     source: {
-      label: "Anthropic: Max plan usage limits",
-      href: "https://support.claude.com/en/articles/11049741-what-is-the-max-plan",
+      label: "Anthropic: How usage limits work",
+      href: "https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work",
     },
   },
   {
@@ -44,7 +44,7 @@ export const EXPLAINERS: Explainer[] = [
     items: [
       "Codex records its limit windows with each reply. Depending on your ChatGPT plan that is usually a 5-hour and a weekly window, or only a weekly one; credit-based Enterprise and Edu workspaces have no fixed windows.",
       "OpenAI publishes allowances as estimated local messages per five hours, and they vary by model.",
-      "At the limit the current turn finishes. Plus and Pro can buy credits, or an API key bills at API rates instead.",
+      "At the limit, the usage dashboard shows when it resets. Plus and Pro can use credits, or an API key bills at API rates instead.",
     ],
     source: {
       label: "OpenAI: Codex pricing and limits",
@@ -53,6 +53,6 @@ export const EXPLAINERS: Explainer[] = [
   },
 ];
 
-export const CHECKED = { label: "September 24, 2026", iso: "2026-09-24" };
+export const CHECKED = { label: "December 18, 2026", iso: "2026-12-18" };
 
 export const LIMITS_CHECKED = { label: "December 10, 2026", iso: "2026-12-10" };

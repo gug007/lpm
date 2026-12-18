@@ -113,7 +113,7 @@ export const TOOL_ROWS: ComparisonRow<ToolKey>[] = [
   {
     label: "Says whether an agent is working, needs you or done",
     lpm: STATUS_AGENTS.join(", "),
-    iterm2: "Claude Code, since 3.7",
+    iterm2: "Claude Code since 3.7; Codex through hooks you add",
     tmux: false,
     cmux: "when it needs you",
     conductor: "status per workspace",

@@ -42,9 +42,9 @@ export function LayersSection() {
                 </code>
               </div>
               <p className="mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">
-                {layer.holds}. {layer.scope}. The{" "}
-                <Strong>{layer.tab}</Strong>{" "}tab in the app&rsquo;s config
-                editor.
+                {layer.holds}. {layer.scope}. Choose{" "}
+                <Strong>{layer.tab}</Strong>{" "}in the app&rsquo;s config
+                editor to change it.
               </p>
             </div>
           </li>

@@ -51,7 +51,7 @@ const FAQS: QA[] = [
   {
     question: "Can I manage automations from the command line?",
     answer:
-      "Yes. lpm automations lists your scheduled agent jobs, runs or stops one, pauses or resumes its schedule, prints its history or live output, and replies to an AI automation's conversation. Creating and editing jobs happens in the app, and the bundled skills don't cover automations, so tell an agent about these commands if you want it to use them.",
+      "Yes. lpm automations creates, edits and removes jobs, runs or stops one, pauses or resumes its schedule, prints its history or live output, and replies to an AI automation's conversation. The bundled lpm skill covers these commands, so you can ask an agent to set one up.",
   },
   {
     question: "Can agents read my dev-server logs?",

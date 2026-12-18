@@ -117,7 +117,7 @@ export default function ConductorAlternativesPage() {
             href: vsPath("conductor"),
             title: "lpm vs Conductor",
             description:
-              "The two side by side, row by row, including the four places Conductor is ahead.",
+              "The two side by side, row by row, including the three places Conductor is ahead.",
           },
           {
             href: docsPath("move-from-conductor"),

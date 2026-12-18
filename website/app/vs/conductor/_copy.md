@@ -10,7 +10,7 @@ joined Meta in November 2026 (its own word is "joining"; the footer reads "© 20
 **Angle:** Conductor organizes the agents; lpm organizes the project they work in. Written in
 Conductor's own vocabulary (workspace, setup script, Run button, Files to copy,
 `.worktreeinclude`, `CONDUCTOR_PORT`, Nonconcurrent run mode, routines, remote control,
-Conductor MCP) so it doesn't repeat a sibling /vs page. Four rows are conceded to Conductor and
+Conductor MCP) so it doesn't repeat a sibling /vs page. Three rows are conceded to Conductor and
 the page says so in the matrix description, the FAQ and the migration section.
 
 **The Meta deal, as of 2026-12-08:** announced November 4, 2026 (Conductor's
@@ -60,9 +60,10 @@ Matrix (#matrix) → Migrate → WhenToPick → DemoSection → Faq → RelatedP
 
 ## 3. Matrix
 
-Eighteen rows. Four go to Conductor: rows 5 (ports), 9 (line comments), 11 (hosted
-workspaces), 12 (teammates in one workspace). Every surface that repeats the count (matrix
-description, FAQ "Four things", Migrate's closing line naming the two with no counterpart)
+Eighteen rows. Three go to Conductor: rows 5 (ports), 11 (hosted workspaces), 12 (teammates
+in one workspace). Row 9 (line comments) stopped being Conductor's on 2026-12-12, when lpm
+0.7.88 added diff comments. Every surface that repeats the count (matrix description, FAQ
+"Three things", Migrate's closing line naming the one with no counterpart)
 must agree. No label repeats a label on another /vs page (checked against the iterm2, tmux,
 cmux matrices and the hub's `tool-matrix-data.ts`).
 
@@ -84,7 +85,7 @@ Paths are relative to the repo root.
 | Named services and profiles, each started, stopped or restarted alone | matrix 6; Migrate | `config.rs:1341` (`profiles`); `cli/src/main.rs` `service` subcommand |
 | Presets for Claude Code, Codex, Gemini CLI, OpenCode; any CLI in a tab | matrix 7 | `desktop/frontend/src/types.ts:642` (`AICLI`), `:693-727` |
 | Working / Needs you / Done / Problem for Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode and omp, on the tab and in the sidebar | matrix 8; verdict card; QuickAnswer | `desktop/frontend/src-tauri/src/hooks/mod.rs:51-58` (six agents); `website/lib/app-facts.ts` (`STATUS_AGENTS`) |
-| No line comments in the diff | matrix 9; FAQ 4; Migrate closing | No such component: `grep -rln "lineComment\|InlineComment\|DiffNote" desktop/frontend/src` is empty; `PrReviewThreads.tsx` answers a PR's own review comments, which is not the same thing |
+| Comment on changed lines, then send every comment to one of the project's agents as one message (since 0.7.88, 2026-12-12) | matrix 9 | `desktop/frontend/src/reviewComments.ts:1`; `components/review/DiffLineComment.tsx`; `components/review/ReviewCommentsBar.tsx:37` |
 | Commit, push and open a GitHub PR or GitLab MR, text drafted by the agent CLI | matrix 10 | `desktop/frontend/src-tauri/src/git.rs:1488-1494` (`gh pr create`, `gitlab_mr::create`) |
 | No hosted workspaces; a Linux server or another computer of yours can be the host | matrix 11; FAQ 4 | `desktop/frontend/src-tauri/src/peer.rs`, `peerclient.rs`; `website/app/run-claude-code-on-a-remote-server` |
 | Share one terminal tab by link; a guest types only while the host allows it | matrix 12; FAQ 4 | `desktop/frontend/src-tauri/src/tabshare.rs:1-9` |

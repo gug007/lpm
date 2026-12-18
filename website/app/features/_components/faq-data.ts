@@ -19,7 +19,7 @@ export const FEATURE_FAQS = [
   {
     question: "Do my dev servers and automations keep running when lpm is closed?",
     answer:
-      "Dev servers do: they keep running after you quit or update lpm, and the app picks them up again when you reopen it. In-app terminals, including agent tabs, end when you quit. Automations need lpm open on an awake computer; a run that came due while it wasn't fires once when lpm is back. For Claude Code and Codex runs that keep going after your laptop closes, pair an always-on Mac such as a Mac mini, or add a Linux host.",
+      "Dev servers do: they keep running after you quit or update lpm, and the app picks them up again when you reopen it. In-app terminals keep running through an update, and when you quit while an agent is mid-task they keep going too, unless you turn that off in Settings; with nothing at work they end when you quit. Automations need lpm open on an awake computer; a run that came due while it wasn't fires once when lpm is back. For Claude Code and Codex runs that keep going after your laptop closes, pair an always-on Mac such as a Mac mini, or add a Linux host.",
   },
   {
     question: "Which features talk to the network?",

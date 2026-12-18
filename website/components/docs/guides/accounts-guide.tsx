@@ -15,7 +15,7 @@ import { GuideMore } from "../guide-more";
 
 const ADD: InstallStep[] = [
   {
-    text: "Open More, then Settings, and go to Accounts & usage. Your main login is already on the list.",
+    text: "Click the gear at the bottom of the sidebar to open Settings, and go to Accounts & usage. Your main login is already on the list.",
   },
   {
     text: "Click Add account, give the account a name such as Work, and confirm with Add and sign in. Claude Code's own sign-in opens for this account; finish it in your browser.",
@@ -62,7 +62,7 @@ export function AccountsGuide() {
       <DocsHeading id="switch">Switch when one runs low</DocsHeading>
       <GuideList
         items={[
-          "By hand: right-click an account's line in the sidebar and switch to it. The open session keeps its login, and every new one starts on the account you picked.",
+          "By hand: right-click an account's line in the sidebar and switch to it. The open session keeps its login, and new sessions in the selected project start on the account you picked.",
           "In the middle of a session: move a running conversation to another account from its tab, on your computer or your phone.",
           "On its own: in Settings, under Accounts & usage, turn on Switch accounts automatically and put your accounts in turn order. New sessions start on the first account that is under 90% of its 5-hour and weekly limits, and return to the first one when it resets.",
         ]}

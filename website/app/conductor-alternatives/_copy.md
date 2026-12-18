@@ -52,8 +52,8 @@ Descriptions in `alternatives-data.ts` were read on 2026-12-18:
 | Claude Squad | README (tmux plus worktrees, agents, needs tmux and gh, AGPL-3.0); latest release v1.0.20 on 2026-08-20 |
 
 lpm's own claims come from `/vs/conductor`'s claims table: platforms, MIT, lpm Link, dev
-servers found on add, worktree or full copy with `.env` files, no hosted machines, no line
-comments in the diff. The Moving over rows follow `components/docs/guides/conductor-guide.tsx`.
+servers found on add, worktree or full copy with `.env` files, no hosted machines. (Diff line
+comments exist since 0.7.88, so the page doesn't list their absence.) The Moving over rows follow `components/docs/guides/conductor-guide.tsx`.
 
 Solo is left out: its FAQ says it links checkouts you made yourself rather than creating
 worktrees, so it doesn't stand in for Conductor.

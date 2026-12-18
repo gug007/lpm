@@ -78,7 +78,7 @@ export const ALTERNATIVES: Alternative[] = [
     bestFor: "Agents next to the dev servers they need",
     why: "Finds a project's dev servers when you add the folder, gives each agent a worktree or a full copy with your .env files, and shows in the sidebar which agent is working, done or waiting for you.",
     goodToKnow:
-      "Ours. Windows and Linux are in beta, it has no cloud machines of its own, and you can't leave comments on lines of the diff.",
+      "Ours. Windows and Linux are in beta, and it has no cloud machines of its own.",
     runsOn: "macOS; Windows 11 and x64 Linux in beta",
     price: "$0",
     source: "MIT",

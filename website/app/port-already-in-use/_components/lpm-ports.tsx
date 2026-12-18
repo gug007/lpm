@@ -47,7 +47,7 @@ export default function LpmPorts() {
               <CommandBlock>lpm ports</CommandBlock>
             </div>
             <p className="text-[13px] text-gray-500 dark:text-gray-400">
-              lpm checks ports. It doesn&rsquo;t assign or isolate them.
+              lpm checks ports. It moves them only in copies, once you give each copy its own ports.
             </p>
           </div>
           <div className="min-w-0">
