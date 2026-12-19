@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { copyToClipboard } from "../copyToClipboard";
 import { toast } from "../notifications/toast";
 import {
   CheckoutBranch,
@@ -357,16 +358,6 @@ export function BranchSwitcher({
     }
   };
 
-  const copyBranchName = async (name: string) => {
-    try {
-      await navigator.clipboard.writeText(name);
-      return true;
-    } catch {
-      toast.error("Copy failed");
-      return false;
-    }
-  };
-
   const handleDelete = async () => {
     const b = deletingBranch;
     if (!b) return;
@@ -471,7 +462,7 @@ export function BranchSwitcher({
                   onRename={renameBranch}
                   onDelete={setDeletingBranch}
                   onRemoveRemote={setRemovingRemote}
-                  onCopyName={copyBranchName}
+                  onCopyName={copyToClipboard}
                   onNewBranch={(prefill) => {
                     setCreatePrefill(prefill);
                     setOpen(false);

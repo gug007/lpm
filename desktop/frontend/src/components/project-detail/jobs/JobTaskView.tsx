@@ -20,14 +20,11 @@ import { JobLiveConversation } from "./JobLiveConversation";
 import { JobTakeOverButton } from "./JobTakeOverButton";
 import { JobAskCard } from "./JobAskCard";
 import { JobAskCards } from "./JobAskCards";
+import { CopyMessageButton } from "./CopyMessageButton";
 import { JobRunPageHeader } from "./JobRunPageHeader";
 import { JobStopButton } from "./JobStopButton";
 import { useFollowBottom } from "./useFollowBottom";
-import {
-  CheckIcon,
-  CopyIcon,
-  TrashIcon,
-} from "../../icons";
+import { TrashIcon } from "../../icons";
 import { ComposerSendButton } from "../../ComposerSendButton";
 import { relativeAgo } from "../../../relativeTime";
 import { useNow } from "../../../hooks/useNow";
@@ -592,37 +589,6 @@ function EntryOutput({ text: raw }: { text: string }) {
         <ReadAloudButton spoken={spoken} reading={reading} onStart={startReading} />
       </div>
     </div>
-  );
-}
-
-/// Copies the message as written — markdown source, so links and structure
-/// survive a paste into another agent or a doc.
-function CopyMessageButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard.writeText(text);
-        setCopied(true);
-      }}
-      title={copied ? "Copied" : "Copy message"}
-      aria-label={copied ? "Copied" : "Copy message"}
-      className={`-ml-1 flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-secondary)] ${
-        copied
-          ? "text-[var(--accent-green)]"
-          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-      }`}
-    >
-      {copied ? <CheckIcon /> : <CopyIcon size={15} />}
-    </button>
   );
 }
 

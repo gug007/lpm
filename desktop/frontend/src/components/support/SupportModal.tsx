@@ -77,8 +77,8 @@ export function SupportModal() {
                 agent={name}
                 onRetry={() => {
                   end();
-                  const { report, cli, model, images, attachments } = chat;
-                  void start({ report, pick: { cli, model }, images, attachments }, chat.id);
+                  const { report, cli, model, effort, images, attachments } = chat;
+                  void start({ report, pick: { cli, model, effort }, images, attachments }, chat.id);
                 }}
                 onOpenIssue={() => openFeedbackWith(chat.report)}
                 onJoin={() => void joinReport(chat)}
@@ -113,7 +113,7 @@ export function SupportModal() {
                   dropKeptReport();
                   void start({
                     report,
-                    pick: { cli: agent.cli, model: agent.model },
+                    pick: { cli: agent.cli, model: agent.model, effort: agent.effort },
                     images: value.images,
                     attachments,
                   });

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { copyToClipboard } from "../copyToClipboard";
 import { toast } from "../notifications/toast";
 import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
 import { useAccountUsage } from "../hooks/useAccountUsage";
@@ -71,12 +72,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   };
 
   const copyId = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(id);
-      toast.success("Account id copied");
-    } catch {
-      toast.error("Copy failed");
-    }
+    if (await copyToClipboard(id)) toast.success("Account id copied");
   };
 
   const detailFor = (id: string): ReactNode => {

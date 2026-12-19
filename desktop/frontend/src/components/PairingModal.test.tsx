@@ -2,9 +2,16 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PhoneDevice } from "../mobile/phoneStatus";
+
+const writeText = vi.hoisted(() => vi.fn(async (_text: string) => {}));
+vi.mock("../../bridge/commands", async (original) => ({
+  ...(await original<typeof import("../../bridge/commands")>()),
+  SetClipboardText: writeText,
+}));
+
 import { PairingModal, type Pairing } from "./PairingModal";
 import { MACHINE } from "../machineWords";
-import type { PhoneDevice } from "../mobile/phoneStatus";
 
 const pairing = (hosts: string[], expiresAt?: number): Pairing => ({
   code: "AB12-CD34",
@@ -87,8 +94,6 @@ describe("PairingModal", () => {
   });
 
   it("copies the code", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     act(() => root.render(<PairingModal pairing={pairing(anywhere)} onClose={() => {}} />));
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Copy code"]')!.click());
     expect(writeText).toHaveBeenCalledWith("AB12-CD34");

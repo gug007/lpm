@@ -26,8 +26,9 @@ export function ComposerLevelTrack({
   allowed: ReadonlySet<string>;
   cursor: string;
   hover: string | null;
-  // The level the session runs, when the cursor is on the model running it.
-  running: string;
+  // The level the session runs, when the cursor is on the model running it;
+  // null before a session starts, when the cursor is already the pick.
+  running: string | null;
   onMouseDown: (e: MouseEvent) => void;
   onHover: (effort: string | null) => void;
   onChoose: (effort: string) => void;
@@ -36,6 +37,7 @@ export function ComposerLevelTrack({
   const previewTo = hover ? steps.findIndex((s) => s.value === levelStep(hover)) : -1;
   const autoOffered = !!auto && allowed.has(auto.value);
   const onAuto = autoOffered && cursor === auto.value;
+  const current = running ?? cursor;
 
   return (
     <div
@@ -49,7 +51,7 @@ export function ComposerLevelTrack({
           id={`${idPrefix}-${auto.value}`}
           type="button"
           role="menuitemradio"
-          aria-checked={autoOffered && running === auto.value}
+          aria-checked={autoOffered && current === auto.value}
           disabled={!autoOffered}
           onMouseDown={onMouseDown}
           onMouseEnter={() => autoOffered && onHover(auto.value)}
@@ -70,7 +72,7 @@ export function ComposerLevelTrack({
       >
         {steps.map((level, i) => {
           const offered = allowed.has(level.value);
-          const checked = offered && running === level.value;
+          const checked = offered && current === level.value;
           const bar =
             i <= filledTo
               ? "bg-[var(--accent-cyan)]"
@@ -100,7 +102,7 @@ export function ComposerLevelTrack({
                     : "text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"
                 }`}
               >
-                {checked && <span aria-hidden className={RUNNING_DOT} />}
+                {offered && running === level.value && <span aria-hidden className={RUNNING_DOT} />}
                 {shortEffortLabel(level.value, level.label)}
               </span>
             </button>

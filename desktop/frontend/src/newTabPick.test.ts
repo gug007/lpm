@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  levelBlurb,
   loadNewTabMemory,
   newTabModelLabel,
   resolveNewTabPick,
@@ -77,13 +76,5 @@ describe("newTabModelLabel", () => {
     expect(newTabModelLabel({ agent: "claude", model: "opus", effort: "high" })).toBe("Opus · High");
     expect(newTabModelLabel({ agent: "codex", model: "", effort: "" })).toBe("Default model");
     expect(newTabModelLabel({ agent: "opencode", model: "", effort: "" })).toBe("");
-  });
-});
-
-describe("levelBlurb", () => {
-  it("uses the agents' own words", () => {
-    expect(levelBlurb("claude", "high")).toBe("Comprehensive implementation with extensive testing");
-    expect(levelBlurb("codex", "low")).toBe("Fast responses with lighter reasoning");
-    expect(levelBlurb("codex", "")).toBe("Use the default effort level for your model");
   });
 });

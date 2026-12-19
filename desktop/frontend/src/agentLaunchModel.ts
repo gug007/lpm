@@ -1,7 +1,18 @@
-import { switchableCLI, type ModelPick, type SwitchableCLI } from "./agentModelSwitch";
+import {
+  CLAUDE_ULTRACODE_MODELS,
+  ULTRACODE,
+  switchableCLI,
+  type ModelPick,
+  type SwitchableCLI,
+} from "./agentModelSwitch";
 import { findAICLI } from "./slashCommands";
+import { aiEfforts, type AICLI, type AIEffortOption } from "./types";
 
 export const FLAG_VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
+
+// `claude --effort` refuses Ultracode, which is a setting of its own.
+export const CLAUDE_ULTRACODE_FLAG = `--settings '{"ultracode":true}'`;
+const claudeLevel = (v: string) => (v === ULTRACODE.value ? CLAUDE_ULTRACODE_FLAG : `--effort ${v}`);
 
 // Each CLI's own spelling of the model and level flags: how to find one
 // already on the command (it is replaced, not left to fight the new one) and
@@ -9,7 +20,7 @@ export const FLAG_VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
 const FLAGS: Record<SwitchableCLI, Record<keyof ModelPick, { existing: RegExp; write: (v: string) => string }>> = {
   claude: {
     model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${v}` },
-    effort: { existing: new RegExp(String.raw`\s--effort${FLAG_VALUE}`, "g"), write: (v) => `--effort ${v}` },
+    effort: { existing: new RegExp(String.raw`\s--effort${FLAG_VALUE}`, "g"), write: claudeLevel },
   },
   codex: {
     model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${v}` },
@@ -37,4 +48,11 @@ export function pinLaunchCommand(cmd: string, pick: ModelPick | undefined): stri
     added.push(flag.write(pick[half]));
   }
   return added.length ? `${cmd.slice(0, found.end)} ${added.join(" ")}${rest}` : cmd;
+}
+
+/** The levels an agent can be started at, "" being its own default. An unpinned
+ *  Claude model is taken for one that has Ultracode, as nearly every default does. */
+export function launchEfforts(cli: AICLI, model: string): AIEffortOption[] {
+  const levels = aiEfforts(cli, model);
+  return cli === "claude" && (!model || CLAUDE_ULTRACODE_MODELS.has(model)) ? [...levels, ULTRACODE] : levels;
 }

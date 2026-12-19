@@ -50,12 +50,13 @@ export function switchModelsWith(
 }
 
 // "/effort ultracode" is xhigh plus standing dynamic-workflow orchestration. It
-// belongs to the slash command alone — `claude --effort` takes only
-// low|medium|high|xhigh|max, which is why it is added here and not to the launch
-// options in types.ts that feed that flag. Claude offers it only on the models
-// that do the orchestrating; Haiku is left out, as `claude --model haiku -p
-// /effort` reports.
-const CLAUDE_ULTRACODE_MODELS: ReadonlySet<string> = new Set(["fable", "opus", "sonnet"]);
+// is no `claude --effort` value (that takes only low|medium|high|xhigh|max), so
+// it is added here and in launchEfforts, not to the options in types.ts that feed
+// that flag. Claude offers it only on the models that do the orchestrating;
+// Haiku is left out, as `claude --model haiku -p /effort` reports.
+export const CLAUDE_ULTRACODE_MODELS: ReadonlySet<string> = new Set(["fable", "opus", "sonnet"]);
+
+export const ULTRACODE: AIEffortOption = { value: "ultracode", label: "Ultracode" };
 
 // The effort levels a live session can be moved to. Claude keeps the "Default"
 // slot as "Auto" — "/effort auto" really does hand the level back to the model —
@@ -66,18 +67,22 @@ export function switchEfforts(cli: SwitchableCLI, model: string): AIEffortOption
   const base = all.map((e) => (e.value ? e : { value: "auto", label: "Auto" }));
   // Last, matching the order Claude's own "/effort" usage line prints.
   return CLAUDE_ULTRACODE_MODELS.has(model)
-    ? [...base, { value: "ultracode", label: "Ultracode" }]
+    ? [...base, ULTRACODE]
     : base;
 }
 
 /** Every level any of this CLI's models offers, in menu order. A menu that
  *  lists these and greys out the ones the highlighted model can't take keeps one
  *  height as the highlight moves — and shows *why* a level is missing instead of
- *  quietly dropping the row. */
-export function switchEffortUnion(cli: SwitchableCLI, models = switchModels(cli)): AIEffortOption[] {
+ *  quietly dropping the row. `levelsOf` is a live session's levels unless given. */
+export function switchEffortUnion(
+  cli: SwitchableCLI,
+  models = switchModels(cli),
+  levelsOf = switchEfforts,
+): AIEffortOption[] {
   const seen = new Map<string, AIEffortOption>();
   for (const model of models) {
-    for (const effort of switchEfforts(cli, model.value)) {
+    for (const effort of levelsOf(cli, model.value)) {
       if (!seen.has(effort.value)) seen.set(effort.value, effort);
     }
   }

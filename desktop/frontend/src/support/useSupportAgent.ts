@@ -1,30 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { aiAvailability, checkAICLIs } from "../hooks/useAIPicker";
 import { getSettings } from "../store/settings";
-import { aiDefaultModel, resolveAIPick, type AICLI } from "../types";
-
-export interface AgentPick {
-  cli: AICLI;
-  model: string;
-}
+import { aiDefaultModel, aiEffectiveEffort, resolveAIPick, type AICLI } from "../types";
+import { nextPick, type AgentPick } from "./supportPick";
 
 export interface SupportAgent extends AgentPick {
   /** Which agents are installed on this computer; null until checked. */
   installed: Record<string, boolean> | null;
   /** The user's own default from Settings › Agents. */
   saved: AgentPick;
-  pick: (cli: AICLI, model?: string) => void;
+  pick: (want: Partial<AgentPick>) => void;
 }
 
 function savedPick(): AgentPick {
   const s = getSettings();
   const cli = (s.aiCli as AICLI) || "claude";
-  return { cli, model: s.aiModel ?? aiDefaultModel(cli) };
+  const model = s.aiModel ?? aiDefaultModel(cli);
+  return { cli, model, effort: aiEffectiveEffort(cli, model, s.aiEffort ?? "") };
 }
 
-// The agent the support chat starts: the user's default agent and model from
-// Settings › Agents, or the first installed one when that isn't here. A pick
-// made in the support window is its own and never changes the saved default.
+// The agent the support chat starts: the user's default agent, model and level
+// from Settings › Agents, or the first installed one when that isn't here. A
+// pick made in the support window is its own and never changes the saved default.
 export function useSupportAgent(active: boolean): SupportAgent {
   const [installed, setInstalled] = useState<Record<string, boolean> | null>(null);
   const [current, setCurrent] = useState<AgentPick>(savedPick);
@@ -38,9 +35,9 @@ export function useSupportAgent(active: boolean): SupportAgent {
         if (cancelled) return;
         const avail = aiAvailability(a);
         setInstalled(avail);
-        const s = getSettings();
-        const resolved = resolveAIPick(s.aiCli, s.aiModel, avail);
-        if (resolved) setCurrent(resolved);
+        const own = savedPick();
+        const resolved = resolveAIPick(own.cli, own.model, avail);
+        if (resolved) setCurrent(nextPick(own, resolved, own));
       })
       .catch(() => {
         if (!cancelled) setInstalled({});
@@ -51,10 +48,7 @@ export function useSupportAgent(active: boolean): SupportAgent {
   }, [active]);
 
   const saved = savedPick();
-  const pick = useCallback((cli: AICLI, model?: string) => {
-    const own = savedPick();
-    setCurrent({ cli, model: model ?? (cli === own.cli ? own.model : aiDefaultModel(cli)) });
-  }, []);
+  const pick = useCallback((want: Partial<AgentPick>) => setCurrent((now) => nextPick(now, want, savedPick())), []);
 
   return { ...current, installed, saved, pick };
 }

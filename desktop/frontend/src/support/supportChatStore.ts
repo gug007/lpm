@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { AgentSessionRef } from "../agentSession";
 import type { ComposerImage } from "../composerValue";
-import type { AICLI } from "../types";
+import type { AgentPick } from "./supportPick";
 
 export type SupportPhase = "searching" | "matched" | "preparing" | "starting" | "chatting" | "failed";
 
@@ -51,13 +51,11 @@ export interface SupportAttachment {
   path: string;
 }
 
-export interface SupportChat {
+export interface SupportChat extends AgentPick {
   id: string;
   report: string;
   images: ComposerImage[];
   attachments: SupportAttachment[];
-  cli: AICLI;
-  model: string;
   phase: SupportPhase;
   error?: string;
   version?: string;

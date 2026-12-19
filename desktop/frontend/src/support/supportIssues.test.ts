@@ -13,6 +13,7 @@ const chat: SupportChat = {
   attachments: [],
   cli: "claude",
   model: "",
+  effort: "",
   phase: "chatting",
   version: "1.2.3",
   platform: "macOS 15",

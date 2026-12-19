@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pinLaunchCommand } from "./agentLaunchModel";
+import { launchEfforts, pinLaunchCommand } from "./agentLaunchModel";
 
 describe("pinLaunchCommand", () => {
   it("pins Claude's model and level right after its name", () => {
@@ -50,5 +50,24 @@ describe("pinLaunchCommand", () => {
     expect(pinLaunchCommand("claude --model opus", { model: "", effort: "" })).toBe(
       "claude --model opus",
     );
+  });
+});
+
+describe("Ultracode at launch", () => {
+  it("is a setting, which the effort flag refuses", () => {
+    expect(pinLaunchCommand("claude --effort high", { model: "opus", effort: "ultracode" })).toBe(
+      `claude --model opus --settings '{"ultracode":true}'`,
+    );
+  });
+
+  it("is offered on Claude's own default and the models that take it", () => {
+    const has = (cli: "claude" | "codex", model: string) =>
+      launchEfforts(cli, model).some((e) => e.value === "ultracode");
+    expect([has("claude", ""), has("claude", "opus"), has("claude", "haiku"), has("codex", "")]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });

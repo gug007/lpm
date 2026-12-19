@@ -34,6 +34,12 @@ export function rememberModel(cli: SwitchableCLI, model: string): void {
   }
 }
 
+/** The models a menu leads with, and the rest folded under "More models". */
+export interface ModelOrder {
+  top: AIModelOption[];
+  rest: AIModelOption[];
+}
+
 /** The models the menu leads with (the running one, then recent picks, then
  *  the agent's own order) and the rest, folded under "More models". A fold that
  *  would hide a single model shows it instead. */
@@ -41,7 +47,7 @@ export function splitModels(
   models: AIModelOption[],
   running: string,
   recent: string[],
-): { top: AIModelOption[]; rest: AIModelOption[] } {
+): ModelOrder {
   if (models.length <= LEADING + 1) return { top: models, rest: [] };
   const byValue = new Map(models.map((m) => [m.value, m]));
   const top: AIModelOption[] = [];

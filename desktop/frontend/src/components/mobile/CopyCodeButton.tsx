@@ -1,23 +1,12 @@
-import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "../../notifications/toast";
+import { copyToClipboard } from "../../copyToClipboard";
+import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 
 export function CopyCodeButton({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
+  const [copied, flashCopied] = useConfirmFlash();
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-    } catch {
-      toast.error("Copy failed");
-    }
+    if (await copyToClipboard(code)) flashCopied();
   };
 
   return (

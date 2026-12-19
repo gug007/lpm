@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   effortBlurb,
+  levelBlurb,
   levelLayout,
   levelStep,
   menuCommit,
@@ -8,6 +9,7 @@ import {
   shortEffortLabel,
   type MenuCursor,
 } from "./agentModelMenu";
+import { launchEfforts } from "./agentLaunchModel";
 import { switchEffortUnion } from "./agentModelSwitch";
 
 const cursor = (over: Partial<MenuCursor> = {}): MenuCursor => ({
@@ -34,6 +36,14 @@ describe("effortBlurb", () => {
   it("is empty for a level neither CLI describes", () => {
     expect(effortBlurb("claude", "")).toBe("");
     expect(effortBlurb("codex", "nonsense")).toBe("");
+  });
+});
+
+describe("levelBlurb", () => {
+  it("uses the agents' own words", () => {
+    expect(levelBlurb("claude", "high")).toBe("Comprehensive implementation with extensive testing");
+    expect(levelBlurb("codex", "low")).toBe("Fast responses with lighter reasoning");
+    expect(levelBlurb("codex", "")).toBe("Use the default effort level for your model");
   });
 });
 
@@ -135,6 +145,12 @@ describe("levelLayout", () => {
     expect(layout.auto).toBeNull();
     expect(values(layout.steps)).toEqual(["low", "medium", "high", "xhigh", "max", "ultra"]);
     expect(layout.modes).toEqual([]);
+  });
+
+  it("keeps the agent's own default off the track before it starts", () => {
+    const layout = levelLayout(switchEffortUnion("codex", undefined, launchEfforts));
+    expect(layout.auto).toEqual({ value: "", label: "Default" });
+    expect(values(layout.steps)).toEqual(["low", "medium", "high", "xhigh", "max", "ultra"]);
   });
 });
 

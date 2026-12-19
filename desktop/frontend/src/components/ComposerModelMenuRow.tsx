@@ -9,6 +9,7 @@ export function ComposerModelMenuRow({
   label,
   cursor,
   running,
+  badge,
   onMouseDown,
   onClick,
 }: {
@@ -16,6 +17,8 @@ export function ComposerModelMenuRow({
   label: string;
   cursor: boolean;
   running: boolean;
+  // A word beside the name, such as the user's default.
+  badge?: string;
   onMouseDown: (e: MouseEvent) => void;
   onClick: () => void;
 }) {
@@ -42,6 +45,11 @@ export function ComposerModelMenuRow({
         {cursor && <span className="h-[5px] w-[5px] rounded-full bg-[var(--accent-cyan)]" />}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      {badge && (
+        <span className="shrink-0 rounded-full border border-[var(--border)] px-1.5 text-[10px] font-normal leading-[14px] text-[var(--text-secondary)]">
+          {badge}
+        </span>
+      )}
       {running && <ComposerRunningTag />}
     </button>
   );

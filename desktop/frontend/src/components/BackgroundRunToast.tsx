@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Ban, Check, ChevronDown, CircleAlert, Copy, Loader2, X } from "lucide-react";
+import { copyToClipboard } from "../copyToClipboard";
 import { useConfirmFlash } from "../hooks/useConfirmFlash";
 import { toast } from "../notifications/toast";
 import {
@@ -63,9 +64,8 @@ export function BackgroundRunToast({
   const [now, setNow] = useState(() => Date.now());
   const running = status === "running";
 
-  const copyOutput = () => {
-    void navigator.clipboard.writeText(lines.join("\n"));
-    flashCopied();
+  const copyOutput = async () => {
+    if (await copyToClipboard(lines.join("\n"))) flashCopied();
   };
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export function BackgroundRunToast({
         {lines.length > 0 && (
           <button
             type="button"
-            onClick={copyOutput}
+            onClick={() => void copyOutput()}
             title={copied ? "Copied" : "Copy output"}
             aria-label={copied ? "Copied" : "Copy output"}
             className={`flex shrink-0 items-center justify-center rounded-md p-1 transition-colors hover:bg-[var(--bg-hover)] ${

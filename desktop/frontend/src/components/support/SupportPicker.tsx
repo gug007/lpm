@@ -23,19 +23,15 @@ export function SupportPicker({
   selected,
   onSelect,
   footnote,
-  align = "left",
-  width = 292,
   disabled,
 }: {
   label: string;
   trigger: ReactNode;
-  heading: ReactNode;
+  heading: string;
   items: SupportPickerItem[];
   selected: string;
   onSelect: (value: string) => void;
   footnote?: string;
-  align?: "left" | "right";
-  width?: number;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,15 +44,14 @@ export function SupportPicker({
         <div
           role="menu"
           aria-label={label}
-          style={{ width }}
-          className={`absolute bottom-full z-20 mb-2 ${align === "left" ? "left-0" : "right-0"} rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]`}
+          className="absolute bottom-full left-0 z-20 mb-2 w-[292px] rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]"
         >
           <p className="px-2 py-1.5 text-[11px] font-semibold tracking-[0.04em] text-[var(--text-muted)]">{heading}</p>
           {items.map((item) => {
             const checked = item.value === selected;
             return (
               <button
-                key={item.value || "default"}
+                key={item.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={checked}

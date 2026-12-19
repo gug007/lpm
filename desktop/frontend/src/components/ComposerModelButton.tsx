@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Cpu, Loader2 } from "lucide-react";
-import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
-import { useOverlay } from "../store/overlay";
+import { Cpu, Loader2 } from "lucide-react";
 import {
   effortLabel,
   modelLabel,
@@ -16,14 +14,11 @@ import { menuCommit } from "../agentModelMenu";
 import { recentModels, rememberModel, splitModels } from "../modelSwitchRecents";
 import { useAgentModelMenuKeys } from "../hooks/useAgentModelMenuKeys";
 import { useAgentModelCatalog } from "../hooks/useAgentModelCatalog";
+import { useModelMenu } from "../hooks/useModelMenu";
 import type { ComposerToolPresentation } from "../composerTools";
-import type { AIModelOption } from "../types";
 import { ComposerModelPanel } from "./ComposerModelPanel";
+import { ComposerModelTrigger } from "./ComposerModelTrigger";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
-import { Tooltip } from "./ui/Tooltip";
-import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
-
-const PANEL_WIDTH = 336;
 
 export interface ComposerModelButtonProps {
   // Which agent runs in the target terminal — it decides both the model list and
@@ -47,11 +42,6 @@ export interface ComposerModelButtonProps {
   machine?: string;
 }
 
-interface ModelOrder {
-  top: AIModelOption[];
-  rest: AIModelOption[];
-}
-
 // Footer control that re-points the running agent at another model or reasoning
 // level, from one panel: a model is picked from the list, then its level from
 // the row beneath it.
@@ -66,32 +56,14 @@ export function ComposerModelButton({
   variant = "button",
   onOpenChange,
 }: ComposerModelButtonProps & ComposerToolPresentation) {
-  const [open, setOpen] = useState(false);
   // The model the level row belongs to and the level picked for it. Nothing is
   // applied until a level is clicked or the pick is committed.
   const [cursorModel, setCursorModel] = useState("");
   const [cursorEffort, setCursorEffort] = useState("");
-  // Fixed when the menu opens, so rows don't reshuffle under the pointer.
-  const [order, setOrder] = useState<ModelOrder>({ top: [], rest: [] });
-  const [showMore, setShowMore] = useState(false);
-  // Enter only commits once the keyboard has actually been used to move the
-  // cursor. Opened by mouse and left alone, the menu must not take an Enter the
-  // user meant for the prompt they were writing.
-  const keyboardUsed = useRef(false);
-  const rowId = useId();
-
   // The button sits at the composer's right edge beside Send, so the panel
   // hangs off its right edge; as a row in the More menu it hangs off the left.
-  const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
-    open,
-    onClose: () => setOpen(false),
-    width: PANEL_WIDTH,
-    side: "above",
-    align: variant === "row" ? "left" : "right",
-    flip: true,
-  });
-
-  useOverlay(open);
+  const menu = useModelMenu(cursorModel, variant === "row" ? "left" : "right");
+  const { open, order, close, reveal, rowId, keepEditorFocus } = menu;
   useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
@@ -123,12 +95,12 @@ export function ComposerModelButton({
 
   const choose = useCallback(
     (want: Partial<ModelPick> | null) => {
-      setOpen(false);
+      close();
       if (!want) return;
       if (want.model) rememberModel(cli, want.model);
       onPick(want);
     },
-    [cli, onPick],
+    [cli, onPick, close],
   );
 
   // Onto the running model, the cursor takes the level it runs at; onto
@@ -137,13 +109,13 @@ export function ComposerModelButton({
     (model: string) => {
       setCursorModel(model);
       if (model === pick.model && pick.effort) setCursorEffort(pick.effort);
-      if (order.rest.some((m) => m.value === model)) setShowMore(true);
+      reveal(model);
     },
-    [pick.model, pick.effort, order.rest],
+    [pick.model, pick.effort, reveal],
   );
   // A click inside counts as using the menu, so Enter then commits what it shows.
   const selectModel = (model: string) => {
-    keyboardUsed.current = true;
+    menu.used.current = true;
     if (switchEfforts(cli, model).length === 0) choose(menuCommit({ model, effort: "" }, pick));
     else pointAt(model);
   };
@@ -152,7 +124,6 @@ export function ComposerModelButton({
     () => choose(menuCommit({ model: cursorModel, effort: effortCursor }, pick)),
     [choose, cursorModel, effortCursor, pick],
   );
-  const close = useCallback(() => setOpen(false), []);
 
   useAgentModelMenuKeys({
     open,
@@ -160,39 +131,22 @@ export function ComposerModelButton({
     levels: levelValues,
     model: cursorModel,
     effort: effortCursor,
-    used: keyboardUsed,
+    used: menu.used,
     moveModel: pointAt,
     moveLevel: setCursorEffort,
     commit,
     close,
   });
 
-  // Keep the keyboard cursor on screen once the list scrolls. Only for keyboard
-  // moves: scrolling under the pointer would fight a mouse user.
-  const activeRowId = `${rowId}-model-${cursorModel}`;
-  useEffect(() => {
-    if (!open || !keyboardUsed.current) return;
-    document.getElementById(activeRowId)?.scrollIntoView({ block: "nearest" });
-  }, [open, activeRowId]);
-
-  // Keep clicks from pulling focus off the composer editor; the caret stays put.
-  const keepEditorFocus = (e: MouseEvent) => e.preventDefault();
-
   const toggle = () => {
-    if (open) {
-      setOpen(false);
-      return;
-    }
+    if (open) return close();
     // Seed from the reading onOpen just took, not from `pick` — that prop is
     // this render's, one behind the store write onOpen makes.
     const now = onOpen();
     const models = switchModelsWith(cli, machine, now.model, now.model === pick.model ? name : "");
-    keyboardUsed.current = false;
-    setOrder(splitModels(models, now.model, recentModels(cli)));
-    setShowMore(false);
     setCursorModel(now.model || models[0]?.value || "");
     setCursorEffort(now.effort);
-    setOpen(true);
+    menu.show(splitModels(models, now.model, recentModels(cli)));
   };
 
   const modelText = pick.model ? name || modelLabel(cli, pick.model) : "";
@@ -200,7 +154,7 @@ export function ComposerModelButton({
   const summary = [modelText, effortText].filter(Boolean).join(" · ");
 
   return (
-    <div ref={triggerRef} className={variant === "row" ? "min-w-0 flex-1" : "min-w-0"}>
+    <div ref={menu.triggerRef} className={variant === "row" ? "min-w-0 flex-1" : "min-w-0"}>
       {variant === "row" ? (
         <ContextMenuItem
           label="Model"
@@ -213,61 +167,22 @@ export function ComposerModelButton({
           disabled={applying}
         />
       ) : (
-      <Tooltip
-        content={summary ? `Model  ·  ${summary}` : "Model"}
-        delay={COMPOSER_TOOLTIP_DELAY_MS}
-        disabled={open}
-        triggerClassName="flex min-w-0"
-      >
-        <button
-          type="button"
+        <ComposerModelTrigger
+          model={modelText}
+          effort={effortText}
+          open={open}
+          applying={applying}
           onMouseDown={keepEditorFocus}
           onClick={toggle}
-          disabled={applying}
-          aria-label={summary ? `Model: ${summary}` : "Model"}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className={`flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-2 text-[12px] leading-none transition-colors hover:bg-[var(--composer-hover-bg)] disabled:opacity-60 ${
-            open ? "bg-[var(--composer-hover-bg)]" : ""
-          }`}
-        >
-          {/* The model reads at full strength and the level sits beside it a
-              shade quieter — the two halves are read as one phrase, not as a
-              label and a tag. With nothing read back yet, a placeholder in the
-              same quiet tone as the icons around it. */}
-          {modelText ? (
-            <>
-              <span className="max-w-[112px] truncate text-[var(--composer-fg)]">{modelText}</span>
-              {effortText && (
-                <span className="max-w-[72px] truncate text-[var(--composer-fg-muted)]">
-                  {effortText}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-[var(--composer-fg-muted)]">Model</span>
-          )}
-          {/* The spinner takes the chevron's slot rather than adding one, so a
-              switch in flight doesn't shift the whole button row. */}
-          {applying ? (
-            <Loader2 size={12} className="shrink-0 animate-spin text-[var(--composer-fg-muted)]" />
-          ) : (
-            <ChevronDown
-              size={12}
-              strokeWidth={2}
-              className="shrink-0 text-[var(--composer-fg-muted)]"
-            />
-          )}
-        </button>
-      </Tooltip>
+        />
       )}
 
       {open &&
-        style &&
+        menu.style &&
         createPortal(
           <ComposerModelPanel
-            ref={panelRef}
-            style={style}
+            ref={menu.panelRef}
+            style={menu.style}
             rowId={rowId}
             cli={cli}
             pick={pick}
@@ -276,11 +191,11 @@ export function ComposerModelButton({
             effort={effortCursor}
             top={order.top}
             rest={order.rest}
-            showMore={showMore}
+            showMore={menu.showMore}
             levels={levelRows}
             allowed={allowed}
             onMouseDown={keepEditorFocus}
-            onShowMore={() => setShowMore(true)}
+            onShowMore={menu.unfold}
             onSelectModel={selectModel}
             onChooseLevel={chooseLevel}
             onCommit={commit}

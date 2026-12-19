@@ -66,6 +66,7 @@ import { uniqueKey } from "../../uniqueKey";
 import { withEmoji } from "../../withEmoji";
 import { ActionColorButton } from "../ActionColorButton";
 import { AI_CLI_OPTIONS, type ActionInfo, type ZoneDisplay, type ZoneInfo, zoneDisplayOf } from "../../types";
+import { CLAUDE_ULTRACODE_FLAG } from "../../agentLaunchModel";
 import { detectAICLI } from "../../slashCommands";
 import { InputComposer } from "../InputComposer";
 import {
@@ -285,7 +286,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
     id: "claude-ultracode",
     emoji: "✻",
     name: "Claude Ultracode",
-    cmd: `claude --settings '{"ultracode":true}'`,
+    cmd: `claude ${CLAUDE_ULTRACODE_FLAG}`,
     runMode: "terminal",
     configLayer: "global",
     color: "claude",

@@ -5,7 +5,7 @@ import {
   type ModelPick,
   type SwitchableCLI,
 } from "./agentModelSwitch";
-import type { AIEffortOption } from "./types";
+import type { AICLI, AIEffortOption } from "./types";
 
 // What each reasoning level actually buys you, in the CLI's own words — Claude's
 // from `claude --model <m> -p "/effort help"`, Codex's from the rows of its
@@ -36,6 +36,12 @@ export function effortBlurb(cli: SwitchableCLI, effort: string): string {
   return table[effort] ?? "";
 }
 
+/** What a level does, in the agent's own words; "" is the agent's own default. */
+export function levelBlurb(agent: AICLI, effort: string): string {
+  if (!effort) return effortBlurb("claude", "auto");
+  return agent === "claude" || agent === "codex" ? effortBlurb(agent, effort) : "";
+}
+
 // The level row's labels, short enough for every level of a CLI to share one
 // line.
 const SHORT_LEVELS: Record<string, string> = {
@@ -48,10 +54,11 @@ export function shortEffortLabel(effort: string, label: string): string {
 }
 
 // Levels kept off the menu's low-to-high track. Auto hands the choice back to
-// the model, so it has no place on the scale. Ultracode is Extra High plus
+// the model, and an agent not started yet has "" for its own default, so neither
+// has a place on the scale. Ultracode is Extra High plus
 // workflow orchestration for this session: a switch on top of a step, not a
 // step past Max, so it names the step it rides on.
-const AUTO_LEVEL = "auto";
+const offScale = (level: string) => level === "" || level === "auto";
 const MODE_STEPS: Record<string, string> = { ultracode: "xhigh" };
 
 /** A CLI's levels as the menu lays them out: the Auto chip, the steps of the
@@ -64,8 +71,8 @@ export interface LevelLayout {
 
 export function levelLayout(levels: AIEffortOption[]): LevelLayout {
   return {
-    auto: levels.find((l) => l.value === AUTO_LEVEL) ?? null,
-    steps: levels.filter((l) => l.value !== AUTO_LEVEL && !(l.value in MODE_STEPS)),
+    auto: levels.find((l) => offScale(l.value)) ?? null,
+    steps: levels.filter((l) => !offScale(l.value) && !(l.value in MODE_STEPS)),
     modes: levels.filter((l) => l.value in MODE_STEPS),
   };
 }

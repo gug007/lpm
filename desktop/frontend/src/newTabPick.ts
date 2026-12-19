@@ -1,4 +1,3 @@
-import { effortBlurb } from "./agentModelMenu";
 import { AI_CLI_OPTIONS, aiEfforts, aiKnowsModel, aiModelLabel, aiModels, type AICLI } from "./types";
 
 // What the launchpad opens a bare agent CLI with: a model and level, "" being
@@ -74,10 +73,4 @@ export function newTabModelLabel(pick: NewTabPick): string {
   if (modelsOf(pick.agent).length === 0) return "";
   const model = modelName(pick.agent, pick.model);
   return pick.effort ? `${model} · ${levelName(pick.agent, pick.model, pick.effort)}` : model;
-}
-
-/** What a level does, in the agent's own words. */
-export function levelBlurb(agent: AICLI, effort: string): string {
-  if (!effort) return effortBlurb("claude", "auto");
-  return agent === "claude" || agent === "codex" ? effortBlurb(agent, effort) : "";
 }

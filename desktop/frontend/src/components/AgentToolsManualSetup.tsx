@@ -1,18 +1,17 @@
-import { useState } from "react";
+import { copyToClipboard } from "../copyToClipboard";
+import { useConfirmFlash } from "../hooks/useConfirmFlash";
 import { CheckIcon, CopyIcon } from "./icons";
 import { isMac } from "../platform";
 
 function CopyChip({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+  const [copied, flashCopied] = useConfirmFlash();
+  const copy = async () => {
+    if (await copyToClipboard(value)) flashCopied();
   };
   return (
     <button
       type="button"
-      onClick={copy}
+      onClick={() => void copy()}
       title="Copy"
       className="group flex w-full items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-hover)] px-2 py-1.5 text-left font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-muted)]"
     >

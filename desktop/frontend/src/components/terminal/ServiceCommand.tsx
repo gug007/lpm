@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { copyToClipboard } from "../../copyToClipboard";
+import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { Tooltip } from "../ui/Tooltip";
 
 interface ServiceCommandProps {
@@ -8,19 +9,17 @@ interface ServiceCommandProps {
 // The command a service runs, next to its name on its own pane. A click
 // copies it.
 export function ServiceCommand({ cmd }: ServiceCommandProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useConfirmFlash();
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
+  const copy = async () => {
+    if (await copyToClipboard(cmd)) flashCopied();
+  };
 
   return (
     <Tooltip content={copied ? "Copied" : "Copy command"} side="bottom" align="start" triggerClassName="flex min-w-0">
       <button
         type="button"
-        onClick={() => void navigator.clipboard.writeText(cmd).then(() => setCopied(true))}
+        onClick={() => void copy()}
         className="min-w-0 truncate rounded px-1 font-normal transition-colors hover:bg-[var(--terminal-header-hover)] hover:text-[var(--terminal-tab-active)]"
       >
         {cmd}

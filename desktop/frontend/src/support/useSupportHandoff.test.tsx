@@ -46,6 +46,7 @@ beforeEach(() => {
     attachments: [],
     cli: "claude",
     model: "",
+    effort: "",
     phase: "chatting",
   });
   container = document.createElement("div");

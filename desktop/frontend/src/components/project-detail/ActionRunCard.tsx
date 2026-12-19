@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Check, ChevronDown, CircleAlert, CircleStop, Copy, Loader2, RotateCcw, Square, X } from "lucide-react";
 import { AnsiLine } from "../AnsiLine";
 import { failureText } from "../backgroundRunToastText";
+import { copyToClipboard } from "../../copyToClipboard";
+import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { useSecondsClock } from "../../hooks/useSecondsClock";
 import type { ActionRunCapture } from "../../hooks/actionRunCapture";
 import { FixWithAgentButton } from "../FixWithAgentButton";
@@ -58,7 +60,7 @@ export function ActionRunCard({
   const [place, setPlace] = useState<RunCardPlacement | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useConfirmFlash();
   const outputRef = useRef<HTMLDivElement>(null);
   const drainRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -81,12 +83,6 @@ export function ActionRunCard({
     const el = outputRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [lines, expanded]);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
 
   const autoClose = done?.success === true && !hovered && !expanded;
   useEffect(() => {
@@ -115,8 +111,8 @@ export function ActionRunCard({
     [lines, dropped],
   );
 
-  const copyOutput = () => {
-    void navigator.clipboard.writeText(lines.join("\n")).then(() => setCopied(true));
+  const copyOutput = async () => {
+    if (await copyToClipboard(lines.join("\n"))) flashCopied();
   };
 
   const state = runState(done);
@@ -202,7 +198,7 @@ export function ActionRunCard({
             Run again
           </button>
         )}
-        <button type="button" onClick={copyOutput} disabled={lines.length === 0} className={SMALL_BUTTON}>
+        <button type="button" onClick={() => void copyOutput()} disabled={lines.length === 0} className={SMALL_BUTTON}>
           {copied ? <Check size={12} className="text-[var(--accent-green)]" /> : <Copy size={12} />}
           {copied ? "Copied" : "Copy output"}
         </button>

@@ -27,7 +27,7 @@ import {
 } from "./supportChatStore";
 import { supportLaunchCommand } from "./supportLaunch";
 import { supportPrompt } from "./supportPrompt";
-import type { AgentPick } from "./useSupportAgent";
+import type { AgentPick } from "./supportPick";
 
 const current = (id: string) => useSupportChat.getState().chat?.id === id;
 
@@ -74,7 +74,7 @@ export function useSupportSession() {
   // Gets the chat's copy of lpm's source and starts the agent in it.
   const prepare = useCallback(
     async (chat: SupportChat) => {
-      const { id, report, images, attachments, cli, model } = chat;
+      const { id, report, images, attachments, cli } = chat;
       const { update } = useSupportChat.getState();
       try {
         const sandbox = await PrepareSupportSandbox(id, chat.version ?? "dev", supportCloneId(id));
@@ -97,7 +97,7 @@ export function useSupportSession() {
           images,
           attachments,
         });
-        const { cmd } = foldAgentPrompt(supportLaunchCommand(cli, model, sessionId), prompt);
+        const { cmd } = foldAgentPrompt(supportLaunchCommand(chat, sessionId), prompt);
         update(id, {
           phase: "chatting",
           terminalId,
@@ -118,7 +118,7 @@ export function useSupportSession() {
     async ({ report, pick, images = [], attachments = [] }: SupportStart, retry?: string) => {
       const id = retry ?? crypto.randomUUID();
       const { begin, update } = useSupportChat.getState();
-      begin({ id, report, images, attachments, cli: pick.cli, model: pick.model, phase: retry ? "preparing" : "searching" });
+      begin({ id, report, images, attachments, ...pick, phase: retry ? "preparing" : "searching" });
       const began = Date.now();
       const [version, platform, found]: [string, string, SupportMatches | null] = await Promise.all([
         GetVersion().catch(() => "dev"),

@@ -6,7 +6,9 @@ import { WayInRow } from "./WayInRow";
 import { RouteChip } from "./RouteChip";
 import { PRIMARY_BUTTON, QUIET_BUTTON, SECONDARY_BUTTON, type TileTone } from "./styles";
 import { BrowserOpenURL } from "../../../bridge/runtime";
+import { copyToClipboard } from "../../copyToClipboard";
 import { TAILSCALE_ADMIN_URL } from "../../tailnetStatus";
+import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import type { Tailnet } from "../../hooks/useTailnetState";
 import { useMachineWords } from "../settings/useMachineWords";
 import { MACHINE } from "../../machineWords";
@@ -46,7 +48,7 @@ export function BuiltInTailscaleRow({
   const forMachines = audience === "machines";
   const { state: s, busy, failure, opened, setEnabled, signIn, signOut } = tailnet;
   const [setupOpen, setSetupOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useConfirmFlash();
 
   // A finished sign-in brings the node through "starting" once more on its
   // way to running: that is the sign-in completing, not setup starting over.
@@ -113,7 +115,7 @@ export function BuiltInTailscaleRow({
           subtitle: s.error ?? ([s.account, s.ip].filter(Boolean).join(" · ") || "Connected"),
           action: !s.error && <RouteChip state={live ? "ready" : "off"} />,
           menu: [
-            ...(s.ip ? [{ label: "Copy address", onClick: () => void navigator.clipboard.writeText(s.ip ?? "") }] : []),
+            ...(s.ip ? [{ label: "Copy address", onClick: () => void copyToClipboard(s.ip ?? "") }] : []),
             ...turnOff,
             ...signOutItem,
           ],
@@ -174,10 +176,7 @@ export function BuiltInTailscaleRow({
   };
 
   const copyLink = async () => {
-    if (!s.authUrl) return;
-    await navigator.clipboard.writeText(s.authUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (s.authUrl && (await copyToClipboard(s.authUrl))) flashCopied();
   };
 
   const steps = [

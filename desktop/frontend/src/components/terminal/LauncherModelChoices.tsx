@@ -1,5 +1,6 @@
+import { levelBlurb } from "../../agentModelMenu";
 import { aiEfforts } from "../../types";
-import { levelBlurb, modelsOf, resolveNewTabPick, type NewTabPick } from "../../newTabPick";
+import { modelsOf, resolveNewTabPick, type NewTabPick } from "../../newTabPick";
 import { machineOf } from "../../agentModelCatalogLoad";
 import { useAgentModelCatalog } from "../../hooks/useAgentModelCatalog";
 import { ChoicePill } from "./ChoicePill";
