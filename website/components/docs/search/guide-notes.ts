@@ -4,6 +4,7 @@ import {
   BEST_TERMINAL_MAC_PATH,
   CHAT_VIEW_PATH,
   CLAUDE_ACCOUNTS_PATH,
+  CONDUCTOR_ALTERNATIVES_PATH,
   CONNECT_AGENTS_PATH,
   COPY_TEXT_PATH,
   GIT_TERMINAL_MAC_PATH,
@@ -64,6 +65,8 @@ export const GUIDE_NOTES: Record<string, string> = {
     "Let an agent sign in to Sentry, Linear or GitHub: you allow it, and lpm types the password and 2FA code.",
   [PARALLEL_PATH]:
     "Several Claude Code and Codex sessions at once, in tabs, project copies or Git worktrees.",
+  [CONDUCTOR_ALTERNATIVES_PATH]:
+    "Pane, T3 Code, Paseo, Orca, Paradev, lpm and four more apps like Conductor, with the ones for Windows and Linux.",
   [AUTOMATIONS_PATH]:
     "Run an agent nightly, on weekdays or every few hours, in a fresh copy or Git worktree, like cron.",
   [WATCH_PATH]:
