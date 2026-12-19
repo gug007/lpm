@@ -519,4 +519,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [116, "Build with Codex"],
     ],
   },
+  "found-a-bug-in-lpm-let-your-agent-fix-it": {
+    seconds: 92,
+    chapters: [
+      [0, "Intro"],
+      [13, "Tell support"],
+      [38, "Let your agent work"],
+      [62, "Send the fix"],
+    ],
+  },
 };

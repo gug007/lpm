@@ -7572,5 +7572,115 @@
    133.8,
    "So the next time an agent has something heavy to run, all your computers can help."
   ]
+ ],
+ "found-a-bug-in-lpm-let-your-agent-fix-it": [
+  [
+   0.5,
+   "Found a bug in lpm?"
+  ],
+  [
+   2.5,
+   "Your own AI agent can fix it, without leaving the app."
+  ],
+  [
+   6.4,
+   "Say a notification comes in looking like this."
+  ],
+  [
+   9.7,
+   "A long branch name has squashed its title to one letter per line."
+  ],
+  [
+   14,
+   "To report it, open Support and Feedback."
+  ],
+  [
+   17.5,
+   "Then describe what you saw, in your own words."
+  ],
+  [
+   21.2,
+   "You can show it, too."
+  ],
+  [
+   22.9,
+   "The paperclip adds a short recording,"
+  ],
+  [
+   25.3,
+   "lines from lpm's log, or a screenshot."
+  ],
+  [
+   28.5,
+   "Support steps aside while you select the part that's wrong."
+  ],
+  [
+   31.9,
+   "It works with the agent you already use,"
+  ],
+  [
+   34.5,
+   "like Claude Code or Codex. When you're ready, send it."
+  ],
+  [
+   38.5,
+   "First, it checks GitHub,"
+  ],
+  [
+   40.5,
+   "in case someone already reported the bug, or it's already fixed."
+  ],
+  [
+   44.6,
+   "Then your agent gets its own copy of the lpm source code,"
+  ],
+  [
+   48.2,
+   "so nothing in your projects changes."
+  ],
+  [
+   51.4,
+   "It finds the cause, and proves the bug with a test that fails."
+  ],
+  [
+   56.1,
+   "We've sped this part up."
+  ],
+  [
+   57.8,
+   "Then it fixes the code, and the same test passes."
+  ],
+  [
+   62.3,
+   "Now it shows you what changed,"
+  ],
+  [
+   64.4,
+   "and asks. Nothing is posted until you say yes."
+  ],
+  [
+   68.4,
+   "With GitHub signed in, your agent opens the pull request,"
+  ],
+  [
+   72.1,
+   "and support gives you the link."
+  ],
+  [
+   74.5,
+   "Once it's merged, the fix comes with the next lpm,"
+  ],
+  [
+   78.3,
+   "and that notification looks the way it should."
+  ],
+  [
+   81.2,
+   "So the next time lpm gets something wrong,"
+  ],
+  [
+   84.4,
+   "open Support and Feedback, and put your agent on it."
+  ]
  ]
 }

@@ -231,6 +231,10 @@ const LESSON_CAPTION: Record<
     heading: "Share heavy work between your computers",
     blurb: "A short video: Claude Code splits a test suite between two Macs, Codex builds on the other one, and you choose which computers help.",
   },
+  "found-a-bug-in-lpm-let-your-agent-fix-it": {
+    heading: "Found a bug in lpm? Let your agent fix it",
+    blurb: "A short video: describe a bug in Support & Feedback with a screenshot, let your own agent find the cause and fix it, and say yes to open the pull request.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

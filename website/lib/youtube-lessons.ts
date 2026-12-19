@@ -345,6 +345,13 @@ const LESSONS = {
       "Let Claude Code and Codex run heavy builds and test suites on more than one computer, so your own Mac stays free while they work.",
     uploadDate: "2026-12-16T09:00:00+00:00",
   },
+  "found-a-bug-in-lpm-let-your-agent-fix-it": {
+    id: "zQoeNveyx-Q",
+    name: "Found a Bug in lpm? Let Your Agent Fix It",
+    description:
+      "Found a bug in lpm? Describe it in Support & Feedback, and your own Claude Code, Codex, Gemini or OpenCode finds the cause, proves it with a test, fixes it and opens the pull request.",
+    uploadDate: "2026-12-19T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

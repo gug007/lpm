@@ -7,7 +7,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
-import { CONNECT_AGENTS_PATH } from "@/lib/links";
+import { CONNECT_AGENTS_PATH, lessonPath } from "@/lib/links";
 import type { FeatureArea } from "./feature-types";
 
 export const CLI_AREA: FeatureArea = {
@@ -170,7 +170,9 @@ export const PLATFORM_AREA: FeatureArea = {
     },
     {
       title: "Support and feedback",
-      body: "A guided form opens a pre-filled GitHub issue with your version attached. Nothing is sent until you submit it.",
+      body: "Describe what's wrong, and your own Claude Code, Codex, Gemini or OpenCode finds the cause and fixes it in its own copy of lpm, then opens a pull request or an issue. Nothing is posted until you say yes.",
+      href: lessonPath("found-a-bug-in-lpm-let-your-agent-fix-it"),
+      linkLabel: "Watch the support lesson",
     },
   ],
 };

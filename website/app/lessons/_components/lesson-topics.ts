@@ -125,6 +125,10 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
     topic: "devices",
     title: "Share heavy work between your computers",
   },
+  "found-a-bug-in-lpm-let-your-agent-fix-it": {
+    topic: "agents",
+    title: "Fix an lpm bug with your own agent",
+  },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };
