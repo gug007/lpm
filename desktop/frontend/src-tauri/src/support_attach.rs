@@ -1,23 +1,15 @@
 // What a user attaches to a support report: text they reviewed (log lines, a
-// project's config), a screenshot of lpm, or any file. Kept beside the support
-// chats, where the agent may read them.
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+// project's config), a screenshot of lpm (support_screenshot.rs), or any
+// file. Kept beside the support chats, where the agent may read them.
+use std::path::{Path, PathBuf};
 
 use tauri_plugin_dialog::DialogExt;
 
 use crate::rt::AppHandle;
-use crate::support_sandbox::support_dir;
+use crate::support_sandbox::attachments_dir;
 
-fn attachments_dir() -> Result<PathBuf, String> {
-    let dir = support_dir().join("attachments");
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
-    Ok(dir)
-}
-
-/// `name` as a file name of its own: plain characters, made unique.
-pub(crate) fn attachment_name(name: &str) -> String {
+/// `name` as a file name of its own: plain characters only.
+fn plain_name(name: &str) -> String {
     let plain: String = name
         .chars()
         .map(|c| {
@@ -29,45 +21,37 @@ pub(crate) fn attachment_name(name: &str) -> String {
         })
         .take(60)
         .collect();
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis());
-    format!("{stamp}-{}", plain.trim_matches(|c| c == '-' || c == '.'))
+    let plain = plain.trim_matches(|c| c == '-' || c == '.');
+    if plain.is_empty() {
+        "attachment"
+    } else {
+        plain
+    }
+    .to_string()
+}
+
+/// Where a new attachment called `name` goes: a folder of its own, so it ages
+/// out with the chats.
+pub(crate) fn attachment_path(name: &str) -> Result<PathBuf, String> {
+    let dir = attachments_dir().join(uuid::Uuid::new_v4().simple().to_string());
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    Ok(dir.join(plain_name(name)))
+}
+
+/// Deletes the folder `attachment_path` made for `path`, when nothing was kept.
+pub(crate) fn discard(path: &Path) {
+    if let Some(dir) = path.parent() {
+        let _ = crate::config::remove_folder(dir);
+    }
 }
 
 /// Keeps text the user attached as a file the agent can read; its path.
 #[tauri::command(async)]
 pub fn save_support_attachment(name: String, content: String) -> Result<String, String> {
-    let path = attachments_dir()?.join(attachment_name(&name));
+    let path = attachment_path(&name)?;
     std::fs::write(&path, content).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
-}
-
-/// A screenshot the user takes: an area they drag out, or a window picked with
-/// Space and a click. Empty when they cancel.
-#[tauri::command(async)]
-pub fn take_support_screenshot() -> Result<String, String> {
-    #[cfg(target_os = "macos")]
-    {
-        let path = attachments_dir()?.join(attachment_name("screenshot.png"));
-        crate::osproc::command("screencapture")
-            .args(["-i", "-x"])
-            .arg(&path)
-            .status()
-            .map_err(|e| e.to_string())?;
-        Ok(if path.exists() {
-            path.to_string_lossy().into_owned()
-        } else {
-            String::new()
-        })
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        Err(
-            "Taking a screenshot from lpm works on macOS for now. Attach one with A file… instead."
-                .into(),
-        )
-    }
 }
 
 /// Any file the user picks; empty when they cancel.
@@ -87,14 +71,11 @@ pub async fn pick_support_file(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::attachment_name;
+    use super::plain_name;
 
     #[test]
-    fn names_are_plain_and_their_own() {
-        let name = attachment_name("lpm log/../../x y.txt");
-        let (stamp, rest) = name.split_once('-').unwrap();
-        assert!(stamp.chars().all(|c| c.is_ascii_digit()));
-        assert_eq!(rest, "lpm-log-..-..-x-y.txt");
-        assert!(!name.contains('/'));
+    fn names_are_plain() {
+        assert_eq!(plain_name("lpm log/../../x y.txt"), "lpm-log-..-..-x-y.txt");
+        assert_eq!(plain_name("../"), "attachment");
     }
 }

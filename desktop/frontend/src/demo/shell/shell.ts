@@ -28,6 +28,18 @@ export interface Shell {
 const HINT = `${GRAY}This is the lpm demo terminal. Try claude, codex, ls, git status or npm run dev.${RESET}`;
 const DEV_CMD = /^(npm run dev|npm start|pnpm dev|yarn dev|bun dev)$/;
 
+// Whether the line stops inside a quote, where a shell reads on past the
+// newline, as through the prompt lpm starts an agent with.
+function inQuote(line: string): boolean {
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === "\\" && quote !== "'") i++;
+    else if (quote ? ch === quote : ch === "'" || ch === '"') quote = quote ? "" : ch;
+  }
+  return quote !== "";
+}
+
 function gitStatus(git: ReturnType<ShellContext["git"]>): string {
   if (!git) return lines("fatal: not a git repository (or any of the parent directories): .git");
   if (!git.changes.length) return lines(`On branch ${git.branch}`, "nothing to commit, working tree clean");
@@ -130,7 +142,7 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
       if (marker) {
         pasting = text.startsWith(PASTE_START, i);
         i += PASTE_START.length - 1;
-      } else if (pasting && (ch === "\r" || ch === "\n")) {
+      } else if ((ch === "\r" || ch === "\n") && (pasting || inQuote(line))) {
         line += "\n";
         io.write("\r\n");
         if (ch === "\r" && text[i + 1] === "\n") i++;

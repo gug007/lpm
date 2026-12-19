@@ -1,12 +1,6 @@
-import { FileCog, FileText, Image, ScrollText, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ATTACH_KINDS } from "../../support/attachKinds";
 import type { SupportAttachment } from "../../support/supportChatStore";
-
-const ICONS: Record<SupportAttachment["kind"], typeof Image> = {
-  screenshot: Image,
-  log: ScrollText,
-  config: FileCog,
-  file: FileText,
-};
 
 // What's attached to the report, above its words, each one removable.
 export function SupportAttachChips({
@@ -20,7 +14,7 @@ export function SupportAttachChips({
   return (
     <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
       {attachments.map(({ id, kind, label }) => {
-        const Icon = ICONS[kind];
+        const Icon = ATTACH_KINDS[kind].icon;
         return (
           <span
             key={id}

@@ -3,23 +3,25 @@ import { agentLabel } from "../../aiLimit";
 import { useTerminalFontSize } from "../../hooks/useTerminalFontSize";
 import { derivePaneStatus, paneAgentStatus } from "../../hooks/usePaneStatus";
 import { useGlobalAgentStatus } from "../../store/globalAgentStatus";
+import { toast } from "../../notifications/toast";
 import { sendToTerminal } from "../../store/terminalTargets";
 import { useSupportChat, type LiveSupportChat } from "../../support/supportChatStore";
 import { sendFixAsIssue } from "../../support/supportIssues";
 import { useSupportHandoff } from "../../support/useSupportHandoff";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
-import { feedbackTitle } from "../feedbackDraft";
 import { InteractivePane } from "../InteractivePane";
 import { noop } from "../project-detail/constants";
 import { TerminalComposer } from "../TerminalComposer";
 import { SupportConversation } from "./SupportConversation";
+import { SupportFinish } from "./SupportFinish";
 import { SupportFooter } from "./SupportFooter";
 import { SupportHandoff } from "./SupportHandoff";
+import { SupportSignedIn } from "./SupportSignedIn";
 
 // The running support chat: the agent's terminal kept underneath, its chat over
 // it as in the Agents tab, and the Agents tab's composer below. Until the agent
 // has named its session, and whenever the user asks, the terminal shows instead.
-export function SupportChat({ chat, shown }: { chat: LiveSupportChat; shown: boolean }) {
+export function SupportChat({ chat, shown, onEnd }: { chat: LiveSupportChat; shown: boolean; onEnd: () => Promise<void> }) {
   const { id, terminalId, cwd, cli, session } = chat;
   const { fontSize } = useTerminalFontSize();
   const [view, setView] = useState<"chat" | "terminal">("chat");
@@ -32,10 +34,31 @@ export function SupportChat({ chat, shown }: { chat: LiveSupportChat; shown: boo
   const historyKey = `support:${id}`;
   const terminals = useMemo(() => [{ id: terminalId, label, cli }], [terminalId, label, cli]);
   const showsChat = !!session && view === "chat";
-  const handoff = useSupportHandoff(cwd, state === "working", shown);
+  const handoff = useSupportHandoff(chat, state, shown);
   // Set aside until the fix changes again.
   const [dismissed, setDismissed] = useState<string | null>(null);
   const stuck = handoff.fix && handoff.fix.patch !== dismissed ? handoff.fix : null;
+  const { ready } = handoff;
+  const as = ready?.login ? ` as @${ready.login}` : "";
+  const askForPull = () => {
+    const prompt = `I've signed in to GitHub${as} on this computer, so gh works now. Please open the pull request.`;
+    if (sendToTerminal(GLOBAL_TERMINALS_KEY, terminalId, prompt)) handoff.dismissReady();
+    else toast.error(`Couldn't reach ${label}. Ask it in the chat instead.`);
+  };
+  const card = stuck ? (
+    <SupportHandoff
+      fix={stuck}
+      cwd={cwd}
+      shown={shown}
+      onSendIssue={() => void sendFixAsIssue(chat, stuck)}
+      onCheck={() => void handoff.recheckGithub()}
+      onDismiss={() => setDismissed(stuck.patch)}
+    />
+  ) : ready ? (
+    <SupportSignedIn as={as} agent={label} onAsk={askForPull} onDismiss={handoff.dismissReady} />
+  ) : chat.pull ? (
+    <SupportFinish chat={chat} pull={chat.pull} agent={label} onEnd={onEnd} />
+  ) : null;
 
   return (
     <>
@@ -78,18 +101,7 @@ export function SupportChat({ chat, shown }: { chat: LiveSupportChat; shown: boo
           />
         )}
       </div>
-      {stuck && (
-        <div className="mx-auto w-full max-w-[760px] shrink-0 px-8 py-3">
-          <SupportHandoff
-            fix={stuck}
-            title={stuck.title || feedbackTitle(chat.report)}
-            cwd={cwd}
-            onSendIssue={() => void sendFixAsIssue(chat)}
-            onCheck={() => void handoff.check()}
-            onDismiss={() => setDismissed(stuck.patch)}
-          />
-        </div>
-      )}
+      {card && <div className="mx-auto w-full max-w-[760px] shrink-0 px-8 py-3">{card}</div>}
       <TerminalComposer
         key={terminalId}
         terminalId={terminalId}
@@ -111,6 +123,7 @@ export function SupportChat({ chat, shown }: { chat: LiveSupportChat; shown: boo
         onSubmit={(input) => sendToTerminal(GLOBAL_TERMINALS_KEY, terminalId, input)}
         onFocusTerminal={showTerminal}
         inChat={showsChat}
+        takesAnyDrop={shown}
         agentWaiting={state === "needs-you"}
         agentWorking={state === "working"}
         onDetachMemory={noop}

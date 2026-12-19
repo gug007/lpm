@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { StartTerminalWithCwdEnv, StopTerminal } from "../../../bridge/commands";
+import { cliLoginCommand } from "../../gitForge";
 import { useCmdInject } from "../../hooks/terminals/useCmdInject";
 import { useTerminalFontSize } from "../../hooks/useTerminalFontSize";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
 import { InteractivePane } from "../InteractivePane";
 
-const SIGN_IN = "gh auth login --hostname github.com --web && exit";
+const SIGN_IN = `${cliLoginCommand(null)} --hostname github.com --web && exit`;
 
 // GitHub's own sign-in, in a small terminal of its own inside the support
 // window. It closes by itself once the sign-in goes through.
-export function SupportSignIn({ cwd, onDone }: { cwd: string; onDone: () => void }) {
+export function SupportSignIn({ cwd, shown, onDone }: { cwd: string; shown: boolean; onDone: () => void }) {
   const [terminalId, setTerminalId] = useState<string | null>(null);
   const { fontSize } = useTerminalFontSize();
   const noPrompt = useRef(undefined);
@@ -39,7 +40,7 @@ export function SupportSignIn({ cwd, onDone }: { cwd: string; onDone: () => void
   return (
     <div className="relative flex h-[200px] flex-col overflow-hidden rounded-lg bg-[var(--terminal-bg)]">
       {terminalId && (
-        <InteractivePane terminalId={terminalId} visible fontSize={fontSize} cwd={cwd} onExit={() => done.current()} />
+        <InteractivePane terminalId={terminalId} visible={shown} fontSize={fontSize} cwd={cwd} onExit={() => done.current()} />
       )}
     </div>
   );

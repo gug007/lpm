@@ -24,7 +24,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Support chat",
-    body: "Only when you start one. The desktop app first searches lpm's public issues and pull requests on GitHub for up to three words from your report, leaving out paths, addresses and your project names, without your account. It then downloads lpm's public source for your version from GitHub, again without your account, into a copy on your computer, and your own agent CLI works in it under your account, with anything you attach. A pull request goes to GitHub only once you agree, through your own GitHub sign-in.",
+    body: "Only when you start one. The desktop app first searches lpm's public issues and pull requests on GitHub for up to three words from your report, leaving out paths, addresses and your project names, without your account, and when one is already fixed, reads lpm's public releases to tell whether your version has the fix. It then downloads lpm's public source for your version from GitHub, again without your account, into a copy on your computer, and your own agent CLI works in it under your account, with anything you attach. A pull request goes to GitHub only once you agree, through your own GitHub sign-in, and once it's pushed the app asks GitHub, through that sign-in, for the pull request to link it.",
   },
   {
     what: "Cloud voices and images",

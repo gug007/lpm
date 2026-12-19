@@ -180,6 +180,8 @@ mod dailyping;
 mod detached;
 mod detect;
 #[cfg(any(windows, test))]
+mod dib_png;
+#[cfg(any(windows, test))]
 mod dirdelete;
 mod diskspace;
 mod diskusage;
@@ -551,9 +553,13 @@ mod statusnotify;
 mod statusrelay;
 mod statusroute;
 mod support_attach;
+mod support_finish;
 mod support_fix;
+mod support_fixed;
+mod support_recording;
 mod support_reports;
 mod support_sandbox;
+mod support_screenshot;
 mod syncbatch;
 mod synckeys;
 mod syncstate;
@@ -893,11 +899,17 @@ use status::seen::*;
 use status::unread::mark_tab_unread;
 use status::*;
 use statusnotify::notify_unattended;
-use support_attach::{pick_support_file, save_support_attachment, take_support_screenshot};
-use support_fix::{support_fix, support_github_status};
+use support_attach::{pick_support_file, save_support_attachment};
+use support_finish::{delete_support_copy, support_copy_size, support_pull};
+use support_fix::{support_fix, support_github_account, support_github_status};
+use support_recording::{
+    start_support_recording, stop_support_recording, support_recording_available,
+    support_recording_frame,
+};
 use support_reports::search_support_reports;
 use support_sandbox::prepare_support_sandbox;
-use applog::read_app_log;
+use support_screenshot::take_support_screenshot;
+use applog::{read_app_log, read_log_file};
 use tab_close::terminal_unsent_text;
 use tab_requests::answer_tab_request;
 use tabshare::{

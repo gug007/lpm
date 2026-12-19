@@ -17,21 +17,19 @@ import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { useAppStore } from "../store/app";
 import { messageOf } from "../undoTurn/undoTurn";
 import { reportTerms } from "./reportTerms";
+import { projectNames } from "./supportAttachments";
 import {
   supportCloneId,
   useSupportChat,
   type SupportAttachment,
   type SupportChat,
-  type SupportReport,
+  type SupportMatches,
 } from "./supportChatStore";
 import { supportLaunchCommand } from "./supportLaunch";
 import { supportPrompt } from "./supportPrompt";
 import type { AgentPick } from "./useSupportAgent";
 
 const current = (id: string) => useSupportChat.getState().chat?.id === id;
-
-// Past this the chat goes on without knowing: a slow GitHub mustn't hold it up.
-const SEARCH_WAIT_MS = 8000;
 
 export interface SupportStart {
   report: string;
@@ -40,15 +38,13 @@ export interface SupportStart {
   attachments?: SupportAttachment[];
 }
 
-// The first open issue or pull request on lpm's GitHub that has the report's
-// telling words, or nothing when there's none or GitHub can't be asked.
-async function findReport(report: string): Promise<SupportReport | null> {
-  const projects = useAppStore.getState().projects.flatMap((p) => [p.name, p.label ?? ""]);
-  const terms = reportTerms(report, projects);
+// The open issue or pull request on lpm's GitHub that best has the report's
+// telling words, and the best one fixed in a newer lpm, or nothing when GitHub
+// can't be asked in time.
+async function findReports(report: string): Promise<SupportMatches | null> {
+  const terms = reportTerms(report, projectNames(useAppStore.getState().projects));
   if (terms.length < 2) return null;
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), SEARCH_WAIT_MS));
-  const found: SupportReport[] | null = await Promise.race([SearchSupportReports(terms).catch(() => null), timeout]);
-  return found?.find((report) => report.open) ?? null;
+  return SearchSupportReports(terms).catch(() => null);
 }
 
 // Starts and ends the support chat. Starting gets lpm's source at this app's
@@ -124,14 +120,15 @@ export function useSupportSession() {
       const { begin, update } = useSupportChat.getState();
       begin({ id, report, images, attachments, cli: pick.cli, model: pick.model, phase: retry ? "preparing" : "searching" });
       const began = Date.now();
-      const [version, platform, match]: [string, string, SupportReport | null] = await Promise.all([
+      const [version, platform, found]: [string, string, SupportMatches | null] = await Promise.all([
         GetVersion().catch(() => "dev"),
         GetPlatform().catch(() => ""),
-        retry ? null : findReport(report),
+        retry ? null : findReports(report),
       ]);
       if (!current(id)) return;
-      if (match) {
-        update(id, { phase: "matched", version, platform, match, searchSeconds: Math.round((Date.now() - began) / 1000) });
+      if (found?.open || found?.fixed) {
+        const searchSeconds = Math.round((Date.now() - began) / 1000);
+        update(id, { phase: "matched", version, platform, match: found.open ?? undefined, fixed: found.fixed ?? undefined, searchSeconds });
         return;
       }
       update(id, { phase: "preparing", version, platform });
@@ -146,17 +143,19 @@ export function useSupportSession() {
     const chat = useSupportChat.getState().chat;
     if (chat?.phase !== "matched") return;
     useSupportChat.getState().update(chat.id, { phase: "preparing" });
-    void prepare({ ...chat, phase: "preparing" });
+    void prepare(chat);
   }, [prepare]);
 
   // Ends the chat: its download stops, its agent's terminal closes, and its
   // folder stays until it ages out, so a fix not sent yet isn't lost at once.
-  const end = useCallback(() => {
+  // Resolves once the chat's agent has stopped.
+  const end = useCallback(async () => {
     const chat = useSupportChat.getState().chat;
     if (!chat) return;
     if (chat.phase === "preparing") void CancelClone(supportCloneId(chat.id)).catch(() => {});
-    if (chat.terminalId) void StopTerminal(chat.terminalId).catch(() => {});
+    const stopped = chat.terminalId ? StopTerminal(chat.terminalId).catch(() => {}) : null;
     useSupportChat.getState().clear();
+    await stopped;
   }, []);
 
   return { start, keepGoing, end };

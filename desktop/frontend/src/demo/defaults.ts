@@ -3,6 +3,7 @@
 // handled by a demo module nor listed here.
 const NULL: string[] = [
   "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item", "prepare_support_sandbox", "support_fix",
+  "support_github_status", "support_github_account", "support_pull", "support_copy_size", "delete_support_copy", "start_support_recording",
   "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
   "agent_asks", "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
@@ -76,7 +77,6 @@ const NULL: string[] = [
 ];
 
 const EMPTY_LIST: string[] = [
-  "search_support_reports",
   "remote_tab_phones",
   "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_start",
   "duplicate_projects", "follow_list", "get_suggested_ports",
@@ -93,13 +93,13 @@ const FALSE: string[] = [
   "can_cut_pages",
   "cancel_ai_generate", "cancel_scheduled_update", "cancel_update", "check_ghcli", "check_kokoro_installed", "claude_conversation_unsaved",
   "crash_reports_allowed", "daily_ping_available", "focus_detached_window", "git_push_rebasing", "github_starred", "has_openai_key", "is_terminal_remote",
-  "peer_cancel_mac_update", "save_text_file", "voice_to_text_available",
+  "peer_cancel_mac_update", "save_text_file", "voice_to_text_available", "support_recording_available",
   "adopt_terminal", "show_terminal", "terminals_survive_quit",
 ];
 
 const EMPTY_STRING: string[] = [
-  "support_github_status", "save_support_attachment", "take_support_screenshot",
-  "pick_support_file", "read_app_log",
+  "save_support_attachment", "take_support_screenshot",
+  "pick_support_file", "read_app_log", "read_log_file", "support_recording_frame", "stop_support_recording",
   "claude_limits_account", "create_agent_skill", "export_config",
   "generate_action_yaml", "generate_claude_statusline",
   "generate_project_config", "get_platform", "github_set_star",
@@ -121,7 +121,7 @@ const ZERO: string[] = [
 
 const EMPTY_MAP: string[] = [
   "agent_models", "ignored_sync_list", "ignored_sync_read", "ignored_sync_undo", "move_claude_tab_to_account",
-  "keep_browsers", "release_notes", "services_build", "update_impact",
+  "keep_browsers", "release_notes", "services_build", "update_impact", "search_support_reports",
 ];
 
 export const DEFAULTS: Record<string, unknown> = Object.fromEntries([

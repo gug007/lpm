@@ -2429,7 +2429,7 @@ fn tail_chars(s: &str, max: usize) -> String {
 /// The last `max_bytes` of a file, starting at a line boundary so a chopped
 /// first line (or a split UTF-8 character) can't garble what follows. Reading
 /// the whole log every poll would make a chatty run's tail cost megabytes.
-fn read_log_tail(path: &Path, max_bytes: u64) -> String {
+pub(crate) fn read_log_tail(path: &Path, max_bytes: u64) -> String {
     use std::io::{Read, Seek, SeekFrom};
     let Ok(mut f) = std::fs::File::open(path) else {
         return String::new();

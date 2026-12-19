@@ -20,7 +20,8 @@ pub fn github_set_star(starred: bool) -> Result<String, String> {
     Ok(login)
 }
 
-fn gh(args: &[&str]) -> Result<String, String> {
+/// `gh api` on github.com with `args`; its output.
+pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     if !crate::git::check_ghcli() {
         return Err("gh isn't installed".into());
     }

@@ -17,7 +17,7 @@ import {
   ReadClipboardFiles,
   SaveClipboardImage,
 } from "../../bridge/commands";
-import { registerFileDropHandler } from "../fileDrop";
+import { pointInBox, registerFileDropHandler } from "../fileDrop";
 import { useAIPicker } from "../hooks/useAIPicker";
 import {
   useEnabledComposerActions,
@@ -136,7 +136,7 @@ interface InputComposerProps {
   footer?: ReactNode;
   aside?: ReactNode;
   // Host tools placed after the built-in ones, such as a way to attach files.
-  leading?: ReactNode;
+  extraTools?: ReactNode;
   // Locks the field: nothing can be typed and no AI action can run.
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
@@ -155,14 +155,6 @@ function blobToBase64(blob: Blob): Promise<string | null> {
   });
 }
 
-// A drop landing inside *this* composer's box (vs. elsewhere on the page, or a
-// sibling composer) — the shared native file-drop bridge reports a point, and
-// only the composer the point actually falls in claims the drop.
-function pointInBox(box: HTMLElement | null, x: number, y: number): boolean {
-  const target = document.elementFromPoint(x, y);
-  return !!box && !!target && box.contains(target);
-}
-
 export function InputComposer({
   defaultValue,
   onChange,
@@ -178,7 +170,7 @@ export function InputComposer({
   header,
   footer,
   aside,
-  leading,
+  extraTools,
   disabled,
   tokenMenu,
 }: InputComposerProps) {
@@ -895,7 +887,7 @@ export function InputComposer({
           <div className="flex items-center justify-between gap-2 px-2 pb-1">
             <div className="flex shrink-0 items-center gap-1">
               {tools}
-              {leading}
+              {extraTools}
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
               {aside}
@@ -907,7 +899,7 @@ export function InputComposer({
           <div className="flex items-center justify-start gap-1 px-2 pb-2">
             {mic}
             {tools}
-            {leading}
+            {extraTools}
             {footer}
           </div>
         )}

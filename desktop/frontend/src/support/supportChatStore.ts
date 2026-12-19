@@ -5,21 +5,47 @@ import type { AICLI } from "../types";
 
 export type SupportPhase = "searching" | "matched" | "preparing" | "starting" | "chatting" | "failed";
 
-/** An issue or pull request on lpm's GitHub. */
+/** An open issue or pull request on lpm's GitHub. */
 export interface SupportReport {
   number: number;
   title: string;
   url: string;
-  open: boolean;
   pull: boolean;
-  merged: boolean;
   comments: number;
+}
+
+/** A report fixed on lpm's main that this app doesn't have yet. */
+export interface FixedReport {
+  number: number;
+  title: string;
+  url: string;
+  pull: boolean;
+  /** When it was merged, or closed as done. */
+  at: string;
+  /** The first lpm with the fix; null while no release has it. */
+  version: string | null;
+  /** That release is a Beta build. */
+  beta: boolean;
+  /** The lpm this app's update installs, when that one has the fix. */
+  update: string | null;
+}
+
+export interface SupportMatches {
+  open: SupportReport | null;
+  fixed: FixedReport | null;
+}
+
+/** The pull request the chat's agent opened on lpm's GitHub. */
+export interface SupportPull {
+  number: number;
+  url: string;
+  title: string;
 }
 
 /** Something the user attached to the report, kept where the agent can read it. */
 export interface SupportAttachment {
   id: string;
-  kind: "screenshot" | "log" | "config" | "file";
+  kind: "screenshot" | "picture" | "log" | "config" | "file" | "recording";
   /** The chip's words, such as "lpm log · 214 lines, reviewed". */
   label: string;
   path: string;
@@ -36,14 +62,18 @@ export interface SupportChat {
   error?: string;
   version?: string;
   platform?: string;
-  /** The same report already on GitHub, and how long finding it took. */
+  /** The same report already on GitHub, open or fixed, and how long finding it took. */
   match?: SupportReport;
+  fixed?: FixedReport;
   searchSeconds?: number;
   /** The chat's checkout of lpm's source, once made. */
   cwd?: string;
   terminalId?: string;
   /** The agent's session, known up front for Claude and once it starts for the others. */
   session?: AgentSessionRef;
+  pull?: SupportPull;
+  /** The user's answer to whether support helped, once they gave one. */
+  helped?: boolean;
 }
 
 /** A chat whose agent runs. */

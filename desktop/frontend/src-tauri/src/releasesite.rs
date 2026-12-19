@@ -55,6 +55,7 @@ fn release(site: &str, tag: &str, prerelease: bool) -> Result<Release, String> {
         prerelease,
         draft: false,
         assets,
+        created_at: String::new(),
     })
 }
 

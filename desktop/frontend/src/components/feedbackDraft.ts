@@ -53,3 +53,13 @@ export function feedbackTitle(text: string): string {
   const head = space > TITLE_MAX / 2 ? cut.slice(0, space) : sentence.slice(0, TITLE_MAX);
   return head.replace(/[\s,;:–-]+$/, "") + "…";
 }
+
+/** Which lpm a report comes from, as its last line says. */
+export function feedbackMeta(version: string, platform: string): string {
+  return `lpm ${version || "dev"} · ${platform}`;
+}
+
+/** A report's body: the user's words, then which lpm they use. */
+export function signedFeedback(text: string, meta: string): string {
+  return `${text.trim()}\n\n---\n${meta}`;
+}

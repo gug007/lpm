@@ -24,7 +24,8 @@ import {
   SaveClipboardImage,
   UploadClipboardImageForTerminal,
 } from "../../bridge/commands";
-import { registerFileDropHandler } from "../fileDrop";
+import { pointInBox, registerFileDropHandler } from "../fileDrop";
+import { watchFileDrag } from "../fileDragWatch";
 import { peerSlugOf, prefixRoot, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFile } from "../peer/uploadFiles";
 import { useAIPicker } from "../hooks/useAIPicker";
@@ -168,7 +169,7 @@ import {
   moveToLineEdge,
   stepCaret,
 } from "./composerEditKeys";
-import { composerDragActive, useComposerDragMove } from "../hooks/useComposerDragMove";
+import { useComposerDragMove } from "../hooks/useComposerDragMove";
 import { useComposerUndo, type UndoSnapshot } from "../hooks/useComposerUndo";
 import { useProjectRecall } from "../hooks/useProjectRecall";
 import { useReportUnsentText } from "../hooks/useReportUnsentText";
@@ -276,6 +277,9 @@ interface TerminalComposerProps {
   onFocusTerminal: () => void;
   // The terminal is hidden under its chat, so Esc can't move to it.
   inChat?: boolean;
+  // Files dropped anywhere on lpm's window but another composer come here: the
+  // composer of a window over lpm, such as support's chat.
+  takesAnyDrop?: boolean;
   // Whether the agent waits on a choice, where its terminal isn't one of this
   // window's panes (a shared tab).
   agentAsks?: () => boolean;
@@ -382,7 +386,7 @@ function sameTabView(a: ComposerTabView[], b: ComposerTabView[]): boolean {
   return a.every((t, i) => t.id === b[i].id && t.label === b[i].label);
 }
 
-export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, inChat = false, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false, launch }: TerminalComposerProps) {
+export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, inChat = false, takesAnyDrop = false, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false, launch }: TerminalComposerProps) {
   // A remote (peer) terminal runs on another machine, so an attachment is
   // uploaded to the host at attach time and the chip holds the host-valid path
   // that comes back — images via UploadClipboardImageForTerminal, any other file
@@ -754,18 +758,21 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // fresh mount; terminalId never changes within one instance.
   }, []);
 
+  const focusAtEnd = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.focus();
+    placeCaretAtEnd(editor);
+  }, []);
+
   // Re-show after a glance at a service/browser tab or a switch to another
   // project (no remount, since the composer stays pinned to the last terminal)
   // should refocus the input too.
   const wasShown = useRef(shown);
   useLayoutEffect(() => {
-    const editor = editorRef.current;
-    if (editor && shown && !wasShown.current && focusedRef.current) {
-      editor.focus();
-      placeCaretAtEnd(editor);
-    }
+    if (shown && !wasShown.current && focusedRef.current) focusAtEnd();
     wasShown.current = shown;
-  }, [shown]);
+  }, [shown, focusAtEnd]);
 
   useAgentAskFocus({
     terminalId,
@@ -1084,14 +1091,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     });
   }, [terminalId, syncState, insertItems, registerImagePath, rememberAsChip, chipFieldMentions]);
 
-  useEffect(() => {
-    return subscribeComposerFocus(terminalId, () => {
-      const editor = editorRef.current;
-      if (!editor) return;
-      editor.focus();
-      placeCaretAtEnd(editor);
-    });
-  }, [terminalId]);
+  useEffect(() => subscribeComposerFocus(terminalId, focusAtEnd), [terminalId, focusAtEnd]);
 
   // Insert the chips that resolved and warn about any that didn't, so a failed
   // save (decode/temp-write error) never vanishes without feedback.
@@ -1156,11 +1156,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     [guest, terminalId, uploadPeerImage, registerImagePath, insertImageChips],
   );
 
-  const pointInComposer = useCallback((x: number, y: number): boolean => {
-    const r = containerRef.current?.getBoundingClientRect();
-    return !!r && x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-  }, []);
-
   // Focus the field and seat the caret at the drop point so a dropped image
   // lands where the pointer is. Focus must precede the caret seat — WebKit
   // ignores a programmatic selection on an unfocused field.
@@ -1171,54 +1166,47 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     placeCaretFromPoint(editor, x, y);
   }, []);
 
+  const claimsDrop = useCallback(
+    (x: number, y: number) =>
+      pointInBox(containerRef.current, x, y) ||
+      (takesAnyDrop && !document.elementFromPoint(x, y)?.closest("[data-composer-box]")),
+    [takesAnyDrop],
+  );
+
   useComposerDragMove(editorRef, containerRef);
 
   // OS file drops (from Finder) arrive as paths via the shared drop bridge.
   useEffect(() => {
-    return registerFileDropHandler("terminal-composer", (x, y, paths) => {
-      if (paths.length === 0 || !pointInComposer(x, y)) return false;
-      focusAtPoint(x, y);
-      if (isRemotePeer) void addPeerLocalFiles(paths);
-      else insertFilePaths(paths);
-      setDragOver(false);
-      return true;
-    });
-  }, [isRemotePeer, addPeerLocalFiles, insertFilePaths, pointInComposer, focusAtPoint]);
+    return registerFileDropHandler(
+      "terminal-composer",
+      (x, y, paths) => {
+        if (paths.length === 0 || !claimsDrop(x, y)) return false;
+        if (pointInBox(containerRef.current, x, y)) focusAtPoint(x, y);
+        else focusAtEnd();
+        if (isRemotePeer) void addPeerLocalFiles(paths);
+        else insertFilePaths(paths);
+        setDragOver(false);
+        return true;
+      },
+      { first: takesAnyDrop },
+    );
+  }, [isRemotePeer, addPeerLocalFiles, insertFilePaths, claimsDrop, focusAtPoint, focusAtEnd, takesAnyDrop]);
 
-  // Native (Finder) drags don't raise DOM dragover in the webview — the runtime
-  // shim republishes them as app:* events instead — so drive the drop overlay
-  // off those, gating `over` behind `enter` to ignore a stale post-drop `over`.
+  // Native (Finder) drags don't raise DOM dragover in the webview, so the drop
+  // overlay follows the runtime's own drag events.
   useEffect(() => {
-    let inside = false;
-    const onEnter = () => {
-      inside = true;
-    };
-    const onOver = (e: Event) => {
-      if (!inside) return;
-      const detail = (e as CustomEvent<[number, number]>).detail;
-      setDragOver(!!detail && !composerDragActive() && pointInComposer(detail[0], detail[1]));
-    };
-    const off = () => {
-      inside = false;
-      setDragOver(false);
-    };
-    window.addEventListener("app:handleDragEnter", onEnter);
-    window.addEventListener("app:handleDragOver", onOver);
-    window.addEventListener("app:handleDragLeave", off);
-    window.addEventListener("app:filesDropped", off);
+    const off = () => setDragOver(false);
+    const unwatch = watchFileDrag((x, y) => setDragOver(claimsDrop(x, y)), off);
     // Backstop the DOM-drag overlay (handleDrop/onDragLeave) against a drag that
     // ends or drops outside the composer without a matching leave event.
     window.addEventListener("dragend", off);
     window.addEventListener("drop", off);
     return () => {
-      window.removeEventListener("app:handleDragEnter", onEnter);
-      window.removeEventListener("app:handleDragOver", onOver);
-      window.removeEventListener("app:handleDragLeave", off);
-      window.removeEventListener("app:filesDropped", off);
+      unwatch();
       window.removeEventListener("dragend", off);
       window.removeEventListener("drop", off);
     };
-  }, [pointInComposer]);
+  }, [claimsDrop]);
 
   // Plain text — inserted verbatim so rich clipboard HTML can't leak markup (or
   // styled chips) into the field. A pasted "[Image #N]" token whose path is
@@ -2213,13 +2201,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // store, so an answer lands only once.
   const finishRewrite = (text?: string) => {
     const ended = endComposerRewrite(historyKey);
-    requestAnimationFrame(() => {
-      const ed = editorRef.current;
-      if (ed) {
-        ed.focus();
-        placeCaretAtEnd(ed);
-      }
-    });
+    requestAnimationFrame(focusAtEnd);
     const editor = editorRef.current;
     if (!ended || text === undefined || !editor) return;
     if (activeId.current === ended.promptId) {

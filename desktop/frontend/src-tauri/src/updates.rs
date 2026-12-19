@@ -190,7 +190,6 @@ pub fn start_auto_check(app: AppHandle) {
             if SystemTime::now() >= next_check && check_and_emit(&app).is_ok() {
                 next_check = SystemTime::now() + AUTO_CHECK_INTERVAL;
             }
-            crate::applog::trim();
             std::thread::sleep(AUTO_CHECK_TICK);
         }
     });
@@ -243,7 +242,7 @@ pub(crate) fn do_check() -> Result<Check, String> {
 /// This machine's download in a release: its DMG on macOS, its installer
 /// elsewhere. A release without one is never offered, so an update never
 /// points at nothing.
-fn download(assets: &[Asset]) -> Option<String> {
+pub(crate) fn download(assets: &[Asset]) -> Option<String> {
     #[cfg(target_os = "macos")]
     let asset = {
         let suffix = format!("macos-{}.dmg", go_arch());

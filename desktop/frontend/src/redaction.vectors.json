@@ -21,5 +21,10 @@
   ["Authorization: Bearer abc.def-123", "Authorization: [REDACTED] [REDACTED]"],
   ["api_key=sk-12345, next", "api_key=[REDACTED], next"],
   ["password: \"hunter 2\"", "password: [REDACTED]"],
-  ["GET /x?token=abc&v=1", "GET /x?token=[REDACTED]"]
+  ["GET /x?token=abc&v=1", "GET /x?token=[REDACTED]"],
+  ["OPENAI_API_KEY: sk-proj-abc123", "OPENAI_API_KEY: [REDACTED]"],
+  ["export GITHUB_TOKEN=\"ghp_abc123\"", "export GITHUB_TOKEN=[REDACTED]"],
+  ["AWS_SECRET_ACCESS_KEY=abc/123, region", "AWS_SECRET_ACCESS_KEY=[REDACTED], region"],
+  ["DB_PASSWORD: hunter2", "DB_PASSWORD: [REDACTED]"],
+  ["mytoken: kept", "mytoken: kept"]
 ]

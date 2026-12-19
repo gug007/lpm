@@ -1,31 +1,31 @@
-import { SupportFix } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
-import { feedbackTitle } from "../components/feedbackDraft";
+import { feedbackMeta, signedFeedback } from "../components/feedbackDraft";
+import { writeClipboard } from "../copyToClipboard";
 import { newIssueUrl } from "../githubIssue";
 import { toast } from "../notifications/toast";
-import { messageOf } from "../undoTurn/undoTurn";
-import type { SupportChat, SupportReport } from "./supportChatStore";
+import type { SupportChat } from "./supportChatStore";
 
 // GitHub turns away a new-issue link much past this, so a longer fix goes by
 // the clipboard and the issue holds a place to paste it.
 const MAX_ISSUE_URL = 7500;
 
-function meta(chat: SupportChat): string {
-  return `lpm ${chat.version || "dev"} · ${chat.platform || "this computer"}`;
-}
+const meta = (chat: SupportChat) => feedbackMeta(chat.version ?? "", chat.platform || "this computer");
 
 /** What the user adds to a report already on GitHub: their words and their version. */
 export function reportDetails(chat: SupportChat): string {
-  return `${chat.report.trim()}\n\n---\n${meta(chat)}`;
+  return signedFeedback(chat.report, meta(chat));
 }
 
-/** Opens the report on GitHub with the user's details on the clipboard, to paste as a comment. */
-export function joinReport(chat: SupportChat, report: SupportReport): void {
+/** Opens the report the chat matched on GitHub with the user's details on the clipboard, to paste as a comment. */
+export async function joinReport(chat: SupportChat): Promise<void> {
+  const report = chat.match;
+  if (!report) return;
   const pictures = chat.images.length + chat.attachments.length > 0 ? " Add your pictures and files there too." : "";
-  void navigator.clipboard.writeText(reportDetails(chat)).then(
-    () => toast.success(`Your details are copied. Paste them as a comment on #${report.number}.${pictures}`),
-    () => toast.error("Couldn't copy your details. Copy them from the chat instead."),
-  );
+  if (await writeClipboard(reportDetails(chat))) {
+    toast.success(`Your details are copied. Paste them as a comment on #${report.number}.${pictures}`);
+  } else {
+    toast.error("Couldn't copy your details. Copy them from the chat instead.");
+  }
   BrowserOpenURL(report.url);
 }
 
@@ -46,25 +46,20 @@ function issueBody(chat: SupportChat, patch: string): string {
 
 /** A new issue carrying the fix as a patch, and whether the patch must be pasted into it. */
 export function fixIssue(chat: SupportChat, title: string, patch: string): { url: string; paste: boolean } {
-  const name = title || feedbackTitle(chat.report);
-  const url = newIssueUrl({ title: name, body: issueBody(chat, patch), labels: ["bug"] });
-  if (url.length <= MAX_ISSUE_URL) return { url, paste: false };
+  if (patch.length <= MAX_ISSUE_URL) {
+    const url = newIssueUrl({ title, body: issueBody(chat, patch), labels: ["bug"] });
+    if (url.length <= MAX_ISSUE_URL) return { url, paste: false };
+  }
   const placeholder = "Paste the fix here: it's on your clipboard.";
-  return { url: newIssueUrl({ title: name, body: issueBody(chat, placeholder), labels: ["bug"] }), paste: true };
+  return { url: newIssueUrl({ title, body: issueBody(chat, placeholder), labels: ["bug"] }), paste: true };
 }
 
-/** Opens a new issue with the chat's fix as it is now, the patch on the clipboard if it's too long for the link. */
-export async function sendFixAsIssue(chat: SupportChat & { cwd: string }): Promise<void> {
-  try {
-    const { title, patch }: { title: string; patch: string } = await SupportFix(chat.cwd);
-    if (!patch) return void toast("Nothing in lpm's source has changed in this chat yet.");
-    const issue = fixIssue(chat, title, patch);
-    if (issue.paste) {
-      await navigator.clipboard.writeText(patch);
-      toast.success("The fix is copied. Paste it into the issue where it says.");
-    }
-    BrowserOpenURL(issue.url);
-  } catch (err) {
-    toast.error(messageOf(err));
+/** Opens a new issue with the chat's fix, the patch on the clipboard if it's too long for the link. */
+export async function sendFixAsIssue(chat: SupportChat, fix: { title: string; patch: string }): Promise<void> {
+  const issue = fixIssue(chat, fix.title, fix.patch);
+  if (issue.paste) {
+    if (!(await writeClipboard(fix.patch))) return void toast.error("Couldn't copy the fix. Try again in a moment.");
+    toast.success("The fix is copied. Paste it into the issue where it says.");
   }
+  BrowserOpenURL(issue.url);
 }

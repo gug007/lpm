@@ -42,8 +42,8 @@ export function SupportPreparing({
         <div className="self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--bg-hover)] px-4 py-2.5 text-[13.5px] leading-[1.55] text-[var(--text-primary)]">
           {chat.report}
         </div>
-        {chat.phase === "matched" && chat.match ? (
-          <SupportMatch report={chat.match} seconds={chat.searchSeconds} onJoin={onJoin} onKeepGoing={onKeepGoing} />
+        {chat.phase === "matched" ? (
+          <SupportMatch chat={chat} onJoin={onJoin} onKeepGoing={onKeepGoing} />
         ) : failed ? (
           <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] px-4 py-3">
             <div className="flex items-start gap-2.5 text-[13px] text-[var(--text-primary)]">

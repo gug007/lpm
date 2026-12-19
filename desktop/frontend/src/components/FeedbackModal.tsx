@@ -18,8 +18,10 @@ import { FeedbackTellFriend } from "./FeedbackTellFriend";
 import { Modal } from "./ui/Modal";
 import { BTN_SECONDARY } from "./ui/buttons";
 import {
+  feedbackMeta,
   feedbackTitle,
   guessFeedbackKind,
+  signedFeedback,
   type FeedbackKind,
 } from "./feedbackDraft";
 import { FEEDBACK_KINDS } from "./feedbackKinds";
@@ -69,7 +71,7 @@ export function FeedbackModal() {
   const option = FEEDBACK_KINDS.find((candidate) => candidate.value === kind);
   const title = feedbackTitle(text);
   const review = sentForReview ? option : undefined;
-  const meta = `lpm ${version || "dev"} · ${platform || navigator.platform}`;
+  const meta = feedbackMeta(version, platform || navigator.platform);
 
   useLayoutEffect(() => {
     const el = thread.current;
@@ -94,7 +96,7 @@ export function FeedbackModal() {
 
   const handleSubmit = () => {
     if (!review || !title) return;
-    BrowserOpenURL(review.url(title, `${text.trim()}\n\n---\n${meta}`));
+    BrowserOpenURL(review.url(title, signedFeedback(text, meta)));
     setOpened(true);
   };
 

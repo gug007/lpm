@@ -10,6 +10,9 @@ fn main() {
             .flag("-Wno-unused-parameter")
             .compile("lpmdockmenu");
         println!("cargo:rustc-link-lib=framework=Cocoa");
+        // New in macOS 12.3 and used only where it's there (support_recording/macos.rs):
+        // required, it would keep lpm from opening on an older Mac.
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
     }
     // tauri-build would embed the Common Controls v6 manifest in the app only. A
     // test binary without it loads comctl32 v5, which lacks TaskDialogIndirect,

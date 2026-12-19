@@ -13,6 +13,16 @@ use std::io::Write;
 #[path = "clipboard_windows.rs"]
 mod win;
 
+/// Windows: a count that changes whenever the clipboard does.
+#[cfg(windows)]
+pub(crate) use win::sequence;
+
+/// Windows: the clipboard's picture as a PNG, none when it holds none.
+#[cfg(windows)]
+pub(crate) fn picture_png() -> Option<Result<Vec<u8>, String>> {
+    win::read_dib().map(|dib| crate::dib_png::png_from_dib(&dib))
+}
+
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
 #[path = "clipboard_linux.rs"]
 mod linux;

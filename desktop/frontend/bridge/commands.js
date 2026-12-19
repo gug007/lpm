@@ -389,8 +389,11 @@ export function SearchSupportReports(terms) {
 export function SupportGithubStatus() {
   return invoke("support_github_status");
 }
-export function SupportFix(path) {
-  return invoke("support_fix", { path });
+export function SupportGithubAccount() {
+  return invoke("support_github_account");
+}
+export function SupportFix(chatId) {
+  return invoke("support_fix", { chatId });
 }
 export function SaveSupportAttachment(name, content) {
   return invoke("save_support_attachment", { name, content });
@@ -400,6 +403,30 @@ export function TakeSupportScreenshot() {
 }
 export function PickSupportFile() {
   return invoke("pick_support_file");
+}
+export function SupportRecordingAvailable() {
+  return invoke("support_recording_available");
+}
+export function StartSupportRecording(limitMs) {
+  return invoke("start_support_recording", { limitMs });
+}
+export function SupportRecordingFrame() {
+  return invoke("support_recording_frame");
+}
+export function StopSupportRecording() {
+  return invoke("stop_support_recording");
+}
+export function SupportPull(chatId) {
+  return invoke("support_pull", { chatId });
+}
+export function SupportCopySize(chatId) {
+  return invoke("support_copy_size", { chatId });
+}
+export function DeleteSupportCopy(chatId) {
+  return invoke("delete_support_copy", { chatId });
+}
+export function ReadLogFile(path, lines) {
+  return invoke("read_log_file", { path, lines });
 }
 export function ReadAppLog(lines) {
   return invoke("read_app_log", { lines });

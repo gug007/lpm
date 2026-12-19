@@ -107,8 +107,8 @@ export function redactDiagnosticString(value: string): string {
   )
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[REDACTED]")
     .replace(
-      /\b((?:authorization|api[_-]?key|password|passphrase|private[_-]?key|secret|token)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi,
-      "$1[REDACTED]",
+      /(^|[^a-z0-9])((?:authorization|api[_-]?key|password|passphrase|private[_-]?key|secret|token)(?:[_-][a-z0-9]+)*\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi,
+      "$1$2[REDACTED]",
     )
     .replace(
       /([?&](?:authorization|api[_-]?key|password|passphrase|private[_-]?key|secret|token)=)[^&#\s]*/gi,

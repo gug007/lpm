@@ -3,17 +3,23 @@
 // that way appends it to ~/.lpm/logs/desktop.log, where support can show its
 // last lines. Started from a terminal, it stays in the terminal. The file is
 // written straight through stderr, with no thread or pipe that could ever hold
-// up a write, and set aside once it outgrows MAX_LOG: at launch, and on the
-// update check's tick while the app runs.
+// up a write, and set aside once it outgrows MAX_LOG: at launch, and every
+// TRIM_EVERY while the app runs.
 use std::fs::{self, File, OpenOptions};
-use std::io::{IsTerminal, Read, Seek, SeekFrom, Write};
+use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
+use std::time::Duration;
 
 const MAX_LOG: u64 = 1024 * 1024;
 const TAIL_BYTES: u64 = 256 * 1024;
+const TRIM_EVERY: Duration = Duration::from_secs(15 * 60);
 
 fn path() -> PathBuf {
     crate::config::lpm_dir().join("logs").join("desktop.log")
+}
+
+fn too_big(path: &std::path::Path) -> bool {
+    fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG)
 }
 
 pub fn start() {
@@ -27,7 +33,10 @@ pub fn start() {
     {
         return;
     }
-    trim();
+    // Nothing has it open yet, so it's set aside whole.
+    if too_big(&path) {
+        let _ = fs::rename(&path, path.with_extension("old.log"));
+    }
     let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) else {
         return;
     };
@@ -38,6 +47,10 @@ pub fn start() {
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
     );
     redirect_stderr(file);
+    std::thread::spawn(|| loop {
+        std::thread::sleep(TRIM_EVERY);
+        trim();
+    });
 }
 
 #[cfg(unix)]
@@ -59,11 +72,12 @@ fn redirect_stderr(file: File) {
     }
 }
 
-/// Keeps the log under MAX_LOG, its last stretch set aside. Every writer
-/// appends, so the next line lands at the start of the emptied file.
-pub fn trim() {
+/// Keeps the log under MAX_LOG while stderr has it open, its last stretch set
+/// aside. Every writer appends, so the next line lands at the start of the
+/// emptied file.
+fn trim() {
     let path = path();
-    if !fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG) {
+    if !too_big(&path) {
         return;
     }
     let _ = fs::copy(&path, path.with_extension("old.log"));
@@ -74,24 +88,20 @@ pub fn trim() {
 
 /// The log's last `lines` lines, oldest first; empty when nothing was logged.
 #[tauri::command(async)]
-pub fn read_app_log(lines: usize) -> Result<String, String> {
+pub fn read_app_log(lines: usize) -> String {
     tail(&path(), lines)
 }
 
-fn tail(path: &std::path::Path, lines: usize) -> Result<String, String> {
-    let Ok(mut file) = File::open(path) else {
-        return Ok(String::new());
-    };
-    let len = file.metadata().map_err(|e| e.to_string())?.len();
-    let from = len.saturating_sub(TAIL_BYTES);
-    file.seek(SeekFrom::Start(from))
-        .map_err(|e| e.to_string())?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&bytes);
-    // Reading from the middle starts partway through a line.
-    let all: Vec<&str> = text.lines().skip(usize::from(from > 0)).collect();
-    Ok(all[all.len().saturating_sub(lines)..].join("\n"))
+/// Another log's last `lines` lines, such as one dropped on a support chat.
+#[tauri::command(async)]
+pub fn read_log_file(path: String, lines: usize) -> String {
+    tail(std::path::Path::new(&path), lines)
+}
+
+fn tail(path: &std::path::Path, lines: usize) -> String {
+    let text = crate::jobs::read_log_tail(path, TAIL_BYTES);
+    let all: Vec<&str> = text.lines().collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
 }
 
 #[cfg(test)]
@@ -103,17 +113,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lpm-applog-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("desktop.log");
-        assert_eq!(tail(&log, 5).unwrap(), "");
+        assert_eq!(tail(&log, 5), "");
         let line = "x".repeat(99);
         let lines = (TAIL_BYTES as usize / 100) * 2;
         let body: String = (0..lines).map(|n| format!("{n:05}{line}\n")).collect();
         std::fs::write(&log, body).unwrap();
-        let last = tail(&log, 3).unwrap();
+        let last = tail(&log, 3);
         let want: Vec<String> = (lines - 3..lines)
             .map(|n| format!("{n:05}{line}"))
             .collect();
         assert_eq!(last, want.join("\n"));
-        let every = tail(&log, usize::MAX).unwrap();
+        let every = tail(&log, usize::MAX);
         assert!(every.lines().all(|l| l.len() == 104));
         std::fs::remove_dir_all(&dir).unwrap();
     }

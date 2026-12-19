@@ -41,6 +41,13 @@ describe("demo shell", () => {
     expect(ctx.ran).toHaveBeenCalledWith("git status &&\n  ls");
   });
 
+  it("reads on past a newline inside quotes, as a shell does", () => {
+    const { sh, ctx } = shell();
+    sh.input(`claude 'I'\\''m stuck:\n\nport 3000' -p "a \\" b\nc"\r`);
+    expect(ctx.ran).toHaveBeenCalledTimes(1);
+    expect(ctx.ran).toHaveBeenCalledWith(`claude 'I'\\''m stuck:\n\nport 3000' -p "a \\" b\nc"`);
+  });
+
   it("reports the project's working tree", () => {
     const { sh, output } = shell();
     sh.input("git status\r");

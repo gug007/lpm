@@ -102,13 +102,18 @@ export default function PrivacyPage() {
             <strong>Support chat</strong>: only when you start one. The
             desktop app searches lpm&rsquo;s public issues and pull requests on
             GitHub for up to three words from your report, leaving out paths,
-            addresses and your project names, then downloads lpm&rsquo;s public
-            source for your version, both without your account. Your own agent
+            addresses and your project names, and when one is already fixed,
+            reads lpm&rsquo;s public releases to tell whether your version has
+            the fix. It then downloads lpm&rsquo;s public source for your
+            version, all without your account. Your own agent
             CLI works in that copy under your account, so its provider receives
-            your report and anything you attach: a screenshot, a file, or lines
+            your report and anything you attach: a screenshot, a short
+            recording of lpm&rsquo;s window, a file, or lines
             of lpm&rsquo;s log or a project&rsquo;s config that you review
             first, with names, paths and credentials taken out. Nothing goes to
             GitHub from the chat until you agree, through your own sign-in.
+            Once the agent has pushed a fix, the app asks GitHub, through that
+            same sign-in, for the pull request it opened, to link it.
           </li>
           <li>
             <strong>lpm&rsquo;s log</strong>: when started from Finder, the

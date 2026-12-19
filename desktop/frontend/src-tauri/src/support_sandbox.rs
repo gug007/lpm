@@ -13,7 +13,8 @@ const SOURCE_URL: &str = "https://github.com/gug007/lpm.git";
 /// Where a chat's checkout started, which its fix is measured from.
 pub(crate) const BASE_REF: &str = "refs/lpm/support-base";
 const DEFAULT_BRANCH: &str = "main";
-const KEEP_CHATS: std::time::Duration = std::time::Duration::from_secs(30 * 24 * 60 * 60);
+pub(crate) const KEEP_CHATS: std::time::Duration =
+    std::time::Duration::from_secs(30 * 24 * 60 * 60);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +27,23 @@ pub struct SupportSandbox {
 
 pub(crate) fn support_dir() -> PathBuf {
     crate::config::lpm_dir().join("support")
+}
+
+fn chats_dir() -> PathBuf {
+    support_dir().join("chats")
+}
+
+pub(crate) fn attachments_dir() -> PathBuf {
+    support_dir().join("attachments")
+}
+
+/// Chat `id`'s copy of lpm's source, once it has one.
+pub(crate) fn chat_dir(id: &str) -> Result<PathBuf, String> {
+    let dir = chats_dir().join(id);
+    if !valid_chat_id(id) || !dir.join(".git").is_dir() {
+        return Err("This support chat has no copy of lpm's source.".into());
+    }
+    Ok(dir)
 }
 
 /// The release tag of `version`, or main when the app wasn't built from a
@@ -49,7 +67,7 @@ fn valid_chat_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-fn git(cwd: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(cwd: &Path, args: &[&str]) -> Result<String, String> {
     crate::git::git_out(&cwd.to_string_lossy(), args)
 }
 
@@ -136,7 +154,7 @@ pub fn prepare_support_sandbox(
     }
     let reference = source_ref(&version);
     let branch = format!("support/{}", &chat_id[..chat_id.len().min(8)]);
-    let chats = support_dir().join("chats");
+    let chats = chats_dir();
     let dest = chats.join(&chat_id);
     if dest.join(".git").is_dir() {
         return Ok(SupportSandbox {
@@ -173,10 +191,9 @@ pub fn prepare_support_sandbox(
         return Err(format!("Could not set up lpm's source: {e}"));
     }
     let keep = HashSet::from([chat_id]);
-    let attachments = support_dir().join("attachments");
     std::thread::spawn(move || {
         crate::todos_images::sweep_in(&chats, &keep, KEEP_CHATS);
-        crate::todos_images::sweep_in(&attachments, &HashSet::new(), KEEP_CHATS);
+        crate::todos_images::sweep_in(&attachments_dir(), &HashSet::new(), KEEP_CHATS);
     });
     Ok(SupportSandbox {
         path: dest_s,

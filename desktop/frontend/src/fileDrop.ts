@@ -2,8 +2,9 @@ import { OnFileDrop, OnFileDropOff } from "../bridge/runtime";
 
 // The drag-drop bridge accepts a single OnFileDrop registration per page, so this module
 // owns that registration and dispatches drops to per-feature handlers (notes,
-// terminals, ...) in registration order. A handler returns true to mark the
-// drop consumed; dispatching stops there.
+// terminals, ...) in registration order, a `first` one ahead of the rest, as a
+// window over the others takes them. A handler returns true to mark the drop
+// consumed; dispatching stops there.
 export type FileDropHandler = (
   x: number,
   y: number,
@@ -23,12 +24,20 @@ function ensureInit() {
   }, false);
 }
 
+// Whether `box` is what's on top at the point, as a drop on a dialog or on
+// another box isn't one on what lies behind it.
+export function pointInBox(box: HTMLElement | null, x: number, y: number): boolean {
+  return !!box && box.contains(document.elementFromPoint(x, y));
+}
+
 export function registerFileDropHandler(
   id: string,
   fn: FileDropHandler,
+  { first = false }: { first?: boolean } = {},
 ): () => void {
   ensureInit();
-  handlers.push({ id, fn });
+  if (first) handlers.unshift({ id, fn });
+  else handlers.push({ id, fn });
   return () => {
     const i = handlers.findIndex((h) => h.id === id && h.fn === fn);
     if (i >= 0) handlers.splice(i, 1);

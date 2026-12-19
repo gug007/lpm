@@ -56,6 +56,15 @@ pub(crate) struct Release {
     pub(crate) draft: bool,
     #[serde(default)]
     pub(crate) assets: Vec<Asset>,
+    /// The date of the commit it was tagged on, not of its publishing.
+    #[serde(default)]
+    pub(crate) created_at: String,
+}
+
+impl Release {
+    pub(crate) fn version(&self) -> &str {
+        self.tag_name.trim_start_matches('v')
+    }
 }
 
 #[derive(Deserialize)]
@@ -154,7 +163,7 @@ pub(crate) fn parse<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, Str
     serde_json::from_str(body).map_err(|e| format!("failed to parse response: {e}"))
 }
 
-fn choose(
+pub(crate) fn choose(
     releases: &[Release],
     channel: Channel,
     download: &dyn Fn(&[Asset]) -> Option<String>,
@@ -168,7 +177,7 @@ fn choose(
             continue;
         };
         let found = Found {
-            version: release.tag_name.trim_start_matches('v').to_string(),
+            version: release.version().to_string(),
             url,
         };
         if !release.prerelease {

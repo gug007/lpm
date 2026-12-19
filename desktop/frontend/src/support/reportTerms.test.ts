@@ -18,6 +18,14 @@ describe("reportTerms", () => {
     expect(terms).toEqual(["Opening", "crashes"]);
   });
 
+  it("leaves out a project's label of more than one word", () => {
+    expect(reportTerms("Acme Shop crashes on start with EADDRINUSE", ["acme-shop", "Acme Shop"])).toEqual([
+      "EADDRINUSE",
+      "crashes",
+      "start",
+    ]);
+  });
+
   it("finds nothing in a report of common words", () => {
     expect(reportTerms("it doesn't work, please help")).toEqual([]);
   });

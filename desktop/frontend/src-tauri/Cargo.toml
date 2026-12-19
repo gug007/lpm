@@ -139,14 +139,16 @@ raw-window-handle = { version = "0.6", optional = true }
 # is app-wide on macOS). Versions match what Tauri already pulls in.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSUserNotification", "NSGeometry"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSUserNotification", "NSGeometry", "NSData", "NSDictionary", "NSError", "NSURL"] }
 # Completion handler for the browser tab snapshot (browser_snapshot.rs).
 block2 = "0.6"
 # The view that holds the pages, and the mask that cuts its holes
 # (page_holes/macos.rs).
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "objc2-core-foundation", "objc2-quartz-core"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGAffineTransform", "CGPath"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "NSImageRep", "NSBitmapImageRep", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGAffineTransform", "CGImage", "CGPath"] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "CATransaction", "objc2-core-foundation", "objc2-core-graphics"] }
+# A support chat's screen recording of lpm's window (support_recording/macos.rs).
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "block2", "SCShareableContent", "SCStream", "SCRecordingOutput", "SCScreenshotManager", "objc2-core-foundation", "objc2-core-graphics"] }
 # A browser tab's page posting its errors (browser_errors/macos.rs).
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "WKUserContentController"] }
 # iTerm2's preferences, for Settings › Terminal's look import (termlook/iterm.rs).
@@ -172,6 +174,9 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # Whether there is a display to open (windowcheck.rs). Same version Tauri pulls in.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# The desktop's screenshot portal (support_screenshot/portal.rs). Same version
+# the notification and opener plugins pull in.
+zbus = "5"
 # The signal that a window's web process ended (webprocess.rs). Also Tauri's own.
 webkit2gtk = { version = "2", features = ["v2_20"], optional = true }
 

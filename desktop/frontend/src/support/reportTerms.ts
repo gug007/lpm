@@ -1,6 +1,7 @@
 // The few words of a report that GitHub's search gets, to find the same report
 // there: the ones most likely to name the bug, such as an error code, a port
 // or a feature, never a path, an address or one of the user's project names.
+import { replaceNames } from "./supportAttachments";
 
 const MAX_TERMS = 3;
 
@@ -26,16 +27,15 @@ function weight(word: string): number {
   return 1;
 }
 
-export function reportTerms(report: string, avoid: string[] = []): string[] {
-  const avoided = new Set(avoid.map((name) => name.toLowerCase()));
+export function reportTerms(report: string, projectNames: string[] = []): string[] {
   const seen = new Set<string>();
   const words: { word: string; weight: number; at: number }[] = [];
-  for (const raw of report.split(/\s+/)) {
+  for (const raw of replaceNames(report, projectNames, " ").split(/\s+/)) {
     if (/[/\\:@=]/.test(raw)) continue;
     const word = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/['’]/g, "");
     const key = word.toLowerCase();
     if (word.length < 3 || word.length > 40 || !WORD.test(word)) continue;
-    if (COMMON.has(key) || avoided.has(key) || seen.has(key)) continue;
+    if (COMMON.has(key) || seen.has(key)) continue;
     seen.add(key);
     words.push({ word, weight: weight(word), at: words.length });
   }

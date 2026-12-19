@@ -206,8 +206,8 @@ static BEARER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]+").unwrap());
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"(?i)\b((?:authorization|api[_-]?key|password|passphrase|private[_-]?key|secret|token)",
-        r#"\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)"#,
+        r"(?i)(^|[^a-z0-9])((?:authorization|api[_-]?key|password|passphrase|private[_-]?key|secret|token)",
+        r#"(?:[_-][a-z0-9]+)*\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)"#,
     ))
     .unwrap()
 });
@@ -223,7 +223,7 @@ fn redact(text: &str) -> String {
     let text = HOME_DIR.replace_all(&text, "~");
     let text = shorten_paths(&text);
     let text = BEARER.replace_all(&text, "${1}[REDACTED]");
-    SECRET.replace_all(&text, "${1}[REDACTED]").into_owned()
+    SECRET.replace_all(&text, "${1}${2}[REDACTED]").into_owned()
 }
 
 /// The folders and files in a path are the owner's projects, so a path keeps

@@ -3,9 +3,11 @@ import type { SupportAttachment } from "./supportChatStore";
 
 const ATTACHMENT_WORDS: Record<SupportAttachment["kind"], string> = {
   screenshot: "A screenshot of lpm",
+  picture: "A picture",
   log: "Lines from lpm's log, which I reviewed",
   config: "A project's lpm config, with names and paths taken out",
   file: "A file",
+  recording: "A screen recording of lpm: what I clicked when, a picture of the window after each click, and the video",
 };
 
 export interface SupportBrief {

@@ -1,15 +1,16 @@
 // The Win32 clipboard: CF_UNICODETEXT for text, CF_HDROP for files copied in
-// Explorer. clip.exe is no substitute: it mangles UTF-8 and cannot read.
+// Explorer, CF_DIB for a picture. clip.exe is no substitute: it mangles UTF-8
+// and cannot read.
 use std::time::Duration;
 use windows_sys::Win32::Foundation::GlobalFree;
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
+    IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
 };
 use windows_sys::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
-use windows_sys::Win32::System::Ole::{CF_HDROP, CF_UNICODETEXT};
+use windows_sys::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
 use windows_sys::Win32::UI::Shell::DragQueryFileW;
 
 /// The clipboard, held open; another app holding it briefly is retried.
@@ -92,6 +93,30 @@ pub fn write_text(text: &str) -> Result<(), String> {
         return Err(format!("could not set the clipboard: {err}"));
     }
     Ok(())
+}
+
+/// Changes each time anything is put on the clipboard.
+pub fn sequence() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+/// The picture on the clipboard as a bitmap: its header, then its pixels.
+pub fn read_dib() -> Option<Vec<u8>> {
+    if !available(CF_DIB) {
+        return None;
+    }
+    let _open = Open::new().ok()?;
+    let handle = unsafe { GetClipboardData(u32::from(CF_DIB)) };
+    if handle.is_null() {
+        return None;
+    }
+    let ptr = unsafe { GlobalLock(handle) } as *const u8;
+    if ptr.is_null() {
+        return None;
+    }
+    let dib = unsafe { std::slice::from_raw_parts(ptr, GlobalSize(handle)) }.to_vec();
+    unsafe { GlobalUnlock(handle) };
+    Some(dib)
 }
 
 pub fn read_files() -> Vec<String> {
