@@ -175,11 +175,16 @@ fn seed_viewers(app: &AppHandle, id: &str, project: &str, seed: &str, size: (u16
 }
 
 /// Replay a terminal onto a pane's fresh screen and show it from there on.
-/// False for one already showing, or not running.
+/// False for one already showing, whose flow count starts over, or not running.
 pub(crate) fn show_terminal(state: &PtyState, id: &str) -> bool {
-    session(state, id)
-        .filter(|sess| !sess.shown.load(Ordering::Acquire))
-        .is_some_and(|sess| sess.feed.send(Feed::Replay).is_ok())
+    let Some(sess) = session(state, id) else {
+        return false;
+    };
+    if sess.shown.load(Ordering::Acquire) {
+        let _ = sess.feed.send(Feed::Heard);
+        return false;
+    }
+    sess.feed.send(Feed::Replay).is_ok()
 }
 
 /// Hold a terminal's output back from the windows until a pane asks for it
@@ -240,9 +245,9 @@ pub(super) fn replay(app: &AppHandle, sess: &Arc<PtySession>, upto: u64) {
         String::new()
     };
     release_flow(sess);
+    add_unacked(sess, text.chars().count() as i64);
     let _ = app.emit(&format!("pty-replay-{}", sess.id), &text);
     sess.shown.store(true, Ordering::Release);
-    add_unacked(sess, text.chars().count() as i64);
     if sess.hosted {
         nudge_repaint(app, sess);
     }

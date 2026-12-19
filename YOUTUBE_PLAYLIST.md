@@ -64,3 +64,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - See All Your AI Coding Agents at Once (Claude Code, Codex & More) — https://youtu.be/eSthfTnolZg
 - A Kanban Board for Your AI Coding Agents (Claude Code, Codex) | lpm — https://youtu.be/5ywd3YtNf8A
 - Let Claude Code and Codex Use Multiple Computers for Heavy Builds and Tests — https://youtu.be/TfRiVOWrGQo
+- Found a Bug in lpm? Let Your Agent Fix It — https://youtu.be/zQoeNveyx-Q

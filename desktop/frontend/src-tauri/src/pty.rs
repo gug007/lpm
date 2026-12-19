@@ -53,6 +53,9 @@ enum Feed {
     /// A window has a fresh screen for this terminal: rebuild it from the
     /// recent output, then show it everything from there on.
     Replay,
+    /// A window's new pane now hears this terminal, already showing: what was
+    /// sent before that reached no pane, so none will ack it.
+    Heard,
 }
 
 pub struct PtySession {
@@ -459,8 +462,10 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // from_utf8_lossy == strings.ToValidUTF8(..., "\u{FFFD}"): invalid byte runs
     // become U+FFFD.
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let shown = sess.shown.load(Ordering::Acquire);
-    if shown {
+    if sess.shown.load(Ordering::Acquire) {
+        // Counted before it is sent: a page that acks first finds no count to
+        // take its ack from, and the part dropped holds the terminal back for good.
+        add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
         let _ = app.emit(&format!("pty-output-{}", sess.id), &text);
     }
     // Mirror the same chunk to any connected mobile client (no-op when the
@@ -486,9 +491,6 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
             (marks, scanner.names_commands())
         };
         crate::termrun::output(app, sess, &marks, names);
-    }
-    if shown {
-        add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
     }
 }
 
@@ -573,6 +575,7 @@ fn spawn_io_threads(
                     flush_owed = !pending.is_empty();
                     replay(&app, &sess, read_to - pending.len() as u64);
                 }
+                Ok(Feed::Heard) => host::release_flow(&sess),
                 Ok(Feed::End) | Err(RecvTimeoutError::Disconnected) => {
                     flush_all(&mut pending, &app, &sess);
                     break;

@@ -5,6 +5,7 @@ export const FOOTER_LEFT_OUT: ReadonlySet<string> = new Set(["kPiPnZyB7J0", "Pzx
 
 // What the footer says about every other lesson, in a few words.
 const FOOTER_SHORT: Record<string, string> = {
+  "zQoeNveyx-Q": "Found an lpm bug? Your agent can fix it",
   "TfRiVOWrGQo": "Let agents build and test on every computer",
   "5ywd3YtNf8A": "Take agent work from review to done",
   "eSthfTnolZg": "See every coding agent on one board",

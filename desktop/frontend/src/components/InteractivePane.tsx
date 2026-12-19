@@ -1086,7 +1086,6 @@ function createInteractiveSession(
   textarea?.addEventListener("paste", handlePaste, true);
 
   const placeNotice = relaunchNoticePlacer(relaunchNotice);
-  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, writeData);
   const cleanupOutput = EventsOn("pty-output-" + terminalId, (data: string) => {
     session.lastOutputAt = performance.now();
     const placed = placeNotice(data, session.fitted);
@@ -1098,6 +1097,8 @@ function createInteractiveSession(
     term.write(placed.notice);
     writeData(placed.after);
   });
+  // After the output listener: it tells lpm this pane hears the terminal.
+  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, writeData);
 
   // Sent just ahead of the exit for a peer terminal the host no longer has, so the
   // pane says why instead of reporting an exit code nothing actually returned.
