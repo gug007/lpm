@@ -5,8 +5,14 @@ import UserNotifications
 /// `Waiting` alert's `dialog`): the question the agent asks, the lines about it
 /// (the command, the file) and the highlighted choice Enter picks. The service
 /// extension writes the text and copies the id and key into `userInfo`; Allow
-/// sends them back.
+/// and "Don't ask again" send the id back, Allow its key too.
 struct AgentAlertDialog: Codable, Equatable {
+    /// The yes that also stops the question coming back, and its button's name.
+    struct Always: Codable, Equatable {
+        let key: String
+        let label: String
+    }
+
     let id: String
     let question: String
     let details: [String]
@@ -16,6 +22,7 @@ struct AgentAlertDialog: Codable, Equatable {
     /// button's name ("Tell Claude").
     var inputKey: String?
     var input = ""
+    var always: Always?
 
     init?(payload value: Any?) {
         guard let dialog = value as? [String: Any],
@@ -29,6 +36,10 @@ struct AgentAlertDialog: Codable, Equatable {
         allow = dialog["allow"] as? String ?? ""
         inputKey = (dialog["inputKey"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         input = dialog["input"] as? String ?? ""
+        if let always = dialog["always"] as? [String: Any], let key = always["key"] as? String, !key.isEmpty,
+           let label = always["label"] as? String, !label.isEmpty {
+            self.always = Always(key: key, label: label)
+        }
     }
 
     /// As a Live Activity update carries it (`LiveSnapshot.Agent.dialog`).
@@ -42,6 +53,8 @@ struct AgentAlertDialog: Codable, Equatable {
         question = try c.decodeIfPresent(String.self, forKey: .question) ?? ""
         details = (try c.decodeIfPresent([String].self, forKey: .details) ?? []).filter { !$0.isEmpty }
         allow = try c.decodeIfPresent(String.self, forKey: .allow) ?? ""
+        always = (try? c.decodeIfPresent(Always.self, forKey: .always))
+            .flatMap { $0.key.isEmpty || $0.label.isEmpty ? nil : $0 }
     }
 
     init?(userInfo: [AnyHashable: Any]) {
@@ -60,20 +73,26 @@ struct AgentAlertDialog: Codable, Equatable {
         info[Key.allowKey] = allowKey
     }
 
-    /// Allow and Deny with "Tell Claude…" first, made for this alert when it
-    /// offers a written no: a Watch's Double Tap presses the first button, and
-    /// that opens the text field rather than allowing. Nil otherwise, and the
-    /// fixed permission set shows.
+    /// Allow and Deny, made for this alert when it offers more: "Tell Claude…"
+    /// first when its no takes words, since a Watch's Double Tap presses the first
+    /// button and that opens the text field rather than allowing, and "Don't ask
+    /// again" last. Nil otherwise, and the fixed permission set shows.
     func category(offering actions: [String]) -> UNNotificationCategory? {
         let offered = Set(actions.compactMap(AgentAnswerAction.init(rawValue:)))
-        guard offered.isSuperset(of: [.allow, .deny, .input]), let inputKey else { return nil }
-        let tell = UNTextInputNotificationAction(
-            identifier: AgentAnswerAction.input.identifier(option: inputKey),
-            title: inputTitle, options: [.authenticationRequired],
-            icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
-            textInputButtonTitle: "Send", textInputPlaceholder: "What to do instead…")
-        return UNNotificationCategory(identifier: AlertCategories.prefix + id,
-                                      actions: [tell, AgentAnswerAction.allowButton, AgentAnswerAction.denyButton],
+        guard offered.isSuperset(of: [.allow, .deny]) else { return nil }
+        let tells = offered.contains(.input) ? inputKey : nil
+        guard tells != nil || always != nil else { return nil }
+        var buttons: [UNNotificationAction] = []
+        if let tells {
+            buttons.append(UNTextInputNotificationAction(
+                identifier: AgentAnswerAction.input.identifier(option: tells),
+                title: inputTitle, options: [.authenticationRequired],
+                icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
+                textInputButtonTitle: "Send", textInputPlaceholder: "What to do instead…"))
+        }
+        buttons += [AgentAnswerAction.allowButton, AgentAnswerAction.denyButton]
+        if let always { buttons.append(AgentAnswerAction.alwaysButton(always.label, option: always.key)) }
+        return UNNotificationCategory(identifier: AlertCategories.prefix + id, actions: buttons,
                                       intentIdentifiers: [])
     }
 

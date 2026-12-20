@@ -2547,6 +2547,23 @@ opens the tab. The phone shows the question
 and its details in the notification, so nobody approves a command they never
 saw; an older Mac sends neither and keeps today's Allow and Deny.
 
+When the prompt also has a yes that stops the same question coming back
+(Claude Code's "Yes, and don't ask again for …" and "Yes, and always allow
+access to …", "Yes, allow all edits during this session", Codex's "Yes, and
+don't ask again for commands that start with …"), and it isn't the highlighted
+choice already, the `dialog` also has `"always": { "key": "<its key>", "label":
+"…" }`: `label` is the choice without its "Yes, and", capitalized ("Don't ask
+again for commands that start with `npm test`"), cut to 120 characters. It
+names exactly how far the yes goes, so the phone uses it as the button's
+title. `actions` stays the same: the phone offers the button wherever it offers
+Allow — the notification after Deny, the Live Activity between Deny and Allow,
+the Agents widget and the Watch under them — and sends `answerAgent` `always`
+with the dialog's `id` and `always.key` as `option`; like Allow it needs the
+phone unlocked. Android shows three notification buttons at most, so there it
+shows only on an alert without "Tell Claude…", and on the live update in place
+of Open. An older Mac never sends `always`, and an alert too long for one push
+gives it up before its `details`.
+
 When the prompt's no takes words (Claude Code's "Tab to amend"), the `dialog`
 also has `"inputKey": "<the no's key>"` and `"input": "Tell <agent>"`, and the
 alert keeps `input`; otherwise `input` is dropped. The phone puts **Tell
@@ -2578,7 +2595,7 @@ its text box and as many of its first choices as fit.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
+| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"always"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey, always.key or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `always` types the key that picks `option`, only while that same report is still a plain permission prompt and the screen still shows the dialog `dialog` names with `option` one of its "don't ask again" yeses — otherwise "This prompt was already answered.", "The question changed. Check it again before answering.", "The question isn't on the screen any more. Open the tab to answer it." or "That choice isn't one the question offers." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
 
 The phone sends it on its live connection to that Mac, or — when the app was
 woken in the background by the tap, or is talking to another Mac — on a
@@ -2980,11 +2997,15 @@ a Mac while it is locked: an iPhone as a Live Activity (Lock Screen and Dynamic
 Island), an Android phone as an ongoing notification. The phone starts it itself
 while it shows that Mac and keeps it current from the live connection; from the
 moment its app leaves the screen the Mac takes over and sends every change as a
-push, until nothing is at work.
+push, until nothing is at work. It needn't have been open at all: an Android
+phone posts its card from the Mac's first push, and when `features` also has
+`"liveActivityStart"` the Mac starts an iPhone's Live Activity itself, through the
+push-to-start token the phone registered (iOS 17.2 and later), as soon as an agent
+is at work with none up.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "liveActivity", "on": bool, "token"?: "<hex>", "env"?: "production"\|"sandbox" }` | `{ "t": "liveActivity", "ok": bool }` — turns live updates on or off for this device; persisted on its record in `remote.json` (`live_updates`, and for an iPhone `live_token` / `live_env`). An APNs device names the Live Activity's own push token (hex, ≤200 characters) and its environment, and sends it again whenever the activity's token changes or a new activity starts; an FCM device sends no token — its updates go to its push token. `on: false` clears it. `ok` is false for a missing or malformed APNs token, an unknown device, or a registration that couldn't be saved |
+| `{ "t": "liveActivity", "on": bool, "token"?: "<hex>", "startToken"?: "<hex>", "dismissed"?: true, "env"?: "production"\|"sandbox" }` | `{ "t": "liveActivity", "ok": bool }` — turns live updates on or off for this device; persisted on its record in `remote.json` (`live_updates`, and for an iPhone `live_token`, `live_start_token` / `live_env`). An APNs device names the Live Activity's own push token (hex, ≤200 characters) and its environment, and sends it again whenever the activity's token changes or a new activity starts; an FCM device sends no token — its updates go to its push token. `on: false` clears it all. `ok` is false for a missing or malformed APNs token, an unknown device, or a registration that couldn't be saved. **With `"liveActivityStart"`:** `startToken` is the iPhone's push-to-start token (`Activity.pushToStartTokenUpdates`), sent on every reconnect and whenever it changes, and to every saved Mac in the push sweep right after `apnsToken` (or `on: false` there once Lock Screen agents are off); a frame may name it alone, which keeps the activity token the Mac holds. `dismissed: true` says the Live Activity was swiped away: the Mac drops its activity token and starts no other until nothing is at work. Send `startToken` and `dismissed` only to a Mac with that feature: an older one reads a frame without `token` as a malformed one |
 
 **When the Mac sends.** On every agent status change (coalesced over ~0.8 s) and
 when a phone reports `presence` `active: false`, to every device with live
@@ -2995,25 +3016,39 @@ exactly like an alert:
 { "serverId": "<uuid>", "ts": <unix millis>, "live": bool, "waiting": N, "working": N,
   "agents": [ { "project": "<name>", "projectLabel": "<display name>", "terminal": "<tab label>", "terminalId": "<id>", "key": "<status key>", "agent": "claude"|"codex"|"gemini"|"cursor"|"opencode"|"omp", "state": "Waiting"|"Running"|"Done"|"Error", "since": <ms>, "turnStart": <ms|0>, "endedAt": <ms|0>, "dialog"?: { … } }… ] }
 ```
-`agents` holds at most four, most urgent first: every `Waiting`, then every
-`Running`, then `Done` / `Error` from the last 30 minutes; newest first within
-each. `waiting` and `working` count all of them. `since` is when the state
+`agents` holds at most four, most urgent first: every `Waiting`, the longest wait
+first, then every `Running`, then `Done` / `Error` from the last 30 minutes, newest
+first within each. `waiting` and `working` count all of them. `since` is when the state
 began, `turnStart` when the turn did (0 when unseen), `endedAt` when it ended.
 The first agent carries `dialog` while it is a `Waiting` that a Waiting alert
 would offer Allow and Deny for and the Mac could read its prompt off the screen —
 the same object and the same rules as that alert's `dialog` (Answering from a
-notification). The phone shows Allow and Deny under it, each needing the phone
-unlocked, and sends them as `answerAgent` with that agent's `terminalId`, `key`,
-`since` as `ts`, and for Allow the dialog's `id` and `allowKey`; the Mac's next
-update takes them away once the agent moves on.
+notification), `always` included. The phone shows Allow and Deny under it, and
+"Don't ask again" between them when the dialog has `always`, each needing the
+phone unlocked, and sends them as `answerAgent` with that agent's `terminalId`,
+`key`, `since` as `ts`, and for Allow the dialog's `id` and `allowKey` (for
+"Don't ask again", `always` and `always.key`); the Mac's next update takes them
+away once the agent moves on.
 `live: false` means nothing is at work any more: that update **ends** the
 activity, left up for 15 minutes — or taken down at once when `agents` is empty,
 so no blank card stays up — and the Mac forgets an iPhone's activity token
 (the phone registers the next activity it starts).
 
+**When the Mac starts one.** An iPhone with live updates on, a `startToken`, no
+activity token held and its app not on screen for this Mac gets a `start` when an
+update would say `live: true`: the same sealed plaintext, sent to the push-to-start
+token. The system then wakes the app, which registers the new activity's token
+with this Mac, over the live connection when it's up and a short connection
+otherwise; from then on it's kept current like any other. Until that token
+arrives, for at most eight hours, the Mac starts no other for that phone. The
+activity's `serverId` attribute is the Mac's id and its `macName` is empty, so
+nothing readable about the Mac crosses the relay: the widget shows the name the
+phone last saw.
+
 **Relay contract.** The desktop POSTs:
 ```
 { "token": "<activity token>", "env": "production"|"sandbox", "blob": "<base64>", "type": "liveactivity", "event": "update"|"end", "urgent": bool, "dismissAt"?: <unix seconds> }
+{ "token": "<push-to-start token>", "env": "production"|"sandbox", "blob": "<base64>", "type": "liveactivity", "event": "start", "urgent": true, "serverId": "<uuid>" }
 { "platform": "fcm", "token": "<FCM token>", "blob": "<base64>", "type": "liveactivity", "event": "update"|"end", "urgent": bool }
 ```
 `urgent` is true when more agents wait on the user than in the last update, and
@@ -3024,9 +3059,16 @@ phone's widget opens `blob` itself:
 ```
 { "aps": { "timestamp": <unix seconds>, "event": "update"|"end", "content-state": { "blob": "<base64>" }, "dismissal-date"?: <dismissAt> } }
 ```
+A `start` (APNs only; `serverId` is 1–64 letters, digits and dashes) adds what
+ActivityKit needs to create the activity, and the alert it requires, which says
+nothing about the Mac:
+```
+{ "aps": { "timestamp": <unix seconds>, "event": "start", "content-state": { "blob": "<base64>" }, "attributes-type": "AgentActivityAttributes", "attributes": { "serverId": "<serverId>", "macName": "" }, "alert": { "title": "lpm", "body": "Agents at work" } } }
+```
 For FCM it is a data message `{ "blob", "type": "liveactivity", "event" }` at
 `HIGH` priority when `urgent`, `NORMAL` otherwise, with a one-hour `ttl`. A `410`
-retires the activity token (APNs) or the push token (FCM).
+retires the activity token or the push-to-start token (APNs) or the push token
+(FCM).
 
 ### Server-initiated pushes (desktop → phone)
 

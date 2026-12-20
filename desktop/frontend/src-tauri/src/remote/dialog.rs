@@ -320,6 +320,16 @@ fn alert_json(dialog: &AgentDialog, agent: Option<&str>) -> Option<Value> {
         "allow": clip(&allow.label, 120),
         "allowKey": allow.key,
     });
+    let always = dialog
+        .options
+        .iter()
+        .find(|o| o.key != allow.key && agent_dialog::always_allows(o));
+    if let Some(always) = always {
+        out["always"] = json!({
+            "key": always.key,
+            "label": clip(&agent_dialog::always_label(always), 120),
+        });
+    }
     let instead = dialog
         .options
         .iter()
@@ -391,6 +401,30 @@ fn check_allow(dialog: &AgentDialog, shown: &str, option: &str) -> Result<(), St
         return Err("Another choice is highlighted now. Open the tab to answer it.".into());
     }
     Ok(())
+}
+
+/// The keys that pick the "don't ask again" yes an alert named (`option`), only
+/// while `terminal` still shows the dialog it showed (`shown`).
+pub(super) fn always_still_shown(
+    hub: &RemoteHub,
+    terminal: &str,
+    shown: &str,
+    option: &str,
+) -> Result<String, String> {
+    let dialog = on_screen(hub, terminal)
+        .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
+    check_always(&dialog, shown, option)
+}
+
+fn check_always(dialog: &AgentDialog, shown: &str, option: &str) -> Result<String, String> {
+    let keys = check(dialog, shown, option)?;
+    let always = dialog
+        .options
+        .iter()
+        .any(|o| o.key == option && agent_dialog::always_allows(o));
+    always
+        .then_some(keys)
+        .ok_or_else(|| "That choice isn't one the question offers.".into())
 }
 
 fn check(dialog: &AgentDialog, shown: &str, option: &str) -> Result<String, String> {

@@ -673,10 +673,17 @@ enum Wire {
         return json(frame)
     }
     /// Live updates on or off for this phone, naming the Live Activity's own push
-    /// token. Only for a Mac whose `features` has "liveActivity".
-    static func liveActivity(on: Bool, token: String?, env: String) -> String {
+    /// token, the push-to-start token, or that the activity was swiped away. Only
+    /// for a Mac whose `features` has "liveActivity"; the last two only when it
+    /// also has "liveActivityStart".
+    static func liveActivity(on: Bool, token: String?, startToken: String? = nil, dismissed: Bool = false,
+                             env: String) -> String {
         var frame: [String: Any] = ["t": "liveActivity", "on": on]
-        if on, let token { frame["token"] = token; frame["env"] = env }
+        guard on, token != nil || startToken != nil || dismissed else { return json(frame) }
+        if let token { frame["token"] = token }
+        if let startToken { frame["startToken"] = startToken }
+        if dismissed { frame["dismissed"] = true }
+        frame["env"] = env
         return json(frame)
     }
 

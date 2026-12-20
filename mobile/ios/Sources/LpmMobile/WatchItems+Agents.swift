@@ -66,7 +66,8 @@ extension AgentWidgetAsk {
     var watchButtons: [WatchButton] {
         let allows = options.contains { $0.action == .allow }
         let presses = options.map { option in
-            WatchButton(id: option.action == .pick ? option.action.identifier(option: option.key) : option.action.identifier,
+            WatchButton(id: option.action == .allow || option.action == .deny
+                            ? option.action.identifier : option.action.identifier(option: option.key),
                         title: option.label, written: false, destructive: option.action == .deny, placeholder: "")
         }
         guard let input else { return presses }
@@ -86,7 +87,8 @@ extension AgentAnswer {
               let button = ask.watchButtons.first(where: { $0.id == identifier }),
               let action = AgentAnswerAction(identifier: identifier) else { return nil }
         if button.written, text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true { return nil }
-        let key = action == .allow ? ask.options.first { $0.action == .allow }?.key : AgentAnswerAction.option(in: identifier)
+        let key = action == .allow
+            ? ask.options.first { $0.action == .allow }?.key : AgentAnswerAction.option(in: identifier)
         serverId = agent.macId
         project = agent.row.project
         projectLabel = agent.project

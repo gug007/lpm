@@ -4,7 +4,7 @@ import WidgetKit
 
 /// What an agent asks, with its answers as buttons: the app's question card
 /// (AgentAskCard.swift) on the widget's dark ground. A permission prompt's Deny and
-/// Allow stand side by side, as in the Live Activity.
+/// Allow stand side by side, as in the Live Activity, its "Don't ask again" under them.
 struct AgentWidgetAskCard: View {
     let item: AgentWidgetItem
     let ask: AgentWidgetAsk
@@ -65,15 +65,12 @@ struct AgentWidgetAskCard: View {
     private var options: some View {
         if plain {
             HStack(spacing: 8) {
-                ForEach(ask.options.reversed()) { option in
-                    press(option) {
-                        Text(option.label)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(option.action == .allow ? .black : .white)
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                            .background(option.action == .allow ? tint : Color.white.opacity(0.14), in: Capsule())
-                    }
+                ForEach(ask.options.filter { $0.action != .always }.reversed()) { option in
+                    capsule(option)
                 }
+            }
+            if let always = ask.options.first(where: { $0.action == .always }) {
+                capsule(always, size: 14, height: 34)
             }
         } else {
             ForEach(ask.options.prefix(Self.shownOptions)) { option in
@@ -104,6 +101,19 @@ struct AgentWidgetAskCard: View {
         if ask.options.isEmpty { return "Open the chat to answer" }
         if !plain, ask.options.count > Self.shownOptions { return "Open the chat for more answers" }
         return ask.written ? "Open the chat to type an answer" : nil
+    }
+
+    private func capsule(_ option: AgentWidgetAsk.Option, size: CGFloat = 15, height: CGFloat = 36) -> some View {
+        let allow = option.action == .allow
+        return press(option) {
+            Text(option.label)
+                .font(.system(size: size, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(allow ? .black : .white)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(allow ? tint : Color.white.opacity(0.14), in: Capsule())
+        }
     }
 
     @ViewBuilder

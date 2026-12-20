@@ -239,7 +239,10 @@ export default function PrivacyPage() {
             contents are sealed on your computer (or the Linux server your phone
             is paired with) and can only be opened by your phone — we, Apple and
             Google can see that a notification was relayed and to which device,
-            never what it says.
+            never what it says. When your computer starts your iPhone&rsquo;s
+            Lock Screen card, the start also carries the computer&rsquo;s random
+            id and the words &ldquo;Agents at work&rdquo;; the card&rsquo;s
+            contents stay sealed.
             Terminal output, keystrokes, diffs, and files go straight from your
             computer to your phone. If you wear an Apple Watch, your iPhone
             shows the opened alert there like any other notification.

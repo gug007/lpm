@@ -65,6 +65,9 @@ struct AgentWidgetAsk: Codable, Equatable {
         details = dialog.body
         options = [Option(action: .allow, key: dialog.allowKey, label: "Allow"),
                    Option(action: .deny, key: "", label: "Deny")]
+        if let always = dialog.always {
+            options.append(Option(action: .always, key: always.key, label: always.label))
+        }
         written = dialog.inputKey != nil
         input = dialog.inputKey.map { Input(key: $0, title: dialog.inputTitle) }
     }

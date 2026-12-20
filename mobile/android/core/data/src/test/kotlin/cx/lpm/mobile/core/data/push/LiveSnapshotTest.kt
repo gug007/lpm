@@ -40,7 +40,24 @@ class LiveSnapshotTest {
         assertEquals("d1", ask?.id)
         assertEquals("1", ask?.allowKey)
         assertEquals(listOf("Bash command", "npm run db:migrate"), ask?.details)
+        assertNull(ask?.always)
         assertNull(snapshot.agents[1].ask)
+    }
+
+    @Test
+    fun theLeadsPromptCarriesItsDontAskAgain() {
+        val snapshot = LiveSnapshot.parse(
+            json(
+                """{"live":true,"agents":[{"project":"api","terminalId":"t-1",""" +
+                    """"key":"claude_code_t-1","state":"Waiting","since":10,""" +
+                    """"dialog":{"id":"d1","allow":"Yes","allowKey":"1",""" +
+                    """"always":{"key":"2","label":"Allow all edits during this session"}}}]}"""
+            )
+        )
+        assertEquals(
+            PushDialog.Always("2", "Allow all edits during this session"),
+            snapshot.agents[0].ask?.always
+        )
     }
 
     @Test
@@ -144,6 +161,25 @@ class LiveSnapshotTest {
         assertEquals(6, snapshot.working)
         assertEquals(LiveSnapshot.MAX_AGENTS, snapshot.agents.size)
         assertEquals("claude_code_1", snapshot.agents.first().key)
+    }
+
+    @Test
+    fun theLongestWaitComesFirst() {
+        val api = project(
+            "api",
+            "API",
+            listOf(
+                entry("claude_code_t-1", "Waiting", "t-1", now - 5_000),
+                entry("codex_t-2", "Waiting", "t-2", now - 60_000),
+                entry("gemini_t-3", "Running", "t-3", now - 90_000),
+                entry("opencode_t-4", "Running", "t-4", now - 1_000)
+            ).joinToString(",")
+        )
+        val snapshot = LiveSnapshot.of("srv-1", listOf(api), emptyMap(), now)
+        assertEquals(
+            listOf("codex_t-2", "claude_code_t-1", "opencode_t-4", "gemini_t-3"),
+            snapshot.agents.map { it.key }
+        )
     }
 
     @Test

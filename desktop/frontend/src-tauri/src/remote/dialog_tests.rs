@@ -396,3 +396,64 @@ fn an_mcp_form_is_filled_in_only_while_it_is_the_form_the_phone_was_shown() {
     let prompt_id = agent_dialog::fingerprint(&prompt);
     assert!(check_mcp_form(&prompt, &prompt_id, &McpFormAction::Accept).is_err());
 }
+
+fn codex_command() -> AgentDialog {
+    agent_dialog::parse(
+        &[
+            "  Would you like to run the following command?",
+            "",
+            "  $ npm test",
+            "",
+            "› 1. Yes, proceed (y)",
+            "  2. Yes, and don't ask again for commands that start with `npm test` (p)",
+            "  3. No, and tell Codex what to do differently (esc)",
+            "",
+            "  Press enter to confirm or esc to cancel",
+        ],
+        100,
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_alert_names_the_yes_that_stops_the_question_coming_back() {
+    let prompt = codex_command();
+    let alert = alert_json(&prompt, Some("Codex")).unwrap();
+    assert_eq!(alert["allowKey"], "1");
+    assert_eq!(alert["always"]["key"], "2");
+    assert_eq!(
+        alert["always"]["label"],
+        "Don't ask again for commands that start with `npm test`"
+    );
+    assert!(alert_json(&dialog(), Some("Claude"))
+        .unwrap()
+        .get("always")
+        .is_none());
+}
+
+#[test]
+fn an_alert_offers_no_second_always_when_enter_already_picks_it() {
+    let prompt = agent_dialog::parse(
+        &[
+            " Do you want to proceed?",
+            "   1. Yes",
+            " ❯ 2. Yes, and don't ask again for npm test commands in /tmp/web",
+            "   3. No, and tell Claude what to do differently (esc)",
+        ],
+        80,
+    )
+    .unwrap();
+    let alert = alert_json(&prompt, Some("Claude")).unwrap();
+    assert_eq!(alert["allowKey"], "2");
+    assert!(alert.get("always").is_none());
+}
+
+#[test]
+fn always_needs_the_same_dialog_and_a_yes_that_asks_no_more() {
+    let prompt = codex_command();
+    let shown = agent_dialog::fingerprint(&prompt);
+    assert_eq!(check_always(&prompt, &shown, "2"), Ok("2".into()));
+    assert!(check_always(&prompt, &shown, "1").is_err());
+    assert!(check_always(&prompt, &shown, "3").is_err());
+    assert!(check_always(&prompt, "0123456789abcdef", "2").is_err());
+}

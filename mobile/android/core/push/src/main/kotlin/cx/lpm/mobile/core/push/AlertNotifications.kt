@@ -47,6 +47,8 @@ internal object AlertExtras {
     const val DIALOG_ALLOW_KEY = "alert.dialog.allowKey"
     const val DIALOG_INPUT_KEY = "alert.dialog.inputKey"
     const val DIALOG_INPUT = "alert.dialog.input"
+    const val DIALOG_ALWAYS_KEY = "alert.dialog.always.key"
+    const val DIALOG_ALWAYS_LABEL = "alert.dialog.always.label"
     const val CHOICES_ID = "alert.choices.id"
     const val CHOICES_QUESTION = "alert.choices.question"
     const val CHOICES_DETAILS = "alert.choices.details"
@@ -88,6 +90,8 @@ internal fun PushAlert.extras(): Bundle = Bundle().apply {
         putString(AlertExtras.DIALOG_ALLOW_KEY, it.allowKey)
         putString(AlertExtras.DIALOG_INPUT_KEY, it.inputKey)
         putString(AlertExtras.DIALOG_INPUT, it.input)
+        putString(AlertExtras.DIALOG_ALWAYS_KEY, it.always?.key)
+        putString(AlertExtras.DIALOG_ALWAYS_LABEL, it.always?.label)
     }
     choices?.let {
         putString(AlertExtras.CHOICES_ID, it.id)
@@ -161,7 +165,10 @@ private fun Bundle.dialog(): PushDialog? {
         allow = getString(AlertExtras.DIALOG_ALLOW).orEmpty(),
         allowKey = allowKey,
         inputKey = getString(AlertExtras.DIALOG_INPUT_KEY)?.takeIf { it.isNotEmpty() },
-        input = getString(AlertExtras.DIALOG_INPUT).orEmpty()
+        input = getString(AlertExtras.DIALOG_INPUT).orEmpty(),
+        always = getString(AlertExtras.DIALOG_ALWAYS_KEY)?.takeIf { it.isNotEmpty() }?.let {
+            PushDialog.Always(it, getString(AlertExtras.DIALOG_ALWAYS_LABEL).orEmpty())
+        }
     )
 }
 

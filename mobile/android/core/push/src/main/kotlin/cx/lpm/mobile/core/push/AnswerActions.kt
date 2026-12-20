@@ -14,14 +14,20 @@ import cx.lpm.mobile.core.data.push.PushAsk
 
 /**
  * The buttons an alert offers (PROTOCOL.md "Answering from a notification"): Allow
- * and Deny, after "Tell Claude…" when the prompt's no takes words, a question's
- * choices and its text box, or Reply with a text field.
- * Each one asks for the phone to be unlocked and sends the alert itself along to
- * [AnswerReceiver]. A notification shows three buttons at most, so a question
- * with more keeps its text box and as many of its first choices as fit.
+ * and Deny, after "Tell Claude…" when the prompt's no takes words and before "Don't
+ * ask again" when it has that, a question's choices and its text box, or Reply with a
+ * text field. Each one asks for the phone to be unlocked and sends the alert itself
+ * along to [AnswerReceiver]. A notification shows three buttons at most, so "Don't ask
+ * again" shows only beside Allow and Deny alone, and a question with more keeps its
+ * text box and as many of its first choices as fit. With [brief], "Don't ask again"
+ * keeps that short name rather than the Mac's words, for buttons sharing a narrow row.
  */
-internal fun Context.answerActions(alert: PushAlert, tag: String): List<NotificationCompat.Action> =
-    fitted(buttonsOf(alert)).map { answerAction(alert, tag, it) }
+internal fun Context.answerActions(
+    alert: PushAlert,
+    tag: String,
+    brief: Boolean = false
+): List<NotificationCompat.Action> =
+    fitted(buttonsOf(alert, brief)).map { answerAction(alert, tag, it) }
 
 /** One answer button; a written one offers `choices` to answer with in a tap. */
 internal fun Context.answerAction(
@@ -70,11 +76,13 @@ internal fun answerHint(alert: PushAlert, action: AgentAnswerAction): Int = when
     else -> R.string.answer_input_hint
 }
 
-private const val MAX_BUTTONS = 3
+internal const val MAX_BUTTONS = 3
 
 private fun fitted(buttons: List<AnswerButton>): List<AnswerButton> {
     if (buttons.size <= MAX_BUTTONS) return buttons
-    val (written, picks) = buttons.partition { it.action.written }
+    val kept = buttons.filterNot { it.action == AgentAnswerAction.Always }
+    if (kept.size <= MAX_BUTTONS) return kept
+    val (written, picks) = kept.partition { it.action.written }
     return picks.take(MAX_BUTTONS - written.size) + written
 }
 
@@ -88,7 +96,7 @@ internal val AgentAnswerAction.written: Boolean
     get() = this == AgentAnswerAction.Reply || this == AgentAnswerAction.Input
 
 /** Each button in order: one per choice for a pick, the text box after them. */
-internal fun Context.buttonsOf(alert: PushAlert): List<AnswerButton> =
+internal fun Context.buttonsOf(alert: PushAlert, brief: Boolean = false): List<AnswerButton> =
     alert.actions.flatMap { action ->
         when (action) {
             AgentAnswerAction.Allow ->
@@ -102,6 +110,16 @@ internal fun Context.buttonsOf(alert: PushAlert): List<AnswerButton> =
 
             AgentAnswerAction.Pick ->
                 alert.choices?.choices.orEmpty().map { AnswerButton(action, it.key, it.label) }
+
+            AgentAnswerAction.Always -> listOfNotNull(
+                alert.dialog?.always?.let {
+                    AnswerButton(
+                        action,
+                        it.key,
+                        if (brief) getString(R.string.answer_always) else it.label
+                    )
+                }
+            )
 
             AgentAnswerAction.Input -> listOfNotNull(
                 alert.choices?.let { choices ->

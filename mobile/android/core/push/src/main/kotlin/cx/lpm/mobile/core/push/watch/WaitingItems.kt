@@ -4,6 +4,7 @@ import android.content.Context
 import cx.lpm.mobile.core.data.push.AgentAnswer
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.serverIdsMatch
+import cx.lpm.mobile.core.data.widget.answer
 import cx.lpm.mobile.core.demo.DemoServer
 import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.push.R
@@ -77,17 +78,16 @@ private val AgentWidgetAsk.allows: Boolean
 
 /**
  * The buttons the wait's notification would have: the box for words first on a
- * permission prompt, and last on a question.
+ * permission prompt, and last on a question; "Don't ask again" after Deny.
  */
 internal fun Context.waitingButtons(ask: AgentWidgetAsk): List<WatchButton> {
     val presses = ask.options.map {
+        val keyed =
+            it.action == AgentWidgetAsk.Action.Pick || it.action == AgentWidgetAsk.Action.Always
         WatchButton(
-            id = WatchPress.Answer(
-                it.press,
-                if (it.action == AgentWidgetAsk.Action.Pick) it.key else null
-            ).id,
+            id = WatchPress.Answer(it.action.answer, it.key.takeIf { keyed }).id,
             title = it.label,
-            destructive = it.press == AgentAnswerAction.Deny
+            destructive = it.action == AgentWidgetAsk.Action.Deny
         )
     }
     val input = ask.input ?: return presses
@@ -126,14 +126,9 @@ internal fun WatchPress.Answer.to(agent: WatchAgents.Agent, text: String?): Agen
             AgentAnswerAction.Allow ->
                 ask.options.firstOrNull { it.action == AgentWidgetAsk.Action.Allow }?.key
 
-            else -> option
+            AgentAnswerAction.Deny -> null
+
+            else -> option ?: return null
         }
     )
 }
-
-private val AgentWidgetAsk.Option.press: AgentAnswerAction
-    get() = when (action) {
-        AgentWidgetAsk.Action.Allow -> AgentAnswerAction.Allow
-        AgentWidgetAsk.Action.Deny -> AgentAnswerAction.Deny
-        AgentWidgetAsk.Action.Pick -> AgentAnswerAction.Pick
-    }

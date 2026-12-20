@@ -8,6 +8,9 @@ import UserNotifications
 /// identifiers end with the key of the choice or text box they answer.
 enum AgentAnswerAction: String, CaseIterable, Codable {
     case allow, deny, reply, pick, input
+    /// The yes that stops the same question coming back, as the alert's
+    /// `dialog.always` names it.
+    case always
 
     static let permissionCategory = "lpm.agent.permission"
     static let replyCategory = "lpm.agent.reply"
@@ -26,7 +29,7 @@ enum AgentAnswerAction: String, CaseIterable, Codable {
 
     /// The key of the choice or text box a question's button answers.
     static func option(in identifier: String) -> String? {
-        for action in [pick, input] where identifier.hasPrefix(action.identifier + ".") {
+        for action in [pick, input, always] where identifier.hasPrefix(action.identifier + ".") {
             let option = String(identifier.dropFirst(action.identifier.count + 1))
             return option.isEmpty ? nil : option
         }
@@ -36,6 +39,14 @@ enum AgentAnswerAction: String, CaseIterable, Codable {
     static var allowButton: UNNotificationAction {
         UNNotificationAction(identifier: allow.identifier, title: "Allow", options: [.authenticationRequired],
                              icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+    }
+
+    /// "Don't ask again for `npm test` commands", for the choice `option` names:
+    /// named as the agent words it, so it says how far it goes.
+    static func alwaysButton(_ title: String, option: String) -> UNNotificationAction {
+        UNNotificationAction(identifier: always.identifier(option: option), title: title,
+                             options: [.authenticationRequired],
+                             icon: UNNotificationActionIcon(systemImageName: "checkmark.circle"))
     }
 
     static var denyButton: UNNotificationAction {

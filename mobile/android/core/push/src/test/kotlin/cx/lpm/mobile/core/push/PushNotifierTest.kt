@@ -207,6 +207,42 @@ class PushNotifierTest {
         assertEquals("API", request.alert.title)
     }
 
+    private fun prompt(actions: String, input: String = "") = alert(actions).replace(
+        "\"key\":\"k1\",",
+        "\"key\":\"k1\",\"dialog\":{\"id\":\"d1\",\"allow\":\"Yes\",\"allowKey\":\"1\",$input" +
+            "\"always\":{\"key\":\"2\",\"label\":\"Allow all edits during this session\"}},"
+    )
+
+    @Test
+    fun dontAskAgainTakesTheRemindersPlaceWhenThereIsRoom() = runTest {
+        val (notifier, t) = notifier()
+        val key = t.credentials.loadPushKey()!!
+        notifier.handle(
+            mapOf("blob" to seal(prompt("""["allow","deny"]"""), key), "collapseId" to "c1")
+        )
+        val actions = manager.activeNotifications.single().notification.actions
+        assertEquals(
+            listOf("Allow", "Deny", "Allow all edits during this session"),
+            actions.map { it.title.toString() }
+        )
+        assertTrue(actions.all { it.isAuthenticationRequired })
+        val request = AnswerRequest.from(shadowOf(actions[2].actionIntent).savedIntent)!!
+        assertEquals("always", request.answer?.action?.wire)
+        assertEquals("d1", request.answer?.dialog)
+        assertEquals("2", request.answer?.option)
+
+        // "Tell Claude…", Allow and Deny fill the three.
+        val tells = prompt(
+            """["allow","deny","input"]""",
+            input = "\"inputKey\":\"3\",\"input\":\"Tell Claude\","
+        )
+        notifier.handle(mapOf("blob" to seal(tells, key), "collapseId" to "c1"))
+        assertEquals(
+            listOf("Tell Claude…", "Allow", "Deny"),
+            manager.activeNotifications.single().notification.actions.map { it.title.toString() }
+        )
+    }
+
     @Test
     fun aFinishedAgentOffersAReplyField() = runTest {
         val (notifier, t) = notifier()
