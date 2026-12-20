@@ -127,6 +127,35 @@ fn search_matches_the_title_or_the_opening_prompt_not_the_json_around_it() {
 }
 
 #[test]
+fn search_folds_non_ascii_capitals_in_the_title_and_the_prompt() {
+    let dir = TempDir::new().unwrap();
+    write_v2(
+        dir.path(),
+        &[
+            (
+                "ses_a",
+                ROOT,
+                None,
+                "Überprüfe Zahlungen",
+                10,
+                None,
+                "hello",
+            ),
+            ("ses_b", ROOT, None, "Greeting", 20, None, "Исправь оплату"),
+        ],
+    );
+    let ids = |needle: &str| {
+        page(Some(dir.path()), ROOT, needle, 40)
+            .rows
+            .into_iter()
+            .map(|r| r.session_id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids("überprüfe"), ["ses_a"]);
+    assert_eq!(ids("исправь"), ["ses_b"]);
+}
+
+#[test]
 fn a_placeholder_title_gives_way_to_the_prompt_and_a_full_page_says_more() {
     let dir = TempDir::new().unwrap();
     write_v2(

@@ -71,6 +71,7 @@ mod agent_sessions;
 mod agent_sessions_claude;
 mod agent_sessions_codex;
 mod agent_sessions_cursor;
+mod agent_sessions_fold;
 mod agent_sessions_gemini;
 mod agent_sessions_opencode;
 mod agent_status_screen;
