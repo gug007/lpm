@@ -12,7 +12,7 @@
 // Style matches the rest of the codebase: std::thread + blocking tungstenite, one
 // thread per connection, no tokio in the connection path.
 use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
-use crate::peer::{self, PeerEntry, SharedConfig};
+use crate::peer::{self, PeerEntry, SharedConfig, LAST_FRAME_GRACE};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -27,6 +27,7 @@ use tauri::{Emitter, Manager, State};
 use tungstenite::{Error as WsError, Message, WebSocket};
 
 mod agentfiles;
+mod hostport;
 mod pairqr;
 mod phone;
 mod removal;
@@ -52,7 +53,6 @@ const POLL: Duration = Duration::from_millis(25);
 const LINGER: Duration = Duration::from_millis(250);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3); // per-candidate dial cap when pairing
-const FORGET_GRACE: Duration = Duration::from_millis(300); // for a last frame to leave before disconnecting
 const PAIR_REQUEST_WINDOW: Duration = Duration::from_secs(150); // wait for the other Mac to approve
 const INVOKE_GRACE: Duration = Duration::from_secs(5); // past the host's own deadline, so its error comes back
 const SYNC_TIMEOUT: Duration = Duration::from_secs(60); // digest / fetch round-trip
@@ -759,7 +759,7 @@ impl PeerClientHub {
             .map(|old| self.send_to(old, json!({ "t": "forget" }).to_string()))
             .collect();
         if told.contains(&true) {
-            std::thread::sleep(FORGET_GRACE);
+            std::thread::sleep(LAST_FRAME_GRACE);
         }
         for old in replaced {
             self.stop_conn(&old, "replaced by a new pairing");
@@ -2337,15 +2337,21 @@ fn pin_after_auth(existing: Option<&str>, was_tls: bool, leaf_fp: Option<&str>) 
 /// Record a pin-after-auth fingerprint on the peer entry (locked read-modify-write,
 /// then persist + notify). A no-op when the entry is gone or already holds it.
 fn persist_tls_fp(hub: &PeerClientHub, slug: &str, fp: &str) {
+    persist_entry(hub, slug, |p| {
+        let changed = p.tls_fp.as_deref() != Some(fp);
+        p.tls_fp = Some(fp.to_string());
+        changed
+    });
+}
+
+/// Change a saved machine's entry; saved and shown only when `change` says it
+/// changed something.
+fn persist_entry(hub: &PeerClientHub, slug: &str, change: impl FnOnce(&mut PeerEntry) -> bool) {
     let mut cfg = hub.inner.config.lock().unwrap();
-    let changed = match cfg.peers.iter_mut().find(|p| p.slug == slug) {
-        Some(p) if p.tls_fp.as_deref() != Some(fp) => {
-            p.tls_fp = Some(fp.to_string());
-            true
-        }
-        _ => false,
+    let Some(entry) = cfg.peers.iter_mut().find(|p| p.slug == slug) else {
+        return;
     };
-    if !changed {
+    if !change(entry) {
         return;
     }
     let snapshot = cfg.clone();
@@ -2920,6 +2926,11 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
             }
         }
         "phoneOut" | "phoneClose" => phone::route(conn, &v),
+        "hostPort" => {
+            if let Some(app) = app {
+                hostport::follow(&app.state::<PeerClientHub>(), slug, &v);
+            }
+        }
         "tcpData" | "tcpClose" => {
             let t = v.get("t").and_then(Value::as_str).unwrap_or_default();
             crate::porttunnel::handle_client(slug, t, &v);
@@ -3526,7 +3537,7 @@ pub async fn peer_remove(hub: State<'_, PeerClientHub>, slug: String) -> Result<
     // can't hear it now is told once it can be reached (removal.rs).
     let told = hub.send_to(&slug, json!({ "t": "forget" }).to_string());
     if told {
-        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(FORGET_GRACE)).await;
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(LAST_FRAME_GRACE)).await;
     }
     let tell = if told { Tell::Verify } else { Tell::Now };
     hub.drop_peer(&slug, PEER_REMOVED, tell)?;

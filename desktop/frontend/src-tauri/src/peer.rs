@@ -47,6 +47,7 @@ mod agentturn;
 mod agentwork;
 mod guest;
 mod guestlink;
+mod hostport;
 mod listen;
 mod ownership;
 
@@ -86,6 +87,7 @@ const TAILNET_DISPATCH_TIMEOUT: Duration = Duration::from_secs(90); // ...for a 
 const INSTALL_DISPATCH_TIMEOUT: Duration = Duration::from_secs(20 * 60); // ...for installing the voice engine
 const REPAINT_NUDGE: Duration = Duration::from_millis(80); // grace for a TUI to act on the nudge
 const REPAINT_NUDGE_GAP: Duration = Duration::from_secs(2); // a redraw this recent is still in the next replay
+pub(crate) const LAST_FRAME_GRACE: Duration = Duration::from_millis(300); // for a last frame to leave before a connection drops
 
 /// Advertised in `ready`: this host answers `remotePair` with its own phone
 /// pairing payload. A host that predates it never sends the frame's reply, so the
@@ -479,6 +481,8 @@ struct HostInner {
     listening: AtomicBool,
     guests_only: AtomicBool,
     running: AtomicBool, // a listener is currently bound
+    // What the listener was last started for (peer/listen.rs `target`).
+    applied: Mutex<Option<(listen::Listen, u16)>>,
 }
 
 #[derive(Clone)]
@@ -511,6 +515,7 @@ impl PeerHub {
                 listening: AtomicBool::new(false),
                 guests_only: AtomicBool::new(false),
                 running: AtomicBool::new(false),
+                applied: Mutex::new(None),
             }),
         }
     }
@@ -900,14 +905,18 @@ pub(crate) fn paired_devices(app: &AppHandle) -> Vec<(String, String, bool)> {
         .collect()
 }
 
-fn broadcast(hub: &PeerHub, val: Value) {
+/// True when there was a paired machine connected to send it to.
+fn broadcast(hub: &PeerHub, val: Value) -> bool {
     let payload = val.to_string();
     let clients = hub.inner.clients.lock().unwrap();
+    let mut any = false;
     for c in clients.values().filter(|c| !c.guest) {
+        any = true;
         if let Err(TrySendError::Full(_)) = c.tx.try_send(payload.clone()) {
             c.missed_event.store(true, Ordering::Relaxed);
         }
     }
+    any
 }
 
 /// Sent after events were dropped: a project list change makes every client
@@ -942,10 +951,19 @@ fn ensure_host_id(hub: &PeerHub) {
 /// (Re)start or stop the listener to match the current config. Bumping the
 /// generation retires any previous accept loop and connection threads.
 pub fn apply(hub: &PeerHub, app: &AppHandle) {
+    let cfg = hub.host_config();
+    let sharing = hub.inner.sharing.load(Ordering::SeqCst);
+    // A restart drops every machine connected now, so a listener already up for
+    // exactly this is left alone: arming an invite, for one, changes nothing it
+    // listens on, since the code is read when a pair arrives.
+    let target = listen::target(&cfg, sharing);
+    let last = std::mem::replace(&mut *hub.inner.applied.lock().unwrap(), target.clone());
+    if last == target && hub.inner.running.load(Ordering::Relaxed) {
+        return;
+    }
     let generation = hub.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
     wake_conns(hub, None);
-    let cfg = hub.host_config();
-    let plan = listen::plan(&cfg, hub.inner.sharing.load(Ordering::SeqCst));
+    let plan = target.map(|(plan, _)| plan);
     hub.inner.enabled.store(cfg.enabled, Ordering::Relaxed);
     sync_keep_awake(hub);
     hub.inner
@@ -1366,6 +1384,14 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
     let v: Value = serde_json::from_str(&txt).ok()?;
     let guests_only = hub.inner.guests_only.load(Ordering::Relaxed);
     match v.get("t").and_then(Value::as_str) {
+        // This machine's own invite, pasted here: refused before the code is
+        // spent, so it still works on the machine it was meant for.
+        Some("pair" | "pairRequest") if is_own(hub, &v) => {
+            let _ = ws.send(Message::text(
+                json!({ "t": "error", "error": OWN_INVITE }).to_string(),
+            ));
+            None
+        }
         Some("pair" | "pairRequest") if guests_only => {
             let _ = ws.send(Message::text(control_off_frame()));
             None
@@ -1461,6 +1487,14 @@ fn control_off_frame() -> String {
 
 /// What a machine removed here hears, live or when it next connects.
 pub(crate) const REVOKED: &str = "revoked";
+
+/// What a machine hears when it tries to pair with itself.
+const OWN_INVITE: &str = "own invite";
+
+fn is_own(hub: &PeerHub, v: &Value) -> bool {
+    let id = client_host_id(v);
+    !id.is_empty() && id == hub.host_id()
+}
 
 fn revoked_frame() -> String {
     json!({ "t": "error", "error": REVOKED }).to_string()
@@ -2692,6 +2726,20 @@ pub fn peer_state(
     state_value(&hub, &client)
 }
 
+/// Apply the pane's settings; the port the listener moves to, if it moves.
+fn set_host(host: &mut HostConfig, enabled: bool, port: u16, lan: bool) -> Option<u16> {
+    let moving_to = hostport::moving_to(host, enabled, port);
+    host.enabled = enabled;
+    host.port = port;
+    host.lan = lan;
+    // An invite made before control went off must not come back to life when
+    // it's turned on again, long after whoever it was for gave up.
+    if !enabled {
+        host.pairing_code.clear();
+    }
+    moving_to
+}
+
 #[tauri::command]
 pub async fn peer_host_set_config(
     app: AppHandle,
@@ -2700,14 +2748,16 @@ pub async fn peer_host_set_config(
     port: u16,
     lan: bool,
 ) -> Result<Value, String> {
-    {
+    let moving_to = {
         let mut cfg = hub.inner.config.lock().unwrap();
-        cfg.host.enabled = enabled;
-        cfg.host.port = port;
-        cfg.host.lan = lan;
+        let moving_to = set_host(&mut cfg.host, enabled, port, lan);
         let snapshot = cfg.clone();
         drop(cfg);
         save_config(&snapshot)?;
+        moving_to
+    };
+    if moving_to.is_some_and(|port| hostport::announce(&hub, port)) {
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(LAST_FRAME_GRACE)).await;
     }
     apply(&hub, &app);
     let _ = app.emit("peer-state-changed", ());
@@ -3817,6 +3867,39 @@ mod tests {
             assert_eq!(refusal(hub, &id), REVOKED);
             assert_eq!(load_config().host.revoked, [id]);
         });
+    }
+
+    // An invite pasted into the machine that made it would pair it with itself.
+    #[test]
+    fn a_machine_is_refused_its_own_invite() {
+        with_test_config("own-invite", |hub| {
+            hub.inner.config.lock().unwrap().host.host_id = "47161a3f-host".into();
+            assert!(is_own(
+                hub,
+                &json!({ "t": "pair", "hostId": "47161a3f-host" })
+            ));
+            assert!(!is_own(
+                hub,
+                &json!({ "t": "pair", "hostId": "c70a0704-other" })
+            ));
+            // One too old to say who it is can't be told apart, and pairs as before.
+            assert!(!is_own(hub, &json!({ "t": "pair" })));
+        });
+    }
+
+    #[test]
+    fn turning_control_off_withdraws_the_waiting_invite() {
+        let mut host = HostConfig {
+            enabled: true,
+            lan: true,
+            port: 32302,
+            pairing_code: "0D8B-B028".into(),
+            ..HostConfig::default()
+        };
+        assert_eq!(set_host(&mut host, true, 32302, true), None);
+        assert_eq!(host.pairing_code, "0D8B-B028");
+        assert_eq!(set_host(&mut host, false, 32302, true), None);
+        assert!(host.pairing_code.is_empty());
     }
 
     // A machine that let go of this one itself (`forget`) has nothing to drop.

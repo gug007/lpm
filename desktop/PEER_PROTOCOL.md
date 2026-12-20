@@ -146,6 +146,11 @@ First client frame within 20s, or the host closes the socket.
   remembered in `host.revoked`, newest 64): the client drops the host's entry
   from its own list rather than retrying, and shows that the machine removed it.
   Any other missing record is `unauthorized`, and the client keeps the entry.
+- **Own invite**: a `pair` or `pairRequest` whose `hostId` is the host's own is
+  answered `{ "t": "error", "error": "own invite" }` before the code is looked at,
+  so the invite stays unspent for the machine it was meant for. The client shows
+  "That's this Mac's own invite". A client too old to send `hostId` can't be told
+  apart and pairs as before.
 - **Revoked** (host → client, live): a host that removes a connected device sends
   it the same `{ "t": "error", "error": "revoked" }` before closing, with the same
   effect. An older client reconnects and is told at `auth`.
@@ -1228,6 +1233,16 @@ the peer goes back to it and changes nothing there, which ends the exchange.
 
 `{ "t": "ping" }` / `{ "t": "pong" }`. The client pings every 20s.
 
+## Port moves
+
+A paired client dials the port it paired on. When the host's port changes while
+Allow control stays on, the host first sends every connected paired client
+`{ "t": "hostPort", "port" }`, waits 300 ms for it to leave, then moves the
+listener (which drops them). The client saves `port` on the entry and its
+reconnect dials there (`peer/hostport.rs`, `peerclient/hostport.rs`). A client
+offline at that moment, or one too old to know the frame, keeps the old port
+until it pairs again.
+
 ## Control ownership
 
 A peer is one control surface on the host, under a distinct owner kind `"peer"`
@@ -1352,11 +1367,16 @@ stranger to the guest machine.
 
 Host role:
 - `peer_state() -> { host, peers }`
-- `peer_host_set_config({ enabled, port, lan })`
+- `peer_host_set_config({ enabled, port, lan })` (turning control off cancels a
+  waiting invite; a port change is announced first, see **Port moves**)
 - `peer_host_start_pairing() -> { code, port, hosts[] }` (force-enables server + LAN)
 - `peer_host_cancel_pairing()`
 - `peer_host_revoke_device(id)` (drops live connections for that device)
 - `peer_dispatch_reply({ reqId, ok, value })` (called by the host dispatcher)
+
+Neither `peer_host_set_config` nor `peer_host_start_pairing` restarts a listener
+already up on the same address and port for the same machines, so arming an
+invite or saving unchanged settings keeps every connection.
 
 Client role:
 - `peer_add({ host, port, code, alias }) -> { slug }`

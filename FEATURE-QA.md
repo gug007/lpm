@@ -1645,3 +1645,123 @@ no real ping, crash report or update ever left the machine. All fixes are uncomm
   Covered by code review and unit tests.
 - Support and feedback end to end: it starts a real agent and can open a GitHub pull request.
   Covered by code review.
+
+# Feature QA — Connected Macs (Connections)
+
+Area: Mac-to-Mac connections (Settings → Connections, + → Another computer): pairing by
+invite, by hand and with a nearby Mac, reconnects, removal from either side, and the host's
+own settings.
+
+Setup: three debug instances of this duplicate, Studio Mac (A), MacBook Air (B) and Mac mini
+(C), each with its own `LPM_DIR` under the scratchpad, ports 32301–32303, ping and crash
+reports off. They were paired only with each other. Nearby rows for other Macs on the
+network were hidden in the recordings and never clicked. Videos were narrated with a local
+Kokoro-82M voice. All fixes are uncommitted.
+
+## Cases
+
+| Case | Result |
+| --- | --- |
+| Invite pasted (Settings and + → Another computer), first-sync prompt, projects in the sidebar | Pass |
+| Nearby Mac: matching 6-digit code on both sides, Accept, Deny, requester cancels, "Also control" (both ways, A's control turned on) | Pass after fix #5 (Deny's message) |
+| Host quits and comes back: the client reconnects by itself | Pass (about 12 s) |
+| Disconnect while connected; while the host is offline (told when it's back, within a minute) | Pass |
+| Remove access on the host, live: the client shows "MacBook Air removed this Mac" | Pass |
+| Pairing again with a Mac already paired: one row, no duplicate | Pass |
+| A spent or cancelled invite | Pass (clear message) |
+| Rename, pause and resume a Mac; Disconnect on a two-way row | Pass |
+| An invite pasted into the Mac that made it | Fixed (#1) |
+| Allow control off with an invite waiting | Fixed (#2) |
+| Changing the port with Macs paired | Fixed (#3) |
+| Create invite while other Macs are connected | Fixed (#4) |
+| Wrong port, unreachable address | Fixed (#5, message) |
+
+## Issues fixed
+
+### 1. A Mac can pair with itself
+- Symptom: pasting a Mac's own invite into it paired the Mac with itself: "Studio Mac — Both
+  ways · Connected", its own project listed twice in the sidebar, and an offer to keep its
+  config in sync with itself.
+- Root cause: neither side compared the pairing machine with itself. Only the clipboard
+  offer skipped the Mac's own invite.
+- Fix: `peer.rs` (`authenticate`: a `pair`/`pairRequest` carrying the host's own `hostId` is
+  answered `own invite` before the code is looked at, so the code stays unspent).
+  `src/peer/pairingError.ts` words it. Test: `a_machine_is_refused_its_own_invite`.
+- Verified live: "That's this Mac's own invite. Paste it on the other Mac instead.", the
+  invite still armed, nothing added.
+- Video: ~/Movies/lpm-connection-qa/bug1-pairs-with-itself.mp4
+
+### 2. An invite outlives Allow control
+- Symptom: with Allow control turned off, B still listed "Waiting for another Mac to join"
+  with Copy invite. Pasting it failed with a socket error, and when control was turned on
+  again later the old invite worked.
+- Fix: `peer.rs` (`set_host`: turning control off clears the pairing code). Test:
+  `turning_control_off_withdraws_the_waiting_invite`.
+- Verified live: the row goes away with the switch. Pasted anyway: "Couldn't reach that
+  Mac: lpm isn't open there, or Allow control is off." After control is back on, the old
+  invite is refused as used or replaced.
+- Video: ~/Movies/lpm-connection-qa/bug2-invite-outlives-control.mp4
+
+### 3. Changing the port strands paired Macs
+- Symptom: after B's port changed under More options, A and C kept dialing the old port
+  ("Refused the connection") and never found B again.
+- Root cause: a client only knows the port it paired on, and nothing told it the new one.
+- Fix: new `peer/hostport.rs`: before the listener moves, connected paired Macs get
+  `{ "t": "hostPort", "port" }`, with 300 ms for it to leave (`LAST_FRAME_GRACE`, the wait
+  `forget` already used). New `peerclient/hostport.rs` saves the port on the entry through
+  `persist_entry` (pulled out of `persist_tls_fp`), and the reconnect dials there.
+  Documented in `desktop/PEER_PROTOCOL.md` (Port moves). Tests in both modules.
+- Verified live: A and C both followed to 32312 and were connected again within 1.6 s,
+  and within 1.4 s after the cleanup, then followed it back to 32302.
+- Video: ~/Movies/lpm-connection-qa/bug3-port-change-strands-macs.mp4
+
+### 4. Creating an invite drops every connected Mac
+- Symptom: Create invite on B dropped A to "Connecting…" for about 1.5 s, and a Mac pasting
+  the invite in that moment got "the connection closed before that machine answered".
+- Root cause: `apply()` always restarted the listener and woke every connection to close,
+  even when the listener was already up on the same address, port and audience.
+- Fix: `apply()` in `peer.rs` keeps the target it last started (`listen::target`) and
+  returns early while that listener is up, so arming an invite (here, or the reciprocal
+  one in `peerclient.rs`) and saving unchanged settings no longer drop anyone. A failed
+  bind or a stop still rebinds. Tests: `arming_an_invite_on_a_listener_already_up_keeps_it`,
+  `turning_control_on_or_moving_the_port_restarts_it`.
+- Verified live: polling A's and C's connections every 80 ms while B created an invite,
+  and again while B saved its settings unchanged: no drop either time.
+- Video: ~/Movies/lpm-connection-qa/bug4-invite-drops-connections.mp4
+
+### 5. Pairing errors show raw socket text
+- Symptom: "pairing declined", and "could not reach that machine: Connection refused (os
+  error 61)", while the machine rows already said such things in plain words.
+- Fix: new `src/peer/pairingError.ts` (declined and timed-out name the Mac; refused,
+  timed out, no route and lookup failures say what to check), used by `usePeerConnect.ts`.
+  The socket failures are told apart by the new `src/peer/dialFailure.ts`, which
+  `humanizeError` now shares, so the machine rows also read the Linux and Windows error
+  codes. Tests: `pairingError.test.ts`, `peerStatus.test.ts`.
+- Verified live: "MacBook Air declined the request." and "Couldn't reach that Mac: lpm isn't
+  open there, or Allow control is off."
+- Video: ~/Movies/lpm-connection-qa/bug5-raw-pairing-errors.mp4
+
+## Checks
+
+- `cargo test --lib -- peer`: 389 passed.
+- `npx vitest run src/peer src/components/connections src/demo/defaults.test.ts`: 324 passed.
+  `npx tsc --noEmit`: clean.
+- `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu`: passes (its one
+  warning, in `ci_watch.rs`, was already there).
+- `cargo check --all-targets --no-default-features --features headless` on Linux (Lima):
+  passes; all its warnings are in files I didn't touch.
+- rustfmt and Prettier on my lines only; `peer.rs` and `peerclient.rs` keep their earlier
+  rustfmt diffs.
+- No new Tauri commands and no `cli/` change. lpm Link doesn't pair Macs or set the host's
+  port, so it needed no change.
+
+## Open issues and notes (no fix)
+
+- A Mac that is offline when the host's port changes (or changes while control is off)
+  still keeps the old port; it has to pair again. Discovery could match it by `hostId`.
+- A Mac that already opens this one is listed twice in Your Macs: once as "Can open this
+  Mac's projects" and once as "Nearby — Connect".
+- After the other Mac joins through an invite, B's Add a Mac dialog quietly goes back to
+  "Create invite" with no word that it was used.
+- A pairing error shows twice while the Add a Mac dialog is open: in the dialog and under
+  Your Macs behind it.

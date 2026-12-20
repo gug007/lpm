@@ -32,6 +32,12 @@ pub(crate) fn share_bind(cfg: &HostConfig) -> String {
     }
 }
 
+/// Everything a running listener was started for: where, for whom, which port.
+/// The same target again needs no restart (`apply`).
+pub(crate) fn target(cfg: &HostConfig, sharing: bool) -> Option<(Listen, u16)> {
+    plan(cfg, sharing).map(|p| (p, effective_port(cfg.port)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +95,40 @@ mod tests {
         };
         assert_eq!(plan(&cfg, true), plan(&cfg, false));
         assert!(plan(&cfg, false).unwrap().paired);
+    }
+
+    #[test]
+    fn arming_an_invite_on_a_listener_already_up_keeps_it() {
+        let before = HostConfig {
+            enabled: true,
+            lan: true,
+            port: 32302,
+            ..control_off()
+        };
+        let mut after = before.clone();
+        after.pairing_code = "ABCD-1234".into();
+        after.bind_address = ALL_INTERFACES.into();
+        assert_eq!(target(&before, false), target(&after, false));
+    }
+
+    #[test]
+    fn turning_control_on_or_moving_the_port_restarts_it() {
+        let on = HostConfig {
+            enabled: true,
+            lan: true,
+            port: 32302,
+            ..control_off()
+        };
+        assert_ne!(target(&control_off(), false), target(&on, false));
+        let moved = HostConfig {
+            port: 32312,
+            ..on.clone()
+        };
+        assert_ne!(target(&on, false), target(&moved, false));
+        let loopback = HostConfig {
+            bind_address: LOOPBACK.into(),
+            ..on.clone()
+        };
+        assert_ne!(target(&on, false), target(&loopback, false));
     }
 }

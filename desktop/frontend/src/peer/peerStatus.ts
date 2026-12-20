@@ -1,4 +1,5 @@
 import { MACHINE } from "../machineWords";
+import { type DialFailure, dialFailure } from "./dialFailure";
 import type { PeerClient } from "./usePeerState";
 
 export type StatusTone = "live" | "pending" | "error" | "off";
@@ -28,6 +29,13 @@ export function toneColor(tone: StatusTone): string {
   return TONE_COLORS[tone];
 }
 
+const DIAL_TEXT: Record<DialFailure, string> = {
+  silent: "Not responding — it may be asleep or on another network",
+  refused: "Refused the connection — lpm may not be running there",
+  offNetwork: "Can't be reached from this network",
+  unresolved: "That address doesn't resolve",
+};
+
 // A failure reaches us as whatever the socket, TLS stack, or SSH said, and
 // "Operation timed out (os error 60)" tells nobody which machine to go look at
 // or what to do about it. Rewrite the ones we recognize into what the user can
@@ -36,29 +44,8 @@ export function toneColor(tone: StatusTone): string {
 export function humanizeError(raw: string): string {
   const s = raw.toLowerCase();
   if (!s.trim()) return "Not connected";
-  if (
-    s.includes("timed out") ||
-    s.includes("timeout") ||
-    s.includes("os error 60") ||
-    s.includes("host is down") ||
-    s.includes("did not properly respond")
-  )
-    return "Not responding — it may be asleep or on another network";
-  if (s.includes("connection refused") || s.includes("os error 61"))
-    return "Refused the connection — lpm may not be running there";
-  if (
-    s.includes("no route to host") ||
-    s.includes("network is unreachable") ||
-    s.includes("os error 65") ||
-    s.includes("os error 51")
-  )
-    return "Can't be reached from this network";
-  if (
-    s.includes("nodename nor servname") ||
-    s.includes("name or service not known") ||
-    s.includes("failed to lookup")
-  )
-    return "That address doesn't resolve";
+  const dial = dialFailure(s);
+  if (dial) return DIAL_TEXT[dial];
   if (s.includes("certificate") || s.includes("fingerprint") || s.includes("handshake"))
     return "Its identity doesn't match what we paired with";
   if (s.includes("unauthorized") || s.includes("auth failed") || s.includes("401"))

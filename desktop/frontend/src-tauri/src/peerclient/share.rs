@@ -461,7 +461,7 @@ pub async fn peer_share_leave(
         return Ok(hub.joined_rows());
     }
     if hub.send_to(&slug, json!({ "t": "forget" }).to_string()) {
-        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(FORGET_GRACE)).await;
+        let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(LAST_FRAME_GRACE)).await;
     }
     hub.stop_conn(&slug, "left the shared tab");
     {

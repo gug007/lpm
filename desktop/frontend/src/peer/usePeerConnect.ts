@@ -9,6 +9,7 @@ import {
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { decodeInvite, type PeerInvite } from "./invite";
+import { pairingError } from "./pairingError";
 import type { DiscoveredPeer, PeerClient, PeerHostState } from "./usePeerState";
 
 // The machine we're currently asking to pair with, plus the code to compare once
@@ -63,7 +64,7 @@ export function usePeerConnect({
         await refresh();
         return res?.slug ?? "";
       } catch (err) {
-        setError(String(err));
+        setError(pairingError(String(err)));
         return null;
       } finally {
         setAdding(false);
@@ -109,7 +110,7 @@ export function usePeerConnect({
       setRequest((cur) => (cur ? { ...cur, sas: p?.sas ?? "" } : cur));
     });
     const offFailed = EventsOn("peer-pair-failed", (p: { error: string }) => {
-      setError(p?.error || "Pairing failed.");
+      setError(pairingError(p?.error || "Pairing failed.", requestRef.current?.name));
       setRequest(null);
     });
     return () => {

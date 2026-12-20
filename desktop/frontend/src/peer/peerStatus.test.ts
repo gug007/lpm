@@ -16,6 +16,12 @@ describe("humanizeError", () => {
   it("says what an OS error means for the other machine", () => {
     expect(humanizeError("Operation timed out (os error 60)")).toMatch(/Not responding/);
     expect(humanizeError("Connection refused (os error 61)")).toMatch(/lpm may not be running/);
+    expect(
+      humanizeError(
+        "No connection could be made because the target machine actively refused it. (os error 10061)",
+      ),
+    ).toMatch(/lpm may not be running/);
+    expect(humanizeError("Connection timed out (os error 110)")).toMatch(/Not responding/);
     expect(humanizeError("No route to host (os error 65)")).toMatch(/network/);
   });
 
