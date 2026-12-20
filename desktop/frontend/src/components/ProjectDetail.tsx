@@ -57,6 +57,7 @@ import { useTerminalFontSize } from "../hooks/useTerminalFontSize";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import { getSettings } from "../store/settings";
 import { openListKey } from "../store/zoneLayers";
+import { placeNewActionLast } from "../store/placeNewAction";
 import {
   clearHiddenSessions,
   countPersistedTabs,
@@ -1043,6 +1044,7 @@ export function ProjectDetail({
               setEditingAction(null);
             }}
             onSaved={() => onRefresh()}
+            onCreated={(key) => placeNewActionLast(project.name, key)}
           />
 
           {showHistory && (

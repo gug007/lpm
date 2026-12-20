@@ -234,6 +234,16 @@ export function applyMove(
   return next;
 }
 
+// A new button's position is past every other in its row, but buttons without
+// a position sort after it: it goes last the way a drag there would put it.
+export function moveToEnd(layout: ActionsLayout, id: string): ActionsLayout | null {
+  const group = groupOf(layout, id);
+  if (!group) return null;
+  const list = listOf(layout, group);
+  if (list[list.length - 1] === id) return null;
+  return applyMove(layout, id, { group, index: list.length });
+}
+
 // A zone's buttons take its spot in its row when the zone goes away.
 export function layoutWithoutZone(layout: ActionsLayout, name: string): ActionsLayout {
   const keys = listKeysInLayout(layout, name);

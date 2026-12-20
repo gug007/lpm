@@ -13,7 +13,7 @@ function fieldsOf(def: Def): string[] {
 }
 
 const ACTION_FIELDS = [
-  "actions", "cmd", "cmdLinux", "cmdMacos", "cmdWindows", "color", "confirm", "cwd", "display", "emoji", "env", "inputs", "label",
+  "actions", "app", "cmd", "cmdLinux", "cmdMacos", "cmdWindows", "color", "confirm", "cwd", "display", "emoji", "env", "inputs", "label",
   "labelRefresh", "labelRefreshOnChange", "labelRefreshOnHover", "labelSvg", "layer", "mode", "popup", "port", "portConflict", "position", "primary", "prompt", "reuse", "shortcut",
   "type",
 ].sort();
@@ -46,6 +46,17 @@ describe("config schemas", () => {
     it(`list every action field the app reads in the ${name} file, for actions and terminals alike`, () => {
       expect(fieldsOf(schema.definitions.action)).toEqual(ACTION_FIELDS);
       expect(fieldsOf(schema.definitions.terminal)).toEqual(ACTION_FIELDS);
+    });
+
+    it(`take a mini app as app: or type: app in the ${name} file`, () => {
+      for (const def of [schema.definitions.action, schema.definitions.terminal] as Def[]) {
+        const fields = def.oneOf?.find((branch) => branch.properties)?.properties as Record<
+          string,
+          { type?: string | string[]; enum?: string[] }
+        >;
+        expect(fields.app.type).toEqual(["boolean", "string", "object"]);
+        expect(fields.type.enum).toContain("app");
+      }
     });
 
     it(`list every input field the app reads in the ${name} file`, () => {
