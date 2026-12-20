@@ -53,35 +53,46 @@ struct PairingView: View {
         repairTarget != nil || localOnly || AwayFromHomeCard.worksAnywhere(tailscale, usesApp: usesApp)
     }
 
+    private static let issueAnchor = "pairing-issue"
+
     private var issue: ConnectionIssue? {
         guard model.link.pairing, codeTarget == nil, let issue = model.link.issue, !issue.isConnecting else { return nil }
         return issue
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-                if repairTarget == nil { AwayFromHomeCard(localOnly: $localOnly) }
-                if showsWaysToPair {
-                    NearbyMacsView(discovery: discovery, pairedServerIds: pairedServerIds,
-                                   preferredServerId: repairTarget?.serverId,
-                                   resolvingId: resolvingNearbyId, onPick: selectNearby)
-                    otherWays
-                    if let issue { issueCard(issue) }
-                }
-                if onCancel == nil {
-                    Button {
-                        model.enterDemo()
-                    } label: {
-                        Label("No computer nearby? Try the demo", systemImage: "play.circle")
-                            .font(.subheadline)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    header
+                    if repairTarget == nil { AwayFromHomeCard(localOnly: $localOnly) }
+                    if showsWaysToPair {
+                        NearbyMacsView(discovery: discovery, pairedServerIds: pairedServerIds,
+                                       preferredServerId: repairTarget?.serverId,
+                                       resolvingId: resolvingNearbyId, onPick: selectNearby)
+                        otherWays
+                        if let issue { issueCard(issue).id(Self.issueAnchor) }
                     }
-                    .frame(maxWidth: .infinity)
+                    if onCancel == nil {
+                        Button {
+                            model.enterDemo()
+                        } label: {
+                            Label("No computer nearby? Try the demo", systemImage: "play.circle")
+                                .font(.subheadline)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+            // The card sits under every way to pair, below the fold whenever a few
+            // machines are nearby: a scanned or opened code that failed would
+            // otherwise look like nothing happened.
+            .onChange(of: issue, initial: true) { _, issue in
+                guard issue != nil else { return }
+                withAnimation { proxy.scrollTo(Self.issueAnchor, anchor: .bottom) }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { discovery.start() }

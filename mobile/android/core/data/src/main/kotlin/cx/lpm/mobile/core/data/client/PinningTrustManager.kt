@@ -27,10 +27,24 @@ class PinningTrustManager(
     @Volatile var observed: String? = null
         private set
 
+    // The certificate this connection paired over. The pairing client stays on as
+    // the session's, so without it a later reconnect would still trust the way
+    // pairing did — anything, or the QR's fingerprint — until the app restarts.
+    @Volatile private var pinned: String? = null
+
+    fun adoptObservedPin() {
+        pinned = observed
+    }
+
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
         val leaf = chain?.firstOrNull() ?: throw CertificateException("no server certificate")
         val fingerprint = CertPinning.sha256Hex(leaf.encoded)
         observed = fingerprint
+        pinned?.let {
+            if (fingerprint == it) return
+            onMismatch?.invoke(false)
+            throw CertificateException(LpmClient.IDENTITY_CHANGED_ERROR)
+        }
         if (expected != null) {
             if (fingerprint == expected) return
             onMismatch?.invoke(true)

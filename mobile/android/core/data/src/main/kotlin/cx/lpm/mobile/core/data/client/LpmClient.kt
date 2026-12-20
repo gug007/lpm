@@ -110,6 +110,8 @@ class LpmClient internal constructor(
     /** The leaf-cert fingerprint of this connection's handshake, to pin after auth. */
     val observedFingerprint: String? get() = trust.observed
 
+    internal fun adoptObservedPin() = trust.adoptObservedPin()
+
     /** The address this client dials. */
     val host: String get() = endpoint.host
 

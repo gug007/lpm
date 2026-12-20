@@ -57,6 +57,19 @@ class PinningTrustManagerTest {
     }
 
     @Test
+    fun `once paired, a reconnect to another certificate is an identity change`() {
+        for (tm in listOf(trust(), trust(expected = fingerprint))) {
+            tm.checkServerTrusted(arrayOf(mac), "ECDHE_RSA")
+            tm.adoptObservedPin()
+            tm.checkServerTrusted(arrayOf(mac), "ECDHE_RSA")
+            assertThrows(CertificateException::class.java) {
+                tm.checkServerTrusted(arrayOf(impostor), "ECDHE_RSA")
+            }
+        }
+        assertEquals(listOf(false, false), mismatches)
+    }
+
+    @Test
     fun `no certificate at all is refused`() {
         val tm = trust()
         assertThrows(CertificateException::class.java) {

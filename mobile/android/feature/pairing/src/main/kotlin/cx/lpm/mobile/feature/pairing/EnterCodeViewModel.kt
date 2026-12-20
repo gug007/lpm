@@ -41,16 +41,21 @@ class EnterCodeViewModel @AssistedInject constructor(
 
     private val details = MutableStateFlow(false)
 
+    // Pair was pressed here. Until then the pairing state is whatever came before
+    // this screen — a scanned code that failed — which isn't about what's typed.
+    private val submitted = MutableStateFlow(false)
+
     val uiState: StateFlow<EnterCodeUiState> =
-        combine(session.state, session.link.state, session.link.views, details) {
+        combine(session.state, session.link.state, session.link.views, details, submitted) {
                 s,
                 link,
                 view,
-                showDetails
+                showDetails,
+                submitted
             ->
             EnterCodeUiState(
                 pairing = link.pairing && s.connection == LpmClient.State.Connecting,
-                issue = view.issue?.takeIf { link.pairing && !it.isConnecting },
+                issue = view.issue?.takeIf { submitted && link.pairing && !it.isConnecting },
                 checks = link.checks,
                 showDetails = showDetails
             )
@@ -61,6 +66,7 @@ class EnterCodeViewModel @AssistedInject constructor(
         val f = form
         if (!f.canPair) return false
         details.value = false
+        submitted.value = true
         val (host, port) = f.target
         session.pair(listOf(host), port, f.cleanCode)
         return true

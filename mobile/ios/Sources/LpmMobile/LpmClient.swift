@@ -1923,6 +1923,7 @@ final class LpmClient: NSObject {
                          let features):
                 self.hostFeatures = features
                 self.credential = MacCredential(deviceId: deviceId, token: token)
+                self.pinning.adoptObservedPin()
                 self.pairingCode = nil
                 self.pairRequestName = nil
                 self.replacesDeviceId = nil
@@ -2300,10 +2301,18 @@ final class PinningDelegate: NSObject, URLSessionDelegate, URLSessionWebSocketDe
     private let expected: String?
     private let lock = NSLock()
     private var _observed: String?
+    // The certificate this connection paired over. The pairing client stays on as
+    // the session's, so without it a later reconnect would still trust the way
+    // pairing did — anything, or the QR's fingerprint — until the app restarts.
+    private var _pinned: String?
 
     var observed: String? {
         lock.lock(); defer { lock.unlock() }
         return _observed
+    }
+
+    func adoptObservedPin() {
+        lock.lock(); _pinned = _observed; lock.unlock()
     }
 
     init(pinProvider: (() -> String?)?, expected: String?) {
@@ -2319,10 +2328,18 @@ final class PinningDelegate: NSObject, URLSessionDelegate, URLSessionWebSocketDe
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-        lock.lock(); _observed = fingerprint; lock.unlock()
+        lock.lock(); _observed = fingerprint; let pinned = _pinned; lock.unlock()
 
         let accept = { completionHandler(.useCredential, URLCredential(trust: trust)) }
 
+        if let pinned {
+            if fingerprint == pinned { accept() }
+            else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                client?.notePinMismatch(pairing: false)
+            }
+            return
+        }
         if let expected {
             if fingerprint == expected { accept() }
             else {

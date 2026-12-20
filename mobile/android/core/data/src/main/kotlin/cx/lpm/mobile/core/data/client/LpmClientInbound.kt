@@ -50,6 +50,7 @@ internal fun LpmClient.dispatch(frame: Inbound) {
         is Inbound.Paired -> {
             hostFeatures = frame.features
             credential = LpmClient.Credential(frame.deviceId, frame.token)
+            adoptObservedPin()
             handshake.paired()
             cancelPairGuard()
             set(LpmClient.State.Ready)

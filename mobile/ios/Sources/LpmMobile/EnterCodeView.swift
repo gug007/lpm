@@ -8,6 +8,9 @@ struct EnterCodeView: View {
     @State private var host: String
     @State private var port: String
     @State private var showDetails = false
+    // Pair was pressed here. Until then the pairing state is whatever came before
+    // this screen — a scanned code that failed — which isn't about what's typed.
+    @State private var submitted = false
     @FocusState private var focus: Field?
 
     private enum Field { case code, host, port }
@@ -43,7 +46,7 @@ struct EnterCodeView: View {
     }
 
     private var issue: ConnectionIssue? {
-        guard model.link.pairing, let issue = model.link.issue, !issue.isConnecting else { return nil }
+        guard submitted, model.link.pairing, let issue = model.link.issue, !issue.isConnecting else { return nil }
         return issue
     }
 
@@ -145,6 +148,7 @@ struct EnterCodeView: View {
         guard !cleanCode.isEmpty, !target.host.isEmpty, portIsValid else { return }
         focus = nil
         showDetails = false
+        submitted = true
         model.pair(hosts: [target.host], port: target.port, code: cleanCode)
     }
 }

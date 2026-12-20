@@ -910,11 +910,15 @@ final class AppModel {
         link.pairing = true
         link.host = hosts.first
         connection = .connecting
+        let generation = probeGeneration
         Task { @MainActor in
             // The probe uses the real WebSocket transport, so if none respond the
             // live connection wouldn't either — fail fast and report each host's
             // reason rather than spin on a generic hint for the whole timeout.
             let (winner, outcomes) = await HostProbe.race(hosts, port: port)
+            // Cancelled, or another pairing or Mac took over while it ran: its
+            // result would overwrite that session's state.
+            guard generation == probeGeneration else { return }
             link.noteProbe(outcomes)
             guard let host = winner else {
                 connection = .failed(LpmClient.offlineHint)
@@ -1141,6 +1145,14 @@ final class AppModel {
         pendingRepairMacId = nil
         link.repairMacId = nil
         link.repairReason = nil
+        // A pairing still probing its addresses has no client yet: end it here so
+        // its result can't land on the Mac reconnected below.
+        if link.pairing, client == nil {
+            probeGeneration += 1
+            pendingPairHosts = []
+            link.pairing = false
+            link.host = nil
+        }
         if let client, client.deviceId == nil {
             client.disconnect()
             self.client = nil

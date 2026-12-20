@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,11 +68,20 @@ fun PairingScreen(
     issueCard: IssueCardSlot,
     modifier: Modifier = Modifier
 ) {
+    val scroll = rememberScrollState()
+    // The issue card sits under every way to pair, below the fold whenever a few
+    // machines are nearby: a scanned or opened code that failed would otherwise
+    // look like nothing happened.
+    LaunchedEffect(state.issue) {
+        if (state.issue == null) return@LaunchedEffect
+        withFrameNanos {} // the card is laid out, so the end is past it
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     Column(
         modifier
             .fillMaxSize()
             .background(LpmTheme.colors.systemGroupedBackground)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .then(
                 if (state.adding) {
                     Modifier

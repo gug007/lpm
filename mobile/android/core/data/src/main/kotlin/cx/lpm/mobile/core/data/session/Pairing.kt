@@ -44,10 +44,14 @@ internal class Pairing(private val s: MacSession) {
         pendingPairPort = port.coerceIn(0, MAX_PORT)
         s.link.update { it.copy(pairing = true, host = hosts.firstOrNull()) }
         s.setConnection(LpmClient.State.Connecting)
+        val generation = s.probeGeneration
         s.scope.launch {
             // The probe uses the real transport, so if none respond the live
             // connection wouldn't either — fail fast and report each host's reason.
             val race = s.env.prober.race(hosts, port, HostProber.Identity(expected = fingerprint))
+            // Cancelled, or another pairing or Mac took over while it ran: its
+            // result would overwrite that session's state.
+            if (generation != s.probeGeneration) return@launch
             s.link.noteProbe(race.outcomes)
             val host = race.winner
             if (host == null) {
@@ -152,6 +156,13 @@ internal class Pairing(private val s: MacSession) {
         s.mutableState.update { it.copy(addingMac = false) }
         pendingRepairMacId = null
         s.link.update { it.copy(repairMacId = null, repairReason = null) }
+        // A pairing still probing its addresses has no client yet: end it here so
+        // its result can't land on the Mac reconnected below.
+        if (s.link.state.value.pairing && s.client == null) {
+            s.probeGeneration += 1
+            pendingPairHosts = emptyList()
+            s.link.update { it.copy(pairing = false, host = null) }
+        }
         dropUnauthenticatedClient()
         if (pendingSummary != null) {
             val summary = pendingSummary
