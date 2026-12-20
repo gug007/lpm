@@ -5,7 +5,7 @@ use crate::ci_watch::{outcome, Outcome};
 use crate::pull_request::PrCheck;
 use crate::status::{is_live, StatusEntry, STATUS_DONE, STATUS_WAITING};
 use serde::Serialize;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const MAX_ROUNDS: u32 = 3;
 
@@ -15,6 +15,8 @@ const DONE_GRACE: Duration = Duration::from_secs(3 * 60);
 /// starting, not one that quit.
 const START_GRACE: Duration = Duration::from_secs(90);
 const FIX_WITHIN: Duration = Duration::from_secs(90 * 60);
+/// How long an ended loop still shows, and keeps the pushes it followed quiet.
+pub(crate) const SHOWN_FOR: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -227,6 +229,24 @@ pub(crate) fn alert_text(view: &FixLoop) -> (String, String) {
         format!("Stopped fixing CI: {}", view.detail)
     };
     (title, body)
+}
+
+pub(crate) struct Ended {
+    pub(crate) view: FixLoop,
+    pub(crate) at: Instant,
+    /// The commit it followed last.
+    pub(crate) last: String,
+}
+
+impl Ended {
+    /// Whether its alert said how CI went on the push of `sha` the watcher saw
+    /// at `seen`: one made while it ran, or its last commit. A push after it
+    /// ended is the watcher's to tell.
+    pub(crate) fn covers(&self, branch: &str, sha: &str, seen: Instant) -> bool {
+        self.view.branch == branch
+            && self.at.elapsed() < SHOWN_FOR
+            && (seen <= self.at || self.last == sha)
+    }
 }
 
 #[cfg(test)]

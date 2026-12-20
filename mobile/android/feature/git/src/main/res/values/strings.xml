@@ -95,6 +95,10 @@
     <string name="git_conflict_resolved">resolved</string>
     <string name="git_conflict_used">resolved · used %1$s</string>
     <string name="git_conflict_no_markers">no markers left</string>
+    <string name="git_conflict_ours_deleted">deleted in ours</string>
+    <string name="git_conflict_theirs_deleted">deleted in theirs</string>
+    <string name="git_conflict_both_deleted">deleted in both</string>
+    <string name="git_conflict_binary">binary file</string>
     <string name="git_conflict_spoken">%1$s, %2$s</string>
     <plurals name="git_conflict_count">
         <item quantity="one">%d conflict</item>

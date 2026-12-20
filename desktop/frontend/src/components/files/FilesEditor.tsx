@@ -21,6 +21,7 @@ import type { DiffSource } from "./useDiffView";
 import type { OpenFile } from "./useFileBuffer";
 
 interface FilesEditorProps {
+  focused: boolean;
   file: OpenFile | null;
   value: string;
   absPath: string;
@@ -52,6 +53,7 @@ function mediaOf(path: string | null) {
 }
 
 export function FilesEditor({
+  focused,
   file,
   value,
   absPath,
@@ -64,9 +66,9 @@ export function FilesEditor({
 }: FilesEditorProps) {
   const media = mediaOf(file?.path ?? null);
   // A preview stays decoded while its tab is hidden; a tab comes back often.
-  const preview = useImagePreview(absPath, media === "image", host);
+  const preview = useImagePreview(absPath, media === "image", host, focused);
   const playback = useMediaPreview(absPath, media === "video" || media === "audio" ? media : null, !!host);
-  const pdf = usePdfPreview(absPath, media === "pdf", host);
+  const pdf = usePdfPreview(absPath, media === "pdf", host, focused);
 
   if (!file) {
     return (
@@ -114,11 +116,19 @@ export function FilesEditor({
   if (media === "image") {
     return (
       <GeneratedMedia absPath={absPath} hidden={!!host}>
-        <ImageFileView preview={preview} />
+        <div ref={preview.zoom.surfaceRef} className="h-full">
+          <ImageFileView preview={preview} />
+        </div>
       </GeneratedMedia>
     );
   }
-  if (media === "pdf") return <PdfFileView pdf={pdf} />;
+  if (media === "pdf") {
+    return (
+      <div ref={pdf.zoom.surfaceRef} className="h-full">
+        <PdfFileView pdf={pdf} />
+      </div>
+    );
+  }
   if (file.binary) {
     return (
       <BinaryFilePlaceholder path={file.path}>

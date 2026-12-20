@@ -46,6 +46,7 @@ export function ProjectPRInstructionsEditor({
         titleSave={titleSave}
         descLoad={descLoad}
         descSave={descSave}
+        draftKey={`instructions:project:${projectName}:pr`}
         resetClears
       />
     </div>

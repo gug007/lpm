@@ -14,6 +14,7 @@ interface PRInstructionsFormProps {
   titleSave: (content: string) => Promise<void>;
   descLoad: () => Promise<string>;
   descSave: (content: string) => Promise<void>;
+  draftKey: string;
   // A project's reset clears its texts so the global ones apply again.
   resetClears?: boolean;
 }
@@ -23,16 +24,22 @@ export function PRInstructionsForm({
   titleSave,
   descLoad,
   descSave,
+  draftKey,
   resetClears,
 }: PRInstructionsFormProps) {
-  const title = useYamlEditor(titleLoad, titleSave);
-  const desc = useYamlEditor(descLoad, descSave);
+  const title = useYamlEditor(titleLoad, titleSave, undefined, `${draftKey}:title`);
+  const desc = useYamlEditor(descLoad, descSave, undefined, `${draftKey}:description`);
 
   const handleSave = async () => {
     await Promise.all([
       title.dirty ? title.handleSave() : undefined,
       desc.dirty ? desc.handleSave() : undefined,
     ]);
+  };
+
+  const discard = () => {
+    title.discard();
+    desc.discard();
   };
 
   const handleSaveKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -70,6 +77,7 @@ export function PRInstructionsForm({
         dirty={title.dirty || desc.dirty}
         saving={title.saving || desc.saving}
         error={title.error || desc.error}
+        onDiscard={discard}
         onSave={handleSave}
       />
     </div>

@@ -12,6 +12,7 @@ interface InstructionsEditorProps {
   resetClears?: boolean;
   load: () => Promise<string>;
   save: (content: string) => Promise<void>;
+  draftKey: string;
   onBack: () => void;
   backTitle?: string;
 }
@@ -24,11 +25,12 @@ export function InstructionsEditor({
   resetClears,
   load,
   save,
+  draftKey,
   onBack,
   backTitle = "Settings",
 }: InstructionsEditorProps) {
-  const { content, setContent, dirty, saving, error, handleSave, handleSaveKey } =
-    useYamlEditor(load, save);
+  const { content, setContent, dirty, saving, error, discard, handleSave, handleSaveKey } =
+    useYamlEditor(load, save, undefined, draftKey);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -48,7 +50,7 @@ export function InstructionsEditor({
           onChange={setContent}
           onKeyDown={handleSaveKey}
         />
-        <EditorSaveBar dirty={dirty} saving={saving} error={error} onSave={handleSave} />
+        <EditorSaveBar dirty={dirty} saving={saving} error={error} onDiscard={discard} onSave={handleSave} />
       </div>
     </div>
   );

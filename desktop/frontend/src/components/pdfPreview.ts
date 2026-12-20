@@ -33,12 +33,18 @@ function describe(bytes: number, pages: number): string | null {
 }
 
 // The bytes are read the same way from this Mac, a paired one or an SSH host, and drawn
-// here by PDF.js, so the page looks the same whatever macOS the Mac runs.
-export function usePdfPreview(path: string, active: boolean, host: HostFile | null = null): PdfPreview {
+// here by PDF.js, so the page looks the same whatever macOS the Mac runs. `focused`
+// is as for an image.
+export function usePdfPreview(
+  path: string,
+  active: boolean,
+  host: HostFile | null = null,
+  focused = true,
+): PdfPreview {
   const [pages, setPages] = useState<PdfPage[] | null>(null);
   const [bytes, setBytes] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const zoom = useContentZoom(active);
+  const zoom = useContentZoom(active && focused);
 
   const { zoomReset } = zoom;
   useEffect(() => {

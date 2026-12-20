@@ -56,6 +56,15 @@ class MergeConflictsCardTest {
     }
 
     @Test
+    fun `a file git put no markers in says why it is in conflict`() {
+        val gone = GitConflictFile("gone.ts", conflicts = 0, firstLine = 0, resolved = false, unmarked = "theirsDeleted")
+        val icon = GitConflictFile("icon.png", conflicts = 0, firstLine = 0, resolved = false, unmarked = "binary")
+        show(ReviewRow.MergeConflicts(merge(gone, icon), "main"))
+        compose.onNodeWithContentDescription("gone.ts, deleted in theirs").assertExists()
+        compose.onNodeWithContentDescription("icon.png, binary file").assertExists()
+    }
+
+    @Test
     fun `a file's menu takes a side, and marks one edited by hand`() {
         show(ReviewRow.MergeConflicts(merge(open, clean), "main"))
         compose.onNodeWithContentDescription("Actions for a.ts").performClick()

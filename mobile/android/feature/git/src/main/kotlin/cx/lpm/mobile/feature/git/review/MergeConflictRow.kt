@@ -152,6 +152,14 @@ private fun Menu(file: GitConflictFile, locked: Boolean, onAction: (GitConflictO
 private fun stateLabel(file: GitConflictFile, side: GitConflictSide?): String = when {
     file.resolved && side != null -> stringResource(R.string.git_conflict_used, side.id)
     file.resolved -> stringResource(R.string.git_conflict_resolved)
-    file.conflicts == 0 -> stringResource(R.string.git_conflict_no_markers)
+    file.conflicts == 0 -> stringResource(
+        when (file.unmarked) {
+            "oursDeleted" -> R.string.git_conflict_ours_deleted
+            "theirsDeleted" -> R.string.git_conflict_theirs_deleted
+            "bothDeleted" -> R.string.git_conflict_both_deleted
+            "binary" -> R.string.git_conflict_binary
+            else -> R.string.git_conflict_no_markers
+        }
+    )
     else -> pluralStringResource(R.plurals.git_conflict_count, file.conflicts, file.conflicts)
 }

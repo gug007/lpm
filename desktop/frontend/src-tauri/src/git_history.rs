@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::git::{git_out, name_status_entries_z, status_label};
 use crate::git_mentions::is_commit_hash;
+use crate::gitlines::numstat_entries_z;
 
 const MAX_PAGE: usize = 1000;
 // How far back unpushed commits are looked for: a branch further ahead of
@@ -177,33 +178,16 @@ fn diff_tree(cwd: &str, hash: &str, format: &[&str], paths: &[&str]) -> Result<S
     git_out(cwd, &args)
 }
 
-// `--numstat -z` rows: "added\tremoved\tpath\0", or for a rename
-// "added\tremoved\t\0old\0new\0". Binary files count "-".
-fn parse_numstat(raw: &str) -> Vec<(Option<u64>, Option<u64>)> {
-    let parts: Vec<&str> = raw.split(FIELD).collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < parts.len() {
-        let mut cols = parts[i].splitn(3, '\t');
-        let (Some(a), Some(r), Some(path)) = (cols.next(), cols.next(), cols.next()) else {
-            i += 1;
-            continue;
-        };
-        out.push((a.parse().ok(), r.parse().ok()));
-        i += if path.is_empty() { 3 } else { 1 };
-    }
-    out
-}
-
 #[tauri::command(async)]
 pub fn git_commit_files(cwd: String, hash: String) -> Result<Vec<CommitFile>, String> {
     let names = diff_tree(&cwd, &hash, &["--name-status", "-z"], &[])?;
-    let lines = parse_numstat(&diff_tree(&cwd, &hash, &["--numstat", "-z"], &[])?);
+    let counts = diff_tree(&cwd, &hash, &["--numstat", "-z"], &[])?;
+    let lines = numstat_entries_z(&counts);
     Ok(name_status_entries_z(&names)
         .into_iter()
         .enumerate()
         .map(|(i, (code, old_path, path))| {
-            let (added, removed) = lines.get(i).copied().unwrap_or((None, None));
+            let (added, removed, _) = lines.get(i).copied().unwrap_or_default();
             CommitFile {
                 path: path.to_string(),
                 old_path: old_path.map(str::to_string),
@@ -317,8 +301,12 @@ mod tests {
             ]
         );
         assert_eq!(
-            parse_numstat(counts),
-            vec![(Some(3), Some(1)), (Some(2), Some(2)), (None, None)]
+            numstat_entries_z(counts),
+            vec![
+                (Some(3), Some(1), "src/app.ts"),
+                (Some(2), Some(2), "new.rs"),
+                (None, None, "logo.png"),
+            ]
         );
     }
 }

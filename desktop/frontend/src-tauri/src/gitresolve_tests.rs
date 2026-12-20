@@ -63,14 +63,20 @@ fn write(dir: &Path, name: &str, text: &str) {
     std::fs::write(dir.join(name), text).unwrap();
 }
 
-/// `main` merging `feature`, stopped on three conflicts: two edits on both
-/// sides (f.txt with two blocks) and d.txt, which feature deleted.
-fn stopped_merge() -> (tempfile::TempDir, String) {
+fn repo() -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     git(dir, &["init", "-q", "-b", "main"]);
     git(dir, &["config", "user.email", "t@t"]);
     git(dir, &["config", "user.name", "t"]);
+    tmp
+}
+
+/// `main` merging `feature`, stopped on three conflicts: two edits on both
+/// sides (f.txt with two blocks) and d.txt, which feature deleted.
+fn stopped_merge() -> (tempfile::TempDir, String) {
+    let tmp = repo();
+    let dir = tmp.path();
     write(dir, "f.txt", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n");
     write(dir, "g.txt", "x\n");
     write(dir, "d.txt", "keep\n");
@@ -108,6 +114,39 @@ fn a_stopped_merge_lists_each_file_with_its_conflict_count() {
     assert_eq!((g.conflicts, g.first_line, g.resolved), (1, 1, false));
     let d = file(&state, "d.txt");
     assert_eq!((d.conflicts, d.resolved), (0, false));
+    assert_eq!(d.unmarked, Some(Unmarked::TheirsDeleted));
+    assert_eq!((f.unmarked, g.unmarked), (None, None));
+}
+
+#[test]
+fn a_conflict_without_markers_says_why() {
+    let tmp = repo();
+    let dir = tmp.path();
+    write(dir, "ours gone é.txt", "keep\n");
+    write(dir, "notes.txt", "one\n");
+    write(dir, "icon.png", "PNG\0base");
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-qm", "base"]);
+    git(dir, &["checkout", "-q", "-b", "feature"]);
+    write(dir, "ours gone é.txt", "theirs\n");
+    write(dir, "notes.txt", "theirs\n");
+    write(dir, "icon.png", "PNG\0theirs");
+    git(dir, &["commit", "-qam", "feat"]);
+    git(dir, &["checkout", "-q", "main"]);
+    git(dir, &["rm", "-q", "ours gone é.txt"]);
+    write(dir, "notes.txt", "ours\n");
+    write(dir, "icon.png", "PNG\0ours");
+    git(dir, &["commit", "-qam", "main"]);
+    git(dir, &["merge", "--no-edit", "feature"]);
+    write(dir, "notes.txt", "both\n");
+
+    let state = git_merge_state(dir.to_str().unwrap().into());
+    let reason = |path| file(&state, path).unmarked;
+    assert_eq!(reason("ours gone é.txt"), Some(Unmarked::OursDeleted));
+    assert_eq!(reason("icon.png"), Some(Unmarked::Binary));
+    assert_eq!(reason("notes.txt"), None, "edited clean by hand");
+    let json = serde_json::to_value(&state).unwrap();
+    assert!(json.to_string().contains(r#""unmarked":"oursDeleted""#));
 }
 
 #[test]
@@ -192,11 +231,8 @@ fn quoted_names() -> Vec<&'static str> {
 
 /// `main` merging `feature`, stopped on one conflict in each of `names`.
 fn stopped_merge_on(names: &[&str]) -> (tempfile::TempDir, String) {
-    let tmp = tempfile::tempdir().unwrap();
+    let tmp = repo();
     let dir = tmp.path();
-    git(dir, &["init", "-q", "-b", "main"]);
-    git(dir, &["config", "user.email", "t@t"]);
-    git(dir, &["config", "user.name", "t"]);
     let commit_all = |text: &str| {
         for name in names {
             write(dir, name, text);

@@ -2,11 +2,12 @@
 //! many conflict blocks each still holds, taking one side of a file, and
 //! committing the merge once nothing is left.
 use crate::git::{git_command, git_out};
-use crate::gitconflict::{name_files, unmerged_files};
+use crate::gitconflict::name_files;
 use crate::gitresolve_run::{self, Resolving};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{LazyLock, Mutex};
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +19,19 @@ pub struct ConflictFile {
     pub first_line: u32,
     /// Staged with no markers left.
     pub resolved: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unmarked: Option<Unmarked>,
+}
+
+/// Why a file is still in conflict though git put no markers in it, so it isn't
+/// taken for one already worked through.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Unmarked {
+    OursDeleted,
+    TheirsDeleted,
+    BothDeleted,
+    Binary,
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -62,11 +76,11 @@ pub fn git_merge_state(cwd: String) -> MergeState {
     } else {
         String::new()
     };
-    let unmerged = unmerged_files(&cwd);
+    let unmerged = unmerged_stages(&cwd);
     let mut paths = conflicts_in_msg(&msg);
-    for f in &unmerged {
-        if !paths.contains(f) {
-            paths.push(f.clone());
+    for (path, _) in &unmerged {
+        if !paths.contains(path) {
+            paths.push(path.clone());
         }
     }
     let mut markers = marker_lines(&cwd, &paths);
@@ -74,10 +88,14 @@ pub fn git_merge_state(cwd: String) -> MergeState {
         .into_iter()
         .map(|path| {
             let lines = markers.remove(&path).unwrap_or_default();
+            let stages = unmerged.iter().find(|(p, _)| *p == path).map(|(_, s)| s);
             ConflictFile {
                 conflicts: lines.len() as u32,
                 first_line: lines.first().copied().unwrap_or(0),
-                resolved: lines.is_empty() && !unmerged.contains(&path),
+                resolved: lines.is_empty() && stages.is_none(),
+                unmarked: stages
+                    .filter(|_| lines.is_empty())
+                    .and_then(|s| unmarked(&cwd, s)),
                 path,
             }
         })
@@ -228,6 +246,67 @@ fn marker_lines(cwd: &str, paths: &[String]) -> HashMap<String, Vec<u32>> {
         _ => return HashMap::new(),
     };
     parse_marker_lines(&out)
+}
+
+/// A conflicted path's base, ours and theirs objects, those git holds.
+type Stages = [Option<String>; 3];
+
+/// Every path git still holds as unmerged, repo-root relative, with its stages.
+fn unmerged_stages(cwd: &str) -> Vec<(String, Stages)> {
+    let args = ["ls-files", "-u", "-z", "--full-name", "--", ":/"];
+    parse_stages(&git_out(cwd, &args).unwrap_or_default())
+}
+
+/// `ls-files -u -z` output: `mode object stage\tpath\0`, a path's rows together.
+fn parse_stages(out: &str) -> Vec<(String, Stages)> {
+    let mut found: Vec<(String, Stages)> = Vec::new();
+    for row in out.split('\0') {
+        let Some((meta, path)) = row.split_once('\t') else {
+            continue;
+        };
+        let mut cols = meta.split(' ').skip(1);
+        let (Some(object), Some(Ok(stage @ 1..=3))) =
+            (cols.next(), cols.next().map(str::parse::<usize>))
+        else {
+            continue;
+        };
+        if found.last().is_none_or(|(p, _)| p != path) {
+            found.push((path.to_string(), Stages::default()));
+        }
+        if let Some((_, stages)) = found.last_mut() {
+            stages[stage - 1] = Some(object.to_string());
+        }
+    }
+    found
+}
+
+/// Why a file with no markers is in conflict. One edited clean by hand has no
+/// reason left.
+fn unmarked(cwd: &str, stages: &Stages) -> Option<Unmarked> {
+    match stages {
+        [_, Some(ours), Some(theirs)] => binary(cwd, ours, theirs).then_some(Unmarked::Binary),
+        [Some(_), Some(_), None] => Some(Unmarked::TheirsDeleted),
+        [Some(_), None, Some(_)] => Some(Unmarked::OursDeleted),
+        [Some(_), None, None] => Some(Unmarked::BothDeleted),
+        _ => None,
+    }
+}
+
+/// Whether git has no text to merge between two objects. Remembered, as an object
+/// never changes and the merge is read every couple of seconds while the AI works.
+fn binary(cwd: &str, ours: &str, theirs: &str) -> bool {
+    static KNOWN: LazyLock<Mutex<HashMap<(String, String), bool>>> =
+        LazyLock::new(Default::default);
+    let pair = (ours.to_string(), theirs.to_string());
+    if let Some(&known) = KNOWN.lock().unwrap().get(&pair) {
+        return known;
+    }
+    let Ok(stat) = git_out(cwd, &["diff", "--numstat", ours, theirs]) else {
+        return false;
+    };
+    let binary = stat.starts_with("-\t-\t");
+    KNOWN.lock().unwrap().insert(pair, binary);
+    binary
 }
 
 /// `grep -n -z` output: `path\0line\0text\n` for each match.

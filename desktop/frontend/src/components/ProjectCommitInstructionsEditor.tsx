@@ -32,6 +32,7 @@ export function ProjectCommitInstructionsEditor({
       resetClears
       load={load}
       save={save}
+      draftKey={`instructions:project:${projectName}:commit`}
       onBack={onBack}
       backTitle={backTitle}
     />

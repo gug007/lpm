@@ -5,15 +5,21 @@
 //! file is still on disk, so nothing in the working tree brings that removal back.
 //! And mid-merge, where the stage is kept, a file the merge deleted is in neither
 //! the index nor the working tree: its removal is already staged, and `git add`
-//! refuses the path.
+//! refuses the path. A staged rename is listed under its new name only, so
+//! picking it must take the old name's removal along.
 
 use crate::git::{git_command, git_out, path_args};
 use crate::gitconflict::nul_separated;
+use crate::gitdiscards::staged_renames;
 use std::collections::HashSet;
 use std::path::Path;
 
-/// Removals staged while their files stay on disk.
-pub(crate) struct Removals(Vec<String>);
+/// Removals staged while their files stay on disk, and the staged renames as
+/// (old, new) names.
+pub(crate) struct Removals {
+    kept: Vec<String>,
+    renames: Vec<(String, String)>,
+}
 
 impl Removals {
     /// Read before the stage is cleared.
@@ -22,15 +28,25 @@ impl Removals {
             cwd,
             &["diff", "--cached", "--name-only", "-z", "--diff-filter=D"],
         );
-        Self(deleted.into_iter().filter(|p| on_disk(cwd, p)).collect())
+        Self {
+            kept: deleted.into_iter().filter(|p| on_disk(cwd, p)).collect(),
+            renames: staged_renames(cwd),
+        }
     }
 
-    /// Stages `files`, a picked removal as the removal it was.
+    /// Stages `files`, a picked removal as the removal it was, and a picked
+    /// rename with its old name.
     pub(crate) fn add(&self, cwd: &str, files: &[String]) -> Result<(), String> {
+        let old_names = self
+            .renames
+            .iter()
+            .filter(|(old, new)| files.contains(new) && !files.contains(old))
+            .map(|(old, _)| old);
         let (gone, changed): (Vec<&str>, Vec<&str>) = files
             .iter()
+            .chain(old_names)
             .map(String::as_str)
-            .partition(|f| self.0.iter().any(|r| r == f));
+            .partition(|f| self.kept.iter().any(|r| r == f));
         add(cwd, &changed)?;
         unindex(cwd, &gone)
     }
@@ -38,7 +54,7 @@ impl Removals {
     /// Puts back the removals that weren't picked, once the commit is made.
     pub(crate) fn keep(&self, cwd: &str, files: &[String]) {
         let left: Vec<&str> = self
-            .0
+            .kept
             .iter()
             .map(String::as_str)
             .filter(|r| !files.iter().any(|f| f == r))

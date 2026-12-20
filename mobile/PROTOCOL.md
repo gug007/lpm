@@ -677,16 +677,19 @@ something to work through, the `git` snapshot carries `merge`, and Review Change
 the desktop Merge dialog's conflicts panel above the files:
 
 **MergeState** = `{ "merging": bool, "source": "<what is being merged in>"|"", "files":
-[{ "path", "conflicts": N, "firstLine": N, "resolved": bool }…], "resolving"?: { "line":
+[{ "path", "conflicts": N, "firstLine": N, "resolved": bool, "unmarked"? }…], "resolving"?: { "line":
 "<what the AI is doing>" } }`. `path` is relative to the repository, as in `files`;
 `conflicts` counts the `<<<<<<<` lines left in it and `firstLine` is the first one's
 1-based line (0 when none is left); `resolved` means staged with no markers left.
+`unmarked` says why a file git put no markers in is in conflict: `"oursDeleted"`,
+`"theirsDeleted"`, `"bothDeleted"` or `"binary"`.
 `merging` says a merge is in progress, so it can be continued or aborted; without it the
 conflicts are a rebase's or a stash's, and only the files can be worked through. `merge`
 is absent once every file is resolved, or, while `merging`, once the merge is committed.
 The title is "Merging `source` into `branch`", "Merging `source`" with no branch, or
 "Merge conflicts" with no source; under it "1 of 3 files resolved" and a bar; each file
-ends in "2 conflicts", "no markers left", or "resolved".
+ends in "2 conflicts", "no markers left" ("deleted in ours", "deleted in theirs",
+"deleted in both" or "binary file" when `unmarked` says so), or "resolved".
 
 | Request | Reply |
 |---|---|

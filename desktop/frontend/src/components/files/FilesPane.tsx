@@ -486,6 +486,7 @@ export function FilesPane({
           )}
           {!git.allChanges && !startShown && !git.onBranch && (
             <FilesEditor
+              focused={active && focused}
               file={buffer.file}
               value={buffer.value}
               absPath={absPath ?? ""}

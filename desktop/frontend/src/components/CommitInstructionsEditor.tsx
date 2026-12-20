@@ -22,6 +22,7 @@ export function CommitInstructionsEditor({
       defaultText={DEFAULT_COMMIT_INSTRUCTIONS}
       load={load}
       save={save}
+      draftKey={`instructions:machine:${machine.name ?? ""}:commit`}
       onBack={onBack}
       backTitle={backTitle}
     />

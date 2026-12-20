@@ -1362,7 +1362,7 @@ pub fn generate_branch_name(
     gen_id: String,
 ) -> Result<String, String> {
     let mut commit_log = String::new();
-    let mut diff = git_diff_head(&cwd);
+    let mut diff = uncommitted_diff(&cwd);
     if diff.is_empty() {
         let base = crate::git::git_default_branch(cwd.clone());
         if !base.is_empty() {
@@ -1584,13 +1584,21 @@ pub(crate) fn ropts(
     }
 }
 
-fn git_diff_head(cwd: &str) -> String {
-    crate::osproc::command("git")
-        .args(["diff", "HEAD"])
-        .current_dir(cwd)
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default()
+/// Every uncommitted change as one diff, new files included: an agent's work is
+/// often only new files, which `git diff HEAD` leaves out. New files stop once
+/// there is more than a branch name's prompt takes.
+fn uncommitted_diff(cwd: &str) -> String {
+    let mut diff = crate::git::git_out(cwd, &["diff", "HEAD"]).unwrap_or_default();
+    for file in crate::git::git_changed_files(cwd.to_string()) {
+        if diff.len() > MAX_BRANCH_DIFF {
+            break;
+        }
+        if file.status == "untracked" {
+            diff.push('\n');
+            diff.push_str(&crate::git::new_file_diff(cwd, &file.path));
+        }
+    }
+    diff.trim().to_string()
 }
 
 fn build_action_yaml_prompt(
@@ -1891,5 +1899,29 @@ mod start_cli_tests {
             err.starts_with("lpm-start-cli-no-such-program couldn't start: "),
             "{err}"
         );
+    }
+}
+
+#[cfg(test)]
+mod branch_diff_tests {
+    use super::uncommitted_diff;
+
+    #[test]
+    fn new_files_alone_give_a_diff_to_name_a_branch_by() {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_str().unwrap();
+        let git = |args: &[&str]| {
+            let identity = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            crate::git::git_out(cwd, &[&identity, args].concat()).unwrap()
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+        assert_eq!(uncommitted_diff(cwd), "");
+
+        std::fs::create_dir(dir.path().join("src")).unwrap();
+        std::fs::write(dir.path().join("src/fees.js"), "export const fee = 1;\n").unwrap();
+        let diff = uncommitted_diff(cwd);
+        assert!(diff.contains("src/fees.js"), "{diff}");
+        assert!(diff.contains("+export const fee = 1;"), "{diff}");
     }
 }

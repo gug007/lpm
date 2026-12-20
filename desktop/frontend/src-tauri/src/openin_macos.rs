@@ -1,6 +1,7 @@
 // macOS: apps are bundles under /Applications (or ~/Applications), launched
 // with `open -a`; Terminal and iTerm are driven over AppleScript.
 use super::{format_path_spec, run, InstalledApp};
+use crate::config::shell_quote;
 use std::path::Path;
 use std::process::Command;
 
@@ -180,27 +181,29 @@ pub(crate) fn open_default(abs: &str) -> Result<(), String> {
     run(Command::new("open").arg(abs))
 }
 
-fn shell_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\\''"))
-}
-
 fn applescript_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+/// The text typed into a new terminal window to start it in `path`, as an
+/// AppleScript string holds it.
+fn cd_script(path: &str) -> String {
+    applescript_escape(&format!("cd {}; clear", shell_quote(path)))
+}
+
 fn launch_terminal(path: &str) -> Result<(), String> {
-    let esc = applescript_escape(path);
+    let text = cd_script(path);
     run(Command::new("osascript").args([
         "-e",
-        &format!("tell application \"Terminal\" to do script \"cd {esc}; clear\""),
+        &format!("tell application \"Terminal\" to do script \"{text}\""),
     ]))?;
     run(Command::new("osascript").args(["-e", "tell application \"Terminal\" to activate"]))
 }
 
 fn launch_iterm(path: &str) -> Result<(), String> {
-    let esc = applescript_escape(path);
+    let text = cd_script(path);
     let script = format!(
-        "tell application \"iTerm\"\n  activate\n  create window with default profile\n  tell current session of current window to write text \"cd {esc}; clear\"\nend tell"
+        "tell application \"iTerm\"\n  activate\n  create window with default profile\n  tell current session of current window to write text \"{text}\"\nend tell"
     );
     run(Command::new("osascript").args(["-e", &script]))
 }
@@ -209,4 +212,16 @@ fn launch_ghostty(path: &str) -> Result<(), String> {
     let shell = crate::sys::login_shell();
     let inner = format!("cd {} && exec {shell}", shell_quote(path));
     run(Command::new("open").args(["-na", "Ghostty.app", "--args", "-e", &shell, "-lc", &inner]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_terminal_starts_in_a_folder_whatever_its_name() {
+        assert_eq!(cd_script("/p/My Shop"), "cd '/p/My Shop'; clear");
+        assert_eq!(cd_script("/p/a; touch x"), "cd '/p/a; touch x'; clear");
+        assert_eq!(cd_script("/p/it's \"here\""), r#"cd '/p/it'\\''s \"here\"'; clear"#);
+    }
 }

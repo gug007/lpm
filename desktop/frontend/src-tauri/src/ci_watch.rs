@@ -326,7 +326,7 @@ impl CiWatch {
         let key = (w.repo.clone(), w.branch.clone());
         // A Keep fixing until green loop on the branch says how CI went itself,
         // once, at its end.
-        let looped = crate::ci_fix_loop::quiets(&w.project, &w.branch);
+        let looped = crate::ci_fix_loop::quiets(&w.project, &w.branch, &w.sha, w.since);
         match outcome {
             Outcome::Running => age < GIVE_UP,
             Outcome::Failed => {

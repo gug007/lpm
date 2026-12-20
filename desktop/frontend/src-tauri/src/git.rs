@@ -532,6 +532,11 @@ fn tracked_files(cwd: &str, paths: &[&str]) -> Result<HashSet<String>, String> {
         .collect())
 }
 
+/// An untracked file's diff, all of it added.
+pub(crate) fn new_file_diff(cwd: &str, path: &str) -> String {
+    git_raw(cwd, &["diff", "--no-index", "--", "/dev/null", path])
+}
+
 #[tauri::command(async)]
 pub fn git_diff(cwd: String, files: Vec<String>) -> Result<String, String> {
     if files.is_empty() {
@@ -548,7 +553,7 @@ pub fn git_diff(cwd: String, files: Vec<String>) -> Result<String, String> {
     }
     for f in &files {
         if !tracked_set.contains(f.as_str()) {
-            let d = git_raw(&cwd, &["diff", "--no-index", "--", "/dev/null", f]);
+            let d = new_file_diff(&cwd, f);
             if !d.is_empty() {
                 out.push_str(&d);
                 out.push('\n');
@@ -747,7 +752,7 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
                     None => git_out(cwd, &path_args(&["diff", "HEAD"], &[p])).unwrap_or_default(),
                 }
             } else {
-                git_raw(cwd, &["diff", "--no-index", "--", "/dev/null", p])
+                new_file_diff(cwd, p)
             };
             BatchDiff {
                 path: p.clone(),
@@ -781,20 +786,6 @@ pub(crate) fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|&b| b == 0)
 }
 
-/// Path a renamed file had at HEAD, so the original side resolves to the right
-/// blob. porcelain v1 -z emits a rename as `R.. <dest>` then a `<src>` chunk.
-fn rename_source(cwd: &str, new_path: &str) -> Option<String> {
-    let raw = git_raw(cwd, &[STATUS_PORCELAIN, &["--", new_path]].concat());
-    let entries: Vec<&str> = raw.split('\u{0}').filter(|e| !e.is_empty()).collect();
-    for (i, e) in entries.iter().enumerate() {
-        let b = e.as_bytes();
-        if b.len() >= 2 && (matches!(b[0], b'R' | b'C') || matches!(b[1], b'R' | b'C')) {
-            return entries.get(i + 1).map(|s| s.to_string());
-        }
-    }
-    None
-}
-
 /// HEAD vs working-tree content of one file, for a side-by-side (Monaco) view.
 /// `original` is empty for an added file, `modified` empty for a deleted one.
 #[tauri::command(async)]
@@ -807,11 +798,11 @@ pub fn git_file_diff(
     let mod_bytes = std::fs::read(&work).unwrap_or_default();
 
     let mut orig_bytes = git_bytes(&cwd, &["show", &format!("HEAD:{path}")]);
-    // The rename probe is a full `git status` scan; only a renamed file needs it.
+    // Only a renamed file needs the rename probe.
     // A missing status (legacy caller) keeps the old always-probe behavior.
     let probe = matches!(status.as_deref(), Some("renamed") | None);
     if probe && orig_bytes.is_empty() && work.exists() {
-        if let Some(src) = rename_source(&cwd, &path) {
+        if let Some(src) = crate::gitdiscards::rename_sources(&cwd, &[&path]).first() {
             orig_bytes = git_bytes(&cwd, &["show", &format!("HEAD:{src}")]);
         }
     }
@@ -1052,6 +1043,7 @@ pub fn git_file_diffs(
     let mut stdout =
         std::io::BufReader::new(child.stdout.take().ok_or("cat-file stdout unavailable")?);
 
+    let mut renames = None;
     for f in &files {
         let path = &f.path;
         let (orig, modi) = match &sides {
@@ -1067,10 +1059,11 @@ pub fn git_file_diffs(
                 let modi = std::fs::read(&work).unwrap_or_default();
                 let mut orig = cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{path}"));
                 // A rename's original lives under its old path; probe only when the
-                // new path has no HEAD blob but a working file exists (renames are
-                // rare, so the extra status scan here is fine).
+                // new path has no HEAD blob but a working file exists, once a batch.
                 if f.status.as_deref() == Some("renamed") && orig.is_empty() && work.exists() {
-                    if let Some(src) = rename_source(&cwd, path) {
+                    let renames = renames
+                        .get_or_insert_with(|| crate::gitdiscards::staged_renames(&cwd));
+                    if let Some((src, _)) = renames.iter().find(|(_, new)| new == path) {
                         orig = cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{src}"));
                     }
                 }
@@ -1845,9 +1838,10 @@ fn spawn_remote_poll(
 #[cfg(test)]
 mod tests {
     use super::{
-        cat_file_size, cat_file_spec_ok, coalesce, create_branch, fill_has_remote, git_show_prefix,
-        parse_status_and_files, relative_to, should_ignore, split_diff_by_file, Change, GitStatus,
-        CHANGE_CAP, MAX_COALESCE,
+        cat_file_size, cat_file_spec_ok, coalesce, create_branch, fill_has_remote, git_file_diff,
+        git_file_diffs, git_out, git_show_prefix, parse_status_and_files, relative_to,
+        should_ignore, split_diff_by_file, Change, FileDiffRequest, GitStatus, CHANGE_CAP,
+        MAX_COALESCE,
     };
     use std::time::Instant;
 
@@ -2091,5 +2085,33 @@ mod tests {
         assert!(cat_file_spec_ok("HEAD:file with spaces.txt"));
         assert!(!cat_file_spec_ok("HEAD:weird\nname.txt"));
         assert!(!cat_file_spec_ok("HEAD:weird\rname.txt"));
+    }
+
+    #[test]
+    fn a_staged_rename_diffs_against_its_old_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_str().unwrap();
+        let git = |args: &[&str]| {
+            git_out(cwd, &[&["-c", "user.name=t", "-c", "user.email=t@t"], args].concat()).unwrap()
+        };
+        git(&["init", "-q", "-b", "main"]);
+        std::fs::write(dir.path().join("old.sh"), "echo hi\n").unwrap();
+        std::fs::write(dir.path().join("other.txt"), "x\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "first"]);
+        git(&["mv", "old.sh", "new name.sh"]);
+        std::fs::write(dir.path().join("other.txt"), "y\n").unwrap();
+
+        let one =
+            git_file_diff(cwd.into(), "new name.sh".into(), Some("renamed".into())).unwrap();
+        assert_eq!(one.original, "echo hi\n");
+        let req = FileDiffRequest {
+            path: "new name.sh".into(),
+            status: Some("renamed".into()),
+            old_path: None,
+        };
+        let batch =
+            git_file_diffs(cwd.into(), vec![req], "working".into(), String::new(), None);
+        assert_eq!(batch.unwrap()["new name.sh"].original, "echo hi\n");
     }
 }

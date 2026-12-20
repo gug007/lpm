@@ -33,11 +33,13 @@ export interface ImagePreview {
   onImgError: () => void;
 }
 
-// `host` reads the image from an SSH project's host.
+// `host` reads the image from an SSH project's host. `focused` is whether the zoom
+// shortcuts are its to take: a preview kept loaded while hidden must let them pass.
 export function useImagePreview(
   path: string,
   active: boolean,
   host: HostFile | null = null,
+  focused = true,
 ): ImagePreview {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [bytes, setBytes] = useState(0);
@@ -45,7 +47,7 @@ export function useImagePreview(
   const [undecodable, setUndecodable] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [fit, setFitState] = useState(1);
-  const z = useContentZoom(active);
+  const z = useContentZoom(active && focused);
 
   const { zoomReset } = z;
   useEffect(() => {

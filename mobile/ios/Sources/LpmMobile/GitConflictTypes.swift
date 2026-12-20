@@ -8,6 +8,8 @@ struct GitConflictFile: Identifiable, Equatable {
     /// The line the first of them is on, 0 when none is left.
     let firstLine: Int
     let resolved: Bool
+    /// Why it's in conflict though git put no markers in it: `theirsDeleted`, `binary`…
+    let unmarked: String?
 
     var id: String { path }
 
@@ -16,13 +18,22 @@ struct GitConflictFile: Identifiable, Equatable {
         conflicts = o["conflicts"] as? Int ?? 0
         firstLine = o["firstLine"] as? Int ?? 0
         resolved = o["resolved"] as? Bool ?? false
+        unmarked = o["unmarked"] as? String
     }
 
     /// How the file stands, as the desktop's row says it. `side` is the one it was
     /// resolved with from here.
     func label(side: GitConflictSide?) -> String {
         if resolved { return side.map { "resolved · used \($0.rawValue)" } ?? "resolved" }
-        if conflicts == 0 { return "no markers left" }
+        if conflicts == 0 {
+            return switch unmarked {
+            case "oursDeleted": "deleted in ours"
+            case "theirsDeleted": "deleted in theirs"
+            case "bothDeleted": "deleted in both"
+            case "binary": "binary file"
+            default: "no markers left"
+            }
+        }
         return "\(conflicts) conflict\(conflicts == 1 ? "" : "s")"
     }
 }

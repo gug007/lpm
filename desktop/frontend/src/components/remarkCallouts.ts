@@ -1,4 +1,5 @@
 import type { Root } from "mdast";
+import type { Options as Schema } from "rehype-sanitize";
 
 export const CALLOUT_KINDS = ["note", "tip", "important", "warning", "caution"] as const;
 export type CalloutKind = (typeof CALLOUT_KINDS)[number];
@@ -45,6 +46,17 @@ const callout = (kind: CalloutKind, children: MdNode[]): MdNode => ({
   type: "blockquote",
   data: { hName: "aside", hProperties: { dataCallout: kind } },
   children,
+});
+
+// `schema` letting through what a callout is made of, for a view that sanitizes.
+export const allowCallouts = (schema: Schema): Schema => ({
+  ...schema,
+  tagNames: [...(schema.tagNames ?? []), "aside"],
+  attributes: {
+    ...schema.attributes,
+    aside: [["dataCallout", ...CALLOUT_KINDS]],
+    strong: [["dataCalloutLabel", ...CALLOUT_KINDS]],
+  },
 });
 
 // The words a paragraph opens with, taken off: `**Warning:**`, `**Warning**:`,

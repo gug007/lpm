@@ -45,6 +45,7 @@ function render(state: MergeState, sides: Map<string, ConflictSide> = new Map())
     continueMerge: vi.fn(),
   } as unknown as MergeConflicts;
   const onContinue = vi.fn();
+  const onAbort = vi.fn();
   act(() =>
     root.render(
       <MergeConflictsPanel
@@ -56,7 +57,7 @@ function render(state: MergeState, sides: Map<string, ConflictSide> = new Map())
         ai={{ anyAvailable: false } as ReturnType<typeof useAIPicker>}
         onResolveWithAI={() => {}}
         onCancelAI={() => {}}
-        onAbort={() => {}}
+        onAbort={onAbort}
         onContinue={onContinue}
         onDone={() => {}}
       />,
@@ -64,7 +65,7 @@ function render(state: MergeState, sides: Map<string, ConflictSide> = new Map())
   );
   const button = (label: string) =>
     [...container.querySelectorAll("button")].filter((b) => b.textContent === label);
-  return { conflicts, onContinue, button };
+  return { conflicts, onContinue, onAbort, button };
 }
 
 describe("MergeConflictsPanel", () => {
@@ -94,6 +95,16 @@ describe("MergeConflictsPanel", () => {
     expect(button("Use ours")).toHaveLength(0);
     act(() => button("Continue merge")[0].click());
     expect(onContinue).toHaveBeenCalled();
+  });
+
+  it("asks before an abort throws away what was resolved", () => {
+    const { button, onAbort } = render({ merging: true, source: "x", files: [file("a.ts", 0, true)] });
+    const confirm = () => [...document.querySelectorAll("button")].filter((b) => b.textContent === "Abort merge").pop()!;
+    act(() => button("Abort merge")[0].click());
+    expect(onAbort).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("what was resolved so far is lost");
+    act(() => confirm().click());
+    expect(onAbort).toHaveBeenCalledOnce();
   });
 
   it("offers Mark resolved once a file has no markers left", () => {

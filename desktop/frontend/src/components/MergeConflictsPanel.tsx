@@ -1,8 +1,10 @@
+import { useState } from "react";
 import type { useAIPicker } from "../hooks/useAIPicker";
 import type { MergeConflicts } from "../hooks/useMergeConflicts";
 import { openConflictFile } from "../conflictFileOpen";
 import { progressLabel, remainingFiles } from "../mergeConflicts";
 import { AIPickerButton } from "./ui/AIPickerButton";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ConflictFileRow } from "./ConflictFileRow";
 
 interface MergeConflictsPanelProps {
@@ -33,6 +35,7 @@ export function MergeConflictsPanel({
   onDone,
 }: MergeConflictsPanelProps) {
   const { state, sides, pending } = conflicts;
+  const [confirmingAbort, setConfirmingAbort] = useState(false);
   if (!state) return null;
   const remaining = remainingFiles(state).length;
   const total = state.files.length;
@@ -72,7 +75,7 @@ export function MergeConflictsPanel({
       )}
       <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-4 py-3">
         <button
-          onClick={onAbort}
+          onClick={() => setConfirmingAbort(true)}
           disabled={locked}
           className="text-[12px] text-[var(--accent-red)] transition-colors hover:underline disabled:opacity-40"
         >
@@ -113,6 +116,19 @@ export function MergeConflictsPanel({
           </button>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmingAbort}
+        title="Abort the merge?"
+        body="The branch goes back to how it was before the merge, and what was resolved so far is lost."
+        confirmLabel="Abort merge"
+        variant="destructive"
+        zIndexClassName="z-[70]"
+        onCancel={() => setConfirmingAbort(false)}
+        onConfirm={() => {
+          setConfirmingAbort(false);
+          onAbort();
+        }}
+      />
     </>
   );
 }

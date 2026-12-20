@@ -22,6 +22,7 @@ export function BranchNameInstructionsEditor({
       defaultText={DEFAULT_BRANCH_NAME_INSTRUCTIONS}
       load={load}
       save={save}
+      draftKey={`instructions:machine:${machine.name ?? ""}:branch`}
       onBack={onBack}
       backTitle={backTitle}
     />

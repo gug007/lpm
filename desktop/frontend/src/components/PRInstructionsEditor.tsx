@@ -34,6 +34,7 @@ export function PRInstructionsEditor({
         titleSave={title.save}
         descLoad={description.load}
         descSave={description.save}
+        draftKey={`instructions:machine:${machine.name ?? ""}:pr`}
       />
     </div>
   );

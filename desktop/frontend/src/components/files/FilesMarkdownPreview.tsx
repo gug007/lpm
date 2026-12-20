@@ -1,12 +1,13 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import type { ContentZoom } from "../../hooks/useContentZoom";
 import { joinAbs } from "../../path";
 import { markdownComponents } from "../MessageMarkdown";
+import { allowCallouts, remarkCallouts } from "../remarkCallouts";
 import { FilesMarkdownImage } from "./FilesMarkdownImage";
 import { markdownTarget } from "./markdownLinks";
 
@@ -26,7 +27,9 @@ interface FilesMarkdownPreviewProps extends MarkdownPreviewOptions {
 // GitHub allows inline HTML (centred blocks, sized images, <br>, <details>);
 // the raw pass parses it and the sanitizer keeps GitHub's own allow-list, so a
 // README renders here the way it does there without running its scripts.
-const REHYPE_PLUGINS = [rehypeRaw, rehypeSanitize];
+// GitHub's alerts (`> [!NOTE]`) come through it as callouts.
+const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
+const REHYPE_PLUGINS: Options["rehypePlugins"] = [rehypeRaw, [rehypeSanitize, allowCallouts(defaultSchema)]];
 const IMAGE_CLASS = "my-2 inline-block max-w-full rounded-md";
 const HEADING_RULE =
   "mb-3 border-b border-[var(--border)] pb-1.5 font-semibold first:mt-0";
@@ -113,7 +116,7 @@ export function FilesMarkdownPreview({
         style={{ zoom: zoom.zoom }}
       >
         <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
+          remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={REHYPE_PLUGINS}
           components={components}
         >

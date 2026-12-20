@@ -33,6 +33,7 @@ export function ProjectBranchNameInstructionsEditor({
       resetClears
       load={load}
       save={save}
+      draftKey={`instructions:project:${projectName}:branch`}
       onBack={onBack}
       backTitle={backTitle}
     />

@@ -35,6 +35,8 @@ describe("merge conflicts", () => {
     expect(fileStateLabel(file("a", 3))).toBe("3 conflicts");
     expect(fileStateLabel(file("a", 1))).toBe("1 conflict");
     expect(fileStateLabel(file("a", 0))).toBe("no markers left");
+    expect(fileStateLabel({ ...file("a", 0), unmarked: "theirsDeleted" })).toBe("deleted in theirs");
+    expect(fileStateLabel({ ...file("a", 0), unmarked: "binary" })).toBe("binary file");
     expect(fileStateLabel(file("a", 0, true))).toBe("resolved");
     expect(fileStateLabel(file("a", 0, true), "theirs")).toBe("resolved · used theirs");
     expect(fileStateLabel(file("a", 3), undefined, true)).toBe("");

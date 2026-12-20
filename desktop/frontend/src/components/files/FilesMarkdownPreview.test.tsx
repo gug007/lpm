@@ -117,6 +117,21 @@ describe("FilesMarkdownPreview", () => {
     expect(container.querySelector("a")?.getAttribute("onclick")).toBeNull();
   });
 
+  it("shows GitHub's alerts as callouts, not as quotes with their marker", () => {
+    render("> [!NOTE]\n> Read this first.\n\n> [!WARNING]\n> Careful.\n\n> Just a quote.");
+    const notes = Array.from(container.querySelectorAll("aside[role=note]"));
+    expect(notes.map((n) => n.getAttribute("aria-label"))).toEqual(["Note", "Warning"]);
+    expect(notes[0].textContent).toContain("Read this first.");
+    expect(container.textContent).not.toContain("[!NOTE]");
+    expect(container.querySelector("blockquote")?.textContent).toContain("Just a quote.");
+  });
+
+  it("keeps a raw aside's other attributes out", () => {
+    render('<aside data-callout="other" onclick="x()">hi</aside>');
+    expect(container.querySelector("aside")?.getAttribute("data-callout")).toBeNull();
+    expect(container.querySelector("aside")?.getAttribute("onclick")).toBeNull();
+  });
+
   it("leaves a remote image to the browser", () => {
     render("![logo](https://lpm.cx/logo.png)");
     expect(mocks.readFile).not.toHaveBeenCalled();

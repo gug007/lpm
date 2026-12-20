@@ -32,9 +32,6 @@ interface FileContent {
 }
 
 const NO_BUFFERS: ReadonlyMap<string, DirtyBuffer> = new Map();
-// The watcher echoes our own save within its coalesce window; that event has
-// nothing to reconcile.
-const SAVE_ECHO_MS = 2500;
 
 function loadedFile(path: string, res: FileContent): OpenFile {
   return {
@@ -68,8 +65,9 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
   fileRef.current = file;
   const buffersRef = useRef(buffers);
   buffersRef.current = buffers;
+  const [recheck, setRecheck] = useState(false);
   const savingRef = useRef(false);
-  const savedAtRef = useRef<{ path: string; at: number } | null>(null);
+  const savesRef = useRef(0);
   const reqRef = useRef(0);
 
   const readOnly = file?.writable === false;
@@ -153,6 +151,7 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
   const casWrite = useCallback(
     async (path: string, expected: string, content: string): Promise<boolean> => {
       savingRef.current = true;
+      savesRef.current++;
       setSaving(true);
       try {
         const res = (await WriteFileIfUnchanged(joinAbs(root, path), expected, content)) as {
@@ -160,7 +159,6 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
           currentContent?: string;
         } | null;
         if (res?.written) {
-          savedAtRef.current = { path, at: Date.now() };
           markClean(path, content);
           setConflict((c) => (c?.path === path ? null : c));
           toast.success("Saved");
@@ -224,35 +222,47 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
       ) {
         return;
       }
-      const echo = savedAtRef.current;
-      if (echo && echo.path === f.path && Date.now() - echo.at < SAVE_ECHO_MS) return;
+      // Around one of our own saves the text read may be from before it, so the
+      // file is checked again once the save is in.
+      if (savingRef.current) {
+        setRecheck(true);
+        return;
+      }
       const token = reqRef.current;
-      const held = buffersRef.current.get(f.path);
-      let res: FileContent;
+      const saves = savesRef.current;
+      let next: OpenFile;
       try {
-        res = await read(f.path);
+        next = loadedFile(f.path, await read(f.path));
       } catch (err) {
-        if (token !== reqRef.current || fileRef.current?.path !== f.path || held) return;
-        setFile(blankFile(f.path, false, err instanceof Error ? err.message : String(err)));
+        next = blankFile(f.path, false, err instanceof Error ? err.message : String(err));
+      }
+      const now = fileRef.current;
+      if (token !== reqRef.current || now?.path !== f.path) return;
+      if (saves !== savesRef.current) {
+        setRecheck(true);
         return;
       }
-      if (token !== reqRef.current || fileRef.current?.path !== f.path) return;
-      if (f.error || f.binary || f.tooLarge || res.binary || res.tooLarge) {
-        if (!held) setFile(loadedFile(f.path, res));
+      const held = buffersRef.current.get(f.path);
+      if (now.error || now.binary || now.tooLarge || next.error !== null || next.binary || next.tooLarge) {
+        if (!held) setFile(next);
         return;
       }
-      if (res.content === f.baseline) return;
+      const { baseline, size } = next;
+      if (baseline === now.baseline) return;
       if (held) {
-        setConflict({ path: f.path, theirs: res.content });
+        setConflict({ path: f.path, theirs: baseline });
         return;
       }
-      setFile((cur) =>
-        cur && cur.path === f.path ? { ...cur, baseline: res.content, size: res.size } : cur,
-      );
+      setFile((cur) => (cur && cur.path === f.path ? { ...cur, baseline, size } : cur));
     },
     [read],
   );
   useGitChanged(root, reconcile, active);
+  useEffect(() => {
+    if (!recheck || saving) return;
+    setRecheck(false);
+    void reconcile(null);
+  }, [recheck, saving, reconcile]);
 
   const path = file?.path ?? null;
   const restored = useRef(false);

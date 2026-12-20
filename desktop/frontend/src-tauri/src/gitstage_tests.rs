@@ -157,3 +157,16 @@ fn a_merge_that_deletes_a_file_is_committed() {
     assert!(git_out(&root, &["rev-parse", "-q", "--verify", "HEAD^2"]).is_ok());
     assert_eq!(status(&root), "");
 }
+
+#[test]
+fn a_picked_rename_takes_its_old_name_along() {
+    let (_dir, root) = repo();
+    git_out(&root, &["mv", "a.txt", "b.txt"]).unwrap();
+    write(&root, "c.txt", "c\n");
+
+    git_commit(root.clone(), "rename a".into(), files(&["b.txt"])).unwrap();
+
+    assert_eq!(in_head(&root, "a.txt"), None);
+    assert_eq!(in_head(&root, "b.txt").as_deref(), Some("a"));
+    assert_eq!(status(&root), "?? c.txt");
+}

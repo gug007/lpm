@@ -1,7 +1,8 @@
 //! How many lines a project's uncommitted changes add and remove, for the phone's
 //! terminal header and the desktop's Commit button and dialog. Counted the way
-//! the review screens diff each file: a tracked file against HEAD, an untracked
-//! file as wholly added, a binary file as nothing.
+//! the desktop's Review diffs each file: a tracked file against HEAD, a rename
+//! against its old path, an untracked file as wholly added, a binary file as
+//! nothing.
 use crate::git::ChangedFile;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -81,18 +82,9 @@ fn tracked_counts(cwd: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u
     if tracked.is_empty() {
         return HashMap::new();
     }
-    // Renames split into a delete and an add, as the review screen diffs only
-    // the new path.
     let out = crate::git::git_command(
         cwd,
-        &[
-            "--no-optional-locks",
-            "diff",
-            "HEAD",
-            "--numstat",
-            "--no-renames",
-            "-z",
-        ],
+        &["--no-optional-locks", "diff", "HEAD", "--numstat", "-M", "-z"],
         &[],
     )
     .output();
@@ -102,21 +94,38 @@ fn tracked_counts(cwd: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u
     }
 }
 
-/// Each listed path's `git diff --numstat -z` counts. A binary file's row reads
-/// `-` for both and counts nothing.
+/// Each listed path's `git diff --numstat -z` counts; a binary file's are nothing.
 fn parse_numstat(raw: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u64)> {
-    raw.split('\0')
-        .filter_map(|row| {
-            let mut cols = row.splitn(3, '\t');
-            let (added, removed, path) = (cols.next()?, cols.next()?, cols.next()?);
-            tracked.contains(path).then(|| {
-                (
-                    path.to_string(),
-                    (added.parse().unwrap_or(0), removed.parse().unwrap_or(0)),
-                )
-            })
+    numstat_entries_z(raw)
+        .into_iter()
+        .filter(|(_, _, path)| tracked.contains(path))
+        .map(|(added, removed, path)| {
+            let count = (added.unwrap_or(0), removed.unwrap_or(0));
+            (path.to_string(), count)
         })
         .collect()
+}
+
+/// Walk `--numstat -z` output as (added, removed, path): `added\tremoved\tpath\0`,
+/// or for a rename `added\tremoved\t\0old\0new\0`, listed under its new path.
+/// Binary files count `-`.
+pub(crate) fn numstat_entries_z(raw: &str) -> Vec<(Option<u64>, Option<u64>, &str)> {
+    let mut fields = raw.split('\0');
+    let mut entries = Vec::new();
+    while let Some(row) = fields.next() {
+        let mut cols = row.splitn(3, '\t');
+        let (Some(added), Some(removed), Some(path)) = (cols.next(), cols.next(), cols.next())
+        else {
+            continue;
+        };
+        let path = if path.is_empty() {
+            fields.nth(1).unwrap_or_default()
+        } else {
+            path
+        };
+        entries.push((added.parse().ok(), removed.parse().ok(), path));
+    }
+    entries
 }
 
 fn untracked_lines(path: &Path) -> u64 {
@@ -155,6 +164,16 @@ mod tests {
         assert_eq!(counts["src/a.rs"], (3, 1));
         assert_eq!(counts["logo.png"], (0, 0));
         assert_eq!(counts["new name.txt"], (10, 0));
+    }
+
+    #[test]
+    fn a_rename_counts_its_own_changes_under_its_new_path() {
+        let raw = "1\t0\t\0test.sh\0tools/run tests.sh\02\t2\tsrc/a.rs\0";
+        let tracked: HashSet<&str> = ["tools/run tests.sh", "src/a.rs"].into();
+        let counts = parse_numstat(raw, &tracked);
+        assert_eq!(counts["tools/run tests.sh"], (1, 0));
+        assert_eq!(counts["src/a.rs"], (2, 2));
+        assert!(!counts.contains_key("test.sh"));
     }
 
     #[test]

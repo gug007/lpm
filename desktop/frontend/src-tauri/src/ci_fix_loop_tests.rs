@@ -228,3 +228,18 @@ fn the_apps_read_the_loop_in_camel_case() {
     assert_eq!(json["state"], "watching");
     assert!(json.get("reason").is_none());
 }
+
+#[test]
+fn an_ended_loop_quiets_only_the_pushes_it_followed() {
+    let during = Instant::now();
+    let ended = Ended {
+        view: view(Phase::Passed, 1),
+        at: Instant::now(),
+        last: "b768434".into(),
+    };
+    let after = ended.at + Duration::from_secs(30);
+    assert!(ended.covers("checkout", "ba9dfcb", during));
+    assert!(ended.covers("checkout", "b768434", after));
+    assert!(!ended.covers("checkout", "492f290", after));
+    assert!(!ended.covers("main", "ba9dfcb", during));
+}

@@ -9,14 +9,17 @@ data class GitConflictFile(
     val conflicts: Int,
     /** The line the first of them is on, 0 when none is left. */
     val firstLine: Int,
-    val resolved: Boolean
+    val resolved: Boolean,
+    /** Why it's in conflict though git put no markers in it: `theirsDeleted`, `binary`… */
+    val unmarked: String? = null
 ) {
     companion object {
         fun parse(o: JsonObject): GitConflictFile = GitConflictFile(
             path = o.string("path").orEmpty(),
             conflicts = o.int("conflicts") ?: 0,
             firstLine = o.int("firstLine") ?: 0,
-            resolved = o.bool("resolved") ?: false
+            resolved = o.bool("resolved") ?: false,
+            unmarked = o.string("unmarked")
         )
     }
 }

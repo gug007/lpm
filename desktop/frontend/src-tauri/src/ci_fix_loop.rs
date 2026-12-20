@@ -7,7 +7,7 @@
 use crate::ci_checks::{commit_checks, short_sha, upstream_head};
 use crate::ci_fix_loop_rules::{
     alert_text, describe, fix_verdict, hand_over, read_agent, read_checks, round_prompt, Agent,
-    Checks, Handover,
+    Checks, Ended, Handover, SHOWN_FOR,
 };
 pub use crate::ci_fix_loop_rules::{first_prompt, FixLoop, Phase, MAX_ROUNDS};
 use crate::notifychannels::NotificationEvent;
@@ -30,9 +30,6 @@ const OPEN_WITHIN: Duration = Duration::from_secs(2 * 60);
 const NO_CHECKS: Duration = Duration::from_secs(10 * 60);
 const RUN_WITHIN: Duration = Duration::from_secs(3 * 60 * 60);
 const MAX_MISSES: u32 = 15;
-/// How long an ended loop still shows, and keeps the push watcher's own CI
-/// alerts for its branch quiet: the loop's alert already said how it went.
-const SHOWN_FOR: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Clone)]
 struct Run {
@@ -54,7 +51,7 @@ struct Run {
 #[derive(Default)]
 struct Loops {
     runs: HashMap<String, Run>,
-    ended: HashMap<String, (FixLoop, Instant)>,
+    ended: HashMap<String, Ended>,
 }
 
 fn loops() -> &'static Mutex<Loops> {
@@ -73,14 +70,22 @@ pub fn current(project: &str) -> Option<FixLoop> {
         loops
             .ended
             .get(project)
-            .filter(|(_, at)| at.elapsed() < SHOWN_FOR)
-            .map(|(view, _)| view.clone())
+            .filter(|e| e.at.elapsed() < SHOWN_FOR)
+            .map(|e| e.view.clone())
     })
 }
 
-/// Whether the push watcher should leave `branch` of `project` to the loop.
-pub(crate) fn quiets(project: &str, branch: &str) -> bool {
-    current(project).is_some_and(|view| view.branch == branch)
+/// Whether the push watcher should leave the push of `sha` to `branch` of
+/// `project`, which it saw at `seen`, to the loop.
+pub(crate) fn quiets(project: &str, branch: &str, sha: &str, seen: Instant) -> bool {
+    let loops = loops().lock().unwrap();
+    match loops.runs.get(project) {
+        Some(run) => run.view.branch == branch,
+        None => loops
+            .ended
+            .get(project)
+            .is_some_and(|e| e.covers(branch, sha, seen)),
+    }
 }
 
 /// Arms the loop for `project`, replacing any running there; the fix tab is
@@ -359,11 +364,16 @@ fn end(app: &AppHandle, run: Run, state: Phase, reason: Option<String>) -> FixLo
         ..run.view
     };
     describe(&mut view);
+    let ended = Ended {
+        view: view.clone(),
+        at: Instant::now(),
+        last: run.watched,
+    };
     loops()
         .lock()
         .unwrap()
         .ended
-        .insert(view.project.clone(), (view.clone(), Instant::now()));
+        .insert(view.project.clone(), ended);
     announce(app, &view);
     if state != Phase::Cancelled {
         let (title, body) = alert_text(&view);

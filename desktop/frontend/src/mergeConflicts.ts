@@ -1,3 +1,6 @@
+// Why a file is in conflict though git put no markers in it.
+export type Unmarked = "oursDeleted" | "theirsDeleted" | "bothDeleted" | "binary";
+
 export interface ConflictFile {
   path: string;
   // <<<<<<< lines left in the working copy.
@@ -5,6 +8,7 @@ export interface ConflictFile {
   // 1-based line of the first of them, 0 when none is left.
   firstLine: number;
   resolved: boolean;
+  unmarked?: Unmarked;
 }
 
 export interface MergeState {
@@ -44,10 +48,19 @@ export function progressLabel(state: MergeState): string {
   return `${done} of ${total} file${total === 1 ? "" : "s"} resolved`;
 }
 
+const UNMARKED_LABEL: Record<Unmarked, string> = {
+  oursDeleted: "deleted in ours",
+  theirsDeleted: "deleted in theirs",
+  bothDeleted: "deleted in both",
+  binary: "binary file",
+};
+
 export function fileStateLabel(file: ConflictFile, side?: ConflictSide, legacy = false): string {
   if (legacy) return "";
   if (file.resolved) return side ? `resolved · used ${side}` : "resolved";
-  if (file.conflicts === 0) return "no markers left";
+  if (file.conflicts === 0) {
+    return (file.unmarked && UNMARKED_LABEL[file.unmarked]) ?? "no markers left";
+  }
   return `${file.conflicts} conflict${file.conflicts === 1 ? "" : "s"}`;
 }
 

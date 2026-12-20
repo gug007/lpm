@@ -45,12 +45,9 @@ pub(crate) fn in_head(cwd: &str, paths: &[&str]) -> Result<HashSet<String>, Stri
     Ok(lines(&git_out(cwd, &args)?).into_iter().collect())
 }
 
-/// What the staged renames ending at one of `paths` were called at HEAD. Asked
-/// of the whole index, since a rename can't be seen from its new name alone.
-pub(crate) fn rename_sources(cwd: &str, paths: &[&str]) -> Vec<String> {
-    if paths.is_empty() {
-        return Vec::new();
-    }
+/// The staged renames as (old, new) names. Asked of the whole index, since a
+/// rename can't be seen from its new name alone.
+pub(crate) fn staged_renames(cwd: &str) -> Vec<(String, String)> {
     let args = [
         "diff",
         "--cached",
@@ -62,8 +59,19 @@ pub(crate) fn rename_sources(cwd: &str, paths: &[&str]) -> Vec<String> {
     let raw = git_out(cwd, &args).unwrap_or_default();
     name_status_entries_z(&raw)
         .into_iter()
-        .filter(|(_, _, path)| paths.contains(path))
-        .filter_map(|(_, old, _)| old.map(String::from))
+        .filter_map(|(_, old, new)| Some((old?.to_string(), new.to_string())))
+        .collect()
+}
+
+/// What the staged renames ending at one of `paths` were called at HEAD.
+pub(crate) fn rename_sources(cwd: &str, paths: &[&str]) -> Vec<String> {
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    staged_renames(cwd)
+        .into_iter()
+        .filter(|(_, new)| paths.contains(&new.as_str()))
+        .map(|(old, _)| old)
         .collect()
 }
 

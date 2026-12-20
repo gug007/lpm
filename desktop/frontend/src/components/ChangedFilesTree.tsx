@@ -347,13 +347,17 @@ const FileRow = memo(function FileRow({
         >
           <UndoIcon />
         </button>
-        <span
-          className={`shrink-0 text-[11px] text-[var(--text-muted)] transition-transform duration-150 ${
+        <button
+          type="button"
+          onClick={() => handlers.clickFile(node.path)}
+          aria-expanded={expanded}
+          aria-label={`${expanded ? "Hide" : "Show"} the diff of ${node.name}`}
+          className={`shrink-0 text-[11px] text-[var(--text-muted)] transition-transform duration-150 hover:text-[var(--text-primary)] ${
             expanded ? "rotate-90" : ""
           }`}
         >
           &#9654;
-        </span>
+        </button>
       </div>
       {expanded && (
         <DiffViewer
