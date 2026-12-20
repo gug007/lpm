@@ -42,6 +42,7 @@ pub(crate) fn summaries(
             }
         };
         let recency = recency_sql(&columns);
+        let lower = crate::agent_sessions_fold::lower_fn(&connection);
 
         let mut filters = vec![CWD_FILTER.to_string()];
         if has("archived") {
@@ -65,7 +66,7 @@ pub(crate) fn summaries(
         ]
         .iter()
         .filter(|name| has(name))
-        .map(|name| format!("LOWER(COALESCE({name},'')) LIKE ?2 ESCAPE '\\'"))
+        .map(|name| format!("{lower}(COALESCE({name},'')) LIKE ?2 ESCAPE '\\'"))
         .collect::<Vec<_>>();
         let where_clause = if needle.is_empty() || searchable.is_empty() {
             base.clone()
