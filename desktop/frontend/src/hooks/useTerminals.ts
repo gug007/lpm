@@ -403,7 +403,8 @@ export function useTerminals(
       clearRatioForwardTimer();
       cancelPendingInjects();
       cancelAllReconnects();
-      // A mirror window adopts the owner's PTYs; closing it must not stop them.
+      // A mirror window adopts the owner's PTYs, and a crash leaves them to the
+      // recovery screen; neither closing must stop them.
       if (IS_MIRROR_WINDOW || interfaceDown()) return;
       // Pending-close tabs aren't in the tree, so the loop below won't stop
       // their PTYs — finalize each now so nothing orphans on unmount/quit.

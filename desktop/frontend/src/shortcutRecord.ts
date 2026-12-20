@@ -69,9 +69,9 @@ function claimedByInputMethod(e: KeyEventLike): boolean {
 export function captureShortcut(
   e: KeyEventLike,
   reserved?: ReadonlySet<string>,
+  allowed?: ReadonlySet<string>,
   mac: boolean = isMac,
   linux: boolean = isLinux,
-  allowed?: ReadonlySet<string>,
 ): CaptureResult {
   if (MODIFIER_KEYS.includes(e.key)) return { kind: "ignore" };
   if (mac) {

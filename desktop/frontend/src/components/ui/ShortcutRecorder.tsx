@@ -9,6 +9,7 @@ interface ShortcutRecorderProps {
   value: string;
   onChange: (next: string) => void;
   reserved?: ReadonlySet<string>;
+  allowed?: ReadonlySet<string>;
   // Reads a key press while recording; lpm's own shortcuts by default.
   capture?: (event: KeyboardEvent) => CaptureResult;
   // What the button says for `value`.
@@ -26,11 +27,12 @@ export function ShortcutRecorder({
   value,
   onChange,
   reserved,
+  allowed,
   capture,
   label = shortcutLabel,
   dimmed = false,
 }: ShortcutRecorderProps) {
-  const { recording, hint, toggle } = useShortcutCapture({ reserved, capture, onCapture: onChange });
+  const { recording, hint, toggle } = useShortcutCapture({ reserved, allowed, capture, onCapture: onChange });
   const text = label(value);
 
   return (

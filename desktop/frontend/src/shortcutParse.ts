@@ -233,7 +233,7 @@ const RESERVED_PC_PHYSICAL = new Set([...RESERVED_PC].map(physicalIdOf));
 
 // Configurable hotkey combos aren't in the reserved sets;
 // callers that must block them (the action wizard) pass them via `extra`.
-// `allowed` frees combos of lpm's own reserved set, never of `extra`.
+// `allowed` frees some of lpm's own macOS combos, as PANE_MAY_TAKE does.
 export function isReservedShortcut(
   s: KeyboardShortcut,
   extra?: ReadonlySet<string>,
@@ -242,8 +242,7 @@ export function isReservedShortcut(
 ): boolean {
   if (!mac) {
     const id = shortcutIdentity(s, false);
-    const has = (set: Iterable<string> | undefined) => [...(set ?? [])].some((e) => physicalIdOf(e) === id);
-    return (RESERVED_PC_PHYSICAL.has(id) && !has(allowed)) || has(extra);
+    return RESERVED_PC_PHYSICAL.has(id) || [...(extra ?? [])].some((e) => physicalIdOf(e) === id);
   }
   const id = canonicalShortcut(s);
   return (reservedShortcuts(mac).has(id) && !allowed?.has(id)) || (extra?.has(id) ?? false);

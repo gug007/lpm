@@ -4,6 +4,7 @@ import { captureShortcut, type CaptureResult } from "../shortcutRecord";
 
 interface Options {
   reserved?: ReadonlySet<string>;
+  allowed?: ReadonlySet<string>;
   // Reads a key press while recording; lpm's own shortcuts by default.
   capture?: (event: KeyboardEvent) => CaptureResult;
   onCapture: (canonical: string) => void;
@@ -18,7 +19,7 @@ interface ShortcutCapture {
 // Records a keyboard combo. WKWebView doesn't focus a <button> on click, so a
 // button-level onKeyDown never fires — we listen on window in the capture phase
 // while recording, which also blocks the combo from reaching lpm's own shortcuts.
-export function useShortcutCapture({ reserved, capture, onCapture }: Options): ShortcutCapture {
+export function useShortcutCapture({ reserved, allowed, capture, onCapture }: Options): ShortcutCapture {
   const [recording, setRecording] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
 
@@ -32,7 +33,7 @@ export function useShortcutCapture({ reserved, capture, onCapture }: Options): S
         setHint(null);
         return;
       }
-      const result = capture ? capture(event) : captureShortcut(event, reserved);
+      const result = capture ? capture(event) : captureShortcut(event, reserved, allowed);
       if (result.kind === "ignore") return;
       if (result.kind === "hint") {
         setHint(result.text);

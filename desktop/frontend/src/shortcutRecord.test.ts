@@ -15,9 +15,9 @@ const press = (key: string, mods: Mods = {}, code = "") => ({
 });
 
 const pc = (key: string, mods: Mods = {}, reserved?: ReadonlySet<string>) =>
-  captureShortcut(press(key, mods), reserved, false);
+  captureShortcut(press(key, mods), reserved, undefined, false);
 const mac = (key: string, mods: Mods = {}, reserved?: ReadonlySet<string>) =>
-  captureShortcut(press(key, mods), reserved, true);
+  captureShortcut(press(key, mods), reserved, undefined, true);
 
 describe("captureShortcut on macOS", () => {
   it("records ⌘ and ⌥ chords as before", () => {
@@ -28,7 +28,7 @@ describe("captureShortcut on macOS", () => {
 
   it("records an ⌥ letter chord by its physical key, not the character ⌥ types", () => {
     const optionPress = (key: string, code: string) =>
-      captureShortcut(press(key, { meta: true, alt: true }, code), undefined, true);
+      captureShortcut(press(key, { meta: true, alt: true }, code), undefined, undefined, true);
     expect(optionPress("∆", "KeyJ")).toEqual({ kind: "capture", canonical: "cmd+alt+j" });
     expect(optionPress("Dead", "KeyE")).toEqual({ kind: "capture", canonical: "cmd+alt+e" });
     expect(optionPress("¡", "Digit1")).toEqual({ kind: "capture", canonical: "cmd+alt+1" });
@@ -44,7 +44,7 @@ describe("captureShortcut on macOS", () => {
 
   it("lets the pane shortcuts take back ⌘⌥↑ / ⌘⌥↓ while other rows stay away from the Files chords", () => {
     const pane = (key: string, mods: Mods, reserved?: ReadonlySet<string>) =>
-      captureShortcut(press(key, mods), reserved, true, false, PANE_MAY_TAKE);
+      captureShortcut(press(key, mods), reserved, PANE_MAY_TAKE, true, false);
     expect(pane("ArrowDown", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowdown" });
     expect(pane("ArrowUp", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowup" });
     expect(pane("ArrowUp", { meta: true, alt: true }, new Set(["cmd+alt+arrowup"]))).toEqual({
@@ -66,11 +66,11 @@ describe("captureShortcut on Linux and Windows", () => {
   });
 
   it("records the Latin letter of the physical key on non-Latin layouts", () => {
-    expect(captureShortcut(press("О", { ctrl: true, shift: true }, "KeyJ"), undefined, false)).toEqual({
+    expect(captureShortcut(press("О", { ctrl: true, shift: true }, "KeyJ"), undefined, undefined, false)).toEqual({
       kind: "capture",
       canonical: "cmd+j",
     });
-    expect(captureShortcut(press("о", { ctrl: true }, "KeyJ"), undefined, false)).toEqual({
+    expect(captureShortcut(press("о", { ctrl: true }, "KeyJ"), undefined, undefined, false)).toEqual({
       kind: "hint",
       text: "Ctrl+J is kept for the terminal. Add Shift",
     });
@@ -101,7 +101,7 @@ describe("captureShortcut on Linux and Windows", () => {
   });
 
   it("refuses the input method's Ctrl+Shift+U on Linux only", () => {
-    const linux = (key: string, mods: Mods) => captureShortcut(press(key, mods, "KeyU"), undefined, false, true);
+    const linux = (key: string, mods: Mods) => captureShortcut(press(key, mods, "KeyU"), undefined, undefined, false, true);
     expect(linux("U", { ctrl: true, shift: true })).toEqual({
       kind: "hint",
       text: "Ctrl+Shift+U is reserved by the system",
