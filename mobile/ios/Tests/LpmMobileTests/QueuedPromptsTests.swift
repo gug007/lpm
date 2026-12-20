@@ -24,4 +24,11 @@ final class QueuedPromptsTests: XCTestCase {
         XCTAssertEqual(refused?.terminal, "lpm-3")
         XCTAssertEqual(refused?.text, "Run the tests")
     }
+
+    func testTheTraySaysWhatHoldsTheQueue() {
+        XCTAssertEqual(queueHold(.error, label: "Claude"), "Paused · Claude hit a problem · Send now sends it anyway")
+        XCTAssertEqual(queueHold(.needsYou, label: "Claude"), "Waiting for your answer in Claude")
+        XCTAssertNil(queueHold(.working, label: "Claude"))
+        XCTAssertNil(queueHold(nil, label: "Claude"))
+    }
 }

@@ -211,6 +211,49 @@ class AgentListContentTest {
         onNode(hasTextEqualTo("Deny")).assertExists()
     }
 
+    private val dontAsk = question.copy(
+        question = "Run this command?",
+        details = "npm test",
+        options = listOf(
+            AgentWidgetAsk.Option(AgentWidgetAsk.Action.Allow, "1", "Allow"),
+            AgentWidgetAsk.Option(AgentWidgetAsk.Action.Deny, "", "Deny"),
+            AgentWidgetAsk.Option(
+                AgentWidgetAsk.Action.Always,
+                "2",
+                "Don't ask again for `npm test` commands"
+            )
+        ),
+        written = false
+    )
+
+    @Test
+    fun `a prompt that can stop asking offers Don't ask again under Deny and Allow`() =
+        runWidgetTest {
+            setAppWidgetSize(DpSize(340.dp, 380.dp))
+            setContext(context)
+            provideComposable { AgentListContent(asking(dontAsk), now) }
+
+            onNode(hasTextEqualTo("Allow")).assertExists()
+            onNode(hasTextEqualTo("Deny")).assertExists()
+            onNode(hasTextEqualTo("Don't ask again for `npm test` commands")).assertExists()
+        }
+
+    @Test
+    fun `Don't ask again sends its own key and takes a button's room`() {
+        val item = agentWidgetItems(asking(dontAsk)).first()
+        val press = context.answerIntent(dontAsk.options[2], item, locked = false)!!
+        val answer = WidgetAnswerExtra.from(press)!!
+        assertEquals(AgentWidgetAsk.Action.Always, answer.action)
+        assertEquals("2", answer.option)
+        assertFalse(press.filterEquals(context.answerIntent(dontAsk.options[0], item, false)!!))
+
+        val plain = dontAsk.copy(options = dontAsk.options.take(2))
+        val fits = { ask: AgentWidgetAsk ->
+            AgentAskFit.of(context, ask, others = 8, heightDp = 340f, widthDp = 308f).rows
+        }
+        assertTrue(fits(dontAsk) < fits(plain))
+    }
+
     @Test
     fun `a short large widget gives up rows, then answers the chat also has`() {
         val many = question.copy(

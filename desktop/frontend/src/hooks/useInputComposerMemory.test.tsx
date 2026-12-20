@@ -67,6 +67,8 @@ beforeEach(() => {
   useAppStore.setState({ projects: [{ name: "web", isRemote: false } as ProjectInfo] });
   readSessions.mockReset();
   readSessions.mockResolvedValue({
+    exists: true,
+    dir: "/sandbox/memory/web",
     sessions: [{ name: "auth-refactor", title: "Rework login", updatedAt: 0, content: "" }],
   });
   container = document.createElement("div");

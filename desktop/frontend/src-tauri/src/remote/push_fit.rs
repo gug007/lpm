@@ -3,8 +3,9 @@
 //! more) beside ~110 bytes of its own, so a plaintext past ~2,960 bytes is
 //! refused. A finished turn's `answer` is the field that runs that long: it's cut
 //! to the room the rest leaves, keeping its start and its closing paragraph. A
-//! question's choices give up their descriptions, then the lines about it; a
-//! dialog that still doesn't fit goes with the answers that need it.
+//! question's choices give up their descriptions, a permission prompt its "don't
+//! ask again", then the lines about it; a dialog that still doesn't fit goes
+//! with the answers that need it.
 use super::push_detail::{closes_fence, fence_marks};
 use serde_json::{Map, Value};
 
@@ -48,6 +49,11 @@ fn slim_dialog(fields: &mut Map<String, Value>, budget: usize) {
     {
         for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
             choice.remove("description");
+        }
+    }
+    if size(fields) > budget {
+        if let Some(dialog) = fields.get_mut("dialog").and_then(Value::as_object_mut) {
+            dialog.remove("always");
         }
     }
     if size(fields) > budget {
@@ -230,6 +236,28 @@ mod tests {
                 "inputKey": "3",
             },
         })
+    }
+
+    #[test]
+    fn a_permission_prompt_gives_up_dont_ask_again_before_its_details() {
+        let mut v = json!({
+            "project": "storefront",
+            "status": "Waiting",
+            "actions": ["allow", "deny"],
+            "dialog": {
+                "id": "0123456789abcdef",
+                "question": "Do you want to proceed?",
+                "details": ["npm test"],
+                "allow": "Yes",
+                "allowKey": "1",
+                "always": { "key": "2", "label": "Don't ask again for npm test commands" },
+            },
+        });
+        let full = v.to_string().len();
+        fit_within(&mut v, full - 20);
+        assert!(v["dialog"].get("always").is_none());
+        assert_eq!(v["dialog"]["details"], json!(["npm test"]));
+        assert_eq!(v["actions"], json!(["allow", "deny"]));
     }
 
     #[test]

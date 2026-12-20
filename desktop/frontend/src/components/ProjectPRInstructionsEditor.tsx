@@ -37,7 +37,7 @@ export function ProjectPRInstructionsEditor({
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="PR instructions"
-        description="Custom instructions for this project's AI pull request titles and descriptions. Leave blank to use the global default."
+        description="Custom instructions for this project's AI pull request titles and descriptions. Leave blank to follow the global instructions or this repo's own rules."
         back={{ label: backTitle, onClick: onBack }}
       />
 

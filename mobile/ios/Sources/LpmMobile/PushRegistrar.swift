@@ -9,7 +9,8 @@ import CryptoKit
 /// socket leaves every other saved Mac silent, and a notification-preference
 /// change reaches only the Mac in front of you. This sweep opens a short-lived
 /// connection to each *other* saved Mac, sends the same idempotent `apnsToken`
-/// frame, and hangs up.
+/// frame, and hangs up. A Mac that can start this phone's Live Activity is told
+/// the push-to-start token in the same visit, or that Lock Screen agents are off.
 ///
 /// A Mac is skipped once it has acknowledged the current registration: the
 /// acknowledged signature (token + environment + key + prefs) is remembered per
@@ -33,6 +34,10 @@ final class PushRegistrar {
         let ci: Bool
         /// Projects heard less about: "waiting" or "off", by project name.
         let projects: [String: String]
+        /// Lock Screen agents are on.
+        let live: Bool
+        /// What a Mac starts this phone's Live Activity with; nil before iOS 17.2.
+        let liveStart: String?
     }
 
     /// The state a sweep runs against, read fresh when it starts rather than when
@@ -142,7 +147,12 @@ final class PushRegistrar {
                 onIdentity?(localId, serverId, serverName, platform)
             }
         ) { client, done in
-            client.onApnsToken = done
+            client.onApnsToken = { ok in
+                let starts = client.hostFeatures.contains(LpmClient.liveActivityStartFeature)
+                guard ok, starts, !p.live || p.liveStart != nil else { return done(ok) }
+                client.onLiveActivity = done
+                client.sendLiveActivity(on: p.live, token: nil, startToken: p.liveStart, env: p.env)
+            }
             client.sendApnsToken(token: p.token, env: p.env, key: p.key,
                                  notifyWaiting: p.waiting,
                                  notifyDone: p.done,
@@ -172,7 +182,8 @@ final class PushRegistrar {
             .joined()
         // Levels only when set, so a phone without any keeps the signature it had.
         let levels = p.projects.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
-        let material = "\(p.token)|\(p.env)|\(p.key)|\(bits)" + (levels.isEmpty ? "" : "|\(levels)")
+        let live = p.live ? "live=\(p.liveStart ?? "")" : "live=off"
+        let material = "\(p.token)|\(p.env)|\(p.key)|\(bits)" + (levels.isEmpty ? "" : "|\(levels)") + "|\(live)"
         return SHA256.hash(data: Data(material.utf8))
             .map { String(format: "%02x", $0) }
             .joined()

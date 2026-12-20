@@ -189,39 +189,46 @@ fn merge_reply(project: &str, root: &str, v: &Value) -> Value {
     }
 }
 
+/// How the merges armed for a checkout stand, oldest news first.
+pub fn watch_changed(app: &AppHandle, news: &[MergeWatch]) {
+    let (app, news) = (app.clone(), news.to_vec());
+    std::thread::spawn(move || {
+        for watch in &news {
+            tell_phones(&app, watch);
+        }
+    });
+}
+
 /// How the merge armed for a checkout stands, to every phone showing a project
 /// there (`gitMergeWatch`), and how one ended to a phone that is away, as the
 /// branch's CI alert.
-pub fn watch_changed(app: &AppHandle, watch: &MergeWatch) {
-    let (app, watch) = (app.clone(), watch.clone());
-    std::thread::spawn(move || {
-        let path = std::path::Path::new(&watch.path);
-        let projects: Vec<String> = crate::config::project_names()
-            .into_iter()
-            .filter(|name| {
-                crate::config::project_root(name).is_ok_and(|(root, remote)| {
-                    !remote && crate::adopt::same_folder(std::path::Path::new(&root), path)
-                })
+fn tell_phones(app: &AppHandle, watch: &MergeWatch) {
+    let path = std::path::Path::new(&watch.path);
+    let projects: Vec<String> = crate::config::project_names()
+        .into_iter()
+        .filter(|name| {
+            crate::config::project_root(name).is_ok_and(|(root, remote)| {
+                !remote && crate::adopt::same_folder(std::path::Path::new(&root), path)
             })
-            .collect();
-        for project in &projects {
-            crate::remote::broadcast_frame(
-                &app,
-                json!({ "t": "gitMergeWatch", "project": project, "watch": watch }),
-            );
-        }
-        let ended = matches!(watch.state, "merged" | "stopped");
-        if let (true, Some(project)) = (ended, projects.first()) {
-            let branch = crate::label_git::read_branch(&watch.path).unwrap_or_default();
-            let (title, body) = crate::pr_merge_watch::banner_text(&watch);
-            let label = crate::config::project_display_name(project);
-            crate::remote::push_branch_ci_alert(
-                &app,
-                project,
-                branch.trim(),
-                &format!("{label} · {title}"),
-                &body,
-            );
-        }
-    });
+        })
+        .collect();
+    for project in &projects {
+        crate::remote::broadcast_frame(
+            app,
+            json!({ "t": "gitMergeWatch", "project": project, "watch": watch }),
+        );
+    }
+    let ended = matches!(watch.state, "merged" | "stopped");
+    if let (true, Some(project)) = (ended, projects.first()) {
+        let branch = crate::label_git::read_branch(&watch.path).unwrap_or_default();
+        let (title, body) = crate::pr_merge_watch::banner_text(watch);
+        let label = crate::config::project_display_name(project);
+        crate::remote::push_branch_ci_alert(
+            app,
+            project,
+            branch.trim(),
+            &format!("{label} · {title}"),
+            &body,
+        );
+    }
 }

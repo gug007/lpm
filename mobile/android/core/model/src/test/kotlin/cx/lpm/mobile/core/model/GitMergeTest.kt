@@ -9,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitMergeTest {
+    @Test
+    fun readsAPullRequestsNumberFromItsAddress() {
+        assertEquals(42, pullRequestNumber("https://github.com/acme/web/pull/42"))
+        assertEquals(42, pullRequestNumber("https://github.com/acme/web/pull/42/checks"))
+        assertEquals(7, pullRequestNumber("https://gitlab.com/acme/api/-/merge_requests/7"))
+        assertNull(pullRequestNumber("https://github.com/acme/pull"))
+        assertNull(pullRequestNumber(""))
+    }
+
     private val clean = """{ "mergeable": "MERGEABLE", "state": "CLEAN", "review": "APPROVED",
         "head": "4b8e2f1", "methods": ["merge", "squash", "rebase"], "deletesBranch": false }"""
 

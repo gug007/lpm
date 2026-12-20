@@ -147,6 +147,12 @@ pub struct Found {
 }
 
 impl Found {
+    /// The asking project family's own login, kept for it alone or shared by
+    /// it: only it changes when agents get the login.
+    pub fn mine(&self) -> bool {
+        !self.shared || self.login.owner == self.owner
+    }
+
     fn place(&self) -> Place {
         if self.shared {
             shared()

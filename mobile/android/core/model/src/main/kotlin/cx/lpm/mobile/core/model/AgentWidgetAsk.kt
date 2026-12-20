@@ -5,9 +5,10 @@ import kotlinx.serialization.Serializable
 /**
  * What a waiting agent asks, with the answers one press gives, as a tall Agents widget
  * shows it under the agent's row (iOS `AgentWidgetAsk`): a question's choices, or Allow
- * and Deny for a permission prompt. It comes from the Waiting alert's `dialog`
- * (PROTOCOL.md, Answering from a notification) or, while the app is open, from the
- * dialog the Mac read off the terminal, under the rules an alert's buttons follow.
+ * and Deny for a permission prompt, then "Don't ask again" when the prompt has it. It
+ * comes from the Waiting alert's `dialog` (PROTOCOL.md, Answering from a notification)
+ * or, while the app is open, from the dialog the Mac read off the terminal, under the
+ * rules an alert's buttons follow.
  */
 @Serializable
 data class AgentWidgetAsk(
@@ -27,12 +28,22 @@ data class AgentWidgetAsk(
     val error: String? = null
 ) {
     @Serializable
-    enum class Action { Allow, Deny, Pick }
+    enum class Action {
+        Allow,
+        Deny,
+        Pick,
+
+        /** The yes that stops the same question coming back. */
+        Always
+    }
 
     @Serializable
     data class Option(
         val action: Action,
-        /** The choice it picks; for Allow, the one highlighted when it was read. */
+        /**
+         * The choice it picks; for Allow, the one highlighted when it was read; for
+         * Always, the one that stops the question coming back.
+         */
         val key: String,
         val label: String
     )

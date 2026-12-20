@@ -7,12 +7,14 @@ import SwiftUI
 struct GitPrSheet: View {
     @Environment(AppModel.self) private var model
     let project: Project
+    var onSpawnedTerminal: ((TerminalInfo) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
     @State private var body_ = ""
     @State private var createdURL: String?
     @State private var closeIssue = true
+    @State private var merge = CreatedMerge()
 
     /// The issue the branch was started from, which the pull request closes.
     private var issue: Int? { model.git.snapshots[name]?.issue }
@@ -74,6 +76,7 @@ struct GitPrSheet: View {
                 Text(model.git.prError[name] ?? "")
             }
         }
+        .followsCreatedMerge($merge, project: project, url: createdURL ?? "", onSpawnedTerminal: onSpawnedTerminal)
     }
 
     private var form: some View {
@@ -127,20 +130,29 @@ struct GitPrSheet: View {
     }
 
     private func createdView(_ url: String) -> some View {
-        ContentUnavailableView {
-            Label("Pull request created", systemImage: "checkmark.seal.fill")
-        } description: {
-            Text(url)
-                .font(.footnote)
-                .textSelection(.enabled)
-        } actions: {
-            if let link = URL(string: url) {
-                Link(destination: link) {
-                    Label("Open in Safari", systemImage: "safari")
+        List {
+            Section {
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(.green)
+                    Text("Pull request created")
+                        .font(.headline)
+                    Text(url)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                if let link = URL(string: url) {
+                    Link(destination: link) {
+                        Label("Open in Safari", systemImage: "safari")
+                    }
+                }
             }
+            GitCreatedMergeSections(project: project, url: url, state: $merge)
         }
     }
 

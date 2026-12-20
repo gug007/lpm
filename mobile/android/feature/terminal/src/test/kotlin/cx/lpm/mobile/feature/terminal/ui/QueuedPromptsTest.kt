@@ -1,11 +1,15 @@
 package cx.lpm.mobile.feature.terminal.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.feature.terminal.composer.QueuedPromptActions
 import cx.lpm.mobile.feature.terminal.composer.QueuedPrompts
@@ -49,5 +53,22 @@ class QueuedPromptsTest {
         compose.onAllNodesWithContentDescription("Edit")[0].performClick()
         compose.onAllNodesWithContentDescription("Remove")[1].performClick()
         assertEquals(listOf("now:b", "edit:a", "remove:b"), events)
+    }
+
+    @Test
+    fun `a failed turn or a question says what holds them`() {
+        var agent by mutableStateOf(AgentState.Error)
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                QueuedPrompts(prompts, "Claude", QueuedPromptActions(), agent)
+            }
+        }
+        compose.onNodeWithText(
+            "2 queued · Paused · Claude hit a problem · Send now sends it anyway"
+        ).assertExists()
+        agent = AgentState.NeedsYou
+        compose.onNodeWithText("2 queued · Waiting for your answer in Claude").assertExists()
+        agent = AgentState.Working
+        compose.onNodeWithText("2 queued for when Claude is done").assertExists()
     }
 }

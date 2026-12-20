@@ -331,6 +331,8 @@ interface ActionWizardProps {
   initialDisplay?: ZoneDisplay;
   onClose: () => void;
   onSaved: () => void;
+  // Create-only: the new action's key, once it's written.
+  onCreated?: (key: string) => Promise<void>;
 }
 
 function newChild(): ChildDraft {
@@ -765,6 +767,7 @@ export function ActionWizard({
   initialDisplay = "header",
   onClose,
   onSaved,
+  onCreated,
 }: ActionWizardProps) {
   const isEditing = Boolean(editing);
   const projectSuggestions = useProjectSuggestions({
@@ -1070,6 +1073,7 @@ export function ActionWizard({
           submission.payload,
           configLayer,
         );
+        await onCreated?.(submission.key);
         toast.success("Action created");
       }
       onSaved();
@@ -1128,6 +1132,7 @@ export function ActionWizard({
           ...payload,
         };
         await appendActionToLayer(projectName, key, withPosition, configLayer);
+        await onCreated?.(key);
         toast.success("Action created");
       }
       onSaved();

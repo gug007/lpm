@@ -6,7 +6,7 @@
 import { GetServiceLogs } from "../../bridge/commands";
 import { commitBlock, diffBlock, fencedBlock, pullRequestBlock } from "../mentionGitCapture";
 import type { MentionItem } from "../mentions";
-import { basename } from "../path";
+import { fileMention, mentionPath } from "../mentionPath";
 import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { captureInteractivePaneLog } from "./InteractivePane";
@@ -65,24 +65,14 @@ export function quoteChip(text: string): Captured | null {
 
 // The chip an "@" pick that inserts a short reference becomes: a file, folder,
 // changed file, branch, a folder on another computer, or another agent tab.
-export function referenceChip(item: MentionItem): Captured | null {
+export function referenceChip(item: MentionItem, agent?: string | null): Captured | null {
   switch (item.kind) {
     case "file":
-    case "changed": {
-      const slash = item.insert.lastIndexOf("/");
-      return {
-        text: `@${item.insert}`,
-        spec: {
-          kind: "file",
-          label: basename(item.insert),
-          detail: slash > 0 ? item.insert.slice(0, slash) : undefined,
-          source: { path: item.insert },
-        },
-      };
-    }
+    case "changed":
+      return fileMention(item.insert, agent);
     case "dir": {
       const path = item.insert.replace(/\/+$/, "");
-      return { text: `@${item.insert}`, spec: { kind: "dir", label: path, source: { path } } };
+      return { text: `@${mentionPath(item.insert, agent)}`, spec: { kind: "dir", label: path, source: { path } } };
     }
     case "branch":
       return { text: `@${item.insert}`, spec: { kind: "branch", label: item.insert } };

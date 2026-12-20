@@ -4,6 +4,7 @@
 // templates.rs and are reused here. Each run can carry a caller-supplied
 // `gen_id` so `cancel_ai_generate` can reap it. DEFERRED: SSH port/dir in the
 // action-yaml context (config.rs lacks them yet).
+use crate::agent_command_files;
 use crate::config;
 use crate::gitresolve_run::Run;
 use crate::rt::AppHandle;
@@ -300,18 +301,10 @@ pub(crate) fn split_frontmatter(content: &str) -> (Option<&str>, &str) {
 // missing description falls back to the first non-blank body line.
 fn parse_frontmatter(content: &str) -> (String, String, bool) {
     let (head, body) = split_frontmatter(content);
-    let mut description = String::new();
-    let mut argument_hint = String::new();
-    let mut user_invocable = true;
-    if let Some(head) = head {
-        if let Ok(val) = serde_norway::from_str::<serde_norway::Value>(head) {
-            description = yaml_str(&val, "description");
-            argument_hint = yaml_str(&val, "argument-hint");
-            if let Some(b) = val.get("user-invocable").and_then(|v| v.as_bool()) {
-                user_invocable = b;
-            }
-        }
-    }
+    let head = head.unwrap_or("");
+    let mut description = agent_command_files::text(head, "description");
+    let argument_hint = agent_command_files::text(head, "argument-hint");
+    let user_invocable = agent_command_files::flag(head, "user-invocable").unwrap_or(true);
     if description.is_empty() {
         description = body
             .lines()
@@ -342,7 +335,6 @@ fn read_to_string(path: &std::path::Path) -> String {
 // so the SSH scan reuses the exact naming/frontmatter/skip rules rather than
 // re-deriving them.
 
-// Claude command: name is the filename stem.
 fn claude_command_entry(name: &str, contents: &str, source: &str) -> AgentCommand {
     let (description, argument_hint, _) = parse_frontmatter(contents);
     AgentCommand {
@@ -368,13 +360,12 @@ fn claude_skill_entry(name: &str, contents: &str, source: &str) -> Option<AgentC
     })
 }
 
-// Claude `.claude/commands/**/*.md` — command name is the filename stem.
 fn scan_claude_commands(dir: &std::path::Path, source: &str, out: &mut Vec<AgentCommand>) {
     for path in glob_md(dir) {
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+        let Some(name) = agent_command_files::command_name(dir, &path) else {
             continue;
         };
-        out.push(claude_command_entry(stem, &read_to_string(&path), source));
+        out.push(claude_command_entry(&name, &read_to_string(&path), source));
     }
 }
 
@@ -401,12 +392,12 @@ fn scan_claude_skills(skills_dir: &std::path::Path, source: &str, out: &mut Vec<
 // Custom commands discovered on disk, user scope before project scope so a
 // later first-wins dedup keeps the user copy when names clash.
 fn scan_custom(cli: &str, cwd: &str) -> Vec<AgentCommand> {
-    let home = dirs::home_dir().unwrap_or_default();
     let mut user: Vec<AgentCommand> = Vec::new();
     let mut project: Vec<AgentCommand> = Vec::new();
     if cli == "claude" {
-        scan_claude_commands(&home.join(".claude/commands"), "user", &mut user);
-        scan_claude_skills(&home.join(".claude/skills"), "user", &mut user);
+        let own = crate::agentdirs::claude_dir();
+        scan_claude_commands(&own.join("commands"), "user", &mut user);
+        scan_claude_skills(&own.join("skills"), "user", &mut user);
         if !cwd.trim().is_empty() {
             let root = std::path::Path::new(cwd);
             scan_claude_commands(&root.join(".claude/commands"), "project", &mut project);
@@ -473,7 +464,7 @@ fn remote_scan_script(cli: &str, dir: &str) -> String {
             "{REMOTE_SCAN_PREAMBLE}CWD={cwd}
 scan_cmds() {{
   [ -d \"$1/.claude/commands\" ] || return 0
-  while IFS= read -r f; do b=\"${{f##*/}}\"; emit command \"$2\" \"${{b%.md}}\" \"$f\"; done < <(find \"$1/.claude/commands\" -type f -name '*.md' 2>/dev/null)
+  while IFS= read -r f; do n=\"${{f#\"$1/.claude/commands/\"}}\"; n=\"${{n%.md}}\"; emit command \"$2\" \"${{n//\\//:}}\" \"$f\"; done < <(find \"$1/.claude/commands\" -type f -name '*.md' 2>/dev/null)
 }}
 scan_skills() {{
   [ -d \"$1/.claude/skills\" ] || return 0
@@ -917,7 +908,8 @@ fn run_ai_with(
         if canceled {
             return Err(AI_CANCELED.into());
         }
-        return Err(failed(cli, &stderr_text, &full));
+        let said = if is_claude { &result } else { &full };
+        return Err(failed(cli, &stderr_text, said));
     }
     if !is_claude {
         on_progress("Done.");
@@ -1028,18 +1020,24 @@ fn truncate(s: &str, n: usize) -> String {
 }
 
 /// A CLI run that exited with an error, as the run's error: a stop when its
-/// agent's plan ran out.
+/// agent's plan ran out. Claude gives its reason ("Not logged in") as its
+/// answer, with nothing on stderr.
 pub(crate) fn failed(cli: &str, stderr: &str, stdout: &str) -> String {
     if let Some(err) = crate::aigen_agent_limit::error(cli, stderr, stdout) {
         return err;
     }
-    let se = stderr.trim();
-    if se.is_empty() {
+    let reason = match stderr.trim() {
+        "" if cli == "claude" => stdout.trim(),
+        stderr => stderr,
+    };
+    if reason.is_empty() {
         return format!("{cli} failed");
     }
     // The cause comes last (codex front-loads its banner and prompt echo),
     // so keep the tail.
-    format!("{cli} failed:\n{}", str_tail(se, 1024))
+    let reason = str_tail(reason, 1024);
+    let gap = if reason.contains('\n') { '\n' } else { ' ' };
+    format!("{cli} failed:{gap}{reason}")
 }
 
 fn str_tail(s: &str, max: usize) -> &str {
@@ -1183,13 +1181,9 @@ Rules:
 - Output ONLY raw YAML. No markdown code fences. No explanation. No preamble. No trailing text.
 "#;
 
-fn build_pr_prompt(base: &str, instructions: &str, diff: &str, commit_log: &str) -> String {
+fn build_pr_prompt(base: &str, rules: &str, diff: &str, commit_log: &str) -> String {
     let mut p = base.to_string();
-    if !instructions.is_empty() {
-        p.push_str(&format!(
-            "Additional instructions from the user:\n{instructions}\n\n"
-        ));
-    }
+    p.push_str(rules);
     if !commit_log.is_empty() {
         p.push_str(&format!("Commits:\n{commit_log}\n"));
     }
@@ -1273,13 +1267,12 @@ pub fn generate_commit_message(
     gen_id: String,
 ) -> Result<String, String> {
     let diff = commit_diff(&cwd, files)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "commit");
     let mut prompt = COMMIT_MSG_PROMPT.to_string();
-    if !instr.is_empty() {
-        prompt.push_str(&format!(
-            "Additional instructions from the user:\n{instr}\n\n"
-        ));
-    }
+    prompt.push_str(&crate::instruction_rules::prompt_block(
+        &project_name,
+        "commit",
+        &cwd,
+    ));
     let task = task_description.trim();
     if !task.is_empty() {
         prompt.push_str(&format!(
@@ -1311,8 +1304,8 @@ pub fn generate_pr_title(
     gen_id: String,
 ) -> Result<String, String> {
     let (diff, log) = pr_diff_and_log(&cwd, &base)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "pr-title");
-    let prompt = build_pr_prompt(PR_TITLE_PROMPT, &instr, &diff, &log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "pr-title", &cwd);
+    let prompt = build_pr_prompt(PR_TITLE_PROMPT, &rules, &diff, &log);
     run_ai(
         &app,
         &cli,
@@ -1337,8 +1330,8 @@ pub fn generate_pr_description(
     gen_id: String,
 ) -> Result<String, String> {
     let (diff, log) = pr_diff_and_log(&cwd, &base)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "pr-description");
-    let prompt = build_pr_prompt(PR_DESCRIPTION_PROMPT, &instr, &diff, &log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "pr-description", &cwd);
+    let prompt = build_pr_prompt(PR_DESCRIPTION_PROMPT, &rules, &diff, &log);
     run_ai(
         &app,
         &cli,
@@ -1376,8 +1369,8 @@ pub fn generate_branch_name(
         return Err("no changes to summarize".into());
     }
     let diff = truncate_diff(&diff, MAX_BRANCH_DIFF);
-    let instr = crate::templates::resolve_instructions(&project_name, "branch-name");
-    let prompt = build_pr_prompt(BRANCH_NAME_PROMPT, &instr, &diff, &commit_log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "branch-name", &cwd);
+    let prompt = build_pr_prompt(BRANCH_NAME_PROMPT, &rules, &diff, &commit_log);
     run_ai(
         &app,
         &cli,
@@ -1558,7 +1551,8 @@ pub fn generate_project_config(
     if yaml.is_empty() {
         return Err(format!("no YAML found in {cli} output"));
     }
-    Ok(yaml)
+    let current = crate::config_cmds::read_project_config(&project_name).unwrap_or_default();
+    Ok(config::identity::keep_identity(&yaml, &current))
 }
 
 pub(crate) fn ropts(
@@ -1846,6 +1840,28 @@ mod remote_scan_tests {
         assert_eq!(cmds[0].name, "shown");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn remote_script_names_a_command_by_its_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let ops = root.path().join(".claude/commands/ops");
+        std::fs::create_dir_all(&ops).unwrap();
+        std::fs::write(ops.join("restart.md"), "Restart it").unwrap();
+        std::fs::write(ops.with_file_name("deploy.md"), "Deploy it").unwrap();
+        let out = std::process::Command::new("bash")
+            .arg("-c")
+            .arg(remote_scan_script("claude", root.path().to_str().unwrap()))
+            .env("HOME", root.path().join("no-home"))
+            .output()
+            .unwrap();
+        let mut names: Vec<String> = parse_remote_scan(&out.stdout)
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["deploy", "ops:restart"]);
+    }
+
     #[test]
     fn truncated_or_malformed_stream_stops_cleanly() {
         // Header promises 999 bytes but the stream is short: no panic, no entry.
@@ -1864,6 +1880,33 @@ mod remote_scan_tests {
         // Only Claude keeps commands on disk; other CLIs need no remote scan.
         assert!(remote_scan_script("codex", "/x").is_empty());
         assert!(remote_scan_script("gemini", "/x").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod failed_tests {
+    use super::*;
+
+    #[test]
+    fn claude_gives_its_reason_as_its_answer() {
+        let mut said = String::new();
+        let event = serde_json::json!({
+            "type": "result", "subtype": "success", "is_error": true,
+            "result": "Not logged in · Please run /login",
+        });
+        handle_claude_event(&event, &|_| {}, &mut said);
+        assert_eq!(
+            failed("claude", "", &said),
+            "claude failed: Not logged in · Please run /login"
+        );
+        assert_eq!(failed("claude", "", ""), "claude failed");
+    }
+
+    #[test]
+    fn stderr_comes_first_and_long_output_keeps_its_own_lines() {
+        assert_eq!(failed("claude", "no such model\n", "x"), "claude failed: no such model");
+        assert_eq!(failed("codex", "banner\nboom", ""), "codex failed:\nbanner\nboom");
+        assert_eq!(failed("codex", "", "half an answer"), "codex failed");
     }
 }
 

@@ -10,6 +10,12 @@ import { InstructionsInEffectPanel } from "./InstructionsInEffectPanel";
 import { useProjectMachine } from "./settings/useProjectMachine";
 import { useInstructionsInEffect } from "./useInstructionsInEffect";
 
+const TARGETS: Record<InstructionsTarget, readonly InstructionsTarget[]> = {
+  commit: ["commit"],
+  pr: ["pr"],
+  branch: ["branch"],
+};
+
 interface InstructionsChipProps {
   projectName: string;
   target: InstructionsTarget;
@@ -22,7 +28,8 @@ interface InstructionsChipProps {
 export function InstructionsChip({ projectName, target, backTitle }: InstructionsChipProps) {
   const [open, setOpen] = useState(false);
   const machine = useProjectMachine(projectName);
-  const inEffect = useInstructionsInEffect(projectName, target, machine.commands);
+  const { inEffect: byTarget, setUseGlobal } = useInstructionsInEffect(projectName, TARGETS[target], machine.commands);
+  const inEffect = byTarget[target];
   const projectLabel = useAppStore((s) => displayNameForProjectName(projectName, s.projects));
   const show = useInstructionsDialog((s) => s.show);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +61,12 @@ export function InstructionsChip({ projectName, target, backTitle }: Instruction
         <ChevronDown size={11} />
       </button>
       {open && inEffect && (
-        <InstructionsInEffectPanel projectLabel={projectLabel} inEffect={inEffect} onEdit={edit} />
+        <InstructionsInEffectPanel
+          projectLabel={projectLabel}
+          inEffect={inEffect}
+          onEdit={edit}
+          onUseGlobal={setUseGlobal}
+        />
       )}
     </div>
   );

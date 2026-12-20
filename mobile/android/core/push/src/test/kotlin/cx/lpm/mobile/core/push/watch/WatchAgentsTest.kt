@@ -292,6 +292,38 @@ class WatchAgentsTest {
             assertEquals(press.request(note("a", ts), "n1", text).answer, press.to(agent, text))
         }
         assertNull((WatchPress.of("input:2") as WatchPress.Answer).to(agent, " "))
+        assertNull((WatchPress.of("always") as WatchPress.Answer).to(agent, null))
+    }
+
+    @Test
+    fun aPromptThatCanStopAskingSaysDontAskAgainWithOrWithoutItsNotification() {
+        val ts = now - 3 * minute
+        val always = dialog.copy(
+            always = PushDialog.Always("3", "Allow all edits during this session")
+        )
+        val saved = mac(row("a", AgentState.NeedsYou, ts).copy(ask = always.widgetAsk(ts)))
+        val agents = WatchAgents(listOf(saved), now = now)
+        val note = note("a", ts).copy(
+            actions = note("a", ts).actions + AgentAnswerAction.Always,
+            dialog = always
+        )
+        val noted = items(agents, note).single()
+        assertEquals(listOf("input:2", "allow", "deny", "always:3"), noted.buttons.map { it.id })
+        val dontAsk = noted.buttons.last()
+        assertEquals("Allow all edits during this session", dontAsk.title)
+        assertFalse(dontAsk.destructive)
+        assertFalse(dontAsk.written)
+        assertEquals(listOf("deny", "allow"), noted.pair!!.toList().map { it.id })
+
+        val cleared = items(agents).single()
+        assertEquals(noted.copy(id = cleared.id, asOf = ts), cleared)
+        val press = WatchPress.of("always:3") as WatchPress.Answer
+        val agent = agents.waiting.single()
+        val answer = press.to(agent, null)!!
+        assertEquals(press.request(note, "n1", null).answer, answer)
+        assertEquals(AgentAnswerAction.Always, answer.action)
+        assertEquals("d1", answer.dialog)
+        assertEquals("3", answer.option)
     }
 
     @Test

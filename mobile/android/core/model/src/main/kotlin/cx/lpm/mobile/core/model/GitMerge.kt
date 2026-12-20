@@ -187,3 +187,8 @@ private fun GitChecks.readyDetail(offer: GitMergeOffer): String = listOf(
     if (offer.review == "APPROVED") "Approved" else "",
     "No conflicts"
 ).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/** The number in a pull request's address: `…/pull/42`, or `…/merge_requests/42` on GitLab. */
+fun pullRequestNumber(url: String): Int? =
+    Regex("/(?:pull|merge_requests)/(\\d+)").findAll(url).lastOrNull()
+        ?.groupValues?.get(1)?.toIntOrNull()

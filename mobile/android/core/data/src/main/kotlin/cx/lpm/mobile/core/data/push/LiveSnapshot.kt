@@ -87,8 +87,9 @@ data class LiveSnapshot(
         /**
          * The live Mac's agents as its own update would list them (iOS
          * `liveActivityReading`): one per tab, as the Agents widget reads them — who
-         * waits on the user, who works, who finished in the last half hour; newest
-         * first within each. `tabTitles` is project → terminal id → the tab's name.
+         * waits on the user, the longest wait first, then who works and who finished
+         * in the last half hour, newest first. `tabTitles` is project → terminal id →
+         * the tab's name.
          */
         fun of(
             serverId: String?,
@@ -110,7 +111,10 @@ data class LiveSnapshot(
                 }
                 .sortedWith(
                     compareBy<AgentWidgetRow> { liveRank(it.state) }
-                        .thenByDescending { it.since ?: 0 }
+                        .thenBy { row ->
+                            val since = row.since ?: 0
+                            if (row.state == AgentState.NeedsYou) since else -since
+                        }
                 )
             val waiting = shown.count { it.state == AgentState.NeedsYou }
             val working = shown.count { it.state == AgentState.Working }

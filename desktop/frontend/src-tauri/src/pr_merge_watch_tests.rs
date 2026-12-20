@@ -50,14 +50,14 @@ fn waits_while_a_check_runs_then_merges_what_passed() {
         "",
         vec![check("test", "pass"), check("smoke", "pending")],
     );
-    assert_eq!(decide(&running, &watch(false), SOON), Next::Wait);
+    assert_eq!(decide(&running, &watch(false), SOON, false), Next::Wait);
     let green = pr(
         "CLEAN",
         "",
         vec![check("test", "pass"), check("smoke", "pass")],
     );
     assert_eq!(
-        decide(&green, &watch(false), SOON),
+        decide(&green, &watch(false), SOON, false),
         Next::Merge {
             head: "9e7d031".into(),
             bypass: false
@@ -69,19 +69,19 @@ fn waits_while_a_check_runs_then_merges_what_passed() {
 fn bypasses_rules_only_when_armed_to() {
     let held = pr("BLOCKED", "", vec![check("test", "pass")]);
     assert_eq!(
-        decide(&held, &watch(true), SOON),
+        decide(&held, &watch(true), SOON, false),
         Next::Merge {
             head: "9e7d031".into(),
             bypass: true
         }
     );
     assert_eq!(
-        decide(&held, &watch(false), SOON),
+        decide(&held, &watch(false), SOON, false),
         Next::Stop("The rules on main don't allow merging yet.".into())
     );
     let review = pr("BLOCKED", "REVIEW_REQUIRED", vec![check("test", "pass")]);
     assert_eq!(
-        decide(&review, &watch(true), SOON),
+        decide(&review, &watch(true), SOON, false),
         Next::Stop("A review is required before merging.".into())
     );
 }
@@ -94,13 +94,13 @@ fn a_failing_check_or_conflict_stops_without_merging() {
         vec![check("smoke", "fail"), check("test", "pending")],
     );
     assert_eq!(
-        decide(&failed, &watch(true), SOON),
+        decide(&failed, &watch(true), SOON, false),
         Next::Stop("smoke failed.".into())
     );
     let mut conflicted = pr("DIRTY", "", vec![check("test", "pass")]);
     conflicted.merge.mergeable = "CONFLICTING".into();
     assert_eq!(
-        decide(&conflicted, &watch(true), SOON),
+        decide(&conflicted, &watch(true), SOON, false),
         Next::Stop("It conflicts with main.".into())
     );
 }
@@ -109,19 +109,36 @@ fn a_failing_check_or_conflict_stops_without_merging() {
 fn follows_the_pull_request_ending_elsewhere() {
     let mut merged = pr("CLEAN", "", vec![]);
     merged.state = "MERGED".into();
-    assert_eq!(decide(&merged, &watch(false), SOON), Next::Merged);
-    let mut other = pr("CLEAN", "", vec![]);
-    other.number = 175;
-    assert!(matches!(decide(&other, &watch(false), SOON), Next::Stop(_)));
+    assert_eq!(decide(&merged, &watch(false), SOON, false), Next::Merged);
+}
+
+#[test]
+fn holds_until_github_lists_the_checks() {
+    let bare = pr("CLEAN", "", vec![]);
+    assert_eq!(decide(&bare, &watch(false), SOON, true), Next::Wait);
+    let held = pr("BLOCKED", "", vec![]);
+    assert_eq!(decide(&held, &watch(false), SOON, true), Next::Wait);
+    assert!(matches!(
+        decide(&bare, &watch(false), SOON, false),
+        Next::Merge { .. }
+    ));
+}
+
+#[test]
+fn another_pull_request_takes_the_place_of_the_first() {
+    assert_eq!(replaced(watch(false), 174), None);
+    let stopped = replaced(watch(false), 175).unwrap();
+    assert_eq!((stopped.number, stopped.state), (174, "stopped"));
+    assert!(stopped.reason.unwrap().contains("#175"));
 }
 
 #[test]
 fn keeps_asking_while_github_works_it_out_then_gives_up() {
     let unknown = pr("UNKNOWN", "", vec![check("test", "pass")]);
-    assert_eq!(decide(&unknown, &watch(false), SOON), Next::Wait);
+    assert_eq!(decide(&unknown, &watch(false), SOON, false), Next::Wait);
     let stuck = pr("BLOCKED", "", vec![check("smoke", "pending")]);
     assert!(matches!(
-        decide(&stuck, &watch(false), GIVE_UP_AFTER),
+        decide(&stuck, &watch(false), GIVE_UP_AFTER, false),
         Next::Stop(_)
     ));
 }

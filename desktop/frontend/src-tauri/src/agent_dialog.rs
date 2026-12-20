@@ -143,6 +143,11 @@ pub(crate) static NAMED_RULE: LazyLock<Regex> =
     LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
 // An answer that says no: the agent then waits to hear what to do instead.
 static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
+// Claude Code's and Codex's yes that also stops the question coming back:
+// "Yes, and don't ask again for …", "Yes, and always allow access to …",
+// "Yes, allow all edits during this session".
+static ALWAYS: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^yes,\s+(?:and\s+)?(don['’]t ask again|always allow|allow all)\b"));
 // Under the "Ask" tabs the last option is the text box, whose text wraps over
 // as many rows as it needs, down to this hint.
 static ASK_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*↑/↓ to navigate · "));
@@ -437,6 +442,21 @@ fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog>
 /// Whether picking `option` says no to what the agent asked.
 pub fn refuses(option: &AgentDialogOption) -> bool {
     REFUSAL.is_match(&option.label)
+}
+
+/// Whether picking `option` says yes and asks not to be asked this again.
+pub fn always_allows(option: &AgentDialogOption) -> bool {
+    !option.typed && ALWAYS.is_match(&option.label)
+}
+
+/// Such a yes as a button names it: "Don't ask again for `npm test`
+/// commands", without the "Yes, and" a button doesn't need.
+pub fn always_label(option: &AgentDialogOption) -> String {
+    let start = ALWAYS
+        .captures(&option.label)
+        .and_then(|c| c.get(1))
+        .map_or(0, |m| m.start());
+    crate::agentapprove::capitalized(&option.label[start..])
 }
 
 /// What to type to pick `option` of `dialog`, as `dialog` shows on screen now:

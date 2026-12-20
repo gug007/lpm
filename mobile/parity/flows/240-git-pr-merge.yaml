@@ -1,0 +1,55 @@
+# Merging the pull request Auto Create PR just opened, from its own sheet. Its checks
+# have only started, so the sheet offers to have the Mac merge once they pass; armed, it
+# says the sheet can close, and turns into "Merged #42" when the Mac has merged it.
+appId: cx.lpm.mobile
+name: 240-git-pr-merge
+tags: [demo, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Pull"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Auto Create PR.*"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Auto Create PR.*"
+- extendedWaitUntil:
+    visible: "Pull request created"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "1 running"
+    timeout: 5000
+- takeScreenshot: 1-created
+- scrollUntilVisible:
+    element: "Merge When Checks Pass"
+    direction: DOWN
+- tapOn: "Merge When Checks Pass"
+- extendedWaitUntil:
+    visible: "Merging when checks pass.*"
+    timeout: 5000
+- takeScreenshot: 2-armed
+- extendedWaitUntil:
+    visible: "Merged #42.*"
+    timeout: 40000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-merged

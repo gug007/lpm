@@ -3,15 +3,19 @@ package cx.lpm.mobile.core.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
-/** Whether the [SheetPresentation] sheet around a destination may be swiped or tapped away. */
+/**
+ * Whether the [SheetPresentation] sheet around a destination may be swiped or tapped away,
+ * and [expand], which pulls one at the medium detent up to the large one.
+ */
 @Stable
-class SheetDismissal {
+class SheetDismissal(internal val expand: suspend () -> Unit = {}) {
     var disabled: Boolean by mutableStateOf(false)
         private set
 
@@ -39,4 +43,11 @@ fun InteractiveDismissDisabled(disabled: Boolean) {
         dismissal.update(disabled)
         onDispose { dismissal.update(false) }
     }
+}
+
+/** Pulls the sheet this destination is drawn in up once [tall], as its content grew. */
+@Composable
+fun ExpandSheet(tall: Boolean) {
+    val sheet = LocalSheetDismissal.current ?: return
+    LaunchedEffect(sheet, tall) { if (tall) sheet.expand() }
 }

@@ -311,25 +311,27 @@ export function PRModal({
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5">
-        {!ghAvailable && <GitCliMissing host={host} />}
+      {prURL ? (
+        <PRCreatedView
+          projectName={projectName}
+          projectPath={projectPath}
+          branch={currentBranch}
+          base={base}
+          url={prURL}
+          draft={draft}
+          words={words}
+          onSwitched={() => {
+            onCreated();
+            closeModal();
+          }}
+          onBusyChange={setBusy}
+          onClose={closeModal}
+        />
+      ) : (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5">
+            {!ghAvailable && <GitCliMissing host={host} />}
 
-        {prURL ? (
-          <PRCreatedView
-            projectPath={projectPath}
-            branch={currentBranch}
-            base={base}
-            url={prURL}
-            draft={draft}
-            words={words}
-            onSwitched={() => {
-              onCreated();
-              closeModal();
-            }}
-            onBusyChange={setBusy}
-          />
-        ) : (
-          <>
             <div className="flex items-center gap-2">
               <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
                 <BranchIcon size={11} />
@@ -511,73 +513,69 @@ export function PRModal({
                   ))}
               </div>
             </div>
-          </>
-        )}
-      </div>
+          </div>
 
-      <div className="flex flex-col gap-2.5 border-t border-[var(--border)] px-5 py-3">
-        {!prURL && createDisabledReason && (
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--accent-amber)]/30 bg-[var(--accent-amber)]/10 px-3 py-2 text-[12px] font-medium leading-snug text-[var(--accent-amber-text)]">
-            <AlertCircle size={15} className="shrink-0 text-[var(--accent-amber)]" />
-            <span>{createDisabledReason}</span>
-          </div>
-        )}
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-            {canCreate && !prURL && (
-              <kbd className="rounded bg-[var(--bg-hover)] px-1 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                &#8984;&#9166;
-              </kbd>
+          <div className="flex flex-col gap-2.5 border-t border-[var(--border)] px-5 py-3">
+            {createDisabledReason && (
+              <div className="flex items-center gap-2 rounded-lg border border-[var(--accent-amber)]/30 bg-[var(--accent-amber)]/10 px-3 py-2 text-[12px] font-medium leading-snug text-[var(--accent-amber-text)]">
+                <AlertCircle size={15} className="shrink-0 text-[var(--accent-amber)]" />
+                <span>{createDisabledReason}</span>
+              </div>
             )}
-            {ai.anyAvailable && !prURL && (
-              <Tooltip
-                content={`Auto-generate ${words.short} description on open`}
-                side="top"
-                align="start"
-              >
-                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={autoGenerate}
-                    onChange={toggleAutoGenerate}
-                    className="h-3 w-3 accent-[var(--accent-blue)]"
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
+                {canCreate && (
+                  <kbd className="rounded bg-[var(--bg-hover)] px-1 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    &#8984;&#9166;
+                  </kbd>
+                )}
+                {ai.anyAvailable && (
+                  <Tooltip
+                    content={`Auto-generate ${words.short} description on open`}
+                    side="top"
+                    align="start"
+                  >
+                    <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={autoGenerate}
+                        onChange={toggleAutoGenerate}
+                        className="h-3 w-3 accent-[var(--accent-blue)]"
+                      />
+                      Auto-generate
+                    </label>
+                  </Tooltip>
+                )}
+                <InstructionsChip projectName={projectName} target="pr" backTitle={words.sentence} />
+                {issue !== null && (
+                  <CloseIssueToggle
+                    issue={issue}
+                    checked={closeIssue}
+                    disabled={busy}
+                    onToggle={() => setCloseIssue(!closeIssue)}
                   />
-                  Auto-generate
-                </label>
-              </Tooltip>
-            )}
-            {!prURL && (
-              <InstructionsChip projectName={projectName} target="pr" backTitle={words.sentence} />
-            )}
-            {!prURL && issue !== null && (
-              <CloseIssueToggle
-                issue={issue}
-                checked={closeIssue}
-                disabled={busy}
-                onToggle={() => setCloseIssue(!closeIssue)}
-              />
-            )}
-          </span>
-          <div className="flex gap-2">
-            <button
-              onClick={closeModal}
-              disabled={busy}
-              className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
-            >
-              {prURL ? "Close" : "Cancel"}
-            </button>
-            {!prURL && (
-              <CreatePRSplitButton
-                short={words.short}
-                draft={draft}
-                busy={busy}
-                disabled={!canCreate}
-                onCreate={submit}
-              />
-            )}
+                )}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={closeModal}
+                  disabled={busy}
+                  className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                >
+                  Cancel
+                </button>
+                <CreatePRSplitButton
+                  short={words.short}
+                  draft={draft}
+                  busy={busy}
+                  disabled={!canCreate}
+                  onCreate={submit}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </Modal>
   );
 }

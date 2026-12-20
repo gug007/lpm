@@ -32,13 +32,14 @@ class WatchPressTest {
             WatchPress.Answer(AgentAnswerAction.Reply),
             WatchPress.Answer(AgentAnswerAction.Pick, "2"),
             WatchPress.Answer(AgentAnswerAction.Input, "3"),
+            WatchPress.Answer(AgentAnswerAction.Always),
             WatchPress.Ask(PushAsk.Press.Yes),
             WatchPress.Ask(PushAsk.Press.No),
             WatchPress.Ask(PushAsk.Press.Pick(1)),
             WatchPress.Ask(PushAsk.Press.Words)
         )
         assertEquals(
-            listOf("allow", "deny", "reply", "pick:2", "input:3") +
+            listOf("allow", "deny", "reply", "pick:2", "input:3", "always") +
                 listOf("ask:yes", "ask:no", "ask:pick:1", "ask:words"),
             presses.map { it.id }
         )

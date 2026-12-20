@@ -36,6 +36,8 @@ const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string
   gone: (_, subject) => `Paused · ${subject} was closed`,
 };
 
+const SEND_ANYWAY = "Send now sends it anyway";
+
 export type PromptTone = "scheduled" | "waiting" | "missed";
 
 export interface PromptStatus {
@@ -65,7 +67,7 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
         : `Waiting for ${label} to finish`;
     const detail =
       hold === "problem" || hold === "gone"
-        ? "Send now sends it anyway"
+        ? SEND_ANYWAY
         : whenDone
           ? `queued ${shortWhenLabel(item.createdAt, now)}`
           : `due ${shortWhenLabel(item.dueAt, now)} · sends when it's ready`;
@@ -77,6 +79,23 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
     title: `${shortWhenLabel(item.dueAt, now)} · ${countdownLabel(item.dueAt, now)}`,
     detail: every ? `Repeats ${every}` : null,
   };
+}
+
+// What heads the prompts queued behind a tab's agent, and whether something
+// other than its turn holds them. They go in order, so the first one's hold is
+// the one that counts. "Starting" is left out: every turn's end passes it.
+export function queueHeading(
+  items: readonly ScheduledPrompt[],
+  holds: Record<string, SendLaterHold>,
+  label: string,
+): { text: string; paused: boolean } {
+  const name = label || "the agent";
+  const hold = items[0] && holds[items[0].id];
+  if (hold !== "problem" && hold !== "asking" && hold !== "away") {
+    return { text: `${items.length} queued for when ${name} is done`, paused: false };
+  }
+  const how = hold === "problem" ? ` · ${SEND_ANYWAY}` : "";
+  return { text: `${items.length} queued · ${HOLD_TITLES[hold]!(name, name)}${how}`, paused: true };
 }
 
 const TONE_RANK: Record<PromptTone, number> = { waiting: 0, missed: 1, scheduled: 2 };

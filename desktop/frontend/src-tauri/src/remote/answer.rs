@@ -18,6 +18,9 @@ pub(super) const FEATURE: &str = "answerAgent";
 
 const ALLOW: &str = "allow";
 const DENY: &str = "deny";
+/// The yes that stops the same question coming back, as the alert's
+/// `dialog.always` named it.
+const ALWAYS: &str = "always";
 const REPLY: &str = "reply";
 /// One of the dialog's options, read for the phone by `agentDialog`.
 const PICK: &str = "pick";
@@ -221,6 +224,11 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         PICK => {
             still_asked(&entries, r)?;
             let keys = super::dialog::still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
+            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
+        }
+        ALWAYS => {
+            prompt_still_open(&entries, r)?;
+            let keys = super::dialog::always_still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
         FORM => {

@@ -15,6 +15,10 @@ const STEP_PATHS: [&str; 5] = ["challenge", "two-factor", "two_factor", "2fa", "
 pub(super) struct Page {
     pub host: String,
     pub href: String,
+    /// When the page's document began: a page loaded again at the same
+    /// address is another.
+    #[serde(default)]
+    pub doc: f64,
     #[serde(default)]
     pub ready: String,
     pub user: bool,
@@ -37,6 +41,7 @@ impl Page {
 
     pub fn moved_on_from(&self, before: &Page) -> bool {
         self.href != before.href
+            || self.doc != before.doc
             || (self.user, self.pass, self.code) != (before.user, before.pass, before.code)
     }
 
@@ -88,6 +93,14 @@ impl Page {
         (self.pass && !ended.pass)
             || (self.code && !ended.code)
             || (self.sign_in_path() && !ended.sign_in_path())
+    }
+
+    /// A site's own page with nothing on it to sign in with: no field, no
+    /// sign-in address, captcha or words waiting on the person. Chrome's page
+    /// for a site it couldn't reach isn't one.
+    pub fn looks_signed_in(&self) -> bool {
+        let web = self.href.starts_with("https://") || self.href.starts_with("http://");
+        web && !self.any_field() && !self.captcha && !self.blocked && !self.mid_sign_in()
     }
 
     /// Nothing left to type, but not signed in yet: the site waits for the
@@ -151,6 +164,23 @@ mod tests {
         assert!(
             !form.signed_out_next_to(&form),
             "a signed-in page can have a password field, as its settings do"
+        );
+    }
+
+    #[test]
+    fn a_page_with_nothing_to_sign_in_with_looks_signed_in() {
+        assert!(at("https://acme.dev/home").looks_signed_in());
+        let mut form = at("https://acme.dev/home");
+        form.pass = true;
+        assert!(!form.looks_signed_in());
+        let mut captcha = at("https://acme.dev/home");
+        captcha.captcha = true;
+        assert!(!captcha.looks_signed_in(), "a challenge page isn't the site yet");
+        assert!(!at("https://acme.dev/login?next=/").looks_signed_in());
+        assert!(!at("https://acme.dev/account/2fa").looks_signed_in());
+        assert!(
+            !at("chrome-error://chromewebdata/").looks_signed_in(),
+            "Chrome couldn't reach the site"
         );
     }
 }

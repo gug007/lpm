@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.feature.terminal.R
 
@@ -39,26 +40,40 @@ internal class QueuedPromptActions(
 internal fun QueuedPrompts(
     prompts: List<QueuedPrompt>,
     label: String,
-    actions: QueuedPromptActions
+    actions: QueuedPromptActions,
+    agent: AgentState? = null
 ) {
     if (prompts.isEmpty()) return
+    val hold = queueHold(agent, label)
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            pluralStringResource(
-                R.plurals.composer_queued_header,
-                prompts.size,
-                prompts.size,
-                label
-            ),
+            hold?.let { stringResource(R.string.composer_queued_held, prompts.size, it) }
+                ?: pluralStringResource(
+                    R.plurals.composer_queued_header,
+                    prompts.size,
+                    prompts.size,
+                    label
+                ),
             style = LpmTheme.typography.caption1,
-            color = LpmTheme.colors.secondaryLabel,
+            color = if (hold == null) LpmTheme.colors.secondaryLabel else LpmTheme.colors.orange,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         for (prompt in prompts) QueuedPromptRow(prompt, actions)
     }
+}
+
+/**
+ * Why a tab's queued prompts aren't going out, when it isn't the turn they wait
+ * for: the Mac holds them while the agent asks, and after a turn that failed.
+ */
+@Composable
+private fun queueHold(agent: AgentState?, label: String): String? = when (agent) {
+    AgentState.Error -> stringResource(R.string.composer_queued_problem, label)
+    AgentState.NeedsYou -> stringResource(R.string.composer_queued_asking, label)
+    else -> null
 }
 
 @Composable

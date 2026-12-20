@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduledPrompt } from "../store/sendLater";
-import { promptStatus } from "./status";
+import { promptStatus, queueHeading } from "./status";
 
 const NOW = new Date(2026, 9, 26, 14, 30).getTime();
 
@@ -76,5 +76,22 @@ describe("promptStatus for a prompt waiting on another tab", () => {
 
   it("names it when lpm closed first", () => {
     expect(promptStatus(prompt({ after, state: "missed" }), undefined, NOW).title).toBe("Missed · lpm closed before builder finished");
+  });
+});
+
+describe("queueHeading", () => {
+  const queue = [prompt({ id: "a" }), prompt({ id: "b" })];
+
+  it("counts what waits for the agent's turn", () => {
+    expect(queueHeading(queue, { a: "busy" }, "Claude")).toEqual({ text: "2 queued for when Claude is done", paused: false });
+    expect(queueHeading(queue, { a: "starting" }, "").text).toBe("2 queued for when the agent is done");
+  });
+
+  it("says why the first one isn't going out", () => {
+    expect(queueHeading(queue, { a: "problem", b: "busy" }, "Checkout")).toEqual({
+      text: "2 queued · Paused · Checkout hit a problem · Send now sends it anyway",
+      paused: true,
+    });
+    expect(queueHeading([queue[0]], { a: "asking" }, "Claude").text).toBe("1 queued · Waiting for your answer in Claude");
   });
 });

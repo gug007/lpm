@@ -5,46 +5,42 @@ import { filterSlashCommands, type SlashCommand } from "../slashCommands";
 import { mergeSlashCommands, parseCommandRun, type LpmCommandLists } from "../lpmCommands";
 import { recordSlashCommand, useLpmCommandLists } from "../store/lpmCommands";
 
+const NONE: SlashCommand[] = [];
+
 // Loads the slash commands for a CLI + cwd and exposes a client-side filter.
-// The agent's own list is fetched once per (cli, cwd) and cached for the hook's
-// lifetime, so filtering as the user types never hits the backend. A null `cli`
-// (a terminal not running a known agent) yields an empty list, keeping the menu
-// closed. With an `lpmProject` the list holds the user's lpm skills for that
+// The agent's own list is kept per (cli, cwd) for the hook's lifetime, so
+// filtering as the user types never hits the backend; `refresh` reads it again
+// behind the kept one, as the agent picks up a command added mid-session. A null
+// `cli` (a terminal not running a known agent) yields an empty list, keeping the
+// menu closed. With an `lpmProject` the list holds the user's lpm skills for that
 // project too, read again each time the composer is focused.
 export function useSlashCommands(cli: AICLI | null, cwd: string, active: boolean, lpmProject: string | null) {
-  const [agent, setAgent] = useState<SlashCommand[]>([]);
-  const cache = useRef(new Map<string, SlashCommand[]>());
+  const [byKey, setByKey] = useState<Record<string, SlashCommand[]>>({});
+  const reading = useRef(new Map<string, Promise<void>>());
   const lpmOn = cli !== null && lpmProject !== null;
   const lpmLists = useLpmCommandLists(lpmProject ?? "", active && lpmOn);
 
+  const key = active && cli ? `${cli}\u0000${cwd}` : "";
+  const agent = byKey[key] ?? NONE;
+
+  const refresh = useCallback((): Promise<void> => {
+    if (!key || !cli) return Promise.resolve();
+    const pending = reading.current.get(key);
+    if (pending) return pending;
+    const run = (ListAgentCommands(cli, cwd) as Promise<SlashCommand[]>)
+      .then((list) => setByKey((prev) => ({ ...prev, [key]: list })))
+      .catch(() => {
+        // The list already shown stays.
+      })
+      .finally(() => reading.current.delete(key));
+    reading.current.set(key, run);
+    return run;
+  }, [key, cli, cwd]);
+
+  const missing = key !== "" && !byKey[key];
   useEffect(() => {
-    if (!active || !cli) {
-      setAgent([]);
-      return;
-    }
-    const key = `${cli}\u0000${cwd}`;
-    const cached = cache.current.get(key);
-    if (cached) {
-      setAgent(cached);
-      return;
-    }
-    // `cancelled` (flipped by the cleanup on any cli/cwd/active change) is the
-    // only guard needed against a slow fetch resolving after it's stale.
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = (await ListAgentCommands(cli, cwd)) as SlashCommand[];
-        if (cancelled) return;
-        cache.current.set(key, list);
-        setAgent(list);
-      } catch {
-        if (!cancelled) setAgent([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [cli, cwd, active]);
+    if (missing) void refresh();
+  }, [missing, refresh]);
 
   const lists: LpmCommandLists | null = lpmOn ? lpmLists : null;
   const all = useMemo(() => (lists ? mergeSlashCommands(lists, agent) : agent), [lists, agent]);
@@ -77,5 +73,5 @@ export function useSlashCommands(cli: AICLI | null, cwd: string, active: boolean
     [all, lpmProject],
   );
 
-  return { filter, isCommand, argumentHintFor, noteSent, lpmLists: lists };
+  return { filter, isCommand, argumentHintFor, noteSent, refresh, lpmLists: lists };
 }

@@ -41,9 +41,11 @@ side by side (see `mobile/parity/README.md`).
   where iOS shows Local Network on first use by itself — a refusal shows iOS's "Allow Local
   Network access" row; a notification's Deny button isn't red (Android has no
   destructive notification action); a notification shows three buttons at most, so a
-  waiting one offers "Remind me in 1 hour" after Allow and Deny (no "Remind me tonight")
-  and a finished turn's (Reply, Review Changes, Open Tab) offers neither, where iOS lists
-  both after the answers; a reminder comes back on an inexact alarm, which can run a few
+  waiting one offers "Remind me in 1 hour" after Allow and Deny (no "Remind me tonight"),
+  a permission prompt that can stop asking offers its "Don't ask again" there instead,
+  only when no "Tell Claude…" comes first (Allow, Deny, Don't ask again), and a finished
+  turn's (Reply, Review Changes, Open Tab) offers neither reminder, where iOS lists them
+  all after the answers; a reminder comes back on an inexact alarm, which can run a few
   minutes late and doesn't outlive a restart of the phone, and one set from a question
   card reads "<tab> — <question>" where iOS shows the tab as a subtitle over the question;
   a finished turn's notification pulled open shows
@@ -54,7 +56,10 @@ side by side (see `mobile/parity/README.md`).
   section is "Live updates" with "While agents work, an ongoing notification shows
   them." under it; that notification's text can't wear the widget's state colors and
   marks, so its accent color carries the state and a tab with a problem reads
-  "problem" before its time; a finished agent under a project archives on a full swipe
+  "problem" before its time, and its three buttons answer the lead's permission prompt
+  with Allow, Deny and "Don't Ask Again" in place of Open when the prompt has it (a tap
+  on the card still opens the tab), where iOS shows Deny, Don't Ask Again and Allow; a
+  finished agent under a project archives on a full swipe
   (`SwipeToDismissBox`), where iOS can also stop halfway on an Archive button; a reply in
   Messages swipes open onto its Mark as Read or Mark as Unread button (`SwipeActionsBox`),
   where a full swipe on iOS also marks it; Android has
@@ -352,7 +357,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | APNs + Notification Service Extension (decrypts AES-GCM payload, rewrites text) | FCM **data** messages decrypted in `FirebaseMessagingService`, notification posted by the app; `POST_NOTIFICATIONS` on 13+ |
 | Notification categories (Allow / Deny / Reply, `authenticationRequired`) | notification actions to `AnswerReceiver` (`goAsync`, `RemoteInput` for Reply, `setAuthenticationRequired`); the answer goes over the live link or a short-lived connection (`AgentAnswers`, `JobAnswers`, `MacErrand`) |
 | Notification content extension (`NotificationContent`: a finished turn's answer as Markdown and its changed files) | `BigTextStyle` text drawn from the same fields (`AnswerText`) |
-| ActivityKit Live Activity (Lock Screen, Dynamic Island), updated by `liveactivity` pushes | one ongoing notification per Mac on the "Agents at work" channel (`LiveNotifier`), requesting promotion to a Live Update (Android 16, `POST_PROMOTED_NOTIFICATIONS`); fed by the live link (`LivePublisher`) and FCM `liveactivity` data messages alike |
+| ActivityKit Live Activity (Lock Screen, Dynamic Island), updated by `liveactivity` pushes, and started by the Mac's push-to-start when the app wasn't open | one ongoing notification per Mac on the "Agents at work" channel (`LiveNotifier`), requesting promotion to a Live Update (Android 16, `POST_PROMOTED_NOTIFICATIONS`); fed by the live link (`LivePublisher`) and FCM `liveactivity` data messages alike, so the Mac's first push posts it with no start token |
 | `NWBrowser` Bonjour `_lpm._tcp` (TXT `id`, `name`, `v`, `rp`, `dev`) | `NsdManager` + `MulticastLock` |
 | `NWPathMonitor` | `ConnectivityManager.NetworkCallback` |
 | AVFoundation QR scanner | CameraX + ML Kit barcode scanning |

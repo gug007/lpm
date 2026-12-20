@@ -73,6 +73,27 @@ class LiveCardTest {
         )
         assertNull(card(checkout.copy(dialog = dialog)).ask)
         assertNull(card(rateLimiting.copy(dialog = dialog), live = false).ask)
+        assertNull(ask.alert.answer(AgentAnswerAction.Always))
+    }
+
+    @Test
+    fun aLeadsPromptThatCanStopAskingIsToldNotToFromTheCard() {
+        val dialog = PushDialog(
+            "d1",
+            "Do you want to proceed?",
+            listOf("npm test"),
+            "Yes",
+            "1",
+            always = PushDialog.Always("2", "Don't ask again for `npm test` commands")
+        )
+        val alert = card(rateLimiting.copy(dialog = dialog)).ask!!.alert
+        assertEquals(
+            listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny, AgentAnswerAction.Always),
+            alert.actions
+        )
+        val always = alert.answer(AgentAnswerAction.Always, option = "2")!!
+        assertEquals("d1", always.dialog)
+        assertEquals("2", always.option)
     }
 
     @Test

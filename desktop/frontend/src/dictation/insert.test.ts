@@ -82,6 +82,25 @@ describe("insertDictation", () => {
     expect(inputs).toBe(1);
   });
 
+  it("goes into an editor whose project was switched away from", () => {
+    const editor = document.createElement("div");
+    editor.contentEditable = "true";
+    editor.textContent = "Please the tests";
+    const other = document.createElement("textarea");
+    document.body.append(editor, other);
+    const caret = document.createRange();
+    caret.setStart(editor.firstChild!, 6);
+    editor.focus = () => {};
+    other.focus();
+    let inputs = 0;
+    editor.addEventListener("input", () => inputs++);
+
+    expect(insertDictation({ element: editor, caret }, "run\nall")).toBe(true);
+    expect(editor.textContent).toBe("Please run all the tests");
+    expect(document.activeElement).toBe(other);
+    expect(inputs).toBe(1);
+  });
+
   it("reports a field that is gone so the caller can fall back", () => {
     const area = document.createElement("textarea");
     document.body.append(area);

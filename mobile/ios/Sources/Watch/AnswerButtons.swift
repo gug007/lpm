@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// A notification's buttons, in its own order: a permission prompt's Deny and
-/// Allow side by side, the rest a row each. Double Tap opens the first one that
-/// takes words ("Tell Claude…", "Reply") and never presses Allow.
+/// Allow side by side, the rest ("Don't ask again" among them) a row each. Double
+/// Tap opens the first one that takes words ("Tell Claude…", "Reply") and never
+/// presses Allow.
 struct AnswerButtons: View {
     let item: WatchItem
     /// The button whose press is on its way.
@@ -45,11 +46,12 @@ struct AnswerButtons: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// A permission prompt's two buttons that send at once: Deny and Allow.
+    /// A permission prompt's two buttons that send at once: Deny and Allow, which
+    /// come before any other in the prompt's own order.
     static func pair(_ item: WatchItem) -> (deny: WatchButton, allow: WatchButton)? {
         guard item.kind == .permission else { return nil }
         let plain = item.buttons.filter { !$0.written }
-        guard plain.count == 2, let deny = plain.first(where: \.destructive),
+        guard plain.count >= 2, let deny = plain.first(where: \.destructive),
               let allow = plain.first(where: { !$0.destructive })
         else { return nil }
         return (deny, allow)

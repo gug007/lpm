@@ -32,7 +32,7 @@ import { handleMacLineEdit, terminalYieldsToApp } from "./terminal/terminalKeys"
 import { readBackendImage, readPasteContent } from "./terminal/clipboardRead";
 import { isLinux, isMac, isWindows } from "../platform";
 import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
-import { quoteSelectionInPrompt, quoteTarget } from "./terminal/quoteInPrompt";
+import { quoteSelectionInPrompt } from "./terminal/quoteInPrompt";
 import { ArrowDownIcon } from "./terminal/icons";
 import { coveredSize, shownElsewhere } from "./terminal/coveredSize";
 import { notifyPaneOutput } from "./terminal/paneOutput";
@@ -92,7 +92,7 @@ import {
   TerminalClaimControl,
 } from "../../bridge/commands";
 import { useEndedTerminals } from "../store/endedTerminals";
-import { provideDeliverToPane } from "../store/terminalTargets";
+import { provideDeliverToPane, terminalTarget } from "../store/terminalTargets";
 import "@xterm/xterm/css/xterm.css";
 import { MACHINE } from "../machineWords";
 
@@ -1750,7 +1750,7 @@ export function InteractivePane({
     if (session) resync(session, terminalId);
   });
 
-  const quoteTo = menu ? quoteTarget(terminalId) : null;
+  const quoteTo = menu ? terminalTarget(terminalId) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

@@ -28,7 +28,8 @@ import cx.lpm.mobile.wear.ui.WearColors
 
 /**
  * A notification's buttons, in its own order (iOS `AnswerButtons`): a permission prompt's
- * Deny and Allow side by side, the rest a row each, a written one with a mic.
+ * Deny and Allow side by side, the rest ("Don't ask again" among them) a row each, a
+ * written one with a mic.
  */
 @Composable
 fun AnswerButtons(

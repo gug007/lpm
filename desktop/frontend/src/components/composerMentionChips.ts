@@ -5,6 +5,7 @@
 // only the field shows it as a chip, and any rebuild of the field turns the
 // text back into chips here.
 
+import { mentionForms } from "../mentionPath";
 import { isPeerRoot } from "../peer/markers";
 import { isDuplicate, type ProjectInfo } from "../types";
 import { findParentProject, projectDisplayName } from "./ProjectNameDisplay";
@@ -64,12 +65,13 @@ export function projectMentionChips(projects: ProjectInfo[]): Map<string, ChipSp
     if (!p.root || isPeerRoot(p.root)) continue;
     const parent = findParentProject(p, projects);
     const copy = isDuplicate(p, present);
-    lookup.set(`@${p.root}`, {
+    const spec: ChipSpec = {
       kind: copy ? "duplicate" : "project",
       label: projectDisplayName(p, parent),
       title: copy && parent ? `Copy of ${projectDisplayName(parent)}` : "Project",
       source: { project: p.name },
-    });
+    };
+    for (const path of mentionForms(p.root)) lookup.set(`@${path}`, spec);
   }
   return lookup;
 }

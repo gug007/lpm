@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.navigation.OwnsBottomEdge
 import cx.lpm.mobile.core.navigation.PlainGround
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.SheetPresentation
+import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.git.auto.GitAutoRoute
 import cx.lpm.mobile.feature.git.branch.GitBranchRoute
 import cx.lpm.mobile.feature.git.history.CommitDetailRoute
@@ -52,10 +53,20 @@ fun EntryProviderScope<NavKey>.gitEntries(navigator: Navigator, slots: GitSlots 
         GitBranchRoute(key = key, onDismiss = { navigator.dismiss(key) })
     }
     entry<GitPullRequestKey>(metadata = SheetPresentation.metadata) { key ->
-        GitPrRoute(key = key, onDismiss = { navigator.dismiss(key) })
+        GitPrRoute(key = key, onDismiss = { navigator.dismiss(key) }, createdMerge = { url ->
+            slots.createdMerge(key.session, key.project, url) {
+                navigator.dismiss(key)
+                navigator.navigate(TerminalKey(key.project, it.id, key.session))
+            }
+        })
     }
     entry<GitAutoKey>(metadata = SheetPresentation.mediumMetadata) { key ->
-        GitAutoRoute(key = key, onDismiss = { navigator.dismiss(key) })
+        GitAutoRoute(key = key, onDismiss = { navigator.dismiss(key) }, createdMerge = { url ->
+            slots.createdMerge(key.session, key.project, url) {
+                navigator.dismiss(key)
+                navigator.navigate(TerminalKey(key.project, it.id, key.session))
+            }
+        })
     }
     entry<GitIssuesKey> { key ->
         RepoIssuesRoute(

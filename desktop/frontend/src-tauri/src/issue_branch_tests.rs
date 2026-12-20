@@ -14,6 +14,21 @@ fn a_branch_is_named_from_the_issue() {
 }
 
 #[test]
+fn accented_letters_keep_their_letter() {
+    assert_eq!(name_for(5, "Résumé upload fails"), "5-resume-upload-fails");
+    assert_eq!(
+        name_for(418, "Cart total ignores discounts — ünïcode & spaces"),
+        "418-cart-total-ignores-discounts-unicode-spaces"
+    );
+    assert_eq!(
+        name_for(6, "Re\u{301}sume\u{301} straße"),
+        "6-resume-strasse"
+    );
+    assert_eq!(name_for(7, "Ångström Łódź Œuvre"), "7-angstrom-lodz-oeuvre");
+    assert_eq!(name_for(8, "İstanbul"), "8-istanbul");
+}
+
+#[test]
 fn a_long_title_stops_at_a_word() {
     let name = name_for(
         2,

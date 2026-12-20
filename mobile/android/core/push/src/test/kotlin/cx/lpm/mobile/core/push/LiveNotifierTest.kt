@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.NotificationPrefs
 import cx.lpm.mobile.core.data.prefs.setNotificationPrefs
 import cx.lpm.mobile.core.data.push.LiveSnapshot
+import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.testing.InMemoryDataStore
 import kotlinx.coroutines.test.TestScope
@@ -165,6 +166,42 @@ class LiveNotifierTest {
             shadowOf(n.contentIntent).savedIntent.getStringExtra("terminalId")
         )
         assertEquals(1, manager.activeNotifications.size)
+    }
+
+    @Test
+    fun aLeadsPromptIsAnsweredFromTheCardWithDontAskAgainInPlaceOfOpen() = runTest {
+        val (live, _) = notifier()
+        val dialog = PushDialog("d1", "Do you want to proceed?", listOf("npm test"), "Yes", "1")
+        fun asking(dialog: PushDialog) = waiting.copy(
+            agents = listOf(waiting.agents[0].copy(dialog = dialog)) + waiting.agents.drop(1)
+        )
+        live.post("srv-1", asking(dialog), onScreen = false)
+        assertEquals(
+            listOf("Allow", "Deny", "Open"),
+            card().notification.actions.map { it.title.toString() }
+        )
+
+        val always = dialog.copy(
+            always = PushDialog.Always(
+                "2",
+                "Don't ask again for commands that start with `npm test`"
+            )
+        )
+        live.post("srv-1", asking(always), onScreen = false)
+        val actions = card().notification.actions
+        assertEquals(
+            listOf("Allow", "Deny", "Don't Ask Again"),
+            actions.map { it.title.toString() }
+        )
+        assertTrue(actions.all { it.isAuthenticationRequired })
+        val request = AnswerRequest.from(shadowOf(actions[2].actionIntent).savedIntent)!!
+        assertEquals("always", request.answer?.action?.wire)
+        assertEquals("d1", request.answer?.dialog)
+        assertEquals("2", request.answer?.option)
+        assertEquals(
+            "t-Rate limiting",
+            shadowOf(card().notification.contentIntent).savedIntent.getStringExtra("terminalId")
+        )
     }
 
     @Test

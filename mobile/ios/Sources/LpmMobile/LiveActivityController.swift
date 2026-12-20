@@ -3,11 +3,13 @@ import Foundation
 
 private typealias AgentActivity = ActivityKit.Activity<AgentActivityAttributes>
 
-/// The live Mac's agents on the Lock Screen and in the Dynamic Island while any
-/// is at work. The app starts the Live Activity and keeps it current while it
-/// shows that Mac; once the app leaves the screen the Mac updates it by push,
-/// through the activity's own token, which `onToken` hands over for registering.
-/// Another Mac's activity, from when that one was on screen, runs on its pushes.
+/// Each Mac's agents on the Lock Screen and in the Dynamic Island while any is at
+/// work. The app starts the Live Activity and keeps it current while it shows that
+/// Mac; once the app leaves the screen the Mac updates it by push, through the
+/// activity's own token, which `onToken` hands over for registering. A Mac can
+/// also start one itself, through the push-to-start token `onStartToken` hands
+/// over, when an agent sets to work there while the app is closed: the system
+/// wakes the app for that activity's token.
 @MainActor
 final class LiveActivityController {
     /// How long the last reading stays up once nothing is at work — when it still
@@ -15,14 +17,37 @@ final class LiveActivityController {
     private static let linger: TimeInterval = 15 * 60
 
     var onToken: ((_ serverId: String, _ token: String) -> Void)?
+    var onStartToken: (() -> Void)?
     var onDismissed: ((_ serverId: String) -> Void)?
 
     private var shown: [String: LiveSnapshot] = [:]
     private(set) var tokens: [String: String] = [:]
+    /// What a Mac starts this phone's Live Activity with; nil before iOS 17.2.
+    private(set) var startToken: String?
     private var watching: Set<String> = []
 
     init() {
         AgentActivity.activities.forEach(watch)
+        Task { [weak self] in
+            for await activity in AgentActivity.activityUpdates {
+                await self?.adopt(activity)
+            }
+        }
+        if #available(iOS 17.2, *) {
+            startToken = AgentActivity.pushToStartToken.map(Self.hex)
+            Task { [weak self] in
+                for await data in AgentActivity.pushToStartTokenUpdates {
+                    let hex = Self.hex(data)
+                    guard hex != self?.startToken else { continue }
+                    self?.startToken = hex
+                    self?.onStartToken?()
+                }
+            }
+        }
+    }
+
+    private static func hex(_ data: Data) -> String {
+        data.map { String(format: "%02x", $0) }.joined()
     }
 
     /// Show the live Mac's reading: start an activity once something is at work,
@@ -80,6 +105,18 @@ final class LiveActivityController {
         }
     }
 
+    /// A Live Activity just begun, by the app or by its Mac's push. It stands for
+    /// its Mac: one still up from before, as when the app started its own while the
+    /// Mac's start was on its way, goes.
+    private func adopt(_ activity: AgentActivity) async {
+        guard activity.activityState == .active else { return }
+        for other in AgentActivity.activities
+        where other.id != activity.id && other.attributes.serverId == activity.attributes.serverId {
+            await other.end(nil, dismissalPolicy: .immediate)
+        }
+        watch(activity)
+    }
+
     private func activity(for serverId: String) -> AgentActivity? {
         AgentActivity.activities.first {
             $0.attributes.serverId == serverId && $0.activityState == .active
@@ -91,7 +128,7 @@ final class LiveActivityController {
         let serverId = activity.attributes.serverId
         Task { [weak self] in
             for await data in activity.pushTokenUpdates {
-                let hex = data.map { String(format: "%02x", $0) }.joined()
+                let hex = Self.hex(data)
                 self?.tokens[serverId] = hex
                 self?.onToken?(serverId, hex)
             }

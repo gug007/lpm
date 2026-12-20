@@ -6,9 +6,9 @@
 use crate::logins::{Code, Rule};
 use crate::rt::AppHandle;
 use serde::Serialize;
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::Emitter;
 use zeroize::Zeroizing;
 
@@ -56,7 +56,8 @@ pub(crate) struct LoginCard {
     pub username: String,
     pub rule: Rule,
     pub code: Code,
-    /// Shared with this project rather than its own.
+    /// Another project's login, shared with this one: the card can't set it
+    /// to Always.
     pub shared: bool,
     /// lpm can type it: it keeps a password, and its last try didn't fail.
     pub can_fill: bool,
@@ -76,7 +77,7 @@ impl LoginCard {
             username: f.login.username.clone(),
             rule: f.login.rule,
             code: f.login.code,
-            shared: f.shared,
+            shared: !f.mine(),
             can_fill: f.login.rule != Rule::Myself,
             sensitive: crate::logins::sensitive(&f.login.site),
             kept_on: String::new(),
@@ -154,6 +155,12 @@ impl Session {
         self.rx.recv_timeout(limit).ok()
     }
 
+    /// The answer within `limit`, asking `there` every tick whether whoever
+    /// asked still waits for it: None once they don't, or when nobody answered.
+    pub fn wait_while(&self, limit: Duration, there: impl FnMut() -> bool) -> Option<Answer> {
+        answer_while(&self.rx, limit, crate::agentexec::TICK, there)
+    }
+
     /// Move the request on, with lpm's note on why when it couldn't sign in.
     pub fn set(&self, stage: &'static str, note: Option<String>, can_fill: Option<bool>) {
         let req = {
@@ -173,6 +180,23 @@ impl Session {
         let _ = self.app.emit(REQUEST_EVENT, ());
         if stage == CODE || stage == APPROVING {
             tell_person(&self.app, &req);
+        }
+    }
+}
+
+fn answer_while(
+    rx: &Receiver<Answer>,
+    limit: Duration,
+    tick: Duration,
+    mut there: impl FnMut() -> bool,
+) -> Option<Answer> {
+    let until = Instant::now() + limit;
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left.min(tick)) {
+            Ok(answer) => return Some(answer),
+            Err(RecvTimeoutError::Timeout) if !left.is_zero() && there() => {}
+            Err(_) => return None,
         }
     }
 }

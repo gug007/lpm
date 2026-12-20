@@ -508,7 +508,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "fileChunk", "project": "<name>", "path": "<abs \| ~/… \| relative path>", "offset": N, "length": N, "page": "<token>"?, "reqId": <any> }` | `{ "t": "fileChunk", "ok": true, "reqId": <any>, "path": "<resolved abs path>", "projectPath": "<path in the project>", "size": N, "mtime": <ms since epoch>, "offset": N, "data": "<base64>" }` / `{ "t": "fileChunk", "ok": false, "reqId": <any>, "missing": bool, "error": "…" }` — one byte range of **any** file, for the phone's file preview (a path tapped in a terminal, or the eye button in the @-mention list). `~/…` and absolute paths resolve on their own; a relative path resolves against `project`'s root. **Not** confined to the project (unlike `readFile`) — a paired phone already drives a shell on this machine. `length` is capped at 1 MiB; a range past the end returns empty `data`. Every reply carries the file's current `size` + `mtime`, so the phone can tell the file changed between ranges and start over. `missing: true` marks a path that doesn't exist: a path read off the terminal can be a guess (a long path the agent CLI line-wrapped, rejoined), so the phone then tries its next reading. `projectPath` is where the file sits in `project`, `/`-separated as git and `mentions` list it (`""` when it is outside the project); the phone names the file by it for Diff, Mention and Copy Path. A Mac that predates it leaves it out, and the phone then counts only a relative path as the project's. SSH projects are refused (their files are on another machine). With `"page": "<token>"` (an action page's [`files`](#action-popups)), `path` is instead relative to that page's folder and confined to it, as the desktop serves a page's own files: a folder answers with its `index.html`, a path that leaves the folder through `..` or a link is refused (`missing: false`), and a token the Mac no longer knows (it restarted) is refused with "Open this page again to load its files.". Each range reads on its own worker thread, so replies arrive **out of order** — the phone keeps several ranges in flight, matches them by `reqId`, and re-asks a range whose reply was lost |
 | `{ "t": "writeFile", "project": "<name>", "path": "<relative or abs path>", "content": "<utf-8 text>", "base": "<sha256 hex>", "reqId": <any>? }` | `{ "t": "writeFile", "project": "<name>", "path": "<as sent>", "reqId": <any>?, "ok": true, "size": N, "mtime": <ms since epoch>, "sha256": "<hex>" }` / `{ …, "ok": false, "changed": bool, "error": "…" }` — saves an edit made in the phone's file preview. `base` is the SHA-256 of the bytes the phone opened; the file is written only while it still hashes to it, so a change made on the Mac meanwhile (an agent's) is never overwritten: `changed: true` says so, and the phone opens the file again. Only a UTF-8 text file inside the project (symlinks resolved, `.git` excluded), at most 1 MiB; SSH projects are refused. `sha256` is the new content's, the `base` of the next save. Only when `features` has `"writeFile"`. Inline |
 | `{ "t": "start", "name": "<name>", "profile": "" }` | `{ "t": "start", "ok": true }` / `{ "ok": false, "error": "…" }`. The optional `profile` starts exactly that profile's services (empty = the project's active/default set); the phone offers a "Start with profile" variant when `ProjectInfo.profiles` is non-empty |
-| `{ "t": "startCheck", "project": "<name>", "profile": "" }` | `{ "t": "startCheck", "project": "<name>", "profile": "", "items": [StartItem] \| null }` — what's missing before that start's services can run: packages nobody installed, an env file nobody copied, a tool that isn't on the machine, a database that isn't up (`startcheck/`). Asked before a Start the person tapped, never before a restart; `[]` or `null` (an SSH project, or no telling in time) means start as before, and so does no answer within a second. **StartItem**: `{ "id", "kind": "packages"\|"env"\|"tool"\|"database", "title", "detail", "action": "<button>"\|null, "command": "…"\|null, "started": bool }`: `title` and `detail` are the words to show, `action` the button that sorts it out (null when lpm can't), `command` what that button runs, `started` when it was run and isn't done yet. `id` stays the same for the same finding, so Start anyway is remembered by the ids. Nothing in it comes out of an env file but a database's kind and port. Only when `features` has `"startCheck"`. Async |
+| `{ "t": "startCheck", "project": "<name>", "profile": "" }` | `{ "t": "startCheck", "project": "<name>", "profile": "", "items": [StartItem] \| null }` — what's missing before that start's services can run: packages nobody installed, an env file nobody copied, a tool that isn't on the machine, a database that isn't up, a port another project or process holds (`startcheck/`). Asked before a Start the person tapped, never before a restart; `[]` or `null` (an SSH project, or no telling in time) means start as before, and so does no answer within a second. **StartItem**: `{ "id", "kind": "packages"\|"env"\|"tool"\|"database"\|"port", "title", "detail", "action": "<button>"\|null, "command": "…"\|null, "started": bool }`: `title` and `detail` are the words to show, `action` the button that sorts it out (null when lpm can't), `command` what that button runs, `started` when it was run and isn't done yet. `id` stays the same for the same finding, so Start anyway is remembered by the ids. Nothing in it comes out of an env file but a database's kind and port. Only when `features` has `"startCheck"`. Async |
 | `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<StartItem id>" }` | `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<id>", "ok": true, "open": ".env" \| null, "items": [StartItem] \| null }` / `{ …, "ok": false, "error": "…" }` — does what that item's button says: copies the example env file (`open` is the new file, relative to the project), or runs the item's command in a new tab on the desktop. The phone names the item, never a command. `items` is what's missing now. Only when `features` has `"startCheck"`. Async |
 | `{ "t": "stop", "name": "<name>" }` | `{ "t": "stop", "ok": … }` |
 | `{ "t": "toggleService", "name": "<name>", "service": "<svc>" }` | `{ "t": "toggleService", "ok": … }` |
@@ -632,7 +632,7 @@ thread on the Mac, so the reply arrives asynchronously. Only when `features` has
 |---|---|
 | `{ "t": "gitChecks", "project": "<name>" }` | `{ "t": "gitChecks", "project": "<name>", "ok": true, "branch": "<checked-out branch>", "pr": { "number", "url", "title", "checks": [Check…] }\|null, "commit": { "sha", "title", "url", "checks": [Check…] }\|null, "fixPrompt"?: "<text>", "fixLoopPrompt"?: "<text>", "fixLoop"?: FixLoop }` / `{ …, "ok": false, "error": "…" }` — how CI stands, as the desktop footer's checks pill shows it. A branch with an **open** pull request answers its checks in `pr` (heading "Checks on #N") and `commit: null`; any other branch answers `pr: null` and, in `commit`, the commit its upstream points at, the last one pushed (heading "Checks on <branch> · <7-char sha>", `title` under it). From a Mac whose `features` has `"gitMerge"`, `pr` also carries `isDraft` and `merge`: `{ "mergeable": "MERGEABLE"\|"CONFLICTING"\|"UNKNOWN", "state": "<GitHub mergeStateStatus>", "review": "APPROVED"\|"CHANGES_REQUESTED"\|"REVIEW_REQUIRED"\|"", "head": "<head sha>", "base": "<branch it merges into>", "methods": ["merge"\|"squash"\|"rebase"…], "deletesBranch": bool }` — `methods` are the ones the repository allows, in GitHub's order, and `deletesBranch` says GitHub deletes a merged branch by itself. The CI sheet offers a merge above the checks unless something fails: a draft, a `CONFLICTING` or `DIRTY` one, `BEHIND` and `BLOCKED` (by `review` when it says why) say why it can't; while checks run, or `state` is anything else unknown, it waits (asking again 3 s after an unknown state); `CLEAN`, `HAS_HOOKS` and `UNSTABLE` are "Ready to merge", with a method picker when there's more than one, a Delete branch switch when `deletesBranch` is false, and "Merge #N" behind the risky-action confirmation. `commit` lists each check's newest result for that branch over its last 8 pushes, since a workflow that only runs for some paths skips some commits; a result from an earlier push carries that push's short sha in `commit`. Only runs GitHub made for the branch count, never a tag's or a merged branch's. Both are `null` with no upstream, no GitHub or GitLab remote, or no `gh` (`glab` for GitLab) on the Mac: show nothing. On GitLab, `pr` is the merge request: its `url` holds `/-/merge_requests/`, so call it a merge request, write it `!N` rather than `#N`, name GitLab where the sheet says GitHub, and link `<url>/pipelines` in place of `<url>/checks`; a check's `url` is its job's, `…/-/jobs/<id>`. **Check** = `{ "name", "workflow", "state": "pass"\|"fail"\|"pending"\|"skipped", "url", "commit"? }`. Count the checks that aren't `skipped`: any `fail` makes the pill red with "N failing", else any `pending` amber with "N running", else green; none counted, no pill. Sort the list failing, running, passed, skipped, by name within each, with `workflow` and `on <commit>` after the name. `fixPrompt` (present while something fails) is what the desktop's Fix with … items send: offer the agents New Tab offers, less the agent actions that start on a task of their own (see **Fixing CI** below), one Fix with … row each, a split button or menu as one row with its items to pick from; a bare agent starts with `newTerminal` (`agent` and `prompt`), an agent action with `runAction` and `prompt` (after its inputs and confirmation) when `features` has `"actionPrompt"`. `resolvePrompt` (present while an open pull request is `CONFLICTING` or `DIRTY`) is the same for its conflicts: the sheet offers one Resolve with … row per agent under "Can't merge yet", started the same way. While the checkout runs ahead of its upstream (`git`'s `ahead`), say so: "N commits not pushed yet. These checks are for <sha>, the last one you pushed." Asks GitHub, so it runs off the read loop and the reply arrives **asynchronously**. Ask again on `git-changed`, and every 20 s while a check is pending (60 s otherwise) while it's on screen. Only when `features` has `"gitChecks"` |
 | `{ "t": "gitMergePr", "project": "<name>", "number": N, "method": "merge"\|"squash"\|"rebase", "head": "<sha>", "deleteBranch": bool }` | `{ "t": "gitMergePr", "project": "<name>", "ok": true, "number": N, "deletedBranch": bool }` / `{ …, "ok": false, "error": "…" }` — merges pull request `number` with `gh pr merge <number> --<method> --match-head-commit <head>`, so it merges only while its head is still the commit the phone was shown (`merge.head`); `gh`'s own message comes back as `error` when GitHub refuses. With `deleteBranch`, the Mac then deletes the branch on GitHub (`gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/<branch>`, never a fork's), unless the repository deletes merged branches by itself; `deletedBranch` says whether it's gone. The Mac's working copy is not touched: its branch stays checked out. Afterwards ask `gitChecks` and `git` again. Asynchronous. Only when `features` has `"gitMerge"` |
-| `{ "t": "gitMergePrWhenReady", "project": "<name>", "number": N, "title": "<pr title>", "method": "merge"\|"squash"\|"rebase", "deleteBranch": bool, "bypass": bool }` | `{ "t": "gitMergePrWhenReady", "project": "<name>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — arms the Mac's own wait to merge (the desktop PR card's "When checks pass"): it asks GitHub every 20 s and merges the moment the last check passes, with `--match-head-commit` on the head it sees then; it stops when a check fails, the pull request closes, turns draft or conflicts, a review is required or changes are asked for, or checks still run after 6 hours. With `bypass` (only when `merge.canBypass` was true) it merges past rules that still hold it back once checks pass. One wait per checkout, replacing an earlier one; it lives as long as lpm runs. Inline. Only when `features` has `"gitMergeWhenReady"` |
+| `{ "t": "gitMergePrWhenReady", "project": "<name>", "number": N, "title": "<pr title>", "method": "merge"\|"squash"\|"rebase", "deleteBranch": bool, "bypass": bool }` | `{ "t": "gitMergePrWhenReady", "project": "<name>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — arms the Mac's own wait to merge (the desktop PR card's "When checks pass"): it asks GitHub every 20 s and merges the moment the last check passes, with `--match-head-commit` on the head it sees then; it stops when a check fails, the pull request closes, turns draft or conflicts, a review is required or changes are asked for, or checks still run after 6 hours. It follows pull request `number`, whatever branch the checkout moves to meanwhile, and holds for a minute while GitHub lists no checks at all, since a new pull request's show up a moment after it opens. With `bypass` (only when `merge.canBypass` was true) it merges past rules that still hold it back once checks pass. One wait per checkout, replacing an earlier one (which ends as `stopped` when it was for another pull request, just before the new one's `waiting`); it lives as long as lpm runs. Inline. Only when `features` has `"gitMergeWhenReady"` |
 | `{ "t": "gitMergePrCancel", "project": "<name>" }` | `{ "t": "gitMergePrCancel", "project": "<name>", "ok": true }` — stops that wait. Inline. Only when `features` has `"gitMergeWhenReady"` |
 | *(server push)* | `{ "t": "gitMergeWatch", "project": "<name>", "watch": MergeWatch }` — to every phone whenever a wait is armed, cancelled or ends, wherever it was armed (desk or phone), once per project at that checkout. A wait that merged or stopped also reaches a phone that is away, as that branch's `ci` alert ("storefront · Merged #12" with the pull request's title, or "storefront · Stopped waiting to merge #12" with why). Only when `features` has `"gitMergeWhenReady"` |
 
@@ -659,6 +659,16 @@ pull request held back by rules (`BLOCKED` without a review asked for, or
 `gitMergePr` with `"bypass": true` (`gh pr merge --admin`) behind the
 risky-action confirmation. A `gitMergeWatch` that ends shows "Merged #N" or
 "Stopped waiting to merge #N" and why, and asks `gitChecks` again.
+
+The sheets that create a pull request (Create Pull Request and Auto Create PR) offer the
+same merge once it exists, from a Mac whose `features` has `"gitMerge"`: under "Pull
+request created", a row with how its checks stand ("2 running", opening the CI sheet),
+then the CI sheet's merge controls. They read `gitChecks` and take its `pr` only when its
+number is the one in the created `url`. GitHub lists a new pull request's checks a moment
+after it opens and until then it looks ready to merge, so for 15 s one without checks
+shows "Asking GitHub which checks will run" and is asked about every 3 s; afterwards every
+20 s while a check runs. While armed they add "You can close this sheet."; once merged,
+"Merged #N" stays until the sheet closes.
 
 **HistoryCommit** — `{ hash, short, subject, body, author, email, time, parents, coAuthors, unpushed }`:
 `time` is the author time in unix **seconds**; `parents` counts them (2+ is a merge);
@@ -1083,9 +1093,12 @@ Send button's menu, offered while the tab's agent is at work) waits on the Mac a
 in once the agent is done, as one sent with the desktop composer's Send when done does
 (it's a Send later prompt of the "when done" kind). The
 main window types it in, so nothing goes in while it's closed. Each tab's queue shows
-in a tray above its composer, as on the desktop: "N queued for when <tab> is done", and
-on each prompt Edit (take it off and put its text back in the field), Remove, and Send
-now, which types it into the turn at work the way a prompt sent to the terminal does.
+in a tray above its composer, as on the desktop: "N queued for when <tab> is done" (the
+Mac holds them while the agent asks, and after a turn that failed, so say that instead
+from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N queued ·
+Paused · <tab> hit a problem · Send now sends it anyway"), and on each prompt Edit (take
+it off and put its text back in the field), Remove, and Send now, which types it into
+the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
 the way one typed there does.
 
@@ -2108,7 +2121,9 @@ being signed in there.
 `rule` is when lpm may use it: ask each time, ask with Touch ID (Face ID on a
 phone), always, or never (`"self"`: the person always signs in themselves). `code`
 is the second step: none, an authenticator key lpm keeps, or a code the person
-types each time. `shared` is a login another project shared with this one.
+types each time. `shared` is a login another project shared with this one: the card
+offers no Always for it, and `always` leaves it as it is, since only the project that
+saved it decides when agents get it.
 `canFill` is false when lpm keeps no password for it or its try just failed.
 `sensitive` marks email, banking and accounts like it: the card warns before
 Always. `keptOn` (**optional**, empty when absent) names the paired Mac that keeps
@@ -2550,6 +2565,23 @@ opens the tab. The phone shows the question
 and its details in the notification, so nobody approves a command they never
 saw; an older Mac sends neither and keeps today's Allow and Deny.
 
+When the prompt also has a yes that stops the same question coming back
+(Claude Code's "Yes, and don't ask again for …" and "Yes, and always allow
+access to …", "Yes, allow all edits during this session", Codex's "Yes, and
+don't ask again for commands that start with …"), and it isn't the highlighted
+choice already, the `dialog` also has `"always": { "key": "<its key>", "label":
+"…" }`: `label` is the choice without its "Yes, and", capitalized ("Don't ask
+again for commands that start with `npm test`"), cut to 120 characters. It
+names exactly how far the yes goes, so the phone uses it as the button's
+title. `actions` stays the same: the phone offers the button wherever it offers
+Allow — the notification after Deny, the Live Activity between Deny and Allow,
+the Agents widget and the Watch under them — and sends `answerAgent` `always`
+with the dialog's `id` and `always.key` as `option`; like Allow it needs the
+phone unlocked. Android shows three notification buttons at most, so there it
+shows only on an alert without "Tell Claude…", and on the live update in place
+of Open. An older Mac never sends `always`, and an alert too long for one push
+gives it up before its `details`.
+
 When the prompt's no takes words (Claude Code's "Tab to amend"), the `dialog`
 also has `"inputKey": "<the no's key>"` and `"input": "Tell <agent>"`, and the
 alert keeps `input`; otherwise `input` is dropped. The phone puts **Tell
@@ -2581,7 +2613,7 @@ its text box and as many of its first choices as fit.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
+| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"always"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey, always.key or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `always` types the key that picks `option`, only while that same report is still a plain permission prompt and the screen still shows the dialog `dialog` names with `option` one of its "don't ask again" yeses — otherwise "This prompt was already answered.", "The question changed. Check it again before answering.", "The question isn't on the screen any more. Open the tab to answer it." or "That choice isn't one the question offers." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
 
 The phone sends it on its live connection to that Mac, or — when the app was
 woken in the background by the tap, or is talking to another Mac — on a
@@ -2983,11 +3015,15 @@ a Mac while it is locked: an iPhone as a Live Activity (Lock Screen and Dynamic
 Island), an Android phone as an ongoing notification. The phone starts it itself
 while it shows that Mac and keeps it current from the live connection; from the
 moment its app leaves the screen the Mac takes over and sends every change as a
-push, until nothing is at work.
+push, until nothing is at work. It needn't have been open at all: an Android
+phone posts its card from the Mac's first push, and when `features` also has
+`"liveActivityStart"` the Mac starts an iPhone's Live Activity itself, through the
+push-to-start token the phone registered (iOS 17.2 and later), as soon as an agent
+is at work with none up.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "liveActivity", "on": bool, "token"?: "<hex>", "env"?: "production"\|"sandbox" }` | `{ "t": "liveActivity", "ok": bool }` — turns live updates on or off for this device; persisted on its record in `remote.json` (`live_updates`, and for an iPhone `live_token` / `live_env`). An APNs device names the Live Activity's own push token (hex, ≤200 characters) and its environment, and sends it again whenever the activity's token changes or a new activity starts; an FCM device sends no token — its updates go to its push token. `on: false` clears it. `ok` is false for a missing or malformed APNs token, an unknown device, or a registration that couldn't be saved |
+| `{ "t": "liveActivity", "on": bool, "token"?: "<hex>", "startToken"?: "<hex>", "dismissed"?: true, "env"?: "production"\|"sandbox" }` | `{ "t": "liveActivity", "ok": bool }` — turns live updates on or off for this device; persisted on its record in `remote.json` (`live_updates`, and for an iPhone `live_token`, `live_start_token` / `live_env`). An APNs device names the Live Activity's own push token (hex, ≤200 characters) and its environment, and sends it again whenever the activity's token changes or a new activity starts; an FCM device sends no token — its updates go to its push token. `on: false` clears it all. `ok` is false for a missing or malformed APNs token, an unknown device, or a registration that couldn't be saved. **With `"liveActivityStart"`:** `startToken` is the iPhone's push-to-start token (`Activity.pushToStartTokenUpdates`), sent on every reconnect and whenever it changes, and to every saved Mac in the push sweep right after `apnsToken` (or `on: false` there once Lock Screen agents are off); a frame may name it alone, which keeps the activity token the Mac holds. `dismissed: true` says the Live Activity was swiped away: the Mac drops its activity token and starts no other until nothing is at work. Send `startToken` and `dismissed` only to a Mac with that feature: an older one reads a frame without `token` as a malformed one |
 
 **When the Mac sends.** On every agent status change (coalesced over ~0.8 s) and
 when a phone reports `presence` `active: false`, to every device with live
@@ -2998,25 +3034,39 @@ exactly like an alert:
 { "serverId": "<uuid>", "ts": <unix millis>, "live": bool, "waiting": N, "working": N,
   "agents": [ { "project": "<name>", "projectLabel": "<display name>", "terminal": "<tab label>", "terminalId": "<id>", "key": "<status key>", "agent": "claude"|"codex"|"gemini"|"cursor"|"opencode"|"omp", "state": "Waiting"|"Running"|"Done"|"Error", "since": <ms>, "turnStart": <ms|0>, "endedAt": <ms|0>, "dialog"?: { … } }… ] }
 ```
-`agents` holds at most four, most urgent first: every `Waiting`, then every
-`Running`, then `Done` / `Error` from the last 30 minutes; newest first within
-each. `waiting` and `working` count all of them. `since` is when the state
+`agents` holds at most four, most urgent first: every `Waiting`, the longest wait
+first, then every `Running`, then `Done` / `Error` from the last 30 minutes, newest
+first within each. `waiting` and `working` count all of them. `since` is when the state
 began, `turnStart` when the turn did (0 when unseen), `endedAt` when it ended.
 The first agent carries `dialog` while it is a `Waiting` that a Waiting alert
 would offer Allow and Deny for and the Mac could read its prompt off the screen —
 the same object and the same rules as that alert's `dialog` (Answering from a
-notification). The phone shows Allow and Deny under it, each needing the phone
-unlocked, and sends them as `answerAgent` with that agent's `terminalId`, `key`,
-`since` as `ts`, and for Allow the dialog's `id` and `allowKey`; the Mac's next
-update takes them away once the agent moves on.
+notification), `always` included. The phone shows Allow and Deny under it, and
+"Don't ask again" between them when the dialog has `always`, each needing the
+phone unlocked, and sends them as `answerAgent` with that agent's `terminalId`,
+`key`, `since` as `ts`, and for Allow the dialog's `id` and `allowKey` (for
+"Don't ask again", `always` and `always.key`); the Mac's next update takes them
+away once the agent moves on.
 `live: false` means nothing is at work any more: that update **ends** the
 activity, left up for 15 minutes — or taken down at once when `agents` is empty,
 so no blank card stays up — and the Mac forgets an iPhone's activity token
 (the phone registers the next activity it starts).
 
+**When the Mac starts one.** An iPhone with live updates on, a `startToken`, no
+activity token held and its app not on screen for this Mac gets a `start` when an
+update would say `live: true`: the same sealed plaintext, sent to the push-to-start
+token. The system then wakes the app, which registers the new activity's token
+with this Mac, over the live connection when it's up and a short connection
+otherwise; from then on it's kept current like any other. Until that token
+arrives, for at most eight hours, the Mac starts no other for that phone. The
+activity's `serverId` attribute is the Mac's id and its `macName` is empty, so
+nothing readable about the Mac crosses the relay: the widget shows the name the
+phone last saw.
+
 **Relay contract.** The desktop POSTs:
 ```
 { "token": "<activity token>", "env": "production"|"sandbox", "blob": "<base64>", "type": "liveactivity", "event": "update"|"end", "urgent": bool, "dismissAt"?: <unix seconds> }
+{ "token": "<push-to-start token>", "env": "production"|"sandbox", "blob": "<base64>", "type": "liveactivity", "event": "start", "urgent": true, "serverId": "<uuid>" }
 { "platform": "fcm", "token": "<FCM token>", "blob": "<base64>", "type": "liveactivity", "event": "update"|"end", "urgent": bool }
 ```
 `urgent` is true when more agents wait on the user than in the last update, and
@@ -3027,9 +3077,16 @@ phone's widget opens `blob` itself:
 ```
 { "aps": { "timestamp": <unix seconds>, "event": "update"|"end", "content-state": { "blob": "<base64>" }, "dismissal-date"?: <dismissAt> } }
 ```
+A `start` (APNs only; `serverId` is 1–64 letters, digits and dashes) adds what
+ActivityKit needs to create the activity, and the alert it requires, which says
+nothing about the Mac:
+```
+{ "aps": { "timestamp": <unix seconds>, "event": "start", "content-state": { "blob": "<base64>" }, "attributes-type": "AgentActivityAttributes", "attributes": { "serverId": "<serverId>", "macName": "" }, "alert": { "title": "lpm", "body": "Agents at work" } } }
+```
 For FCM it is a data message `{ "blob", "type": "liveactivity", "event" }` at
 `HIGH` priority when `urgent`, `NORMAL` otherwise, with a one-hour `ttl`. A `410`
-retires the activity token (APNs) or the push token (FCM).
+retires the activity token or the push-to-start token (APNs) or the push token
+(FCM).
 
 ### Server-initiated pushes (desktop → phone)
 

@@ -10,6 +10,7 @@ mod agent_checkpoint;
 mod agent_checkpoint_git;
 mod agent_checkpoint_restore;
 mod agent_checkpoint_store;
+mod agent_command_files;
 mod agent_command_tail;
 mod agent_conversation;
 mod agent_conversation_answers;
@@ -71,6 +72,7 @@ mod agent_sessions;
 mod agent_sessions_claude;
 mod agent_sessions_codex;
 mod agent_sessions_cursor;
+mod agent_sessions_fold;
 mod agent_sessions_gemini;
 mod agent_sessions_opencode;
 mod agent_status_screen;
@@ -275,6 +277,7 @@ mod image_share;
 mod image_size;
 #[cfg(windows)]
 mod installchoices;
+mod instruction_rules;
 mod interface_size;
 mod interval;
 mod ipc;
@@ -787,6 +790,7 @@ use ignoredsync::{
     ignored_sync_save, ignored_sync_saved, ignored_sync_start, ignored_sync_undo,
 };
 use image_share::{copy_png_image, save_png_image, share_png_image};
+use instruction_rules::{read_repo_rules, set_use_global_instructions};
 use interface_size::set_interface_size;
 use issue_branch::branch_issue;
 use issues::{issue_labels, open_issues, read_issue};

@@ -3,6 +3,7 @@ import {
   activityLine,
   belongsLabel,
   lastUsed,
+  siteOfAddress,
   siteProjectKey,
   siteStatus,
   type SiteActivity,
@@ -104,5 +105,14 @@ describe("site rows", () => {
     expect(siteStatus(row({ status: "out", outSince: now - 2 * 3600 }))).toBe("Signed out 2h ago");
     expect(lastUsed(row({}))).toBe("Not yet");
     expect(lastUsed(row({ lastAgent: "Codex", lastUsed: now }))).toBe("Codex · just now");
+  });
+});
+
+describe("siteOfAddress", () => {
+  it("names a typed address by its host, as lpm saves it", () => {
+    expect(siteOfAddress(" https://Console.acme.dev/login?next=/x ")).toBe("console.acme.dev");
+    expect(siteOfAddress("localhost:3000/login")).toBe("localhost:3000");
+    expect(siteOfAddress("https://dev@github.com#top")).toBe("github.com");
+    expect(siteOfAddress("github.com")).toBe("github.com");
   });
 });

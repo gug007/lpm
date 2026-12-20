@@ -140,7 +140,12 @@ internal fun TerminalComposer(
             }
         }
         WaitingPrompts(composer.waiting, callbacks.onEditWaiting, callbacks.onRetryWaiting)
-        QueuedPrompts(state.queue.prompts, state.queue.label, callbacks.queued)
+        QueuedPrompts(
+            state.queue.prompts,
+            state.queue.label,
+            callbacks.queued,
+            state.queue.agent
+        )
         ComposerTabStrip(
             items = composer.tabStripItems,
             activeIndex = composer.activeIndex,

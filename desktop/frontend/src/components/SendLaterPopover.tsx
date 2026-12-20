@@ -55,8 +55,11 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
   const rootRef = useRef<HTMLDivElement>(null);
   const limit = useLimitReset(projectName, agent, now, terminalId);
   useOverlay();
+  // The earliest moment when the time was picked: one that was far enough ahead
+  // then ("5m") stays good while the picker is open.
+  const [floor, setFloor] = useState(earliest);
   const shown = preview ?? value;
-  const ready = value >= earliest;
+  const ready = value >= floor && value > now;
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
@@ -140,6 +143,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
   const move = (at: number, next: LastChoice | null) => {
     setValue(at);
     setChoice(next);
+    setFloor(earliest);
   };
 
   const fromLine = (at: number) =>
@@ -151,7 +155,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
   };
 
   const commit = () => {
-    if (value < Date.now() + MIN_DELAY) return;
+    if (!ready) return;
     onPick(value, "time", choice, repeat);
   };
 

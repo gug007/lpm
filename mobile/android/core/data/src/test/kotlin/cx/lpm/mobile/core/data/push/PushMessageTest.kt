@@ -223,6 +223,65 @@ class PushMessageTest {
         )
     }
 
+    private fun prompt(actions: String, always: String) = PushAlert.parse(
+        json(
+            """{"project":"api","terminal":"Claude","terminalId":"t-1","key":"k","ts":5,""" +
+                """"status":"Waiting","actions":$actions,"dialog":{"id":"abc",""" +
+                """"question":"Do you want to proceed?","details":["npm test"],""" +
+                """"allow":"Yes","allowKey":"1","inputKey":"3","input":"Tell Claude"$always}}"""
+        )
+    )!!
+
+    @Test
+    fun aPermissionPromptThatCanStopAskingOffersDontAskAgainLast() {
+        val always = ""","always":{"key":"2",""" +
+            """"label":"Don't ask again for commands that start with `npm test`"}"""
+        val alert = prompt("""["allow","deny"]""", always)
+        assertEquals(
+            listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny, AgentAnswerAction.Always),
+            alert.actions
+        )
+        assertEquals(
+            PushDialog.Always("2", "Don't ask again for commands that start with `npm test`"),
+            alert.dialog?.always
+        )
+        assertEquals(
+            listOf(
+                AgentAnswerAction.Input,
+                AgentAnswerAction.Allow,
+                AgentAnswerAction.Deny,
+                AgentAnswerAction.Always
+            ),
+            prompt("""["allow","deny","input"]""", always).actions
+        )
+
+        val dontAsk = alert.answer(AgentAnswerAction.Always, option = "2")!!
+        assertEquals(AgentAnswerAction.Always, dontAsk.action)
+        assertEquals("abc", dontAsk.dialog)
+        assertEquals("2", dontAsk.option)
+        assertEquals("1", alert.answer(AgentAnswerAction.Allow)?.option)
+        assertNull(alert.answer(AgentAnswerAction.Deny)?.option)
+    }
+
+    @Test
+    fun dontAskAgainNeedsAllowAndDenyAndItsKey() {
+        val always = ""","always":{"key":"2","label":"Allow all edits during this session"}"""
+        assertEquals(emptyList<AgentAnswerAction>(), prompt("""["allow"]""", always).actions)
+        // The Mac names it in the dialog, never in `actions`.
+        assertEquals(
+            listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny),
+            prompt("""["allow","deny","always"]""", "").actions
+        )
+        val noKey = prompt("""["allow","deny"]""", ""","always":{"label":"Don't ask again"}""")
+        assertEquals(listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny), noKey.actions)
+        assertNull(noKey.dialog?.always)
+        assertNull(noKey.answer(AgentAnswerAction.Always))
+        val older = prompt("""["allow","deny"]""", "")
+        assertNull(older.answer(AgentAnswerAction.Always))
+        // Without the button's name there's no button.
+        assertNull(prompt("""["allow","deny"]""", ""","always":{"key":"2"}""").dialog?.always)
+    }
+
     private val question =
         """{"project":"api","terminal":"Claude","terminalId":"t-1","key":"k","ts":5,""" +
             """"status":"Waiting","actions":["pick","input"],"dialog":{"id":"abc",""" +

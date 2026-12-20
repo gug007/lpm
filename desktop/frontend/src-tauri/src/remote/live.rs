@@ -3,17 +3,20 @@
 //! this machine and registers it with `liveActivity`; from then on, whenever the
 //! app is off screen, each burst of status changes seals a snapshot of the agents
 //! at work here under the phone's push key and sends it through the push relay.
-//! The snapshot that finds nothing left at work ends it.
+//! The snapshot that finds nothing left at work ends it. An Android phone posts
+//! its card from the first push; an iPhone that registered its push-to-start
+//! token gets its Live Activity started from here when an agent sets to work
+//! with none up, and hands back the new activity's token for the updates.
 use super::{
-    answer, clear_push_token, dialog, load_config, make_push_device, on_screen_devices, post_relay,
-    relay_client, relay_envelope, scoped_devices, seal_push, Delivery, PushDevice, RemoteHub,
-    PUSH_PLATFORM_FCM,
+    answer, dialog, load_config, on_screen_devices, post_relay, relay_client, scoped_devices,
+    seal_push, Delivery, RemoteHub, PUSH_PLATFORM_FCM,
 };
 use crate::remotestore::Device;
 use crate::rt::AppHandle;
 use crate::status::{
     now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR, STATUS_RUNNING, STATUS_WAITING,
 };
+use push::{holds, may_start, relay_body, retire, targets, Event, Hold, Route};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,8 +24,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::Manager;
 
+#[path = "live_push.rs"]
+mod push;
+
 /// The phone may send `liveActivity`.
 pub(super) const FEATURE: &str = "liveActivity";
+/// `liveActivity` also takes an iPhone's push-to-start token and `dismissed`,
+/// and a registration without an activity token keeps the one held.
+pub(super) const START_FEATURE: &str = "liveActivityStart";
 
 /// A tool call is a Running and a Running again: one snapshot per burst.
 const COALESCE: Duration = Duration::from_millis(800);
@@ -33,7 +42,6 @@ const MAX_AGENTS: usize = 4;
 const RECENT_MS: i64 = 30 * 60 * 1000;
 /// How long the final snapshot stays up once nothing is at work.
 const LINGER_SECS: i64 = 15 * 60;
-
 static PENDING: AtomicBool = AtomicBool::new(false);
 
 /// What a device was last sent, so an unchanged snapshot isn't resent.
@@ -47,43 +55,82 @@ fn sent() -> &'static Mutex<HashMap<String, Sent>> {
     SENT.get_or_init(Default::default)
 }
 
+/// What a `liveActivity` frame asks for.
+struct Registration<'a> {
+    on: bool,
+    /// The Live Activity's own push token.
+    token: &'a str,
+    /// An iPhone's push-to-start token.
+    start_token: &'a str,
+    env: &'a str,
+    /// The Live Activity was swiped away.
+    dismissed: bool,
+}
+
 /// Turn live updates on or off for this device. An iPhone names the Live
-/// Activity's own push token; an Android phone is reached on its push token.
+/// Activity's own push token, its push-to-start token, or both; an Android phone
+/// is reached on its push token.
 pub(super) fn register(hub: &RemoteHub, app: &AppHandle, device_id: &str, v: &Value) -> bool {
-    let on = v.get("on").and_then(Value::as_bool).unwrap_or(false);
-    let token = v.get("token").and_then(Value::as_str).unwrap_or_default();
-    let env = v.get("env").and_then(Value::as_str).unwrap_or_default();
+    let text = |key: &str| v.get(key).and_then(Value::as_str).unwrap_or_default();
+    let reg = Registration {
+        on: v.get("on").and_then(Value::as_bool).unwrap_or(false),
+        token: text("token"),
+        start_token: text("startToken"),
+        env: text("env"),
+        dismissed: v.get("dismissed").and_then(Value::as_bool).unwrap_or(false),
+    };
     let stored = hub
         .update_config(|cfg| {
             cfg.devices
                 .iter_mut()
                 .find(|d| d.id == device_id)
-                .is_some_and(|d| apply(d, on, token, env))
+                .is_some_and(|d| apply(d, &reg))
         })
         .unwrap_or(false);
     if stored {
-        sent().lock().unwrap().remove(device_id);
+        let mut holds = holds().lock().unwrap();
+        // An activity just started from here already shows what it was sent.
+        let started_here = reg.on
+            && !reg.token.is_empty()
+            && matches!(holds.get(device_id), Some(Hold::Started(_)));
+        if !started_here {
+            sent().lock().unwrap().remove(device_id);
+        }
+        if reg.on && reg.dismissed {
+            holds.insert(device_id.to_string(), Hold::Dismissed);
+        } else if !reg.on || !reg.token.is_empty() {
+            holds.remove(device_id);
+        }
+        drop(holds);
         schedule(hub, app);
     }
     stored
 }
 
-fn apply(d: &mut Device, on: bool, token: &str, env: &str) -> bool {
-    d.live_token.clear();
-    d.live_env.clear();
-    d.live_updates = false;
-    if !on {
+fn apply(d: &mut Device, reg: &Registration) -> bool {
+    if !reg.on || d.push_platform == PUSH_PLATFORM_FCM {
+        d.live_token.clear();
+        d.live_env.clear();
+        d.live_start_token.clear();
+        d.live_updates = reg.on;
         return true;
     }
-    if d.push_platform != PUSH_PLATFORM_FCM {
-        let hex =
-            !token.is_empty() && token.len() <= 200 && token.bytes().all(|b| b.is_ascii_hexdigit());
-        if !hex || !matches!(env, "production" | "sandbox") {
-            return false;
-        }
-        d.live_token = token.to_string();
-        d.live_env = env.to_string();
+    let hex = |t: &str| t.len() <= 200 && t.bytes().all(|b| b.is_ascii_hexdigit());
+    let named = !reg.token.is_empty() || !reg.start_token.is_empty() || reg.dismissed;
+    if !named
+        || !hex(reg.token)
+        || !hex(reg.start_token)
+        || !matches!(reg.env, "production" | "sandbox")
+    {
+        return false;
     }
+    if !reg.token.is_empty() || reg.dismissed {
+        d.live_token = reg.token.to_string();
+    }
+    if !reg.start_token.is_empty() {
+        d.live_start_token = reg.start_token.to_string();
+    }
+    d.live_env = reg.env.to_string();
     d.live_updates = true;
     true
 }
@@ -105,37 +152,38 @@ pub(super) fn schedule(hub: &RemoteHub, app: &AppHandle) {
     });
 }
 
-/// The devices to keep current, each addressed by the token its updates go to:
-/// an iPhone's Live Activity token, an Android phone's own push token.
-fn targets(devices: &[Device], on_screen: &std::collections::HashSet<String>) -> Vec<PushDevice> {
-    devices
-        .iter()
-        .filter(|d| d.live_updates && !on_screen.contains(&d.id))
-        .filter_map(|d| {
-            let mut device = make_push_device(d)?;
-            if d.push_platform != PUSH_PLATFORM_FCM {
-                device.token = d.live_token.clone();
-                device.env = d.live_env.clone();
-            }
-            (!device.token.is_empty()).then_some(device)
-        })
-        .collect()
-}
-
 fn send_all(hub: &RemoteHub, app: &AppHandle) {
     // A pass still on the network when the next burst comes in finishes first,
     // so a device can't be sent the same update twice.
     static SENDING: Mutex<()> = Mutex::new(());
     let _one_at_a_time = SENDING.lock().unwrap_or_else(|e| e.into_inner());
     let cfg = load_config();
-    let targets = targets(&scoped_devices(&cfg), &on_screen_devices(hub));
+    let server_id = cfg.flavor_server_id();
+    // A started activity is named for this machine, so it needs its id.
+    let mut targets = targets(
+        &scoped_devices(&cfg),
+        &on_screen_devices(hub),
+        !server_id.is_empty(),
+    );
     if targets.is_empty() {
         return;
     }
-    let server_id = cfg.flavor_server_id();
     let entries = app.state::<Arc<StatusStore>>().agent_entries();
+    let live = entries
+        .iter()
+        .any(|(_, e)| matches!(e.value.as_str(), STATUS_WAITING | STATUS_RUNNING));
+    let now = now_millis();
+    {
+        let mut holds = holds().lock().unwrap();
+        targets.retain(|(dev, route)| {
+            *route == Route::Update || may_start(&mut holds, &dev.id, live, now)
+        });
+    }
+    if targets.is_empty() {
+        return;
+    }
     let labels = hub.inner.labels.lock().unwrap().clone();
-    let mut snap = snapshot(&entries, &labels, now_millis());
+    let mut snap = snapshot(&entries, &labels, now);
     if let Some(lead) = lead_permission_prompt(&entries, &snap) {
         if let Some(read) = lead_dialog(hub, lead) {
             snap["agents"][0]["dialog"] = read;
@@ -143,29 +191,33 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
     }
     let digest = snap.to_string();
     let waiting = snap["waiting"].as_u64().unwrap_or(0);
-    let ended = snap["live"] == json!(false);
+    let ended = !live;
     let Some(client) = relay_client() else {
         return;
     };
     let relay = cfg.effective_relay();
-    for dev in targets {
+    for (dev, route) in targets {
         let previous_waiting = match sent().lock().unwrap().get(&dev.id) {
-            Some(last) if last.digest == digest => continue,
+            Some(last) if route == Route::Update && last.digest == digest => continue,
             last => last.map(|l| l.waiting),
         };
         // Nothing was at work when it was last told, and still nothing is.
         if ended && previous_waiting.is_none() {
             continue;
         }
-        let urgent = ended || waiting > previous_waiting.unwrap_or(0);
+        let event = match route {
+            Route::Start => Event::Start(&server_id),
+            Route::Update if ended => Event::End(dismiss_at(&snap)),
+            Route::Update => Event::Update,
+        };
+        let urgent = route == Route::Start || ended || waiting > previous_waiting.unwrap_or(0);
         let mut plaintext = snap.clone();
         plaintext["serverId"] = json!(server_id);
         plaintext["ts"] = json!(now_millis());
         let Some(blob) = seal_push(&dev.key, plaintext.to_string().as_bytes()) else {
             continue;
         };
-        let body = relay_body(&dev, blob, ended.then(|| dismiss_at(&snap)), urgent);
-        match post_relay(client, &relay, body) {
+        match post_relay(client, &relay, relay_body(&dev, blob, event, urgent)) {
             Delivery::Sent if ended => {
                 sent().lock().unwrap().remove(&dev.id);
                 // An ended Live Activity's token is spent; the phone registers
@@ -175,6 +227,12 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
                 }
             }
             Delivery::Sent => {
+                if route == Route::Start {
+                    holds()
+                        .lock()
+                        .unwrap()
+                        .insert(dev.id.clone(), Hold::Started(now));
+                }
                 let last = Sent {
                     digest: digest.clone(),
                     waiting,
@@ -190,8 +248,9 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
     }
 }
 
-/// The agents at work here, most urgent first: who waits on the user, who is
-/// working, who finished lately. `live` is false once nobody is at work.
+/// The agents at work here, most urgent first: who waits on the user, the
+/// longest wait first, then who is working and who finished lately, newest
+/// first. `live` is false once nobody is at work.
 fn snapshot(
     entries: &[(String, StatusEntry)],
     labels: &HashMap<String, String>,
@@ -211,9 +270,14 @@ fn snapshot(
         })
         .collect();
     shown.sort_by(|(_, a), (_, b)| {
+        let by_time = if a.value == STATUS_WAITING {
+            a.timestamp.cmp(&b.timestamp)
+        } else {
+            b.timestamp.cmp(&a.timestamp)
+        };
         rank(&a.value)
             .cmp(&rank(&b.value))
-            .then(b.timestamp.cmp(&a.timestamp))
+            .then(by_time)
             .then(a.key.cmp(&b.key))
     });
     let count = |value: &str| shown.iter().filter(|(_, e)| e.value == value).count();
@@ -288,156 +352,6 @@ fn dismiss_at(snap: &Value) -> i64 {
     now_millis() / 1000 + if listed { LINGER_SECS } else { 0 }
 }
 
-/// The relay body for one update: the Live Activity's own token on APNs, the
-/// phone's push token on FCM. An update with `dismiss_at` ends it. `urgent` asks
-/// for immediate delivery — something newly waits on the user, or it ended — and
-/// the rest go at a lower priority, which APNs budgets less tightly.
-fn relay_body(dev: &PushDevice, blob: String, dismiss_at: Option<i64>, urgent: bool) -> String {
-    let mut body = relay_envelope(dev, blob);
-    body["type"] = json!("liveactivity");
-    body["event"] = json!(if dismiss_at.is_some() {
-        "end"
-    } else {
-        "update"
-    });
-    body["urgent"] = json!(urgent);
-    if let Some(at) = dismiss_at {
-        body["dismissAt"] = json!(at);
-    }
-    body.to_string()
-}
-
-/// Forget a token the relay or the end of the activity retired. On FCM that is
-/// the phone's own push token, which the next registration replaces.
-fn retire(hub: &RemoteHub, dev: &PushDevice) {
-    if dev.platform == PUSH_PLATFORM_FCM {
-        return clear_push_token(hub, &dev.id);
-    }
-    hub.update_config(|cfg| {
-        if let Some(d) = cfg.devices.iter_mut().find(|d| d.id == dev.id) {
-            if d.live_token == dev.token {
-                d.live_token.clear();
-                d.live_env.clear();
-            }
-        }
-    });
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(key: &str, value: &str, pane: &str, ts: i64) -> (String, StatusEntry) {
-        (
-            "web".to_string(),
-            StatusEntry {
-                key: key.into(),
-                value: value.into(),
-                pane_id: pane.into(),
-                timestamp: ts,
-                ..Default::default()
-            },
-        )
-    }
-
-    #[test]
-    fn the_agent_waiting_on_you_comes_first() {
-        let entries = [
-            entry("claude_code_a", STATUS_RUNNING, "t1", 300),
-            entry("codex_b", STATUS_WAITING, "t2", 100),
-            entry("claude_code_c", STATUS_DONE, "t3", 400),
-        ];
-        let labels = HashMap::from([("t2".to_string(), "Codex".to_string())]);
-        let snap = snapshot(&entries, &labels, 1_000);
-        assert_eq!(snap["live"], true);
-        assert_eq!(snap["waiting"], 1);
-        assert_eq!(snap["working"], 1);
-        let agents = snap["agents"].as_array().unwrap();
-        assert_eq!(agents[0]["key"], "codex_b");
-        assert_eq!(agents[0]["terminal"], "Codex");
-        assert_eq!(agents[0]["agent"], "codex");
-        assert_eq!(agents[1]["state"], STATUS_RUNNING);
-        assert_eq!(agents[2]["state"], STATUS_DONE);
-    }
-
-    #[test]
-    fn only_a_lead_waiting_on_a_permission_prompt_is_read_for_allow() {
-        let waiting = [
-            entry("claude_code_a", STATUS_WAITING, "t1", 200),
-            entry("claude_code_b", STATUS_WAITING, "t2", 100),
-        ];
-        let snap = snapshot(&waiting, &HashMap::new(), 1_000);
-        let lead = lead_permission_prompt(&waiting, &snap);
-        assert_eq!(lead.map(|e| e.pane_id.as_str()), Some("t1"));
-
-        let mut form = waiting.clone();
-        form[0].1.form = true;
-        let snap = snapshot(&form, &HashMap::new(), 1_000);
-        assert!(lead_permission_prompt(&form, &snap).is_none());
-
-        let working = [entry("claude_code_a", STATUS_RUNNING, "t1", 200)];
-        let snap = snapshot(&working, &HashMap::new(), 1_000);
-        assert!(lead_permission_prompt(&working, &snap).is_none());
-
-        let other_agent = [entry("gemini_a", STATUS_WAITING, "t1", 200)];
-        let snap = snapshot(&other_agent, &HashMap::new(), 1_000);
-        assert!(lead_permission_prompt(&other_agent, &snap).is_none());
-    }
-
-    #[test]
-    fn nothing_at_work_ends_it_and_old_finishes_drop_out() {
-        let now = 10 * RECENT_MS;
-        let entries = [
-            entry("claude_code_a", STATUS_DONE, "t1", now - 1_000),
-            entry("claude_code_b", STATUS_DONE, "t2", now - RECENT_MS - 1),
-        ];
-        let snap = snapshot(&entries, &HashMap::new(), now);
-        assert_eq!(snap["live"], false);
-        assert_eq!(snap["agents"].as_array().unwrap().len(), 1);
-    }
-
-    #[test]
-    fn an_end_with_no_agent_left_comes_down_at_once() {
-        let now = 10 * RECENT_MS;
-        let done = [entry("claude_code_a", STATUS_DONE, "t1", now - 1_000)];
-        let soon = now_millis() / 1000;
-        assert!(dismiss_at(&snapshot(&done, &HashMap::new(), now)) >= soon + LINGER_SECS);
-        assert!(dismiss_at(&snapshot(&[], &HashMap::new(), now)) <= soon + 1);
-    }
-
-    #[test]
-    fn at_most_four_agents_are_listed() {
-        let entries: Vec<_> = (0..6)
-            .map(|i| {
-                entry(
-                    &format!("claude_code_{i}"),
-                    STATUS_RUNNING,
-                    &format!("t{i}"),
-                    i,
-                )
-            })
-            .collect();
-        let snap = snapshot(&entries, &HashMap::new(), 100);
-        assert_eq!(snap["working"], 6);
-        assert_eq!(snap["agents"].as_array().unwrap().len(), MAX_AGENTS);
-    }
-
-    #[test]
-    fn an_iphone_needs_an_activity_token_and_an_android_phone_does_not() {
-        let mut iphone = Device::default();
-        assert!(!apply(&mut iphone, true, "", "production"));
-        assert!(!iphone.live_updates);
-        assert!(apply(&mut iphone, true, "abcd12", "sandbox"));
-        assert_eq!(iphone.live_token, "abcd12");
-        assert!(iphone.live_updates);
-        assert!(apply(&mut iphone, false, "", ""));
-        assert!(!iphone.live_updates && iphone.live_token.is_empty());
-
-        let mut android = Device {
-            push_platform: PUSH_PLATFORM_FCM.to_string(),
-            ..Default::default()
-        };
-        assert!(apply(&mut android, true, "", ""));
-        assert!(android.live_updates && android.live_token.is_empty());
-    }
-}
+#[path = "live_tests.rs"]
+mod tests;

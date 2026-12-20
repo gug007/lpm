@@ -82,7 +82,11 @@ export function SendLaterStrip({ historyKey }: { historyKey: string }) {
               }
               title={group.items.map((it) => promptPreview(it.text, 80)).join("\n")}
               className={`absolute top-0 flex h-5 items-center gap-1.5 rounded-md px-1 outline-none transition-colors hover:bg-[var(--composer-hover-bg)] focus-visible:bg-[var(--composer-hover-bg)] ${
-                group.pinned ? "-translate-x-full flex-row-reverse" : "-translate-x-1"
+                group.pinned
+                  ? "-translate-x-full flex-row-reverse"
+                  : group.flipped
+                    ? "-translate-x-[calc(100%-12px)] flex-row-reverse"
+                    : "-translate-x-1"
               }`}
               style={{ left: `${group.x * 100}%` }}
             >
@@ -92,8 +96,8 @@ export function SendLaterStrip({ historyKey }: { historyKey: string }) {
                   className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap"
                   style={group.pinned ? undefined : { maxWidth: maxLabel }}
                 >
-                  <span className={`shrink-0 tabular-nums ${TONE_TEXT[label.tone]}`}>{label.when}</span>
-                  {label.words && <span className="truncate text-[var(--composer-fg-muted)]">{label.words}</span>}
+                  <span className={`truncate tabular-nums ${TONE_TEXT[label.tone]}`}>{label.when}</span>
+                  {label.words && <span className="shrink-[999] truncate text-[var(--composer-fg-muted)]">{label.words}</span>}
                   <span className="shrink-0 text-[var(--composer-fg-muted)]">›</span>
                 </span>
               )}

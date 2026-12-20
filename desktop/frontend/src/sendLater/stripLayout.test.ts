@@ -73,4 +73,30 @@ describe("layoutStrip", () => {
     expect(groups.map((g) => g.items.length)).toEqual([2, 1]);
     expect(groups[0].room).toBeGreaterThan(0);
   });
+
+  it("turns a label around when the line ends before it does", () => {
+    const tomorrow9 = new Date(2026, 8, 25, 9).getTime();
+    const [only] = layoutStrip([prompt("a", tomorrow9)], scale, 900);
+    expect((1 - only.x) * 900).toBeLessThan(180);
+    expect(only).toMatchObject({ pinned: false, flipped: true });
+    expect(only.room).toBeCloseTo(only.x * 900);
+
+    const [soon, last] = layoutStrip([prompt("soon", NOW + HOUR), prompt("a", tomorrow9)], scale, 900);
+    expect(last).toMatchObject({ flipped: true, room: 180 });
+    expect(soon.flipped).toBe(false);
+    expect(soon.room).toBeCloseTo((last.x - soon.x) * 900 - 180);
+  });
+
+  it("turns the first of two close labels around rather than cutting its time", () => {
+    const tomorrow8 = new Date(2026, 8, 25, 8).getTime();
+    const [first, second] = layoutStrip([prompt("a", tomorrow8), prompt("b", tomorrow8 + HOUR)], scale, 900);
+    expect(first).toMatchObject({ flipped: true });
+    expect(second).toMatchObject({ flipped: false });
+  });
+
+  it("leaves a label reading forward where it fits, or has no room behind it", () => {
+    expect(layoutStrip([prompt("a", NOW + HOUR)], scale, 900)[0].flipped).toBe(false);
+    const tomorrow9 = new Date(2026, 8, 25, 9).getTime();
+    expect(layoutStrip([prompt("a", tomorrow9)], scale, 150)[0].flipped).toBe(false);
+  });
 });

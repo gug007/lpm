@@ -49,8 +49,8 @@ data class LiveCard(
     data class Open(val project: String, val terminalId: String?)
 
     /**
-     * What the lead asks (iOS `AgentAlertDialog.subject`), and the alert its Allow
-     * and Deny answer, as a Waiting notification's buttons would.
+     * What the lead asks (iOS `AgentAlertDialog.subject`), and the alert its Allow,
+     * Deny and "Don't ask again" answer, as a Waiting notification's buttons would.
      */
     data class Ask(val subject: String, val alert: PushAlert)
 
@@ -106,7 +106,11 @@ data class LiveCard(
                 statusKey = agent.key,
                 status = "Waiting",
                 ts = agent.since,
-                actions = listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny),
+                actions = listOfNotNull(
+                    AgentAnswerAction.Allow,
+                    AgentAnswerAction.Deny,
+                    AgentAnswerAction.Always.takeIf { dialog.always != null }
+                ),
                 dialog = dialog
             )
             return Ask(dialog.subject, alert)

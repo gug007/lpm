@@ -95,10 +95,12 @@ pub(super) fn ask_macs(
     progress(w, "waiting_mac");
     let mut last_step = Instant::now();
     let mut last_mac = Instant::now();
+    let mut answered = false;
     let word = loop {
         match rx.recv_timeout(TICK) {
             Ok(Step::Ended(word)) => break word,
             Ok(step) => {
+                answered = true;
                 progress(
                     w,
                     match step {
@@ -116,6 +118,10 @@ pub(super) fn ask_macs(
             last_mac = Instant::now();
         }
         if last_mac.elapsed() > NO_MAC_WAIT || last_step.elapsed() > STEP_WAIT {
+            break "timeout";
+        }
+        // The agent stopped waiting before anyone answered: the Macs' cards go.
+        if !answered && !crate::agentexec::still_there(w) {
             break "timeout";
         }
     };

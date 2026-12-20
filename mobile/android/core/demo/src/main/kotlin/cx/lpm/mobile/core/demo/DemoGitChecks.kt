@@ -11,6 +11,9 @@ package cx.lpm.mobile.core.demo
 
 private const val RERUN_MS = 6_000L
 
+/** A pull request opened from the phone has its checks run this long, then pass. */
+private const val CREATED_MS = 15_000L
+
 /**
  * How long an armed Merge When Checks Pass waits after the checks pass, as the Mac's
  * next look at GitHub would.
@@ -97,6 +100,15 @@ internal fun DemoServer.registerGitChecksHandlers() {
             )
         }
     }
+}
+
+/** The pull request the phone just opened, its checks only starting; its address. */
+internal fun DemoServer.demoOpenPr(project: String, title: String): String {
+    val url = "https://github.com/demo/$project/pull/42"
+    world.ciCreated[project] = DemoCreatedPr(url, title, world.git[project]?.branch.orEmpty())
+    world.ciRerunAt[project] = clock.millis() + CREATED_MS - RERUN_MS
+    world.ciMerged -= project
+    return url
 }
 
 private fun DemoServer.startDemoFixLoop(project: String, agent: String) {
@@ -236,10 +248,44 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
             )
         )
     }
+    val created = world.ciCreated[project]
+    if (project != "storefront" && created != null && project !in world.ciMerged &&
+        created.branch == world.git[project]?.branch
+    ) {
+        val running = world.ciRerunAt[project]?.let { clock.millis() - it < RERUN_MS } ?: false
+        reply["commit"] = null
+        reply["pr"] = mapOf(
+            "number" to 42,
+            "url" to created.url,
+            "title" to created.title,
+            "isDraft" to false,
+            "checks" to listOf("test", "lint").mapIndexed { index, name ->
+                mapOf(
+                    "name" to name,
+                    "workflow" to "CI",
+                    "state" to (if (running) "pending" else "pass"),
+                    "url" to
+                        "https://github.com/demo/$project/actions/runs/7101/job/${index + 1}"
+                )
+            },
+            "merge" to mapOf(
+                "mergeable" to "MERGEABLE",
+                "state" to (if (running) "UNSTABLE" else "CLEAN"),
+                "review" to "",
+                "head" to "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80",
+                "base" to "main",
+                "methods" to listOf("merge", "squash", "rebase"),
+                "deletesBranch" to false
+            )
+        )
+    }
     demoFixLoop(project)?.let { reply["fixLoop"] = it }
     world.ciMergeWatch[project]?.let { reply["mergeWatch"] = it }
     return reply
 }
+
+/** A pull request opened from the phone in the demo. */
+internal class DemoCreatedPr(val url: String, val title: String, val branch: String)
 
 /** A demo Keep fixing until green run (iOS `DemoFixLoop`): two rounds, then green. */
 internal class DemoFixLoop(val id: Int, val agent: String, val startedAt: Long) {

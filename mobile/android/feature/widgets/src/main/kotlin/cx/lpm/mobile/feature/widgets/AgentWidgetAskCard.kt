@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -40,7 +41,7 @@ import cx.lpm.mobile.core.model.AgentWidgetItem
 /**
  * What an agent asks, with its answers as buttons (iOS `AgentWidgetAskCard`): the app's
  * question card on the widget's dark ground. A permission prompt's Deny and Allow stand
- * side by side, as in its notification.
+ * side by side, as in its notification, its "Don't ask again" under them.
  */
 @Composable
 internal fun AgentWidgetAskCard(
@@ -130,16 +131,30 @@ private fun Options(
     press: (AgentWidgetAsk.Option) -> Action?
 ) {
     if (ask.isPermission) {
-        Row(GlanceModifier.fillMaxWidth()) {
-            ask.options.reversed().forEachIndexed { index, option ->
-                if (index > 0) Spacer(GlanceModifier.width(8.dp))
-                val allow = option.action == AgentWidgetAsk.Action.Allow
+        val (always, pair) = ask.options.partition { it.action == AgentWidgetAsk.Action.Always }
+        Column(GlanceModifier.fillMaxWidth()) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                pair.reversed().forEachIndexed { index, option ->
+                    if (index > 0) Spacer(GlanceModifier.width(8.dp))
+                    val allow = option.action == AgentWidgetAsk.Action.Allow
+                    AnswerCapsule(
+                        option.label,
+                        if (allow) Color.Black else Color.White,
+                        if (allow) R.drawable.widget_ask_allow else R.drawable.widget_ask_deny,
+                        press(option),
+                        GlanceModifier.defaultWeight()
+                    )
+                }
+            }
+            always.forEach { option ->
+                Gap()
                 AnswerCapsule(
                     option.label,
-                    if (allow) Color.Black else Color.White,
-                    if (allow) R.drawable.widget_ask_allow else R.drawable.widget_ask_deny,
+                    Color.White,
+                    R.drawable.widget_ask_deny,
                     press(option),
-                    GlanceModifier.defaultWeight()
+                    GlanceModifier.fillMaxWidth(),
+                    size = 14.sp
                 )
             }
         }
@@ -159,20 +174,23 @@ private fun AnswerCapsule(
     ink: Color,
     @DrawableRes ground: Int,
     action: Action?,
-    modifier: GlanceModifier = GlanceModifier
+    modifier: GlanceModifier = GlanceModifier,
+    size: TextUnit = 15.sp
 ) {
     Box(
         modifier = modifier
             .height(AgentAskFit.BUTTON_DP.dp)
             .background(ImageProvider(ground))
+            .padding(horizontal = 12.dp)
             .pressing(action),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = title,
+            maxLines = 1,
             style = TextStyle(
                 color = ColorProvider(ink),
-                fontSize = 15.sp,
+                fontSize = size,
                 fontWeight = FontWeight.Medium
             )
         )

@@ -55,6 +55,14 @@ export const useTerminalTargets = create<TerminalTargetsState>((set) => ({
     }),
 }));
 
+export function terminalTarget(terminalId: string): TerminalTargetInfo | null {
+  for (const targets of Object.values(useTerminalTargets.getState().byProject)) {
+    const target = targets.find((t) => t.id === terminalId);
+    if (target) return target;
+  }
+  return null;
+}
+
 function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean {
   return (
     a.length === b.length &&

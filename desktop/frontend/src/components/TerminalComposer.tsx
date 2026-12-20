@@ -201,7 +201,8 @@ import { MentionMenu } from "./MentionMenu";
 import { captureInteractivePaneLog } from "./InteractivePane";
 import { useMentions } from "../hooks/useMentions";
 import { useMemorySessions } from "../hooks/useMemorySessions";
-import { MENTION_TRIGGER, rankMentions, type MentionItem } from "../mentions";
+import { MENTION_TRIGGER, rankMentions, refreshedMentions, type MentionItem } from "../mentions";
+import { mentionPath } from "../mentionPath";
 import { memoryInvocation, type TerminalMemoryRef } from "../terminalMemory";
 import { useComposerSendLater, type ComposerPrompt, type SendLaterPicker } from "../hooks/useComposerSendLater";
 import { limitAgentFor, type LimitAgent } from "../sendLater/limitReset";
@@ -440,6 +441,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [mentionItems, setMentionItems] = useState<MentionItem[]>([]);
+  // What the open mention menu lists: the matches for what's typed after the
+  // trigger, or the rows of the group drilled into.
+  const mentionShown = useRef<{ frag: string; group: MentionItem | null }>({ frag: "", group: null });
   const [mentionRect, setMentionRect] = useState<DOMRect | null>(null);
   // What the open mention menu completes: an "@" reference or the session-id
   // argument of "/lpm-memory". Same menu, keyboard nav, and anchor in both.
@@ -484,6 +488,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     isCommand: isSlashCommand,
     argumentHintFor,
     noteSent: noteSlashSent,
+    refresh: refreshSlash,
     lpmLists,
   } = useSlashCommands(slashCli, cwd, focused, lpmProject);
   const lpmRun = useLpmCommandRun(lpmProject, lpmLists);
@@ -584,7 +589,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         : [],
     [memoryAvailable, memorySessions, memoryMenuItems],
   );
-  const { filter: filterMentions, refresh: refreshMentions } = useMentions(
+  const { filter: filterMentions, refresh: refreshMentions, refreshFiles: refreshMentionFiles } = useMentions(
     cwd,
     projectName,
     terminals,
@@ -602,7 +607,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // hold their serialized snapshot until switched to.
   const tabs = useRef<ComposerInputTab[]>([]);
   const activeId = useRef("");
-  const takeDictated = useDictatedDrafts(editorRef, activeId);
+  const takeDictated = useDictatedDrafts(editorRef, activeId, terminalId);
   // Reactive mirror of `tabs`/`activeId` that drives the tab strip. Labels are
   // only filled while the strip is shown (2+ tabs) so single-tab typing — the
   // common case — never re-renders this component (see refreshTabView).
@@ -1075,8 +1080,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       const editor = editorRef.current;
       if (!editor) return;
       if (block && text.startsWith(">")) rememberAsChip(quoteChip(text.replace(/\n+$/, "")));
-      const file = /^@(\S+) $/.exec(text);
-      rememberAsChip(file && referenceChip({ kind: "file", label: file[1], insert: file[1] }));
       if (Object.keys(images).length > 0) {
         const lead = block ? blockBreak(editor) : "";
         insertItems(payloadToItems({ text: lead + text, images }, registerImagePath), false);
@@ -1893,6 +1896,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       setSlashOpen(false);
       return;
     }
+    if (frag === "") void refreshSlash();
     const items = filterSlash(frag);
     if (items.length === 0) {
       setSlashOpen(false);
@@ -1911,6 +1915,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     setSlashRect(rect);
     setSlashOpen(true);
   };
+
+  const mentionRows = (mode: typeof mentionMode, frag: string) =>
+    mode === "cmdArg" ? rankMentions(memorySessions, frag) : filterMentions(frag);
 
   // Re-evaluate the "@" mention menu after every edit. It opens whenever the caret
   // sits in an "@<frag>" run (after whitespace, no spaces) in any terminal's
@@ -1936,14 +1943,16 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       setMentionOpen(false);
       return;
     }
-    const items = argMatch
-      ? rankMentions(memorySessions, argMatch[1])
-      : filterMentions(match![1]);
+    const mode = argMatch ? "cmdArg" : "at";
+    const frag = (argMatch ?? match)![1];
+    if (mode === "at" && frag === "") refreshMentionFiles();
+    const items = mentionRows(mode, frag);
+    mentionShown.current = { frag, group: null };
     if (items.length === 0) {
       setMentionOpen(false);
       return;
     }
-    setMentionMode(argMatch ? "cmdArg" : "at");
+    setMentionMode(mode);
     // Anchor to the caret, falling back to the editor box on a zero-size rect.
     let rect = editor.getBoundingClientRect();
     const sel = window.getSelection();
@@ -1956,6 +1965,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     setMentionRect(rect);
     setMentionOpen(true);
   };
+
+  useEffect(() => {
+    if (!mentionOpen) return;
+    const { frag, group } = mentionShown.current;
+    const next = refreshedMentions(mentionRows(mentionMode, frag), group, mentionItems[mentionIndex]);
+    if (next.items.length === 0) return;
+    setMentionItems(next.items);
+    setMentionIndex(next.index);
+    // Only the lists behind an open menu; typing goes through updateMentionMenu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterMentions, memorySessions]);
 
   // Show the active command's argument-hint as ghost text once the line is a
   // completed "/command " with the caret at the very end (no args typed yet),
@@ -2043,6 +2063,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // A group row drills into its children in place — the menu stays open and
     // anchored; picking a child (or typing) leaves the list.
     if (item.children) {
+      mentionShown.current.group = item;
       setMentionItems(item.children);
       setMentionIndex(0);
       return;
@@ -2077,16 +2098,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       void insertGitMention(editor, item);
       return;
     }
-    rememberAsChip(referenceChip(item));
+    rememberAsChip(referenceChip(item, slashCli));
     if (item.kind === "computer" || item.kind === "agent") {
       injectCaptured(editor, `${item.insert} `);
       return;
     }
-    const project = projectChipLookup().get(`@${item.insert}`);
+    const insert = mentionPath(item.insert, slashCli);
+    const project = projectChipLookup().get(`@${insert}`);
     if (project && (item.kind === "project" || item.kind === "duplicate")) {
-      rememberAsChip({ text: `@${item.insert}`, spec: project });
+      rememberAsChip({ text: `@${insert}`, spec: project });
     }
-    if (replaceMentionFragment(editor, item.insert)) {
+    if (replaceMentionFragment(editor, insert)) {
       afterMentionEdit(editor);
       editor.focus();
     }

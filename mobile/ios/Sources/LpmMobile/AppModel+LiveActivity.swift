@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension AppModel {
     /// A finished agent stays on the Live Activity this long, as on the Mac's.
@@ -6,7 +7,8 @@ extension AppModel {
     private static let liveMaxAgents = 4
 
     /// The live Mac's agents as its Live Activity shows them, ordered as the Mac
-    /// orders its updates: who waits on you, who works, who finished lately. Nil
+    /// orders its updates: who waits on you, the longest wait first, then who
+    /// works and who finished lately, newest first. Nil
     /// while what's on screen isn't a Mac's live list, and when nothing would keep
     /// the activity current once the app has left the screen: Demo Mode, or a Mac
     /// that predates Live Activities.
@@ -26,7 +28,8 @@ extension AppModel {
                 }
             }
             .sorted { a, b in
-                rank(a.state) != rank(b.state) ? rank(a.state) < rank(b.state) : (a.since ?? 0) > (b.since ?? 0)
+                if rank(a.state) != rank(b.state) { return rank(a.state) < rank(b.state) }
+                return a.state == .needsYou ? (a.since ?? 0) < (b.since ?? 0) : (a.since ?? 0) > (b.since ?? 0)
             }
         let agents = rows.prefix(Self.liveMaxAgents).map { row in
             LiveSnapshot.Agent(project: row.project, projectLabel: labels[row.project] ?? "",
@@ -41,18 +44,24 @@ extension AppModel {
         return LiveActivityReading(serverId: mac.id, macName: record.displayName, snapshot: snapshot)
     }
 
-    /// Hand the live Mac its Live Activity's token, on every new token and every
-    /// reconnect; a Mac that predates Live Activities never hears of it.
-    func sendLiveActivityTokenIfPossible() {
-        guard case .ready = connection, let client, !demoMode, !isVisit,
-              client.hostFeatures.contains(LpmClient.liveActivityFeature),
-              let record = activeRecord, record.via == nil,
-              let token = liveActivities.tokens[agentWidgetId(record)] else { return }
-        client.sendLiveActivity(on: liveActivitiesEnabled, token: token, env: Self.apnsEnvironment)
+    /// The push-to-start token a Mac may start this phone's Live Activity with,
+    /// while Lock Screen agents are on.
+    var liveStartToken: String? {
+        liveActivitiesEnabled ? liveActivities.startToken : nil
     }
 
-    /// The toggle went off, or the activity was swiped away: the live Mac stops
-    /// sending updates, and none show until the app starts the next one.
+    /// Hand the live Mac its Live Activity's token and the push-to-start token, on
+    /// every new token and every reconnect; a Mac that predates Live Activities
+    /// never hears of them, and one that can't start them hears only of the first.
+    func sendLiveActivityTokenIfPossible() {
+        guard case .ready = connection, let client, !demoMode, !isVisit,
+              let record = activeRecord, record.via == nil else { return }
+        client.reportLiveActivity(on: liveActivitiesEnabled, token: liveActivities.tokens[agentWidgetId(record)],
+                                  startToken: liveStartToken, env: Self.apnsEnvironment)
+    }
+
+    /// The toggle went off: the live Mac stops sending updates and starting Live
+    /// Activities. The sweep tells the other Macs.
     func stopLiveActivityUpdates() {
         guard case .ready = connection, let client,
               client.hostFeatures.contains(LpmClient.liveActivityFeature) else { return }
@@ -60,15 +69,58 @@ extension AppModel {
     }
 
     func wireLiveActivities() {
-        liveActivities.onToken = { [weak self] serverId, _ in
-            guard let self, let record = self.activeRecord, self.agentWidgetId(record) == serverId else { return }
+        liveActivities.onToken = { [weak self] serverId, token in
+            self?.liveActivityChanged(serverId: serverId, token: token)
+        }
+        liveActivities.onStartToken = { [weak self] in
+            guard let self, !self.demoMode else { return }
             self.sendLiveActivityTokenIfPossible()
+            self.syncPushRegistration()
         }
         liveActivities.onDismissed = { [weak self] serverId in
-            guard let self, let record = self.activeRecord, self.agentWidgetId(record) == serverId else { return }
-            self.stopLiveActivityUpdates()
+            self?.liveActivityChanged(serverId: serverId, token: nil)
         }
     }
+
+    /// A Live Activity's token, or nil once it was swiped away, for its Mac: over
+    /// the connection when that's the live Mac, else on an errand. A Mac that
+    /// starts them drops a swiped one's token and holds the next one back until
+    /// its agents are done; an older one just stops, until the app starts the next.
+    private func liveActivityChanged(serverId: String, token: String?) {
+        guard liveActivitiesEnabled, !demoMode else { return }
+        if isLiveMac(serverId), let client {
+            client.reportLiveActivity(token: token, startToken: liveStartToken, dismissed: token == nil,
+                                      env: Self.apnsEnvironment)
+        } else {
+            Task { await tellLiveActivity(serverId: serverId, token: token) }
+        }
+    }
+
+    /// The Mac on screen, with its connection up and no other Mac in between.
+    private func isLiveMac(_ serverId: String) -> Bool {
+        guard case .ready = connection, !isVisit, let record = activeRecord, record.via == nil else { return false }
+        return agentWidgetId(record) == serverId
+    }
+
+    /// Tell a Mac the app isn't talking to about its Live Activity: the token of
+    /// one it started while the app was closed, or nil when that was swiped away.
+    /// The app may have been woken just for this, so it asks for the time it takes.
+    private func tellLiveActivity(serverId: String, token: String?) async {
+        guard let mac = MacErrand.mac(serverId: serverId) else { return }
+        let hold = BackgroundHold("lpm.liveActivity")
+        hold.on = true
+        defer { hold.on = false }
+        let start = liveStartToken
+        _ = await MacErrand.run(to: mac, deviceName: UIDevice.current.name,
+                                timeout: Self.liveErrandTimeout) { client, done in
+            client.onLiveActivity = done
+            let sent = client.reportLiveActivity(token: token, startToken: start, dismissed: token == nil,
+                                                 env: Self.apnsEnvironment)
+            if !sent { done(false) }
+        }
+    }
+
+    private static let liveErrandTimeout: TimeInterval = 20
 
     static var apnsEnvironment: String {
         #if DEBUG

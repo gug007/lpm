@@ -2,9 +2,11 @@
 // card. GitHub's own auto-merge needs a repository setting and required checks
 // that most repositories don't have, so lpm follows the checks itself and
 // merges the moment the last one passes. One wait per checkout, for as long as
-// lpm runs; it ends when it merges, something stops it, or it is cancelled.
+// lpm runs; it ends when it merges, something stops it, or it is cancelled. It
+// follows its pull request by number, so the checkout may move to another
+// branch meanwhile.
 use crate::notifychannels::NotificationEvent;
-use crate::pull_request::{branch_pull_request_with_merge, PullRequestInfo};
+use crate::pull_request::{pull_request_with_merge, PullRequestInfo};
 use crate::pull_request_merge::{held_by_rules, merge, method_flag};
 use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
@@ -20,6 +22,9 @@ pub const EVENT: &str = "pr-merge-watch";
 const POLL_EVERY: Duration = Duration::from_secs(20);
 /// Checks still running after this long are taken to be stuck.
 const GIVE_UP_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
+/// GitHub lists a push's checks a moment after it lands. With none listed for
+/// less than this, they are taken to be on their way, not to have passed.
+const CHECKS_LISTED_WITHIN: Duration = Duration::from_secs(60);
 /// `gh` failing this many times in a row (offline, signed out) ends the wait.
 const MAX_MISSES: u32 = 15;
 
@@ -86,36 +91,50 @@ pub fn merge_pull_request_when_ready(
         reason: None,
         deleted_branch: false,
     };
-    armed().lock().unwrap().insert(
+    let earlier = armed().lock().unwrap().insert(
         cwd.clone(),
         Armed {
             id,
             watch: watch.clone(),
         },
     );
-    tell(&app, &watch);
+    let stopped = earlier.and_then(|e| replaced(e.watch, number));
+    let news: Vec<MergeWatch> = stopped.into_iter().chain([watch]).collect();
+    tell(&app, &news);
     std::thread::spawn(move || follow(app, cwd, id));
     Ok(())
+}
+
+/// The wait `number`'s took the place of, ended; None when it was for the same
+/// pull request, which is then only armed anew.
+fn replaced(earlier: MergeWatch, number: u64) -> Option<MergeWatch> {
+    (earlier.number != number).then(|| MergeWatch {
+        state: "stopped",
+        reason: Some(format!(
+            "lpm waits for one pull request at a time here, and now it's #{number}."
+        )),
+        ..earlier
+    })
 }
 
 #[tauri::command]
 pub fn cancel_pull_request_merge(app: AppHandle, cwd: String) {
     let removed = armed().lock().unwrap().remove(&cwd);
     if let Some(a) = removed {
-        tell(
-            &app,
-            &MergeWatch {
-                state: "cancelled",
-                ..a.watch
-            },
-        );
+        let cancelled = MergeWatch {
+            state: "cancelled",
+            ..a.watch
+        };
+        tell(&app, &[cancelled]);
     }
 }
 
-/// Every window, and every phone showing a project at that checkout.
-fn tell(app: &AppHandle, watch: &MergeWatch) {
-    let _ = app.emit(EVENT, watch);
-    crate::remote_ci::watch_changed(app, watch);
+/// Every window, and every phone showing a project at that checkout, in order.
+fn tell(app: &AppHandle, news: &[MergeWatch]) {
+    for watch in news {
+        let _ = app.emit(EVENT, watch);
+    }
+    crate::remote_ci::watch_changed(app, news);
 }
 
 /// The wait armed for the checkout at `cwd`, if any.
@@ -135,14 +154,21 @@ enum Next {
 fn follow(app: AppHandle, path: String, id: u64) {
     let started = Instant::now();
     let mut misses = 0;
+    let mut unlisted_since = None;
     loop {
         let Some(watch) = current(&path, id) else {
             return;
         };
-        let next = match branch_pull_request_with_merge(&path) {
+        let next = match pull_request_with_merge(&path, watch.number) {
             Some(pr) => {
                 misses = 0;
-                decide(&pr, &watch, started.elapsed())
+                if !pr.checks.is_empty() {
+                    unlisted_since = None;
+                }
+                let unlisted = pr.checks.is_empty()
+                    && unlisted_since.get_or_insert_with(Instant::now).elapsed()
+                        < CHECKS_LISTED_WITHIN;
+                decide(&pr, &watch, started.elapsed(), unlisted)
             }
             None => {
                 misses += 1;
@@ -192,11 +218,9 @@ fn sleep_while_current(path: &str, id: u64, total: Duration) {
     }
 }
 
-/// What to do about `pr`, armed as `watch`, `waited` after arming.
-fn decide(pr: &PullRequestInfo, watch: &MergeWatch, waited: Duration) -> Next {
-    if pr.number != watch.number {
-        return Next::Stop("The branch has another pull request now.".into());
-    }
+/// What to do about `pr`, armed as `watch`, `waited` after arming. `unlisted`:
+/// GitHub shows no checks for it yet.
+fn decide(pr: &PullRequestInfo, watch: &MergeWatch, waited: Duration, unlisted: bool) -> Next {
     match pr.state.as_str() {
         "MERGED" => return Next::Merged,
         "CLOSED" => return Next::Stop("The pull request was closed.".into()),
@@ -222,7 +246,7 @@ fn decide(pr: &PullRequestInfo, watch: &MergeWatch, waited: Duration) -> Next {
         [one] => return Next::Stop(format!("{one} failed.")),
         many => return Next::Stop(format!("{} checks failed.", many.len())),
     }
-    let waiting = pr.checks.iter().any(|c| c.state == "pending");
+    let waiting = unlisted || pr.checks.iter().any(|c| c.state == "pending");
     if merge.conflicts() {
         return Next::Stop(format!("It conflicts with {base}."));
     }
@@ -277,7 +301,7 @@ fn finish(app: &AppHandle, path: &str, id: u64, result: Result<bool, String>) {
             ..armed.watch
         },
     };
-    tell(app, &watch);
+    tell(app, std::slice::from_ref(&watch));
     if should_notify(app, NotificationEvent::Ci, crate::projectnotify::About::App) {
         let (title, body) = banner_text(&watch);
         notify(app, &title, &body);

@@ -155,7 +155,7 @@ struct GitReviewView: View {
                 .environment(model)
         }
         .sheet(isPresented: $showPrSheet) {
-            GitPrSheet(project: project)
+            GitPrSheet(project: project, onSpawnedTerminal: { openTerminal = $0 })
                 .environment(model)
         }
         .confirmationDialog(

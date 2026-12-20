@@ -43,8 +43,8 @@ pub fn generate_commit_split(
         return Err("Select at least two files to split.".into());
     }
     let diff = crate::aigen::commit_diff(&cwd, files.clone())?;
-    let instructions = crate::templates::resolve_instructions(&project_name, "commit");
-    let prompt = split_prompt(&files, &instructions, &task_description, &diff);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "commit", &cwd);
+    let prompt = split_prompt(&files, &rules, &task_description, &diff);
     let raw = crate::aigen::run_ai(
         &app,
         &cli,
@@ -57,12 +57,11 @@ pub fn generate_commit_split(
     parse_split(&raw, &files)
 }
 
-fn split_prompt(files: &[String], instructions: &str, task: &str, diff: &str) -> String {
+fn split_prompt(files: &[String], rules: &str, task: &str, diff: &str) -> String {
     let mut prompt = SPLIT_PROMPT.to_string();
-    if !instructions.is_empty() {
-        prompt.push_str(&format!(
-            "Instructions from the user for commit messages:\n{instructions}\n\n"
-        ));
+    if !rules.is_empty() {
+        prompt.push_str("For the commit messages:\n");
+        prompt.push_str(rules);
     }
     let task = task.trim();
     if !task.is_empty() {
@@ -220,14 +219,14 @@ mod tests {
     fn the_prompt_lists_every_file_and_the_instructions() {
         let prompt = split_prompt(
             &files(&["src/a.ts", "README.md"]),
-            "Write in English.",
+            "Additional instructions from the user:\nWrite in English.\n\n",
             "Add billing",
             "diff --git a/src/a.ts b/src/a.ts",
         );
         assert!(prompt.contains("- src/a.ts\n- README.md\n"));
-        assert!(
-            prompt.contains("Instructions from the user for commit messages:\nWrite in English.")
-        );
+        assert!(prompt.contains(
+            "For the commit messages:\nAdditional instructions from the user:\nWrite in English.\n\n"
+        ));
         assert!(prompt.contains("The changes implement this task:\nAdd billing"));
         assert!(prompt.ends_with("Diff:\ndiff --git a/src/a.ts b/src/a.ts"));
     }

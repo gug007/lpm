@@ -94,10 +94,10 @@ struct ProjectMenuHost: ViewModifier {
                 GitBranchSheet(project: project).environment(model)
             }
             .sheet(isPresented: $showPrSheet) {
-                GitPrSheet(project: project).environment(model)
+                GitPrSheet(project: project, onSpawnedTerminal: onSpawnedTerminal).environment(model)
             }
             .sheet(isPresented: $showAutoSheet) {
-                GitAutoSheet(project: project).environment(model)
+                GitAutoSheet(project: project, onSpawnedTerminal: onSpawnedTerminal).environment(model)
             }
             .sheet(item: $reviewersFor) { key in
                 PrReviewersSheet(key: key).environment(model)

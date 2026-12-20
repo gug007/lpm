@@ -225,9 +225,9 @@ extension DemoServer {
         beats += [
             (0.2, { run in run.set("pr", "running", "Writing the title and description…") }),
             (2.0, { run in run.set("pr", "running", "Opening the pull request…") }),
-            (1.0, { run in
+            (1.0, { [weak self] run in
                 run.set("pr", "done", draft.title)
-                run.url = "https://github.com/demo/storefront/pull/42"
+                run.url = self?.demoOpenPr(project, title: draft.title) ?? ""
                 run.title = draft.title
                 run.branch = branch
                 run.base = repo.defaultBranch

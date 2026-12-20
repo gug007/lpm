@@ -46,6 +46,7 @@ internal data class AgentAskFit(
             val scale = context.resources.configuration.fontScale
             val text = widthDp - 2 * CARD_PADDING_DP
             val choices = minOf(ask.options.size, MAX_OPTIONS)
+            val always = ask.options.any { it.action == AgentWidgetAsk.Action.Always }
             fun card(compact: Boolean, options: Int): Float {
                 val question = lines(context, ask.question, 14f, text, 2) * QUESTION_LINE_DP * scale
                 val details =
@@ -54,7 +55,7 @@ internal data class AgentAskFit(
                 val answers = when {
                     ask.options.isEmpty() -> 0f
 
-                    ask.isPermission -> BUTTON_DP
+                    ask.isPermission -> BUTTON_DP + if (always) GAP_DP + BUTTON_DP else 0f
 
                     else -> options * ((if (compact) COMPACT_OPTION_DP else OPTION_DP) + GAP_DP) -
                         GAP_DP

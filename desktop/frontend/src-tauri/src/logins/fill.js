@@ -56,6 +56,7 @@
     return {
       host: location.host,
       href: location.href,
+      doc: performance.timeOrigin,
       ready: document.readyState,
       user: !!user,
       filled: user ? user.value : "",
