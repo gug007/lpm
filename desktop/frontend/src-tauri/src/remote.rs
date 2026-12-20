@@ -100,6 +100,7 @@ mod review;
 mod rewind;
 mod screen;
 mod signin;
+mod spent_code;
 mod stop_agent;
 mod tab_account;
 mod tab_menu;
@@ -452,6 +453,7 @@ struct DraftEntry {
 
 #[derive(Default)]
 struct HubInner {
+    spent_code: Mutex<Option<spent_code::SpentCode>>,
     clients: Mutex<HashMap<u64, Client>>,
     // Devices whose app said it left the screen (`presence`) while its socket
     // stays up — a locked phone keeps one for minutes. Alerts still go to these.
@@ -2137,7 +2139,17 @@ fn pair_device(
     // discards the stamp below — the next correct attempt re-stamps). An expired
     // code is the exception — its clear must persist so it stops sitting armed in
     // the shared file, and that write happens at most once per armed code.
+    let mut spent = hub.inner.spent_code.lock().unwrap();
+    let missed = spent
+        .as_ref()
+        .and_then(|s| s.paired_as(code, phone_id))
+        .map(str::to_string);
+    let mut again = false;
     let saved = hub.update_config_result(|cfg| {
+        if let Some(old) = missed.filter(|id| cfg.devices.iter().any(|d| d.id == *id)) {
+            again = true;
+            return Some(Ok(mint_device(cfg, name, Some(&old), phone_id)));
+        }
         let expected = normalize_code(&cfg.pairing_code);
         if expected.is_empty() {
             return None;
@@ -2160,7 +2172,13 @@ fn pair_device(
         Some(Ok(mint_device(cfg, name, replaces.as_deref(), phone_id)))
     });
     match saved {
-        Ok(Some(Ok(pair))) => Ok(pair),
+        Ok(Some(Ok(pair))) => {
+            match spent.as_mut().filter(|_| again) {
+                Some(s) => s.paired_again(&pair.0),
+                None => *spent = Some(spent_code::SpentCode::new(code, phone_id, &pair.0)),
+            }
+            Ok(pair)
+        }
         Ok(Some(Err(why))) => Err(why),
         Ok(None) => Err(PairFailure::Rejected),
         Err(_) => Err(PairFailure::Unavailable),
@@ -7803,6 +7821,32 @@ mod tests {
             "other phones untouched"
         );
         assert_eq!(device_ids(&hub), [other, second]);
+    }
+
+    // A phone that never heard it was paired sends its code again. It gets a new
+    // credential in place of the lost one; nobody else can use the code.
+    #[test]
+    fn a_phone_that_missed_the_answer_can_send_its_code_again() {
+        let _cfg = TestConfig::new();
+        let hub = loaded_hub();
+        hub.update_config(|c| arm(c, "AAAA-BBBB"));
+        let (lost, lost_token) =
+            pair_device(&hub, "AAAA-BBBB", "phone", None, "phone-1").expect("pair");
+
+        for other in ["phone-2", ""] {
+            let why = pair_device(&hub, "AAAA-BBBB", "other", None, other).expect_err("refused");
+            assert_eq!(why, PairFailure::Rejected);
+        }
+
+        let (id, token) =
+            pair_device(&hub, "AAAA-BBBB", "phone", None, "phone-1").expect("paired again");
+        assert!(check_device(&hub, &id, &token));
+        assert!(!check_device(&hub, &lost, &lost_token));
+        assert_eq!(device_ids(&hub), [id.clone()]);
+
+        revoke_device(&hub, &id, true).expect("revoke");
+        let why = pair_device(&hub, "AAAA-BBBB", "phone", None, "phone-1").expect_err("refused");
+        assert_eq!(why, PairFailure::Rejected);
     }
 
     // Removed here, a phone can't come back on a code another Mac asked for on

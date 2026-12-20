@@ -130,7 +130,16 @@
   // (ESC[<NaN;NaN;NaNM…) — that's the garbage that floods the session. We never
   // want a phone touch forwarded as a mouse event anyway; touch just scrolls.
   const isMouseReport = d => d.startsWith('\x1b[<') || d.startsWith('\x1b[M');
-  term.onData(d => { if (!isMouseReport(d)) post('input', d); });
+  // A replay (the seed, a saved screen) is output the Mac's terminal already
+  // answered. Parsing it, xterm answers its questions again (device attributes,
+  // version, focus), and typed into whatever runs now they recall shell history
+  // or land in an agent's prompt, so nothing goes out while one is parsed.
+  let replaying = 0;
+  const replay = (bytes, done) => {
+    replaying++;
+    term.write(bytes, () => { replaying--; done(); });
+  };
+  term.onData(d => { if (!replaying && !isMouseReport(d)) post('input', d); });
 
   // Touch scrolling. An app that owns the mouse (Claude Code) makes xterm route
   // drags to mouse reporting instead of scrolling its viewport, so a one-finger
@@ -347,7 +356,7 @@
     const gen = ++seedGen;
     if (cols > 0 && cols !== term.cols) term.resize(cols, term.rows);
     term.write('\x1bc');
-    term.write(b64ToBytes(b64), () => setTimeout(() => { if (gen === seedGen) refit(); }));
+    replay(b64ToBytes(b64), () => setTimeout(() => { if (gen === seedGen) refit(); }));
   };
   window.lpmSetInsets = (top, bottom) => {
     document.documentElement.style.setProperty('--top-inset', top + 'px');
@@ -416,7 +425,7 @@
   };
   window.lpmShowSaved = b64 => {
     term.write('\x1bc' + '\r\n'.repeat(4));
-    term.write(b64ToBytes(b64), () => term.scrollToBottom());
+    replay(b64ToBytes(b64), () => term.scrollToBottom());
   };
 
   // Submit a composed message the way the desktop composer does (InteractivePane

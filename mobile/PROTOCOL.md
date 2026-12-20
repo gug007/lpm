@@ -104,7 +104,10 @@ string) for a first-time pairing; an older phone that never sends it, and an
 older Mac that ignores it, both behave exactly as before — the only difference is
 that the superseded record stays until it is revoked by hand.
 
-→ on success the server replies and the code is consumed (single use):
+→ on success the server replies and the code is consumed (single use). A phone that
+never heard the reply may send the same code again for a minute after: the Mac
+knows it by `phoneId` and replaces the credential it missed with a new one. Any
+other phone is refused:
 ```json
 { "t": "paired", "deviceId": "<uuid>", "token": "<base64 bearer token>",
   "serverId": "<uuid>", "serverName": "My MacBook Pro", "platform": "macos",

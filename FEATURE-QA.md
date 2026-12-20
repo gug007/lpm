@@ -1368,3 +1368,160 @@ Versions: `cli/Cargo.toml` 0.76.4 → 0.76.5 (and `cli/Cargo.lock`). `lpm-cli/SK
 - Pairing end to end (a second computer joining, a phone scanning): that needs another paired instance or a phone, which is the Across devices area. Here the invites and the QR were minted, decoded and withdrawn.
 - Real Claude Code or Codex runs: replaced by the scripted stand-in.
 - One slip: early on, `lpm worktree --issue 5` ran the Mac's real `gh`. It failed unauthenticated and sent nothing, leaving only a gh device-id file in the sandboxed home. Offline gh and glab stand-ins were on PATH from then on.
+
+# Feature QA: lpm Link on your phone
+
+Finished 2026-12-20. Area `phone`, 17 features. 5 issues fixed, 1 open, 1 question for the user.
+Everything ran on test instances with sample projects: an iPhone, an iPad and an Apple Watch simulator, and an
+Android emulator. Nothing was installed on a real phone, and nothing went to a store.
+
+## Issues
+
+### 1. Android: the app closes itself as soon as it opens (FIXED)
+- Symptom: lpm Link for Android crashes on every launch while the Mac lists a finished agent whose start was
+  never seen next to one that stopped on an error.
+- Repro: on the Mac, have one agent at Error and one at Done with no `turnStart`, then open the Android app.
+  `ClassCastException: Long cannot be cast to Integer` in `LivePublisher`, every launch.
+- Root cause: `LiveSnapshot.kt` sorted with `thenByDescending { it.since ?: 0 }`. `since` is `Long?`, so the `0`
+  is an `Int`, and two rows of the same rank compare an Int with a Long.
+- Fix: already on main. `c76351bef` rewrote this sort in
+  `mobile/android/core/data/src/main/kotlin/cx/lpm/mobile/core/data/push/LiveSnapshot.kt` (the longest wait first)
+  and compares only Longs, so main's sort is kept and mine (`?: 0L`) is dropped. This adds only the test. iOS isn't
+  affected (Swift types it).
+- Checks: new test `aFinishNeverSeenStartingSortsBesideAProblem` fails before and passes after. On the emulator
+  the app stays open with the same two agents.
+- Video: `~/Movies/explaincast/fq-phone-01-android-crash/fq-phone-01-android-crash.mp4`
+
+### 2. AI commit message fails with a bare "claude failed" (FIXED)
+- Symptom: Generate answers `claude failed` with no reason, on the phone and the desktop.
+- Repro: Claude Code isn't signed in on the Mac; ask for a commit message. Every time.
+- Root cause: Claude Code puts the reason ("Not logged in · Please run /login") on its result line on stdout and
+  leaves stderr empty. `aigen::failed` read only stderr.
+- Fix: already on main. `238f13ab7` fixed the same thing in `desktop/frontend/src-tauri/src/aigen.rs` during the
+  composer QA, with its own tests, so main's version is kept and mine is dropped.
+- Checks: verified live with my version, where the reply ended with the reason. Main's version puts a one-line
+  reason on the same line as "claude failed:".
+- Video: `~/Movies/explaincast/fq-phone-02-ai-error/fq-phone-02-ai-error.mp4`
+
+### 3. Opening a terminal on the phone types stray text into it (FIXED)
+- Symptom: opening a tab puts `1;2c>|xterm.js(6.1.0-beta.338)` on the shell prompt. A running agent gets it as
+  if you had typed it, and zsh can read part of it as "recall an old command", which the next Enter would run.
+- Repro: in a tab, run anything that asks the terminal what it is (agent CLIs do at start), go back to the
+  prompt, then open the tab on the phone. Reproduced on both phones, more than once.
+- Root cause: phones rebuild a tab from its raw output. xterm.js in `mobile/shared/web/terminal.html` answered the
+  questions in that history again, and the answers went to the Mac as typing. The desktop doesn't replay raw output.
+- Fix: `mobile/shared/web/terminal.html` sends nothing while it replays a tab's history or a saved screen. The file
+  is shared, so iPhone and Android are both fixed.
+- Checks: same steps on both rebuilt apps leave the prompt clean, and typing still works. There is no JS test
+  harness for this file.
+- Video: `~/Movies/explaincast/fq-phone-03-terminal-replies/fq-phone-03-terminal-replies.mp4`
+
+### 4. iPhone: "Ready" on an attached photo breaks in two (FIXED)
+- Symptom: each photo's card in the composer shows "Read" and "y" on two lines.
+- Repro: attach a photo on an iPhone. Every card, every time.
+- Root cause: the card is 116 pt wide, and a SwiftUI `Label` keeps a wide column for its icon.
+- Fix: `mobile/ios/Sources/LpmMobile/ComposerAttachments.swift`, a plain icon and text row for Ready and Tap to
+  retry. Android already drew it on one line.
+- Checks: the same two photos in the rebuilt app, and a text file. "Tap to retry" uses the same row but wasn't
+  seen on screen.
+- Video: `~/Movies/explaincast/fq-phone-04-attachment-chip/fq-phone-04-attachment-chip.mp4`
+
+### 5. Pairing by code says "That code didn't work" after the Mac accepted it (FIXED)
+- Symptom: on a poor connection the phone refuses a good code. The Mac has already added the phone, so you need a
+  new code and the Mac keeps an entry nobody can use.
+- Repro: delay the Mac's answer to the code by 12 seconds (a small proxy between the two did it). Seen once by
+  itself, then reproduced four times on the iPhone and once on Android.
+- Root cause: the phone gives up after 10 seconds, reconnects and sends the same code. The Mac had used the code up
+  when it paired the phone, so it refused the repeat.
+- Fix: on the Mac, so it covers both apps. `desktop/frontend/src-tauri/src/remote/spent_code.rs` (new) remembers
+  the last used code for a minute, and `pair_device` in `remote.rs` lets the same phone (`phoneId`) send it again.
+  The new pairing replaces the one the phone never got. Another phone, a phone without an id, a removed phone and a
+  repeat after the minute are all refused. Noted in `mobile/PROTOCOL.md`.
+- Checks: new tests `a_phone_that_missed_the_answer_can_send_its_code_again` and
+  `only_the_same_phone_may_repeat_the_code_and_only_for_a_minute`. Same steps with the same delay now connect on
+  both phones and add one entry.
+- Worth a look in review: this loosens "a code works once" for that one minute and that one phone.
+- Video: `~/Movies/explaincast/fq-phone-05-pairing-code/fq-phone-05-pairing-code.mp4`
+
+## Open
+
+- A task for a new copy can wait until the copy is opened (seen once, not fixed). 50 copies from the phone, each
+  with a command, while the Mac was swapping heavily: 47 ran at once, and copies 48 to 50 ran only when something
+  asked for their tabs. About 20 more runs of 8 to 50 copies all worked, so it didn't meet the bar for a fix.
+  Likely cause, from reading the code: `pruneVisitedToProjects` (`src/store/app.ts`) drops a project missing from
+  a list read before the copy existed, even when `spawnTasks` holds work for it. Keeping names that are in
+  `spawnTasks` would close that.
+
+## For the user to decide
+
+- Ask an agent about a diff also lists plain shell tabs. Sent to one, the instruction and the diff run as shell
+  commands. The app's own test flow expects shells in that list, so this was left as it is.
+
+## Features tested (17)
+
+1. Live terminals: pass. Open, live output, typing, Ctrl-C, 10,000 lines of scrollback, landscape and back, on
+   both phones. Issue 3.
+2. Push notifications: pass on Android through a local stand-in for the relay. Allow, Deny, Reply, Review Changes
+   and Open Tab work, and an answered alert goes away. On iOS the alert arrives, but see "Not testable here".
+3. Prompt composer: pass on both. Photos, a file, `/` and `@` menus, two lines, history, AI rewrite, and a draft
+   typed on the iPhone showing up on Android.
+4. Agent status: pass. Working, Needs you, Done and Problem match the desktop. Issue 1.
+5. Start, stop and run actions: pass. Profiles, single services, logs, actions with tricky input, confirmations.
+6. Review and ship: diffs (binary files, spaces and ü in names), branches, checkout, discard and restore pass.
+   AI message: issue 2. Pull wasn't tried. Commit, push and pull requests on a real link: see "Not testable here".
+7. Ask an agent about a diff: pass, with the question above.
+8. Copies from your phone: pass. 1, 3, 8, 12, 25 and 50 copies, names with unicode, folders, a command in each,
+   setup and cleanup scripts, deleting them, and the Run in duplicates sheet that a held Send opens. One open item.
+9. Automations: pass. Create, edit, delete, run, pause, stop, live output, failure output, bad schedules, questions
+   with choices or your own words, and replies.
+10. Usage, stats, notes, memory: pass. Notes with edits, search, files and the 8 MB limit; memory saves that don't
+    overwrite newer ones; stats by period.
+11. Easy pairing: pass. Nearby with a matching code, QR link, typed details, wrong port and wrong code, a second
+    computer, and showing one or both. A Linux server wasn't paired. Issue 5.
+12. Home and away: pass on a local network. The Mac changed networks twice and the iPhone reconnected by itself.
+    The away path over Tailscale wasn't exercised.
+13. Manage terminal tabs: pass. New, rename (unicode, 500 characters, line breaks), pin, reorder, close.
+14. lpm Link for Android: pass. Terminals, composer, alerts, changes, automations and pairing. Issue 1.
+15. iPhone and iPad: pass. iPad Pro 11 (Demo Mode) in portrait and landscape, all 8 terminal themes, font size.
+16. Apple Watch: partly. Shows agents at work and the waiting question, and setup help without a Mac. Its buttons
+    couldn't be tapped here, and Talk, the complication and the widget weren't tried.
+17. Try the demo: pass. All 25 flows run on Android pass. On iOS 25 of 26; the other, enter a code, only missed
+    because several nearby test computers pushed its button off screen. Typed codes were tested by hand.
+
+## Not testable here
+
+- Commit, push, pull request and merge on a real link: this session isn't allowed to commit or push, also through
+  the app.
+- iOS alerts' text and buttons: the simulator doesn't run the part of the app that decrypts them.
+- Apple Watch buttons: no tool to tap a watch simulator.
+
+## Checks
+
+- `cargo test --lib -- remote:: aigen`: 299 pass.
+- Windows `cargo check`: passes. Headless Linux `cargo check --all-targets`: passes.
+- Android `spotlessApply` and `check assembleRelease`: pass. iOS unit tests: 602 pass.
+- No frontend (TypeScript) or CLI change, so vitest, tsc and a CLI version bump weren't needed.
+
+## Merged with main
+
+These changes sit on top of main at `fa9cade0c`. Two files conflicted, and both keep main's version because main had
+already fixed the same problem: `LiveSnapshot.kt` (issue 1) and `aigen.rs` (issue 2). The other changes went in as
+they were. The numbers under "Checks" are from before the merge. Run again on the merged code:
+
+- All Rust library tests: 5,012 pass.
+- Android `:core:data` tests: 632 pass, with main's sort and the test added here. The iOS app builds. The Windows
+  `cargo check` passes. These three ran one commit earlier, at `8162f5788`; the commit after it changes only the CLI,
+  its skills, this file and the Claude hooks.
+- Not run again: the headless Linux check, the iOS unit tests, the demo flows and the steps in the videos.
+- Android `spotlessCheck` fails on main itself, in `MergeConflictRow.kt` and `MergeConflictsCardTest.kt`
+  (`feature/git`). `./gradlew spotlessApply` fixes both. Not changed here.
+
+## Things to know
+
+- Until 17:15 the first test instance still pointed at the real push relay, so a few test alerts may have gone out
+  through it to the test phones. After that everything went to a local stand-in.
+- The test rig made first commits in its own throwaway sample repositories, once after commits were off limits for
+  this session. Nothing was committed in this repository. One iOS Demo Mode flow also taps Commit, on sample data
+  with no repository behind it.
+- Seen once and not reproduced: one Android tab showed no live output while the Mac was badly overloaded, and the
+  first nearby pairing on the iPhone said "Couldn't reach" before Try Again worked.

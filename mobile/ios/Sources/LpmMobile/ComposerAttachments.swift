@@ -119,16 +119,23 @@ private struct AttachmentChip: View {
                     .monospacedDigit()
             }
         case .uploaded:
-            Label("Ready", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(.green)
-                .labelStyle(.titleAndIcon)
+            status("Ready", systemImage: "checkmark.circle.fill", color: .green)
         case .failed:
-            Label("Tap to retry", systemImage: "arrow.clockwise")
-                .font(.system(size: 10))
-                .foregroundStyle(.orange)
-                .labelStyle(.titleAndIcon)
+            status("Tap to retry", systemImage: "arrow.clockwise", color: .orange)
         }
+    }
+
+    // Not a Label: the width it keeps for the icon wraps the words in this small chip.
+    private func status(_ title: String, systemImage: String, color: SwiftUI.Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(color)
     }
 }
 

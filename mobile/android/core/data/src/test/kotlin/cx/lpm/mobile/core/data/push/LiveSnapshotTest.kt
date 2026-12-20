@@ -199,6 +199,16 @@ class LiveSnapshotTest {
     }
 
     @Test
+    fun aFinishNeverSeenStartingSortsBesideAProblem() {
+        val at = now - 1_000
+        val problem = entry("claude_code_t-1", "Error", "t-1", now - 5_000)
+        val untimed = """{"key":"claude_code_t-2","value":"Done","paneID":"t-2","timestamp":$at}"""
+        val mixed = project("api", "API", "$problem,$untimed")
+        val snapshot = LiveSnapshot.of("srv-1", listOf(mixed), emptyMap(), now)
+        assertEquals(listOf("claude_code_t-1", "claude_code_t-2"), snapshot.agents.map { it.key })
+    }
+
+    @Test
     fun nothingAtWorkIsTheFinalUpdate() {
         val done = project("api", "API", entry("claude_code_t-1", "Done", "t-1", now - 5_000, now))
         val snapshot = LiveSnapshot.of("srv-1", listOf(done), emptyMap(), now)
