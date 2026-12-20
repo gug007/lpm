@@ -1,4 +1,5 @@
-//! Case folding for the session searches the agents' SQLite stores answer.
+//! Case folding for the searches SQLite answers: the agents' session stores
+//! and lpm's encrypted notes.
 //! SQLite's LOWER and LIKE fold ASCII letters only, so a search lowercased in
 //! Rust never met a title that starts "Über" or "Исправь".
 use rusqlite::functions::FunctionFlags;

@@ -517,11 +517,13 @@ impl Store {
         if tokens.is_empty() {
             return Ok(Vec::new());
         }
+        let conn = self.conn.lock().unwrap();
+        let lower = crate::agent_sessions_fold::lower_fn(&conn);
         let mut conds = Vec::with_capacity(tokens.len());
         let mut args: Vec<rusqlite::types::Value> = Vec::with_capacity(tokens.len() + 1);
         for t in &tokens {
-            conds.push(r"m.text LIKE ? ESCAPE '\'");
-            args.push(format!("%{}%", escape_like(t)).into());
+            conds.push(format!(r"{lower}(m.text) LIKE ? ESCAPE '\'"));
+            args.push(format!("%{}%", escape_like(&t.to_lowercase())).into());
         }
         args.push(limit.into());
         let sql = format!(
@@ -531,7 +533,6 @@ impl Store {
             conds.join(" AND ")
         );
 
-        let conn = self.conn.lock().unwrap();
         let mut stmt = conn
             .prepare(&sql)
             .map_err(|e| format!("notes: search: {e}"))?;
@@ -754,6 +755,24 @@ mod tests {
         s.delete_chat(&c.id).unwrap();
         assert!(s.list_chats().unwrap().is_empty());
         assert_eq!(s.delete_chat("nope").unwrap_err(), NR);
+    }
+
+    #[test]
+    fn search_ignores_case_beyond_ascii() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path(), &k()).unwrap();
+        let c = s.create_chat("c").unwrap();
+        let m = s
+            .add_message(&c.id, "Über Ünïcödé Пароль 50%_off", &[])
+            .unwrap();
+        s.add_message(&c.id, "unrelated", &[]).unwrap();
+        for q in ["über", "ÜNÏCÖDÉ", "пароль", "über пароль", "50%_OFF"] {
+            let hits = s.search(q, 50).unwrap();
+            assert_eq!(hits.len(), 1, "{q}");
+            assert_eq!(hits[0].message_id, m.id, "{q}");
+        }
+        assert!(s.search("uber", 50).unwrap().is_empty());
+        assert!(s.search("50%off", 50).unwrap().is_empty());
     }
 
     #[test]

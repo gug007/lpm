@@ -106,10 +106,12 @@ export function shortPath(path: string, home = ""): string {
   return h && raw.startsWith(h) ? `~${raw.slice(h.length)}` : raw;
 }
 
-const WIN_HOME_RE = /^[A-Za-z]:[\\/]Users[\\/][^\\/]+/i;
+// The folders every account on the machine shares sit beside the homes, and are nobody's.
+const HOME_RE = /^\/(?:Users\/(?!Shared(?:\/|$))|home\/)[^/]+/;
+const WIN_HOME_RE = /^[A-Za-z]:[\\/]Users[\\/](?!Public(?:[\\/]|$))[^\\/]+/i;
 
-function guessHome(path: string, win = isWindows): string {
-  const match = /^\/(?:Users|home)\/[^/]+/.exec(path) ?? (win ? WIN_HOME_RE.exec(path) : null);
+export function guessHome(path: string, win = isWindows): string {
+  const match = HOME_RE.exec(path) ?? (win ? WIN_HOME_RE.exec(path) : null);
   return match ? match[0] : "";
 }
 
@@ -241,13 +243,37 @@ export function splitFrontmatter(content: string): {
   const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(content);
   if (!match) return { fields: [], body: content };
   const fields: { key: string; value: string }[] = [];
-  for (const line of match[1].split(/\r?\n/)) {
+  const lines = match[1].split(/\r?\n/);
+  lines.forEach((line, at) => {
     // Only top-level `key: value` pairs become chips; nested YAML stays in the
     // Source tab rather than being flattened into something misleading.
     const pair = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (!pair) continue;
-    const value = pair[2].trim().replace(/^["']|["']$/g, "");
+    if (!pair) return;
+    const raw = pair[2].trim();
+    const value = /^[>|]/.test(raw)
+      ? blockScalar(lines, at + 1).filter(Boolean).join(" ")
+      : unquote(raw);
     fields.push({ key: pair[1], value });
-  }
+  });
   return { fields, body: content.slice(match[0].length) };
+}
+
+export function unquote(value: string): string {
+  if (value.length > 1 && value.startsWith('"') && value.endsWith('"')) {
+    return value.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  }
+  if (value.length > 1 && value.startsWith("'") && value.endsWith("'")) {
+    return value.slice(1, -1).replace(/''/g, "'");
+  }
+  return value;
+}
+
+// The lines of a `>-` or `|` value: the indented ones under its key.
+export function blockScalar(lines: string[], from: number): string[] {
+  const out: string[] = [];
+  for (const line of lines.slice(from)) {
+    if (line.trim() && !/^\s/.test(line)) break;
+    out.push(line.trim());
+  }
+  return out;
 }

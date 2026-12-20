@@ -2,7 +2,7 @@
 // it may go, and which copy the agent will actually use once it is there.
 
 import type { AgentCapability, CapabilityRoot } from "./toolkit";
-import { CLI_LABELS, shortPath, splitFrontmatter } from "./toolkit";
+import { CLI_LABELS, blockScalar, shortPath, splitFrontmatter, unquote } from "./toolkit";
 import { joinPath } from "./path";
 
 export const SKILL_NAME_MAX = 64;
@@ -110,20 +110,9 @@ export function skillTemplate(
   ].join("\n");
 }
 
-function unquote(value: string): string {
-  if (value.length > 1 && value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1).replace(/\\(["\\])/g, "$1");
-  }
-  if (value.length > 1 && value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1).replace(/''/g, "'");
-  }
-  return value;
-}
-
 // The description already in a skill's file, as the edit form should show it —
-// the inverse of `yamlDescription`. A folded value is read back from the lines
-// under the key, which is why `splitFrontmatter` cannot answer this: its chips
-// carry the first line only, and for a folded value that is the `>-` marker.
+// the inverse of `yamlDescription`. Unlike the chip `splitFrontmatter` gives a
+// folded value, its line breaks are kept, as the form saves them.
 export function skillDescription(content: string): string {
   const match = /^\ufeff?---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(content);
   if (!match) return "";
@@ -132,12 +121,7 @@ export function skillDescription(content: string): string {
   if (at < 0) return "";
   const value = lines[at].slice(lines[at].indexOf(":") + 1).trim();
   if (!/^[>|]/.test(value)) return unquote(value);
-  const folded: string[] = [];
-  for (const line of lines.slice(at + 1)) {
-    if (line.trim() && !/^\s/.test(line)) break;
-    folded.push(line.trim());
-  }
-  return folded.join("\n").replace(/\n+$/, "");
+  return blockScalar(lines, at + 1).join("\n").replace(/\n+$/, "");
 }
 
 // A skill file's prose, split the way the edit form shows it. The heading lpm

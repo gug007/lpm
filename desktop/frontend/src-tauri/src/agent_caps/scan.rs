@@ -182,6 +182,17 @@ fn skills_in(cli: &str, scope: &str, dir: &Path, owner: &str, out: &mut AgentCap
 /// Flat or nested `*.md`, named by file stem.
 fn markdown_in(cli: &str, kind: &str, scope: &str, dir: &Path, out: &mut AgentCapabilities) {
     root_of(cli, kind, scope, dir, out);
+    markdown_files(cli, kind, scope, dir, "", out);
+}
+
+fn markdown_files(
+    cli: &str,
+    kind: &str,
+    scope: &str,
+    dir: &Path,
+    owner: &str,
+    out: &mut AgentCapabilities,
+) {
     let pattern = dir.join("**/*.md");
     let Ok(paths) = glob::glob(&pattern.to_string_lossy()) else {
         return;
@@ -196,11 +207,15 @@ fn markdown_in(cli: &str, kind: &str, scope: &str, dir: &Path, out: &mut AgentCa
         };
         let (description, manual, bytes) = describe(&path);
         let mut cap = AgentCapability::new(cli, kind, scope, &name);
+        if !owner.is_empty() {
+            cap.detail = owner.to_string();
+            cap.id = format!("{cli}:{kind}:{scope}:{owner}/{name}");
+        }
         cap.path = path.to_string_lossy().into_owned();
         cap.description = description;
         cap.bytes = bytes;
         cap.manual = manual;
-        cap.editable = true;
+        cap.editable = owner.is_empty();
         out.items.push(cap);
     }
 }
@@ -276,9 +291,10 @@ pub(super) fn claude(
         instructions_at("claude", "project", &root.join("CLAUDE.md"), out);
     }
 
-    // A plugin gates everything it ships, so a disabled one takes its skills
-    // with it. Reporting them as loading is the exact failure this pane exists
-    // to catch — and it would put their descriptions in the token estimate too.
+    // A plugin gates everything it ships, so a disabled one takes its skills,
+    // commands and subagents with it. Reporting them as loading is the exact
+    // failure this pane exists to catch — and it would put their descriptions
+    // in the token estimate too.
     for (plugin, install_path, enabled) in plugins::installed_plugins(home) {
         let first = out.items.len();
         skills_in(
@@ -288,10 +304,20 @@ pub(super) fn claude(
             &plugin,
             out,
         );
+        for (kind, dir) in [(KIND_COMMAND, "commands"), (KIND_SUBAGENT, "agents")] {
+            markdown_files(
+                "claude",
+                kind,
+                "plugin",
+                &install_path.join(dir),
+                &plugin,
+                out,
+            );
+        }
         if !enabled {
             for cap in &mut out.items[first..] {
                 cap.enabled = false;
-                cap.problem = format!("{plugin} is not enabled, so this skill never loads");
+                cap.problem = format!("{plugin} is not enabled, so this {} never loads", cap.kind);
                 cap.blocking = true;
             }
         }
@@ -442,6 +468,74 @@ mod tests {
         ] {
             assert!(!scanned_manual("codex", OPEN, Some(yaml)), "{yaml:?}");
         }
+    }
+
+    #[test]
+    fn a_plugin_ships_commands_and_subagents_as_well_as_skills() {
+        let home = tempdir().unwrap();
+        let plugin = |name: &str| {
+            let dir = home.path().join("plugins").join(name);
+            for sub in ["skills/lint-fix", "commands", "agents"] {
+                std::fs::create_dir_all(dir.join(sub)).unwrap();
+            }
+            std::fs::write(dir.join("skills/lint-fix/SKILL.md"), OPEN).unwrap();
+            std::fs::write(dir.join("commands/plug-cmd.md"), OPEN).unwrap();
+            std::fs::write(dir.join("agents/perf-auditor.md"), OPEN).unwrap();
+            serde_json::json!([{ "installPath": dir }])
+        };
+        let installed = serde_json::json!({
+            "plugins": { "on@market": plugin("on"), "off@market": plugin("off") }
+        });
+        let claude = home.path().join(".claude");
+        std::fs::create_dir_all(claude.join("plugins")).unwrap();
+        std::fs::write(
+            claude.join("plugins/installed_plugins.json"),
+            installed.to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            claude.join("settings.json"),
+            r#"{"enabledPlugins":{"on@market":true}}"#,
+        )
+        .unwrap();
+
+        let mut out = AgentCapabilities::default();
+        super::claude(home.path(), None, &[], &mut out);
+        let mut shipped: Vec<_> = out
+            .items
+            .iter()
+            .filter(|c| c.scope == "plugin")
+            .map(|c| {
+                (
+                    c.detail.as_str(),
+                    c.kind.as_str(),
+                    c.name.as_str(),
+                    c.enabled,
+                    c.editable,
+                )
+            })
+            .collect();
+        shipped.sort();
+        assert_eq!(
+            shipped,
+            [
+                ("off@market", "command", "plug-cmd", false, false),
+                ("off@market", "skill", "lint-fix", false, false),
+                ("off@market", "subagent", "perf-auditor", false, false),
+                ("on@market", "command", "plug-cmd", true, false),
+                ("on@market", "skill", "lint-fix", true, false),
+                ("on@market", "subagent", "perf-auditor", true, false),
+            ]
+        );
+        let off = out
+            .items
+            .iter()
+            .find(|c| c.detail == "off@market" && c.kind == "subagent");
+        assert_eq!(
+            off.unwrap().problem,
+            "off@market is not enabled, so this subagent never loads"
+        );
+        assert!(!out.roots.iter().any(|r| r.path.contains("plugins")));
     }
 
     /// Machine-dependent, so it never runs in CI. Kept because "what does the

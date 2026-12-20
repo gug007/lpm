@@ -5,6 +5,7 @@ import {
   formatTokens,
   costsContext,
   groupByKind,
+  guessHome,
   loads,
   manualOnly,
   needsAttention,
@@ -163,6 +164,25 @@ describe("splitFrontmatter", () => {
     expect(fields[0].value).toBe("deploy");
   });
 
+  it("reads a quoted value's escapes the way YAML does", () => {
+    const { fields } = splitFrontmatter(
+      "---\ndescription: \"Deploys \\\"prod\\\" from C:\\\\ci\"\nnote: 'it''s fine'\ntitle: it's \"ok\n---\nbody",
+    );
+    expect(fields.map((f) => f.value)).toEqual(['Deploys "prod" from C:\\ci', "it's fine", 'it\'s "ok']);
+  });
+
+  it("shows a folded or literal value's text, not its marker", () => {
+    const { fields } = splitFrontmatter(
+      "---\nname: notes\ndescription: >-\n  Write release notes\n  since the last tag\nusage: |\n  one\n\n  two\nmodel: opus\n---\nbody",
+    );
+    expect(fields).toEqual([
+      { key: "name", value: "notes" },
+      { key: "description", value: "Write release notes since the last tag" },
+      { key: "usage", value: "one two" },
+      { key: "model", value: "opus" },
+    ]);
+  });
+
   it("leaves nested YAML out of the chip table rather than flattening it", () => {
     const { fields } = splitFrontmatter(
       "---\nname: deploy\nmetadata:\n  owner: platform\n---\nbody",
@@ -201,6 +221,16 @@ describe("shortPath", () => {
 
   it("leaves a path outside home alone", () => {
     expect(shortPath("/repo/proj/.mcp.json")).toBe("/repo/proj/.mcp.json");
+  });
+
+  it("does not take the folder every account shares for a home", () => {
+    expect(shortPath("/Users/Shared/work/shop/.claude/skills/x/SKILL.md")).toBe(
+      "/Users/Shared/work/shop/.claude/skills/x/SKILL.md",
+    );
+    expect(shortPath("/Users/Shared")).toBe("/Users/Shared");
+    expect(shortPath("/Users/Sharedmind/.claude/CLAUDE.md")).toBe("~/.claude/CLAUDE.md");
+    expect(guessHome("C:\\Users\\Public\\shop\\AGENTS.md", true)).toBe("");
+    expect(guessHome("C:\\Users\\ada\\shop\\AGENTS.md", true)).toBe("C:\\Users\\ada");
   });
 
   it("shows a paired machine's path as that machine writes it", () => {

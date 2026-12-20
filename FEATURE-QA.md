@@ -1123,3 +1123,149 @@ All run on the final code.
   need a real GitHub, Linear or Gmail account. Pull request opened ran against the `gh`
   stand-in.
 - System notifications: not observed.
+
+# Feature QA: Accounts, skills & memory
+
+Area: "Tune how Claude Code and Codex work in each project" (`AGENT_SETUP_AREA` in
+`website/app/features/_components/data-agent-setup.ts`): 3 highlights + 3 features = 6.
+Baseline HEAD fafcfdba7, unchanged throughout.
+
+Setup: one debug instance of this duplicate (A) with its own `LPM_DIR` and a sandboxed `HOME`
+(so `~/.claude`, `~/.codex`, `~/.agents` and `~/.lpm/memory` were all sandbox copies). Ping and
+crash reports were off. Seeded with sample projects (storefront and its copy, payments-api,
+docs-site) and sample skills, subagents, commands, MCP servers, hooks and two plugins. A fake
+`claude` CLI on the instance's PATH stood in for sign-in, sign-out, AI drafts and automation
+runs, so no real account was signed in or out. An `osascript` shim moved "Trash" deletes into a
+sandbox folder. Because its `LPM_DIR` is its own, the instance keeps its notes key in the 0600
+`vault-key` file, never the Keychain. All fixes are uncommitted.
+
+## Features
+
+| Feature | What I tested | Result |
+| --- | --- | --- |
+| Multiple Claude Code accounts | Main login Sign in (fake CLI: "Signed in as … · Max 20x"). Add account: a duplicate name is refused, case-insensitively; a name with spaces, accents and an emoji is trimmed and kept; team plan shows the org row. Pinned an account to storefront (`claudeAccount` written to its YAML) and a new Claude tab got that account's `CLAUDE_CONFIG_DIR`. "Read Claude usage" wraps the existing status line and keeps it printing; sample readings showed per-account 5-hour/weekly meters in the sidebar and the tab menu. Moved a conversation between accounts from the tab menu (transcript moved, resumed with `--resume`). Remove: the dialog names the projects using it, sign-out ran for that folder only, folder deleted. Turning usage reading off restored settings.json byte-for-byte (`jq -S`). An automation added with `--claude-account` ran with that account's config dir | Pass. Open issue 1 (stale pin after removal) |
+| Status line designer | Clean preset writes `lpm-meters.sh` and renders project, model, context, 5h, 7d and cost. "My status line" restores the original with its padding. Custom builder: text with `"`, `$`, backticks or backslashes is refused with a clear message; `it's 100% ☕ %s -n ok` renders literally. Codex: all fields listed, an unknown field kept, presets, colors off, Off, comments and other keys kept. Invalid TOML or JSON is refused and the file left unchanged | Pass. Open issue 2 (missing-jq hint is Windows-only) |
+| Agent setup inspector (⌘⇧K) | MCP servers (user, project, Codex, plugin), skills (user, project, Codex, `.agents`, plugin), subagents, commands, instructions, hooks; untrusted project server flagged as blocked; both clash directions (personal skill wins, project subagent wins); disabled plugin and its items under "Disabled"; Re-scan; Claude/Codex filters; token estimates | Pass after fixes 1, 2 and 4 |
+| Write agent skills | Create with an odd name ("  Café Deploy ☕ v2!! " → `caf-deploy-v2`) and a description with quotes, `#` and colons (valid YAML). Edit a hand-written skill: only the description line changed, comments, extra keys and trailing spaces kept. Delete (preview, then to the Trash). AI draft (name sanitized, extra keys dropped). A project `.agents/skills` root is created on first use and linked for Claude; "Only you" writes both CLIs' opt-outs. A taken name is refused | Pass after fix 3 |
+| Shared session memory (⌘⇧M) | Terminals get `LPM_MEMORY_DIR`, and the copy storefront-MkVont shares its parent's folder. The panel shows "Shared with storefront", title, goal and last agent. Same title opens the existing file; renames to a taken name (any case) are refused; unicode titles slugged; delete is permanent and says so. Files named with spaces or capitals are listed; a 4.4 MB file is listed by name only (over the 1 MB cap, by design) | Pass |
+| Encrypted project notes (⌘⇧N) | Text and unicode notes; pasted PNG and `.env` attachments (encrypted blobs, 0600). `notes.db` holds no plaintext and `sqlite3` can't open it. Chats: create, rename, search across chats, delete. Notes survive a relaunch. Corrupt key file: clear error, file not overwritten. Missing key: see open issue 3. Restoring the original key brought every note back. No CLI command or agent path reads notes | Pass after fix 5. Open issue 3 |
+
+## Issues fixed
+
+### 1. A project in /Users/Shared is shown as a path in your home folder
+- Symptom: for a project in `/Users/Shared/…`, the inspector said "Shadowed by
+  ~/lpm-qa/…/test-runner.md" and New skill's folder list offered "~/lpm-qa/…/.claude/skills",
+  paths that don't exist.
+- Repro: add a project under `/Users/Shared`, give it a skill or subagent that clashes with a
+  personal one, open ⌘⇧K, then New skill → Folder. Reproduced in both places, twice.
+- Root cause: `guessHome` in `toolkit.ts` took any `/Users/<name>` prefix for a home folder,
+  including `Shared` (and `C:\Users\Public` on Windows).
+- Fix: `desktop/frontend/src/toolkit.ts` (`guessHome` skips `Shared` / `Public`; exported for
+  its test); test in `toolkit.test.ts`.
+- Checks: vitest; verified live (both places now show `/Users/Shared/…`, home paths keep `~`).
+- Video: ~/Movies/lpm-qa/fq-agent-setup/fq-agent-setup-01-shared-folder-path/fq-agent-setup-01-shared-folder-path.mp4
+
+### 2. A plugin's commands and subagents are missing from the inspector
+- Symptom: a plugin that ships a skill, an MCP server, `commands/plug-cmd.md` and
+  `agents/perf-auditor.md` showed as "1 skill, 1 MCP server"; its command and subagent were in
+  no section, and the subagent's description was left out of the up-front estimate.
+- Repro: install a plugin with `commands/` and `agents/` folders, open ⌘⇧K. Reproduced twice
+  (before and after adding the subagent).
+- Root cause: `agent_caps/scan.rs` scanned only a plugin's `skills/` folder, though the
+  front end already has labels for plugin commands and subagents.
+- Fix: `desktop/frontend/src-tauri/src/agent_caps/scan.rs`: plugin `commands/` and `agents/`
+  are scanned as read-only items owned by the plugin (same id and detail scheme as plugin
+  skills), and a disabled plugin marks them as not loading. New test
+  `a_plugin_ships_commands_and_subagents_as_well_as_skills`.
+- Checks: `cargo test --lib agent_caps`; verified live ("1 skill, 1 MCP server, 1 command,
+  1 subagent", each under its own section as "1 from this plugin").
+- Video (shared with issue 4): ~/Movies/lpm-qa/fq-agent-setup/fq-agent-setup-02-plugin-contents/fq-agent-setup-02-plugin-contents.mp4
+
+### 3. A skill's Doc view shows `>-` or backslashes for its description
+- Symptom: the settings table above a skill showed `description >-` for a description on
+  several lines (as lpm itself writes a multi-line description), and `Deploys: \"prod\"` for
+  one in quotes (as lpm's New skill writes one with quotes in it).
+- Repro: open such a skill from ⌘⇧K, Doc tab. Reproduced on two skills.
+- Root cause: `splitFrontmatter` read each key as one line and only trimmed the outer quote
+  characters; the edit form's reader (`skillDescription`) already handled both.
+- Fix: `desktop/frontend/src/toolkit.ts`: `splitFrontmatter` undoes quotes and escapes
+  (`unquote`, moved here from `toolkitSkill.ts`) and reads `>`/`|` values from their indented
+  lines (`blockScalar`, now shared with `skillDescription` in `toolkitSkill.ts`). Tests in
+  `toolkit.test.ts`.
+- Checks: vitest; verified live on both skills.
+- Video: ~/Movies/lpm-qa/fq-agent-setup/fq-agent-setup-03-skill-doc-description/fq-agent-setup-03-skill-doc-description.mp4
+
+### 4. Opening a plugin in the inspector shows "Is a directory (os error 21)"
+- Symptom: clicking any plugin's row showed "cannot read …/qa-tools/1.0.0: Is a directory".
+- Repro: ⌘⇧K → Plugins → click the plugin. Reproduced on the fixed and the baseline build.
+- Root cause: a plugin's path is its install folder, and `read_agent_capability` read every
+  path as a file.
+- Fix: `desktop/frontend/src-tauri/src/agent_caps/write.rs`: for a folder it shows the
+  plugin's `README.md`, else its `.claude-plugin/plugin.json`, read-only; with neither it says
+  so. New test `a_plugin_folder_reads_as_its_readme_then_its_manifest`.
+- Checks: `cargo test --lib agent_caps`; verified live (README in the Doc view).
+- Video: same as issue 2.
+
+### 5. Notes search misses accented or non-Latin words in a different case
+- Symptom: with a note "Ünïcödé ☕ note with emoji 🚀", searching "ünï" or "ÜNÏ" found
+  nothing, while "EMOJI" found "emoji".
+- Repro: ⌘⇧N → Search → type the word in another case. Reproduced through the search box and
+  through `notes_search`, several times.
+- Root cause: `notes_store.rs` searched with SQLite `LIKE`, which ignores case for A–Z only.
+- Fix: `desktop/frontend/src-tauri/src/notes_store.rs` compares through the Unicode lowercase
+  function the agent session searches already use (`agent_sessions_fold::lower_fn`), with the
+  query lowercased the same way; doc comment in `agent_sessions_fold.rs`. New test
+  `search_ignores_case_beyond_ascii` (German, Russian, and `%`/`_` still literal).
+- Checks: `cargo test --lib notes_store`; verified live (match found and highlighted).
+- Video: ~/Movies/lpm-qa/fq-agent-setup/fq-agent-setup-04-notes-search-case/fq-agent-setup-04-notes-search-case.mp4
+
+Issues 2 and 4 share one video (both are plugin rows in the inspector; each has its own
+before and after), as the brief allows.
+
+## Checks run
+
+- `npx vitest run src/toolkit src/components/toolkit src/demo/defaults.test.ts`: 13 files,
+  174 tests passed.
+- `npx tsc --noEmit`: clean.
+- `cargo test --lib agent_caps`: 84 passed. `cargo test --lib notes_store`: 6 passed.
+- `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu`: passed (one
+  existing warning, unused `summary` in `ci_watch.rs`).
+- Headless: `cargo check --all-targets --no-default-features --features headless` in the
+  `lpm-linux` Lima VM (under the `lima` lock, on a copy of this duplicate): passed, with only
+  existing warnings in files this change doesn't touch. The copy was deleted afterwards,
+  `fstrim` run and the VM stopped again.
+- `rustfmt --check` on the changed Rust files: clean (the crate was not formatted).
+- Each fix verified in the rebuilt test instance. No new Tauri commands, no `cli/` or mobile
+  changes (notes search runs on the desktop, so lpm Link's search gets the fix too).
+
+## Open issues (not fixed; your call)
+
+1. **Removing an account leaves its pin behind.** After removing the account storefront was
+   pinned to, `storefront.yml` keeps `claudeAccount: <removed id>` and project menu › Claude
+   account shows nothing checked. New sessions correctly fall back to the main login. The
+   remove dialog says "they will use your other accounts instead", but a pinned project uses
+   the main login only. Options: clear pins on removal, or check "Main login only" for an
+   unknown pin. Reproduced once; the UI already labels an unknown id "Removed account", so
+   this may be intended.
+2. **No hint when jq is missing, outside Windows.** The Claude presets need jq; only Windows
+   builds print "Install jq to see this status line". On macOS 14 or Linux without jq the line
+   is blank with no reason (reproduced by running the script with jq off PATH). A
+   per-platform hint (`brew install jq`, the distro's package) would fix it.
+3. **A missing notes key is silently replaced.** With `vault-key` gone, lpm makes and stores
+   a new key; the notes view then shows its empty state plus a toast "ping db (bad key or
+   corrupted file?): file is not a database", which reads as if the notes were lost.
+   Restoring the old key file brings them all back, but importing it is refused while the new
+   key exists. Suggest: don't create a key while encrypted notes exist, and say how to restore
+   or import it. This touches the Keychain path too, so it's a design call.
+4. Smaller notes: the AI skill draft runs Claude with `bypassPermissions` while disallowing
+   Edit/Write, so Bash stays allowed. `message_history.rs` search also uses SQLite `LIKE`
+   (likely the same case issue, outside this area, not checked).
+
+## Not testable here
+
+- Real Claude sign-in, sign-out and live limits: per the brief, a fake `claude` CLI and
+  sample status line readings were used instead.
+- The macOS Keychain and Windows Credential Manager key stores: a test instance with its own
+  `LPM_DIR` uses the 0600 file, so only that path was tested.
+- The real Trash: macOS blocks reading `~/.Trash` here, so deletes went through a shim.
+- A Mac without jq (macOS 27 has it); simulated by PATH only.

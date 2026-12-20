@@ -71,19 +71,35 @@ pub fn read_agent_capability(path: String) -> Result<CapabilityDoc, String> {
     if crate::sshexec::remote_project_for_path(&path).is_some() {
         return Err("This capability lives on a remote host. Open it there to edit it.".into());
     }
-    let meta = std::fs::metadata(&p).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let file = if p.is_dir() {
+        plugin_doc(&p)
+            .ok_or_else(|| format!("{path} has no README.md or plugin manifest to show."))?
+    } else {
+        p.clone()
+    };
+    let meta = std::fs::metadata(&file).map_err(|e| format!("cannot read {path}: {e}"))?;
     let truncated = meta.len() > MAX_DOC_BYTES;
     let content = if truncated {
         TOO_LARGE.to_string()
     } else {
-        std::fs::read_to_string(&p).map_err(|e| format!("cannot read {path}: {e}"))?
+        std::fs::read_to_string(&file)
+            .map_err(|e| format!("cannot read {}: {e}", file.display()))?
     };
     Ok(CapabilityDoc {
         path,
         content,
-        editable: !truncated && is_editable(&p),
+        editable: !truncated && file == p && is_editable(&p),
         truncated,
     })
+}
+
+/// A plugin is listed by its install folder, which says what it is in its
+/// README or, failing that, its manifest.
+fn plugin_doc(dir: &Path) -> Option<PathBuf> {
+    ["README.md", ".claude-plugin/plugin.json"]
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|file| file.is_file())
 }
 
 /// `baseline` is what the pane last loaded. `Err("modified")` means another
@@ -183,6 +199,31 @@ mod tests {
         assert!(!is_editable(Path::new("../../etc/passwd.md")));
         assert!(!is_editable(Path::new("relative/SKILL.md")));
         assert!(!is_editable(&abs("/repo/proj/.claude/../../x.md")));
+    }
+
+    #[test]
+    fn a_plugin_folder_reads_as_its_readme_then_its_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        let plugin = dir.path().join("qa-tools");
+        let read = || read_agent_capability(plugin.to_string_lossy().into_owned());
+        std::fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
+        let missing = read().err().unwrap_or_default();
+        assert!(missing.contains("no README.md or plugin manifest"));
+
+        std::fs::write(
+            plugin.join(".claude-plugin/plugin.json"),
+            "{\"name\":\"qa\"}",
+        )
+        .unwrap();
+        let doc = read().unwrap();
+        assert_eq!(doc.content, "{\"name\":\"qa\"}");
+        assert!(!doc.editable);
+
+        std::fs::write(plugin.join("README.md"), "# QA tools").unwrap();
+        let doc = read().unwrap();
+        assert_eq!(doc.content, "# QA tools");
+        assert_eq!(doc.path, plugin.to_string_lossy());
+        assert!(!doc.editable);
     }
 
     #[test]
