@@ -1513,8 +1513,8 @@ they were. The numbers under "Checks" are from before the merge. Run again on th
   `cargo check` passes. These three ran one commit earlier, at `8162f5788`; the commit after it changes only the CLI,
   its skills, this file and the Claude hooks.
 - Not run again: the headless Linux check, the iOS unit tests, the demo flows and the steps in the videos.
-- Android `spotlessCheck` fails on main itself, in `MergeConflictRow.kt` and `MergeConflictsCardTest.kt`
-  (`feature/git`). `./gradlew spotlessApply` fixes both. Not changed here.
+- Android `spotlessCheck` failed on main itself, in `MergeConflictRow.kt` and `MergeConflictsCardTest.kt`
+  (`feature/git`). Both are formatted here, with no change to what the code does. All 3,410 Android tests pass.
 
 ## Things to know
 
