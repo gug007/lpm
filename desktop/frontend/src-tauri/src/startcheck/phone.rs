@@ -1,6 +1,6 @@
 //! The phone's side of the check: it asks before a Start it was tapped for, and
 //! has the fixes it picks done here, where the project is.
-use super::{check_start, fix_start_item};
+use super::fix_start_item;
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -29,7 +29,7 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, verb: &str, v: &Value) 
                 }
             }
         }
-        reply["items"] = json!(check_start(app, project, profile));
+        reply["items"] = json!(super::ports::check(&app, &project, &profile));
         let _ = out.try_send(reply.to_string());
     });
 }

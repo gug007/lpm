@@ -5,9 +5,23 @@ import { project, projectAt } from "./state";
 
 const url = (number: number) => `https://github.com/acme/saas-app/issues/${number}`;
 
+// The letters NFD leaves whole, as issue_branch.rs writes them.
+const PLAIN: Record<string, string> = {
+  æ: "ae", đ: "d", ð: "d", ħ: "h", ı: "i", ł: "l", ŀ: "l", ŉ: "n", ø: "o", œ: "oe", ß: "ss", ŧ: "t", þ: "th",
+};
+
 // issue_branch.rs names them the same way.
+const slug = (title: string): string =>
+  title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x00-\x7f]/g, (c) => PLAIN[c] ?? c)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
 export const issueBranch = (issue: { number: number; title: string }): string =>
-  `${issue.number}-${issue.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+  `${issue.number}-${slug(issue.title)}`;
 
 function open(issue: SeedIssue): OpenIssue {
   const { number, title, author, labels } = issue;

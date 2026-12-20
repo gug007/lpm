@@ -62,8 +62,7 @@ pub(crate) fn name_for(number: u64, title: &str) -> String {
 
 pub(crate) fn slug(title: &str) -> String {
     let mut slug = String::new();
-    for word in title
-        .to_lowercase()
+    for word in plain(title)
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty())
     {
@@ -77,6 +76,51 @@ pub(crate) fn slug(title: &str) -> String {
         slug.extend(word.chars().take(SLUG_CHARS));
     }
     slug
+}
+
+/// Lower-case, Latin letters without their accents as GitLab names an issue's
+/// branch (`Résumé` is `resume`), whether typed whole or with combining marks.
+fn plain(title: &str) -> String {
+    const FOLDS: &[(&str, &str)] = &[
+        ("àáâãäåāăą", "a"),
+        ("æ", "ae"),
+        ("çćĉċč", "c"),
+        ("ďđð", "d"),
+        ("èéêëēĕėęě", "e"),
+        ("ĝğġģ", "g"),
+        ("ĥħ", "h"),
+        ("ìíîïĩīĭįı", "i"),
+        ("ĵ", "j"),
+        ("ķ", "k"),
+        ("ĺļľŀł", "l"),
+        ("ñńņňŉ", "n"),
+        ("òóôõöøōŏő", "o"),
+        ("œ", "oe"),
+        ("ŕŗř", "r"),
+        ("śŝşšș", "s"),
+        ("ß", "ss"),
+        ("ţťŧț", "t"),
+        ("þ", "th"),
+        ("ùúûüũūŭůűų", "u"),
+        ("ŵ", "w"),
+        ("ýÿŷ", "y"),
+        ("źżž", "z"),
+    ];
+    let mut out = String::with_capacity(title.len());
+    for c in title.to_lowercase().chars() {
+        if c.is_ascii() {
+            out.push(c);
+            continue;
+        }
+        if ('\u{300}'..='\u{36f}').contains(&c) {
+            continue;
+        }
+        match FOLDS.iter().find(|(from, _)| from.contains(c)) {
+            Some((_, to)) => out.push_str(to),
+            None => out.push(c),
+        }
+    }
+    out
 }
 
 /// `name`, or `name-2` and so on while a branch here or on origin has it.

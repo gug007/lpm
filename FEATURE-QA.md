@@ -466,3 +466,136 @@ fixes are uncommitted.
   reading and `remotessh.rs` tests.
 - A fresh Linux host install from a release: the VM is ARM, and releases are amd64 only. I
   used a self-built ARM host.
+
+# Feature QA: Parallel work
+
+Area: "Parallel work" (`PARALLEL_AREA` in `website/app/features/_components/data-parallel-git.ts`):
+3 highlights + 10 features = 13. Base commit b066a45fc; HEAD didn't move.
+
+Setup: two debug instances of this duplicate, A and B, each with its own `LPM_DIR`, sandboxed
+`CLAUDE_CONFIG_DIR`/`CODEX_HOME`, and ping and crash reports off. They were paired only with
+each other on a peer link over 127.0.0.1. The sample projects were storefront, payments-api and
+docs-site. Each had a local "upstream" clone as `origin`, ignored files (`.env`, `.env.local`, a
+key file), `node_modules`, and `.next`/`dist` output. Fake `gh` and `glab` shims gave canned
+issues and refused any write, and a fake `claude` logged its argv and stdin. A small HFS+ disk
+image stood in for a disk without clones. The phone was driven over its real WebSocket protocol
+by a small Node client that paired with A by code. All fixes are uncommitted.
+
+## Features
+
+| Feature | What I tested | Result |
+| --- | --- | --- |
+| Duplicate a project | 2 copies from the dialog with a label ("Checkout fix ✨"), an About holding Linear and GitHub PR links, and a new folder "Experiments 🧪". Then 50 copies with `lpm duplicate -n 50 --group` (41 s). The CLI rejects `-n 0` and `-n 51`, and names the available projects or runnables when one is unknown | Pass. `.env`, `.env.local`, the key file and all of `node_modules` (with its `dist`) were copied. `.next` and `dist` were left out, and uncommitted work was kept. Labels, About links and the folder all showed |
+| Git worktrees | 2 from the dialog, then from the CLI. A worktree of a worktree. A copy of a worktree (refused, with a pointer to worktree mode). Worktrees of a non-git project and of a subfolder project (both refused with clear errors). Deleting one | Pass. Each worktree got its own `lpm/<name>` branch from HEAD. Ignored files were ticked by default and brought along. Deleting one lists its untracked file and unpushed commit, then removes the folder, branch and config |
+| Run in duplicates | Send menu → Run in duplicates ×3 with a prompt | Pass. The current terminal got the prompt, and two new copies each started `claude` with it |
+| A worktree from an issue | GitHub (gh shim): search by number, author, label and unicode, then pick #418. GitLab (glab shim; system notes dropped). `lpm worktree --issue` with a taken branch (`-2`), a blank title (`issue-7`), a missing issue (#999), and a long body (capped, with a pointer to the rest) | Pass after fix 2. Accented letters were being dropped from branch names |
+| Copy options | Committed work only (stripped). Pull latest: fast-forwards, keeps uncommitted work; `--no-pull` stays put. Reinstall deps: fresh `node_modules` from a `file:` dependency; a failing install shows npm's output and leaves the copy. Folder grouping. Disk-space estimate on APFS ("Shares unchanged files") and on HFS+ (6.7 MB per copy, a "needs about 335 MB, but only 270 MB is free" warning for 50). 45 copies onto a nearly full volume | Pass, except that Pull latest says nothing when it can't pull (open issue 1). On the full volume, the CLI stopped after 39 copies with "Stopped after 39 — … No space left on device", and no half-made folder was left |
+| A task for every copy | One task per copy: copy 1 a shell command, copy 2 the Claude action with a prompt, copy 3 nothing. A pasted image in the prompt. 8 copies, then "Cancel rest" | Pass. Each copy got its own task, and the image reached both agents as a file path. Cancel gave "Created 3 of 8 copies … The rest were canceled" |
+| Copies stay organized | Copies and worktrees nest under the original. A copy of a copy nests under the original too. The collapsed stack summary ("1 needs you·1 blocked +1") survives a relaunch. Projects inside a folder named "My Shop ü" | Pass |
+| Copies inherit your setup | Each copy shows the original's services and actions, including the Claude/Codex built-ins. Claude account inheritance read in `claude_choice.rs` and covered by its unit tests | Pass |
+| Shared memory across copies | Original, copy and worktree all ran with `LPM_MEMORY_DIR` = `<LPM_DIR>/memory/storefront` | Pass |
+| Copies on another computer | A paired with B. In the dialog, copy 1 on This Mac and copy 2 on B, with folder "Cross-Mac" and a command task | Pass. Each Mac got its copy, filed in its own "Cross-Mac" folder, and the task ran on both |
+| Ports of their own | The desktop's start of a copy while the original holds its port, then "Use own ports & start". The same start with `lpm start` | Pass after fix 1. The desktop flags the clash, and the copy then runs on 20510 with `PORT` set. `lpm start` said "started" and the copy's api died on the taken port |
+| Clean up in one step | Deleting copies and worktrees in the app (with the list of unsaved work). `lpm remove` (the original needs `--force`). Folder → "Delete folder and its 50 projects…", which asks you to type "delete 50" | Pass. Folders, configs, branches and `git worktree list` entries are all gone. An emptied user folder stays as "Empty — drop projects here", which is by design |
+| From the CLI or your phone | CLI: covered in the rows above. Phone: paired a protocol client with A, then `duplicateDefaults` and `duplicate` with 2 copies, labels, an About, a folder "From phone" and a command task | Pass. Progress came in one copy at a time, and both copies got their label, About, folder and task. The phone's `startCheck` now names a taken port too (fix 1) |
+
+## Issues
+
+### 1. `lpm start` on a copy didn't say its port was taken (fixed)
+
+- **Symptom:** with payments-api running on 20410, `lpm start payments-api-s2tdai` printed
+  "started payments-api-s2tdai" and nothing else. The copy's api died at once with
+  "address already in use" on 20410. The phone's Start had the same gap. The desktop asks
+  about it in a dialog.
+- **Repro:** start an original whose service has a port, then `lpm start <its copy>` (the
+  original doesn't have `copyPorts`). Reproduced twice.
+- **Root cause:** `lpm start` warns about whatever the app's `check_start` socket command
+  finds, and the phone asks the same check (`startCheck`) before Start. That check looked
+  only at packages, env files, tools and databases. Only the desktop's own start path called
+  `check_port_conflicts`.
+- **Fix:** a new module, `startcheck/ports.rs`, adds an item (`kind: "port"`) for each port
+  the start would find taken. It is added only where a start has no port dialog: the CLI's
+  `check_start` (`startcheck/socket.rs`) and the phone's `startCheck` (`startcheck/phone.rs`).
+  The item names who holds the port (an lpm project, or a process and its PID). When the holder
+  is the original or another copy, and the original doesn't give copies their own ports, it
+  also suggests `copyPorts: true` (read with a new `config::peek_copy_ports`). The port lookup
+  runs on its own thread alongside the existing check, and gets at most 300 ms more, so a slow
+  lookup never drops the other warnings. The desktop's `check_start` is unchanged, so the
+  dialog isn't doubled. The phone apps already show items of any kind. `mobile/PROTOCOL.md` and the
+  `lpm-cli` skill now say so. Unit tests are in `startcheck/ports.rs`.
+- **Verified in the running build:** `lpm start` on the copy now warns "Port 20410 is in use by
+  lpm project "payments-api" … set copyPorts: true …". With `copyPorts` on, there's no warning
+  and the copy listens on 20510. A Python server on docs-site's port is named "Python (PID …)".
+  The phone's `startCheck` returns the same item. The desktop's `check_start` still returns `[]`.
+- **Video:** ~/Movies/explaincast/fq-parallel-01-cli-port-clash/fq-parallel-01-cli-port-clash.mp4
+
+### 2. Branches from an issue dropped accented letters (fixed)
+
+- **Symptom:** "Résumé upload fails" (GitLab #5) became `5-r-sum-upload-fails`, and
+  "… ünïcode & spaces" (GitHub #418) became `…-n-code-spaces`. This happened in the New
+  worktree dialog, in `lpm worktree --issue` and from the phone.
+- **Repro:** start a worktree from an issue whose title has an accented letter. Reproduced
+  twice (GitHub and GitLab).
+- **Root cause:** `issue_branch::slug` split the title on every character that isn't ASCII
+  a–z or 0–9, so `é` cut the word.
+- **Fix:** `issue_branch.rs` now takes the accents off Latin letters first, as GitLab names an
+  issue's branch (`é`→`e`, `ß`→`ss`, `ł`→`l`, `œ`→`oe`, …). It also drops combining marks, so
+  a title typed in decomposed form gives the same name. Other scripts still give `issue-N`.
+  The demo's `issueBranch` (`src/demo/commands/issues.ts`) folds the same letters (NFD plus
+  the few letters NFD leaves whole). New tests: `accented_letters_keep_their_letter` and
+  `src/demo/commands/issues.test.ts`.
+- **Verified in the running build:** the dialog's branches are now `5-resume-upload-fails` and
+  `418-cart-total-ignores-discounts-unicode-spaces`. `lpm worktree docs-site --issue 5` made
+  a worktree on `5-resume-upload-fails`, still linked to issue 5.
+- **Video:** ~/Movies/explaincast/fq-parallel-02-issue-branch-accents/fq-parallel-02-issue-branch-accents.mp4
+
+## Open issues
+
+1. **Pull latest says nothing when it can't pull.** When upstream changed a file the copy also
+   changed, `git pull --ff-only` fails. The copy then stays on the old commit with no toast,
+   and the CLI's JSON has `"warning": null`, although the switch promises "Bring the copy up to
+   the newest commits on its branch". Root cause: `run_duplicate` in `projects_crud.rs` discards
+   the result of `pull_latest_branch` (`let _ =`). I didn't fix it here. A warning has to travel
+   through every duplicate path: the desktop dialog, the background `duplicate-done` event and
+   its peer forwarding, the CLI, the phone's `duplicate` reply and both phone apps, and
+   automations. To avoid noise on repositories without an upstream, it should only warn when
+   the branch has an upstream and is still behind it.
+2. Not a defect, just noted: duplicating a project that is a subfolder of a repository makes a
+   folder with no `.git` inside the same repository. The website documents this. When the
+   estimate is bigger than the free space, the dialog warns, but Create stays enabled. The CLI
+   then stops cleanly when the disk fills.
+
+## Not tested, or tested another way
+
+- **lpm Link's own screens:** the `ios-sim` and `android-emu` locks were held by the phone QA
+  for the whole session. I drove the phone protocol directly instead (pairing, `duplicate`,
+  `duplicateDefaults`, `startCheck`).
+- Real GitHub and GitLab were not used: `gh`/`glab` shims served canned issues, and nothing
+  was pushed or posted. No real agent CLI ran; the fake `claude` logged what it got.
+- Windows and Linux were checked by compiling only (below), not by running.
+
+## Checks
+
+- `cargo test --lib -- startcheck ports copyports claude_choice claude_pool duplicate_space
+  projects_crud issue issues remote::duplicate socketsrv`: 247 passed, 0 failed.
+- `npx vitest run src/demo src/peer/router.test.ts`: 18 files, 195 tests passed. `npx tsc --noEmit`: clean.
+- After a cleanup pass (one start-check entry point for the CLI and the phone, the port lookup
+  run alongside, `peek_copy_ports`, the demo's fold): `cargo test --lib -- startcheck
+  issue_branch ports copyports config::tests` 143 passed; `npx vitest run src/demo` 136 passed;
+  `tsc` clean; the Windows check OK. The headless Lima check wasn't run again for this pass,
+  which only moved code inside `startcheck/` (it uses `crate::rt::AppHandle`).
+- `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu`: OK.
+- `cargo check --all-targets --no-default-features --features headless` in the `lpm-linux`
+  Lima VM, on a copy of the source with placeholder sidecars: OK.
+- rustfmt on the new file. The changed lines in other files are formatted the same way.
+- Both videos: `qa/report.json` has 0 FAIL and 0 WARN (only voice-transcription notes), and the sheets were checked.
+
+## Cleanup
+
+Instances A and B were quit and their session daemons stopped. The Vite on 9604 was stopped.
+No share relay or demo servers were needed, so none were started. The HFS+ test image was
+detached and deleted. Also deleted: `~/.lpm-qa/fq/parallel` (instances, shims, baseline build),
+`/Users/Shared/lpm-qa/fq-parallel` (sample projects, copies and worktrees), and this duplicate's
+`desktop/frontend/src-tauri/target` and `cli/target`. The source copy in the Lima VM was deleted,
+its disk trimmed, the VM stopped again, and the `lima` lock released. The videos and this report
+stay.
