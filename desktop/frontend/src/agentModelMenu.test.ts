@@ -21,7 +21,7 @@ const cursor = (over: Partial<MenuCursor> = {}): MenuCursor => ({
 describe("effortBlurb", () => {
   it("describes each CLI's levels in that CLI's own words", () => {
     expect(effortBlurb("claude", "ultracode")).toBe(
-      "xhigh + dynamic workflow orchestration, this session only",
+      "Dynamic workflows on every task, at any level, this session only",
     );
     expect(effortBlurb("claude", "auto")).toBe("Use the default effort level for your model");
     expect(effortBlurb("codex", "low")).toBe("Fast responses with lighter reasoning");
@@ -155,8 +155,8 @@ describe("levelLayout", () => {
 });
 
 describe("levelStep", () => {
-  it("fills Ultracode to the step it rides on and leaves the rest alone", () => {
-    expect(levelStep("ultracode")).toBe("xhigh");
+  it("fills no step for Ultracode, which runs at any level, and leaves the rest alone", () => {
+    expect(levelStep("ultracode")).toBe("");
     expect(levelStep("high")).toBe("high");
     expect(levelStep("ultra")).toBe("ultra");
   });

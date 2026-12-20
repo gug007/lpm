@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { parseAgentDialog } from "./agentDialog";
 import {
   claudeCurrentPick,
   claudeModelName,
   claudeModelValue,
   claudeRefusals,
   claudeShownModel,
+  claudeSwitchConfirm,
   claudeUltracodeMark,
 } from "./claudeReadback";
 
@@ -110,14 +112,24 @@ describe("claudeCurrentPick", () => {
   });
 
   // Every other readout names the level ultracode runs *at*, so the banner and
-  // the transcript both say xhigh while the session is on ultracode.
-  it("takes the ultracode label over a reading that says xhigh", () => {
+  // the transcript both name a plain level while the session is on ultracode.
+  it("takes the ultracode label over a reading that names a level", () => {
     const screen = [
       "▝▜██████▀  Opus 5 with xhigh effort · Claude Max",
       "",
       composer("ultracode"),
     ].join("\n");
     expect(claudeCurrentPick(screen)).toEqual({ model: "opus", effort: "ultracode" });
+  });
+
+  it("reads the level Claude keeps when ultracode goes off", () => {
+    const screen = [
+      "  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays medium.",
+      "❯ /effort ultracode off",
+      "  ⎿  Ultracode off. Effort stays medium.",
+      composer(),
+    ].join("\n");
+    expect(claudeCurrentPick(screen)).toEqual({ model: "", effort: "medium" });
   });
 
   // The composer is redrawn in place, so every frame it was ever drawn in stays
@@ -215,3 +227,37 @@ describe("claudeRefusals", () => {
     expect(claudeRefusals("")).toBe(0);
   });
 });
+
+describe("claudeSwitchConfirm", () => {
+  const screen = (question: string, yes: string) =>
+    parseAgentDialog(
+      [
+        "❯ /model sonnet",
+        "─".repeat(80),
+        `  ${question}`,
+        "  Your next response will be slower and use more tokens",
+        "",
+        "  This conversation is cached for the current model. Switching to Sonnet 5.5",
+        "  means the full history gets re-read.",
+        "",
+        `  ❯ 1. ${yes}`,
+        "    2. No, go back",
+        "",
+        "  enter to confirm · esc to cancel",
+      ],
+      80,
+    );
+
+  it("finds the answer that goes ahead with a switch Claude asks about", () => {
+    const yes = claudeSwitchConfirm(screen("Switch model?", "Yes, switch to Sonnet 5.5"));
+    expect(yes?.key).toBe("1");
+    expect(yes?.label).toBe("Yes, switch to Sonnet 5.5");
+  });
+
+  it("answers no other question", () => {
+    expect(claudeSwitchConfirm(screen("Do you want to proceed?", "Yes, switch to Sonnet 5.5"))).toBeNull();
+    expect(claudeSwitchConfirm(screen("Switch model?", "Yes"))).toBeNull();
+    expect(claudeSwitchConfirm(null)).toBeNull();
+  });
+});
+

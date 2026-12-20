@@ -131,9 +131,9 @@ export const claudeLook: Look = {
     const p = c.palette;
     const edge = fg(p.faint);
     // lpm reads an ultracode session off this label, which Claude keeps on the
-    // prompt's top rule for as long as the level holds.
+    // prompt's top rule for as long as Ultracode is on.
     const top =
-      c.effort === "ultracode"
+      c.ultracode
         ? `${edge}${"─".repeat(c.cols - 15)} ${RESET}${fg(ORANGE)}ultracode${RESET}${edge} ───${RESET}`
         : `${edge}${"─".repeat(c.cols)}${RESET}`;
     const input = promptRows(v, `${fg(p.muted)}❯${RESET} `, "  ", c.cols - 3, v.fresh ? 'Try "how does <filepath> work?"' : "", p);

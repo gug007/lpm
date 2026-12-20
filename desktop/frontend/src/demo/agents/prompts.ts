@@ -8,13 +8,14 @@ export type SlashCommand =
   | { kind: "status" }
   // An answer printed under the command, and what it switched the session to
   // (null effort: back to the model's own).
-  | { kind: "notice"; text: string; model?: string; effort?: string | null };
+  | { kind: "notice"; text: string; model?: string; effort?: string | null; ultracode?: boolean };
 
 // The slash commands the demo CLIs answer themselves — among them Claude Code's
 // /model and /effort, which lpm's model picker sends and then reads back off the
-// screen. Anything else goes to the model as a prompt.
-export function slashCommand(agent: AgentKind, command: string): SlashCommand | null {
-  const [name, arg = ""] = command.trim().split(/\s+/);
+// screen. Anything else goes to the model as a prompt. `effort` is the level the
+// session runs, which Ultracode leaves as it is.
+export function slashCommand(agent: AgentKind, command: string, effort = ""): SlashCommand | null {
+  const [name, arg = "", toggle = ""] = command.trim().split(/\s+/);
   if (/^\/?(exit|quit)$/i.test(name) && !arg) return { kind: "exit" };
   if (name === "/clear" || (name === "/new" && agent === "codex")) return { kind: "clear" };
   if (name === "/help") {
@@ -30,11 +31,18 @@ export function slashCommand(agent: AgentKind, command: string): SlashCommand | 
       ? { kind: "notice", text: `Set model to ${model}`, model }
       : { kind: "notice", text: "Usage: /model <fable|opus|sonnet|haiku>" };
   }
+  if (name === "/effort" && arg.toLowerCase() === "ultracode" && /^(on|off|)$/i.test(toggle)) {
+    const on = toggle.toLowerCase() !== "off";
+    const stays = `Effort stays ${effort || "auto"}.`;
+    return on
+      ? { kind: "notice", text: `Ultracode on (this session only): dynamic workflows on every task. ${stays}`, ultracode: true }
+      : { kind: "notice", text: `Ultracode off. ${stays}`, ultracode: false };
+  }
   if (name === "/effort") {
     const level = arg.toLowerCase();
     return CLAUDE_EFFORTS.includes(level)
       ? { kind: "notice", text: `Set effort level to ${level} for this session`, effort: level === "auto" ? null : level }
-      : { kind: "notice", text: `Usage: /effort <${CLAUDE_EFFORTS.join("|")}>` };
+      : { kind: "notice", text: `Usage: /effort [${CLAUDE_EFFORTS.join("|")}|ultracode [on|off]]` };
   }
   return null;
 }

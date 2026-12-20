@@ -73,13 +73,13 @@ describe("SupportModelButton", () => {
     expect(menu()!.textContent).not.toContain("Running");
   });
 
-  it("switches Ultracode on and back to the level it rides on", () => {
+  it("switches Ultracode on and back to the agent's own level", () => {
     open();
     click(item("Ultracode"));
     expect(current.effort).toBe("ultracode");
     click(trigger());
     click(item("Ultracode"));
-    expect(current.effort).toBe("xhigh");
+    expect(current.effort).toBe("");
   });
 
   it("offers Haiku no Ultracode and says why", () => {

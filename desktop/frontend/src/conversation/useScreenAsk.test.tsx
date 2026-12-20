@@ -15,9 +15,10 @@ vi.mock("./agentScreen", () => ({ screenRows: () => screen.rows }));
 
 let root: Root;
 let asking: boolean;
+let aside: boolean;
 
 function Probe({ terminalId, working }: { terminalId: string | null; working: boolean }) {
-  asking = useScreenAsk(terminalId, working);
+  ({ asking, aside } = useScreenAsk(terminalId, working));
   return null;
 }
 
@@ -40,6 +41,29 @@ afterEach(() => {
 });
 
 describe("useScreenAsk", () => {
+  it("sees a question beside the input box apart, and tells lpm nothing of it", () => {
+    const rule = "─".repeat(40);
+    screen.rows = [
+      "  ╭ Allow example.org in the sandbox?",
+      "  ╰ ctrl+x y always · ctrl+x o this session · ctrl+x d deny",
+      "",
+      rule,
+      "❯ ",
+      rule,
+    ];
+    show("t1", true);
+    wait(500);
+    expect({ asking, aside }).toEqual({ asking: false, aside: true });
+    expect(bridge.AgentAsks).not.toHaveBeenCalled();
+
+    screen.read.mockClear();
+    for (let i = 0; i < 20; i++) {
+      notifyPaneOutput("t1");
+      wait(250);
+    }
+    expect(screen.read).not.toHaveBeenCalled();
+  });
+
   it("sees a question already on screen, and one drawn later", () => {
     screen.read.mockReturnValue({});
     show("t1");

@@ -2,6 +2,8 @@ import {
   effortLabel,
   modelLabel,
   switchEfforts,
+  ULTRACODE,
+  ULTRACODE_OFF,
   type ModelPick,
   type SwitchableCLI,
 } from "./agentModelSwitch";
@@ -18,7 +20,7 @@ const CLAUDE_EFFORT_BLURBS: Record<string, string> = {
   high: "Comprehensive implementation with extensive testing",
   xhigh: "Extended reasoning with thorough analysis",
   max: "Maximum capability with deepest reasoning",
-  ultracode: "xhigh + dynamic workflow orchestration, this session only",
+  ultracode: "Dynamic workflows on every task, at any level, this session only",
 };
 
 const CODEX_EFFORT_BLURBS: Record<string, string> = {
@@ -55,11 +57,11 @@ export function shortEffortLabel(effort: string, label: string): string {
 
 // Levels kept off the menu's low-to-high track. Auto hands the choice back to
 // the model, and an agent not started yet has "" for its own default, so neither
-// has a place on the scale. Ultracode is Extra High plus
-// workflow orchestration for this session: a switch on top of a step, not a
-// step past Max, so it names the step it rides on.
+// has a place on the scale. Ultracode is workflow orchestration for this
+// session on top of whatever level runs: a switch, not a step past Max, and it
+// fills no step of its own.
 const offScale = (level: string) => level === "" || level === "auto";
-const MODE_STEPS: Record<string, string> = { ultracode: "xhigh" };
+const MODES: ReadonlySet<string> = new Set([ULTRACODE.value]);
 
 /** A CLI's levels as the menu lays them out: the Auto chip, the steps of the
  *  track in order, and the session modes listed under it. */
@@ -72,15 +74,21 @@ export interface LevelLayout {
 export function levelLayout(levels: AIEffortOption[]): LevelLayout {
   return {
     auto: levels.find((l) => offScale(l.value)) ?? null,
-    steps: levels.filter((l) => !offScale(l.value) && !(l.value in MODE_STEPS)),
-    modes: levels.filter((l) => l.value in MODE_STEPS),
+    steps: levels.filter((l) => !offScale(l.value) && !MODES.has(l.value)),
+    modes: levels.filter((l) => MODES.has(l.value)),
   };
 }
 
-/** The track step a level fills to: the level itself, or the step a mode
- *  rides on. */
+/** The track step a level fills to: the level itself, or none for a mode. */
 export function levelStep(effort: string): string {
-  return MODE_STEPS[effort] ?? effort;
+  return MODES.has(effort) ? "" : effort;
+}
+
+/** What turning Ultracode off picks. A running session leaves it with its level
+ *  untouched; an agent not started yet goes back to its own default, the level
+ *  an Ultracode launch would have run at. */
+export function ultracodeOff(live: boolean): string {
+  return live ? ULTRACODE_OFF : "";
 }
 
 /** What the menu's cursor points at: a model, and a level for it ("" = none). */

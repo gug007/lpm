@@ -36,6 +36,16 @@ final class ConversationPromptAheadTests: XCTestCase {
         XCTAssertFalse(unknown.read([prompt("p1"), answer("a1"), prompt("p2")], loaded: true, agent: nil))
     }
 
+    func testLeavesASlashCommandClaudeMayRunItself() {
+        let ahead = ConversationPromptAhead()
+        let idle = agent(.done, until: 2)
+        let items = [prompt("p1"), answer("a1")]
+        XCTAssertFalse(ahead.read(items, loaded: true, agent: idle))
+        let command = ConversationItem(["id": "c1", "kind": "prompt", "text": "/effort low"])!
+        XCTAssertFalse(ahead.read(items + [command], loaded: true, agent: idle))
+        XCTAssertTrue(ahead.read(items + [command, prompt("p2")], loaded: true, agent: idle))
+    }
+
     func testTheFirstPromptOfAnEmptyConversationCounts() {
         let ahead = ConversationPromptAhead()
         XCTAssertFalse(ahead.read([], loaded: false, agent: agent(.done, until: 2)))

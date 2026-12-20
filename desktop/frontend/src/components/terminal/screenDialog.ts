@@ -1,24 +1,30 @@
 import type { IBufferCell, Terminal } from "@xterm/xterm";
 import { parseAgentDialog, type AgentDialog } from "../../agentDialog";
-import { FORM_TABS, withCurrentTab } from "../../agentDialogForm";
+import { FORM_TABS, withCurrentTab, wrappedTabs } from "../../agentDialogForm";
 import { screenLines } from "./consoleActions";
 
-/** The text of the cells drawn on a coloured background in a form's tabs row:
- *  the tab of the question on screen. */
-function litTab(term: Terminal, top: number): string {
+/** The text of the cells drawn on a coloured background in a form's tabs row
+ *  and the rows it wrapped onto, the tab of the question on screen, and the
+ *  text before them. */
+function litTab(term: Terminal, top: number): { lit: string; before: string } {
   const buf = term.buffer.active;
+  const rows = Array.from({ length: term.rows }, (_, y) => buf.getLine(top + y)?.translateToString(true) ?? "");
+  const tabs = rows.findLastIndex((row) => FORM_TABS.test(row));
+  let lit = "";
+  let before = "";
+  if (tabs < 0) return { lit, before };
   const cell = buf.getNullCell();
-  for (let y = top + term.rows - 1; y >= top; y--) {
-    const line = buf.getLine(y);
-    if (!line || !FORM_TABS.test(line.translateToString(true))) continue;
-    let lit = "";
-    for (let x = 0; x < line.length; x++) {
+  const end = tabs + wrappedTabs(rows, tabs);
+  for (let y = tabs; y <= end; y++) {
+    const line = buf.getLine(top + y);
+    for (let x = 0; line && x < line.length; x++) {
       line.getCell(x, cell);
-      if (cell.getWidth() && (!cell.isBgDefault() || cell.isInverse())) lit += cell.getChars() || " ";
+      if (!cell.getWidth()) continue;
+      if (!cell.isBgDefault() || cell.isInverse()) lit += cell.getChars() || " ";
+      else if (!lit) before += cell.getChars() || " ";
     }
-    return lit;
   }
-  return "";
+  return { lit, before };
 }
 
 // How far a theme's red stands out from its green and blue.
@@ -62,5 +68,6 @@ export function screenDialog(term: Terminal): AgentDialog | null {
   const isWrong = (line: string) => (red ??= redRows(term, top)).has(line.trim());
   const dialog = parseAgentDialog(screenLines(term), term.cols, isWrong);
   if (!dialog?.tabs || dialog.tabs.some((tab) => tab.current)) return dialog;
-  return { ...dialog, tabs: withCurrentTab(dialog.tabs, litTab(term, top)) };
+  const { lit, before } = litTab(term, top);
+  return { ...dialog, tabs: withCurrentTab(dialog.tabs, lit, before) };
 }

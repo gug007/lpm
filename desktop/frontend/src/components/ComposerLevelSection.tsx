@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from "react";
-import { levelBlurb, levelLayout, levelStep } from "../agentModelMenu";
+import { levelBlurb, levelLayout, ultracodeOff } from "../agentModelMenu";
 import type { AICLI, AIEffortOption } from "../types";
 import { ComposerLevelModeRow as ModeRow } from "./ComposerLevelModeRow";
 import { ComposerLevelTrack } from "./ComposerLevelTrack";
@@ -85,8 +85,7 @@ export function ComposerLevelSection({
                 on={on}
                 offered={offered}
                 onMouseDown={onMouseDown}
-                // Off drops back to the step the mode rides on.
-                onToggle={() => onChoose(on ? levelStep(mode.value) : mode.value)}
+                onToggle={() => onChoose(on ? ultracodeOff(running !== null) : mode.value)}
               />
             );
           })}

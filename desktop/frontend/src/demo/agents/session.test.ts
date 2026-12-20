@@ -250,6 +250,18 @@ describe("an agent session", () => {
     expect(a.statuses).toEqual([null]);
   });
 
+  it("turns Ultracode on and off at the level the session runs", () => {
+    const a = agent({ model: "opus", effort: "high" });
+    const label = /─ \S*ultracode\S* ─/;
+    a.session.input("/effort ultracode\r");
+    expect(a.output()).toMatch(/⎿ {2}Ultracode on \(this session only\): dynamic workflows on every task\. Effort\s+stays high\./);
+    expect(a.output()).toMatch(label);
+    const before = a.output().length;
+    a.session.input("/effort ultracode off\r");
+    expect(a.output()).toContain("⎿  Ultracode off. Effort stays high.");
+    expect(a.output().slice(before)).not.toMatch(label);
+  });
+
   it("edits the prompt line and sends what it ends up holding", () => {
     const a = agent();
     a.session.input("helo");

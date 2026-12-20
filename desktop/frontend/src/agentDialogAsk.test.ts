@@ -4,10 +4,15 @@ import {
   CLAUDE_ASK_FIRST,
   CLAUDE_ASK_LINES,
   CLAUDE_ASK_MANY,
+  CLAUDE_ASK_NUMBERED,
   CLAUDE_ASK_ONE,
   CLAUDE_ASK_REVIEW,
+  CLAUDE_ASK_SAME_HEADER,
+  CLAUDE_ASK_WRAPPED,
+  CLAUDE_ASK_WRAPPED_NARROW,
+  CLAUDE_ASK_WRAPPED_REVIEW,
 } from "./agentDialogAsk.fixtures";
-import { withCurrentTab } from "./agentDialogForm";
+import { tabKeys, withCurrentTab } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
 
 const COLS = 80;
@@ -90,5 +95,78 @@ describe("Claude Code's questions under the Ask tabs", () => {
     const at = CLAUDE_ASK_ONE.length - 2;
     const dialog = parseAgentDialog([...CLAUDE_ASK_ONE.slice(0, at), ...long, ...CLAUDE_ASK_ONE.slice(at)], COLS);
     expect(dialog?.options).toHaveLength(3);
+  });
+
+  it("reads a description that starts with a number as the option's, not as an option", () => {
+    const dialog = parseAgentDialog(CLAUDE_ASK_NUMBERED, COLS)!;
+    expect(dialog.unnumbered).toBeUndefined();
+    expect(dialog.options.map((option) => [option.key, option.label, option.description])).toEqual([
+      ["1", "Blue-green", "1. Deploy to green 2. Switch traffic"],
+      ["2", "Canary", "2. Send 5% of traffic first"],
+      ["3", "Rolling", "Replace pods one at a time"],
+      ["4", "Type something.", ""],
+    ]);
+    const box = dialog.options[3];
+    expect(box).toMatchObject({ typed: true, input: true });
+    expect(answerKeys(dialog, dialog.options[1])).toBe("2");
+  });
+
+  it("finds the last option above a numbered description of its own", () => {
+    const lines = [
+      "  Merge the branch?",
+      "  ❯ 1. Merge",
+      "       Keep every commit",
+      "    2. Squash",
+      "       2. Then push the single commit",
+      "",
+      "  Enter to select · Esc to cancel",
+    ];
+    const dialog = parseAgentDialog(lines, COLS)!;
+    expect(dialog.question).toBe("Merge the branch?");
+    expect(dialog.unnumbered).toBeUndefined();
+    expect(dialog.options.map((option) => [option.key, option.label])).toEqual([
+      ["1", "Merge"],
+      ["2", "Squash"],
+    ]);
+  });
+
+  describe("a tabs row too wide for the screen", () => {
+    const LABELS = ["Database eng", "Hosting prov", "Payment prov", "Analytics to", "Submit"];
+
+    it("reads the tabs it wrapped onto the next row, Submit last", () => {
+      const dialog = parseAgentDialog(CLAUDE_ASK_WRAPPED, COLS)!;
+      expect(dialog.tabs?.map((tab) => tab.label)).toEqual(LABELS);
+      expect(dialog.tabs?.map((tab) => tab.done)).toEqual([true, true, true, false, true]);
+      expect(dialog.question).toBe("Which payment provider?");
+      expect(dialog.details).toEqual([]);
+    });
+
+    it("moves from the review to the tab picked, Submit counted", () => {
+      const dialog = parseAgentDialog(CLAUDE_ASK_WRAPPED_REVIEW, COLS)!;
+      expect(dialog.tabs?.map((tab) => tab.label)).toEqual(LABELS);
+      expect(dialog.tabs?.map((tab) => tab.current)).toEqual([false, false, false, false, true]);
+      expect(dialog.details).toEqual([
+        "Database eng → MySQL",
+        "Hosting prov → Fly",
+        "Payment prov → Adyen",
+        "Analytics to → Plausible",
+      ]);
+      expect(tabKeys(dialog.tabs, 1)).toBe("\x1b[D".repeat(3));
+    });
+
+    it("joins tabs wrapped over several rows, and finds the current one on any", () => {
+      const dialog = parseAgentDialog(CLAUDE_ASK_WRAPPED_NARROW, 39)!;
+      expect(dialog.tabs?.map((tab) => tab.label)).toEqual(LABELS);
+      expect(dialog.question).toBe("Which database engine?");
+      expect(withCurrentTab(dialog.tabs!, " Analytics to ").map((tab) => tab.current)).toEqual([false, false, false, true, false]);
+    });
+  });
+
+  it("tells apart tabs that share a label by what comes before the highlight", () => {
+    const { tabs } = parseAgentDialog(CLAUDE_ASK_SAME_HEADER, COLS)!;
+    const second = withCurrentTab(tabs!, " Choice ", "  Ask  Choice ✔  ");
+    expect(second.map((tab) => tab.current)).toEqual([false, true, false]);
+    expect(tabKeys(second, 0)).toBe("\x1b[D");
+    expect(withCurrentTab(tabs!, " Choice ✔ ", "  Ask ").map((tab) => tab.current)).toEqual([true, false, false]);
   });
 });

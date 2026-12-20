@@ -231,7 +231,7 @@ fn fingerprints_the_tab_on_screen() {
 #[test]
 fn types_each_form_action() {
     let mut tabs = form::read_tabs("←  ☐ A  ☐ B  ☐ C  ✔ Submit  →");
-    form::with_current_tab(&mut tabs, " ☐ B ");
+    form::with_current_tab(&mut tabs, " ☐ B ", "");
     let writes = |action: FormAction| form_writes(Some(&tabs), &action);
     assert_eq!(
         writes(FormAction::Tab { to: 3 }),

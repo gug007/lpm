@@ -1,3 +1,4 @@
+import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import type { ModelPick } from "./agentModelSwitch";
 import { agentModelCatalogVersion, catalogFamilies } from "./agentModelCatalog";
 
@@ -13,6 +14,19 @@ const CLAUDE_USAGE_LINE = /^\s*Usage:\s*\/(?:model|effort)\b/gim;
 
 export function claudeRefusals(screen: string): number {
   return [...screen.matchAll(CLAUDE_USAGE_LINE)].length;
+}
+
+// In the middle of a conversation Claude asks before "/model" switches, since the
+// new model reads the whole history again: "Switch model?" over "1. Yes, switch
+// to Sonnet 5.5" and "2. No, go back".
+const SWITCH_QUESTION = /^switch model\?$/i;
+const SWITCH_YES = /^yes, switch to\b/i;
+
+/** The answer that goes ahead with the switch, when `dialog` is Claude asking
+ *  whether to switch models. */
+export function claudeSwitchConfirm(dialog: AgentDialog | null): AgentDialogOption | null {
+  if (!dialog || !SWITCH_QUESTION.test(dialog.question.trim())) return null;
+  return dialog.options.find((option) => !option.typed && SWITCH_YES.test(option.label)) ?? null;
 }
 
 // Claude names its model by family and version — "Fable 5.1", "Opus 5" — and
@@ -72,9 +86,10 @@ function familyPatterns(): FamilyPatterns {
   return patterns;
 }
 
-// What "/effort" prints when it lands, in each of Claude's phrasings.
+// What "/effort" prints when it lands, in each of Claude's phrasings, and what
+// "/effort ultracode off" says of the level it leaves running.
 const CLAUDE_EFFORT_SET = new RegExp(
-  String.raw`${LINE_LEAD}(?:Effort set to|Set effort level to|Effort level set to)\s+([a-z]+)`,
+  String.raw`${LINE_LEAD}(?:Effort set to|Set effort level to|Effort level set to|Ultracode off\.\s+Effort stays)\s+([a-z]+)`,
   "gim",
 );
 // The chip Claude hangs above the composer for a few seconds after a level
@@ -160,9 +175,9 @@ export function claudeCurrentPick(
   // The banner's level is its second group; the confirmation's and the chip's
   // is their first.
   const said = (raw ? (raw[2] ?? raw[1]) : "").toLowerCase();
-  // Every other reading names the level ultracode *runs at* — xhigh — because
-  // that is the level the model is given. The label outranks them all: it is
-  // live, so it is also the newest thing on screen.
+  // Every other reading names the level ultracode *runs at*, which can be any
+  // of them. The label outranks them all: it is live, so it is also the newest
+  // thing on screen.
   const effort = claudeUltracodeMark(viewport) ? "ultracode" : said;
   if (!model && !effort) return null;
   return { model, effort };

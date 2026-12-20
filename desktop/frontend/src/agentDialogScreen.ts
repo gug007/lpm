@@ -3,6 +3,8 @@ import { interactivePaneOutputAt, interactiveSessions } from "./components/Inter
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
+import { readSandboxAsk } from "./agentDialogSandbox";
+import { screenRows } from "./conversation/agentScreen";
 import { noteAnswered } from "./conversation/answeredAsk";
 import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
 import { keepMcpText, withMcpText } from "./agentDialogMcpText";
@@ -41,6 +43,11 @@ export function readAgentDialog(terminalId: string): AgentDialog | null {
   return dialog?.mcpForm ? { ...dialog, mcpForm: withMcpText(terminalId, dialog.mcpForm) } : dialog;
 }
 
+/** What a card answers: the dialog on screen, else a question asked beside the
+ *  message box, which still takes messages (agentDialogSandbox). */
+const readCardDialog = (terminalId: string): AgentDialog | null =>
+  readAgentDialog(terminalId) ?? readSandboxAsk(screenRows(terminalId));
+
 /** Picks `option` with the keys the terminal takes for it — unless the screen no
  *  longer shows the dialog it was picked from. The keys are worked out from the
  *  screen as it is now, where the highlight may have moved. */
@@ -49,7 +56,7 @@ export async function answerAgentDialog(
   shown: AgentDialog,
   option: AgentDialogOption,
 ): Promise<"sent" | "changed"> {
-  const now = readAgentDialog(terminalId);
+  const now = readCardDialog(terminalId);
   if (!now || !sameDialog(now, shown)) return "changed";
   noteAnswered(terminalId, now);
   await sendTerminalInput(terminalId, answerKeys(now, option));
@@ -109,10 +116,11 @@ async function sendWrites(terminalId: string, writes: string[], gap = WRITE_GAP_
   }
 }
 
-/** The dialog on a terminal's screen, kept current while it is open. */
+/** The dialog on a terminal's screen, or a question beside its message box,
+ *  kept current while it is open: what a card answers. */
 export function useAgentDialog(terminalId: string | null): AgentDialog | null {
   const [dialog, setDialog] = useState<AgentDialog | null>(() =>
-    terminalId ? readAgentDialog(terminalId) : null,
+    terminalId ? readCardDialog(terminalId) : null,
   );
 
   useEffect(() => {
@@ -125,7 +133,7 @@ export function useAgentDialog(terminalId: string | null): AgentDialog | null {
       const outputAt = interactivePaneOutputAt(terminalId);
       if (outputAt === seenOutputAt) return;
       seenOutputAt = outputAt;
-      const next = readAgentDialog(terminalId);
+      const next = readCardDialog(terminalId);
       setDialog((prev) => (sameScreen(prev, next) ? prev : next));
     };
     read();

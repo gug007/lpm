@@ -49,14 +49,18 @@ export function switchModelsWith(
   return [{ value: running, label: name || modelLabel(cli, running) }, ...models];
 }
 
-// "/effort ultracode" is xhigh plus standing dynamic-workflow orchestration. It
-// is no `claude --effort` value (that takes only low|medium|high|xhigh|max), so
-// it is added here and in launchEfforts, not to the options in types.ts that feed
-// that flag. Claude offers it only on the models that do the orchestrating;
-// Haiku is left out, as `claude --model haiku -p /effort` reports.
+// "/effort ultracode" turns on standing dynamic-workflow orchestration at
+// whatever level the session runs ("any effort level", in Claude's own
+// "/effort help"), and "/effort ultracode off" turns it off with the level left
+// alone. It is no `claude --effort` value (that takes only
+// low|medium|high|xhigh|max), so it is added here and in launchEfforts, not to
+// the options in types.ts that feed that flag. Claude offers it only on the
+// models that do the orchestrating; Haiku is left out, as
+// `claude --model haiku -p /effort` reports.
 export const CLAUDE_ULTRACODE_MODELS: ReadonlySet<string> = new Set(["fable", "opus", "sonnet"]);
 
 export const ULTRACODE: AIEffortOption = { value: "ultracode", label: "Ultracode" };
+export const ULTRACODE_OFF = "ultracode off";
 
 // The effort levels a live session can be moved to. Claude keeps the "Default"
 // slot as "Auto" — "/effort auto" really does hand the level back to the model —

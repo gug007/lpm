@@ -55,9 +55,13 @@ describe("applySessionReading", () => {
     expect(agentModelName("t1", "opus")).toBe("Opus 4.7");
   });
 
-  it("keeps ultracode while the pane still labels it", () => {
+  it("keeps ultracode while the pane still labels it, at any level", () => {
     applySessionReading("t1", { model: "claude-fable-5-2", effort: "xhigh", at: 100, modelAt: 100 }, () => true);
     expect(agentModelPick("t1").effort).toBe("ultracode");
+    applySessionReading("t1", { model: "claude-fable-5-2", effort: "medium", at: 200, modelAt: 200 }, () => true);
+    expect(agentModelPick("t1").effort).toBe("ultracode");
+    applySessionReading("t1", { model: "claude-fable-5-2", effort: "medium", at: 300, modelAt: 300 }, noUltracode);
+    expect(agentModelPick("t1").effort).toBe("medium");
   });
 
   it("reads a reply from an app that stamps only the level", () => {

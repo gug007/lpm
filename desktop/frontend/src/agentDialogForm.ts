@@ -37,6 +37,18 @@ export const DOWN = "\x1b[B";
 export const ESC = "\x1b";
 const CLEAR_LINE = "\x15";
 
+/** Whether `row` is one a form's tabs row wrapped onto, when its tabs didn't
+ *  fit: right under it, indented past it. A blank row parts the tabs from the
+ *  question. */
+const wrapsTabs = (row: string, tabs: string) => row.search(/\S/) > tabs.search(/\S/) && !FORM_TABS.test(row);
+
+/** How many rows under the tabs row `lines[row]` its tabs wrapped onto. */
+export function wrappedTabs(lines: string[], row: number): number {
+  let n = 0;
+  while (row + n + 1 < lines.length && wrapsTabs(lines[row + n + 1], lines[row])) n++;
+  return n;
+}
+
 /** The tabs a form's tabs row names, none of them current: the screen's text
  *  can't tell which is (see withCurrentTab). */
 export function readTabs(row: string): AgentDialogTab[] {
@@ -56,11 +68,15 @@ export function readTabs(row: string): AgentDialogTab[] {
 }
 
 /** `tabs` with the one drawn highlighted marked current: `lit` is the text of
- *  the tabs row's highlighted cells, its box and label. */
-export function withCurrentTab(tabs: AgentDialogTab[], lit: string): AgentDialogTab[] {
+ *  the tabs row's highlighted cells, its box and label, and `before` the row's
+ *  text left of them, which tells apart tabs that share a label. */
+export function withCurrentTab(tabs: AgentDialogTab[], lit: string, before = ""): AgentDialogTab[] {
   const { label } = chosenLabel(lit.trim().replace(/^[☐☒✔]\s*/, ""));
-  if (!label || !tabs.some((tab) => tab.label === label)) return tabs;
-  return tabs.map((tab) => ({ ...tab, current: tab.label === label }));
+  if (!label) return tabs;
+  const same = tabs.flatMap((tab, i) => (tab.label === label ? [i] : []));
+  if (!same.length) return tabs;
+  const at = same[Math.min(before.split(label).length - 1, same.length - 1)];
+  return tabs.map((tab, i) => ({ ...tab, current: i === at }));
 }
 
 /** The question on screen's tab, or -1 when the form shows none current. */

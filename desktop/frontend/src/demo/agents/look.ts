@@ -10,6 +10,8 @@ export interface LookContext {
   project: string;
   model: string;
   effort?: string;
+  // Claude's Ultracode, on at whatever level runs.
+  ultracode?: boolean;
   sessionId: string;
   palette: Palette;
 }

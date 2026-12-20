@@ -27,7 +27,7 @@ const CLAUDE_MODELS: Record<string, string> = {
   haiku: "Haiku 4.5",
 };
 
-export const CLAUDE_EFFORTS = ["auto", "low", "medium", "high", "xhigh", "max", "ultracode"];
+export const CLAUDE_EFFORTS = ["auto", "low", "medium", "high", "xhigh", "max"];
 
 export function claudeModelName(model: string): string | undefined {
   const family = /(fable|opus|sonnet|haiku)/i.exec(model)?.[1].toLowerCase();

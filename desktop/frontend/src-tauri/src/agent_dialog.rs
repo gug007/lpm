@@ -177,7 +177,7 @@ fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
     let mut footer = 0;
     for (i, line) in lines.iter().enumerate().rev() {
         let line = line.as_ref();
-        if OPTION.is_match(line) {
+        if OPTION.is_match(line) && !describes(lines, i) {
             return Some(i);
         }
         // A numbered message the user just sent reads like options, but has the
@@ -195,17 +195,50 @@ fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
     None
 }
 
-fn option_number(line: &str) -> Option<u32> {
-    OPTION.captures(line)?.get(3)?.as_str().parse().ok()
+// The column an option's number starts in, past its indent and the highlight.
+fn number_column(m: &regex::Captures) -> usize {
+    m[1].chars().count() + m.get(2).map_or(0, |marker| marker.as_str().chars().count())
+}
+
+/// `line` as an option row whose number sits in `column`, the options' own: a
+/// description that starts "2. " is indented past the number of the option it
+/// describes. A number a digit wider may sit a column to the left.
+fn option_at(line: &str, column: usize) -> Option<regex::Captures<'_>> {
+    OPTION
+        .captures(line)
+        .filter(|m| number_column(m) <= column + 1)
+}
+
+/// Whether the numbered row `i` is the description of the option above it,
+/// over the rows that option's label and description wrap onto.
+fn describes<S: AsRef<str>>(lines: &[S], i: usize) -> bool {
+    for line in lines[..i].iter().rev().map(AsRef::as_ref) {
+        if is_blank(line) {
+            return false;
+        }
+        if let Some(m) = OPTION.captures(line) {
+            return option_at(lines[i].as_ref(), number_column(&m)).is_none();
+        }
+        if !INDENTED.is_match(line) {
+            return false;
+        }
+    }
+    false
+}
+
+fn option_number(line: &str, column: usize) -> Option<u32> {
+    option_at(line, column)?.get(3)?.as_str().parse().ok()
 }
 
 /// The row of option 1, walking up from the last option through the rows
 /// between them: descriptions, wrapped labels, rules and blank lines.
 fn first_option_row<S: AsRef<str>>(lines: &[S], last: usize) -> Option<usize> {
-    let mut expected = option_number(lines[last].as_ref())?;
+    let m = OPTION.captures(lines[last].as_ref())?;
+    let column = number_column(&m);
+    let mut expected: u32 = m[3].parse().ok()?;
     for i in (0..=last).rev() {
         let line = lines[i].as_ref();
-        if let Some(number) = option_number(line) {
+        if let Some(number) = option_number(line, column) {
             if number != expected {
                 return None;
             }
@@ -240,9 +273,12 @@ fn read_options<S: AsRef<str>>(
     let rest = below
         .take_while(|line| ask && !is_blank(line.as_ref()))
         .count();
+    let column = OPTION
+        .captures(lines[first].as_ref())
+        .map_or(0, |m| number_column(&m));
     for line in &lines[first..=last + rest] {
         let line = line.as_ref();
-        if let Some(m) = OPTION.captures(line) {
+        if let Some(m) = option_at(line, column) {
             options.push(AgentDialogOption {
                 key: m[3].to_string(),
                 label: m[4].to_string(),
@@ -307,7 +343,7 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
     let first = first_option_row(lines, last)?;
     let row = form::tabs_row(lines, first);
-    let ask = row.is_some_and(form::is_ask);
+    let ask = row.as_deref().is_some_and(form::is_ask);
     let submits = ask
         && OPTION
             .captures(lines[first].as_ref())
@@ -323,7 +359,10 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         return None;
     }
     let body = read_body(lines, first);
-    let tabs = row.map(form::read_tabs).filter(|tabs| tabs.len() > 1);
+    let tabs = row
+        .as_deref()
+        .map(form::read_tabs)
+        .filter(|tabs| tabs.len() > 1);
     let review = if submits {
         Some(form::read_ask_review(&body))
     } else {

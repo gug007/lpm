@@ -32,11 +32,14 @@ fn wrapped(above: &str, row: &str, cols: usize) -> bool {
 pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String> {
     let mut body = Vec::new();
     let mut filled = 0;
-    for line in lines[..first].iter().rev() {
+    for (i, line) in lines[..first].iter().enumerate().rev() {
         if filled >= MAX_BODY_LINES {
             break;
         }
         let line = line.as_ref();
+        if form::FORM_TABS.is_match(line) {
+            body.truncate(body.len().saturating_sub(form::wrapped_tabs(lines, i)));
+        }
         if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) || form::is_ask(line) {
             break;
         }

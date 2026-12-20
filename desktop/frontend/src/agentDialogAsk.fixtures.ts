@@ -94,3 +94,87 @@ export const CLAUDE_ASK_LINES = [
   "",
   "  ↑/↓ to navigate · enter to select · esc to cancel",
 ];
+
+// Captured from Claude Code 2.1.353 in an 80-column pane (2026-12-19): answers
+// whose descriptions start with a numbered step, indented past the options'
+// own numbers.
+export const CLAUDE_ASK_NUMBERED = [
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  Ask · Deploy",
+  "",
+  "  How should we deploy the storefront?",
+  "  ❯ 1. Blue-green",
+  "       1. Deploy to green 2. Switch traffic",
+  "    2. Canary",
+  "       2. Send 5% of traffic first",
+  "    3. Rolling",
+  "       Replace pods one at a time",
+  "    4. Type something else",
+  "",
+  "  ↑/↓ to navigate · enter to select · esc to cancel",
+];
+
+// Captured from Claude Code 2.1.353 (2026-12-20): four questions under
+// twelve-character headers, whose ticks push Submit onto a row of its own.
+export const CLAUDE_ASK_WRAPPED = [
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  Ask  Database eng ✔   Hosting prov ✔   Payment prov ✔   Analytics to ",
+  "   Submit",
+  "",
+  "  Which payment provider?",
+  "    1. Stripe",
+  "       Cards",
+  "  ❯ 2. Adyen ✔",
+  "       Enterprise",
+  "    3. Type something else",
+  "",
+  "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel",
+];
+
+export const CLAUDE_ASK_WRAPPED_REVIEW = [
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  Ask  Database eng ✔   Hosting prov ✔   Payment prov ✔   Analytics to ✔",
+  "   Submit ",
+  "",
+  "  Database eng:  MySQL",
+  "  Hosting prov:  Fly",
+  "  Payment prov:  Adyen",
+  "  Analytics to:  Plausible",
+  "       ",
+  "  ❯ 1. Submit answers",
+  "    2. Cancel",
+  "",
+  "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel",
+];
+
+// The same form in a 39-column pane, its tabs over three rows.
+export const CLAUDE_ASK_WRAPPED_NARROW = [
+  "───────────────────────────────────────",
+  "  Ask  Database eng   Hosting prov",
+  "   Payment prov   Analytics to",
+  "   Submit",
+  "",
+  "  Which database engine?",
+  "  ❯ 1. Postgres",
+  "       Relational",
+  "    2. MySQL",
+  "       Relational too",
+  "    3. Type something else",
+  "",
+  "  enter to select · esc to cancel",
+];
+
+// Two questions under one header (2.1.353, 2026-12-20), the second on screen.
+export const CLAUDE_ASK_SAME_HEADER = [
+  "────────────────────────────────────────────────────────────────────────────────",
+  "  Ask  Choice ✔   Choice   Submit",
+  "",
+  "  Which bundler?",
+  "  ❯ 1. Vite",
+  "       Fast",
+  "    2. Webpack",
+  "       Classic",
+  "    3. Type something else",
+  "",
+  "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel",
+];

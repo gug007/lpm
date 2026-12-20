@@ -85,6 +85,27 @@ fn read_ask_tabs(row: &str) -> Vec<AgentDialogTab> {
         .collect()
 }
 
+fn indent(row: &str) -> Option<usize> {
+    row.chars().position(|ch| !ch.is_whitespace())
+}
+
+/// Whether `row` is one a form's tabs row wrapped onto, when its tabs didn't
+/// fit: right under it, indented past it. A blank row parts the tabs from the
+/// question.
+fn wraps_tabs(row: &str, tabs: &str) -> bool {
+    indent(row).is_some_and(|at| indent(tabs).is_some_and(|tabs| at > tabs))
+        && !FORM_TABS.is_match(row)
+}
+
+/// How many rows under the tabs row `lines[row]` its tabs wrapped onto.
+pub(super) fn wrapped_tabs<S: AsRef<str>>(lines: &[S], row: usize) -> usize {
+    let tabs = lines[row].as_ref();
+    lines[row + 1..]
+        .iter()
+        .take_while(|line| wraps_tabs(line.as_ref(), tabs))
+        .count()
+}
+
 /// The tabs a form's tabs row names, none of them current: the screen's text
 /// can't tell which is (see `with_current_tab`).
 pub(super) fn read_tabs(row: &str) -> Vec<AgentDialogTab> {
@@ -116,14 +137,22 @@ pub(super) fn read_tabs(row: &str) -> Vec<AgentDialogTab> {
 }
 
 /// Marks current the tab drawn highlighted: `lit` is the text of the tabs
-/// row's highlighted cells, its box and label.
-pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str) {
+/// row's highlighted cells, its box and label, and `before` the row's text left
+/// of them, which tells apart tabs that share a label.
+pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str, before: &str) {
     let (label, _) = chosen_label(lit.trim().trim_start_matches(MARKS).trim());
-    if label.is_empty() || !tabs.iter().any(|tab| tab.label == label) {
+    if label.is_empty() {
         return;
     }
-    for tab in tabs {
-        tab.current = tab.label == label;
+    let same: Vec<usize> = (0..tabs.len())
+        .filter(|&i| tabs[i].label == label)
+        .collect();
+    let earlier = before.matches(label.as_str()).count();
+    let Some(&at) = same.get(earlier).or(same.last()) else {
+        return;
+    };
+    for (i, tab) in tabs.iter_mut().enumerate() {
+        tab.current = i == at;
     }
 }
 
@@ -218,7 +247,7 @@ pub(super) fn read_preview<S: AsRef<str>>(lines: &[S], top: usize, bottom: usize
 pub(super) fn read_note<S: AsRef<str>>(lines: &[S], from: usize, edge: usize) -> Option<String> {
     lines.iter().skip(from).find_map(|line| {
         let line = line.as_ref();
-        if line.chars().position(|c| !c.is_whitespace())? < edge {
+        if indent(line)? < edge {
             return None;
         }
         let note = NOTE.captures(line)?;
@@ -267,15 +296,22 @@ pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Opti
     Some(writes.into_iter().map(String::from).collect())
 }
 
-/// A form's row of tabs above the question, up to where the dialog starts.
-pub(super) fn tabs_row<S: AsRef<str>>(lines: &[S], first: usize) -> Option<&str> {
-    for line in lines[..first].iter().rev().take(MAX_BODY_LINES * 2) {
-        let line = line.as_ref();
+/// A form's row of tabs above the question, up to where the dialog starts,
+/// with the rows it wrapped onto joined back.
+pub(super) fn tabs_row<S: AsRef<str>>(lines: &[S], first: usize) -> Option<String> {
+    for i in (first.saturating_sub(MAX_BODY_LINES * 2)..first).rev() {
+        let line = lines[i].as_ref();
         if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
             return None;
         }
         if FORM_TABS.is_match(line) {
-            return Some(line);
+            let rows = &lines[i..=i + wrapped_tabs(lines, i)];
+            return Some(
+                rows.iter()
+                    .map(AsRef::as_ref)
+                    .collect::<Vec<_>>()
+                    .join("   "),
+            );
         }
     }
     None
@@ -306,7 +342,7 @@ pub(super) fn without_preview<S: AsRef<str>>(lines: &[S]) -> Option<Preview> {
         let line = line.as_ref();
         if (top..=bottom).contains(&i) {
             PREVIEW_EDGE.replace(line, "").into_owned()
-        } else if i > bottom && line.chars().position(|c| !c.is_whitespace()) >= Some(edge) {
+        } else if i > bottom && indent(line) >= Some(edge) {
             String::new()
         } else {
             line.to_string()
@@ -355,7 +391,19 @@ pub fn read_grid(grid: &Grid) -> Option<AgentDialog> {
         .filter(|tabs| !tabs.iter().any(|t| t.current))
     {
         if let Some(row) = lines.iter().rposition(|line| FORM_TABS.is_match(line)) {
-            with_current_tab(tabs, &grid.lit_text(row));
+            let rows = row..=row + wrapped_tabs(&lines, row);
+            let lit: String = rows.clone().map(|row| grid.lit_text(row)).collect();
+            let mut before = String::new();
+            for row in rows {
+                match grid.unlit_before(row) {
+                    Some(text) => {
+                        before += &text;
+                        break;
+                    }
+                    None => before += &lines[row],
+                }
+            }
+            with_current_tab(tabs, &lit, &before);
         }
     }
     Some(dialog)

@@ -175,7 +175,7 @@ export function ConversationView({
   // A slash command's panel is its prompt's to point to.
   const panel = pending.some((prompt) => prompt.panel || prompt.text.startsWith("/"));
   const readsScreen = active && !needsYou && !panel && (!busy || provider === "claude");
-  const screenAsk = useScreenAsk(readsScreen ? terminalId : null, busy);
+  const { asking: screenAsk, aside } = useScreenAsk(readsScreen ? terminalId : null, busy);
   const answers = asked !== null || waitingOn !== null;
   useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
   useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
@@ -210,7 +210,7 @@ export function ConversationView({
     seenKey,
     list.items,
     list.loaded,
-    `${status?.state}:${pending.length}:${awaiting}:${screenAsk}`,
+    `${status?.state}:${pending.length}:${awaiting}:${screenAsk || aside}`,
     active,
     zoom.zoom,
     rowsPlace,
@@ -406,7 +406,7 @@ export function ConversationView({
               terminalId={terminalId}
               agent={providerMeta(provider).short}
               items={list.items}
-              reads={needsYou || lateAsk.late || screenAsk}
+              reads={needsYou || lateAsk.late || screenAsk || aside}
               late={!needsYou || awaiting}
               since={needsYou ? status.since : null}
               question={waitingOn ?? asked}

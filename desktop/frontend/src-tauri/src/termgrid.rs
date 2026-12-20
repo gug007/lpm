@@ -64,11 +64,14 @@ impl Row {
 
     /// `text`, with the cells drawn faint left blank or not.
     fn text_with(&self, blank_faint: bool) -> String {
-        let mut out = String::with_capacity(self.used);
-        for (col, ch) in self.cells[..self.used.min(self.cells.len())]
-            .iter()
-            .enumerate()
-        {
+        self.text_before(self.used, blank_faint)
+    }
+
+    /// `text_with`, of the cells left of column `end`.
+    fn text_before(&self, end: usize, blank_faint: bool) -> String {
+        let end = end.min(self.used).min(self.cells.len());
+        let mut out = String::with_capacity(end);
+        for (col, ch) in self.cells[..end].iter().enumerate() {
             let faint = blank_faint && self.faint.get(col) == Some(&true);
             if *ch != WIDE_CONTINUATION {
                 out.push(if faint { ' ' } else { *ch });

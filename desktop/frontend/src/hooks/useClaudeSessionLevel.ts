@@ -43,10 +43,10 @@ export function applySessionReading(terminalId: string, state: SessionReading, u
     mergeAgentModelPick(terminalId, { model }, modelAt);
   }
   if (takeEffort) {
-    // Ultracode is reported as the level it runs at, so a reading of "xhigh" is
-    // not evidence that the session left ultracode — the label on the pane's
-    // composer is.
-    const effort = state.effort === "xhigh" && ultracodeShown() ? "ultracode" : state.effort;
+    // Ultracode is reported as the level it runs at, which can be any level, so
+    // no reading is evidence that the session left ultracode — the label on the
+    // pane's composer is.
+    const effort = ultracodeShown() ? "ultracode" : state.effort;
     mergeAgentModelPick(terminalId, { effort }, effortAt);
   }
 }

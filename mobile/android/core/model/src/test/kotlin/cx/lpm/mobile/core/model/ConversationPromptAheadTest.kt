@@ -34,6 +34,17 @@ class ConversationPromptAheadTest {
     }
 
     @Test
+    fun leavesASlashCommandClaudeMayRunItself() {
+        val ahead = ConversationPromptAhead()
+        val idle = agent(AgentState.Done, until = 2)
+        val items = listOf(prompt("p1"), answer("a1"))
+        assertFalse(ahead.read(items, loaded = true, agent = idle))
+        val command = ConversationItem("c1", Kind.Prompt("/effort low", 0))
+        assertFalse(ahead.read(items + command, loaded = true, agent = idle))
+        assertTrue(ahead.read(items + command + prompt("p2"), loaded = true, agent = idle))
+    }
+
+    @Test
     fun leavesThePromptItOpenedOnAndAnAgentWithNoStatus() {
         val opened = ConversationPromptAhead()
         val unanswered = listOf(prompt("p1"), answer("a1"), prompt("p2"))

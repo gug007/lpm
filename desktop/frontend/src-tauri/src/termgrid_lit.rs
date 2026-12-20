@@ -104,6 +104,13 @@ impl Grid {
         self.screen.iter().map(|row| row.text_with(false)).collect()
     }
 
+    /// The text on screen row `row` left of its first highlighted cell, or None
+    /// when none is.
+    pub fn unlit_before(&self, row: usize) -> Option<String> {
+        let row = self.screen.get(row)?;
+        Some(row.text_before(*row.lit.iter().min()?, false))
+    }
+
     /// The highlighted cells' text on screen row `row`, left to right.
     pub fn lit_text(&self, row: usize) -> String {
         let Some(row) = self.screen.get(row) else {

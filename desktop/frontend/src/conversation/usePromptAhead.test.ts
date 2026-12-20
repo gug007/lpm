@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { writtenBefore } from "./usePromptAhead";
+import { newPrompt, writtenBefore } from "./usePromptAhead";
 import type { ConversationItem } from "./types";
 
 const prompt = (at?: number): ConversationItem => ({ id: "p", kind: "prompt", text: "go", at });
@@ -21,5 +21,24 @@ describe("writtenBefore", () => {
   it("can't tell without both times", () => {
     expect(writtenBefore(prompt(), { state: "needs-you", since: 2_000 })).toBe(false);
     expect(writtenBefore(prompt(1_000), { state: "done", since: null })).toBe(false);
+  });
+});
+
+describe("newPrompt", () => {
+  const sent = (text: string): ConversationItem => ({ id: "p", kind: "prompt", text });
+
+  it("takes a prompt sent since the conversation opened", () => {
+    expect(newPrompt(sent("what does this do?"), "a")).toBe("p");
+    expect(newPrompt(sent("/Users/me/notes.md has the plan"), "a")).toBe("p");
+  });
+
+  it("leaves a slash command, which Claude may run itself with no turn", () => {
+    expect(newPrompt(sent("/effort low"), "a")).toBeUndefined();
+    expect(newPrompt(sent("/model"), "a")).toBeUndefined();
+  });
+
+  it("leaves the prompt it opened on, and anything before it knows", () => {
+    expect(newPrompt(sent("go"), "p")).toBeUndefined();
+    expect(newPrompt(sent("go"), undefined)).toBeUndefined();
   });
 });

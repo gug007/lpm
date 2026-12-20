@@ -2,7 +2,7 @@
 // options: the question, and the lines about it (agentDialog.ts).
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
-import { ASK_TABS, FORM_TABS } from "./agentDialogForm";
+import { ASK_TABS, FORM_TABS, wrappedTabs } from "./agentDialogForm";
 
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
@@ -54,6 +54,7 @@ export function readBody(lines: string[], first: number): string[] {
   let filled = 0;
   for (let i = first - 1; i >= 0 && filled < MAX_BODY_LINES; i--) {
     const line = lines[i];
+    if (FORM_TABS.test(line)) body.splice(0, wrappedTabs(lines, i));
     if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line) || ASK_TABS.test(line)) break;
     if (isBlank(line) || ANY_RULE.test(line)) body.unshift("");
     else if (!TIP.test(line) && !FORM_TABS.test(line)) {

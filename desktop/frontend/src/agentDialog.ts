@@ -18,6 +18,7 @@ import {
   readPreview,
   readReview,
   readTabs,
+  wrappedTabs,
   type AgentDialogTab,
 } from "./agentDialogForm";
 import {
@@ -123,12 +124,36 @@ const ASK_HINT = /^\s*↑\/↓ to navigate · /;
 const MAX_BOX_LINES = 20;
 const SUBMIT_ANSWERS = /^submit answers$/i;
 
+const INDENTED = /^\s{2,}\S/;
+
+// The column an option's number starts in, past its indent and the highlight.
+const numberColumn = (m: RegExpExecArray) => m[1].length + (m[2]?.length ?? 0);
+
+/** `line` as an option row whose number sits in `column`, the options' own: a
+ *  description that starts "2. " is indented past the number of the option it
+ *  describes. A number a digit wider may sit a column to the left. */
+function optionAt(line: string, column: number): RegExpExecArray | null {
+  const m = OPTION.exec(line);
+  return m && numberColumn(m) <= column + 1 ? m : null;
+}
+
+/** Whether the numbered row `i` is the description of the option above it,
+ *  over the rows that option's label and description wrap onto. */
+function describes(lines: string[], i: number): boolean {
+  for (let j = i - 1; j >= 0 && !isBlank(lines[j]); j--) {
+    const m = OPTION.exec(lines[j]);
+    if (m) return !optionAt(lines[i], numberColumn(m));
+    if (!INDENTED.test(lines[j])) return false;
+  }
+  return false;
+}
+
 function lastOptionRow(lines: string[]): number {
   const hint = lines.findLast((line) => !isBlank(line));
   const most = hint && ASK_HINT.test(hint) ? MAX_BOX_LINES : MAX_FOOTER_LINES;
   let footer = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
-    if (OPTION.test(lines[i])) return i;
+    if (OPTION.test(lines[i]) && !describes(lines, i)) return i;
     // A numbered message the user just sent reads like options, but has the
     // prompt below it.
     if (PROMPT_ROW.test(lines[i])) return -1;
@@ -140,9 +165,11 @@ function lastOptionRow(lines: string[]): number {
 /** The row of option 1, walking up from the last option through the rows
  *  between them: descriptions, wrapped labels, rules and blank lines. */
 function firstOptionRow(lines: string[], last: number): number {
-  let expected = Number(OPTION.exec(lines[last])![3]);
+  const at = OPTION.exec(lines[last])!;
+  const column = numberColumn(at);
+  let expected = Number(at[3]);
   for (let i = last; i >= 0; i--) {
-    const m = OPTION.exec(lines[i]);
+    const m = optionAt(lines[i], column);
     if (m) {
       if (Number(m[3]) !== expected) return -1;
       if (expected === 1) return i;
@@ -150,7 +177,7 @@ function firstOptionRow(lines: string[], last: number): number {
     } else if (
       !isBlank(lines[i]) &&
       !ANY_RULE.test(lines[i]) &&
-      !/^\s{2,}\S/.test(lines[i]) &&
+      !INDENTED.test(lines[i]) &&
       !SUBMIT_ROW.test(lines[i])
     ) {
       return -1;
@@ -173,10 +200,11 @@ function readOptions(
   let above = 0;
   let end = last;
   while (ask && end + 1 < lines.length && !isBlank(lines[end + 1])) end++;
+  const column = numberColumn(OPTION.exec(lines[first])!);
   for (let i = first; i <= end; i++) {
     const line = lines[i];
     const width = line.trimEnd().length;
-    const m = OPTION.exec(line);
+    const m = optionAt(line, column);
     if (m) {
       options.push({ key: m[3], label: m[4], description: "", selected: !!m[2], typed: false });
       ruled.push(rule);
@@ -232,11 +260,12 @@ function withoutPreview(lines: string[]): (Pick<AgentDialog, "preview" | "note">
   return { rows, preview: readPreview(lines, top, bottom), ...(note !== undefined && { note }) };
 }
 
-/** A form's row of tabs above the question, up to where the dialog starts. */
+/** A form's row of tabs above the question, up to where the dialog starts,
+ *  with the rows it wrapped onto joined back. */
 function tabsRow(lines: string[], first: number): string | undefined {
   for (let i = first - 1; i >= 0 && first - i <= MAX_BODY_LINES * 2; i--) {
     if (SOLID_RULE.test(lines[i]) || TRANSCRIPT_LINE.test(lines[i])) return undefined;
-    if (FORM_TABS.test(lines[i])) return lines[i];
+    if (FORM_TABS.test(lines[i])) return lines.slice(i, i + 1 + wrappedTabs(lines, i)).join("   ");
   }
   return undefined;
 }

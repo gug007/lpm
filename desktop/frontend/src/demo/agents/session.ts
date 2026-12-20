@@ -96,6 +96,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   const knows = launch.reply ?? GENERIC_REPLY_CONTEXT;
   const sessionId = launch.resumeId ?? launch.sessionId ?? newSessionId();
   let { model, effort } = launchModel(launch.kind, launch.model, launch.effort);
+  let ultracode = false;
 
   let turn: Turn | null = null;
   let turns = 0;
@@ -123,6 +124,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     project: launch.project,
     model,
     effort,
+    ultracode,
     sessionId,
     palette: colors,
   });
@@ -387,7 +389,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     if (!command) return;
     const sent = [...pastes].reduce((full, [label, body]) => full.split(label).join(body), text);
     pastes.clear();
-    const slash = slashCommand(launch.kind, command);
+    const slash = slashCommand(launch.kind, command, effort);
     if (slash?.kind === "exit") return quit(command);
     if (turn) {
       queue.push(sent);
@@ -401,6 +403,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     commit.push(...look.query(command, ctx()), ...look.notice(slash.text, ctx()));
     if (slash.model) model = slash.model;
     if (slash.effort !== undefined) effort = slash.effort ?? undefined;
+    if (slash.ultracode !== undefined) ultracode = slash.ultracode;
   }
 
   // A first Ctrl+C clears the prompt or arms the exit; a second one, while the
