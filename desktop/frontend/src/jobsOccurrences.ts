@@ -202,7 +202,7 @@ function slotState(
 }
 
 // One job's slots inside the window, with what actually happened folded in:
-// the live run, and the one run we know the outcome of. Slots the backend
+// the live run, and every run we know the outcome of. Slots the backend
 // never promised stay marked approximate so the board can draw them softly.
 export function jobOccurrences(
   job: JobInfo & { project?: string },
@@ -215,35 +215,43 @@ export function jobOccurrences(
     lastRunAt: job.lastRunAt,
   });
 
-  const occurrences: JobOccurrence[] = slots.map((slot) => ({
-    job,
-    key: `${keyPrefix}@${slot.at}`,
-    at: slot.at,
-    untilAt: slot.untilAt,
-    state: slotState(slot, job, now),
-    approximate: slot.approximate,
-    count: slot.count,
-  }));
+  const occurrences: JobOccurrence[] = slots
+    // Nothing can be said of a slot from before the runs are known: the job
+    // didn't exist yet, or its record of them has moved on.
+    .filter((slot) => job.runsSince === undefined || (slot.untilAt ?? slot.at) >= job.runsSince)
+    .map((slot) => ({
+      job,
+      key: `${keyPrefix}@${slot.at}`,
+      at: slot.at,
+      untilAt: slot.untilAt,
+      state: slotState(slot, job, now),
+      approximate: slot.approximate,
+      count: slot.count,
+    }));
 
-  // The last run we have an outcome for takes over the slot it belongs to, so
-  // a day shows what happened rather than what was planned.
-  const lastRunAt = job.lastRunAt;
-  if (lastRunAt !== undefined && lastRunAt >= window.from && lastRunAt <= window.to) {
-    const hit = nearestSlot(occurrences, lastRunAt);
+  // Each run we have an outcome for takes over the slot it belongs to, so a day
+  // shows what happened rather than what was planned. A machine too old to list
+  // its runs gives only the last one.
+  const runs =
+    job.recentRuns ??
+    (job.lastRunAt !== undefined ? [{ at: job.lastRunAt, result: job.lastResult }] : []);
+  for (const run of runs) {
+    if (run.at < window.from || run.at > window.to) continue;
+    const hit = nearestSlot(occurrences, run.at);
     if (hit) {
       hit.state = "ran";
-      hit.result = job.lastResult;
+      hit.result = run.result;
       hit.approximate = false;
-      hit.at = lastRunAt;
+      hit.at = run.at;
     } else {
       occurrences.push({
         job,
-        key: `${keyPrefix}@ran-${lastRunAt}`,
-        at: lastRunAt,
+        key: `${keyPrefix}@ran-${run.at}`,
+        at: run.at,
         state: "ran",
         approximate: false,
         count: 1,
-        result: job.lastResult,
+        result: run.result,
       });
     }
   }

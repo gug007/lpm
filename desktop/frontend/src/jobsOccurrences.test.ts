@@ -263,6 +263,39 @@ describe("jobOccurrences", () => {
     expect(occurrences[0].approximate).toBe(false);
   });
 
+  it("marks every recorded run, not only the last one", () => {
+    const { occurrences } = jobOccurrences(
+      job({
+        schedule: daily,
+        lastRunAt: at(1, 10, 2),
+        lastResult: "error",
+        recentRuns: [
+          { at: at(0, 10, 1), result: "completed" },
+          { at: at(1, 10, 2), result: "error" },
+        ],
+      }),
+      WEEK,
+      now,
+      "k",
+    );
+    expect(occurrences.slice(0, 3).map((o) => [o.state, o.result])).toEqual([
+      ["ran", "completed"],
+      ["ran", "error"],
+      ["past", undefined],
+    ]);
+  });
+
+  it("says nothing of the slots from before the runs are known", () => {
+    const { occurrences } = jobOccurrences(
+      job({ schedule: daily, recentRuns: [], runsSince: at(1, 20) }),
+      WEEK,
+      now,
+      "k",
+    );
+    expect(occurrences.map((o) => o.at)).toEqual([2, 3, 4, 5, 6].map((d) => at(d, 10)));
+    expect(occurrences[0].state).toBe("past");
+  });
+
   it("marks the live run and leaves it without a result", () => {
     const { occurrences } = jobOccurrences(
       job({

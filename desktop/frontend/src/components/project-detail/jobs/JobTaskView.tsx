@@ -24,6 +24,7 @@ import { CopyMessageButton } from "./CopyMessageButton";
 import { JobRunPageHeader } from "./JobRunPageHeader";
 import { JobStopButton } from "./JobStopButton";
 import { useFollowBottom } from "./useFollowBottom";
+import { useThreadSeen } from "./useThreadSeen";
 import { TrashIcon } from "../../icons";
 import { ComposerSendButton } from "../../ComposerSendButton";
 import { relativeAgo } from "../../../relativeTime";
@@ -67,6 +68,8 @@ interface JobTaskViewProps {
   onStop: () => void;
   onChanged: () => void;
   onOpenCopy: (project: string) => void;
+  // Marks the job read up to an entry; absent while the page can't be seen.
+  onSeenUpTo?: (at: number) => void;
 }
 
 // One run of a scheduled job as its own page: the run's output, the
@@ -81,6 +84,7 @@ export function JobTaskView({
   onStop,
   onChanged,
   onOpenCopy,
+  onSeenUpTo,
 }: JobTaskViewProps) {
   const [entries, setEntries] = useState<JobHistoryEntry[] | null>(null);
   const [reload, setReload] = useState(0);
@@ -129,6 +133,7 @@ export function JobTaskView({
       ? undefined
       : groupJobThreads(entries).find((t) => t.root.at === rootAt);
   const replies = thread?.replies ?? [];
+  useThreadSeen(thread, onSeenUpTo);
 
   // The conversation is gone — removed, or scrolled off the history cap.
   useEffect(() => {

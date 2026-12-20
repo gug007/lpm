@@ -199,6 +199,7 @@ lpm automations mark-read --all
 lpm automations test-check <id> [-p proj | --global] [--check CMD]
 ```
 
+- `history` lists each run newest first, with its output. A run of an automation with `--verify` also says `checks passed`, or `checks failed` followed by what the check printed; with `--json`, that's `verified` and `verifyOutput`.
 - `remove-run` deletes the conversation the run at `--at` belongs to: the run and the replies that continued it. `--message` deletes only that one message. `--delete-copies` also removes the copy the run worked in. Only when the user asks.
 - `list` shows how many runs the user hasn't read under `NEW`. `mark-read` marks them read, the same as opening them in the app; `--at` stops at that run, so newer ones stay new.
 - `test-check` runs the automation's check in the project (with `--global`, in the first project it runs in) and says whether a scheduled run would go ahead, with the check's output. `--check CMD` tries a command before you save it with `edit`. It runs nothing but the check, which times out after a minute.

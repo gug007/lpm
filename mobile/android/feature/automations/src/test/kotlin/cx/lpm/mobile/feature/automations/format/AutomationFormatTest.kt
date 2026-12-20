@@ -310,6 +310,8 @@ class AutomationFormatTest {
         val failed = entry(1, """"verified":false""")
         assertEquals("Done — checks passed", automationEntryLabel(passed))
         assertEquals("Done — checks failed", automationEntryLabel(failed))
+        assertEquals(AutomationTone.Red, automationEntryTone(failed))
+        assertEquals(AutomationTone.Green, automationEntryTone(passed))
         assertEquals("Done", automationEntryLabel(entry(1)))
         assertEquals(
             "Problem during the run",

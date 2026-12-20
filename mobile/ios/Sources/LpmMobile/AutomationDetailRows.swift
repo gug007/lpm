@@ -118,7 +118,7 @@ struct AutomationHistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Circle()
-                .fill(thread.waiting ? Color.orange : automationResultColor(entry.result))
+                .fill(thread.waiting ? Color.orange : automationEntryColor(entry))
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 3) {

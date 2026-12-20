@@ -12,6 +12,7 @@ import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.format.automationAgentText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
+import cx.lpm.mobile.feature.automations.format.automationEntryTone
 import cx.lpm.mobile.feature.automations.format.automationFirstLine
 import cx.lpm.mobile.feature.automations.format.automationMatching
 import cx.lpm.mobile.feature.automations.format.automationPillText
@@ -178,7 +179,7 @@ private fun AutomationThread.row(previews: Boolean, clock: AutomationClock): Run
     return RunRowUi(
         rootAt = root.at,
         label = if (waiting) AUTOMATION_WAITING_LABEL else automationEntryLabel(entry),
-        tone = if (waiting) AutomationTone.Orange else automationResultTone(entry.result),
+        tone = if (waiting) AutomationTone.Orange else automationEntryTone(entry),
         unread = unread,
         preview = if (previews) automationFirstLine(entry.output) else null,
         meta = meta.joinToString(" · ")

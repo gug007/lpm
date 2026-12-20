@@ -143,8 +143,13 @@ export function buildBoard({
       now,
       keyOf(job),
     );
-    if (truncated) dense.push(job);
-    if (occurrences.length === 0 && !truncated) {
+    // Too tight to draw slot by slot: it's listed below the grid instead, and
+    // the first few hundred of its slots would only bury the week's start.
+    if (truncated) {
+      dense.push(job);
+      continue;
+    }
+    if (occurrences.length === 0) {
       // A schedule the backend gave no fire point for can't be drawn, but the
       // job still exists and shouldn't silently vanish from the week.
       if (job.nextFireAt === undefined && job.lastRunAt === undefined) {

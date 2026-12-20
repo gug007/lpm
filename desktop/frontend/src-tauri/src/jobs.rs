@@ -74,6 +74,7 @@ pub(crate) mod event_runs;
 pub(crate) mod events;
 mod keyed;
 pub(crate) mod machines;
+mod rowruns;
 mod runstep;
 mod signin;
 pub(crate) mod takeover;
@@ -1219,6 +1220,9 @@ struct JobState {
     /// What events have started this job for, oldest first (jobs/event_happening.rs).
     #[serde(default, rename = "pastEvents", skip_serializing_if = "Vec::is_empty")]
     past_events: Vec<String>,
+    /// When the scheduler first saw the job, about when it was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    since: Option<u64>,
 }
 
 impl JobState {
@@ -3900,6 +3904,7 @@ fn overdue_by(project: &str, id: &str, job: &JobResolved, now: u64) -> Option<u6
                 let s = f.jobs.entry(key.clone()).or_default();
                 if s.last_run_at.is_none() {
                     s.last_run_at = Some(now_secs());
+                    s.since = s.last_run_at;
                 }
             });
             return None;
@@ -4147,6 +4152,8 @@ fn global_job_row(
     let mut running: Option<(String, JobState)> = None;
     let mut earliest_since: Option<u64> = None;
     let mut max_last: Option<u64> = None;
+    let mut recent_runs: Vec<Value> = Vec::new();
+    let mut runs_since: Option<u64> = None;
     let mut last_result: Option<String> = None;
     let mut last_entry: Option<HistoryEntry> = None;
     let mut next: Option<i64> = None;
@@ -4168,7 +4175,11 @@ fn global_job_row(
             Err(_) => st.is_on(false),
         };
         enabled = enabled || job_enabled;
-        if let Some(lr) = st.last_run_at {
+        recent_runs.extend(rowruns::recent_runs(&st));
+        if let Some(since) = rowruns::runs_known_since(&st) {
+            runs_since = Some(runs_since.map_or(since, |s| s.min(since)));
+        }
+        if let Some(lr) = rowruns::last_ran_at(&st) {
             if max_last.map_or(true, |m| lr >= m) {
                 max_last = Some(lr);
                 last_result = st.history.last().map(|h| h.result.clone());
@@ -4221,6 +4232,7 @@ fn global_job_row(
                 "unread": unread,
                 "lastMessage": latest.map(|(_, m)| m),
             });
+            rowruns::set_runs(&mut row, recent_runs, runs_since);
             add_waiting(&mut row, waiting);
             // Several live runs have no one place to name.
             if let (1, Some((key, st))) = (running_count, &running) {
@@ -4371,7 +4383,7 @@ fn project_job_rows(project: &str, names: &machines::Names) -> Vec<Value> {
                         "runKind": run_kind(&job.run),
                         "description": run_description(&job.run),
                         "schedule": schedule_json(&job.schedule),
-                        "lastRunAt": st.last_run_at,
+                        "lastRunAt": rowruns::last_ran_at(&st),
                         "lastResult": st.history.last().map(|h| h.result.clone()),
                         "lastNote": st.history.last().and_then(last_note),
                         "lastDurationSecs": st.history.last().and_then(|h| h.duration_secs),
@@ -4382,6 +4394,8 @@ fn project_job_rows(project: &str, names: &machines::Names) -> Vec<Value> {
                         "lastMessage": latest_message(&st).map(|(_, m)| m),
                     });
                     add_waiting(&mut row, ask::waiting_json(&st, &project));
+                    let runs = rowruns::recent_runs(&st);
+                    rowruns::set_runs(&mut row, runs, rowruns::runs_known_since(&st));
                     runstep::add_row_fields(&mut row, &key, &st);
                     if let RunTarget::Prompt {
                         agent,
@@ -5075,7 +5089,12 @@ pub fn delete_job_body(
 }
 
 #[tauri::command(async)]
-pub fn set_job_enabled(project: String, job_id: String, enabled: bool) -> Result<(), String> {
+pub fn set_job_enabled(
+    app: AppHandle,
+    project: String,
+    job_id: String,
+    enabled: bool,
+) -> Result<(), String> {
     machines::write_switch(&project, &job_id, enabled)?;
     with_state(|f| {
         let st = f.jobs.entry(state_key(&project, &job_id)).or_default();
@@ -5085,7 +5104,10 @@ pub fn set_job_enabled(project: String, job_id: String, enabled: bool) -> Result
         if enabled {
             st.last_run_at = Some(now_secs());
         }
-    })
+    })?;
+    // Switched from the CLI or a phone, the views open elsewhere follow.
+    refresh_rows(&app, &state_key(&project, &job_id));
+    Ok(())
 }
 
 /// Mark a job's runs read up to `at` — the run the user just opened, so the
@@ -5198,55 +5220,7 @@ pub fn job_history(project: String, job_id: String) -> Result<Vec<Value>, String
     Ok(st
         .history
         .iter()
-        .map(|h| {
-            let mut o = json!({ "at": h.at, "result": h.result });
-            if h.at > seen && h.is_news() {
-                o["unread"] = json!(true);
-            }
-            if let Some(n) = h.count.filter(|n| *n > 1) {
-                o["count"] = json!(n);
-            }
-            if let Some(c) = &h.copy {
-                o["copy"] = json!(c);
-            }
-            if let Some(out) = &h.output {
-                o["output"] = json!(out);
-            }
-            if let Some(d) = h.duration_secs {
-                o["durationSecs"] = json!(d);
-            }
-            if let Some(c) = h.cost_usd {
-                o["costUsd"] = json!(c);
-            }
-            if let Some(s) = &h.session {
-                o["session"] = json!(s);
-            }
-            if let Some(r) = &h.resumed {
-                o["resumed"] = json!(r);
-            }
-            if let Some(fl) = h.follows {
-                o["follows"] = json!(fl);
-            }
-            if let Some(q) = &h.question {
-                o["question"] = json!(q);
-            }
-            if h.compacted {
-                o["compacted"] = json!(true);
-            }
-            if !h.asks.is_empty() {
-                o["asks"] = json!(h.asks);
-            }
-            if let Some(a) = &h.answer_to {
-                o["answerTo"] = json!(a);
-            }
-            if let Some(m) = &h.ran_on {
-                o["ranOn"] = json!(m);
-            }
-            if h.on_answer() {
-                o["onAnswer"] = json!(true);
-            }
-            o
-        })
+        .map(|h| rowruns::history_json(h, seen))
         .collect())
 }
 

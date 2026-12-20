@@ -3297,7 +3297,9 @@ schedule: { mode: "interval", everySecs: N, everyMaxSecs?, fromMinutes?, untilMi
                           // say where issueLabeled and issueAssigned look
                           // started by something that happens, never by the clock:
                           // nextFireAt is null. Older Macs never send it
-lastRunAt: unix seconds | null
+lastRunAt: unix seconds | null // when the last run started; null for a job that
+                          // never ran. Older Macs sent where the schedule counts
+                          // from, which making, resuming or unarchiving a job set to now
 lastResult: string | null
 lastNote: string | null   // what the last run said about itself, ≤400 chars: a failed
                           // run's reason ("The check couldn't run: …") or the head of

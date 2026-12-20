@@ -122,6 +122,7 @@ describe("buildBoard", () => {
       job({ id: "fast", schedule: { mode: "interval", everySecs: 60 }, nextFireAt: at(0, 1) }),
     ]);
     expect(board.dense.map((j) => j.id)).toEqual(["fast"]);
+    expect(board.rows.every((r) => r.kind === "quiet")).toBe(true);
   });
 
   it("treats an unanchored interval as unscheduled rather than dropping it", () => {

@@ -378,6 +378,16 @@ pub(crate) fn render_history(style: &Style, entries: &[Value], now_ms: i64) -> S
                 output.push_str(&format!("  {line}\n"));
             }
         }
+        match entry.get("verified").and_then(Value::as_bool) {
+            Some(true) => output.push_str(&format!("  {}\n", style.green("checks passed"))),
+            Some(false) => {
+                output.push_str(&format!("  {}\n", style.red("checks failed")));
+                for line in value_text(entry, "verifyOutput").lines() {
+                    output.push_str(&format!("    {line}\n"));
+                }
+            }
+            None => {}
+        }
         for ask in entry.get("asks").and_then(Value::as_array).into_iter().flatten() {
             output.push_str(&render_ask(ask));
         }
@@ -652,6 +662,18 @@ mod tests {
         );
         assert!(output.contains("> continue"));
         assert!(output.contains("done"));
+    }
+
+    #[test]
+    fn history_says_how_a_runs_checks_went() {
+        let style = Style { on: false };
+        let failed = json!({ "at": 100, "result": "completed", "verified": false, "verifyOutput": "3 tests failed" });
+        let output = render_history(&style, &[failed], 100_000);
+        assert!(output.contains("checks failed\n    3 tests failed"));
+        let passed = json!({ "at": 100, "result": "completed", "verified": true });
+        assert!(render_history(&style, &[passed], 100_000).contains("checks passed"));
+        let unchecked = json!({ "at": 100, "result": "completed" });
+        assert!(!render_history(&style, &[unchecked], 100_000).contains("checks"));
     }
 
     #[test]

@@ -122,9 +122,15 @@ fun automationPillTone(job: AutomationJob): AutomationTone = when {
     else -> AutomationTone.Green
 }
 
-/** A run's tone once a question it asked still waits for an answer. */
-fun automationEntryTone(entry: AutomationHistoryEntry): AutomationTone =
-    if (entry.waiting) AutomationTone.Orange else automationResultTone(entry.result)
+/**
+ * A run's tone once a question it asked still waits for an answer, and a finished
+ * run whose checks failed is a failure.
+ */
+fun automationEntryTone(entry: AutomationHistoryEntry): AutomationTone = when {
+    entry.waiting -> AutomationTone.Orange
+    entry.result == "completed" && entry.verified == false -> AutomationTone.Red
+    else -> automationResultTone(entry.result)
+}
 
 private const val MAX_COUNTED = 9
 

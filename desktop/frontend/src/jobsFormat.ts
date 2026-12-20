@@ -115,6 +115,11 @@ export interface JobInfo {
   // output), and how long it ran. Absent from older machines.
   lastNote?: string;
   lastDurationSecs?: number;
+  // Every run the history still holds (`at` is when it started), and from when
+  // runs are known at all; a calendar marks those slots and leaves earlier ones
+  // alone. Absent from older machines.
+  recentRuns?: { at: number; result: string }[];
+  runsSince?: number;
   nextFireAt?: number;
   running?: boolean;
   runningSince?: number;
@@ -331,7 +336,9 @@ export function isEntryWaiting(entry: JobHistoryEntry): boolean {
 // How an entry reads at a glance: a question still open outranks how the run
 // itself ended.
 export function jobEntryTone(entry: JobHistoryEntry): JobResultTone {
-  return isEntryWaiting(entry) ? "warning" : jobResultTone(entry.result);
+  if (isEntryWaiting(entry)) return "warning";
+  if (entry.result === "completed" && entry.verified === false) return "error";
+  return jobResultTone(entry.result);
 }
 
 export function jobResultTone(result: string | undefined): JobResultTone {

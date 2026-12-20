@@ -100,6 +100,9 @@ function row(job: JobSpec) {
     schedule: job.schedule,
     lastRunAt: last ? secs(last.at) : null,
     lastResult: last?.result ?? null,
+    recentRuns: job.runs.map((r) => ({ at: secs(r.at), result: r.result })),
+    // As if each job was made just before its first run.
+    ...(job.runs[0] ? { runsSince: secs(job.runs[0].at) - 3600 } : {}),
     lastNote: last?.output ?? null,
     lastDurationSecs: last?.durationSecs ?? null,
     nextFireAt: job.enabled && job.next ? secs(job.next) : null,

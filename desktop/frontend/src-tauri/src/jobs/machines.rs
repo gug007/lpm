@@ -154,10 +154,14 @@ fn ran(result: &str) -> bool {
     )
 }
 
-/// Whether `entry` is a run of the occurrence that came due at `fire` (a reply
-/// someone sent later isn't).
+/// Whether `entry` is a run of the job: a reply someone sent later isn't.
+pub(super) fn is_run(entry: &HistoryEntry) -> bool {
+    entry.question.is_none() && ran(&entry.result)
+}
+
+/// Whether `entry` is a run of the occurrence that came due at `fire`.
 pub(super) fn covers(entry: &HistoryEntry, fire: u64) -> bool {
-    entry.question.is_none() && entry.at >= fire && ran(&entry.result)
+    entry.at >= fire && is_run(entry)
 }
 
 /// Fold runs another computer made into `st`, oldest first, each once.

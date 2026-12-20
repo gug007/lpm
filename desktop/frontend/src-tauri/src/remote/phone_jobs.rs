@@ -7,8 +7,14 @@ use serde_json::{json, Value};
 /// `jobs` for the phone whose request is `ask`: a phone that knows issue events
 /// says so with `issueEvents`.
 pub(super) fn for_phone(mut jobs: Vec<Value>, ask: &Value) -> Vec<Value> {
-    if ask["issueEvents"] != json!(true) {
-        for job in &mut jobs {
+    let older = ask["issueEvents"] != json!(true);
+    for job in &mut jobs {
+        // Every run a job holds is for the desktop's week board; no phone has one.
+        if let Some(row) = job.as_object_mut() {
+            row.remove("recentRuns");
+            row.remove("runsSince");
+        }
+        if older {
             if let Some(words) = issue_words(&job["schedule"]) {
                 job["schedule"] = json!({ "mode": "cron", "cron": words });
             }
@@ -82,5 +88,12 @@ mod tests {
             issue_words(&assigned).as_deref(),
             Some("when an issue is assigned to me")
         );
+    }
+
+    #[test]
+    fn a_phone_gets_no_calendar_of_runs() {
+        let row = json!({ "id": "n", "lastRunAt": 5, "recentRuns": [{ "at": 5 }], "runsSince": 1 });
+        let jobs = for_phone(vec![row], &json!({ "t": "jobs", "issueEvents": true }));
+        assert_eq!(jobs, vec![json!({ "id": "n", "lastRunAt": 5 })]);
     }
 }

@@ -910,3 +910,216 @@ These small things are not fixed either:
 ## One slip
 
 Early in the run, a click on a merged PR's link opened a github.com page that doesn't exist (404) in the default browser. Nothing was sent. The stand-in used local addresses after that.
+
+# Feature QA: Automations & usage
+
+Area: "Automations & usage" (`AUTOMATIONS_AREA` in
+`website/app/features/_components/data-ops.ts`): 3 highlights + 9 features = 12.
+Tested on commit b066a45fc (HEAD didn't move). All fixes are uncommitted.
+
+## Setup
+
+- Two debug instances of this duplicate, A and B, each with its own `LPM_DIR`, a sandbox
+  `HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, ping and crash reports off, the share relay
+  on a local port, and the Telegram API pointed at a local port with nothing on it. Seeded
+  projects only (`storefront`, `payments-api`, `docs-site`, a long-named one) under
+  `/Users/Shared/lpm-qa/fq-automations`.
+- No real agent ran. Small shell stand-ins for `claude`, `codex` and `gemini` on the
+  instances' PATH logged their arguments and printed answers in each CLI's output format.
+  A stand-in `gh` logged every call and answered from a script: failing CI checks for a
+  pushed commit, and a list of open pull requests.
+- Usage and plan meters read synthetic Claude and Codex logs written into B's sandbox
+  `HOME`. The real `~/.claude/settings.json` was checked unchanged after "Enable".
+- CI pushes: `git push` was refused by auto mode, even to a local bare repository, so I
+  didn't push. `lpm` reads pushes from the reflog of the remote-tracking branch, so a
+  script wrote that entry with `git update-ref -m "update by push" refs/remotes/origin/main`
+  after each commit. Nothing left the Mac.
+- PR events: lpm only watches a repository whose origin is a host URL, so `docs-site`'s
+  origin was set to `https://github.invalid/qa-example/docs-site.git`. That name can't
+  resolve, and the `gh` stand-in answered every query.
+
+## Features
+
+| Feature | What I tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily `--at` and every-5-minutes jobs ran on time in the right folder with `LPM_TRIGGER=schedule`. A daily job came due (20:50:41) while A was quit. On relaunch at 20:53:03 it ran once, with `LPM_SCHEDULED_FOR` set to the missed time. Pause and resume, unarchive, and a run still going when the app quit | Pass after fixes #1, #2, #3. A 3-minute command run kept going when A quit and finished, but was recorded as an error on relaunch (open issue) |
+| Token usage stats | Stats page from synthetic logs: token totals and cost, each project's share and change against the month before, and recent sessions. The sidebar's "Claude 2.7M today" matched | Pass |
+| Plan limit meters | Codex: weekly 71% "too fast, runs out in ~1d 15h", 5-hour 42%. Claude: "Enable" wrote only the sandbox `settings.json`; statusline readings gave weekly 39% on pace and 5-hour 63%, then 92% "too fast, runs out in ~18m". The sidebar meters matched | Pass |
+| Started by an event | Service crash: ran with every `LPM_EVENT_*`, and a second crash on the same commit didn't run it again. Agent finished: ran on the status going to Done. CI failed: ran for 3 pushes, then the 4th was "Skipped — CI still fails". Pull request opened: the first poll only took stock, the next saw PR #7 and ran once with `LPM_EVENT_PR=7` and the branch, commit and URL; later polls didn't repeat it. Email: with no mail account the job saves and the editor says "Needs a Gmail account in Settings › Mail accounts" | Pass. Review, issue-labeled and issue-assigned events weren't run (see Not testable). A crash in the first minute after making a service-crash job doesn't start it (open issue) |
+| Work in a fresh copy | Plain copy and git worktree: the run worked in the copy, the original stayed untouched, and the copy showed as a project. `remove-run --delete-copies` deleted the copy's folder and project. Removing the worktree job with `--delete-copies` removed the worktree and its `lpm/` branch | Pass |
+| Only when there's work | Check exiting non-zero ends with "Nothing to do", exit 0 runs. `test-check` reports the same. Verify after the run is kept with the run | Pass after fix #5 (the verify verdict never showed) |
+| Reply to a run | Replied to a Claude run from the run page and the CLI: `--resume <session>`, and the answer joins the conversation | Pass after fix #4 (an answer read on screen stayed unread) |
+| Run now, stop, or pause | Run now with live output; Stop mid-run ("Stopped"); the switch; pause and resume from the CLI | Pass after fix #7 (the open list didn't follow a pause from the CLI or phone) |
+| Week view and unread results | Week board, Recently finished, Next 24 hours, the jobs not on the board, unread dots, "N automations have new messages", Mark all read, mark-read from the CLI | Pass after fixes #1, #2, #3, #6 |
+| Results in Telegram | Not connected: a finished run's send fails with the toast "Couldn't send to Telegram … Set it up in Settings → Notifications" | Not-configured path only (see Not testable) |
+| Agent, model, and access per job | Claude read-only: `--model haiku --effort low --allowedTools 'Bash(lpm ask:*)'`, no skip-permissions. Codex: `-m`, `model_reasoning_effort`, and `--dangerously-bypass-approvals-and-sandbox` only with full access. Gemini: `-m`, and `--yolo` only with full access. OpenCode read-only is refused when saving ("opencode always runs with full access") | Pass |
+| Many projects, or none | A job with no project runs in the home folder. A job in 3 projects runs in each, and Run now asks which projects to run in | Pass |
+
+## Issues fixed
+
+### 1. An automation that never ran says it "ran just now"
+- Symptom: a job made a minute earlier showed "ran just now" in its row, got a "ran" block
+  on the week board and a place in Recently finished, and the phone showed a Last run.
+  Its history was empty. Pausing and resuming or unarchiving any job did the same.
+- Repro: add a daily job and wait one scheduler tick (up to 60 s); or turn a job off and
+  on. Reproduced 2 times (a new every-5-minutes job, and resuming it).
+- Root cause: the rows sent the scheduler's anchor (`last_run_at`, where the schedule
+  counts from) as `lastRunAt`. The scheduler sets it to now when it first sees a job, on
+  resume and on unarchive.
+- Fix: `src-tauri/src/jobs/rowruns.rs` (new: `last_ran_at`, the start of the newest
+  history entry that is a run, skipping skips and replies), used by both row builders in
+  `src-tauri/src/jobs.rs`. `mobile/PROTOCOL.md` says what `lastRunAt` means now.
+  New tests in `jobs/rowruns_tests.rs`.
+- Checks: cargo tests pass. Verified live: a new daily job shows no run, and a job paused
+  and resumed keeps "ran 45m ago".
+- Video: ~/Movies/explaincast/fq-automations-01-never-ran/fq-automations-01-never-ran.mp4
+
+### 2. The week view shows past runs as missed
+- Symptom: a daily job that ran every day showed only today as ran. Every other day's
+  block said "Was due — no run recorded", and a job made today had "missed" slots all week.
+- Repro: a daily job with a run each day this week (history seeded with 7 completed runs);
+  open Week. Reproduced 2 times (`hello-at`, and `review-readme` made the same day).
+- Root cause: the board got only each job's last run (`lastRunAt`), and nothing about when
+  the job began, so every other past slot read as missed.
+- Fix: rows carry `recentRuns` (every run the history holds) and `runsSince` (a new `since`
+  kept when the scheduler first sees a job, or the oldest entry of a full history):
+  `src-tauri/src/jobs.rs`, `jobs/rowruns.rs`. `src/jobsOccurrences.ts` marks every run's slot
+  and leaves out slots from before `runsSince`. `src/jobsFormat.ts` (types), the demo seed
+  (`src/demo/seed/sample/jobs.ts`). Phones don't get the two fields, since none has a week
+  board (`src-tauri/src/remote/phone_jobs.rs`). Tests in `jobsOccurrences.test.ts`,
+  `rowruns_tests.rs` and `phone_jobs.rs`.
+- Checks: vitest and cargo tests pass. Verified live: each day's block reads "Done, Nd ago",
+  and a job made after the fix starts on its own day. Jobs first seen by an older build have
+  no `since`, so they keep their earlier slots until their history is full.
+- Video: ~/Movies/explaincast/fq-automations-02-week-runs/fq-automations-02-week-runs.mp4
+
+### 3. A job too frequent to chart still floods the week view
+- Symptom: an every-5-minutes job was listed under the board as "too frequent to chart",
+  and its first 400 slots still filled Monday and Tuesday ("36 at once", "+33 more"),
+  burying the other jobs.
+- Repro: add an every-5-minutes job; open Week. Seen every time the week was opened.
+- Root cause: `buildBoard` in `src/scheduleBoard.ts` added the job to the dense list and then
+  carried on and placed its truncated slots.
+- Fix: `src/scheduleBoard.ts` (a dense job is listed and not drawn). The existing test now
+  checks that nothing is drawn.
+- Checks: vitest passes. Verified live.
+- Video: ~/Movies/explaincast/fq-automations-03-dense-jobs/fq-automations-03-dense-jobs.mp4
+
+### 4. An answer you read on the run page stays unread
+- Symptom: replying from a run page and reading the answer there, then going back, left the
+  job with a blue dot and "1 automation has new messages".
+- Repro: open a prompt job's run, reply (page or `lpm automations reply`), wait for the
+  answer on the page, go back. Reproduced 2 times.
+- Root cause: the job was marked read when its page opened, never when a new answer landed
+  on the page that was showing.
+- Fix: `src/components/project-detail/jobs/useThreadSeen.ts` (new hook: marks the job read up
+  to the newest entry when an unread one lands while the page is visible),
+  `JobTaskView.tsx`, `ScheduledView.tsx`. Tests in `useThreadSeen.test.tsx`.
+- Checks: vitest and tsc pass. Verified live: same steps, nothing left unread. A hidden
+  window still leaves it unread.
+- Video: ~/Movies/explaincast/fq-automations-04-reply-unread/fq-automations-04-reply-unread.mp4
+
+### 5. A run whose check failed shows as Done with a green tick
+- Symptom: a job with `verify` whose check failed ("3 tests failed") showed "Done" with a
+  green tick on the run list and the run page. The phones and `lpm automations history`
+  showed plain Done too, though the state file had `verified: false`.
+- Repro: add a job with `--verify 'echo "3 tests failed"; exit 1'`; run it. Reproduced 2
+  times (instances A and B).
+- Root cause: `job_history` built each entry by hand and left out `verified` and
+  `verifyOutput`, so no view ever got the verdict. The desktop label already handled it.
+- Fix: `src-tauri/src/jobs/rowruns.rs` (`history_json`, now including both) used by
+  `job_history`. `src/jobsFormat.ts` (`jobEntryTone`: a failed check is an error) and
+  `JobRunRow.tsx` (its badge uses it). The phones color it red too: iOS
+  `AutomationFormat.swift` and `AutomationDetailRows.swift`, Android `AutomationStatus.kt` and
+  `AutomationDetailUiState.kt`. `lpm automations history` prints "checks passed" or "checks
+  failed" and what the check said (`cli/src/job.rs`, version 0.76.4), and the `lpm-cli`
+  skill (`lpm-cli/references/automations.md`) says so. Tests: `rowruns_tests.rs`,
+  `jobsFormat.test.ts`, `AutomationFormatTest.kt`, `cli/src/job.rs`.
+- Checks: cargo, vitest, CLI, iOS and Android unit tests pass. Verified live: "Done — checks
+  failed" in red on the list and run page, and the CLI prints the check's output.
+- Video: ~/Movies/explaincast/fq-automations-05-failed-checks/fq-automations-05-failed-checks.mp4
+
+### 6. Marking read from the CLI or phone leaves the open list unread
+- Symptom: with the Automations list open, `lpm automations mark-read` cleared the sidebar
+  dot, but the list kept the blue dot and "1 automation has new messages".
+- Repro: make a job unread; open the list; mark it read from the CLI. Reproduced 2 times.
+- Root cause: the list reloaded on `job-status` only. Marking read sends `job-seen`, which
+  only the sidebar listened for.
+- Fix: `src/components/ScheduledView.tsx` (reloads on `job-seen` too).
+- Checks: tsc passes. Verified live: the dot and the banner clear within a second.
+- Video: ~/Movies/explaincast/fq-automations-06-mark-read-list/fq-automations-06-mark-read-list.mp4
+
+### 7. Pausing or resuming from the CLI or phone doesn't show in the open list
+- Symptom: `lpm automations disable` paused the job, but the open list kept its switch on
+  with "Next run Today 23:30". Resuming left the switch off the same way.
+- Repro: open the list; pause or resume a job from the CLI. Reproduced 2 times.
+- Root cause: `set_job_enabled` saved the change and announced nothing, so open views and
+  connected phones (which refresh on `job-status`) weren't told.
+- Fix: `src-tauri/src/jobs.rs` (`set_job_enabled` emits `job-status` for the job), with its
+  callers in `socketsrv.rs` and `remote.rs` passing the app handle.
+- Checks: cargo tests pass. Verified live: the switch follows a pause and a resume from the
+  CLI within a second.
+- Video: ~/Movies/explaincast/fq-automations-07-pause-switch/fq-automations-07-pause-switch.mp4
+
+## Checks
+
+All run on the final code.
+
+- `npx vitest run src/jobsFormat.test.ts src/jobsOccurrences.test.ts src/scheduleBoard.test.ts
+  src/components/project-detail/jobs src/demo` (in `desktop/frontend`): 35 files, 335 tests
+  pass, `src/demo/defaults.test.ts` included. No new Tauri command, so no new demo answer
+  was needed. The sample seed gives its rows `recentRuns` and `runsSince`.
+- `npx tsc --noEmit`: clean.
+- `cargo test --lib -- jobs:: socketsrv remote` (in `src-tauri`): 643 pass, the new
+  `rowruns` and `phone_jobs` tests included.
+- `cargo test` in `cli/`: 386 pass, the new `history_says_how_a_runs_checks_went` included.
+  CLI version 0.76.3 → 0.76.4.
+- `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu`: passes. Its one
+  warning (`ci_watch.rs:424`, `summary` never used) was there before this change.
+- Android: `./gradlew :feature:automations:spotlessApply :feature:automations:testDebugUnitTest`
+  passes, the new tone test included. `./gradlew :feature:automations:check`
+  (lint, spotless, unit tests) passes too. The full `./gradlew check assembleRelease` wasn't run.
+- iOS: run once the `ios-sim` lock was free. `xcodebuild test -scheme LpmMobile` on an
+  iPhone 18 Pro Max simulator, into `mobile/ios/build/DerivedData`: builds, and 606 tests pass.
+  The first try failed to compile `SelectableMarkdownText.swift`: this duplicate's generated
+  (gitignored) `LpmMobile.xcodeproj` predated `ConversationSelectionOffers.swift`. After
+  `xcodegen generate` it built. Nothing to do with these changes.
+- Headless Linux check: run once the `lima` lock was free. `cargo check --all-targets
+  --no-default-features --features headless` on a copy of the source in the `lpm-linux` VM
+  passes. Its warnings are all in files I didn't touch (`remotetls.rs`, `ci_watch.rs`,
+  `termlook`, `sleepwatch.rs`, `vault.rs`).
+- rustfmt: the new `jobs/rowruns.rs` and `rowruns_tests.rs` are formatted, and the changed
+  lines elsewhere follow rustfmt. I didn't run `cargo fmt`. The other rustfmt differences in
+  `socketsrv.rs` and `cli/src/job.rs` were there before.
+- Live, in the test build: every fix was checked in instance A after a relaunch on the
+  final backend. The "before" of each was seen on the build from b066a45fc.
+
+## Open issues and notes (no fix; your call)
+
+- A run that finishes while lpm is closed is recorded as an error ("Problem during the
+  run") even when it exited 0. Without an agent result line in its log, `orphan_entry`
+  can't know the exit code, so it calls it an error. Seen once (a 3-minute command run).
+  Fixing it means keeping the run's exit code somewhere, such as a file the run's shell
+  writes when it ends.
+- A crash within about a minute of making a service-crash job doesn't start it: the first
+  scan takes the crashed service as the starting point. Seen once.
+- `LPM_LAST_RUN_AT` is still the scheduler's anchor, so a job's first run gets the time it
+  was made, and a resumed job gets the resume time. Scripts may rely on "changes since
+  then", so I didn't change it.
+- A paused job can't be run now ("This automation is off. Turn it on to run it."), while the
+  feature text says "Start any job right away". Your call.
+- The check's own words (`verifyOutput`) are only shown by the CLI. The app and the phones
+  say "checks failed" but not what the check said.
+- A new every-N job's next run can shift by about a minute after the scheduler's first look.
+- CLI: `lpm automations list` with no project and no `--all` stops with "no project given",
+  and the NEXT column shows a next run for a paused job.
+
+## Not testable here
+
+- Telegram delivery: no real bot may be used. Only the not-connected path was tested.
+- Real agent CLIs: stand-ins checked the flags lpm passes. Real Claude, Codex, Gemini and
+  OpenCode runs weren't made (cost).
+- Pull request review, issue labeled and issue assigned events, and email arriving: they
+  need a real GitHub, Linear or Gmail account. Pull request opened ran against the `gh`
+  stand-in.
+- System notifications: not observed.

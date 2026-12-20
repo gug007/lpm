@@ -101,8 +101,12 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     if (!visible) return;
     void refetch();
     const cancel = EventsOn("job-status", () => void refetch());
+    // Read here, on a phone, from the CLI or on another computer: the dots clear
+    // with the sidebar's.
+    const cancelSeen = EventsOn("job-seen", () => void refetch());
     return () => {
       if (typeof cancel === "function") cancel();
+      if (typeof cancelSeen === "function") cancelSeen();
     };
   }, [visible, refetch, connectedPeers]);
 
@@ -136,12 +140,8 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
 
   // Opening a run reads that run and everything before it, in every folder the
   // job runs in — the row folds them into one unread count.
-  const markSeenJob = async (job: ScheduledJob, at?: number) => {
-    await Promise.all(
-      targetsOfRow(job).map((p) => MarkJobSeen(p, job.id, at).catch(() => {})),
-    );
-    void refetch();
-  };
+  const markSeenJob = (job: ScheduledJob, at?: number) =>
+    Promise.all(targetsOfRow(job).map((p) => MarkJobSeen(p, job.id, at).catch(() => {})));
 
   // One flat feed: everything unread first, newest activity first inside each
   // half — the project each job runs in rides on the row itself.
@@ -187,8 +187,6 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
-      void refetch();
     }
   };
 
@@ -276,6 +274,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
             onStop={() => stopRun(open.project, openJob.id)}
             onChanged={() => void refetch()}
             onOpenCopy={(name) => selectProject(name)}
+            onSeenUpTo={visible ? (at) => void markSeenJob(openJob, at) : undefined}
           />
         ) : (
           <>

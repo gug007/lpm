@@ -333,9 +333,12 @@ func automationStatusColor(_ job: AutomationJob) -> Color {
 
 let automationWaitingLabel = "Waiting for your answer"
 
-/// An entry's color: a question still open outranks how the run itself ended.
+/// An entry's color: a question still open outranks how the run itself ended,
+/// and a finished run whose checks failed is a failure.
 func automationEntryColor(_ entry: AutomationHistoryEntry) -> Color {
-    entry.waiting ? .orange : automationResultColor(entry.result)
+    if entry.waiting { return .orange }
+    if entry.result == "completed" && entry.verified == false { return .red }
+    return automationResultColor(entry.result)
 }
 
 func automationResultColor(_ result: String) -> Color {

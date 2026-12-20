@@ -4,6 +4,7 @@ import {
   defaultJobDraft,
   describeDraftSchedule,
   jobEntryLabel,
+  jobEntryTone,
   formatCost,
   formatDuration,
   formatInterval,
@@ -659,6 +660,9 @@ describe("draft <-> payload round-trip", () => {
     expect(jobEntryLabel({ at: 1, result: "canceled", verified: false })).toBe(
       "Stopped",
     );
+    // A finished run whose checks failed reads as a failure wherever it shows.
+    expect(jobEntryTone({ at: 1, result: "completed", verified: false })).toBe("error");
+    expect(jobEntryTone({ at: 1, result: "completed", verified: true })).toBe("success");
 
     // lpm hands an action off and never learns how it ended.
     expect(

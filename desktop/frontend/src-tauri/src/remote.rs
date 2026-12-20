@@ -2997,7 +2997,8 @@ fn handle_msg(
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
             let enabled = v.get("enabled").and_then(Value::as_bool).unwrap_or(false);
-            let r = crate::jobs::set_job_enabled(project.clone(), job_id.clone(), enabled);
+            let r =
+                crate::jobs::set_job_enabled(app.clone(), project.clone(), job_id.clone(), enabled);
             let mut reply = result_reply("setJobEnabled", r);
             reply["project"] = json!(project);
             reply["jobId"] = json!(job_id);

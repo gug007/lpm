@@ -323,7 +323,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "rename_project" => crate::projectmarks::cmd_rename_project(args, app),
         "set_project_about" => crate::projectmarks::cmd_set_project_about(args, app),
         "set_project_status" => crate::projectmarks::cmd_set_project_status(args, app),
-        "set_job_enabled" => cmd_set_job_enabled(args),
+        "set_job_enabled" => cmd_set_job_enabled(args, app),
         "job_history" => cmd_job_history(args),
         "job_live_output" => cmd_job_live_output(args),
         "send_job_followup" => cmd_send_job_followup(args, app),
@@ -1078,7 +1078,7 @@ fn cmd_take_over_job(args: &[String], app: &AppHandle) -> String {
     )
 }
 
-fn cmd_set_job_enabled(args: &[String]) -> String {
+fn cmd_set_job_enabled(args: &[String], app: &AppHandle) -> String {
     let (positional, options) = parse_options(args);
     let Some(job) = job_ref(&positional, &options).filter(|job| !job.rest.is_empty()) else {
         return serde_json::json!({ "ok": false, "error": "usage: set_job_enabled <project> <job_id> <true|false>" })
@@ -1088,10 +1088,9 @@ fn cmd_set_job_enabled(args: &[String]) -> String {
         return serde_json::json!({ "ok": false, "error": "enabled must be true or false" })
             .to_string();
     };
-    job_result(
-        ensure_job_exists(job.project, job.id)
-            .and_then(|_| crate::jobs::set_job_enabled(job.project.into(), job.id.into(), enabled)),
-    )
+    job_result(ensure_job_exists(job.project, job.id).and_then(|_| {
+        crate::jobs::set_job_enabled(app.clone(), job.project.into(), job.id.into(), enabled)
+    }))
 }
 
 fn cmd_job_history(args: &[String]) -> String {
