@@ -104,9 +104,10 @@ fn sessions(
     };
     let title = if has("title") { "s.title" } else { "NULL" };
     if !needle.is_empty() {
+        let lower = crate::agent_sessions_fold::lower_fn(connection);
         filters.push(format!(
-            "(LOWER(COALESCE({title},'')) LIKE ?1 ESCAPE '\\' \
-             OR LOWER(COALESCE({prompt},'')) LIKE ?1 ESCAPE '\\')"
+            "({lower}(COALESCE({title},'')) LIKE ?1 ESCAPE '\\' \
+             OR {lower}(COALESCE({prompt},'')) LIKE ?1 ESCAPE '\\')"
         ));
     }
     let recency = ["time_updated", "time_created"]

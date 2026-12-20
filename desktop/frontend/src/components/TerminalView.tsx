@@ -83,6 +83,7 @@ import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
 import { TerminalCommandRuns } from "./terminal/TerminalCommandRuns";
+import { keepsFullscreen } from "./terminal/fullscreenPane";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { isPeerName } from "../peer/markers";
 import { useServiceLogs } from "../hooks/useServiceLogs";
@@ -426,12 +427,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     ensureRootPane(stableServices[0]?.name);
   }, [tree, stableServices, ensureRootPane]);
 
-  // Exit fullscreen if the fullscreened pane vanished (closed or collapsed).
   useEffect(() => {
-    if (fullscreenPaneId && !getPane(fullscreenPaneId)) {
+    if (fullscreenPaneId && !keepsFullscreen(fullscreenPaneId, !!getPane(fullscreenPaneId), focusedPaneId)) {
       setFullscreenPaneId(null);
     }
-  }, [tree, fullscreenPaneId, getPane]);
+  }, [tree, fullscreenPaneId, focusedPaneId, getPane]);
 
   useEffect(() => {
     if (searchPaneId && !getPane(searchPaneId)) {
