@@ -22,6 +22,18 @@ describe("todoTitle", () => {
       { text: clip, image: clip, index: 1 },
     ]);
   });
+
+  it("reads escaped quotes, backslashes and lone backslashes inside quotes", () => {
+    expect(todoTitle('"/tmp/a \\"b\\" \\\\c.png" ok')).toBe("Image 1 ok");
+    expect(todoTitleParts('"/tmp/x\\y z.png"')[0].image).toBe("/tmp/x\\y z.png");
+  });
+
+  it("reads a long run of backslashes after a quote at once", () => {
+    const text = `"${"\\".repeat(20_000)} tail`;
+    const started = performance.now();
+    expect(todoTitle(text)).toBe(text);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
 });
 
 describe("todoEditable", () => {

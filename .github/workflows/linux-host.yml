@@ -56,6 +56,9 @@ concurrency:
   group: linux-host-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # The host's install and supervision are shell, and they are developed on a Mac
   # whose /bin/sh is bash pretending — so a bashism sails through locally and

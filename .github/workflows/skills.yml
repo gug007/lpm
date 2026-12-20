@@ -23,6 +23,9 @@ on:
       - "scripts/check-skills.sh"
       - ".github/workflows/skills.yml"
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: macos-15

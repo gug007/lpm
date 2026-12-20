@@ -66,7 +66,7 @@ function receive(ws, message) {
     return;
   }
   if (message.id === undefined) return;
-  const run = methods[message.method];
+  const run = Object.hasOwn(methods, message.method) ? methods[message.method] : undefined;
   Promise.resolve()
     .then(() => (run ? run(message.params ?? {}) : Promise.reject(new Error(`unknown method ${message.method}`))))
     .then(

@@ -25,6 +25,9 @@ concurrency:
   group: cache-warm
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # One job per release.yml build, on the same runner image, environment and
   # cargo invocation: a key or fingerprint that differs is a cold release build.

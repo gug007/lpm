@@ -3,7 +3,7 @@ name = "lpm-desktop"
 version = "0.0.1"
 description = "lpm — Local Project Manager"
 edition = "2021"
-rust-version = "1.89"
+rust-version = "1.92"
 
 # Tauri 2 convention: a lib crate (the app logic) plus a thin main.rs binary.
 # rlib only: main.rs is the sole consumer. Tauri's template also emits staticlib
@@ -175,12 +175,12 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 # Whether there is a display to open (windowcheck.rs). Same version Tauri pulls in.
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
+gtk = "0.19"
 # The desktop's screenshot portal (support_screenshot/portal.rs). Same version
 # the notification and opener plugins pull in.
 zbus = "5"
 # The signal that a window's web process ended (webprocess.rs). Also Tauri's own.
-webkit2gtk = { version = "2", features = ["v2_20"], optional = true }
+webkit2gtk = { version = "3", features = ["v2_20"], optional = true }
 
 # Windows desktop. AF_UNIX sockets (Windows 10 1803+) keep the socket protocols
 # path-based like on Unix; windows-sys covers process control (Job Objects,

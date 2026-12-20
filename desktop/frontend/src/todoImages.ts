@@ -12,8 +12,10 @@ export interface TodoPart {
   index: number;
 }
 
-// A word, or a double-quoted one: how a paste quotes a path with spaces.
-const WORD_RE = /(?<!\S)(?:"((?:\\["\\]|[^"\n])*)"(?!\S)|\S+)/g;
+// A word, or a double-quoted one: how a paste quotes a path with spaces. Each
+// character inside the quotes can be read only one way, so a run of
+// backslashes with no closing quote can't backtrack exponentially.
+const WORD_RE = /(?<!\S)(?:"((?:\\["\\]|\\(?!["\\])|[^"\\\n])*)"(?!\S)|\S+)/g;
 
 function imageIn(word: string, quoted: string | undefined): string | null {
   const path = quoted === undefined ? word : quoted.replace(/\\(["\\])/g, "$1");
