@@ -482,7 +482,7 @@ struct TerminalComposer: View {
                 Divider().opacity(0.5)
             }
             WaitingPromptsView(store: store)
-            QueuedPromptsView(prompts: queuedHere, label: label) { prompt in
+            QueuedPromptsView(prompts: queuedHere, label: label, terminal: termId, project: project) { prompt in
                 model.queued.remove(prompt)
                 store.takeBack(prompt.text)
             }

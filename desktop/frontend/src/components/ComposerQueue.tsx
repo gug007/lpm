@@ -3,6 +3,8 @@ import { ArrowUp, Pencil, X } from "lucide-react";
 import { cancelScheduled, editScheduled, sendScheduledNow } from "../sendLater/actions";
 import { promptPreview } from "../sendLater/preview";
 import { queuedIn } from "../sendLater/queue";
+import { queueHeading } from "../sendLater/status";
+import { TONE_TEXT } from "../sendLater/toneStyles";
 import { useSendLater } from "../store/sendLater";
 
 const ICON_BUTTON =
@@ -12,12 +14,14 @@ const ICON_BUTTON =
 // each can go back into the input, be taken off, or go into the turn now.
 export function ComposerQueue({ historyKey, label }: { historyKey: string; label: string }) {
   const all = useSendLater((s) => s.items);
+  const holds = useSendLater((s) => s.holds);
   const items = useMemo(() => queuedIn(all, historyKey), [all, historyKey]);
   if (items.length === 0) return null;
+  const heading = queueHeading(items, holds, label);
   return (
     <div className="mb-1.5 flex flex-col gap-0.5">
-      <span className="px-1 pb-0.5 text-[11px] text-[var(--composer-fg-muted)]">
-        {items.length} queued for when {label || "the agent"} is done
+      <span className={`px-1 pb-0.5 text-[11px] ${heading.paused ? TONE_TEXT.waiting : "text-[var(--composer-fg-muted)]"}`}>
+        {heading.text}
       </span>
       {items.map((item) => (
         <div

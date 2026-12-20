@@ -148,3 +148,23 @@ export function rankMentions(pool: MentionItem[], frag: string): MentionItem[] {
   for (const b of buckets) b.sort((a, b2) => order(a) - order(b2));
   return buckets.flat().slice(0, LIMIT);
 }
+
+// `next`, or `prev` itself when both list the same, so a read that found nothing
+// new doesn't rebuild the menu's pools or render the composer again.
+export function keepSame(prev: MentionItem[], next: MentionItem[]): MentionItem[] {
+  const same = prev.length === next.length && prev.every((it, i) => it.kind === next[i].kind && it.insert === next[i].insert);
+  return same ? prev : next;
+}
+
+// An open menu whose sources were read again: the fresh rows with the picked one
+// still picked. `group` is the row drilled into, whose children are what shows.
+export function refreshedMentions(
+  fresh: MentionItem[],
+  group: MentionItem | null,
+  picked: MentionItem | undefined,
+): { items: MentionItem[]; index: number } {
+  const same = (a: MentionItem, b: MentionItem) => a.kind === b.kind && a.insert === b.insert;
+  const items = group ? (fresh.find((it) => same(it, group))?.children ?? []) : fresh;
+  const index = picked ? items.findIndex((it) => same(it, picked)) : 0;
+  return { items, index: Math.max(0, index) };
+}

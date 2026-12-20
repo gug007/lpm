@@ -10,6 +10,7 @@ mod agent_checkpoint;
 mod agent_checkpoint_git;
 mod agent_checkpoint_restore;
 mod agent_checkpoint_store;
+mod agent_command_files;
 mod agent_command_tail;
 mod agent_conversation;
 mod agent_conversation_answers;

@@ -8,6 +8,7 @@ import {
   VoiceToTextStop,
   VoiceToTextToggle,
 } from "../../bridge/commands";
+import { insertIntoComposerTab } from "../dictation/composerTab";
 import { DICTATION_DELIVERED, insertDictation, type DictationTarget } from "../dictation/insert";
 import type { TalkProjectOption } from "../talk/plan";
 
@@ -124,6 +125,11 @@ export const useDictationStore = create<DictationState>()((set, get) => {
     if (!text) return;
     if (insertDictation(target, text)) {
       target?.element.dispatchEvent(new Event(DICTATION_DELIVERED));
+      return;
+    }
+    const tab = target && insertIntoComposerTab(target.element, text);
+    if (tab) {
+      toast.success(`Added to ${tab}`);
       return;
     }
     SetClipboardText(text).then(

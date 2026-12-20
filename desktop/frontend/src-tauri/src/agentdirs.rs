@@ -105,3 +105,10 @@ pub fn claude_config_dir() -> Option<&'static Path> {
     })
     .as_deref()
 }
+
+/// The folder Claude Code keeps its settings, skills and commands in.
+pub(crate) fn claude_dir() -> PathBuf {
+    claude_config_dir()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".claude"))
+}

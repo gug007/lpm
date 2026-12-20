@@ -399,6 +399,9 @@
         <item quantity="one">%1$d queued for when %2$s is done</item>
         <item quantity="other">%1$d queued for when %2$s is done</item>
     </plurals>
+    <string name="composer_queued_held">%1$d queued · %2$s</string>
+    <string name="composer_queued_problem">Paused · %1$s hit a problem · Send now sends it anyway</string>
+    <string name="composer_queued_asking">Waiting for your answer in %1$s</string>
     <string name="composer_queued_edit">Edit</string>
     <string name="composer_queued_remove">Remove</string>
     <string name="composer_queued_send_now">Send now</string>

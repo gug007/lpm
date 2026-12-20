@@ -3,7 +3,7 @@ import { GitChangedFiles, GitRecentCommits, ListBranches, ListDirFiles } from ".
 import { useAppStore } from "../store/app";
 import { useBranchPr } from "../store/branchPr";
 import { isDuplicate, type ProjectInfo } from "../types";
-import { mentionGroup, rankMentions, type MentionItem } from "../mentions";
+import { keepSame, mentionGroup, rankMentions, type MentionItem } from "../mentions";
 import { loadIssueMentions } from "../issues";
 import { toSlash, windowsRules } from "../path";
 import { findParentProject, projectDisplayName } from "../components/ProjectNameDisplay";
@@ -119,7 +119,7 @@ export function useMentions(
           return { kind: e.isDir ? "dir" : "file", label: path, insert: path };
         });
         fileCache.current.set(dir, items);
-        setFiles(items);
+        setFiles((prev) => keepSame(prev, items));
       } catch {
         // Keep the previous list rather than flickering the menu to empty.
       } finally {
@@ -199,7 +199,8 @@ export function useMentions(
       try {
         const list = (await GitChangedFiles(dir)) as ChangedFileEntry[];
         if (generation.current !== gen) return;
-        setChanged(list.map((e) => ({ kind: "changed", label: e.path, insert: e.path })));
+        const items: MentionItem[] = list.map((e) => ({ kind: "changed", label: e.path, insert: e.path }));
+        setChanged((prev) => keepSame(prev, items));
       } catch {
         if (generation.current === gen) setChanged([]);
       } finally {
@@ -240,19 +241,26 @@ export function useMentions(
     };
   }, [cwd, active, loadFiles, loadBranches, loadCommits, loadIssues, loadChanged]);
 
+  // Just the files, read again at each "@": the agent may have made some since
+  // the editor gained focus.
+  const refreshFiles = useCallback(() => {
+    if (!active || !cwd) return;
+    loadChanged(cwd, generation.current);
+    loadFiles(cwd, generation.current);
+  }, [active, cwd, loadChanged, loadFiles]);
+
   // Re-read the backend sources on demand (the editor regaining focus). Reuses
   // the current generation so a fetch already running for this cwd is not
   // duplicated, and keeps the shown lists in place until fresh data replaces them.
   const refresh = useCallback(() => {
     refreshComputers();
+    refreshFiles();
     if (!active || !cwd) return;
     const gen = generation.current;
-    loadChanged(cwd, gen);
-    loadFiles(cwd, gen);
     loadBranches(cwd, gen);
     loadCommits(cwd, gen);
     loadIssues(cwd, gen);
-  }, [active, cwd, loadChanged, loadFiles, loadBranches, loadCommits, loadIssues, refreshComputers]);
+  }, [active, cwd, refreshFiles, loadBranches, loadCommits, loadIssues, refreshComputers]);
 
   const projectItems = useMemo(() => projectMentionItems(projects), [projects]);
 
@@ -388,5 +396,5 @@ export function useMentions(
     [barePool, searchPool],
   );
 
-  return { filter, refresh };
+  return { filter, refresh, refreshFiles };
 }

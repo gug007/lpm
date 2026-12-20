@@ -1,5 +1,7 @@
+import { fileMention } from "../../mentionPath";
 import { useAppStore } from "../../store/app";
 import { useComposerStore } from "../../store/composer";
+import { rememberChip } from "../../store/composerChipMemory";
 import { insertComposerText } from "../../store/composerDrafts";
 import { useTerminalTargets, type TerminalTargetInfo } from "../../store/terminalTargets";
 
@@ -15,7 +17,9 @@ export function mentionTarget(projectName: string): TerminalTargetInfo | null {
 // its parked prompt and is brought into view, open; `reveal` brings it into
 // view even when it took the text live, for a caller that covers it.
 export function mentionInAgent(projectName: string, target: TerminalTargetInfo, path: string, reveal = false): void {
-  if (insertComposerText(target.id, target.historyKey, `@${path} `) && !reveal) return;
+  const { text, spec } = fileMention(path, target.agent);
+  rememberChip(target.id, text, spec);
+  if (insertComposerText(target.id, target.historyKey, `${text} `) && !reveal) return;
   useComposerStore.getState().setOpen(true);
   useAppStore.getState().focusProjectTerminal(projectName, target.id);
 }

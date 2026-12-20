@@ -263,10 +263,7 @@ pub(crate) fn agents_skills_dir() -> PathBuf {
 
 /// Claude Code's skills folder, under its config dir.
 pub(crate) fn claude_skills_dir() -> PathBuf {
-    crate::agentdirs::claude_config_dir()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".claude"))
-        .join("skills")
+    crate::agentdirs::claude_dir().join("skills")
 }
 
 pub(crate) fn global_store() -> LocalFs {

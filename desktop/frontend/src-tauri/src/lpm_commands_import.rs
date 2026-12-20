@@ -13,13 +13,10 @@ pub(crate) const IMPORT_FOLDER: &str = "Imported";
 pub(crate) fn sources(scope: Scope, project_root: Option<&str>) -> Vec<PathBuf> {
     match scope {
         Scope::Global => {
-            let home = dirs::home_dir().unwrap_or_default();
-            let claude = crate::agentdirs::claude_config_dir()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| home.join(".claude"));
+            let claude = crate::agentdirs::claude_dir();
             let codex = crate::agentdirs::codex_home()
                 .map(Path::to_path_buf)
-                .unwrap_or_else(|| home.join(".codex"));
+                .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".codex"));
             vec![claude.join("commands"), codex.join("prompts")]
         }
         Scope::Project => project_root

@@ -1080,9 +1080,12 @@ Send button's menu, offered while the tab's agent is at work) waits on the Mac a
 in once the agent is done, as one sent with the desktop composer's Send when done does
 (it's a Send later prompt of the "when done" kind). The
 main window types it in, so nothing goes in while it's closed. Each tab's queue shows
-in a tray above its composer, as on the desktop: "N queued for when <tab> is done", and
-on each prompt Edit (take it off and put its text back in the field), Remove, and Send
-now, which types it into the turn at work the way a prompt sent to the terminal does.
+in a tray above its composer, as on the desktop: "N queued for when <tab> is done" (the
+Mac holds them while the agent asks, and after a turn that failed, so say that instead
+from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N queued ·
+Paused · <tab> hit a problem · Send now sends it anyway"), and on each prompt Edit (take
+it off and put its text back in the field), Remove, and Send now, which types it into
+the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
 the way one typed there does.
 

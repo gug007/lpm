@@ -48,11 +48,8 @@ export function focusDictationField(el: HTMLElement): void {
     el.setSelectionRange(el.value.length, el.value.length);
   } else if (el.isContentEditable) {
     const sel = window.getSelection();
-    const end = document.createRange();
-    end.selectNodeContents(el);
-    end.collapse(false);
     sel?.removeAllRanges();
-    sel?.addRange(end);
+    sel?.addRange(endOf(el));
   }
 }
 
@@ -101,24 +98,42 @@ function insertIntoField(field: TextField, saved: { start: number; end: number }
 function insertIntoEditor(root: HTMLElement, saved: Range | null, text: string) {
   const sel = window.getSelection();
   if (!sel) return false;
+  const caret = saved && root.contains(saved.startContainer) ? saved : endOf(root);
   if (document.activeElement !== root) {
     root.focus();
+    // One in a project switched away from takes no focus, and so no insertText.
+    if (document.activeElement !== root) return insertOffScreen(root, caret, text);
     sel.removeAllRanges();
-    if (saved && root.contains(saved.startContainer)) {
-      sel.addRange(saved);
-    } else {
-      const end = document.createRange();
-      end.selectNodeContents(root);
-      end.collapse(false);
-      sel.addRange(end);
-    }
+    sel.addRange(caret);
   }
   if (sel.rangeCount === 0) return false;
-  const range = sel.getRangeAt(0);
-  // One line: WebKit's insertText turns each "\n" into a new block.
-  const flat = text.replace(/\s*\n+\s*/g, " ");
-  const insert = spaceDictation(textBefore(root, range), flat, textAfter(root, range));
+  const insert = spacedAt(root, sel.getRangeAt(0), text);
   return !insert || document.execCommand("insertText", false, insert);
+}
+
+function insertOffScreen(root: HTMLElement, caret: Range, text: string) {
+  const insert = spacedAt(root, caret, text);
+  if (!insert) return true;
+  caret.deleteContents();
+  caret.insertNode(document.createTextNode(insert));
+  root.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
+  return true;
+}
+
+function spacedAt(root: HTMLElement, caret: Range, text: string): string {
+  return spaceDictation(textBefore(root, caret), oneLine(text), textAfter(root, caret));
+}
+
+// WebKit's insertText turns each "\n" into a new block.
+export function oneLine(text: string): string {
+  return text.replace(/\s*\n+\s*/g, " ");
+}
+
+function endOf(root: HTMLElement): Range {
+  const end = document.createRange();
+  end.selectNodeContents(root);
+  end.collapse(false);
+  return end;
 }
 
 function textBefore(root: HTMLElement, caret: Range): string {

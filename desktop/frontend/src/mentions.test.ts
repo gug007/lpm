@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENTION_TRIGGER, mentionGroup, rankMentions, type MentionItem } from "./mentions";
+import { keepSame, MENTION_TRIGGER, mentionGroup, rankMentions, refreshedMentions, type MentionItem } from "./mentions";
 
 const frag = (line: string): string | null => {
   const m = MENTION_TRIGGER.exec(line);
@@ -156,5 +156,41 @@ describe("mentionGroup", () => {
     const file: MentionItem = { kind: "file", label: "y.ts", insert: "y.ts" };
     const out = rankMentions([changed, memory, projects, services, terminals, file], "");
     expect(out.map((m) => m.label)).toEqual(["Memory", "Projects", "Services", "Terminals", "x.ts", "y.ts"]);
+  });
+});
+
+const fileRow = (insert: string): MentionItem => ({ kind: "file", label: insert, insert });
+const memoryGroup = (...names: string[]): MentionItem => ({
+  kind: "memory",
+  label: "Memory",
+  insert: "memory",
+  children: names.map((insert) => ({ kind: "memory", label: insert, insert })),
+});
+
+describe("refreshedMentions", () => {
+  it("keeps the picked row when new ones land above it", () => {
+    const next = refreshedMentions([fileRow("a.md"), fileRow("b.md"), fileRow("c.md")], null, fileRow("b.md"));
+    expect(next.items.map((it) => it.insert)).toEqual(["a.md", "b.md", "c.md"]);
+    expect(next.index).toBe(1);
+  });
+
+  it("starts from the top when the picked row is gone", () => {
+    expect(refreshedMentions([fileRow("a.md")], null, fileRow("b.md")).index).toBe(0);
+  });
+
+  it("refreshes the group being looked at", () => {
+    const old = memoryGroup("checkout");
+    const next = refreshedMentions([memoryGroup("release", "checkout"), fileRow("a.md")], old, old.children![0]);
+    expect(next.items.map((it) => it.insert)).toEqual(["release", "checkout"]);
+    expect(next.index).toBe(1);
+  });
+});
+
+describe("keepSame", () => {
+  it("keeps the list it had when a read finds nothing new", () => {
+    const prev = [fileRow("a.md"), fileRow("b.md")];
+    expect(keepSame(prev, [fileRow("a.md"), fileRow("b.md")])).toBe(prev);
+    const next = [fileRow("a.md"), fileRow("c.md")];
+    expect(keepSame(prev, next)).toBe(next);
   });
 });

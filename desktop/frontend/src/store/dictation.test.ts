@@ -20,7 +20,10 @@ vi.mock("../../bridge/runtime", () => ({
 vi.mock("../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { dictationLevel, useDictationStore } from "./dictation";
+import { noteComposerField } from "../dictation/composerTab";
 import { DICTATION_DELIVERED, captureDictationTarget } from "../dictation/insert";
+import { createInputTab, loadComposerDraft, saveComposerDraft } from "./composerDrafts";
+import { useTerminalTargets } from "./terminalTargets";
 
 const emit = (payload: Record<string, unknown>) => listeners.forEach((cb) => cb(payload));
 const store = () => useDictationStore.getState();
@@ -165,5 +168,34 @@ describe("dictation store", () => {
     emit({ event: "state", state: "recording", model });
     emit({ event: "transcript", text: "someone else's" });
     expect(store().phase).toBe("idle");
+  });
+
+  describe("stopped from another tab", () => {
+    const takeFrom = async () => {
+      const area = field();
+      noteComposerField(area, "pty-1");
+      const tab = { ...createInputTab(), text: "Before we ship," };
+      saveComposerDraft("pty-1", { tabs: [tab], activeTabId: tab.id, history: [] });
+      await recordInto(area);
+      area.remove();
+      store().stop();
+      emit({ event: "transcript", text: "add a retry" });
+    };
+
+    it("adds the words to the prompt of the tab they were spoken into", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [
+        { id: "pty-1", label: "Claude", emoji: "", historyKey: "key-1" },
+      ]);
+      await takeFrom();
+      expect(loadComposerDraft("pty-1")?.tabs[0].text).toBe("Before we ship, add a retry");
+      expect(commands.SetClipboardText).not.toHaveBeenCalled();
+    });
+
+    it("keeps them on the clipboard once that tab is closed", async () => {
+      useTerminalTargets.getState().clearProject("web");
+      await takeFrom();
+      expect(loadComposerDraft("pty-1")?.tabs[0].text).toBe("Before we ship,");
+      expect(commands.SetClipboardText).toHaveBeenCalledWith("add a retry");
+    });
   });
 });
