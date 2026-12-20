@@ -1,7 +1,7 @@
 //! `lpm start [project] [--profile <name>]` — ask the running app to start a
 //! project's services (optionally a named profile's subset).
 
-use crate::config::Ctx;
+use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_or_infer, RunError};
 use crate::statussock::quote_arg;
@@ -18,6 +18,12 @@ pub fn run(
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
     let file_name = resolve_or_infer(ctx, project)?;
+    if let Some(p) = profile.filter(|p| !p.is_empty()) {
+        let declared = config::resolve_project(ctx, &file_name)
+            .map_err(RunError::Internal)?
+            .profiles;
+        unknown_profile(&file_name, p, &declared).map_or(Ok(()), |m| Err(RunError::NotFound(m)))?;
+    }
 
     let mut args = quote_arg(&file_name);
     if let Some(p) = profile.filter(|p| !p.is_empty()) {
@@ -42,6 +48,23 @@ pub fn run(
         eprintln!("{warning}");
     }
     Ok(())
+}
+
+/// The app starts every service for a profile it doesn't know, as it does
+/// for an undeclared `default`: a mistyped name would start them all.
+fn unknown_profile(
+    project: &str,
+    profile: &str,
+    declared: &std::collections::BTreeMap<String, Vec<String>>,
+) -> Option<String> {
+    if profile == "default" || declared.contains_key(profile) {
+        return None;
+    }
+    let names: Vec<&str> = declared.keys().map(String::as_str).collect();
+    Some(format!(
+        "no profile {profile:?} in {project}\nprofiles: {}",
+        if names.is_empty() { "(none)".to_string() } else { names.join(", ") }
+    ))
 }
 
 /// What the services need and isn't there, as the app found it. Never in the
@@ -97,6 +120,24 @@ mod tests {
             "warning: portal may not run as it is:\n  - Packages aren't installed\n    web needs them to run.\n    npm install\n  - There's no .env file"
         );
         assert_eq!(warning("portal", &[]), None);
+    }
+
+    #[test]
+    fn a_mistyped_profile_is_refused_with_the_declared_ones() {
+        let declared = std::collections::BTreeMap::from([
+            ("backend".to_string(), vec!["api".to_string()]),
+            ("full".to_string(), vec!["api".to_string(), "web".to_string()]),
+        ]);
+        assert_eq!(unknown_profile("shop", "backend", &declared), None);
+        assert_eq!(unknown_profile("shop", "default", &declared), None);
+        assert_eq!(
+            unknown_profile("shop", "nope", &declared).unwrap(),
+            "no profile \"nope\" in shop\nprofiles: backend, full"
+        );
+        assert_eq!(
+            unknown_profile("shop", "nope", &Default::default()).unwrap(),
+            "no profile \"nope\" in shop\nprofiles: (none)"
+        );
     }
 
     #[test]

@@ -198,7 +198,7 @@ parent_name: myapp
 worktree: true
 ```
 
-Create it with `lpm duplicate myapp --worktree --label myapp-feature`. Do not add or remove `worktree: true` manually to convert an existing project: lpm must create the Git worktree registration and its branch (`lpm/<copy-name>`, or `worktree_branch` for one started from an issue).
+Create it with `lpm worktree myapp --label myapp-feature`. Do not add or remove `worktree: true` manually to convert an existing project: lpm must create the Git worktree registration and its branch (`lpm/<copy-name>`, or `worktree_branch` for one started from an issue).
 
 The source must be a local Git repository whose lpm root equals the repository root, with at least one commit. The worktree starts at the source’s current `HEAD` and does not include uncommitted changes. Remove it with `lpm remove <copy-name>` so lpm also removes the worktree registration and generated branch; do not move, trash, or delete its folder directly.
 

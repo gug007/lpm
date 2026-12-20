@@ -270,11 +270,12 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
                 "" => id.clone(),
                 label => label.to_string(),
             };
+            let enabled = job.get("enabled").and_then(Value::as_bool).unwrap_or(false);
             let state = if job.get("ask").is_some_and(Value::is_object) {
                 "waiting"
             } else if job.get("running").and_then(Value::as_bool).unwrap_or(false) {
                 "running"
-            } else if job.get("enabled").and_then(Value::as_bool).unwrap_or(false) {
+            } else if enabled {
                 "enabled"
             } else {
                 "paused"
@@ -282,6 +283,7 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
             let next = job
                 .get("nextFireAt")
                 .and_then(Value::as_i64)
+                .filter(|_| enabled)
                 .map(|at| humanize_until(at - now_secs))
                 .unwrap_or_else(|| "—".into());
             let unread = job.get("unread").and_then(Value::as_u64).unwrap_or(0);
@@ -648,6 +650,21 @@ mod tests {
         assert!(output.contains("Dependency updates"));
         assert!(output.contains("enabled"));
         assert!(output.contains("bad schedule"));
+    }
+
+    #[test]
+    fn a_paused_automation_has_no_next_run() {
+        let style = Style { on: false };
+        let job = |enabled: bool| {
+            json!({
+                "project": "app", "id": "nightly", "valid": true, "enabled": enabled,
+                "running": false, "schedule": { "mode": "calendar", "atMinutes": 180, "days": [] },
+                "nextFireAt": 1000 + 5 * 3600,
+            })
+        };
+        assert!(render_table(&style, &[job(true)], 1000).contains("in 5h"));
+        let paused = render_table(&style, &[job(false)], 1000);
+        assert!(paused.contains("paused") && !paused.contains("in 5h"), "{paused}");
     }
 
     #[test]

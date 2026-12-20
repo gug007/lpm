@@ -250,7 +250,7 @@ automation reports to, and the first answer from any of them wins."
         #[arg(long)]
         service: Option<String>,
         /// Wait for this TCP port to be listening (needs no project).
-        #[arg(long, conflicts_with = "service")]
+        #[arg(long, conflicts_with = "service", value_parser = clap::value_parser!(i64).range(1..=65535))]
         port: Option<i64>,
         /// Wait until the project's AI agents settle: one reports after the wait
         /// starts and none is still working, ignoring the calling tab's own agent
@@ -1173,3 +1173,7 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod tests;

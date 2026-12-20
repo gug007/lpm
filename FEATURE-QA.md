@@ -1269,3 +1269,102 @@ before and after), as the brief allows.
   `LPM_DIR` uses the 0600 file, so only that path was tested.
 - The real Trash: macOS blocks reading `~/.Trash` here, so deletes went through a shim.
 - A Mac without jq (macOS 27 has it); simulated by PATH only.
+
+# Feature QA: CLI & integrations
+
+Base commit `fafcfdba7` (HEAD did not move during the run). Everything ran against test instance
+"FQ CLI A": a debug build of this duplicate on its own data (`~/.lpm-qa/fq/cli/a`), with a sandboxed
+HOME, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, lesson mode, and daily ping and crash reports off. The CLI
+was this duplicate's `cli/target/debug/lpm`, run with only `LPM_DIR` and `LPM_SOCKET_PATH` set. "Before"
+evidence came from HEAD's CLI (0.76.3) and app build, kept aside. Agent status was driven by a scripted
+stand-in for Claude Code that fires the installed hooks from inside lpm tabs, so no real agent ran.
+
+## Results per feature (14)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| The lpm command | `list`, `project`, `status` text and `--json`; name prefixes; unknown names (exit 2, lists the projects); inference from the folder and from `LPM_PROJECT_NAME` (the variable wins); app closed: reads still work through the session daemon (`list`, `project`, `logs`, `wait`, `config validate`), control commands exit 2 with "lpm app is not running — start it to control projects" | Pass, plus I2; open O1 |
+| Agent skills | Installed into the sandboxed `~/.claude/skills` and `~/.agents/skills`; every `lpm` command and flag the four skills name checked against `--help` by script; lpm-memory: tabs of storefront, a copy and a worktree all get the original's memory folder, and `lpm project --json` gives `parentName` | I4 fixed; open O3 |
+| Status with no setup | Settings › Agents › Claude Code progress, Check and Reset on the sandboxed Claude settings: installs when missing, keeps the user's own hooks, model and permissions, one lpm entry per event after repeated repairs, refuses to rewrite broken JSON (clear error), reports `disableAllHooks`; scripted agent goes Running → Done with ages | I6 fixed |
+| lpm wait | `--port`, `--service`, whole project, `--agent` (returned at Done), timeouts (exit 1), `--json` | I2 and I7 fixed; open O4 |
+| lpm duplicate · lpm worktree | `-n` 1..50, labels with spaces and Unicode, `--group`, `--command` queued in every copy; worktrees on `lpm/<name>` branches with a queued command | Pass |
+| lpm run | Actions, `--command`, `--prompt` passed to the agent, ambiguous prefixes refused, confirm and input dialogs shown in the app, tab id for terminal tabs (null for others) | Pass |
+| lpm close | Refuses a tab with a running command or a working agent (exit 1), `--force`, names and ids, `--when-done` closes after the turn and is refused with no agent | Pass |
+| lpm logs · lpm status | Service logs, `--pane`, `--json`, `-n` clamped to 1..10000; Running / Waiting / Done with ages | Pass |
+| lpm config | `resolve`, `validate` (unknown fields, cycles, bad types and ports, broken YAML), `get`, `apply` (stale revision refused, invalid candidate refused with the file untouched, rename through `name:`, a template needs `--create`) | Pass |
+| lpm automations | `add`, `list`, `run`, `output`, `stop`, `history`, `enable`, `disable`, `answer` (with `lpm ask --confirm` and `--choice`; a bad pick and a reply to a non-AI automation are refused) | I3 fixed; open O2 |
+| lpm set-status | Custom keys and clear; Waiting raises the needs-you toast | Pass |
+| lpm awake | `45m`, `+1h`, `18:00`, `2:00`, `1h30m`, `agents --then`, `on`, `off`; holds `caffeinate -i -d -w <app pid>` and drops it on `off`; bad input exits 2 | Pass |
+| lpm pair · lpm mobile pair | `pair` and `--json`, `--cancel`, `connections`; the invite decodes to the right port and fingerprint; `mobile pair` draws the QR in the shell, `--json` URL, `devices`, `revoke` of an unknown id (exit 2), `--cancel` | I5 fixed |
+| One-click install | Not run for real (see below). The dev build reports `unavailable`; installer logic by code and its 39 unit tests; the Linux package's `postinst.sh` / `postrm.sh` run against a scratch folder: link made, kept on upgrade, removed on remove, purge and rpm erase, a foreign file or link left alone | Pass |
+
+## Issues fixed (7, in 6 videos)
+
+**I1. `lpm start --profile` with a typo started the whole project.**
+- Symptom: `lpm start storefront --profile backnd` printed "started storefront (profile backnd)", exit 0, and both services came up (2/2).
+- Repro: a project with profiles `backend` and `full`; start it with a misspelled profile. Seen twice.
+- Root cause: the CLI passed the name on unchecked, and the app's `services_for_profile` starts every service for a profile it doesn't know.
+- Fix: `cli/src/start.rs` checks the name against the project's profiles (or `default`) and exits 2: `no profile "backnd" in storefront` / `profiles: backend, full`. Test `a_mistyped_profile_is_refused_with_the_declared_ones`.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-01-start-profile-typo/fq-cli-01-start-profile-typo.mp4`
+
+**I2. A crashed service without a port counted as running.**
+- Symptom: payments-api's worker exits with code 1 on start (`Error: missing STRIPE_KEY`). `lpm project` and the app show it exited, but `lpm list` said 2/2 services and `lpm wait payments-api --service worker` said "ready after 0.0s".
+- Repro: start payments-api in the sample data, then run both commands. Seen twice.
+- Root cause: a portless service counted as running whenever the project's session was alive, ignoring the `ended` flag the session daemon reports for its pane.
+- Fix: `cli/src/sessions.rs` (`ended_services`), `cli/src/list.rs`, `cli/src/wait.rs`. Now 1/2, and the wait times out (exit 1) until the service runs again. Test `a_service_whose_command_ended_is_never_ready`.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-02-wait-crashed-service-and-port/fq-cli-02-wait-crashed-service-and-port.mp4`
+
+**I7. `lpm wait --port` accepted ports that can't exist.**
+- Symptom: `lpm wait --port 70000` (or `0`, `-1`) sat out the whole timeout, then exit 1.
+- Root cause: `--port` took any integer, and the port check answers "unknown" out of range, so the wait kept polling.
+- Fix: `cli/src/main.rs` limits `--port` to 1..=65535 (clap), so it fails at once with exit 2. Test in new `cli/src/main_tests.rs`.
+- Video: same as I2 (its "Ports" chapter).
+
+**I3. A paused automation showed a next run.**
+- Symptom: `lpm automations list` showed NEXT "in 5h" for the paused `nightly`; the app shows it Off, and it doesn't run.
+- Root cause: the table printed `nextFireAt` without checking whether the automation was enabled.
+- Fix: `cli/src/job.rs` shows "—" while paused; enabling it brings the time back. Test `a_paused_automation_has_no_next_run`.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-03-paused-next-run/fq-cli-03-paused-next-run.mp4`
+
+**I4. The lpm-config skill taught a command that doesn't exist.**
+- Symptom: `references/core.md` said to create a worktree with `lpm duplicate myapp --worktree --label myapp-feature`, which fails with "unexpected argument '--worktree'", exit 2.
+- Root cause: a stale line; worktrees have their own command.
+- Fix: `lpm-config/references/core.md` now says `lpm worktree myapp --label myapp-feature`; `lpm-config/SKILL.md` 1.8.2 → 1.8.3. Every other command and flag in the four skills matched `--help`.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-04-skill-worktree-command/fq-cli-04-skill-worktree-command.mp4`
+
+**I5. `lpm pair` said "this machine only" while listening on every interface.**
+- Symptom: with hosting already on 0.0.0.0 (as + › Another computer in the app sets it), `lpm pair` printed "Listening on this machine only…" while `lpm connections` said "0.0.0.0:33000 (every network interface)".
+- Root cause: the note was picked from the flags alone; a pair without `--lan` or `--bind` keeps the earlier address.
+- Fix: `cli/src/pair.rs` asks the app (`peer_state`) for the address in use and words the note for it (every interface with the firewall reminder, this machine only, or the one address). Test `the_listening_note_follows_the_address_in_use`.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-05-pair-listening-note/fq-cli-05-pair-listening-note.mp4`
+
+**I6. Check said Claude Code's hooks were fine with some missing.**
+- Symptom: with lpm's Stop and UserPromptSubmit hooks gone from Claude's settings (so a finished agent never shows Done), Settings › Agents › Claude Code progress › Check said "Hooks installed correctly". Seen twice (command and button).
+- Root cause: the check passed if any lpm hook was anywhere in the file.
+- Fix: `desktop/frontend/src-tauri/src/hooks/claude.rs` (`claude_hooks_complete`) requires lpm's entry on every event it installs, under its matcher. Test `a_missing_lpm_hook_reads_as_not_installed` in `hooks/claude_tests.rs`. Verified in the rebuilt app: "Hooks not configured" and the Reset dialog; Reset restores both hooks and keeps the user's own hook and model.
+- Video: `~/Movies/lpm-qa/fq-cli/fq-cli-06-claude-hooks-check/fq-cli-06-claude-hooks-check.mp4`
+
+Versions: `cli/Cargo.toml` 0.76.4 → 0.76.5 (and `cli/Cargo.lock`). `lpm-cli/SKILL.md` 1.26.1 → 1.26.2: the start, list, wait and automations lines say what changed.
+
+## Checks run
+- CLI: `cargo build` clean; `cargo test`: 385 + 2 + 3 passed; `cargo clippy --all-targets`: nothing new in the changed code.
+- Desktop: `cargo test --lib hooks::` 95 passed; `cargo test --lib skill` 229 passed (1 ignored); `cargo test --lib cli_install` 39 passed; debug build fine (its one warning, in `ci_watch.rs`, was already there).
+- Windows: `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu` passes for the CLI (`--all-targets`) and the desktop crate.
+- Headless Linux (Lima `lpm-linux`): `cargo check --all-targets --no-default-features --features headless` passes; its warnings are all in files this change doesn't touch.
+- Frontend: no TypeScript changed, so `vitest` and `tsc` weren't needed.
+- Each fix re-run live on instance A, before (HEAD's build) and after.
+
+## Open issues (your call)
+- **O1.** A reader that quits early (`lpm list --json | head -c 10`) makes the CLI panic ("failed printing to stdout: Broken pipe") and exit 101; `--help` promises 0, 1 or 2. The fix (default SIGPIPE handling, or checked writes everywhere) touches every command's output, so it's left open.
+- **O2.** `lpm automations stop <id>` on an idle automation says "stopping automation tick", exit 0: the app's `stop_job_run` ignores that nothing was running. `answer` on an idle one says "isn't waiting", exit 2. No cancel lingers (the next run ran normally).
+- **O3.** Agent skills go to `$HOME/.claude/skills` and `~/.agents/skills` only. A `CLAUDE_CONFIG_DIR` exported by the user's shell profile isn't covered, though the hooks are. lpm's own Claude accounts link their skills to `~/.claude/skills`, so they're fine.
+- **O4.** `lpm wait --timeout 3601` is quietly clamped to 3600, so a typo means an hour's wait with no word.
+- Smaller notes: `lpm service <unknown>` and `lpm logs --pane 9` (out of range) exit 1 rather than 2; `lpm awake 99999h` exits 1 while `25:00` exits 2; `wait --port` silently wins over a project name; `set-status` takes empty or unknown values, and custom rows are labelled "Agent"; two `lpm run`s that both ask something back to back show only the last dialog (by design: one run asks at a time); `lpm status --json` has no turn start or end times.
+
+## Not tested, and why
+- One-click install for real: it writes `/usr/local/bin/lpm` behind an admin prompt. Covered by code, its unit tests, the dev build's status and the Linux package scripts in a scratch folder.
+- "Remove app takes them out": uninstalling would trash the app. Covered by unit tests (`strip_hooks_json_*`, plugin uninstall) and code.
+- Codex hooks at startup: lesson mode skips the startup install. Covered by the `hooks::codex` unit tests.
+- Pairing end to end (a second computer joining, a phone scanning): that needs another paired instance or a phone, which is the Across devices area. Here the invites and the QR were minted, decoded and withdrawn.
+- Real Claude Code or Codex runs: replaced by the scripted stand-in.
+- One slip: early on, `lpm worktree --issue 5` ran the Mac's real `gh`. It failed unauthenticated and sent nothing, leaving only a gh device-id file in the sandboxed home. Offline gh and glab stand-ins were on PATH from then on.

@@ -11,6 +11,7 @@ use crate::ready::{self, ReadyCheck};
 use crate::service::{port_listening, service_status};
 use crate::sessions;
 use serde_json::json;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -26,8 +27,12 @@ struct WaitService {
 }
 
 impl WaitService {
-    /// `alive`: whether the project's session exists, asked once per tick.
-    fn satisfied(&self, session: &str, alive: bool) -> bool {
+    /// `alive`: whether the project's session exists, and `ended` the services
+    /// whose command has ended in it, both asked once per tick.
+    fn satisfied(&self, session: &str, alive: bool, ended: &HashSet<String>) -> bool {
+        if ended.contains(&self.name) {
+            return false;
+        }
         match &self.ready {
             Some(check) => alive && ready::passes(&check.probe, session, &self.name, &self.cmd),
             None => service_status(self.port, alive).running,
@@ -68,13 +73,21 @@ impl Target {
         match self {
             Target::Port(p) => port_listening(*p).unwrap_or(false),
             Target::Service { session, service } => {
-                service.satisfied(session, sessions::session_exists(session))
+                let (alive, ended) = session_state(session);
+                service.satisfied(session, alive, &ended)
             }
             Target::Ready { session, services } => {
-                sessions::session_exists(session) && services.iter().all(|s| s.satisfied(session, true))
+                let (alive, ended) = session_state(session);
+                alive && services.iter().all(|s| s.satisfied(session, true, &ended))
             }
         }
     }
+}
+
+/// Whether the session exists, and which services' commands have ended in it.
+fn session_state(session: &str) -> (bool, HashSet<String>) {
+    let panes = sessions::list_panes_brief(session);
+    (!panes.is_empty(), sessions::ended_services(&panes))
 }
 
 /// Decide what to wait on from the flags + the resolved project. Pure: takes
@@ -244,5 +257,15 @@ mod tests {
         assert_eq!(session, "sess");
         let names: Vec<&str> = services.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["web", "db", "queue"]);
+    }
+
+    #[test]
+    fn a_service_whose_command_ended_is_never_ready() {
+        let worker = svc("worker", 0, None);
+        let none = HashSet::new();
+        assert!(worker.satisfied("sess", true, &none));
+        let ended = HashSet::from(["worker".to_string()]);
+        assert!(!worker.satisfied("sess", true, &ended));
+        assert!(svc("web", 0, None).satisfied("sess", true, &ended));
     }
 }

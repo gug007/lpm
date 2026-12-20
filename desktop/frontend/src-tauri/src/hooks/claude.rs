@@ -101,15 +101,26 @@ pub(super) fn claude_hooks_status_at(path: &Path) -> ClaudeHooksStatus {
     };
     let hooks_installed = settings
         .get("hooks")
-        .filter(|h| h.is_object())
-        .map(has_marker)
-        .unwrap_or(false);
+        .is_some_and(claude_hooks_complete);
     ClaudeHooksStatus {
         settings_exists: true,
         hooks_installed,
         hooks_disabled: claude_hooks_disabled(&settings, claude_managed_settings().as_ref()),
         ..Default::default()
     }
+}
+
+/// Whether every event lpm reports on carries lpm's entry, under the matcher it
+/// is installed with: one missing (Stop, say) leaves that state dark however
+/// many of the others are there.
+fn claude_hooks_complete(hooks: &Value) -> bool {
+    CLAUDE_EVENTS.iter().all(|(event, matcher)| {
+        hooks[*event].as_array().is_some_and(|entries| {
+            entries
+                .iter()
+                .any(|e| has_marker(e) && e["matcher"].as_str().unwrap_or("") == *matcher)
+        })
+    })
 }
 
 /// Whether Claude runs no hooks of the user's at all: `disableAllHooks` in the

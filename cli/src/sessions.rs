@@ -38,6 +38,16 @@ pub fn session_exists(name: &str) -> bool {
     !panes_field(name, false).is_empty()
 }
 
+/// The services whose command has ended in a session: not running, whatever
+/// their session or port says.
+pub fn ended_services(panes: &[Pane]) -> std::collections::HashSet<String> {
+    panes
+        .iter()
+        .filter(|pane| pane.ended && !pane.service.is_empty())
+        .map(|pane| pane.service.clone())
+        .collect()
+}
+
 /// One live pane of a session, in creation order. Field names are the daemon's
 /// wire names (sessionproto::PaneInfo); the two that differ are renamed here.
 #[derive(Deserialize)]

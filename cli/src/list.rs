@@ -61,10 +61,15 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
             Ok(p) => {
                 let running = sessions.contains(&p.session);
                 let services_total = p.services.len();
+                let ended = if running {
+                    sessions::ended_services(&sessions::list_panes_brief(&p.session))
+                } else {
+                    HashSet::new()
+                };
                 let services_running = p
                     .services
                     .iter()
-                    .filter(|s| service_status(s.port, running).running)
+                    .filter(|s| !ended.contains(&s.name) && service_status(s.port, running).running)
                     .count();
                 let agents = statussock::list_status(&ctx.socket_path(), name)
                     .map(|entries| count_by_value(&entries));

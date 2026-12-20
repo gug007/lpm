@@ -962,3 +962,23 @@ fn claude_hooks_step_aside_under_cursor_without_running_its_payload() {
     let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), claude_code);
     assert!(msg.is_some_and(|m| m.contains(" claude_code_s1 Running ")));
 }
+
+#[test]
+fn a_missing_lpm_hook_reads_as_not_installed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = settings_at(dir.path(), "{}");
+    install_claude_hooks_at(&path).unwrap();
+    let mut v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let user = json!({ "matcher": "", "hooks": [{ "type": "command", "command": "my-hook" }] });
+    v["hooks"]["Stop"].as_array_mut().unwrap().insert(0, user.clone());
+    std::fs::write(&path, v.to_string()).unwrap();
+    assert!(claude_hooks_status_at(&path).hooks_installed, "user hooks beside lpm's");
+
+    v["hooks"]["Stop"] = json!([user]);
+    std::fs::write(&path, v.to_string()).unwrap();
+    assert!(!claude_hooks_status_at(&path).hooks_installed, "lpm's Stop is gone");
+
+    reset_claude_hooks_at(&path).unwrap();
+    assert!(claude_hooks_status_at(&path).hooks_installed);
+}
+

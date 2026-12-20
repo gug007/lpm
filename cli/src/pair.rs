@@ -60,20 +60,10 @@ pub fn run(
     println!("Paste that into lpm on the machine that will drive this one:");
     println!("click + above your projects, then Another computer.");
     println!("It can only be used once.");
-    match bind {
-        Some(addr) => {
-            println!();
-            println!("Listening on {addr} only.");
-        }
-        None if !lan => {
-            println!();
-            println!("Listening on this machine only. If the other machine reaches you over a");
-            println!("tunnel, that is what you want. Otherwise pass --bind <address> to listen");
-            println!("on one interface, or --lan for every interface — on a public IP, check");
-            println!("the firewall before you do.");
-        }
-        None => {}
-    }
+    let flagged = bind.or(lan.then_some("0.0.0.0")).map(String::from);
+    let listening = flagged.or_else(|| listening_on(ctx)).unwrap_or_default();
+    println!();
+    println!("{}", listening_note(&listening));
     println!();
     println!("  code       {code}");
     println!("  port       {port}");
@@ -84,6 +74,28 @@ pub fn run(
         println!("tunnel or a private network, pair over that address instead.");
     }
     Ok(())
+}
+
+/// The address the host listens on now. A pair without --lan or --bind keeps
+/// the one set before, and Another computer in the app sets every interface.
+fn listening_on(ctx: &Ctx) -> Option<String> {
+    let reply = control::send_command(ctx, "peer_state").ok()?;
+    let state = control::parse_json(&reply).ok()?;
+    state["host"]["bindAddress"].as_str().map(String::from)
+}
+
+fn listening_note(addr: &str) -> String {
+    match addr {
+        "0.0.0.0" => "Listening on every network interface. On a public IP, check the firewall,\n\
+or pass --bind <address> to listen on one interface."
+            .to_string(),
+        "" | "127.0.0.1" | "localhost" => "Listening on this machine only. If the other machine reaches you over a\n\
+tunnel, that is what you want. Otherwise pass --bind <address> to listen\n\
+on one interface, or --lan for every interface — on a public IP, check\n\
+the firewall before you do."
+            .to_string(),
+        addr => format!("Listening on {addr} only."),
+    }
 }
 
 /// What this machine hosts and what it connects to — the Another computer and
@@ -288,6 +300,13 @@ fn platform_suffix(row: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_listening_note_follows_the_address_in_use() {
+        assert!(listening_note("0.0.0.0").starts_with("Listening on every network interface."));
+        assert!(listening_note("127.0.0.1").starts_with("Listening on this machine only."));
+        assert_eq!(listening_note("100.64.0.7"), "Listening on 100.64.0.7 only.");
+    }
 
     #[test]
     fn a_connected_computer_says_what_agents_may_copy() {
