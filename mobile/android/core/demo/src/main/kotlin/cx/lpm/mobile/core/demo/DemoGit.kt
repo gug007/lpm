@@ -213,11 +213,12 @@ private fun DemoServer.registerGitDraftHandlers() {
             repo.ahead = 0
             repo.hasUpstream = true
             repo.aheadByBranch += repo.branch to 0
+            val title = o.string("title")?.takeIf { it.isNotEmpty() } ?: demoPrDraft(repo).first
             mapOf(
                 "t" to "gitCreatePr",
                 "project" to project,
                 "ok" to true,
-                "url" to "https://github.com/demo/storefront/pull/42"
+                "url" to demoOpenPr(project, title)
             )
         }
     }

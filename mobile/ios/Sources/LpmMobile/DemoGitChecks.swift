@@ -6,9 +6,11 @@ import Foundation
 /// merging it leaves storefront without CI. Merge When Checks Pass, armed while
 /// they run, merges it 4 seconds after they pass. Keep fixing until green plays two
 /// rounds over 28 seconds and ends with the checks passing. Mirrored in the
-/// Android demo.
+/// Android demo. A pull request opened from the phone starts its checks over: they
+/// run for 15 seconds, then pass.
 extension DemoServer {
     private static let rerunSeconds: TimeInterval = 6
+    private static let createdSeconds: TimeInterval = 15
     /// How long an armed Merge When Checks Pass waits after the checks pass, as the
     /// Mac's next look at GitHub would.
     private static let armedMergeSeconds: TimeInterval = 4
@@ -73,6 +75,15 @@ extension DemoServer {
                         "deletedBranch": deleteBranch]
             }
         }
+    }
+
+    /// The pull request the phone just opened, its checks only starting; its address.
+    func demoOpenPr(_ project: String, title: String) -> String {
+        let url = "https://github.com/demo/\(project)/pull/42"
+        world.ciCreated[project] = DemoCreatedPr(url: url, title: title, branch: world.git[project]?.branch ?? "")
+        world.ciRerunAt[project] = Date().addingTimeInterval(Self.createdSeconds - Self.rerunSeconds)
+        world.ciMerged.remove(project)
+        return url
     }
 
     private func startDemoFixLoop(_ project: String, agent: String) {
@@ -151,10 +162,30 @@ extension DemoServer {
         default:
             break
         }
+        if project != "storefront", let pr = world.ciCreated[project], !world.ciMerged.contains(project),
+           pr.branch == world.git[project]?.branch {
+            let running = world.ciRerunAt[project].map { Date().timeIntervalSince($0) < Self.rerunSeconds } ?? false
+            let checks = ["test", "lint"].enumerated().map { index, name in
+                ["name": name, "workflow": "CI", "state": running ? "pending" : "pass",
+                 "url": "https://github.com/demo/\(project)/actions/runs/7101/job/\(index + 1)"]
+            }
+            reply["commit"] = NSNull()
+            reply["pr"] = ["number": 42, "url": pr.url, "title": pr.title, "isDraft": false, "checks": checks,
+                           "merge": ["mergeable": "MERGEABLE", "state": running ? "UNSTABLE" : "CLEAN", "review": "",
+                                     "head": "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80", "base": "main",
+                                     "methods": ["merge", "squash", "rebase"], "deletesBranch": false]]
+        }
         if let loop = demoFixLoop(project) { reply["fixLoop"] = loop }
         if let watch = world.ciMergeWatch[project] { reply["mergeWatch"] = watch }
         return reply
     }
+}
+
+/// A pull request opened from the phone in the demo.
+struct DemoCreatedPr {
+    let url: String
+    let title: String
+    let branch: String
 }
 
 /// A demo Keep fixing until green run: two rounds, then green.

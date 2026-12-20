@@ -37,4 +37,9 @@ tags: [demo, git]
     visible: "Pull request created"
     timeout: 10000
 - assertVisible: "https://github.com/demo/storefront/pull/42"
+# Its checks have only started, and the sheet offers to merge once they pass.
+- extendedWaitUntil:
+    visible: "1 running"
+    timeout: 10000
+- assertVisible: "Merge When Checks Pass"
 - takeScreenshot: 3-created

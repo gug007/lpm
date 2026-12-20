@@ -7,6 +7,8 @@ struct GitMergeSection: View {
     @Environment(AppModel.self) private var model
     let project: String
     let checks: GitChecks
+    /// On the sheet that created the pull request, which can close while the Mac waits.
+    var closable = false
 
     @AppStorage("gitMerge.method") private var methodRaw = GitMergeMethod.squash.rawValue
     @State private var deleteBranch = true
@@ -23,7 +25,8 @@ struct GitMergeSection: View {
         if store.canMerge, store.merged[project] == nil, let pr = checks.pr, let status = checks.mergeStatus {
             Section {
                 if let watch = armed(pr) {
-                    ArmedMergeRow(text: watch.armedText(base: baseName, site: pr.site))
+                    ArmedMergeRow(text: watch.armedText(base: baseName, site: pr.site)
+                                  + (closable ? " You can close this sheet." : ""))
                     cancelButton
                 } else {
                     MergeStatusRow(status: status)

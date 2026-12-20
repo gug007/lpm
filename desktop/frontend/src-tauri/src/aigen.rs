@@ -1183,13 +1183,9 @@ Rules:
 - Output ONLY raw YAML. No markdown code fences. No explanation. No preamble. No trailing text.
 "#;
 
-fn build_pr_prompt(base: &str, instructions: &str, diff: &str, commit_log: &str) -> String {
+fn build_pr_prompt(base: &str, rules: &str, diff: &str, commit_log: &str) -> String {
     let mut p = base.to_string();
-    if !instructions.is_empty() {
-        p.push_str(&format!(
-            "Additional instructions from the user:\n{instructions}\n\n"
-        ));
-    }
+    p.push_str(rules);
     if !commit_log.is_empty() {
         p.push_str(&format!("Commits:\n{commit_log}\n"));
     }
@@ -1273,13 +1269,12 @@ pub fn generate_commit_message(
     gen_id: String,
 ) -> Result<String, String> {
     let diff = commit_diff(&cwd, files)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "commit");
     let mut prompt = COMMIT_MSG_PROMPT.to_string();
-    if !instr.is_empty() {
-        prompt.push_str(&format!(
-            "Additional instructions from the user:\n{instr}\n\n"
-        ));
-    }
+    prompt.push_str(&crate::instruction_rules::prompt_block(
+        &project_name,
+        "commit",
+        &cwd,
+    ));
     let task = task_description.trim();
     if !task.is_empty() {
         prompt.push_str(&format!(
@@ -1311,8 +1306,8 @@ pub fn generate_pr_title(
     gen_id: String,
 ) -> Result<String, String> {
     let (diff, log) = pr_diff_and_log(&cwd, &base)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "pr-title");
-    let prompt = build_pr_prompt(PR_TITLE_PROMPT, &instr, &diff, &log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "pr-title", &cwd);
+    let prompt = build_pr_prompt(PR_TITLE_PROMPT, &rules, &diff, &log);
     run_ai(
         &app,
         &cli,
@@ -1337,8 +1332,8 @@ pub fn generate_pr_description(
     gen_id: String,
 ) -> Result<String, String> {
     let (diff, log) = pr_diff_and_log(&cwd, &base)?;
-    let instr = crate::templates::resolve_instructions(&project_name, "pr-description");
-    let prompt = build_pr_prompt(PR_DESCRIPTION_PROMPT, &instr, &diff, &log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "pr-description", &cwd);
+    let prompt = build_pr_prompt(PR_DESCRIPTION_PROMPT, &rules, &diff, &log);
     run_ai(
         &app,
         &cli,
@@ -1376,8 +1371,8 @@ pub fn generate_branch_name(
         return Err("no changes to summarize".into());
     }
     let diff = truncate_diff(&diff, MAX_BRANCH_DIFF);
-    let instr = crate::templates::resolve_instructions(&project_name, "branch-name");
-    let prompt = build_pr_prompt(BRANCH_NAME_PROMPT, &instr, &diff, &commit_log);
+    let rules = crate::instruction_rules::prompt_block(&project_name, "branch-name", &cwd);
+    let prompt = build_pr_prompt(BRANCH_NAME_PROMPT, &rules, &diff, &commit_log);
     run_ai(
         &app,
         &cli,

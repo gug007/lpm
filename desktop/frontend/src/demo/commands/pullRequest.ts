@@ -136,7 +136,7 @@ export const pullRequestCommands: CommandMap = {
       merge: {
         mergeable: "MERGEABLE",
         state: msLeft(pr, state) === 0 ? "CLEAN" : "BLOCKED",
-        review: "APPROVED",
+        review: pr.review?.state === "approved" ? "APPROVED" : "",
         head: branch,
         base: pr.base,
         methods: ["squash", "merge", "rebase"],

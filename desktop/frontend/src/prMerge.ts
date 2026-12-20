@@ -146,7 +146,7 @@ export function armedText(
   return `${MERGE_METHOD_LABEL[watch.method]} once the running checks pass${bypass}${branch}. Stops if a check fails.`;
 }
 
-export function mergedText(branch: string, deletedBranch: boolean): string {
+export function mergedText(branch: string, deletedBranch: boolean, site = "GitHub"): string {
   const stays = branch ? `This checkout stays on ${branch}.` : "This checkout stays as it is.";
-  return deletedBranch ? `Its branch was deleted on GitHub. ${stays}` : stays;
+  return deletedBranch ? `Its branch was deleted on ${site}. ${stays}` : stays;
 }

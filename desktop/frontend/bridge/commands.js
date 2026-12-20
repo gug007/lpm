@@ -1424,6 +1424,12 @@ export function ReadPRTitleInstructions() {
 export function ReadProjectInstructions(project, key) {
   return invoke("read_project_instructions", { project, key });
 }
+export function ReadRepoRules(project) {
+  return invoke("read_repo_rules", { project });
+}
+export function SetUseGlobalInstructions(project, on) {
+  return invoke("set_use_global_instructions", { project, on });
+}
 export function ReadRepoConfig(name) {
   return invoke("read_repo_config", { name });
 }

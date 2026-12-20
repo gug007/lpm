@@ -3,13 +3,23 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const saved = vi.hoisted(() => ({ texts: {} as Record<string, string> }));
+const saved = vi.hoisted(() => ({
+  texts: {} as Record<string, string>,
+  globalCommit: "",
+  rules: null as { useGlobal: boolean; files: Record<string, string[]> } | null,
+}));
 
 vi.mock("../../bridge/commands", () =>
   new Proxy(
     {
       ReadProjectInstructions: (_project: string, key: string) =>
         Promise.resolve(saved.texts[key] ?? ""),
+      ReadCommitInstructions: () => Promise.resolve(saved.globalCommit),
+      ReadRepoRules: () => (saved.rules ? Promise.resolve({ ...saved.rules }) : Promise.reject("unknown command")),
+      SetUseGlobalInstructions: (_project: string, on: boolean) => {
+        saved.rules!.useGlobal = on;
+        return Promise.resolve(null);
+      },
     },
     {
       has: () => true,
@@ -22,13 +32,14 @@ vi.mock("../../bridge/commands", () =>
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
 import { ProjectAIInstructions } from "./ProjectAIInstructions";
-import { instructionState } from "./useProjectInstructionStates";
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
   saved.texts = {};
+  saved.globalCommit = "";
+  saved.rules = { useGlobal: true, files: {} };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -53,19 +64,6 @@ function row(label: string): HTMLElement {
   return title!.closest(".justify-between") as HTMLElement;
 }
 
-describe("instructionState", () => {
-  it("is custom once any text has a non-blank line", () => {
-    expect(instructionState(["", "\n  \n  Keep titles short\nUse the ticket id"])).toEqual({
-      custom: true,
-      text: "Keep titles short\nUse the ticket id",
-    });
-  });
-
-  it("treats blank and whitespace-only texts as the defaults", () => {
-    expect(instructionState(["", "  \n\t"])).toEqual({ custom: false });
-  });
-});
-
 describe("ProjectAIInstructions", () => {
   it("marks a customized row and previews its lines", async () => {
     saved.texts.commit = "Conventional commits.\nMention the ticket.";
@@ -78,12 +76,12 @@ describe("ProjectAIInstructions", () => {
     expect(commit.querySelector("button")!.textContent).toBe("Edit");
   });
 
-  it("labels rows that use the global default, previews it and offers to customize them", async () => {
+  it("labels rows that use lpm's default, previews it and offers to customize them", async () => {
     saved.texts.commit = "Conventional commits.";
     await render();
 
     const branch = row("Branch name instructions");
-    expect(branch.textContent).toContain("Global default");
+    expect(branch.textContent).toContain("Default");
     expect(branch.textContent).toContain("Use kebab-case");
     expect(chip(branch)).toBe(false);
     expect(branch.querySelector("button")!.textContent).toBe("Customize");
@@ -94,5 +92,30 @@ describe("ProjectAIInstructions", () => {
     await render();
 
     expect(row("PR instructions").textContent).toContain("List the migrations.");
+  });
+
+  it("goes by the repo's rules once the global instructions are turned off", async () => {
+    saved.globalCommit = "Be terse.";
+    saved.rules = { useGlobal: true, files: { commit: ["AGENTS.md", "commitlint.config.js"] } };
+    await render();
+    expect(row("Commit instructions").textContent).toContain("Be terse.");
+
+    const toggle = container.querySelector('[role="switch"]') as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await act(async () => toggle.click());
+
+    expect(saved.rules.useGlobal).toBe(false);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    const commit = row("Commit instructions");
+    expect(commit.textContent).toContain("Repo rules");
+    expect(commit.textContent).toContain("Follows AGENTS.md and commitlint.config.js, then lpm's default.");
+  });
+
+  it("has no switch for a connected computer whose lpm doesn't know it", async () => {
+    saved.globalCommit = "Be terse.";
+    saved.rules = null;
+    await render();
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+    expect(row("Commit instructions").textContent).toContain("Global");
   });
 });

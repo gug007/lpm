@@ -1,7 +1,6 @@
 package cx.lpm.mobile.feature.git.pr
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,10 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -33,8 +30,6 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.CapsuleButton
-import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
@@ -48,6 +43,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.feature.git.R
+import cx.lpm.mobile.feature.git.auto.OpenLinkRow
 import cx.lpm.mobile.feature.git.ui.AILimitContext
 import cx.lpm.mobile.feature.git.ui.AILimitSection
 import cx.lpm.mobile.feature.git.ui.BarSpinner
@@ -59,6 +55,7 @@ fun GitPrRoute(
     key: GitPullRequestKey,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    createdMerge: @Composable (url: String) -> Unit = {},
     viewModel: GitPrViewModel = hiltViewModel<GitPrViewModel, GitPrViewModel.Factory>(
         creationCallback = { it.create(key) }
     )
@@ -83,7 +80,8 @@ fun GitPrRoute(
             retry = viewModel::generate,
             dismiss = viewModel::dismissAILimit,
             loadAccounts = viewModel::loadClaudeAccounts
-        )
+        ),
+        createdMerge = createdMerge
     )
     state.error?.let { error ->
         LpmAlert(
@@ -97,7 +95,7 @@ fun GitPrRoute(
 
 /**
  * "Pull Request" (iOS `GitPrSheet`): Cancel, the title and description with "Generate
- * with AI", and Create; once created, the link with Done.
+ * with AI", and Create; once created, the link and [createdMerge] with Done.
  */
 @Composable
 fun GitPrSheet(
@@ -109,15 +107,10 @@ fun GitPrSheet(
     onGenerate: () -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
-    limit: PrLimitActions = PrLimitActions()
+    limit: PrLimitActions = PrLimitActions(),
+    createdMerge: @Composable (url: String) -> Unit = {}
 ) {
-    // Once created there's no form, so the sheet takes the plain background.
-    val plain = if (state.createdUrl != null) {
-        Modifier.background(LpmTheme.colors.systemBackground)
-    } else {
-        Modifier
-    }
-    Column(modifier.fillMaxSize().then(plain)) {
+    Column(modifier.fillMaxSize()) {
         SheetBar(
             title = stringResource(R.string.git_pr_title),
             leading = {
@@ -151,7 +144,7 @@ fun GitPrSheet(
         )
         val url = state.createdUrl
         if (url != null) {
-            Created(url)
+            Created(url) { createdMerge(url) }
         } else {
             PrForm(state, onTitle, onBody, onCloseIssue, onGenerate, limit)
         }
@@ -265,15 +258,34 @@ private fun GenerateRow(generating: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The created pull request: its link, selectable, and Open. */
+/** The created pull request: its link, selectable, and Open, then [merge]. */
 @Composable
-private fun Created(url: String) {
-    val uriHandler = LocalUriHandler.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        EmptyState(
-            title = stringResource(R.string.git_pr_created),
-            icon = painterResource(DesignR.drawable.ic_verified_fill),
-            description = {
+private fun Created(url: String, merge: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(top = ListDefaults.ContentTopPadding + 16.dp, bottom = 24.dp)
+    ) {
+        ListSection {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 21.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_check_circle_fill),
+                    contentDescription = null,
+                    tint = LpmTheme.colors.green,
+                    modifier = Modifier.size(45.dp)
+                )
+                Text(
+                    text = stringResource(R.string.git_pr_created),
+                    style = LpmTheme.typography.headline,
+                    textAlign = TextAlign.Center
+                )
                 SelectionContainer {
                     Text(
                         text = url,
@@ -282,23 +294,9 @@ private fun Created(url: String) {
                         textAlign = TextAlign.Center
                     )
                 }
-            },
-            actions = {
-                CapsuleButton(
-                    text = stringResource(R.string.git_pr_open),
-                    onClick = { runCatching { uriHandler.openUri(url) } },
-                    prominent = true,
-                    textStyle = LpmTheme.typography.body,
-                    leading = {
-                        Icon(
-                            painter = painterResource(DesignR.drawable.ic_explore),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                )
             }
-        )
+            OpenLinkRow(stringResource(R.string.git_pr_open), url)
+        }
+        merge()
     }
 }

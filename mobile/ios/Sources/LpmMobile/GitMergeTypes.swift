@@ -115,6 +115,14 @@ struct MergedPullRequest: Equatable, ForgeRef {
     var isGitLab = false
 }
 
+/// The number in a pull request's address: `…/pull/42`, or `…/merge_requests/42` on GitLab.
+func pullRequestNumber(_ url: String) -> Int? {
+    let parts = url.split(separator: "/")
+    guard let at = parts.lastIndex(where: { $0 == "pull" || $0 == "merge_requests" }), at + 1 < parts.count
+    else { return nil }
+    return Int(parts[at + 1].prefix { $0.isNumber })
+}
+
 extension GitChecks {
     /// GitHub can't merge the open pull request because it conflicts with its base.
     var conflicts: Bool {

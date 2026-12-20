@@ -187,8 +187,9 @@ extension DemoServer {
                 repo.hasUpstream = true
                 repo.aheadByBranch[repo.branch] = 0
                 self.world.git[project] = repo
+                let title = (o["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? self.demoPrDraft(repo).title
                 return ["t": "gitCreatePr", "project": project, "ok": true,
-                        "url": "https://github.com/demo/storefront/pull/42"]
+                        "url": self.demoOpenPr(project, title: title)]
             }
         }
         register("gitWatch") { [weak self] o in

@@ -61,10 +61,16 @@ internal class CiMergeActions(
  * The CI sheet's last step (iOS `GitMergeSection`): merging the branch's open pull
  * request once GitHub says it can go, with a method the repository allows and its
  * branch deleted on GitHub, or once its running checks pass, or past the rules holding
- * it back. The Mac's working copy stays as it is.
+ * it back. The Mac's working copy stays as it is. [closable] on the sheet that created the
+ * pull request, which can close while the Mac waits.
  */
 @Composable
-internal fun GitMergeSection(state: GitChecksUiState, checks: GitChecks, actions: CiMergeActions) {
+internal fun GitMergeSection(
+    state: GitChecksUiState,
+    checks: GitChecks,
+    actions: CiMergeActions,
+    closable: Boolean = false
+) {
     var deleteBranch by remember { mutableStateOf(true) }
     val pr = checks.pr ?: return
     val status = checks.mergeStatus
@@ -100,7 +106,10 @@ internal fun GitMergeSection(state: GitChecksUiState, checks: GitChecks, actions
         footerColor = if (error != null) colors.red else colors.secondaryLabel
     ) {
         if (armed != null) {
-            ArmedMergeRow(armed.armedText(offer.baseName, pr.site))
+            val text = armed.armedText(offer.baseName, pr.site)
+            ArmedMergeRow(
+                if (closable) stringResource(R.string.ci_merge_armed_closable, text) else text
+            )
             CancelMergeButton(busy = state.arming, onClick = actions.cancelWhenReady)
             return@ListSection
         }

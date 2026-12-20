@@ -29,6 +29,12 @@ final class GitChecksStore {
 
     func checks(_ project: String) -> GitChecks? { results[project] }
 
+    /// The checks of the pull request at `url`; nil while the branch has another one.
+    func checks(_ project: String, ofPullRequest url: String) -> GitChecks? {
+        guard let checks = results[project], let pr = checks.pr, pr.number == pullRequestNumber(url) else { return nil }
+        return checks
+    }
+
     func load(_ project: String) {
         guard available else { return }
         client?.requestGitChecks(project: project)

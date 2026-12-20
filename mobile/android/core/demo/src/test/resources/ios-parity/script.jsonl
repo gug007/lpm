@@ -367,6 +367,7 @@
 {"at": 26450, "frame": {"t": "answerJobQuestion", "project": "blog", "jobId": "release-notes", "askId": "release-notes-v24", "answers": {"q1": false}}}
 {"at": 26450, "frame": {"t": "jobs"}}
 {"at": 27000, "frame": {"t": "runJob", "project": "blog", "jobId": "weekly-deps"}}
+{"at": 29500, "frame": {"t": "gitChecks", "project": "work-copy"}}
 {"at": 30000, "frame": {"t": "gitAutoState", "project": "work-copy"}}
 {"at": 30000, "frame": {"t": "jobLiveOutput", "project": "blog", "jobId": "weekly-deps"}}
 {"at": 31000, "frame": {"t": "tellWhen", "project": "storefront", "terminal": "demo-storefront-1", "run": "demo-2"}}
@@ -416,11 +417,13 @@
 {"at": 43000, "frame": {"t": "ciFixLoop", "project": "api-gateway", "on": false}}
 {"at": 43500, "frame": {"t": "gitChecks", "project": "api-gateway"}}
 {"at": 43500, "frame": {"t": "ciFixLoop", "project": "nope", "on": false}}
+{"at": 44000, "frame": {"t": "gitChecks", "project": "work-copy"}}
 {"at": 44150, "frame": {"t": "closeTerminal", "project": "storefront", "id": "demo-storefront-claude", "whenDone": true}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "nope"}}
 {"at": 44160, "frame": {"t": "revealTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
 {"at": 44170, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "nope", "whenDone": true}}
+{"at": 44200, "frame": {"t": "gitMergePr", "project": "work-copy", "number": 42, "method": "squash", "head": "5d1f0a7", "deleteBranch": true}}
 {"at": 44400, "frame": {"t": "agentDialog", "project": "storefront", "terminalId": "demo-storefront-claude"}}
 {"at": 44400, "frame": {"t": "agentDialog", "project": "storefront", "terminalId": "demo-storefront-1", "reqId": "d1"}}
 {"at": 44400, "frame": {"t": "agentDialog", "project": "nope", "terminalId": "x"}}
@@ -448,6 +451,7 @@
 {"at": 46000, "frame": {"t": "gitAuto", "project": "nope", "kind": "commit", "nonce": "n4"}}
 {"at": 46000, "frame": {"t": "gitAuto", "project": "mobile-app", "kind": "weird", "nonce": "n5"}}
 {"at": 46000, "frame": {"t": "gitAuto", "project": "api-gateway", "kind": "pr", "nonce": "n6"}}
+{"at": 46000, "frame": {"t": "gitChecks", "project": "work-copy"}}
 {"at": 47000, "frame": {"t": "status", "project": "storefront"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}
