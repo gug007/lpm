@@ -115,6 +115,18 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
     }
 }
 
+/// Why ssh gave up on the forward to a host that was already set up: the
+/// sentence the setup has for that failure, or ssh's own last line that says
+/// something. `None` when ssh said nothing.
+pub fn tunnel_words(target: &SshTarget, stderr: &str) -> Option<String> {
+    let said = stderr.lines().rev().map(str::trim).find(|line| {
+        !line.is_empty()
+            && !line.starts_with('@')
+            && !line.starts_with("Warning: Permanently added")
+    })?;
+    Some(plain_words(target, &classify(stderr), said))
+}
+
 /// A password went in through the askpass helper and the server still said no,
 /// in a way other than a wrong password.
 pub fn password_not_offered(target: &SshTarget, declined: Option<&str>) -> String {
@@ -279,6 +291,35 @@ mod tests {
             words("kex_exchange_identification: read: Connection reset"),
             "kex_exchange_identification: read: Connection reset"
         );
+    }
+
+    #[test]
+    fn a_dropped_tunnel_says_what_ssh_said() {
+        let t = target();
+        let changed = "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n\
+                       @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n\
+                       @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n\
+                       Host key for build-box has changed and you have requested strict checking.\n\
+                       Host key verification failed.\n";
+        assert!(tunnel_words(&t, changed)
+            .unwrap()
+            .contains("ssh-keygen -R build-box"));
+        assert!(tunnel_words(
+            &t,
+            "ssh: connect to host build-box port 22: Operation timed out\r\n"
+        )
+        .unwrap()
+        .starts_with("build-box didn't answer"));
+        assert_eq!(
+            tunnel_words(
+                &t,
+                "Warning: Permanently added 'build-box' (ED25519) to the list of known hosts.\n\
+                 deploy@build-box: Permission denied (publickey,password).\n"
+            )
+            .as_deref(),
+            Some("deploy@build-box: Permission denied (publickey,password).")
+        );
+        assert_eq!(tunnel_words(&t, "\n  \n"), None);
     }
 
     #[test]

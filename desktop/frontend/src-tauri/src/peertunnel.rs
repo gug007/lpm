@@ -369,13 +369,14 @@ fn set_down(inner: &Inner, err: &str) {
 fn spawn_forward(inner: &Inner) -> Result<(), String> {
     let local = free_local_port()?;
     let args = ssh_forward_args(&inner.target, local, inner.remote_port);
-    let child = crate::osproc::command("ssh")
+    let mut child = crate::osproc::command("ssh")
         .args(&args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not run ssh: {e}"))?;
+    let stderr = child.stderr.take().map(crate::peersshrun::Tail::drain);
     #[cfg(windows)]
     crate::sshjob::tie_to_app(&child);
     *inner.child.lock().unwrap() = Some(child);
@@ -389,10 +390,14 @@ fn spawn_forward(inner: &Inner) -> Result<(), String> {
         // ssh exiting during setup is the informative case: BatchMode refused,
         // host unknown, forward rejected. Report that rather than a timeout.
         if let Some(status) = child_exited(inner) {
-            return Err(match status {
-                Some(code) => format!("ssh exited with code {code}"),
-                None => "ssh exited".to_string(),
-            });
+            let said = stderr.map_or_else(Vec::new, |t| t.collect(crate::peersshrun::PIPE_GRACE));
+            return Err(
+                crate::peersshexplain::tunnel_words(&inner.target, &said.join("\n"))
+                    .unwrap_or_else(|| match status {
+                        Some(code) => format!("ssh exited with code {code}"),
+                        None => "ssh exited".to_string(),
+                    }),
+            );
         }
         if port_accepts(local) {
             inner.local_port.store(local, Ordering::SeqCst);

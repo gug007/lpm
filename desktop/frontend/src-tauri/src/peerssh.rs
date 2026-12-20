@@ -45,7 +45,8 @@ const HOSTING_POLL: Duration = Duration::from_secs(2);
 /// resolve and refused connections — unlike `-q`, which would blank stderr and
 /// leave the callers below with no cause to report at all. Set here rather than
 /// in `ssh_common_args` so the forward keeps ssh's chattier account of why a
-/// tunnel died, which nobody shows a user.
+/// tunnel died: "Connection reset by …" is logged below ERROR, and
+/// `peersshexplain::tunnel_words` steps over the notice instead.
 fn ssh_base_args(target: &SshTarget) -> Vec<String> {
     let mut args = ssh_common_args();
     args.push("-o".into());

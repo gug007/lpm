@@ -23,7 +23,7 @@ const SHOWN_LINES: usize = 30;
 const POLL: Duration = Duration::from_millis(250);
 /// The pipe normally closes the moment the command exits. This only matters when
 /// something it left behind (an ssh ProxyCommand, say) still holds it open.
-const PIPE_GRACE: Duration = Duration::from_secs(2);
+pub(crate) const PIPE_GRACE: Duration = Duration::from_secs(2);
 
 /// needrestart's report headings, matched whole. Its items follow indented.
 const REPORT_HEADINGS: &[&str] = &[
@@ -40,20 +40,20 @@ const REPORT_HEADINGS: &[&str] = &[
 ];
 
 /// The last lines a pipe carried, read on a thread of their own.
-struct Tail {
+pub(crate) struct Tail {
     lines: Arc<Mutex<VecDeque<String>>>,
     reader: JoinHandle<()>,
 }
 
 impl Tail {
-    fn drain(pipe: impl Read + Send + 'static) -> Self {
+    pub(crate) fn drain(pipe: impl Read + Send + 'static) -> Self {
         let lines = Arc::new(Mutex::new(VecDeque::new()));
         let sink = lines.clone();
         let reader = std::thread::spawn(move || read_lines(pipe, |line| push_line(&sink, line)));
         Tail { lines, reader }
     }
 
-    fn collect(self, grace: Duration) -> Vec<String> {
+    pub(crate) fn collect(self, grace: Duration) -> Vec<String> {
         wait_for(&self.reader, grace);
         let lines = self.lines.lock().unwrap();
         lines.iter().cloned().collect()

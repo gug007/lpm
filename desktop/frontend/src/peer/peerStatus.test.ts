@@ -122,4 +122,9 @@ describe("peerDownCopy", () => {
     );
     expect(peerDownCopy("Studio", null)).toEqual({ title: "Studio disconnected", detail: "Reconnecting…", fix: "reconnect" });
   });
+
+  it("doesn't double the full stop of a reason that is a whole sentence", () => {
+    const status = peerStatus(peer({ lastError: "Studio didn't answer. Check that it's on." }));
+    expect(peerDownCopy("Studio", status).detail).toBe("Studio didn't answer. Check that it's on. Trying again…");
+  });
 });

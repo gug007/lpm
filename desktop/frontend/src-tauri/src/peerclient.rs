@@ -2019,6 +2019,9 @@ const IDENTITY_UNVERIFIED: &str =
 const HANDSHAKE_HUNG_UP: &str =
     "the connection closed before that machine answered — lpm may not be running there";
 const HANDSHAKE_SILENT: &str = "something is listening on that port, but it never answered as lpm";
+/// The same silence from a machine this one is paired with, on the port it paired
+/// on: far likelier its own lpm, stuck or busy, than a stranger.
+const PAIRED_SILENT: &str = "Not responding — lpm there may be busy or stuck";
 
 /// One client connection's transport: a raw socket (legacy plaintext host) or a
 /// pinned/captured TLS session. One concrete type keeps the session loop monomorphic.
@@ -2136,6 +2139,9 @@ fn handshake_error(e: &io::Error, mismatch_err: &str) -> String {
         | io::ErrorKind::ConnectionReset
         | io::ErrorKind::ConnectionAborted
         | io::ErrorKind::BrokenPipe => HANDSHAKE_HUNG_UP.to_string(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut if mismatch_err == IDENTITY_CHANGED => {
+            PAIRED_SILENT.to_string()
+        }
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => HANDSHAKE_SILENT.to_string(),
         _ => format!("could not open a secure connection: {e}"),
     }
@@ -2369,18 +2375,7 @@ fn persist_entry(hub: &PeerClientHub, slug: &str, change: impl FnOnce(&mut PeerE
 /// an upgrade they are all new, and saving more than once would write the config
 /// and wake every listener repeatedly for a single event.
 fn persist_host_report(hub: &PeerClientHub, slug: &str, ready: &Value) {
-    let mut cfg = hub.inner.config.lock().unwrap();
-    let changed = match cfg.peers.iter_mut().find(|p| p.slug == slug) {
-        Some(p) => apply_host_report(p, ready),
-        None => false,
-    };
-    if !changed {
-        return;
-    }
-    let snapshot = cfg.clone();
-    drop(cfg);
-    let _ = peer::save_config(&snapshot);
-    emit_state_changed(hub);
+    persist_entry(hub, slug, |p| apply_host_report(p, ready));
 }
 
 /// An empty string means "not reported", never "cleared". `hostHeadless` is taken
@@ -4446,6 +4441,8 @@ mod tests {
         for kind in [io::ErrorKind::WouldBlock, io::ErrorKind::TimedOut] {
             let e = handshake_error(&io::Error::from(kind), IDENTITY_UNVERIFIED);
             assert_eq!(e, HANDSHAKE_SILENT, "{kind:?}");
+            let e = handshake_error(&io::Error::from(kind), IDENTITY_CHANGED);
+            assert_eq!(e, PAIRED_SILENT, "{kind:?}");
         }
         // A TLS-level failure that isn't about the certificate is neither: say what
         // happened rather than picking one of the two wrong answers.

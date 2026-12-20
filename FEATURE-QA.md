@@ -1765,3 +1765,106 @@ Kokoro-82M voice. All fixes are uncommitted.
   "Create invite" with no word that it was used.
 - A pairing error shows twice while the Add a Mac dialog is open: in the dialog and under
   Your Macs behind it.
+
+# Feature QA: Connections (Mac ↔ Mac and Linux hosts)
+
+Area: + above your projects → Another computer / Server, and Settings → Connections. Tested on
+`749070fb8`.
+
+Setup: debug builds of this duplicate, three sandboxed instances (own `LPM_DIR`s under
+`/Users/Shared/lpm-qa/fq-conn`, sample projects only, daily ping and crash reports off), the
+duplicate's own Vite, and a headless Linux host built from this duplicate and installed in the
+`lpm-linux` Lima VM (its earlier `/root/.lpm` set aside and put back afterwards). SSH to the VM
+went through a private config and known_hosts, never `~/.ssh`. No real Mac nearby was connected
+to. All fixes are uncommitted.
+
+## Cases tested
+
+| Case | Result |
+| --- | --- |
+| Pair two Macs with an invite; config sync prompt | Pass |
+| Paired Mac quits → "Refused the connection"; relaunch → back in ~21 s | Pass |
+| Paired Mac's lpm frozen (SIGSTOP) → "Not responding" at ~12 s, disconnected at ~60 s, back after resume | Pass after fix #2 |
+| Host turns Allow control off/on; client turns the host Off/On | Pass |
+| Client relaunch → reconnects within 3 s | Pass |
+| Terminal on the host across a 75 s freeze: ticks 1–128, no gap, no duplicate | Pass |
+| Host removes the client → host disappears from the client; pair again with a new invite | Pass |
+| Pair again with an existing pairing → no duplicate on either side | Pass |
+| Second client on the same host; client removes the host → host forgets that client only | Pass |
+| Host changes its port while paired | Pass after fix #3 (Connected Macs #3) |
+| Pairing failures: used or wrong code (clear message), host refusing, nothing on the port, non-lpm program on the port | Pass after fix #4 (Connected Macs #5) |
+| Server setup failures: unknown name, unreachable address, wrong user, new host key trust prompt | Pass |
+| Linux host: tunnel killed (2.5 s), `systemctl restart lpm` (1 s), `systemctl stop/start lpm` (clear message, ~22 s) | Pass |
+| Linux host: SSH blocked for 110 s, and a changed host key | Pass after fix #1 |
+| Client launched while the Linux host is unreachable → "Connecting over SSH…", then the reason | Pass |
+| Linux host's lpm down for hours, then back | Pass after fix #5 |
+
+## Issues fixed
+
+### 1. A Linux host's SSH failure showed only "ssh exited with code 255"
+- Symptom: sidebar and Settings → Connections said "ssh exited with code 255" for a blocked
+  network and for a server whose host key changed alike.
+- Repro: block port 22 in the VM (seen twice), or put a wrong key for the host in known_hosts.
+- Root cause: `peertunnel.rs` piped ssh's stderr and never read it.
+- Fix: `peertunnel.rs` drains stderr with the setup's `peersshrun::Tail` and, when ssh exits
+  during setup, reports it through `peersshexplain::tunnel_words` (the setup's own wording,
+  else ssh's last line).
+  `peerStatus.ts` no longer doubles the full stop before "Trying again…".
+- Video: ~/Movies/explaincast/fq-conn-01-ssh-reason/fq-conn-01-ssh-reason.mp4
+
+### 2. A frozen paired Mac read as "something is listening on that port, but it never answered as lpm"
+- Symptom: about a minute after the paired Mac's lpm froze, the status blamed some other program
+  on the port. Reproduced 2 times.
+- Fix: `peerclient.rs` `handshake_error` words a silent handshake from a paired machine as "Not
+  responding — lpm there may be busy or stuck" (`PAIRED_SILENT`); pairing and tab sharing keep
+  the stranger-on-the-port sentence. `lpm connections` shows the same words.
+- Video: ~/Movies/explaincast/fq-conn-02-frozen-mac/fq-conn-02-frozen-mac.mp4
+
+### 3. Changing a host's port stranded every paired Mac
+- Symptom: after Port changed in More options, the connected Mac kept dialing the old port and
+  was refused until the port was changed back or the Macs paired again. Reproduced 2 times.
+- Fix: the same bug as Connected Macs #3 above, which landed first: its `hostPort` frame
+  (`peer/hostport.rs`, `peerclient/hostport.rs`) is kept, and this section's own `hostMoved`
+  frame was dropped when rebasing onto it. The video's fix half shows `hostMoved`, which behaved
+  the same: two moves followed within a second, kept after a restart.
+- Video: ~/Movies/explaincast/fq-conn-03-port-change/fq-conn-03-port-change.mp4
+
+### 4. Pairing showed raw socket errors
+- Symptom: "could not reach that machine: Connection refused (os error 61)" under the invite.
+- Fix: the same bug as Connected Macs #5 above, which landed first: its
+  `src/peer/pairingError.ts` is kept, and this section's own wording in Rust was dropped when
+  rebasing onto it. The video's fix half shows the dropped wording, so its sentences differ
+  from what the app now says.
+- Video: ~/Movies/explaincast/fq-conn-04-pair-error/fq-conn-04-pair-error.mp4
+
+### 5. A Linux host never came back after its lpm was down for hours
+- Symptom: each failed try through the tunnel makes ssh write a 60-byte line to the pipe lpm
+  never read. After ~1,094 lines (≈ 9 hours of retries) ssh blocked, the forward stopped
+  answering, and the tunnel still looked "up", so the host stayed unreachable after lpm came
+  back. Reproduced in the app (attempts made directly) and twice with plain ssh.
+- Fix: the same stderr drain as #1. After 1,300 failed tries the forward still answered, and the
+  client was back 3 s after lpm returned.
+- Video: ~/Movies/explaincast/fq-conn-05-tunnel-stall/fq-conn-05-tunnel-stall.mp4
+
+## Checks run
+- After rebasing onto `bbac34cb2`: `cargo test --lib peer`: 390 passed (new:
+  `a_dropped_tunnel_says_what_ssh_said`, and paired silence in `handshake_error`'s test).
+- Vitest `src/peer`: 284 passed (1 new `peerStatus` test). `tsc --noEmit`: passed.
+- Windows cross-check `cargo check --target x86_64-pc-windows-gnu`: passed.
+- Headless Linux check in Lima `cargo check --all-targets --no-default-features --features headless`: passed
+  before the cleanup pass; not re-run after it (the VM was already put back), which only moved
+  wording into Rust and reused `peersshrun::Tail`, no platform code.
+
+## Notes (your call)
+- Turning Allow control off on a host reads on the client as "Refused the connection — lpm may
+  not be running there".
+- After a failed server setup, editing the address changes the step's name while the old error
+  stays until you press Connect again.
+- Turning a host's Allow control off and on wipes the scrollback of its open terminals on the
+  client (the rings are retired on purpose while nothing is recorded).
+- A host's port change over SSH (Linux host) wasn't run live: the VM host was built before the
+  fix. The saved port is what the SSH forward is opened to, so it should follow too.
+
+## Not tested, and why
+- Sleep and Wake for network access: needs a real second Mac asleep.
+- An address change (DHCP) and Built-in Tailscale: one network and no tailnet in the sandbox.

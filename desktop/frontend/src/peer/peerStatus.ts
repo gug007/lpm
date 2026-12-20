@@ -164,5 +164,5 @@ export function peerDownCopy(alias: string, status: PeerStatus | null): { title:
 function downDetail(status: PeerStatus | null): string {
   if (status?.wake === "waking") return "Waking it. This can take up to a minute…";
   if (status?.wake === "failed") return status.detail;
-  return status?.tone === "error" ? `${status.text}. Trying again…` : "Reconnecting…";
+  return status?.tone === "error" ? `${status.text.replace(/\.$/, "")}. Trying again…` : "Reconnecting…";
 }
