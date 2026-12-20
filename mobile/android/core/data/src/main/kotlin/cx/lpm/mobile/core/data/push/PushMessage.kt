@@ -79,7 +79,10 @@ data class PushAlert(
     val status: String,
     /** The alert's own report time, which an answer names back. */
     val ts: Long? = null,
-    /** The buttons it offers; only a terminal alert that names its terminal and report. */
+    /**
+     * The buttons it offers, "Don't ask again" after Allow and Deny when the prompt has
+     * it; only a terminal alert that names its terminal and report.
+     */
     val actions: List<AgentAnswerAction> = emptyList(),
     /** The words a finished agent ended its turn on, most often its question. */
     val summary: String? = null,
@@ -108,7 +111,10 @@ data class PushAlert(
         option: String? = null
     ): AgentAnswer? {
         if (action !in actions) return null
-        if (action == AgentAnswerAction.Pick || action == AgentAnswerAction.Input) {
+        if (action == AgentAnswerAction.Pick ||
+            action == AgentAnswerAction.Input ||
+            action == AgentAnswerAction.Always
+        ) {
             return reportAnswer(action, text)?.copy(
                 dialog = choices?.id ?: dialog?.id ?: return null,
                 option = option?.takeIf { it.isNotEmpty() } ?: return null
@@ -173,7 +179,8 @@ data class PushAlert(
                 status = status,
                 ts = ts,
                 actions = if (answerable) {
-                    AgentAnswerAction.offered(o.strings("actions").orEmpty()).filter {
+                    val offered = AgentAnswerAction.offered(o.strings("actions").orEmpty())
+                    offered.filter {
                         when (it) {
                             AgentAnswerAction.Pick -> choices != null
 
@@ -182,7 +189,11 @@ data class PushAlert(
 
                             else -> true
                         }
-                    }
+                    } + listOfNotNull(
+                        AgentAnswerAction.Always.takeIf {
+                            AgentAnswerAction.Allow in offered && dialog?.always != null
+                        }
+                    )
                 } else {
                     emptyList()
                 },
@@ -237,7 +248,8 @@ data class PushAlert(
 /**
  * What a permission prompt's notification says Allow approves (iOS `AgentAlertDialog`,
  * PROTOCOL.md a `Waiting` alert's `dialog`): the question, the lines about it (the
- * command, the file) and the highlighted choice Enter picks.
+ * command, the file), the highlighted choice Enter picks and the yes that also stops
+ * the question coming back.
  */
 data class PushDialog(
     val id: String,
@@ -248,8 +260,15 @@ data class PushDialog(
     /** The no that takes words, to tell the agent what to do instead. */
     val inputKey: String? = null,
     /** Its button's name: "Tell Claude". */
-    val input: String = ""
+    val input: String = "",
+    val always: Always? = null
 ) {
+    /**
+     * "Don't ask again for commands that start with `npm test`": the choice's key, and
+     * its button's name as the Mac shortened it.
+     */
+    data class Always(val key: String, val label: String)
+
     /** "Tell Claude…": the button that writes what to do instead. */
     val inputTitle: String
         get() = input.trim().ifEmpty { "Tell the agent" } + "…"
@@ -290,7 +309,12 @@ data class PushDialog(
                 allow = o.string("allow").orEmpty(),
                 allowKey = allowKey,
                 inputKey = o.string("inputKey")?.takeIf { it.isNotEmpty() },
-                input = o.string("input").orEmpty()
+                input = o.string("input").orEmpty(),
+                always = o.obj("always")?.let { always ->
+                    val key = always.string("key")?.takeIf { it.isNotEmpty() }
+                    val label = always.string("label")?.trim()?.takeIf { it.isNotEmpty() }
+                    if (key != null && label != null) Always(key, label) else null
+                }
             )
         }
     }

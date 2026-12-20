@@ -107,7 +107,7 @@ const MERGE_FIELDS: &str = "mergeable,mergeStateStatus,baseRefName";
 /// remote is not GitHub, or `gh` is missing or signed out.
 #[tauri::command(async)]
 pub fn branch_pull_request(cwd: String) -> Option<PullRequestInfo> {
-    let mut pr = view_pull_request(&cwd, FIELDS)?;
+    let mut pr = view_pull_request(&cwd, None, FIELDS)?;
     pr.head_merged = pr.state == "MERGED" && holds_every_commit(&cwd, &pr.merge.head);
     Some(pr)
 }
@@ -122,14 +122,27 @@ fn holds_every_commit(cwd: &str, head: &str) -> bool {
 
 /// `branch_pull_request` with `merge` filled in.
 pub(crate) fn branch_pull_request_with_merge(cwd: &str) -> Option<PullRequestInfo> {
-    view_pull_request(cwd, &format!("{FIELDS},{MERGE_FIELDS}"))
+    view_pull_request(cwd, None, &format!("{FIELDS},{MERGE_FIELDS}"))
 }
 
-fn view_pull_request(cwd: &str, fields: &str) -> Option<PullRequestInfo> {
+/// Pull request `number` with `merge` filled in, whatever branch `cwd` is on.
+pub(crate) fn pull_request_with_merge(cwd: &str, number: u64) -> Option<PullRequestInfo> {
+    view_pull_request(cwd, Some(number), &format!("{FIELDS},{MERGE_FIELDS}"))
+}
+
+/// Pull request `number`, or the current branch's without one.
+fn view_pull_request(cwd: &str, number: Option<u64>, fields: &str) -> Option<PullRequestInfo> {
     if let Some(repo) = crate::githost::gitlab(cwd) {
-        return crate::gitlab_mr::branch_merge_request(cwd, &repo);
+        return match number {
+            Some(iid) => crate::gitlab_mr::merge_request(cwd, &repo, iid),
+            None => crate::gitlab_mr::branch_merge_request(cwd, &repo),
+        };
     }
-    gh_out(cwd, &["pr", "view", "--json", fields])
+    let number = number.map(|n| n.to_string());
+    let mut args = vec!["pr", "view"];
+    args.extend(number.as_deref());
+    args.extend(["--json", fields]);
+    gh_out(cwd, &args)
         .ok()
         .and_then(|json| parse_pull_request(&json))
 }

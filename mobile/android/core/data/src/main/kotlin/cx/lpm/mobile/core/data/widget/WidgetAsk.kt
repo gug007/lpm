@@ -35,9 +35,10 @@ fun PushDialog.widgetAsk(ts: Long) = AgentWidgetAsk(
     ts = ts,
     question = question,
     details = text,
-    options = listOf(
+    options = listOfNotNull(
         AgentWidgetAsk.Option(AgentWidgetAsk.Action.Allow, allowKey, "Allow"),
-        AgentWidgetAsk.Option(AgentWidgetAsk.Action.Deny, "", "Deny")
+        AgentWidgetAsk.Option(AgentWidgetAsk.Action.Deny, "", "Deny"),
+        always?.let { AgentWidgetAsk.Option(AgentWidgetAsk.Action.Always, it.key, it.label) }
     ),
     written = inputKey != null,
     input = inputKey?.let { AgentWidgetAsk.Input(it, inputTitle) }
@@ -55,6 +56,15 @@ private fun PushChoices.widgetAsk(ts: Long) = AgentWidgetAsk(
     input = inputKey?.let { AgentWidgetAsk.Input(it, inputTitle) }
 )
 
+/** What a widget or watch press of this kind sends its Mac. */
+val AgentWidgetAsk.Action.answer: AgentAnswerAction
+    get() = when (this) {
+        AgentWidgetAsk.Action.Allow -> AgentAnswerAction.Allow
+        AgentWidgetAsk.Action.Deny -> AgentAnswerAction.Deny
+        AgentWidgetAsk.Action.Pick -> AgentAnswerAction.Pick
+        AgentWidgetAsk.Action.Always -> AgentAnswerAction.Always
+    }
+
 /** An option pressed on the Agents widget, as its Mac takes it. */
 internal fun AgentWidgetAnswer.toAgentAnswer(): AgentAnswer {
     val deny = action == AgentWidgetAsk.Action.Deny
@@ -64,11 +74,7 @@ internal fun AgentWidgetAnswer.toAgentAnswer(): AgentAnswer {
         terminalId = terminalId,
         key = key,
         ts = ts,
-        action = when (action) {
-            AgentWidgetAsk.Action.Allow -> AgentAnswerAction.Allow
-            AgentWidgetAsk.Action.Deny -> AgentAnswerAction.Deny
-            AgentWidgetAsk.Action.Pick -> AgentAnswerAction.Pick
-        },
+        action = action.answer,
         dialog = dialog.takeUnless { deny },
         option = option.takeUnless { deny }
     )

@@ -296,6 +296,7 @@ struct DemoWorld {
     var gitAutoNextId = 1
     var ciRerunAt: [String: Date] = [:] // project -> when its failed CI jobs were run again
     var ciMerged: Set<String> = [] // projects whose pull request was merged from the phone
+    var ciCreated: [String: DemoCreatedPr] = [:] // project -> the pull request opened from the phone
     var reviewThreads = DemoReviewThread.seed // storefront's open review comments, as Reply and Resolve leave them
     var prWaiting = [418, 421] // storefront's pull requests still waiting on your review (DemoPrReview.swift)
     var prReviewersAsked = ["samlee"] // who #42 asks to review it

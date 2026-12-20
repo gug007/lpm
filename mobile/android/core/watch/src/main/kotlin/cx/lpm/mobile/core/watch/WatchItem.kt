@@ -51,12 +51,15 @@ data class WatchItem(
     /** The demo Mac's, so a press acts on nothing real. */
     val demo: Boolean = false
 ) {
-    /** A permission prompt's two buttons that send at once: Deny and Allow. */
+    /**
+     * A permission prompt's two buttons that send at once: Deny and Allow, which come
+     * before any other ("Don't ask again") in the prompt's own order.
+     */
     val pair: Pair<WatchButton, WatchButton>?
         get() {
             if (kind != WatchKind.Permission) return null
             val plain = buttons.filterNot { it.written }
-            if (plain.size != 2) return null
+            if (plain.size < 2) return null
             val deny = plain.firstOrNull { it.destructive } ?: return null
             val allow = plain.firstOrNull { !it.destructive } ?: return null
             return deny to allow

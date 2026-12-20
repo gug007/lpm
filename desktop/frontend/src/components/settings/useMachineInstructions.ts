@@ -19,5 +19,6 @@ export function useMachineInstructions(commands: MachineCommands, kind: Instruct
 
 // How far a machine's own instructions reach.
 export function instructionsScope(machineName: string | null): string {
-  return machineName ? `Applied to all projects on ${machineName}.` : "Applied globally to all projects.";
+  const reach = machineName ? `Applied to all projects on ${machineName}` : "Applied globally to all projects";
+  return `${reach} that don't turn them off. Until you change the default, a repo's own rules come first.`;
 }

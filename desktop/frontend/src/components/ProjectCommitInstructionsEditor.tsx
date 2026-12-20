@@ -27,7 +27,7 @@ export function ProjectCommitInstructionsEditor({
   return (
     <InstructionsEditor
       title="Commit instructions"
-      description="Custom instructions for this project's AI commit messages. Leave blank to use the global default."
+      description="Custom instructions for this project's AI commit messages. Leave blank to follow the global instructions or this repo's own rules."
       defaultText={DEFAULT_COMMIT_INSTRUCTIONS}
       resetClears
       load={load}

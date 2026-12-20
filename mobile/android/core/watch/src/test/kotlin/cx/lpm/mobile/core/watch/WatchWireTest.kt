@@ -105,7 +105,17 @@ class WatchWireTest {
     }
 
     @Test
-    fun onlyAPermissionPromptWithTwoPlainButtonsPairsThem() {
+    fun dontAskAgainLeavesDenyBesideAllow() {
+        val always = item.copy(
+            buttons = item.buttons + WatchButton("always", "Allow all edits during this session")
+        )
+        val (deny, allow) = always.pair!!
+        assertEquals("deny", deny.id)
+        assertEquals("allow", allow.id)
+    }
+
+    @Test
+    fun onlyAPermissionPromptWithDenyAndAllowPairsThem() {
         assertNull(item.copy(kind = WatchKind.Question).pair)
         assertNull(item.copy(buttons = item.buttons.drop(2)).pair)
         val twoPlain = item.buttons.drop(1).map { it.copy(destructive = false) }

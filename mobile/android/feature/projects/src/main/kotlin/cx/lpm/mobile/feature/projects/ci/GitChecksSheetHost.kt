@@ -54,14 +54,16 @@ internal fun GitChecksSheetHost(
         logs = CheckLogs(load = viewModel::loadLog),
         onDismiss = onDismiss,
         actionInputs = actionInputs,
-        merge = CiMergeActions(
-            merge = viewModel::merge,
-            bypass = viewModel::bypassAndMerge,
-            mergeWhenReady = viewModel::mergeWhenReady,
-            cancelWhenReady = viewModel::cancelMergeWhenReady,
-            pickMethod = viewModel::pickMergeMethod,
-            reload = viewModel::load,
-            updateBranch = viewModel::updateBranch
-        )
+        merge = viewModel.mergeActions()
     )
 }
+
+internal fun GitChecksViewModel.mergeActions() = CiMergeActions(
+    merge = ::merge,
+    bypass = ::bypassAndMerge,
+    mergeWhenReady = ::mergeWhenReady,
+    cancelWhenReady = ::cancelMergeWhenReady,
+    pickMethod = ::pickMergeMethod,
+    reload = ::load,
+    updateBranch = ::updateBranch
+)

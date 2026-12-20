@@ -182,7 +182,7 @@ export function PortsPopover({ projectName, forwards, suggestions, onClose }: Po
                     value={isEditing ? editValue : localStr}
                     onChange={setEditValue}
                     displayLabel={`localhost:${localStr}`}
-                    onDisplayClick={() => acceptSuggestion(port, localStr)}
+                    onDisplayClick={() => acceptSuggestion(port, suggestionLocal[port] ?? "")}
                     onEdit={() => startEdit({ kind: "suggestion", remotePort: port }, localStr)}
                     onCommit={commitEdit}
                     onCancel={cancelEdit}

@@ -69,7 +69,8 @@ const CONNECTIONS: Connection[] = [
         . Each alert is sealed on your computer with a key only it and your
         phone hold, then relayed through lpm&rsquo;s server to Apple or
         Google. They see that an alert went to your device, never what it
-        says.
+        says. A Lock Screen card your computer starts adds only its random
+        id and the words &ldquo;Agents at work&rdquo;.
       </>
     ),
   },

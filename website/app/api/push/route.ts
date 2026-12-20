@@ -13,6 +13,7 @@ const APNS_TOKEN_RE = /^[0-9a-fA-F]{1,200}$/;
 const FCM_TOKEN_RE = /^[A-Za-z0-9_:-]{1,4096}$/;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const MAX_BLOB_CHARS = 8 * 1024;
+const SERVER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -82,8 +83,18 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (!body || typeof body !== "object") return badRequest();
-  const { platform, token, env, blob, type, collapseId, event, urgent, dismissAt } =
-    body as Record<string, unknown>;
+  const {
+    platform,
+    token,
+    env,
+    blob,
+    type,
+    collapseId,
+    event,
+    urgent,
+    dismissAt,
+    serverId,
+  } = body as Record<string, unknown>;
 
   if (platform !== undefined && platform !== "apns" && platform !== "fcm") {
     return badRequest();
@@ -109,8 +120,8 @@ export async function POST(request: Request): Promise<Response> {
   const collapse = typeof collapseId === "string" ? collapseId : undefined;
 
   if (pushType === "liveactivity") {
-    const live = parseLiveUpdate(event, urgent, dismissAt);
-    if (!live) return badRequest();
+    const live = parseLiveUpdate(event, urgent, dismissAt, serverId);
+    if (!live || (fcm && live.event === "start")) return badRequest();
     return fcm
       ? relayToFcm(token, blob, pushType, undefined, live)
       : relayLiveToApns(env as ApnsEnv, token, blob, live);
@@ -125,18 +136,33 @@ export async function POST(request: Request): Promise<Response> {
 // own token this is) or an Android phone's ongoing notification. `end` closes
 // it, staying up until `dismissAt` (unix seconds) at the latest; `urgent` asks
 // for immediate delivery, which APNs budgets more tightly than the rest.
+// `start` begins an iPhone's Live Activity through its push-to-start token, for
+// the Mac `serverId` names.
 interface LiveUpdate {
-  event: "update" | "end";
+  event: "update" | "end" | "start";
   urgent: boolean;
   dismissAt?: number;
+  serverId?: string;
 }
 
 function parseLiveUpdate(
   event: unknown,
   urgent: unknown,
   dismissAt: unknown,
+  serverId: unknown,
 ): LiveUpdate | null {
-  if (event !== undefined && event !== "update" && event !== "end") return null;
+  if (
+    event !== undefined &&
+    event !== "update" &&
+    event !== "end" &&
+    event !== "start"
+  ) {
+    return null;
+  }
+  if (event === "start") {
+    if (typeof serverId !== "string" || !SERVER_ID_RE.test(serverId)) return null;
+    return { event, urgent: urgent !== false, serverId };
+  }
   if (urgent !== undefined && typeof urgent !== "boolean") return null;
   if (
     dismissAt !== undefined &&
@@ -161,7 +187,8 @@ async function relayLiveToApns(
   if (!config) return notConfigured();
   if (rateLimited(token)) return tooMany();
 
-  // The content state stays sealed: the phone's widget opens `blob` itself.
+  // The content state stays sealed: the phone's widget opens `blob` itself. A
+  // start names only the Mac's id, and its alert says nothing more.
   const payload = JSON.stringify({
     aps: {
       timestamp: Math.floor(Date.now() / 1000),
@@ -169,6 +196,13 @@ async function relayLiveToApns(
       "content-state": { blob },
       ...(live.event === "end" && live.dismissAt
         ? { "dismissal-date": live.dismissAt }
+        : {}),
+      ...(live.event === "start"
+        ? {
+            "attributes-type": "AgentActivityAttributes",
+            attributes: { serverId: live.serverId, macName: "" },
+            alert: { title: "lpm", body: "Agents at work" },
+          }
         : {}),
     },
   });

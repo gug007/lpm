@@ -53,7 +53,7 @@ private data class SheetScene<T : Any>(
 
     override val content: @Composable () -> Unit = {
         val state = rememberModalSheetState(medium).also { sheet = it }
-        val dismissal = remember { SheetDismissal() }
+        val dismissal = remember(state) { SheetDismissal(expand = state::expand) }
         ModalSheet(
             onDismissRequest = onBack,
             state = state,

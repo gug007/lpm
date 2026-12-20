@@ -7,6 +7,7 @@ use crate::services::RunState;
 use serde::Deserialize;
 
 pub(crate) mod check;
+pub(crate) mod identity;
 mod lenient;
 pub(crate) mod os_cmd;
 pub(crate) mod popup;
@@ -252,6 +253,11 @@ pub fn peek_parent(name: &str) -> Option<String> {
 /// A copy's `copySlot` (copyports.rs), or None when it has none yet.
 pub fn peek_copy_slot(name: &str) -> Option<i64> {
     crate::copyports::slot_of(parse_project_yaml(name).ok()?.copy_slot.as_ref())
+}
+
+/// An original's `copyPorts` step (copyports.rs), or None when copies share its ports.
+pub fn peek_copy_ports(name: &str) -> Option<i64> {
+    crate::copyports::step_of(parse_project_yaml(name).ok()?.copy_ports.as_ref())
 }
 
 pub fn peek_worktree(name: &str) -> bool {

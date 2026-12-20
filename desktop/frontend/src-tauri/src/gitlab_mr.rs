@@ -38,14 +38,22 @@ struct HeadPipeline {
 /// newest merged or closed, as `gh pr view` picks. Only the project's own
 /// branches count, so a fork's branch of the same name never answers.
 pub(crate) fn branch_merge_request(cwd: &str, repo: &GitLabRepo) -> Option<PullRequestInfo> {
-    let mr = find(cwd, repo)?;
+    Some(with_checks(cwd, repo, find(cwd, repo)?))
+}
+
+/// Merge request `iid`, whatever branch `cwd` is on.
+pub(crate) fn merge_request(cwd: &str, repo: &GitLabRepo, iid: u64) -> Option<PullRequestInfo> {
+    Some(with_checks(cwd, repo, read(cwd, repo, iid)?))
+}
+
+fn with_checks(cwd: &str, repo: &GitLabRepo, mr: Mr) -> PullRequestInfo {
     let checks = match (&mr.head_pipeline, mr.state.as_str()) {
         (Some(pipeline), "opened") if pipeline.id > 0 => {
             crate::gitlab_ci::pipeline_checks(cwd, repo, pipeline.id)
         }
         _ => Vec::new(),
     };
-    Some(info(mr, checks))
+    info(mr, checks)
 }
 
 /// The branch's merge request as `(iid, title, url, description)`, for its
@@ -68,12 +76,14 @@ fn find(cwd: &str, repo: &GitLabRepo) -> Option<Mr> {
     );
     let listed: Vec<Mr> = serde_json::from_str(&glab_api(cwd, repo, &list, &[]).ok()?).ok()?;
     let picked = pick(&listed)?;
-    let mr = glab_api(cwd, repo, &format!("merge_requests/{}", picked.iid), &[])
+    Some(read(cwd, repo, picked.iid).unwrap_or(picked))
+}
+
+fn read(cwd: &str, repo: &GitLabRepo, iid: u64) -> Option<Mr> {
+    glab_api(cwd, repo, &format!("merge_requests/{iid}"), &[])
         .ok()
         .and_then(|json| serde_json::from_str::<Mr>(&json).ok())
-        .filter(|mr| mr.iid == picked.iid)
-        .unwrap_or(picked);
-    Some(mr)
+        .filter(|mr| mr.iid == iid)
 }
 
 fn pick(listed: &[Mr]) -> Option<Mr> {

@@ -170,10 +170,11 @@ pub fn save_branch_name_instructions(content: String) -> Result<(), String> {
 }
 
 // ---- Per-project instruction overrides (~/.lpm/instructions/<project>/<key>-instructions.txt) ----
-// When a project's file is non-blank it takes precedence over the global
-// instructions for the same key; otherwise the global file is used.
+// Which of these, the global ones and the repo's own rules a prompt follows is
+// decided in instruction_rules.rs.
 
-const INSTRUCTION_KEYS: &[&str] = &["commit", "pr-title", "pr-description", "branch-name"];
+pub(crate) const INSTRUCTION_KEYS: &[&str] =
+    &["commit", "pr-title", "pr-description", "branch-name"];
 
 pub fn project_instructions_dir(project: &str) -> std::path::PathBuf {
     config::lpm_dir().join("instructions").join(project)
@@ -212,15 +213,16 @@ fn save_project_instructions_file(project: &str, key: &str, content: &str) -> Re
     .map_err(|e| e.to_string())
 }
 
-/// A project's own instructions when set (non-blank), otherwise the global ones.
-pub fn resolve_instructions(project: &str, key: &str) -> String {
-    if !project.is_empty() {
-        if let Ok(s) = read_project_instructions_file(project, key) {
-            if !s.trim().is_empty() {
-                return s;
-            }
-        }
+/// The project's own instructions for `key`, blank when it has none.
+pub(crate) fn project_instructions(project: &str, key: &str) -> String {
+    if project.is_empty() {
+        return String::new();
     }
+    read_project_instructions_file(project, key).unwrap_or_default()
+}
+
+/// The machine's instructions for `key`, blank when it has none.
+pub(crate) fn global_instructions(key: &str) -> String {
     read_instructions(key).unwrap_or_default()
 }
 

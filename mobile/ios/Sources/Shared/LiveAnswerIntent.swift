@@ -1,8 +1,8 @@
 import AppIntents
 
-/// Allow or Deny on the Live Activity, for the permission prompt its first agent
-/// waits on. The system runs it in the app, which sends it the way a
-/// notification's Allow and Deny go; like those, it needs the phone unlocked.
+/// Allow, Deny or "Don't ask again" on the Live Activity, for the permission
+/// prompt its first agent waits on. The system runs it in the app, which sends it
+/// the way a notification's buttons go; like those, it needs the phone unlocked.
 struct LiveAnswerIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Answer the Agent"
     static let isDiscoverable = false
@@ -15,13 +15,16 @@ struct LiveAnswerIntent: LiveActivityIntent {
     @Parameter(title: "Terminal") var terminalId: String
     @Parameter(title: "Report") var key: String
     @Parameter(title: "Reported At") var ts: Int
+    /// Buttons drawn before "Don't ask again" carry only this.
     @Parameter(title: "Allow") var allow: Bool
+    /// The `AgentAnswerAction` the button sends.
+    @Parameter(title: "Answer", default: "") var action: String
     @Parameter(title: "Dialog") var dialog: String
     @Parameter(title: "Choice") var option: String
 
     init() {}
 
-    init(serverId: String, agent: LiveSnapshot.Agent, ask: AgentAlertDialog, allow: Bool) {
+    init(serverId: String, agent: LiveSnapshot.Agent, ask: AgentAlertDialog, action: AgentAnswerAction) {
         self.serverId = serverId
         project = agent.project
         projectLabel = agent.projectLabel
@@ -29,9 +32,10 @@ struct LiveAnswerIntent: LiveActivityIntent {
         terminalId = agent.terminalId
         key = agent.key
         ts = agent.since
-        self.allow = allow
+        allow = action != .deny
+        self.action = action.rawValue
         dialog = ask.id
-        option = ask.allowKey
+        option = action == .always ? ask.always?.key ?? "" : ask.allowKey
     }
 
     /// Set by the app as it launches, since the intent runs in its process.

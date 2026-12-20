@@ -30,7 +30,8 @@ class GitAutoSheetTest {
                     stop = { events += "stop" },
                     retry = { events += "retry" },
                     switchToBase = { events += "switch" }
-                )
+                ),
+                createdMerge = { events += "merge $it" }
             )
         }
     }
@@ -51,6 +52,22 @@ class GitAutoSheetTest {
         compose.onNodeWithText("Stop").performClick()
         compose.onNodeWithText("Close").performClick()
         assertEquals(listOf("stop", "dismiss"), events)
+    }
+
+    @Test
+    fun onlyAFinishedPullRequestOffersToMerge() {
+        val url = "https://github.com/o/r/pull/42"
+        show(GitAutoUiState(run(GitAutoKind.Pr, GitAutoRun.Phase.Done).copy(url = url)))
+        compose.onNodeWithText("Pull request created").assertExists()
+        assertEquals(listOf("merge $url"), events)
+    }
+
+    @Test
+    fun aFailedPullRequestOffersNoMerge() {
+        val url = "https://github.com/o/r/pull/42"
+        show(GitAutoUiState(run(GitAutoKind.Pr, GitAutoRun.Phase.Failed).copy(url = url)))
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), events)
     }
 
     @Test
@@ -89,6 +106,7 @@ class GitAutoSheetTest {
         compose.onNodeWithText("Pull request created").assertExists()
         compose.onNodeWithText("feat/x → main").assertExists()
         compose.onNodeWithText("Open on GitHub").assertExists()
+        events.clear()
         compose.onNodeWithText("Switch to main and pull").performClick()
         assertEquals(listOf("switch"), events)
     }

@@ -11,7 +11,7 @@ struct AgentLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AgentActivityAttributes.self) { context in
             let snapshot = LiveSnapshot.open(blob: context.state.blob)
-            AgentLiveLockScreen(macName: context.attributes.macName, serverId: context.attributes.serverId,
+            AgentLiveLockScreen(macName: context.attributes.shownName, serverId: context.attributes.serverId,
                                 snapshot: snapshot)
                 .activityBackgroundTint(Self.card)
                 .activitySystemActionForegroundColor(.white)
@@ -21,7 +21,7 @@ struct AgentLiveActivity: Widget {
             let lead = snapshot?.lead
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    AgentLiveLockScreen(macName: context.attributes.macName, serverId: context.attributes.serverId,
+                    AgentLiveLockScreen(macName: context.attributes.shownName, serverId: context.attributes.serverId,
                                         snapshot: snapshot)
                         .padding(.horizontal, -8)
                 }
@@ -58,5 +58,21 @@ struct AgentLiveActivity: Widget {
         guard let lead else { return nil }
         return AgentWidgetLink.url(macId: attributes.serverId, project: lead.project,
                                    terminalId: lead.terminalId.isEmpty ? nil : lead.terminalId)
+    }
+}
+
+private extension AgentActivityAttributes {
+    /// Names read once per Mac, since every update redraws both presentations.
+    private static var savedNames: [String: String] = [:]
+
+    /// The Mac's name as the phone shows it. One its Mac started carries none, so
+    /// nothing about the Mac crosses the relay readable: the name the Agents
+    /// widget last saw stands in.
+    var shownName: String {
+        if !macName.isEmpty { return macName }
+        if let name = Self.savedNames[serverId] { return name }
+        guard let name = AgentWidgetStore.load().first(where: { $0.id == serverId })?.name else { return "lpm" }
+        Self.savedNames[serverId] = name
+        return name
     }
 }

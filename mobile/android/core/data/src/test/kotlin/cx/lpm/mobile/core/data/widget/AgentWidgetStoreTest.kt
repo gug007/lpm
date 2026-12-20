@@ -1,12 +1,15 @@
 package cx.lpm.mobile.core.data.widget
 
+import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.PushClear
 import cx.lpm.mobile.core.data.push.StatusIdentity
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentWidgetAnswer
+import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.model.AgentWidgetItem
 import cx.lpm.mobile.core.model.AgentWidgetMac
 import cx.lpm.mobile.core.model.AgentWidgetRow
+import cx.lpm.mobile.core.model.offers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -189,6 +192,45 @@ class AgentWidgetStoreTest {
 
         store.apply(asking("", dialog))
         assertEquals(null, store.macs.value[0].rows[0].ask)
+    }
+
+    @Test
+    fun `a prompt that can stop asking offers Don't ask again after Deny`() {
+        val store = store()
+        store.apply(
+            asking(
+                """"allow","deny"""",
+                """{"id":"d2","allowKey":"1","always":{"key":"2",""" +
+                    """"label":"Don't ask again for commands that start with `npm test`"}}"""
+            )
+        )
+        val row = store.macs.value[0].rows[0]
+        val options = row.ask!!.options
+        assertEquals(
+            listOf(
+                AgentWidgetAsk.Action.Allow,
+                AgentWidgetAsk.Action.Deny,
+                AgentWidgetAsk.Action.Always
+            ),
+            options.map { it.action }
+        )
+        assertEquals("Don't ask again for commands that start with `npm test`", options[2].label)
+        assertEquals(store.macs.value, store().macs.value)
+
+        val answer = AgentWidgetAnswer.of(options[2], AgentWidgetItem("mac", row))!!
+        assertTrue(store.macs.value.offers(answer))
+        val sent = answer.toAgentAnswer()
+        assertEquals(AgentAnswerAction.Always, sent.action)
+        assertEquals("d2", sent.dialog)
+        assertEquals("2", sent.option)
+
+        store.apply(
+            asking(""""allow","deny"""", """{"id":"d3","allowKey":"1","always":{"key":"2"}}""")
+        )
+        assertEquals(
+            listOf(AgentWidgetAsk.Action.Allow, AgentWidgetAsk.Action.Deny),
+            store.macs.value[0].rows[0].ask!!.options.map { it.action }
+        )
     }
 
     @Test

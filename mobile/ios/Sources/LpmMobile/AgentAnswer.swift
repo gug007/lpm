@@ -37,6 +37,10 @@ struct AgentAnswer: Equatable {
         switch action {
         case .allow:
             shown = AgentAlertDialog(userInfo: info).map { ($0.id, $0.allowKey) }
+        case .always:
+            guard let dialog = AgentAlertDialog(userInfo: info),
+                  let option = AgentAnswerAction.option(in: identifier) else { return nil }
+            shown = (dialog.id, option)
         case .pick, .input:
             guard let dialog = AgentAlertChoices.dialogId(in: info),
                   let option = AgentAnswerAction.option(in: identifier) else { return nil }
@@ -57,7 +61,8 @@ struct AgentAnswer: Equatable {
         option = shown?.option
     }
 
-    /// Allow or Deny from the Live Activity, for the prompt its first agent waits on.
+    /// Allow, Deny or "Don't ask again" from the Live Activity, for the prompt its
+    /// first agent waits on.
     init(_ intent: LiveAnswerIntent) {
         serverId = intent.serverId.isEmpty ? nil : intent.serverId
         project = intent.project
@@ -66,10 +71,10 @@ struct AgentAnswer: Equatable {
         terminalId = intent.terminalId
         key = intent.key
         ts = intent.ts
-        action = intent.allow ? .allow : .deny
+        action = AgentAnswerAction(rawValue: intent.action) ?? (intent.allow ? .allow : .deny)
         text = nil
-        dialog = intent.allow ? intent.dialog : nil
-        option = intent.allow ? intent.option : nil
+        dialog = action == .deny ? nil : intent.dialog
+        option = action == .deny ? nil : intent.option
     }
 
     /// An option pressed on the Agents widget.

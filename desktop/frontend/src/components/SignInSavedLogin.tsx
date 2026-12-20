@@ -36,7 +36,7 @@ export function SignInSavedLogin({
           <StatusChip tone="attention">Email or money</StatusChip>
         )}
       </div>
-      {login.rule !== "touchId" && (
+      {login.rule !== "touchId" && !login.shared && (
         <button
           type="button"
           role="switch"

@@ -78,13 +78,17 @@ pub(crate) struct Device {
     // The phone shows this machine's agents live (`liveActivity`): an iPhone's
     // Live Activity, updated through its own APNs token (live_token, hex, in
     // live_env), or an Android phone's ongoing notification, sent to its push
-    // token like any other push.
+    // token like any other push. live_start_token is an iPhone's push-to-start
+    // token, in the same live_env: with it this machine starts the Live Activity
+    // itself when nothing is up.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) live_updates: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) live_token: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) live_env: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) live_start_token: String,
     // The flavor-aware server id of the instance that completed this pairing (dev
     // vs prod). None on legacy entries — treated as prod — so the dev instance
     // never pushes to them and their pushes keep flowing. Scopes push delivery so a
@@ -136,6 +140,7 @@ impl Default for Device {
             live_updates: false,
             live_token: String::new(),
             live_env: String::new(),
+            live_start_token: String::new(),
             paired_server_id: None,
             alias: String::new(),
             last_seen: 0,

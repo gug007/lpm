@@ -255,7 +255,7 @@ private fun DemoServer.prBeats(project: String, repo: DemoWorld.GitRepo): List<B
     beats += Beat(2.0) { it.set("pr", "running", "Opening the pull request…") }
     beats += Beat(1.0) { run ->
         run.set("pr", "done", draftTitle)
-        run.url = "https://github.com/demo/storefront/pull/42"
+        run.url = demoOpenPr(project, draftTitle)
         run.title = draftTitle
         run.branch = branch
         run.base = repo.defaultBranch

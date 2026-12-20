@@ -3,7 +3,7 @@
 //! nothing else.
 
 use super::{expand, has, read, Candidate};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const TASKS: &[&str] = &["dev", "serve", "run", "start"];
 
@@ -148,15 +148,8 @@ pub(crate) fn cargo(dir: &Path) -> Vec<Candidate> {
             vec![]
         };
     }
-    let members = doc
-        .get("workspace")
-        .and_then(|w| w.get("members"))
-        .and_then(|m| m.as_array());
-    let mut out: Vec<Candidate> = members
+    let mut out: Vec<Candidate> = cargo_members(&doc, dir)
         .into_iter()
-        .flatten()
-        .filter_map(|v| v.as_str())
-        .flat_map(|pattern| expand(dir, pattern))
         .filter(|member| member.join("src/main.rs").exists())
         .filter_map(|member| {
             let name = cargo_manifest(&member)?
@@ -173,6 +166,26 @@ pub(crate) fn cargo(dir: &Path) -> Vec<Candidate> {
         .collect();
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
+}
+
+/// The members of a virtual Cargo workspace at `dir`, which `cargo` already
+/// runs from there with `-p`.
+pub(crate) fn cargo_workspace_members(dir: &Path) -> Vec<PathBuf> {
+    match cargo_manifest(dir) {
+        Some(doc) if doc.get("package").is_none() => cargo_members(&doc, dir),
+        _ => vec![],
+    }
+}
+
+fn cargo_members(doc: &toml_edit::DocumentMut, dir: &Path) -> Vec<PathBuf> {
+    doc.get("workspace")
+        .and_then(|w| w.get("members"))
+        .and_then(|m| m.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str())
+        .flat_map(|pattern| expand(dir, pattern))
+        .collect()
 }
 
 fn cargo_manifest(dir: &Path) -> Option<toml_edit::DocumentMut> {

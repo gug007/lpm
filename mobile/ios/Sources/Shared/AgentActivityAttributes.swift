@@ -10,5 +10,6 @@ struct AgentActivityAttributes: ActivityAttributes {
 
     /// The Mac's server id, or its local id for a Mac too old to send one.
     var serverId: String
+    /// Empty on one the Mac started by push.
     var macName: String
 }

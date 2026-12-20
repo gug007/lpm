@@ -7,7 +7,7 @@ interface InstructionsCardProps {
   label: string;
   content: string;
   defaultText: string;
-  // A project's instructions fall back to the global ones when left blank.
+  // A project's instructions can be left blank, to follow what applies without them.
   resetClears?: boolean;
   minRows: number;
   // A field inside a card the caller draws, rather than a card of its own.
@@ -17,7 +17,7 @@ interface InstructionsCardProps {
 }
 
 function sourceLabel(content: string, defaultText: string, resetClears: boolean): { text: string; custom: boolean } {
-  if (!content.trim()) return { text: resetClears ? "Using global" : "Empty", custom: false };
+  if (!content.trim()) return { text: resetClears ? "Not set" : "Empty", custom: false };
   if (content.trim() === defaultText.trim()) return { text: "Default", custom: false };
   return { text: "Custom", custom: true };
 }

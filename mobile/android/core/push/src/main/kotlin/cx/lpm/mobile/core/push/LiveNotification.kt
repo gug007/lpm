@@ -21,8 +21,10 @@ import cx.lpm.mobile.core.data.push.NotificationOpenTarget
  * and in the status bar chip it is the most urgent tab and its time, while the header
  * counts up from that agent's start. The accent carries the state — orange when one
  * needs you, the working blue, the done blue at the end — since a Live Update can't
- * color its text. A wait offers Open. The final card can be swiped away and goes by
- * itself after 15 minutes.
+ * color its text. A wait offers Open, after the lead's Allow and Deny when it waits on
+ * a permission prompt, while there's room: a notification shows three buttons at most,
+ * so "Don't ask again" takes Open's place, and a tap on the card opens the tab too.
+ * The final card can be swiped away and goes by itself after 15 minutes.
  */
 internal object LiveNotification {
     const val CHANNEL = "agents-live"
@@ -79,13 +81,11 @@ internal object LiveNotification {
             .setRequestPromotedOngoing(true)
             .setDeleteIntent(dismissIntent(context, card.macId))
         lead?.let { builder.setShortCriticalText(listOfNotNull(it.tab, it.time).joinToString(" ")) }
-        card.ask?.let { ask ->
-            context.answerActions(
-                ask.alert,
-                "live-answer|${card.macId}"
-            ).forEach(builder::addAction)
-        }
-        if (card.tone == LiveCard.Tone.NeedsYou) {
+        val answers = card.ask?.let { ask ->
+            context.answerActions(ask.alert, "live-answer|${card.macId}", brief = true)
+        }.orEmpty()
+        answers.forEach(builder::addAction)
+        if (card.tone == LiveCard.Tone.NeedsYou && answers.size < MAX_BUTTONS) {
             builder.addAction(0, context.getString(R.string.live_open), open)
         }
         return builder.build()

@@ -127,6 +127,9 @@
     <string name="ci_merge_bypass">Bypass Rules and Merge</string>
     <string name="ci_merge_bypass_footer">Bypassing merges it now, past the rules on %1$s, as %2$s\'s Bypass requirements does.</string>
     <string name="ci_merge_armed">Merging when checks pass</string>
+    <string name="ci_merge_armed_closable">%1$s You can close this sheet.</string>
+    <string name="ci_created_listing">Asking %1$s which checks will run</string>
+    <string name="ci_created_failing">Open the checks to see why, or to have an agent fix it.</string>
     <string name="ci_merge_cancel">Cancel Merge</string>
     <string name="ci_merged">Merged %1$s</string>
     <string name="ci_merged_branch_deleted">Its branch was deleted on %1$s. The branch on your Mac is still checked out.</string>

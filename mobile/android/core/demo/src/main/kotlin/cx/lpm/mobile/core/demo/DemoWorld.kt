@@ -306,6 +306,7 @@ internal class DemoWorld(val clock: Clock) {
     var gitAutoNextId = 1
     val ciRerunAt = mutableMapOf<String, Long>() // project -> when its failed CI ran again, millis
     val ciMerged = mutableSetOf<String>() // projects whose pull request was merged from the phone
+    val ciCreated = mutableMapOf<String, DemoCreatedPr>() // project -> its PR opened here
 
     // storefront's open review comments, as Reply and Resolve leave them.
     var reviewThreads = DemoReviewThread.seed

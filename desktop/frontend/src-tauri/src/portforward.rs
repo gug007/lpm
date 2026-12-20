@@ -7,6 +7,7 @@
 // "marked", and it's then filtered out as already-forwarding). Manual forwarding
 // works end-to-end. Frontend is event-driven: it refetches on "ports-changed".
 use crate::rt::AppHandle;
+use crate::sys::MACHINE;
 use crate::{config, osproc, ports};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -114,6 +115,27 @@ fn forward_argv(ssh: &config::SshSettings, local: u16, remote: u16) -> Vec<Strin
     argv
 }
 
+/// The tunnel's local end: the port asked for, or with none asked, the remote
+/// port when it is free here and any free one when it isn't. A port asked for is
+/// probed too: the readiness check only dials it, so another program already
+/// listening there would pass for the tunnel.
+fn local_port_for(requested: u16, remote: u16) -> Result<u16, String> {
+    if requested == 0 {
+        return if ports::can_bind(remote as i64) {
+            Ok(remote)
+        } else {
+            pick_free_local_port()
+        };
+    }
+    if ports::can_bind(requested as i64) {
+        Ok(requested)
+    } else {
+        Err(format!(
+            "localhost:{requested} is already in use on this {MACHINE}"
+        ))
+    }
+}
+
 fn pick_free_local_port() -> Result<u16, String> {
     let l = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| format!("pick local port: {e}"))?;
     let p = l.local_addr().map_err(|e| e.to_string())?.port();
@@ -181,16 +203,7 @@ fn forward_impl(
         }
     }
 
-    // Local port: mirror the remote port when free, else an ephemeral one.
-    let local_port = if local_port == 0 {
-        if ports::can_bind(remote_port as i64) {
-            remote_port
-        } else {
-            pick_free_local_port()?
-        }
-    } else {
-        local_port as u16
-    };
+    let local_port = local_port_for(local_port as u16, remote_port)?;
 
     config::ensure_ssh_control_dir()?;
     let mut child = osproc::command("ssh")
@@ -1011,6 +1024,21 @@ mod tests {
     fn windows_forward_never_prompts() {
         let argv = forward_argv(&ssh(), 4000, 3000);
         assert!(argv.iter().any(|a| a == "BatchMode=yes"), "{argv:?}");
+    }
+
+    #[test]
+    fn a_taken_local_port_is_refused_when_asked_for_and_avoided_when_not() {
+        let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let taken = held.local_addr().unwrap().port();
+        let err = local_port_for(taken, 9).unwrap_err();
+        assert!(
+            err.contains(&format!("localhost:{taken} is already in use")),
+            "{err}"
+        );
+        assert_ne!(local_port_for(0, taken).unwrap(), taken);
+        drop(held);
+        assert_eq!(local_port_for(taken, 9).unwrap(), taken);
+        assert_eq!(local_port_for(0, taken).unwrap(), taken);
     }
 
     #[test]

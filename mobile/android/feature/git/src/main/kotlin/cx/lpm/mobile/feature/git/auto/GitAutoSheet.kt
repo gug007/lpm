@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.navigation.GitAutoKey
 import cx.lpm.mobile.feature.git.R
@@ -50,6 +51,7 @@ fun GitAutoRoute(
     key: GitAutoKey,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    createdMerge: @Composable (url: String) -> Unit = {},
     viewModel: GitAutoViewModel = hiltViewModel<GitAutoViewModel, GitAutoViewModel.Factory>(
         creationCallback = { it.create(key) }
     )
@@ -82,7 +84,8 @@ fun GitAutoRoute(
             retry = viewModel::retry,
             switchToBase = viewModel::switchToBase
         ),
-        modifier = modifier
+        modifier = modifier,
+        createdMerge = createdMerge
     )
     state.switchError?.let { error ->
         LpmAlert(
@@ -103,14 +106,15 @@ class GitAutoActions(
 /**
  * A run's progress and result (iOS `GitAutoSheet`, the desktop's AutoPRModal): the
  * step list, then what it made — the commit, or the pull request with Open and
- * "Switch to <base> and pull" — or why it failed.
+ * "Switch to <base> and pull", then [createdMerge] — or why it failed.
  */
 @Composable
 fun GitAutoSheet(
     state: GitAutoUiState,
     onDismiss: () -> Unit,
     actions: GitAutoActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    createdMerge: @Composable (url: String) -> Unit = {}
 ) {
     val run = state.run
     Column(modifier.fillMaxSize()) {
@@ -144,6 +148,7 @@ fun GitAutoSheet(
                 GitAutoRun.Phase.Done
             ) {
                 DoneSection(run, state.switching, actions.switchToBase)
+                if (run.kind == GitAutoKind.Pr && run.url.isNotEmpty()) createdMerge(run.url)
             }
             ListSection(footer = stepsFooter(run)) {
                 run.steps.forEach { GitAutoStepRow(it) }

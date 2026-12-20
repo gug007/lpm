@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.push.watch
 
 import android.app.Application
+import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.PushAlert
@@ -8,6 +9,8 @@ import cx.lpm.mobile.core.data.push.PushAsk
 import cx.lpm.mobile.core.data.push.PushChoices
 import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
+import cx.lpm.mobile.core.push.extras
+import cx.lpm.mobile.core.push.toAlert
 import cx.lpm.mobile.core.watch.WatchKind
 import cx.lpm.mobile.core.watch.WatchSuggestions
 import org.junit.Assert.assertEquals
@@ -73,6 +76,22 @@ class WatchItemsTest {
         assertEquals("Deny", deny.title)
         assertTrue(deny.destructive)
         assertEquals("Allow", allow.title)
+    }
+
+    @Test
+    fun dontAskAgainIsARowOfItsOwnThatOutlivesARepost() {
+        val always = prompt.copy(
+            actions = prompt.actions + AgentAnswerAction.Always,
+            dialog = prompt.dialog?.copy(
+                always = PushDialog.Always("2", "Don't ask again for `npm test` commands")
+            )
+        )
+        assertEquals(always, Bundle(always.extras()).toAlert())
+
+        val item = WatchItems.items(listOf(shown(always))).single()
+        assertEquals(listOf("input:3", "allow", "deny", "always:2"), item.buttons.map { it.id })
+        assertEquals("Don't ask again for `npm test` commands", item.buttons.last().title)
+        assertEquals(listOf("Deny", "Allow"), item.pair!!.toList().map { it.title })
     }
 
     @Test

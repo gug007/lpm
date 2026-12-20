@@ -28,7 +28,7 @@ export function ProjectBranchNameInstructionsEditor({
   return (
     <InstructionsEditor
       title="Branch name instructions"
-      description="Custom instructions for this project's AI branch names. Leave blank to use the global default."
+      description="Custom instructions for this project's AI branch names. Leave blank to follow the global instructions or this repo's own rules."
       defaultText={DEFAULT_BRANCH_NAME_INSTRUCTIONS}
       resetClears
       load={load}

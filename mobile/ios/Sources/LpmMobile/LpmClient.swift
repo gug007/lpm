@@ -388,6 +388,8 @@ final class LpmClient: NSObject {
     static let mcpServersFeature = "mcpServers"
     static let agentStatusFeature = "agentStatus"
     static let liveActivityFeature = "liveActivity"
+    /// The Mac starts this phone's Live Activity with its push-to-start token.
+    static let liveActivityStartFeature = "liveActivityStart"
     static let weeklyRecapFeature = "weeklyRecap"
     /// The Mac says what a start would miss, and sorts it out when asked.
     static let startCheckFeature = "startCheck"
@@ -1383,8 +1385,23 @@ final class LpmClient: NSObject {
                             notifyProjects: notifyProjects))
     }
     func answerAgent(_ answer: AgentAnswer, reqId: String) { send(Wire.answerAgent(answer, reqId: reqId)) }
-    func sendLiveActivity(on: Bool, token: String?, env: String) {
-        send(Wire.liveActivity(on: on, token: token, env: env))
+    func sendLiveActivity(on: Bool, token: String?, startToken: String? = nil, dismissed: Bool = false,
+                          env: String) {
+        send(Wire.liveActivity(on: on, token: token, startToken: startToken, dismissed: dismissed, env: env))
+    }
+    /// `liveActivity` as far as this Mac understands it: nothing to a Mac that
+    /// predates Live Activities, and to one that can't start them no push-to-start
+    /// token, with a swipe there just stopping its updates. False when there's
+    /// nothing to send.
+    @discardableResult
+    func reportLiveActivity(on: Bool = true, token: String?, startToken: String?, dismissed: Bool = false,
+                            env: String) -> Bool {
+        guard hostFeatures.contains(Self.liveActivityFeature) else { return false }
+        let start = hostFeatures.contains(Self.liveActivityStartFeature) ? startToken : nil
+        guard token != nil || start != nil || dismissed else { return false }
+        sendLiveActivity(on: on && !(dismissed && start == nil), token: token, startToken: start,
+                         dismissed: dismissed, env: env)
+        return true
     }
     func startProject(_ name: String, profile: String = "") { send(Wire.start(name: name, profile: profile)) }
     func checkStart(_ name: String, profile: String) { send(Wire.startCheck(project: name, profile: profile)) }

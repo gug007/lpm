@@ -307,6 +307,53 @@ fn cargo_packages_and_workspace_binaries_run_with_cargo() {
 }
 
 #[test]
+fn a_cargo_workspace_member_in_a_conventional_folder_is_listed_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        tmp.path(),
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"cli\", \"server\", \"services/*\"]\n",
+    );
+    for (dir, name) in [
+        ("cli", "cli"),
+        ("server", "api-server"),
+        ("services/worker", "worker"),
+    ] {
+        write(
+            tmp.path(),
+            &format!("{dir}/Cargo.toml"),
+            &format!("[package]\nname = \"{name}\"\n"),
+        );
+        write(tmp.path(), &format!("{dir}/src/main.rs"), "");
+    }
+    let found = detect_services(tmp.path());
+    assert_eq!(names(&found), vec!["api-server", "cli", "worker"]);
+    assert!(found
+        .iter()
+        .all(|s| s.cmd.starts_with("cargo run -p ") && s.cwd.is_empty()));
+}
+
+#[test]
+fn a_cargo_package_root_keeps_its_members_own_binaries() {
+    let tmp = tempfile::tempdir().unwrap();
+    write(
+        tmp.path(),
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n\n[workspace]\nmembers = [\"server\"]\n",
+    );
+    write(tmp.path(), "src/main.rs", "");
+    write(
+        tmp.path(),
+        "server/Cargo.toml",
+        "[package]\nname = \"server\"\n",
+    );
+    write(tmp.path(), "server/src/main.rs", "");
+    let found = detect_services(tmp.path());
+    assert_eq!(names(&found), vec!["app", "server"]);
+    assert_eq!(by_name(&found, "server").cwd, "server");
+}
+
+#[test]
 fn other_stacks_get_their_canonical_dev_command() {
     let tmp = tempfile::tempdir().unwrap();
     write(tmp.path(), "artisan", "");

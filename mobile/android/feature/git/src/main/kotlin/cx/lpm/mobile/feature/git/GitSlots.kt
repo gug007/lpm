@@ -21,5 +21,15 @@ class GitSlots(
         prompt: () -> String?,
         onStart: () -> Unit,
         onSpawnedTerminal: (TerminalInfo) -> Unit
-    ) -> Unit = { _, _, _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    /**
+     * Merging the pull request at `url`, on the sheet that just created it
+     * (`:feature:projects`). `onSpawnedTerminal` opens the tab a fix started.
+     */
+    val createdMerge: @Composable (
+        session: SessionKey,
+        project: String,
+        url: String,
+        onSpawnedTerminal: (TerminalInfo) -> Unit
+    ) -> Unit = { _, _, _, _ -> }
 )

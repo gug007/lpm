@@ -59,10 +59,9 @@ pub fn write_project_config(
     let parsed: config::NameOnly =
         serde_norway::from_str(&content).map_err(|e| format!("invalid YAML: {e}"))?;
     let owner = config::peek_parent(&name);
-    validate_against(
-        &config::project_path(owner.as_deref().unwrap_or(&name)),
-        &content,
-    )?;
+    let target = config::project_path(owner.as_deref().unwrap_or(&name));
+    validate_against(&target, &content)?;
+    config::identity::refuse_losing_place(&read_to_string(&target).unwrap_or_default(), &content)?;
 
     // Duplicate -> write to the parent's file, keep the duplicate's name.
     if let Some(parent) = owner {

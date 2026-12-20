@@ -282,6 +282,7 @@ final class AppModel {
                 stopLiveActivityUpdates()
                 Task { await liveActivities.endAll() }
             }
+            schedulePushSweep()
         }
     }
 
@@ -1626,7 +1627,7 @@ final class AppModel {
     /// holds, and the live socket reaches one Mac at a time, so without the sweep
     /// notifications would only ever arrive from the Mac last opened — and a pref
     /// change would only ever reach that one.
-    private func syncPushRegistration() {
+    func syncPushRegistration() {
         sendApnsTokenIfPossible()
         schedulePushSweep()
     }
@@ -1689,7 +1690,9 @@ final class AppModel {
             automationError: notifyEnabled && notifyAutomationError,
             weeklyRecap: notifyEnabled && notifyWeeklyRecap,
             ci: notifyEnabled && notifyCi,
-            projects: notifyEnabled ? notifyProjectLevels : [:])
+            projects: notifyEnabled ? notifyProjectLevels : [:],
+            live: liveActivitiesEnabled,
+            liveStart: liveStartToken)
     }
 
     /// Register with every saved Mac the live session doesn't cover. Skipped in Demo

@@ -146,6 +146,44 @@ fn codex_search_escapes_like_wildcards() {
     assert_eq!(sessions[0].session_id, SESSION_A);
 }
 
+/// The search arrives lowercased by Rust, which folds every letter; a title
+/// that starts with a capital outside ASCII still has to match it.
+#[test]
+fn codex_search_folds_non_ascii_capitals() {
+    let home = TempDir::new().unwrap();
+    write_threads(
+        home.path(),
+        &[
+            (
+                SESSION_A,
+                "Überprüfe Zahlungen",
+                "/work/lpm",
+                1_700_000_000,
+                0,
+                "cli",
+            ),
+            (
+                SESSION_B,
+                "Исправь оплату",
+                "/work/lpm",
+                1_700_000_100,
+                0,
+                "cli",
+            ),
+        ],
+    );
+
+    let ids = |needle: &str| {
+        summaries(home.path(), "/work/lpm", needle, 10)
+            .into_iter()
+            .map(|s| s.session_id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids("überprüfe"), [SESSION_A]);
+    assert_eq!(ids("исправь"), [SESSION_B]);
+    assert_eq!(ids("zahlungen"), [SESSION_A]);
+}
+
 /// One-shot `codex exec` runs and subagent threads share the database with real
 /// conversations; only the interactive ones can be resumed.
 #[test]

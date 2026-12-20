@@ -8,9 +8,17 @@ struct GitAutoSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let project: Project
+    var onSpawnedTerminal: ((TerminalInfo) -> Void)?
+    @State private var merge = CreatedMerge()
+    @State private var detent = PresentationDetent.medium
 
     private var name: String { project.name }
     private var run: GitAutoRun? { model.gitAuto.runs[name] }
+    /// The pull request a finished run opened.
+    private var createdURL: String {
+        guard let run, run.phase == .done, run.kind == .pr else { return "" }
+        return run.url
+    }
     private var switching: Bool { model.gitAuto.switching.contains(name) }
 
     var body: some View {
@@ -18,6 +26,9 @@ struct GitAutoSheet: View {
             List {
                 if let run {
                     if run.phase == .done { doneSection(run) }
+                    if !createdURL.isEmpty {
+                        GitCreatedMergeSections(project: project, url: createdURL, state: $merge)
+                    }
                     Section {
                         ForEach(run.steps) { GitAutoStepRow(step: $0) }
                     } footer: {
@@ -48,7 +59,11 @@ struct GitAutoSheet: View {
             }
             .onChange(of: model.gitAuto.switchedTick[name]) { _, _ in dismiss() }
         }
-        .presentationDetents([.medium, .large])
+        .followsCreatedMerge($merge, project: project, url: createdURL, onSpawnedTerminal: onSpawnedTerminal)
+        .onChange(of: createdURL, initial: true) { _, url in
+            if !url.isEmpty, model.gitChecks.canMerge { detent = .large }
+        }
+        .presentationDetents([.medium, .large], selection: $detent)
         .onAppear { model.gitAuto.sheetAppeared(name) }
         .onDisappear { model.gitAuto.sheetDisappeared(name) }
     }

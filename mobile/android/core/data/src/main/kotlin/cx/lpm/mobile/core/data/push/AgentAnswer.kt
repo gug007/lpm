@@ -14,7 +14,13 @@ enum class AgentAnswerAction(val wire: String) {
     Pick("pick"),
 
     /** Words written in a question's text box. */
-    Input("input")
+    Input("input"),
+
+    /**
+     * The yes that stops the same question coming back, as the alert's `dialog.always`
+     * names it; the Mac lists it in no `actions`.
+     */
+    Always("always")
     ;
 
     companion object {
@@ -46,7 +52,8 @@ enum class AgentAnswerAction(val wire: String) {
  * report (`key`, `terminalId`, `ts`) still stands. `serverId` names the Mac. An
  * Allow names the dialog the notification showed and the choice it named
  * (`dialog`, `option`), so Enter lands only while that choice is highlighted; a
- * question's button names the dialog and the choice or text box it answers.
+ * "Don't ask again" and a question's button name the dialog and the choice or text
+ * box they answer.
  */
 data class AgentAnswer(
     val serverId: String?,

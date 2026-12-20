@@ -246,6 +246,11 @@ fn restore_statuses(app: &AppHandle, adopted: &HashSet<String>) {
             changed.insert(project);
         }
     }
+    // A turn that ended while lpm was closed reported to no one, so only the
+    // sweep can retire what was saved of it, and it sleeps until woken.
+    if !changed.is_empty() {
+        crate::agentturn::nudge();
+    }
     for project in changed {
         let _ = app.emit("status-changed", &project);
     }

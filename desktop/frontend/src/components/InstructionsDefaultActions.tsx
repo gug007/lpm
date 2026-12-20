@@ -5,8 +5,8 @@ interface InstructionsDefaultActionsProps {
   content: string;
   // lpm's built-in instructions.
   defaultText: string;
-  // Resetting a project's instructions clears them, so the global ones apply;
-  // resetting the global ones restores the built-in text.
+  // Resetting a project's instructions clears them, so whatever it would follow
+  // without them applies; resetting the global ones restores the built-in text.
   resetClears?: boolean;
   onChange: (content: string) => void;
 }
@@ -39,12 +39,12 @@ export function InstructionsDefaultActions({
           onClick={() => onChange(resetText)}
           title={
             resetClears
-              ? "Clear these instructions so the global ones apply"
+              ? "Remove this project's own instructions"
               : "Replace with lpm's built-in instructions"
           }
           className={BTN_SECONDARY}
         >
-          {resetClears ? "Use global" : "Reset to default"}
+          {resetClears ? "Clear" : "Reset to default"}
         </button>
       )}
     </div>

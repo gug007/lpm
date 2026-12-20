@@ -169,15 +169,20 @@ pub(super) fn run(
     person: &mut dyn Person,
 ) -> Result<(), Failure> {
     let provider = provider::of(&login.site);
-    let mut page = first_page(tab, provider, &login.site).ok_or_else(|| {
-        reason(match provider {
-            Some(p) => format!(
-                "lpm found no sign-in form or {} button on the page",
-                p.button_name()
-            ),
-            None => "lpm found no sign-in form on the page".into(),
-        })
-    })?;
+    let mut page = match first_page(tab, provider, &login.site) {
+        Some(First::Form(page)) => page,
+        // Another agent, or the person, signed the browser in since it asked.
+        Some(First::SignedIn) => return Ok(()),
+        None => {
+            return Err(reason(match provider {
+                Some(p) => format!(
+                    "lpm found no sign-in form or {} button on the page",
+                    p.button_name()
+                ),
+                None => "lpm found no sign-in form on the page".into(),
+            }))
+        }
+    };
     let (mut typed_user, mut typed_pass, mut typed_code) = (false, false, false);
     let (mut approved, mut through, mut picked) = (false, false, false);
     for _ in 0..STEPS {
@@ -295,31 +300,50 @@ fn await_person(
     Ok(page)
 }
 
+enum First {
+    /// A sign-in form, or an app's page with the provider's button.
+    Form(Page),
+    /// Already signed in: the page settled with nothing to sign in with and
+    /// no "Log in" to follow.
+    SignedIn,
+}
+
 /// The first page lpm can act on: a sign-in form, or for a provider's login an
 /// app's page with its button. A page with neither that has settled, such as a
 /// site's home page or one it shows signed-out visitors, gets its "Log in"
-/// followed once.
-fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Option<Page> {
+/// followed once; one with no "Log in" either is signed in already.
+fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Option<First> {
     let mut deadline = Instant::now() + FORM_WAIT;
-    let (mut ready_at, mut knocked) = (None::<Instant>, false);
+    let (mut ready_at, mut knocked, mut no_door) = (None::<Instant>, false, false);
     loop {
         if let Some(page) = probe(tab) {
             if page.any_field() || page.blocked {
-                return Some(page);
+                return Some(First::Form(page));
             }
             let elsewhere = !page.host.is_empty() && page.host != site;
             if elsewhere && provider.is_some_and(|p| p.offered(tab)) {
                 if let Some(now) = probe(tab).filter(|now| now.href == page.href) {
-                    return Some(now);
+                    return Some(First::Form(now));
                 }
             }
             if page.ready != "complete" {
                 ready_at = None;
-            } else if !knocked && ready_at.get_or_insert_with(Instant::now).elapsed() >= SETTLE {
-                knocked = true;
-                if door::follow(tab, &page) {
-                    ready_at = None;
-                    deadline = Instant::now() + FORM_WAIT;
+            } else {
+                let settled = ready_at.get_or_insert_with(Instant::now).elapsed();
+                if !knocked && settled >= SETTLE {
+                    knocked = true;
+                    if door::follow(tab, &page) {
+                        ready_at = None;
+                        deadline = Instant::now() + FORM_WAIT;
+                    } else {
+                        no_door = true;
+                    }
+                } else if no_door
+                    && settled >= SETTLE + QUIET_WAIT
+                    && page.looks_signed_in()
+                    && !door::offered(tab)
+                {
+                    return Some(First::SignedIn);
                 }
             }
         }

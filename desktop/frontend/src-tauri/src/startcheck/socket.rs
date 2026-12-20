@@ -8,6 +8,6 @@ pub fn cmd_check_start(args: &[String], app: &AppHandle) -> String {
         return "ERROR: usage: check_start <project> [--profile=X]".into();
     };
     let profile = options.get("profile").cloned().unwrap_or_default();
-    let found = super::check_start(app.clone(), project.clone(), profile).unwrap_or_default();
+    let found = super::ports::check(app, project, &profile);
     serde_json::to_string(&found).unwrap_or_else(|_| "[]".into())
 }

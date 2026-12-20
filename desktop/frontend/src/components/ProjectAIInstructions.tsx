@@ -9,17 +9,18 @@ import { CARD_CLASS } from "./ui/fields";
 import { StatusChip } from "./ui/StatusChip";
 import { Tooltip } from "./ui/Tooltip";
 import type { PageBack } from "./ui/PageHeader";
-import { useProjectInstructionStates } from "./useProjectInstructionStates";
-import { useGlobalInstructionDefaults } from "./useGlobalInstructionDefaults";
 import { InstructionPreview } from "./InstructionPreview";
+import { UseGlobalInstructionsRow } from "./UseGlobalInstructionsRow";
+import { useProjectMachine } from "./settings/useProjectMachine";
+import { useInstructionsInEffect } from "./useInstructionsInEffect";
+import { SOURCE_LABEL, type InstructionsInEffect, type InstructionsTarget } from "../instructionSources";
 import { isPeerName } from "../peer/markers";
 import { useAppStore } from "../store/app";
 
 interface Section {
-  id: string;
+  id: InstructionsTarget;
   label: string;
   description: string;
-  keys: string[];
   Editor: ComponentType<{ projectName: string; onBack: () => void }>;
 }
 
@@ -28,33 +29,37 @@ const SECTIONS: Section[] = [
     id: "commit",
     label: "Commit instructions",
     description: "How AI writes this project's commit messages",
-    keys: ["commit"],
     Editor: ProjectCommitInstructionsEditor,
   },
   {
     id: "pr",
     label: "PR instructions",
     description: "How AI writes this project's pull request titles and descriptions",
-    keys: ["pr-title", "pr-description"],
     Editor: ProjectPRInstructionsEditor,
   },
   {
     id: "branch",
     label: "Branch name instructions",
     description: "How AI names this project's branches",
-    keys: ["branch-name"],
     Editor: ProjectBranchNameInstructionsEditor,
   },
 ];
 
+const TARGETS = SECTIONS.map((s) => s.id);
+
+function previewOf({ source, parts }: InstructionsInEffect): string {
+  const shown = source === "project" ? parts.filter((p) => p.source === "project") : parts;
+  return [...new Set(shown.map((p) => p.text))].join("\n");
+}
+
 export function ProjectAIInstructions({ projectName, back }: { projectName: string; back: PageBack }) {
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<InstructionsTarget | null>(null);
   const active = SECTIONS.find((s) => s.id === activeId);
-  const states = useProjectInstructionStates(projectName, SECTIONS, !active);
-  // A paired machine's project falls back to that machine's global default,
-  // which this Mac can't show or open.
+  const machine = useProjectMachine(projectName);
+  const { inEffect, setUseGlobal } = useInstructionsInEffect(projectName, TARGETS, machine.commands, !active);
+  const useGlobal = inEffect.commit?.useGlobal ?? null;
+  // A paired machine's global instructions are edited in its own Settings.
   const local = !isPeerName(projectName);
-  const globals = useGlobalInstructionDefaults(SECTIONS, local);
   const openGlobalDefaults = () => useAppStore.getState().openSettingsTab("git");
 
   if (active) {
@@ -71,7 +76,7 @@ export function ProjectAIInstructions({ projectName, back }: { projectName: stri
       back={back}
       title="AI Instructions"
       icon={Sparkles}
-      description="How AI writes commits, pull requests and branch names in this project. A section you don't customize follows the global default."
+      description="How AI writes commits, pull requests and branch names in this project. A section you don't customize follows the global instructions, then the repo's own rules, then lpm's default."
       actions={
         local && (
           <button type="button" onClick={openGlobalDefaults} className={BTN_SECONDARY}>
@@ -80,26 +85,31 @@ export function ProjectAIInstructions({ projectName, back }: { projectName: stri
         )
       }
     >
+      {useGlobal !== null && (
+        <div className={`mb-4 px-5 py-4 ${CARD_CLASS}`}>
+          <UseGlobalInstructionsRow on={useGlobal} onChange={setUseGlobal} />
+        </div>
+      )}
       <div className={`divide-y divide-[var(--border)] ${CARD_CLASS}`}>
         {SECTIONS.map((s) => {
-          const state = states[s.id];
-          const preview = state?.custom ? state.text : globals[s.id];
+          const state = inEffect[s.id];
+          const custom = state?.source === "project";
           return (
             <div key={s.id} className="flex items-start justify-between gap-6 px-5 py-4">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-[13px] font-medium text-[var(--text-primary)]">{s.label}</p>
                   {state && (
-                    <StatusChip tone={state.custom ? "success" : "neutral"}>
-                      {state.custom ? "Custom" : "Global default"}
+                    <StatusChip tone={custom ? "success" : "neutral"}>
+                      {custom ? "Custom" : SOURCE_LABEL[state.source]}
                     </StatusChip>
                   )}
                 </div>
                 <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{s.description}</p>
-                {preview && <InstructionPreview text={preview} />}
+                {state && <InstructionPreview text={previewOf(state)} />}
               </div>
-              {state && !state.custom ? (
-                <Tooltip content="Starts from the global default" side="left">
+              {state && !custom ? (
+                <Tooltip content="Write instructions for this project only" side="left">
                   <button onClick={() => setActiveId(s.id)} className={`${BTN_SECONDARY} shrink-0`}>
                     Customize
                   </button>

@@ -292,86 +292,88 @@ export function AutoPRModal({
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5">
-        {result && phase === "done" ? (
-          <PRCreatedView
-            projectPath={projectPath}
-            branch={result.branch}
-            base={result.base}
-            url={result.url}
-            words={words}
-            onSwitched={() => {
-              onChanged();
-              onClose();
-            }}
-            onBusyChange={setSwitching}
-          />
-        ) : (
-          <AutoPRStepList steps={steps} repoState={repoState} noun={words.noun} />
-        )}
-      </div>
+      {result && phase === "done" ? (
+        <PRCreatedView
+          projectName={projectName}
+          projectPath={projectPath}
+          branch={result.branch}
+          base={result.base}
+          url={result.url}
+          words={words}
+          onSwitched={() => {
+            onChanged();
+            onClose();
+          }}
+          onBusyChange={setSwitching}
+          onClose={closeModal}
+        />
+      ) : (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5">
+            <AutoPRStepList steps={steps} repoState={repoState} noun={words.noun} />
+          </div>
 
-      <div className="flex flex-col gap-2.5 border-t border-[var(--border)] px-5 py-3">
-        {phase === "failed" && stop && (
-          <AILimitStrip
-            stop={stop}
-            projectName={projectName}
-            verb="Run it"
-            installed={{}}
-            onRetry={(r) => void start(r)}
-            onDismiss={() => setStop(null)}
-          />
-        )}
-        {phase === "failed" && error && !stop && (
-          <div className="flex items-start gap-2 rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/5 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red-text)]">
-            <AlertCircle size={15} className="mt-0.5 shrink-0 text-[var(--accent-red)]" />
-            <span className="min-w-0 break-words">{error}</span>
+          <div className="flex flex-col gap-2.5 border-t border-[var(--border)] px-5 py-3">
+            {phase === "failed" && stop && (
+              <AILimitStrip
+                stop={stop}
+                projectName={projectName}
+                verb="Run it"
+                installed={{}}
+                onRetry={(r) => void start(r)}
+                onDismiss={() => setStop(null)}
+              />
+            )}
+            {phase === "failed" && error && !stop && (
+              <div className="flex items-start gap-2 rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/5 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red-text)]">
+                <AlertCircle size={15} className="mt-0.5 shrink-0 text-[var(--accent-red)]" />
+                <span className="min-w-0 break-words">{error}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
+                {phase === "canceled" && <span>Canceled</span>}
+                <button
+                  onClick={() => {
+                    EventsEmit("navigate-pr-instructions");
+                    closeModal();
+                  }}
+                  className="text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                >
+                  Edit AI Instructions
+                </button>
+              </span>
+              <div className="flex gap-2">
+                {running ? (
+                  <button
+                    onClick={cancel}
+                    disabled={canceling}
+                    className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                  >
+                    {canceling ? "Canceling…" : "Cancel"}
+                  </button>
+                ) : (
+                  <button
+                    onClick={closeModal}
+                    disabled={switching}
+                    className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                  >
+                    Close
+                  </button>
+                )}
+                {(phase === "failed" || phase === "canceled") && (
+                  <button
+                    onClick={() => void start()}
+                    className="rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90"
+                  >
+                    Run again
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-        )}
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-            {phase === "canceled" && <span>Canceled</span>}
-            {phase !== "done" && (
-              <button
-                onClick={() => {
-                  EventsEmit("navigate-pr-instructions");
-                  closeModal();
-                }}
-                className="text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                Edit AI Instructions
-              </button>
-            )}
-          </span>
-          <div className="flex gap-2">
-            {running ? (
-              <button
-                onClick={cancel}
-                disabled={canceling}
-                className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
-              >
-                {canceling ? "Canceling…" : "Cancel"}
-              </button>
-            ) : (
-              <button
-                onClick={closeModal}
-                disabled={switching}
-                className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
-              >
-                Close
-              </button>
-            )}
-            {(phase === "failed" || phase === "canceled") && (
-              <button
-                onClick={() => void start()}
-                className="rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90"
-              >
-                Run again
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </Modal>
   );
 }
