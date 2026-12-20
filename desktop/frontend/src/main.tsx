@@ -31,6 +31,7 @@ import {
   reportError,
 } from "./diagnostics";
 import { initCrashReports } from "./crashReports";
+import { setInterfaceDown } from "./interfaceDown";
 import { initStorageFullNotice } from "./storageFullNotice";
 import "./styles/globals.css";
 import { initSendLater } from "./store/sendLater";
@@ -63,11 +64,15 @@ function renderApplication() {
     <StrictMode>
       <ErrorBoundary
         scope={`${surface}.root`}
+        onCatch={() => setInterfaceDown(true)}
         fallback={({ error, componentStack, reset }) => (
           <AppRecovery
             error={error}
             componentStack={componentStack}
-            onRetry={reset}
+            onRetry={() => {
+              setInterfaceDown(false);
+              reset();
+            }}
             onReload={reloadWindow}
           />
         )}

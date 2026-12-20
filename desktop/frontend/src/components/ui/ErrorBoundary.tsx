@@ -14,6 +14,8 @@ interface ErrorBoundaryProps {
   resetKey?: unknown;
   scope?: string;
   fallback?: (props: ErrorFallbackProps) => ReactNode;
+  // Called before the crashed subtree's effects are cleaned up.
+  onCatch?: () => void;
 }
 
 interface ErrorBoundaryState {
@@ -40,6 +42,7 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    this.props.onCatch?.();
     const componentStack = info.componentStack || undefined;
     reportError("react.error_boundary", error, {
       scope: this.props.scope ?? "component",

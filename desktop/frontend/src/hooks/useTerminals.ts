@@ -3,6 +3,7 @@ import { StopTerminal } from "../../bridge/commands";
 import { collectTerminals } from "../paneTree";
 import { captureLayout as captureTreeLayout } from "../savedLayouts";
 import { IS_MIRROR_WINDOW, requestMirrorAction } from "../mirror";
+import { interfaceDown } from "../interfaceDown";
 import { isPeerName } from "../peer/markers";
 import { type UseTerminalsResult } from "./terminals/types";
 import { useTreeCore } from "./terminals/useTreeCore";
@@ -403,7 +404,7 @@ export function useTerminals(
       cancelPendingInjects();
       cancelAllReconnects();
       // A mirror window adopts the owner's PTYs; closing it must not stop them.
-      if (IS_MIRROR_WINDOW) return;
+      if (IS_MIRROR_WINDOW || interfaceDown()) return;
       // Pending-close tabs aren't in the tree, so the loop below won't stop
       // their PTYs — finalize each now so nothing orphans on unmount/quit.
       finalizePendingClosesForProject();

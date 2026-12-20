@@ -1525,3 +1525,123 @@ they were. The numbers under "Checks" are from before the merge. Run again on th
   with no repository behind it.
 - Seen once and not reproduced: one Android tab showed no live output while the Mac was badly overloaded, and the
   first nearby pairing on the iPhone said "Couldn't reach" before Try Again worked.
+
+# Feature QA: Privacy, platform & updates
+
+Area: "Free, open source, and no tracking" (`PLATFORM_AREA` in
+`website/app/features/_components/data-cli-platform.ts`): 3 highlights + 11 features = 14.
+Tested on `fafcfdba7`.
+
+Setup: debug builds of this duplicate, two sandboxed instances (own `LPM_DIR`s under
+`/Users/Shared/lpm-qa/fq-platform`, seeded sample projects only), the duplicate's own Vite, and
+the demo build for the videos. For the tracking and update checks I made a variant build
+pointed at local stubs (ping and crash-report endpoints on 127.0.0.1, a fake version 0.7.95), so
+no real ping, crash report or update ever left the machine. All fixes are uncommitted.
+
+## Features
+
+| Feature | What I tested | Result |
+| --- | --- | --- |
+| Free and open source | MIT `LICENSE`, public repository, releases on GitHub, no account needed anywhere | Pass |
+| No tracking in the apps | Variant build against local stubs. The daily ping carries version, OS, arch, kind, week/month flags, cohort and age, and no ID. Turning the switch off stops it. Crash reports: home paths cut to `~/…`, tokens removed, no user or IP; switch off stops them, and errors raised while off are not sent later. Watched the app's connections: only the GitHub update check, plus the launch-time `claude -p /model` probe (see notes). The CLI has no HTTP client; lpm Link only uses push notifications | Pass, with a note |
+| Signed and notarized | `/Applications/lpm.app` read-only: Developer ID signature, hardened runtime, `spctl` accepts it as Notarized. Release assets: macOS arm64/x64, Windows, Linux, with sha256 digests | Pass |
+| Built-in updates | Variant 0.7.95: sidebar shows "0.7.95 → 0.7.96 Update"; Settings › Updates shows "0.7.96 is available · What's new". Channel Beta → offers 0.7.98, back to Stable → 0.7.96, and the choice is saved. Update from a bare binary fails safely before any download ("could not determine .app bundle path"). Dev builds say updates aren't available | Pass (no real install, see Not tested) |
+| WSL projects on Windows | Code review of `wsl.rs` (UNC path parsing, `--exec` for git, login shell for tools, quoting) and `cargo test wsl` (20 passed). Windows cross-check build passes | Pass by review and unit tests (see Not tested) |
+| The shell your terminals open in | zsh, bash, dash, tcsh and pwsh each open; a project's own shell setting overrides the default; services keep the login shell | Pass. A missing shell (fish not installed) silently falls back to the login shell, with no notice |
+| Clean uninstall | Code review: refused in dev builds, finds the `.app` before removing anything, stops services, removes hooks, skills, the CLI link and the link helper, trashes the app, deletes data only when asked, never touches project folders. `cargo test uninstall` (3) | Pass by review (see Not tested) |
+| Backup and transfer | Code review: the export holds projects, global config, accounts and settings minus each computer's own keys (crash reports and ping switches included); import takes a `<LPM_DIR>.backup-<time>` snapshot first, keeps 10. `cargo test transfer::` (11: path traversal refused, round trip, settings merge, snapshot skips locks and keys) | Pass by review and unit tests (see Not tested) |
+| Searchable settings | Searched for every row (153 found), conditional rows listed, changed theme and default folder (with a Unicode path) from results | Pass. A result for a row that is hidden until another switch is on lands on its page with nothing shown |
+| Rebindable shortcuts | Rebound, reset, refused reserved and plain keys (⌘T, ⌘R, X), ⌘/ opens Shortcuts | Pass after fix #1 |
+| Zoom any viewer | Zoom in, out and reset in the file viewer (Markdown preview and code), Memory, Automations and Files, then reopened each | Pass after fix #2 |
+| Close without quitting | Closed the window with its close button: process, shells, services and CLI socket kept running. Dock menu lists every project with ●/○ and follows CLI start/stop live. Reopened from the Dock: same tabs, same shells. Off-macOS close and quit chord by code review and unit tests | Pass |
+| Crash recovery | Crashed the interface 3 ways (render crash in a toast, a store crash, kill of the app): recovery screen, Try again, Reload window, Copy diagnostics, Send report; plain reload keeps terminals; after killing the app its daemons survive and relaunch restores the same tabs | Pass after fixes #3 and #4 |
+| Support and feedback | Code review: the support agent is told to ask before reading outside the folder and before opening a pull request, and runs as the plain agent CLI with its own permission prompts | Pass by review (see Not tested) |
+
+## Issues fixed
+
+### 1. Next/Previous pane can't take back their own default shortcuts
+- Symptom: Settings › Shortcuts. After changing "Next pane" away from ⌘⌥↓, recording ⌘⌥↓ again
+  is refused as "reserved by lpm", and the two pane rows can't swap ⌘⌥↑/⌘⌥↓.
+- Repro: Shortcuts → Next pane → Change → press J → Change → press ⌘⌥↓. Reproduced 2 times
+  (and the same for Previous pane with ⌘⌥↑).
+- Root cause: the reserved list for macOS contains ⌘⌥↑/↓ because the recorder turns the Files
+  tab's ⌃⌥↑/↓ into ⌘. The pane keys already give way to the Files chords at runtime, so the
+  reservation only blocked the pane rows from their own defaults.
+- Fix: `desktop/frontend/src/shortcutParse.ts` (`PANE_MAY_TAKE`, an `allowed` set for lpm's own
+  reserved keys only), `shortcutRecord.ts` (passes it through), `components/settings/HotkeyEditor.tsx`
+  (the two pane rows use it). Other rows still refuse ⌘⌥↑/↓, and a desktop-reserved key is never freed.
+- Checks: new tests in `shortcutParse.test.ts` and `shortcutRecord.test.ts`. Verified in the running
+  build: ⌘⌥↓ and ⌘⌥↑ accepted on the pane rows, swap works, Next tab still refuses ⌘⌥↓.
+- Video: ~/Movies/explaincast/fq-platform-01-pane-shortcuts/fq-platform-01-pane-shortcuts.mp4
+
+### 2. The file viewer's Markdown preview forgets its zoom
+- Symptom: zoom a Markdown file's preview to 120%, close the viewer, open the file again: it is
+  back at 100%. Memory, Automations and Files each remember theirs.
+- Repro: open README.md in the file viewer → + twice → close → reopen. Reproduced 2 times.
+- Root cause: `FileViewer.tsx` called `useContentZoom` without a storage key.
+- Fix: `desktop/frontend/src/components/FileViewer.tsx` (key `lpm.file-viewer-zoom`).
+- Checks: new test in `FileViewerModal.test.tsx` (fails without the fix). Verified in the running
+  build: 100 → 130 → 140%, reopened at 140%.
+- Video: ~/Movies/explaincast/fq-platform-02-viewer-zoom/fq-platform-02-viewer-zoom.mp4
+
+### 3. A crash ends every terminal while the recovery screen says they are still running
+- Symptom: when the interface crashes, the recovery screen says "Your services and terminal
+  sessions are still running", but every terminal's shell has ended. Try again or Reload window
+  opens new shells, so whatever ran in them (an agent session, a watcher) is gone.
+- Repro: two terminal tabs open, crash the interface (a render error) → the shells under the
+  terminal host are gone; Reload window opens new ones with new process numbers. Reproduced 3 times.
+- Root cause: the root error boundary unmounts the whole app, and the terminal hooks' unmount
+  cleanup stops every tab, the same path as closing a project. A plain reload never runs those
+  cleanups, which is why it kept them.
+- Fix: new `desktop/frontend/src/interfaceDown.ts` (a flag); `components/ui/ErrorBoundary.tsx`
+  (`onCatch`, called before the crashed views clean up); `main.tsx` sets the flag on a crash and
+  clears it on Try again; `hooks/useTerminals.ts` and `hooks/terminals/useSessionRestore.ts`
+  leave terminals running while it is set.
+- Checks: new `ErrorBoundary.test.tsx` (flag set at cleanup on a crash, not on a normal unmount).
+  Verified in the running build: 3 crashes, 2 Try again and a Reload window, the same 2 shells
+  (same process numbers) and tabs every time.
+- Video: ~/Movies/explaincast/fq-platform-03-crash-terminals/fq-platform-03-crash-terminals.mp4
+
+### 4. The features page says a crash uploads nothing
+- Symptom: the Crash recovery card ended with "Nothing is uploaded.", but crash reports are on by
+  default and an interface crash sends one.
+- Repro: variant build with a local stub as the report endpoint, switch on: two crashes with
+  different errors each sent a report. With the switch off nothing was sent and the recovery
+  screen offered Send report. Reproduced 2 times.
+- Root cause: the copy describes only the recovery screen, not the crash report the error
+  boundary sends. The privacy page is correct.
+- Fix: `website/app/features/_components/data-cli-platform.ts` (Crash recovery): the crash is
+  reported only while crash reports are on in Settings, or when you press Send report; and
+  services and terminals keep running (true after #3).
+- Checks: copy only, read against `crashReports.ts` and `AppRecovery.tsx`.
+- Video: ~/Movies/explaincast/fq-platform-04-crash-report-copy/fq-platform-04-crash-report-copy.mp4
+
+## Checks run
+- `npx tsc --noEmit`: passed.
+- Vitest: the related tests (56 files, 456 tests) passed; full suite 1097 of 1098 files, 8804 tests
+  passed. `monacoRuby.test.ts` timed out in a hook under load and passes on its own (not related).
+- `cargo test` for transfer, sync surface, vault, crash reports, daily ping, updates, update
+  channel and bundle, shells, uninstall, lifecycle and the Dock menu: 89 passed, 1 ignored.
+  `cargo test wsl`: 20 passed.
+- Windows cross-check `cargo check --target x86_64-pc-windows-gnu`: passed (1 existing warning).
+- Headless Linux check in Lima: skipped, no Rust changes.
+
+## Open issues and notes (your call)
+- At every launch the app runs `claude -p /model` to read the model list, so Claude Code
+  connects to Anthropic. The security page's network list doesn't mention it.
+- A terminal shell that isn't installed falls back to the login shell without telling you.
+- Searching for a setting that only appears once another switch is on lands on its page with
+  nothing visible.
+- "Reserved by lpm" is also the message for a key that another of your shortcuts already uses.
+- During testing, Copy diagnostics in a test instance put its diagnostics text on the real
+  clipboard once.
+
+## Not tested, and why
+- WSL and Windows at runtime: no Windows machine here. Covered by the Windows cross-check build,
+  the WSL unit tests and code review.
+- A real update install: it would swap a real app. Covered up to the point of download.
+- A real uninstall: it removes the real CLI link and skills. Covered by code review and unit tests.
+- Export and import through the system file dialogs: the macOS panel can't be driven reliably.
+  Covered by code review and unit tests.
+- Support and feedback end to end: it starts a real agent and can open a GitHub pull request.
+  Covered by code review.

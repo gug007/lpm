@@ -159,8 +159,13 @@ const RESERVED_SHARED = [
 // useFilesChords.ts — stepping files in the Files and review tabs: ⌃⌥↑ / ⌃⌥↓ on
 // macOS (Ctrl parses as cmd), Ctrl+Alt+PageUp / PageDown elsewhere, where
 // Ctrl+Alt+arrows switch workspaces.
-const RESERVED_MAC = new Set([...RESERVED_SHARED, "cmd+alt+arrowup", "cmd+alt+arrowdown"]);
+const FILES_STEP_MAC = ["cmd+alt+arrowup", "cmd+alt+arrowdown"];
+const RESERVED_MAC = new Set([...RESERVED_SHARED, ...FILES_STEP_MAC]);
 const RESERVED_PC = new Set([...RESERVED_SHARED, "cmd+alt+pageup", "cmd+alt+pagedown"]);
+
+// The pane shortcuts may still take ⌘⌥↑ / ⌘⌥↓, their macOS defaults:
+// usePaneNavKeys leaves the Ctrl forms to the Files tab.
+export const PANE_MAY_TAKE: ReadonlySet<string> = new Set(FILES_STEP_MAC);
 
 export function reservedShortcuts(mac: boolean = isMac): ReadonlySet<string> {
   return mac ? RESERVED_MAC : RESERVED_PC;
@@ -228,17 +233,20 @@ const RESERVED_PC_PHYSICAL = new Set([...RESERVED_PC].map(physicalIdOf));
 
 // Configurable hotkey combos aren't in the reserved sets;
 // callers that must block them (the action wizard) pass them via `extra`.
+// `allowed` frees combos of lpm's own reserved set, never of `extra`.
 export function isReservedShortcut(
   s: KeyboardShortcut,
   extra?: ReadonlySet<string>,
   mac: boolean = isMac,
+  allowed?: ReadonlySet<string>,
 ): boolean {
   if (!mac) {
     const id = shortcutIdentity(s, false);
-    return RESERVED_PC_PHYSICAL.has(id) || [...(extra ?? [])].some((e) => physicalIdOf(e) === id);
+    const has = (set: Iterable<string> | undefined) => [...(set ?? [])].some((e) => physicalIdOf(e) === id);
+    return (RESERVED_PC_PHYSICAL.has(id) && !has(allowed)) || has(extra);
   }
   const id = canonicalShortcut(s);
-  return reservedShortcuts(mac).has(id) || (extra?.has(id) ?? false);
+  return (reservedShortcuts(mac).has(id) && !allowed?.has(id)) || (extra?.has(id) ?? false);
 }
 
 // Why a shortcut can't be bound, in the user's own key names; null when free.
@@ -246,8 +254,9 @@ export function reservedShortcutMessage(
   s: KeyboardShortcut,
   extra?: ReadonlySet<string>,
   mac: boolean = isMac,
+  allowed?: ReadonlySet<string>,
 ): string | null {
   if (isSystemShortcut(s, mac)) return `${formatShortcut(s, mac)} is reserved by the system`;
-  if (isReservedShortcut(s, extra, mac)) return `${formatShortcut(s, mac)} is reserved by lpm`;
+  if (isReservedShortcut(s, extra, mac, allowed)) return `${formatShortcut(s, mac)} is reserved by lpm`;
   return null;
 }

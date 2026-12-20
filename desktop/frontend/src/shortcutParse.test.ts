@@ -3,6 +3,7 @@ import {
   canonicalShortcut,
   formatShortcut,
   isReservedShortcut,
+  PANE_MAY_TAKE,
   parseShortcut,
   reservedShortcutMessage,
   shortcutIdentity,
@@ -105,6 +106,13 @@ describe("reserved shortcuts off macOS", () => {
       "⌘⌥↓ is reserved by lpm",
     );
     expect(reservedShortcutMessage(parseShortcut("cmd+shift+g")!, undefined, false)).toBeNull();
+  });
+
+  it("free the pane chords from lpm's own list only, never from the desktop's", () => {
+    const down = parseShortcut("cmd+alt+arrowdown")!;
+    expect(isReservedShortcut(down, undefined, true, PANE_MAY_TAKE)).toBe(false);
+    expect(isReservedShortcut(down, new Set(["cmd+alt+arrowdown"]), true, PANE_MAY_TAKE)).toBe(true);
+    expect(reservedShortcutMessage(down, undefined, false, PANE_MAY_TAKE)).toBe("Ctrl+Alt+↓ is reserved by the system");
   });
 
   it("compare physical chords, where ⌘⇧X and ⌘⌥⇧X are the same keys", () => {

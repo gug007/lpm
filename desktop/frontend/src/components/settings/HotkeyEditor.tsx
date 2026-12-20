@@ -1,4 +1,6 @@
 import { configuredHotkeyCombos, HOTKEYS, resolveHotkey, type HotkeyId } from "../../hotkeys";
+import { PANE_MAY_TAKE } from "../../shortcutParse";
+import { captureShortcut } from "../../shortcutRecord";
 import { useWorkStatusesStore } from "../../store/workStatuses";
 import { withWorkStatusShortcuts } from "../../workStatusShortcuts";
 import { ShortcutRecorder } from "../ui/ShortcutRecorder";
@@ -15,6 +17,8 @@ export function HotkeyEditor({ id }: { id: HotkeyId }) {
   if (!def) return null;
   const value = resolveHotkey(hotkeys, id);
   const set = (next: string) => void update({ hotkeys: { ...hotkeys, [id]: next } });
+  const reserved = withWorkStatusShortcuts(configuredHotkeyCombos(hotkeys, id), statusShortcuts);
+  const pane = id === "paneFocusNext" || id === "paneFocusPrev";
 
   return (
     <div className="flex items-start gap-2">
@@ -22,7 +26,8 @@ export function HotkeyEditor({ id }: { id: HotkeyId }) {
       <ShortcutRecorder
         value={value}
         onChange={set}
-        reserved={withWorkStatusShortcuts(configuredHotkeyCombos(hotkeys, id), statusShortcuts)}
+        reserved={reserved}
+        capture={pane ? (event) => captureShortcut(event, reserved, undefined, undefined, PANE_MAY_TAKE) : undefined}
       />
     </div>
   );

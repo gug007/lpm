@@ -27,8 +27,13 @@ function pressedLabel(e: KeyEventLike, key: string = e.key): string {
   return parts.join("+");
 }
 
-function finish(shortcut: KeyboardShortcut, reserved: ReadonlySet<string> | undefined, mac: boolean): CaptureResult {
-  const blocked = reservedShortcutMessage(shortcut, reserved, mac);
+function finish(
+  shortcut: KeyboardShortcut,
+  reserved: ReadonlySet<string> | undefined,
+  mac: boolean,
+  allowed?: ReadonlySet<string>,
+): CaptureResult {
+  const blocked = reservedShortcutMessage(shortcut, reserved, mac, allowed);
   if (blocked) return { kind: "hint", text: blocked };
   return { kind: "capture", canonical: canonicalShortcut(shortcut) };
 }
@@ -66,6 +71,7 @@ export function captureShortcut(
   reserved?: ReadonlySet<string>,
   mac: boolean = isMac,
   linux: boolean = isLinux,
+  allowed?: ReadonlySet<string>,
 ): CaptureResult {
   if (MODIFIER_KEYS.includes(e.key)) return { kind: "ignore" };
   if (mac) {
@@ -76,7 +82,7 @@ export function captureShortcut(
       alt: e.altKey,
     };
     if (!shortcut.meta && !shortcut.alt) return { kind: "hint", text: "Add ⌘ or ⌥ to make a shortcut" };
-    return finish(shortcut, reserved, true);
+    return finish(shortcut, reserved, true, allowed);
   }
   if (e.metaKey) {
     return { kind: "hint", text: `${isWindows ? "Windows key" : "Super"} shortcuts belong to the system` };
@@ -86,7 +92,7 @@ export function captureShortcut(
   }
   const shortcut = pcShortcut(e);
   if (typeof shortcut === "string") return { kind: "hint", text: shortcut };
-  return finish(shortcut, reserved, false);
+  return finish(shortcut, reserved, false, allowed);
 }
 
 // Whether a menu row is listening for new keys (it carries this attribute), so

@@ -481,6 +481,20 @@ describe("FileViewerModal zoom and focus", () => {
     expect(document.querySelector('header [aria-label="Zoom in"]')).not.toBeNull();
   });
 
+  it("remembers the Markdown preview's zoom the next time a file opens", async () => {
+    localStorage.removeItem("lpm.file-viewer-zoom");
+    const zoomLevel = () => document.querySelector('header [aria-label="Reset zoom"]')?.textContent;
+    await open(DOC);
+    expect(zoomLevel()).toBe("100%");
+    for (let i = 0; i < 2; i++) await act(async () => document.querySelector<HTMLButtonElement>('header [aria-label="Zoom in"]')?.click());
+    expect(zoomLevel()).toBe("120%");
+    act(() => root.unmount());
+    root = createRoot(container);
+    await open(DOC);
+    expect(zoomLevel()).toBe("120%");
+    localStorage.removeItem("lpm.file-viewer-zoom");
+  });
+
   it("hands focus back to the terminal after following a Markdown link", async () => {
     mocks.files["/proj/docs/guide.md"] = "# Guide\n";
     const opener = document.createElement("button");

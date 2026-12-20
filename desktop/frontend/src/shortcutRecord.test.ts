@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PANE_MAY_TAKE } from "./shortcutParse";
 import { captureShortcut, shortcutRequirementHint } from "./shortcutRecord";
 
 type Mods = Partial<Record<"ctrl" | "meta" | "shift" | "alt" | "altGraph", boolean>>;
@@ -39,6 +40,19 @@ describe("captureShortcut on macOS", () => {
     expect(mac("t", { meta: true })).toEqual({ kind: "hint", text: "⌘T is reserved by lpm" });
     expect(mac("j", { meta: true }, new Set(["cmd+j"]))).toEqual({ kind: "hint", text: "⌘J is reserved by lpm" });
     expect(mac("Shift", { shift: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("lets the pane shortcuts take back ⌘⌥↑ / ⌘⌥↓ while other rows stay away from the Files chords", () => {
+    const pane = (key: string, mods: Mods, reserved?: ReadonlySet<string>) =>
+      captureShortcut(press(key, mods), reserved, true, false, PANE_MAY_TAKE);
+    expect(pane("ArrowDown", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowdown" });
+    expect(pane("ArrowUp", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowup" });
+    expect(pane("ArrowUp", { meta: true, alt: true }, new Set(["cmd+alt+arrowup"]))).toEqual({
+      kind: "hint",
+      text: "⌘⌥↑ is reserved by lpm",
+    });
+    expect(pane("t", { meta: true })).toEqual({ kind: "hint", text: "⌘T is reserved by lpm" });
+    expect(mac("ArrowDown", { meta: true, alt: true })).toEqual({ kind: "hint", text: "⌘⌥↓ is reserved by lpm" });
   });
 });
 

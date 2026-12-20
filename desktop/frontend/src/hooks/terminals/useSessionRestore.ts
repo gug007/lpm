@@ -1,5 +1,6 @@
 import { useEffect, type Dispatch, type SetStateAction, type RefObject } from "react";
 import { StopTerminal } from "../../../bridge/commands";
+import { interfaceDown } from "../../interfaceDown";
 import {
   collectPersistedTabs,
   getProjectTerminals,
@@ -120,7 +121,7 @@ export function useSessionRestore({
         });
       return () => {
         gone = true;
-        claimed.forEach((id) => StopTerminal(id).catch(() => {}));
+        if (!interfaceDown()) claimed.forEach((id) => StopTerminal(id).catch(() => {}));
       };
     }
 
@@ -230,9 +231,11 @@ export function useSessionRestore({
       // A restore still in flight stops its peer ptys itself when it lands, since
       // they never made it into a tree. One that finished handed them to the tree,
       // and like every peer terminal they run on while this project is off screen.
-      [...allStartedIds, ...keptIds]
-        .filter((id) => !isPeerName(id))
-        .forEach((id) => StopTerminal(id).catch(() => {}));
+      if (!interfaceDown()) {
+        [...allStartedIds, ...keptIds]
+          .filter((id) => !isPeerName(id))
+          .forEach((id) => StopTerminal(id).catch(() => {}));
+      }
       discardRelaunchNotices(replacedIds);
     };
   }, [projectName, scheduleCmdInject]);

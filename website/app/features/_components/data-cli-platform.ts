@@ -166,7 +166,7 @@ export const PLATFORM_AREA: FeatureArea = {
     },
     {
       title: "Crash recovery",
-      body: "If the interface ever crashes, a recovery screen reloads it and can copy diagnostics to your clipboard. Nothing is uploaded.",
+      body: "If the interface ever crashes, a recovery screen brings it back while your services and terminals keep running, and can copy diagnostics to your clipboard. The crash is reported only while crash reports are on in Settings, or when you press Send report.",
     },
     {
       title: "Support and feedback",

@@ -22,6 +22,7 @@ import { arrowStep, matchesChord } from "../keys";
 import { useAppStore } from "../store/app";
 
 const CLOSE_CHORD = { key: "w", meta: true };
+const TEXT_ZOOM_KEY = "lpm.file-viewer-zoom";
 
 // Monaco's own popups (find, palette, go to line, context menu) take Escape
 // first; with none open it reaches the dialog and closes it.
@@ -105,7 +106,7 @@ export function FileViewer({
     (textView.view === "diff" ? file.original !== null : file.text);
   const nav = showImage && !editing ? (steps ?? null) : null;
   const position = nav ? `${nav.position} / ${nav.total}` : null;
-  const textZoom = useContentZoom(zoomsText);
+  const textZoom = useContentZoom(zoomsText, TEXT_ZOOM_KEY);
   const editorZoom = useEditorZoom(inEditor);
 
   const meta = zoomed?.meta ?? (playing ? playback.meta : null);
