@@ -58,7 +58,7 @@ impl Reader {
 
 /// Answer the upgrade request in `head` and start the writer.
 pub fn accept(mut stream: TcpStream, head: &str) -> io::Result<(Reader, Out)> {
-    let key = super::super::gateway::header(head, "sec-websocket-key")
+    let key = super::gateway::header(head, "sec-websocket-key")
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a WebSocket request"))?;
     let accept = tungstenite::handshake::derive_accept_key(key.as_bytes());
     write!(

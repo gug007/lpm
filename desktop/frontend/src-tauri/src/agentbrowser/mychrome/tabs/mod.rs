@@ -6,7 +6,7 @@
 // frames and workers inside pass through under their own ids.
 
 use super::bridge::Link;
-use super::wsio::{Frame, Out};
+use crate::agentbrowser::wsio::{Frame, Out};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};

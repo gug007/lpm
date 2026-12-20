@@ -1486,7 +1486,7 @@ fn validate_extends(root: &Mapping, report: &mut Report) {
         .iter()
         .enumerate()
     {
-        if name.is_empty() || name.contains(['/', '\\']) || matches!(name.as_str(), "." | "..") {
+        if !crate::config::is_bare_file_name(name) {
             report.error(
                 &format!("config.extends[{index}]"),
                 "expected a bare template name",

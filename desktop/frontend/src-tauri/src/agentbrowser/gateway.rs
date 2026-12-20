@@ -1,9 +1,12 @@
-// The loopback port in LPM_BROWSER. Each connection starts the project's Chrome
-// if it isn't running and is then passed through to Chrome's own debugging port
-// untouched. Chrome builds the WebSocket address it hands out from the request's
-// Host header, so clients that read /json/version keep coming back here. A
-// project in My Chrome mode is answered by `mychrome` instead.
+// The loopback port in LPM_BROWSER, for this account's programs only. Each
+// connection starts the project's Chrome if it isn't running, and is then
+// answered over lpm's pipe to it (devtools.rs). Windows' Chrome has a debugging
+// port instead, which connections are passed through to untouched; it builds the
+// WebSocket address it hands out from the request's Host header, so clients that
+// read /json/version keep coming back here. A project in My Chrome mode is
+// answered by `mychrome` instead.
 
+use super::reach::Reach;
 use super::Slot;
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
@@ -34,31 +37,45 @@ pub fn serve(listener: TcpListener, slot: Arc<Slot>) {
 }
 
 fn pass(mut client: TcpStream, slot: &Arc<Slot>) {
+    const FORBIDDEN: &str = "403 Forbidden";
+    if !crate::loopbackpeer::same_account(&client) {
+        return refuse(
+            client,
+            FORBIDDEN,
+            "only programs of the account lpm runs as can use it",
+        );
+    }
     let Some(head) = read_head(&mut client) else {
         return;
     };
     if from_a_web_page(&head) {
-        return refuse(
-            client,
-            "403 Forbidden",
-            "web pages can't use the agent browser",
-        );
+        return refuse(client, FORBIDDEN, "web pages can't use the agent browser");
     }
     if super::mychrome::uses(&slot.owner) {
         return super::mychrome::serve(client, &head, &slot.owner, slot.port);
     }
     let _visit = slot.visit();
-    let chrome = slot.ensure(None).and_then(|(port, _)| {
-        let mut chrome = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
-            .map_err(|e| format!("reach Chrome: {e}"))?;
-        chrome
-            .write_all(&head)
-            .map_err(|e| format!("reach Chrome: {e}"))?;
+    match slot.ensure(None) {
+        #[cfg(unix)]
+        Ok((Reach::Pipe(link), _)) => super::devtools::serve(client, &head, slot.port, &link),
+        Ok((Reach::Port(port), _)) => through(client, &head, port),
+        Err(why) => refuse(client, "503 Service Unavailable", &why),
+    }
+}
+
+/// Pass a connection on to Chrome's own debugging port.
+fn through(client: TcpStream, head: &[u8], port: u16) {
+    let reached = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).and_then(|mut chrome| {
+        chrome.write_all(head)?;
         Ok(chrome)
     });
-    match chrome {
+    match reached {
         Ok(chrome) => relay(client, chrome),
-        Err(why) => refuse(client, "503 Service Unavailable", &why),
+        Err(e) => refuse(
+            client,
+            "503 Service Unavailable",
+            &format!("reach Chrome: {e}"),
+        ),
     }
 }
 
@@ -82,14 +99,14 @@ pub(super) fn read_head(client: &mut TcpStream) -> Option<Vec<u8>> {
 
 /// A browser marks every request a page makes to this computer with Origin or
 /// Sec-Fetch-Site; agents' tools (Playwright, Node's fetch, CDP libraries) send
-/// neither. Turning those away means a site you visit can't start Chrome.
+/// neither. Turning those away, and names other than this computer's, means a
+/// site you visit can't start Chrome.
 fn from_a_web_page(head: &[u8]) -> bool {
-    String::from_utf8_lossy(head).lines().skip(1).any(|line| {
-        line.split_once(':').is_some_and(|(name, _)| {
-            let name = name.trim();
-            name.eq_ignore_ascii_case("origin") || name.eq_ignore_ascii_case("sec-fetch-site")
-        })
-    })
+    let head = String::from_utf8_lossy(head);
+    let marked = ["origin", "sec-fetch-site"]
+        .iter()
+        .any(|name| header(&head, name).is_some());
+    marked || header(&head, "host").is_some_and(|host| !this_computer(host))
 }
 
 /// Copy both ways. The client's end of input is passed on as a half-close; once
@@ -119,12 +136,44 @@ pub(super) fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     })
 }
 
+/// Whether the client asks for a WebSocket.
+pub(super) fn upgrade(head: &str) -> bool {
+    header(head, "upgrade").is_some_and(|value| value.eq_ignore_ascii_case("websocket"))
+}
+
+/// The address the client used, as Chrome does, when it's this computer's.
+pub(super) fn host(head: &str, port: u16) -> String {
+    header(head, "host")
+        .filter(|host| this_computer(host))
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("127.0.0.1:{port}"))
+}
+
+pub(super) fn send_json(client: TcpStream, body: &serde_json::Value) {
+    let kind = "application/json; charset=UTF-8";
+    reply(client, "200 OK", kind, &body.to_string());
+}
+
+/// Whether a Host header names this computer. A web page can point a name of its
+/// own at 127.0.0.1, and then its requests look like any other program's.
+fn this_computer(host: &str) -> bool {
+    let name = match host.rsplit_once(':') {
+        Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
+        _ => host,
+    };
+    name.eq_ignore_ascii_case("localhost") || matches!(name, "127.0.0.1" | "[::1]")
+}
+
 /// Say why, as a reply any HTTP or WebSocket client shows.
-pub(super) fn refuse(mut client: TcpStream, status: &str, why: &str) {
+pub(super) fn refuse(client: TcpStream, status: &str, why: &str) {
     let body = format!("lpm agent browser: {why}\n");
+    reply(client, status, "text/plain; charset=utf-8", &body);
+}
+
+fn reply(mut client: TcpStream, status: &str, kind: &str, body: &str) {
     let _ = write!(
         client,
-        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     let _ = client.shutdown(Shutdown::Both);
@@ -132,7 +181,7 @@ pub(super) fn refuse(mut client: TcpStream, status: &str, why: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::from_a_web_page;
+    use super::{from_a_web_page, host};
 
     #[test]
     fn turns_away_requests_a_web_page_made() {
@@ -142,5 +191,30 @@ mod tests {
         assert!(from_a_web_page(page));
         let socket = b"GET /devtools/browser/x HTTP/1.1\r\nHost: 127.0.0.1:5\r\nOrigin: https://evil.example\r\nUpgrade: websocket\r\n\r\n";
         assert!(from_a_web_page(socket));
+    }
+
+    #[test]
+    fn turns_away_a_name_a_web_page_pointed_here() {
+        let rebound = b"GET /json/list HTTP/1.1\r\nHost: evil.example:5\r\n\r\n";
+        assert!(from_a_web_page(rebound));
+        for name in [
+            "127.0.0.1:5",
+            "localhost:5",
+            "LOCALHOST",
+            "[::1]:5",
+            "[::1]",
+        ] {
+            let head = format!("GET /json/list HTTP/1.1\r\nHost: {name}\r\n\r\n");
+            assert!(!from_a_web_page(head.as_bytes()), "{name}");
+        }
+    }
+
+    #[test]
+    fn hands_back_the_address_the_client_used() {
+        let head = "GET /json/version HTTP/1.1\r\nHost: localhost:5000\r\n\r\n";
+        assert_eq!(host(head, 5000), "localhost:5000");
+        let head = "GET /json/version HTTP/1.1\r\nHost: evil.example:5000\r\n\r\n";
+        assert_eq!(host(head, 5000), "127.0.0.1:5000");
+        assert_eq!(host("GET / HTTP/1.1\r\n\r\n", 7), "127.0.0.1:7");
     }
 }

@@ -3,10 +3,9 @@
 // WebSocket, answered from lpm, which reaches Chrome through the extension.
 
 use super::{agent, bridge, tabs};
-use crate::agentbrowser::gateway::{header, refuse};
-use serde_json::{json, Value};
-use std::io::Write;
-use std::net::{Shutdown, TcpStream};
+use crate::agentbrowser::gateway::{host, refuse, send_json, upgrade};
+use serde_json::json;
+use std::net::TcpStream;
 use std::time::Duration;
 
 /// After lpm or Chrome starts, the extension takes a moment to connect: up to
@@ -59,44 +58,5 @@ pub fn serve(client: TcpStream, head: &[u8], owner: &str, port: u16) {
             "404 Not Found",
             "lpm's agent browser has no such endpoint",
         ),
-    }
-}
-
-fn upgrade(head: &str) -> bool {
-    header(head, "upgrade").is_some_and(|value| value.eq_ignore_ascii_case("websocket"))
-}
-
-/// The address the client used, as Chrome does, when it's this computer's.
-fn host(head: &str, port: u16) -> String {
-    header(head, "host")
-        .filter(|host| {
-            let name = host.rsplit_once(':').map_or(*host, |(name, _)| name);
-            matches!(name, "127.0.0.1" | "localhost" | "[::1]")
-        })
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("127.0.0.1:{port}"))
-}
-
-fn send_json(mut client: TcpStream, body: &Value) {
-    let body = body.to_string();
-    let _ = write!(
-        client,
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=UTF-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let _ = client.shutdown(Shutdown::Both);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::host;
-
-    #[test]
-    fn hands_back_the_address_the_client_used() {
-        let head = "GET /json/version HTTP/1.1\r\nHost: localhost:5000\r\n\r\n";
-        assert_eq!(host(head, 5000), "localhost:5000");
-        let head = "GET /json/version HTTP/1.1\r\nHost: evil.example:5000\r\n\r\n";
-        assert_eq!(host(head, 5000), "127.0.0.1:5000");
-        assert_eq!(host("GET / HTTP/1.1\r\n\r\n", 7), "127.0.0.1:7");
     }
 }

@@ -7,7 +7,7 @@ const POINTS = [
   },
   {
     title: "No passwords inside the browser",
-    body: "Chrome's own password saving and autofill are off in that profile, so Chrome never fills a password into a page an agent is reading. lpm's saved logins, typed in a tab of lpm's own, are the only way in.",
+    body: "Chrome's own password saving and autofill are off in that profile, so Chrome never fills a password into a page an agent is reading. lpm's saved logins, typed where no agent is connected, are the only way in.",
   },
   {
     title: "Starts when an agent connects",

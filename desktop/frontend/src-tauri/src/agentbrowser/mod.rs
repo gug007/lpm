@@ -7,22 +7,37 @@
 // in the profile either way. A project in My Chrome mode (mychrome/) uses the
 // person's own Chrome profile instead, at the same address.
 
+mod byport;
+mod carry;
 mod chrome;
+#[cfg(unix)]
+mod devtools;
 mod gateway;
 mod lpmtab;
 mod mychrome;
 mod page;
+#[cfg(unix)]
+mod pipe;
+#[cfg(unix)]
+mod pipetab;
 mod ports;
 mod prefs;
+mod reach;
+mod signin;
 mod socket;
 #[cfg(test)]
+pub(crate) mod testing;
+#[cfg(test)]
 mod tests;
+mod wsio;
 
 pub(crate) use chrome::open_everyday;
-pub(crate) use lpmtab::Tab;
+pub(crate) use lpmtab::{evaluate, Tab};
 pub(crate) use page::{act, clear, info, open_families, stop_everything};
+pub(crate) use signin::Signin;
 pub(crate) use socket::cmd_agent_browser;
 
+use reach::Reach;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -61,8 +76,13 @@ pub fn show_for_signin(project: &str, url: &str) -> Result<Option<Box<dyn Tab>>,
 #[cfg(test)]
 pub(crate) use lpmtab::attach as attach_tab_for_tests;
 
-/// A tab of lpm's own at `url` in the project's browser, to sign in with a
-/// saved login.
+/// A page at `url` to type a saved login in, where the project's agents can't
+/// see it.
+pub fn open_signin(project: &str, url: &str) -> Result<Signin, String> {
+    signin::open(project, url)
+}
+
+/// A tab of lpm's own at `url` in the project's browser, behind the others.
 pub fn open_tab(project: &str, url: &str) -> Result<Box<dyn Tab>, String> {
     lpmtab::open(project, url)
 }
@@ -98,6 +118,7 @@ pub fn can_show() -> bool {
 /// At launch, off the main thread.
 pub fn resume() {
     mychrome::resume();
+    signin::clear_old();
 }
 
 /// Close every agent browser, for quit. Sign-ins stay in their profiles.
@@ -229,15 +250,15 @@ impl Slot {
         }
     }
 
-    /// Chrome's own debugging port, starting Chrome first if it isn't running.
+    /// The way to the running Chrome, starting it first if it isn't running.
     /// `url` is opened only by a start; the bool says whether it was.
-    fn ensure(&self, url: Option<&str>) -> Result<(u16, bool), String> {
+    fn ensure(&self, url: Option<&str>) -> Result<(Reach, bool), String> {
         let _launching = self.launch.lock().unwrap_or_else(|e| e.into_inner());
         {
             let mut state = self.state();
             if let Some(chrome) = state.chrome.as_mut() {
                 if chrome.alive() {
-                    return Ok((chrome.port, false));
+                    return Ok((chrome.reach.clone(), false));
                 }
             }
             state.chrome = None;
@@ -247,26 +268,37 @@ impl Slot {
         let _ = crate::fsperm::set_mode(&self.dir, 0o700);
         let (running, opened) = match chrome::adopt(&self.dir) {
             Some(running) => (running, false),
-            None => (chrome::launch(&self.dir, url)?, url.is_some()),
+            None => {
+                let start = chrome::Start {
+                    url,
+                    ..Default::default()
+                };
+                (chrome::launch(&self.dir, start)?, url.is_some())
+            }
         };
-        let port = running.port;
+        let reach = running.reach.clone();
         let mut state = self.state();
         state.chrome = Some(running);
         state.quiet_since = Some(Instant::now());
-        Ok((port, opened))
+        Ok((reach, opened))
+    }
+
+    /// The way to Chrome if it's running.
+    fn reach(&self) -> Option<Reach> {
+        self.state().chrome.as_ref().map(|c| c.reach.clone())
     }
 
     /// For a person: show the browser, at `url` if given, and keep it open. A
     /// browser with no window to look at still closes when idle.
     fn open(&self, url: Option<&str>) -> Result<(), String> {
-        let (port, opened) = self.ensure(url)?;
+        let (reach, opened) = self.ensure(url)?;
         if !chrome::no_screen() {
             self.state().kept_open = true;
         }
         if opened {
             return Ok(());
         }
-        chrome::show(&self.dir, port, url)
+        chrome::show(&self.dir, &reach, url)
     }
 
     fn stop(&self) {

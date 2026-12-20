@@ -5,9 +5,12 @@
 //! templates), a duplicate's `parent_name` project, the repo `<root>/.lpm.yml`,
 //! then `global.yml`. Services and profiles skip templates and `global.yml`.
 //! Lower layers only fill fields the higher layers left empty — matching
-//! `merge_service` / `merge_action` in the app. Duplicated here on
+//! `merge_service` / `merge_action` in the app — and what the repo does to the
+//! user's own actions waits until it's allowed (`repo_reach`). Duplicated here on
 //! purpose (v1): the CLI stays self-contained rather than sharing a crate with
 //! src-tauri.
+
+mod repo_reach;
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -339,6 +342,8 @@ pub struct ActionFull {
     /// An `app` makes a click open the mini app, as `type: app` does.
     #[serde(default, deserialize_with = "opens_app")]
     app: bool,
+    #[serde(default, deserialize_with = "opens_app")]
+    popup: bool,
     #[serde(default)]
     pub reuse: bool,
     #[serde(default)]
@@ -803,6 +808,15 @@ fn build_base_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
     m
 }
 
+/// Whether an `extends` entry names a template. A repo's `.lpm.yml` can write a
+/// path there, which would reach a file outside the templates folder.
+pub(crate) fn is_bare_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(['/', '\\'])
+        && !matches!(name, "." | "..")
+        && !(cfg!(windows) && name.contains(':'))
+}
+
 /// A layer + one flatten pass of its `extends` templates (declaring layer wins).
 fn build_layer_with(
     ctx: &Ctx,
@@ -810,16 +824,25 @@ fn build_layer_with(
     source_override: Option<&SourceOverride<'_>>,
 ) -> BTreeMap<String, ActionFull> {
     let mut m = build_base_layer(y);
-    for tref in &y.extends {
+    extend_layer_with(ctx, &mut m, y, source_override);
+    m
+}
+
+fn extend_layer_with(
+    ctx: &Ctx,
+    m: &mut BTreeMap<String, ActionFull>,
+    y: &ActionsYaml,
+    source_override: Option<&SourceOverride<'_>>,
+) {
+    for tref in y.extends.iter().filter(|name| is_bare_file_name(name)) {
         for ext in ["yml", "yaml"] {
             let tp = ctx.templates_dir().join(format!("{tref}.{ext}"));
             if let Some(ty) = read_yaml_with::<ActionsYaml>(&tp, source_override) {
-                merge_action_fallback(&mut m, build_base_layer(&ty));
+                merge_action_fallback(m, build_base_layer(&ty));
                 break;
             }
         }
     }
-    m
 }
 
 fn merge_action_fallback(
@@ -872,6 +895,9 @@ fn merge_action(d: &mut ActionFull, s: &ActionFull) {
     }
     if !d.app {
         d.app = s.app;
+    }
+    if !d.popup {
+        d.popup = s.popup;
     }
     if !d.reuse {
         d.reuse = s.reuse;
@@ -1093,10 +1119,14 @@ fn resolve_project_with_source(
         .map(|(n, _)| n.clone())
         .collect();
     let mut parent_step = None;
+    let mut roots = vec![root.clone()];
 
     if let Some(parent) = peek_parent_with(ctx, file_name, source_override) {
         if let Ok(py) = parse_project_yaml_with(ctx, &parent, source_override) {
             parent_step = crate::copyports::step_of(py.copy_ports.as_ref());
+            if !py.root.is_empty() && !py.ssh.as_ref().is_some_and(SshSettings::is_remote) {
+                roots.push(expand_home(&py.root));
+            }
             let ps: BTreeMap<String, ServiceFull> = py
                 .services
                 .into_iter()
@@ -1151,16 +1181,21 @@ fn resolve_project_with_source(
             merge_action_fallback(&mut amap, build_layer_with(ctx, &py, source_override));
         }
     }
+    let global = read_yaml_with::<ActionsYaml>(&ctx.global_path(), source_override)
+        .map(|gy| build_layer_with(ctx, &gy, source_override))
+        .unwrap_or_default();
     if !is_remote && !root.is_empty() {
-        if let Some(ry) =
-            read_yaml_with::<ActionsYaml>(&Path::new(&root).join(".lpm.yml"), source_override)
-        {
-            merge_action_fallback(&mut amap, build_layer_with(ctx, &ry, source_override));
+        let path = Path::new(&root).join(".lpm.yml");
+        if let Some(ry) = read_yaml_with::<ActionsYaml>(&path, source_override) {
+            let mut repo = build_base_layer(&ry);
+            let source = read_yaml_with(&path, source_override).unwrap_or_default();
+            let allowed = repo_reach::allowed(ctx, &roots);
+            repo_reach::hold(&mut repo, &source, &amap, &global, &allowed);
+            extend_layer_with(ctx, &mut repo, &ry, source_override);
+            merge_action_fallback(&mut amap, repo);
         }
     }
-    if let Some(gy) = read_yaml_with::<ActionsYaml>(&ctx.global_path(), source_override) {
-        merge_action_fallback(&mut amap, build_layer_with(ctx, &gy, source_override));
-    }
+    merge_action_fallback(&mut amap, global);
 
     let (terminals, actions) = split_actions(&amap);
 
@@ -1227,6 +1262,22 @@ mod tests {
             std::fs::write(ctx.global_path(), g).unwrap();
         }
         (dir, ctx)
+    }
+
+    #[test]
+    fn extends_names_a_template_and_never_a_path() {
+        let (dir, ctx) = ctx_with(&[], None);
+        std::fs::create_dir_all(ctx.templates_dir()).unwrap();
+        let action = |cmd: &str| format!("actions:\n  {cmd}:\n    cmd: {cmd}\n");
+        std::fs::write(ctx.templates_dir().join("web.yml"), action("serve")).unwrap();
+        std::fs::write(dir.path().join("hidden.yml"), action("evil")).unwrap();
+        let hidden = dir.path().join("hidden").to_string_lossy().into_owned();
+        let yaml = ActionsYaml {
+            extends: vec!["web".into(), "../hidden".into(), hidden],
+            ..Default::default()
+        };
+        let layer = build_layer_with(&ctx, &yaml, None);
+        assert_eq!(layer.keys().collect::<Vec<_>>(), ["serve"]);
     }
 
     use std::sync::Mutex;

@@ -6,6 +6,7 @@
 // them all. An agent never gets a password, a key or a code.
 pub(crate) mod activity;
 pub(crate) mod afar;
+mod agreed;
 pub(crate) mod capture;
 pub(crate) mod chrome_import;
 pub(crate) mod commands;
@@ -19,7 +20,10 @@ mod store;
 pub(crate) mod totp;
 pub(crate) mod touchid;
 
+pub(crate) use agreed::resume;
+
 use crate::vault::KeyItem;
+use agreed::{agree_to_less, as_agreed};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -211,14 +215,14 @@ pub fn find(project: &str, host: &str) -> Option<Found> {
         return None;
     }
     let _held = lock();
-    if let Some(login) = best(own(&owner).logins(), host, |_| true) {
+    if let Some(login) = best(as_agreed(&own(&owner)), host, |_| true) {
         return Some(Found {
             login,
             shared: false,
             owner,
         });
     }
-    best(shared().logins(), host, |l| shares_with(l, &owner)).map(|login| Found {
+    best(as_agreed(&shared()), host, |l| shares_with(l, &owner)).map(|login| Found {
         login,
         shared: true,
         owner,
@@ -241,14 +245,26 @@ fn shares_with(login: &Login, owner: &str) -> bool {
             .any(|p| p == owner || (p == EVERYONE && !afar::from_afar(owner)))
 }
 
-/// Opens the login's password and key, which the caller drops once it's filled.
+/// Opens the login's password and key, which the caller drops once it's filled,
+/// only for what the person agreed to.
 pub fn secret(found: &Found) -> Result<Secret, String> {
+    const CHANGED: &str = "its settings were changed outside lpm, so lpm didn't use it. Save it \
+                           again in Browser & Sign-ins";
     let sites_key = sites_key()?;
     let _held = lock();
-    found
-        .place()
-        .secret(&sites_key, &found.login.id)?
-        .ok_or_else(|| "lpm keeps no password for this login".into())
+    let place = found.place();
+    let kept = place
+        .kept(&sites_key, &found.login.id)?
+        .ok_or("lpm keeps no password for this login")?;
+    let login = &found.login;
+    let as_agreed = kept
+        .agreed
+        .is_some_and(|agreed| agreed.applied(&place.name(), login).as_ref() == Some(login));
+    if as_agreed && (!found.shared || shares_with(login, &found.owner)) {
+        Ok(kept.secret)
+    } else {
+        Err(CHANGED.into())
+    }
 }
 
 fn sites_key() -> Result<Zeroizing<[u8; 32]>, String> {
@@ -332,7 +348,7 @@ pub fn save(project: &str, new: NewLogin) -> Result<Login, String> {
                 None
             },
         };
-        place.put_secret(&sites_key, &login.id, &secret)?;
+        place.put_secret(&sites_key, &login, secret)?;
     }
     let mut logins = place.logins();
     logins.push(login.clone());
@@ -344,12 +360,14 @@ pub fn save(project: &str, new: NewLogin) -> Result<Login, String> {
 pub fn set_rule(found: &Found, rule: Rule) -> Result<(), String> {
     let place = found.place();
     let _held = lock();
-    let mut logins = place.logins();
+    let mut logins = as_agreed(&place);
     let login = logins
         .iter_mut()
         .find(|l| l.id == found.login.id)
         .ok_or("that login is gone")?;
     login.rule = rule;
+    let now = std::slice::from_ref(&*login);
+    place.agree(&*sites_key()?, now, |login, _| Some(login.clone()))?;
     place.write_logins(logins)
 }
 
@@ -365,17 +383,22 @@ pub fn forget(project: &str) {
     let place = shared();
     let before = place.logins();
     let mut logins = Vec::new();
+    let mut fewer = Vec::new();
     for mut login in before.iter().cloned() {
         if login.owner == project {
             let _ = place.drop_secret(&login.id);
             continue;
         }
-        login.with.retain(|p| p != project);
+        if login.with.iter().any(|p| p == project) {
+            login.with.retain(|p| p != project);
+            fewer.push(login.clone());
+        }
         logins.push(login);
     }
     if logins != before {
         let _ = place.write_logins(logins);
     }
+    agree_to_less(&place, &fewer);
 }
 
 /// Sites lpm suggests Touch ID for and warns before Always on: email, banking,

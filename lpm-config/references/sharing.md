@@ -35,7 +35,14 @@ actions:
 
 Repo config applies only to local projects and sits below the personal project file.
 
-What a `.lpm.yml` runs by itself waits until the user allows it, since the file comes with the repo and may come from someone else: `$(…)` commands in labels and emoji, `labelSvg`, a popup's or a mini app's `html` and `data` commands, a popup's or mini app's page from a file (it can run the project's actions with `lpm.run`), and its automations (`jobs`). Until then a label reads as if its command printed nothing, a popup says why it's empty, an automation doesn't run, and lpm shows a bar above the terminals that lists them, with Allow. lpm remembers what was allowed for that folder; a command added later, or an automation that changes, waits again. A button's `cmd` still runs only when it's clicked, and nothing in the project file or `global.yml` waits. Tell the user to press Allow after adding such a command to `.lpm.yml`.
+What a `.lpm.yml` runs by itself waits until the user allows it, since the file comes with the repo and may come from someone else: `$(…)` commands in labels and emoji, `labelSvg`, a popup's or a mini app's `html` and `data` commands, a popup's or mini app's page from a file (it can run the project's actions with `lpm.run`), and its automations (`jobs`). Until then a label reads as if its command printed nothing, a popup says why it's empty, an automation doesn't run, and lpm shows a bar above the terminals that lists them, with Allow. lpm remembers what was allowed for that folder; a command added later, or an automation that changes, waits again. A button's `cmd` still runs only when it's clicked, and nothing in the project file or `global.yml` waits.
+
+Two more things in a `.lpm.yml` wait the same way, so a repo can't put its command behind a key or button the user already knows:
+
+- A `shortcut`, on an action or a nested one. Its button works; the key does nothing until it's allowed, and it waits again when the key or the action's command changes.
+- An entry that changes one of the user's own actions: one with the name of an action that has its own command, child actions, popup or app in the project file or `global.yml`. Until it's allowed, the user's action stays as they wrote it, without the repo's fields filled in; the entry waits again whenever it changes. An entry of the user's that only sets things like `position` or `color` isn't an action of its own, so it customizes the repo's as usual.
+
+What's allowed of these two for a project counts for its duplicates too. A shortcut or action the user saves to `.lpm.yml` in lpm's own forms doesn't wait. Tell the user to press Allow after adding anything that waits to `.lpm.yml`.
 
 ## Global config
 

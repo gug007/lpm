@@ -1,12 +1,12 @@
-// Typing a saved login into a site's sign-in form, in a tab of lpm's own in the
-// project's browser. lpm types only on the login's own host, goes there through
-// an app's "Continue with Google" when the login is a provider's, follows a
-// form split over two pages and a code asked for after the password, waits
-// while the site waits for the person to approve the sign-in, and closes the
-// tab when it's done: the agent's tabs share the sign-in once they reload.
+// Typing a saved login into a site's sign-in form, in a browser agents can't
+// reach (agentbrowser/signin.rs). lpm types only on the login's own host and
+// never over a connection others can read, goes there through an app's "Continue
+// with Google" when the login is a provider's, follows a form split over two
+// pages and a code asked for after the password, waits while the site waits for
+// the person to approve the sign-in, and then gives the sign-in to the project's
+// browser: the agent's tabs share it once they reload.
 use super::{Code, Login, Secret};
-use crate::agentbrowser::Tab;
-use serde::Deserialize;
+use crate::agentbrowser::{self, Signin, Tab};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
@@ -25,14 +25,6 @@ const STEPS: usize = 8;
 const QUIET_WAIT: Duration = Duration::from_secs(3);
 /// For them to approve it: a push prompt lasts a few minutes at most.
 const APPROVE_WAIT: Duration = Duration::from_secs(5 * 60);
-/// Addresses of a sign-in, as the health check reads them too.
-const SIGN_IN_PATHS: [&str; 8] = [
-    "login", "log-in", "signin", "sign-in", "sign_in", "/auth", "/sso", "/session",
-];
-/// A second step's addresses. A signed-in page can have them too
-/// ("/settings/2fa"), so they count only right after lpm typed.
-const STEP_PATHS: [&str; 5] = ["challenge", "two-factor", "two_factor", "2fa", "mfa"];
-
 /// The person's answer when the site asks for a code lpm can't make.
 pub enum CodeAnswer {
     Code(Zeroizing<String>),
@@ -62,55 +54,6 @@ fn reason(text: impl Into<String>) -> Failure {
     Failure::Reason(text.into())
 }
 
-#[derive(Deserialize, Default, Clone, PartialEq)]
-struct Page {
-    host: String,
-    href: String,
-    #[serde(default)]
-    ready: String,
-    user: bool,
-    filled: String,
-    pass: bool,
-    code: bool,
-    captcha: bool,
-    /// Words asking the person to approve the sign-in somewhere else.
-    #[serde(default)]
-    waits: bool,
-    /// Google's "This browser or app may not be secure".
-    #[serde(default)]
-    blocked: bool,
-}
-
-impl Page {
-    fn any_field(&self) -> bool {
-        self.user || self.pass || self.code
-    }
-
-    fn moved_on_from(&self, before: &Page) -> bool {
-        self.href != before.href
-            || (self.user, self.pass, self.code) != (before.user, before.pass, before.code)
-    }
-
-    fn path(&self) -> String {
-        self.href
-            .split_once("://")
-            .and_then(|(_, rest)| rest.find('/').map(|at| rest[at..].to_ascii_lowercase()))
-            .unwrap_or_default()
-    }
-
-    fn sign_in_path(&self) -> bool {
-        let path = self.path();
-        SIGN_IN_PATHS.iter().any(|word| path.contains(word))
-    }
-
-    /// Nothing left to type, but not signed in yet: the site waits for the
-    /// person, on their phone, a security key or a choice in the page.
-    fn mid_sign_in(&self) -> bool {
-        let path = self.path();
-        self.waits || self.sign_in_path() || STEP_PATHS.iter().any(|word| path.contains(word))
-    }
-}
-
 /// Sign in at `url` with `login`, asking `person` for what lpm can't do itself.
 pub fn sign_in(
     project: &str,
@@ -119,14 +62,45 @@ pub fn sign_in(
     secret: &Secret,
     person: &mut dyn Person,
 ) -> Result<(), Failure> {
-    let mut tab = crate::agentbrowser::open_tab(project, url).map_err(Failure::Reason)?;
-    let result = run(tab.as_mut(), login, secret, person);
-    tab.close();
-    result
+    let signin = agentbrowser::open_signin(project, url).map_err(Failure::Reason)?;
+    sign_in_on(signin, login, secret, person)
 }
 
-/// The person at the Sites list, who has the tab brought forward for whatever
-/// lpm can't do.
+fn sign_in_on(
+    mut signin: Signin,
+    login: &Login,
+    secret: &Secret,
+    person: &mut dyn Person,
+) -> Result<(), Failure> {
+    match run(signin.tab(), login, secret, person) {
+        Ok(()) => hand_to_agents(signin).map_err(Failure::Reason),
+        Err(why) => {
+            signin.discard();
+            Err(why)
+        }
+    }
+}
+
+/// Give the sign-in to the project's browser, and see that the site takes it
+/// there.
+fn hand_to_agents(mut signin: Signin) -> Result<(), String> {
+    let ended = probe(signin.tab()).unwrap_or_default();
+    let Some(mut there) = signin.finish()? else {
+        return Ok(());
+    };
+    let page = settled(there.as_mut(), FORM_WAIT);
+    there.close();
+    match page {
+        Some(page) if page.signed_out_next_to(&ended) => Err(format!(
+            "{} let lpm in, but asked again when lpm moved the sign-in to the agent browser",
+            page.host
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The person at the Sites list, who is shown the page for whatever lpm can't
+/// do.
 struct AtTheTab;
 
 impl Person for AtTheTab {
@@ -145,31 +119,24 @@ impl Person for AtTheTab {
 
 /// For the person, from the Sites list: sign in at `url` with `login`, and
 /// when the site wants a code lpm can't make or waits for them to approve the
-/// sign-in, bring the tab forward for them to finish there. Ok(true) once
-/// signed in, Ok(false) when it's theirs now.
+/// sign-in, show them the page to finish there. Ok(true) once signed in,
+/// Ok(false) when it's theirs now.
 pub fn sign_in_or_show(
     project: &str,
     url: &str,
     login: &Login,
     secret: &Secret,
 ) -> Result<bool, String> {
-    let mut tab = crate::agentbrowser::open_tab(project, url)?;
-    match run(tab.as_mut(), login, secret, &mut AtTheTab) {
-        Ok(()) => {
-            tab.close();
-            Ok(true)
-        }
-        Err(Failure::SignInMyself) => {
-            let _ = tab.call("Page.bringToFront", json!({}));
-            Ok(false)
-        }
-        Err(Failure::Reason(why)) => {
-            tab.close();
-            Err(why)
-        }
-        Err(Failure::Gone) => {
-            tab.close();
-            Err("the sign-in stopped".into())
+    let mut signin = agentbrowser::open_signin(project, url)?;
+    match run(signin.tab(), login, secret, &mut AtTheTab) {
+        Ok(()) => hand_to_agents(signin).map(|()| true),
+        Err(Failure::SignInMyself) => signin.hand_over().map(|()| false),
+        Err(failure) => {
+            signin.discard();
+            Err(match failure {
+                Failure::Reason(why) => why,
+                _ => "the sign-in stopped".into(),
+            })
         }
     }
 }
@@ -255,6 +222,12 @@ pub(super) fn run(
             return Err(reason(format!(
                 "the sign-in form is on {}, not {}, so lpm didn't type there",
                 page.host, login.site
+            )));
+        }
+        if page.read_by_others() {
+            return Err(reason(format!(
+                "{} isn't secure (http://), so lpm didn't type there",
+                page.host
             )));
         }
         let before = page.clone();
@@ -407,14 +380,7 @@ fn wait_for(tab: &mut dyn Tab, limit: Duration, done: impl Fn(&Page) -> bool) ->
 fn script(tab: &mut dyn Tab, action: &str, kind: &str) -> Result<Value, String> {
     let function = SCRIPT.trim().trim_end_matches(';');
     let expression = format!("({function})({}, {})", json!(action), json!(kind));
-    let reply = tab.call(
-        "Runtime.evaluate",
-        json!({ "expression": expression, "returnByValue": true }),
-    )?;
-    if reply.get("exceptionDetails").is_some() {
-        return Err("the page stopped lpm's script".into());
-    }
-    Ok(reply["result"]["value"].clone())
+    agentbrowser::evaluate(tab, &expression)
 }
 
 fn type_into(tab: &mut dyn Tab, kind: &str, text: &str) -> Result<(), Failure> {
@@ -465,10 +431,19 @@ fn submit(tab: &mut dyn Tab, kind: &str, before: &Page) {
 
 #[path = "fill_door.rs"]
 mod door;
+#[path = "fill_page.rs"]
+mod page;
 #[path = "fill_provider.rs"]
 mod provider;
+use page::Page;
 use provider::Provider;
 
 #[cfg(test)]
+#[path = "fill_apart_tests.rs"]
+mod apart_tests;
+#[cfg(test)]
 #[path = "fill_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "fill_typed_tests.rs"]
+mod typed_tests;

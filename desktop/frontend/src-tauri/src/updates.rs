@@ -512,6 +512,10 @@ fn install(
             command_failure(&copy)
         ));
     }
+    if let Err(why) = crate::updatebundle::check(&staging, &version) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(why);
+    }
     if let Err(e) = std::fs::remove_dir_all(&dst_app) {
         let _ = std::fs::remove_dir_all(&staging);
         return Err(format!("failed to remove old app: {e}"));

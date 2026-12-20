@@ -38,6 +38,7 @@ pub(crate) fn run(fs: &dyn CommandFs) -> Result<(), String> {
     if !snap.legacy {
         return Ok(());
     }
+    let held = fs.held_names()?;
     let legacy = fs.legacy_list()?;
     let beside = commands_by_folder(&legacy.files);
     let mut taken: HashSet<String> = snap
@@ -45,6 +46,7 @@ pub(crate) fn run(fs: &dyn CommandFs) -> Result<(), String> {
         .iter()
         .map(|f| f.name.clone())
         .chain(snap.others.iter().map(|n| n.to_lowercase()))
+        .chain(held)
         .collect();
     let mut folders = snap.folders.clone();
     for folder in legacy.folders.iter().filter(|f| clean_folder(f).is_ok()) {

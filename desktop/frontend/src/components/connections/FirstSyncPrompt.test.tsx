@@ -86,11 +86,33 @@ describe("FirstSyncPrompt", () => {
     expect(shown()).not.toContain("Studio");
   });
 
-  it("starts without asking when the two already match", async () => {
+  it("asks even when the two already match, and then only keeps them so", async () => {
     mocks.PeerSyncStatus.mockResolvedValue({ items: [] });
     await show([STUDIO]);
+    expect(shown()).toContain("already match");
+    expect(mocks.PeerSetAutoSync).not.toHaveBeenCalled();
+
+    await press("Keep in sync");
+    expect(mocks.PeerSetAutoSync).toHaveBeenCalledTimes(1);
     expect(mocks.PeerSetAutoSync).toHaveBeenCalledWith("aaaa1111", true);
+    expect(mocks.PeerSyncRun).not.toHaveBeenCalled();
     expect(shown()).not.toContain("Studio");
+  });
+
+  it("leaves two that match out of sync at a no", async () => {
+    mocks.PeerSyncStatus.mockResolvedValue({ items: [] });
+    await show([STUDIO]);
+    await press("Not now");
+    expect(mocks.PeerSetAutoSync).toHaveBeenCalledTimes(1);
+    expect(mocks.PeerSetAutoSync).toHaveBeenCalledWith("aaaa1111", false);
+  });
+
+  it("stays open with why when it couldn't be turned on", async () => {
+    mocks.PeerSyncStatus.mockResolvedValue({ items: [] });
+    mocks.PeerSetAutoSync.mockRejectedValueOnce("disk full");
+    await show([STUDIO]);
+    await press("Keep in sync");
+    expect(shown()).toContain("disk full");
   });
 
   it("goes away when the other computer answered", async () => {

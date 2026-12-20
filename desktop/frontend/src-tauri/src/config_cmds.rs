@@ -126,7 +126,7 @@ pub fn read_repo_config_body(name: &str) -> Result<String, String> {
 pub fn write_repo_config(app: &AppHandle, name: &str, content: &str) -> Result<(), String> {
     let path = repo_config_path(name)?;
     validate_against(&path, content)?;
-    config::write_config_file(&path, content)?;
+    config::repo_reach::edit(name, || config::write_config_file(&path, content))?;
     let _ = app.emit("projects-changed", ());
     Ok(())
 }
@@ -362,15 +362,11 @@ mod tests {
 }
 
 /// Lets the project's `.lpm.yml` run what it runs by itself (the commands in its
-/// labels, `labelSvg` and popups, its automations and its copies' scripts), as
-/// they read now.
+/// labels, `labelSvg` and popups, its automations and its copies' scripts), use
+/// its shortcuts and change the user's own actions, as it reads now.
 #[tauri::command(async)]
 pub fn allow_repo_commands(app: AppHandle, project_name: String) -> Result<(), String> {
-    let (root, is_remote) = config::project_root(&project_name)?;
-    if is_remote {
-        return Err("A remote project's .lpm.yml isn't read, so it has nothing to allow.".into());
-    }
-    config::repo_trust::allow(&root)?;
+    config::repo_reach::allow(&project_name)?;
     let _ = app.emit("projects-changed", ());
     Ok(())
 }

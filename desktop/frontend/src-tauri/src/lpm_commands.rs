@@ -178,6 +178,9 @@ pub(crate) trait CommandFs {
     fn read_git_file(&self, path: &str) -> Result<String, String>;
     fn write_git_file(&self, path: &str, text: &str) -> Result<(), String>;
 
+    /// The names an old list's skills can't take, lowercase. An error when a link
+    /// in the project would lead the move out of it.
+    fn held_names(&self) -> Result<Vec<String>, String>;
     fn legacy_list(&self) -> Result<LegacyList, String>;
     /// Copies what sits beside the `commands` of an old folder into a skill's
     /// folder, for prompts that point at files kept next to them.

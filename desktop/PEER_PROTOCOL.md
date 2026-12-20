@@ -1133,8 +1133,8 @@ until then they stay where they are and the rest of the sync runs as before.
 Per peer, config sync can run unattended (the peer's `autoSync` flag in peer.json).
 It is meant to be on: with a machine it never synced with, and where nobody chose
 yet (`autoSync` false, `autoSyncAt` and `lastSyncAt` 0), the app shows once what the
-first sync would change and turns it on at a yes (`FirstSyncPrompt.tsx`); a no turns
-it off. Linux hosts aren't asked about. A machine paired again keeps its answer. A
+first sync would change, or that nothing would, and turns it on at a yes
+(`FirstSyncPrompt.tsx`); a no turns it off. Linux hosts aren't asked about. A machine paired again keeps its answer. A
 client-side engine (`autosync.rs`) drives the same `sync_run` the manual button uses
 — never a separate protocol. The host needs no auto-sync code: it answers the sync
 frames and forwards its config-change events as always.
@@ -1181,6 +1181,13 @@ the later choice wins (`peerclient/syncswitch.rs`): `{ "t": "autoSync", "on", "a
 host's as `autoSync: { on, at }` (null while nobody chose there, or when the host
 doesn't open this client). A machine that predates it ignores the frame and keeps its
 own switch.
+
+Synced config runs commands, so who may turn the switch on depends on the connection.
+A client signed in here can: it already runs things here. A host's word, in `ready`
+or a frame it sends a client, only turns the switch off, or confirms one that is
+already on; its "on" is otherwise ignored and the person here is asked as usual. Two
+machines paired both ways still follow each other, as each is the other's client. An
+`at` later than now counts as now.
 
 **Dual driver.** Both Macs may enable auto-sync for each other. Each then syncs its
 own edits, and both still run on connect and every 30 minutes. That stays stable: the

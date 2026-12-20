@@ -42,7 +42,7 @@ vi.mock("../../bridge/commands", () => ({
     return Promise.resolve({ written: true });
   }),
   NotesReadFileAsInput: vi.fn(() => Promise.reject(new Error("no image"))),
-  HtmlPreviewRoot: vi.fn(() => Promise.resolve("tok")),
+  HtmlPreviewRoot: vi.fn(() => Promise.resolve("http://127.0.0.1:5000/tok")),
   DownloadProjectFile: vi.fn(() => Promise.resolve(null)),
   CancelFileDownload: vi.fn(),
 }));
@@ -233,7 +233,7 @@ describe("FileViewerModal Markdown", () => {
   it("opens an HTML file rendered, with its source a click away", async () => {
     mocks.files["/proj/index.html"] = "<h1>Page</h1>\n";
     await open("/proj/index.html");
-    expect(document.querySelector("iframe")?.getAttribute("src")).toBe("lpm-preview://localhost/tok/index.html");
+    expect(document.querySelector("iframe")?.getAttribute("src")).toBe("http://127.0.0.1:5000/tok/index.html");
 
     await act(async () => viewButton("Source")?.click());
     expect(document.querySelector("iframe")).toBeNull();

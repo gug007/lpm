@@ -4,6 +4,7 @@ use crate::lpm_commands::{
     is_link_to_skill, is_visible_folder, legacy_name_of, parse_doc, ClaudeEntry, CommandFs,
     LegacyFile, LegacyList, RawList, Snapshot, MAX_FILE_BYTES,
 };
+use crate::lpm_commands_inside as inside;
 use crate::lpm_commands_layout as layout;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -61,7 +62,8 @@ pub(crate) fn link_dir(target: &Path, link: &Path) -> std::io::Result<()> {
 }
 
 pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    if to.exists() {
+    // A link to nothing is there too: copying onto it would make what it names.
+    if std::fs::symlink_metadata(to).is_ok() {
         return Ok(());
     }
     let kind = std::fs::symlink_metadata(from)?.file_type();
@@ -429,6 +431,13 @@ impl CommandFs for LocalFs {
         .map_err(|e| e.to_string())
     }
 
+    fn held_names(&self) -> Result<Vec<String>, String> {
+        if let Some(root) = &self.repo {
+            inside::check_roots(root, &self.skills, &self.claude, &self.legacy_dir())?;
+        }
+        Ok(inside::held_names(&self.skills, &self.claude))
+    }
+
     fn legacy_list(&self) -> Result<LegacyList, String> {
         Ok(read_md_list(&self.legacy_dir()))
     }
@@ -440,7 +449,12 @@ impl CommandFs for LocalFs {
         skill: &str,
     ) -> Result<(), String> {
         let beside: Vec<String> = commands.iter().map(|c| format!("{c}.md")).collect();
-        let Ok(entries) = std::fs::read_dir(self.legacy_dir().join(folder)) else {
+        let from = self.legacy_dir().join(folder);
+        let is_linked_in = |root: &PathBuf| !inside::stays_inside(root, &from);
+        if self.repo.as_ref().is_some_and(is_linked_in) {
+            return Ok(());
+        }
+        let Ok(entries) = std::fs::read_dir(&from) else {
             return Ok(());
         };
         for entry in entries.flatten() {

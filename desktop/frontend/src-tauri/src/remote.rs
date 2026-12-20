@@ -54,7 +54,7 @@ use std::sync::mpsc::{self, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Listener, Manager, State};
-use tungstenite::{accept, Error as WsError, Message, WebSocket};
+use tungstenite::{accept_with_config, Error as WsError, Message, WebSocket};
 
 mod agent_mode;
 mod agent_screen;
@@ -1346,7 +1346,7 @@ fn accept_ws(stream: TcpStream) -> Option<ClientWs> {
             // first reads/writes, bounded by the read timeout just set above.
             let conn = rustls::ServerConnection::new(crate::remotetls::server_config()).ok()?;
             let tls = RemoteStream::Tls(Box::new(rustls::StreamOwned::new(conn, stream)));
-            match accept(tls) {
+            match accept_with_config(tls, crate::wslimit::signing_in()) {
                 Ok(ws) => Some(ws),
                 Err(e) => {
                     // A failed handshake is the one moment the phone can't tell us
@@ -1361,7 +1361,7 @@ fn accept_ws(stream: TcpStream) -> Option<ClientWs> {
         // Transitional plaintext branch for the pre-TLS mobile app still on the
         // App Store: run the WebSocket handshake directly on the plain socket.
         // This can be dropped once the pinned (wss-only) app is live in the store.
-        Ok(_) => accept(RemoteStream::Plain(stream)).ok(),
+        Ok(_) => accept_with_config(RemoteStream::Plain(stream), crate::wslimit::signing_in()).ok(),
     }
 }
 
@@ -1399,6 +1399,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             slug,
             phone_id,
         } => {
+            crate::wslimit::signed_in(&mut ws);
             let name = hub.device_name(&device_id);
             note_presence(&hub, &app, &device_id, route);
             relay::run(&mut ws, &app, &device_id, &phone_id, &name, &slug, || {
@@ -1434,6 +1435,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             return;
         }
     };
+    crate::wslimit::signed_in(&mut ws);
 
     let (tx, rx) = mpsc::sync_channel::<String>(OUT_QUEUE);
     // A clone of this client's outbound queue for slow handlers (network/AI git
@@ -7589,6 +7591,23 @@ mod tests {
         let reply = c.read().expect("no reply frame");
         let _ = server.join();
         serde_json::from_str(reply.to_text().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_first_message_too_long_to_be_a_sign_in_is_dropped() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = std::thread::spawn(move || {
+            let tcp = TcpStream::connect(addr).unwrap();
+            let (mut c, _) = tungstenite::client(format!("ws://{addr}/"), tcp).unwrap();
+            let _ = c.send(Message::text(
+                json!({ "t": "auth", "pad": "x".repeat(crate::wslimit::SIGN_IN_MESSAGE) })
+                    .to_string(),
+            ));
+        });
+        let mut ws = accept_ws(listener.accept().unwrap().0).expect("server handshake");
+        assert!(matches!(ws.read(), Err(WsError::Capacity(_))));
+        client.join().unwrap();
     }
 
     // A phone can now be driving a headless Linux host rather than a Mac, and the

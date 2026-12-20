@@ -38,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Listener, Manager, State};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
-use tungstenite::{accept_hdr, Error as WsError, Message, WebSocket};
+use tungstenite::{accept_hdr_with_config, Error as WsError, Message, WebSocket};
 
 mod agentexec;
 mod agentfiles;
@@ -1169,22 +1169,26 @@ fn accept_ws(stream: TcpStream) -> Option<ConnWs> {
     // never sends one; a browser always does — so this rejects DNS-rebinding /
     // drive-by JavaScript trying to reach the pairing endpoint on a LAN-bound
     // socket, without affecting the real client.
-    accept_hdr(inner, |req: &Request, resp: Response| {
+    let refuse_browsers = |req: &Request, resp: Response| {
         if req.headers().contains_key("origin") {
             let mut deny = ErrorResponse::new(Some("origin not allowed".to_string()));
             *deny.status_mut() = tungstenite::http::StatusCode::FORBIDDEN;
             return Err(deny);
         }
         Ok(resp)
-    })
-    .ok()
+    };
+    accept_hdr_with_config(inner, refuse_browsers, crate::wslimit::signing_in()).ok()
 }
 
 fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64) {
     let Some(mut ws) = accept_ws(stream) else {
         return;
     };
-    let device_id = match authenticate(&mut ws, &hub, &app) {
+    let session = authenticate(&mut ws, &hub, &app);
+    if session.is_some() {
+        crate::wslimit::signed_in(&mut ws);
+    }
+    let device_id = match session {
         Some(Session::Device(id)) => id,
         Some(Session::Guest(session)) => return guest::serve(ws, hub, app, session, generation),
         None => {
@@ -3401,6 +3405,22 @@ mod tests {
         let text = reply.to_text().unwrap();
         assert!(text.contains("paired"), "expected paired, got: {text}");
         assert!(text.contains("slug"), "paired reply must carry a slug");
+    }
+
+    #[test]
+    fn a_first_message_too_long_to_be_a_sign_in_is_dropped() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = std::thread::spawn(move || {
+            let (mut c, _) = tungstenite::connect(format!("ws://{addr}/")).unwrap();
+            let _ = c.send(Message::text(
+                json!({ "t": "auth", "pad": "x".repeat(crate::wslimit::SIGN_IN_MESSAGE) })
+                    .to_string(),
+            ));
+        });
+        let mut ws = accept_ws(listener.accept().unwrap().0).expect("server handshake");
+        assert!(matches!(ws.read(), Err(WsError::Capacity(_))));
+        client.join().unwrap();
     }
 
     // A Mac asking a host to show its phone-pairing QR. The host arms the code

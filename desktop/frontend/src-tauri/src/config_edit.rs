@@ -143,6 +143,16 @@ fn config_layers(project: &str, kinds: &[LayerKind]) -> Result<Vec<Layer>, Strin
     Ok(out)
 }
 
+/// The layers an action is read from and saved to. The repo's is left out while
+/// it waits to change the user's own action, which is then the one on screen.
+fn action_layers(project: &str, key: &str) -> Result<Vec<Layer>, String> {
+    let mut layers = config_layers(project, ACTION_KINDS)?;
+    if config::repo_reach::changes_own(project, key.trim()) {
+        layers.retain(|l| l.kind != LayerKind::Repo);
+    }
+    Ok(layers)
+}
+
 /// Writes every changed layer, or none when one of them would bring a problem
 /// its file didn't already have (a port that clashes, an action left out).
 fn flush_layers(layers: &[Layer]) -> Result<(), String> {
@@ -710,7 +720,7 @@ fn delete_action_in(layers: &mut [Layer], key: &str) -> Result<(), String> {
 /// topmost body-bearing layer, plus its section and layer, for seeding the
 /// phone's action editor. `key` may be a `parent:child` composite.
 pub fn action_body(project: &str, key: &str) -> Result<(Json, &'static str, &'static str), String> {
-    let layers = config_layers(project, ACTION_KINDS)?;
+    let layers = action_layers(project, key)?;
     for l in &layers {
         for section in ACTION_SECTIONS {
             let Some(section_map) = l.doc.get(section).and_then(Yaml::as_mapping) else {
@@ -734,13 +744,21 @@ pub fn save_action(
     previous_key: Option<&str>,
     section_hint: Option<&str>,
 ) -> Result<(), String> {
-    let mut layers = config_layers(project, ACTION_KINDS)?;
+    let shown = previous_key.filter(|p| !p.trim().is_empty()).unwrap_or(key);
+    let mut layers = action_layers(project, shown)?;
     save_action_in(&mut layers, key, payload, previous_key, section_hint)?;
-    flush_layers(&layers)
+    let in_repo = layers
+        .iter()
+        .any(|l| l.changed && l.kind == LayerKind::Repo);
+    if in_repo {
+        config::repo_reach::edit(project, || flush_layers(&layers))
+    } else {
+        flush_layers(&layers)
+    }
 }
 
 pub fn delete_action(project: &str, key: &str) -> Result<(), String> {
-    let mut layers = config_layers(project, ACTION_KINDS)?;
+    let mut layers = action_layers(project, key)?;
     delete_action_in(&mut layers, key)?;
     flush_layers(&layers)
 }

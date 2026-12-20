@@ -691,7 +691,7 @@ function actionToDraft(action: ActionInfo, zones: readonly ZoneInfo[] = []): For
     name: action.configLabel ?? action.label,
     emoji: action.configEmoji ?? action.emoji ?? "",
     color: action.color ?? "",
-    shortcut: action.shortcut ?? "",
+    shortcut: action.configShortcut ?? action.shortcut ?? "",
     cmd: action.configCmd ?? action.cmd,
     cwd: action.cwd ?? "",
     prompt: textToPrompt(action.prompt ?? ""),
@@ -867,8 +867,8 @@ export function ActionWizard({
     if (!open || !editing) return;
     let cancelled = false;
     Promise.all([
-      findActionSource(projectName, editing.name),
-      readActionPayload(projectName, editing.name),
+      findActionSource(projectName, editing.name, editing.repoWaits),
+      readActionPayload(projectName, editing.name, editing.repoWaits),
     ]).then(([layer, payload]) => {
       if (cancelled) return;
       setEditSource(layer);
@@ -1008,6 +1008,9 @@ export function ActionWizard({
       ? moveTarget
       : null;
 
+  // Once moved into the repo's file, the action lives there.
+  const repoWaits = editing?.repoWaits && pendingMoveTarget !== "repo";
+
   // Relocates the action before the field save so replaceAction/-Payload find
   // it in its new home. A collision throws before either layer is touched, so
   // the surrounding try/catch surfaces it without a partial write.
@@ -1054,9 +1057,10 @@ export function ActionWizard({
               placedInNote ? withDeclaredDisplay(workingBase, editingPayload ?? {}) : workingBase,
               patch,
             ),
+            repoWaits,
           );
         } else {
-          await replaceAction(projectName, submission.key, patch);
+          await replaceAction(projectName, submission.key, patch, repoWaits);
         }
         toast.success("Action updated");
       } else {
@@ -1110,6 +1114,7 @@ export function ActionWizard({
           projectName,
           editing.name,
           placedInNote ? withDeclaredDisplay(payload, editingPayload ?? {}) : payload,
+          repoWaits,
         );
         toast.success("Action updated");
       } else {

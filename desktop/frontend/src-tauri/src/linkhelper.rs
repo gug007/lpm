@@ -111,8 +111,9 @@ fn connection(stream: TcpStream, lpm_port: u16) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let conn = rustls::ServerConnection::new(crate::remotetls::server_config())
         .map_err(|e| e.to_string())?;
-    let ws =
-        tungstenite::accept(rustls::StreamOwned::new(conn, stream)).map_err(|e| e.to_string())?;
+    let tls = rustls::StreamOwned::new(conn, stream);
+    let ws = tungstenite::accept_with_config(tls, crate::wslimit::signing_in())
+        .map_err(|e| e.to_string())?;
     let cfg = load_config();
     let ready = json!({
         "t": "ready",

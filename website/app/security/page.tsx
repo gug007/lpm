@@ -79,7 +79,8 @@ export default function SecurityPage() {
           GitHub release
         </a>
         . The Mac builds are signed with Apple Developer ID N7S7ZCZ5P7, then
-        notarized by Apple and stapled, so Gatekeeper opens them. The Windows
+        notarized by Apple and stapled, so Gatekeeper opens them, and lpm
+        installs an update only when it carries that same signature. The Windows
         installer and the Linux packages aren&rsquo;t code-signed yet, so
         SmartScreen can warn about the installer, and the checksum is how you
         confirm the file. How the Windows installer gets signed is in the{" "}
@@ -104,9 +105,9 @@ export default function SecurityPage() {
         instead, the lpm extension you add to it connects only to lpm on
         this computer, and agents use only the tabs lpm opens for them. When
         a site is signed out, an agent can ask lpm to sign it back in: with a
-        login you saved for the project, lpm types it in itself once you
-        allow it (or without asking, if you chose that), and otherwise you
-        sign in yourself. Either way the agent hears only whether it worked.
+        login you saved for the project, lpm types it in itself, where no
+        agent is connected, once you allow it (or without asking, if you
+        chose that), and otherwise you sign in yourself. Either way the agent hears only whether it worked.
         Saved logins are encrypted in{" "}
         <code className={CODE}>~/.lpm/sites</code> under a key kept only on
         this computer: never synced, and never sent to your phone. To

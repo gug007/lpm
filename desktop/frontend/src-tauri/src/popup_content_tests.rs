@@ -157,6 +157,17 @@ mod commands {
     }
 
     #[test]
+    fn an_error_that_ends_its_own_sentence_gets_no_second_full_stop() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = make(
+            "p",
+            "a",
+            &site(tmp.path(), with_data("$(echo 'Try again.' >&2; exit 1)")),
+        );
+        assert_eq!(out.data_error, "The data command exited with 1: Try again.");
+    }
+
+    #[test]
     fn the_page_command_sees_the_project_and_action() {
         let tmp = tempfile::tempdir().unwrap();
         let def = html("$(printf '<p>%s %s</p>' \"$LPM_PROJECT_NAME\" \"$LPM_ACTION\")");

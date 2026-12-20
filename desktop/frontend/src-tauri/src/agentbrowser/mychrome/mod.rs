@@ -13,7 +13,6 @@ mod agent;
 mod bridge;
 mod http;
 mod tabs;
-mod wsio;
 
 pub use http::serve;
 

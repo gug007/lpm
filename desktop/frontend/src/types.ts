@@ -173,6 +173,10 @@ export interface ActionInfo {
   configEmoji?: string;
   color?: string;
   shortcut?: string;
+  // The repo's shortcut as written, while it waits to be allowed.
+  configShortcut?: string;
+  // The repo's .lpm.yml would change this action of the user's once allowed.
+  repoWaits?: boolean;
   cmd: string;
   cwd?: string;
   port?: number[];

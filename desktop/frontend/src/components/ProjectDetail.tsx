@@ -52,6 +52,7 @@ import { PageRunContext } from "../popup/pageRun";
 import { usePageRunner } from "../popup/usePageRunner";
 import { useProjectActions } from "../hooks/useProjectActions";
 import { useRowMenu } from "../hooks/useRowMenu";
+import { useShortcutRun } from "../hooks/useShortcutRun";
 import { useTerminalFontSize } from "../hooks/useTerminalFontSize";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import { getSettings } from "../store/settings";
@@ -241,9 +242,10 @@ export function ProjectDetail({
   const runFromPage = usePageRunner(project.actions, handleRunAction);
 
   const actionWizardOpen = newActionRow !== null || editingAction !== null;
+  const runFromShortcut = useShortcutRun(project.name, handleRunAction);
   useActionShortcuts(
     project.actions,
-    handleRunAction,
+    runFromShortcut,
     keysActive && !actionWizardOpen,
   );
 
@@ -793,7 +795,7 @@ export function ProjectDetail({
     if (!actionToDelete) return;
     setDeletingAction(true);
     try {
-      await deleteAction(project.name, actionToDelete.name);
+      await deleteAction(project.name, actionToDelete.name, actionToDelete.repoWaits);
       toast.success(`Deleted ${actionToDelete.label || actionToDelete.name}`);
       setActionToDelete(null);
       onRefresh();

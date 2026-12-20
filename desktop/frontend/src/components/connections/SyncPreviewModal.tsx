@@ -125,10 +125,18 @@ export function SyncPreviewModal({
     onClose(result !== null);
   };
 
+  // Nothing to copy now, only whether to keep it that way.
+  const matches = keeps && items.length === 0;
+
   const confirm = async () => {
     setRunning(true);
     setError(null);
     try {
+      if (matches) {
+        await PeerSetAutoSync(slug, true);
+        onClose(true);
+        return;
+      }
       const r = (await PeerSyncRun(slug, items)) as SyncRunResult;
       if (keeps) await PeerSetAutoSync(slug, true);
       setResult(r);
@@ -163,8 +171,9 @@ export function SyncPreviewModal({
             <span className="font-mono text-[var(--text-secondary)]">{peerName}</span>
           </h3>
           <p className="mt-1 text-[12px] leading-snug text-[var(--text-muted)]">
-            The newer copy of each item wins, and when an item changed on both {M.plural} the newer change
-            is kept. A full backup of each {M.noun}&#39;s config is taken first.
+            {matches
+              ? `The two ${M.plural} already match, so nothing changes now.`
+              : `The newer copy of each item wins, and when an item changed on both ${M.plural} the newer change is kept. A full backup of each ${M.noun}'s config is taken first.`}
             {keeps &&
               ` After this, changes on either ${M.noun} sync by themselves; turn that off in Settings → Connections.`}
           </p>
@@ -264,10 +273,14 @@ export function SyncPreviewModal({
           <button
             type="button"
             onClick={confirm}
-            disabled={running || items.length === 0}
+            disabled={running || (items.length === 0 && !matches)}
             className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
           >
-            {running ? "Syncing…" : `Sync ${items.length} item${items.length === 1 ? "" : "s"}`}
+            {running
+              ? "Syncing…"
+              : matches
+                ? "Keep in sync"
+                : `Sync ${items.length} item${items.length === 1 ? "" : "s"}`}
           </button>
         )}
       </div>

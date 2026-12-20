@@ -48,7 +48,7 @@ pub fn stop_everything() {
     };
     for profile in profiles.flatten() {
         let dir = profile.path();
-        if let Some(running) = chrome::adopt(&dir) {
+        if let Some(running) = chrome::left_running(&dir) {
             chrome::close(running);
         }
         for cookies in ["Default/Cookies", "Default/Network/Cookies"] {

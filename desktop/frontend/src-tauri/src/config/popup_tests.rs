@@ -229,7 +229,9 @@ fn a_child_of_an_app_doesnt_open_its_parents_app() {
 fn only_the_repos_own_layer_marks_its_popups_as_the_repos() {
     let text = "actions:\n  stars:\n    popup: stars.html\n    actions:\n      week:\n        popup: week.html\n  board:\n    app: board.html\n";
     let y: super::super::ActionsYaml = serde_norway::from_str(text).unwrap();
-    let repo = super::super::build_repo_layer(&y);
+    let none = BTreeMap::new();
+    let (repo, _) =
+        super::super::build_repo_layer(&y, text.as_bytes(), &none, &none, &Default::default());
     let mine = super::super::build_layer(&y);
     let popup_of = |map: &BTreeMap<String, super::super::ActionFull>, name: &str| {
         super::super::lookup_action(map, name)

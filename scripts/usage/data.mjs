@@ -28,7 +28,18 @@ function fail(message) {
   process.exit(1);
 }
 
-// `soft` returns null on failure, for reads of tables a deploy of ping/ adds.
+// What wrangler says went wrong: with --json an object, its cause in the last note.
+function reason(error) {
+  try {
+    const { text, notes } = JSON.parse(error.stdout).error;
+    return notes?.at(-1)?.text || text;
+  } catch {
+    const said = `${error.stderr ?? ""}\n${error.stdout ?? ""}`;
+    return said.split("\n").map((l) => l.replace(/^[✘▲\s]*(\[ERROR\]\s*)?/, "").trim()).find(Boolean) || String(error.message);
+  }
+}
+
+// `soft` returns null when the database lacks a table or column a deploy of ping/ adds.
 function query(sqls, soft = false) {
   try {
     const out = execFileSync(
@@ -38,11 +49,11 @@ function query(sqls, soft = false) {
     );
     return JSON.parse(out).map((result) => result.results);
   } catch (error) {
-    if (soft) return null;
     if (error.code === "ETIMEDOUT") fail("Cloudflare took too long to answer.");
-    const said = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
-    const line = said.split("\n").map((l) => l.replace(/^[✘▲\s]*(\[ERROR\]\s*)?/, "").trim()).find(Boolean);
-    fail(/auth|login|token/i.test(said) ? "wrangler isn't signed in: run npx wrangler login in ping/." : line || String(error.message));
+    const why = reason(error);
+    if (soft && /no such (table|column)/i.test(why)) return null;
+    if (/fetch failed|could not be reached/i.test(why)) fail("Couldn't connect to Cloudflare. Check your internet connection, then try again.");
+    fail(/auth|login|token/i.test(why) ? "wrangler isn't signed in: run npx wrangler login in ping/." : why);
   }
 }
 

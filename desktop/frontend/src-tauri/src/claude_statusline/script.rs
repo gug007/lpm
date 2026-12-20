@@ -611,6 +611,11 @@ pub(super) fn build_custom_statusline(spec: &CustomSpec) -> Result<String, Strin
 
     let mut out = String::new();
     out.push_str(STATUSLINE_HEADER);
+    // The agent can be in any folder.
+    out.push_str(&format!(
+        "git() {{ command git {} \"$@\"; }}\n",
+        crate::osproc::GIT_SAFE.join(" ")
+    ));
     if cfg!(windows) {
         out.push_str(STATUSLINE_NEEDS_JQ);
     }

@@ -96,6 +96,7 @@ mod win {
         }
 
         let setup = crate::updates::download_release(job, report, &url, SETUP_SUFFIX)?;
+        crate::updateproof::check(job, &url, &version, &setup)?;
         job.commit()?;
         report("update-status", Value::from("installing"));
 

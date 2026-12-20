@@ -14,8 +14,9 @@ interface Asking {
 
 // Computers keep the same config unless told not to, but the first sync with one
 // replaces things on both, so it shows what would change and waits for a yes.
-// Mounted at the app root: a computer can be added, or come back, from any
-// screen. Two that already match just start. Asked once; either answer is kept.
+// Two that already match are asked about too: from then on the other one's
+// changes, automations included, run here. Mounted at the app root: a computer
+// can be added, or come back, from any screen. Asked once; either answer is kept.
 export function FirstSyncPrompt({ peers }: { peers: PeerClient[] }) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const { run } = useSaving("Couldn't change config sync");
@@ -30,14 +31,11 @@ export function FirstSyncPrompt({ peers }: { peers: PeerClient[] }) {
     const { slug } = peer;
     looked.current.add(slug);
     setAsking({ slug, name: peer.alias || peer.host, items: null });
-    const show = (items: SyncItem[]) =>
-      setAsking((cur) => (cur?.slug !== slug ? cur : items.length > 0 ? { ...cur, items } : null));
+    const update = (next: (cur: Asking) => Asking | null) =>
+      setAsking((cur) => (cur?.slug === slug ? next(cur) : cur));
     compareConfig(slug)
-      .then(async ({ items }) => {
-        if (items.length === 0) await PeerSetAutoSync(slug, true);
-        show(items);
-      })
-      .catch(() => show([]));
+      .then(({ items }) => update((cur) => ({ ...cur, items })))
+      .catch(() => update(() => null));
   }, [peers, asking]);
 
   // Answered on the other computer, or gone: nothing left to ask here. A sync

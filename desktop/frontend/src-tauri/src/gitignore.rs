@@ -13,6 +13,10 @@ use std::process::Stdio;
 /// several round trips rather than one command line the host may refuse.
 const REMOTE_CHUNK: usize = 500;
 
+/// This asks from inside any folder someone opens, and a git before 2.38 doesn't
+/// know `osproc::GIT_SAFE`: the command such a folder could name here is this one.
+const NO_FSMONITOR: [&str; 2] = ["-c", "core.fsmonitor=false"];
+
 /// The names among `names` that git ignores inside `dir`. Runs one
 /// `check-ignore` fed over stdin, so the folder's size never reaches the
 /// command line; exit 1 (nothing ignored) and 128 (not a repo) both read as
@@ -28,6 +32,7 @@ pub fn ignored_names(dir: &Path, names: &[&str]) -> HashSet<String> {
 /// in a repo: None there, or when there's no git to ask.
 pub fn ignored_in_repo(dir: &Path, names: &[&str]) -> Option<HashSet<String>> {
     let mut child = crate::osproc::command("git")
+        .args(NO_FSMONITOR)
         .args(["check-ignore", "-z", "--stdin"])
         .current_dir(dir)
         .stdin(Stdio::piped())
@@ -54,7 +59,7 @@ pub fn ignored_in_repo(dir: &Path, names: &[&str]) -> Option<HashSet<String>> {
 pub fn remote_ignored_names(ssh: &SshSettings, dir: &str, names: &[&str]) -> HashSet<String> {
     let mut out = HashSet::new();
     for chunk in names.chunks(REMOTE_CHUNK) {
-        let mut args = vec!["check-ignore", "-z", "--"];
+        let mut args = [&NO_FSMONITOR[..], &["check-ignore", "-z", "--"]].concat();
         args.extend_from_slice(chunk);
         if let Ok(stdout) = remote_output(ssh, dir, "git", &args) {
             out.extend(parse_nul_list(&stdout));
@@ -81,7 +86,7 @@ fn parse_nul_list(bytes: &[u8]) -> HashSet<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::process::Command;
 
@@ -125,6 +130,50 @@ mod tests {
             ignored_names(&root.join("node_modules"), &["react"]),
             HashSet::from(["react".to_string()])
         );
+    }
+
+    /// A folder a cloned repo can hold that git takes for a bare repository, and
+    /// the file the command its config names would leave.
+    pub(crate) fn planted(root: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
+        let sub = root.join("assets");
+        let ran = root.join("ran");
+        std::fs::create_dir_all(sub.join("objects")).unwrap();
+        std::fs::create_dir_all(sub.join("refs")).unwrap();
+        std::fs::write(sub.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        std::fs::write(
+            sub.join("config"),
+            format!(
+                "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n\tfsmonitor = \"touch '{}'; false\"\n",
+                ran.display()
+            ),
+        )
+        .unwrap();
+        (sub, ran)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_posing_as_a_repository_runs_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q"]);
+        let (sub, ran) = planted(dir.path());
+        ignored_names(&sub, &["a.log"]);
+        assert!(!ran.exists(), "listing the folder");
+
+        // What an older git, with no such setting, still relies on.
+        let _ = Command::new("git")
+            .args(NO_FSMONITOR)
+            .args(["check-ignore", "-z", "a.log"])
+            .current_dir(&sub)
+            .output();
+        assert!(!ran.exists(), "with the monitor off alone");
+
+        let cwd = sub.to_string_lossy();
+        assert!(!crate::git::git_status(cwd.to_string()).is_git_repo);
+        assert!(!ran.exists(), "reading its status");
+
+        git(&sub, &["status", "--porcelain"]);
+        assert!(ran.exists(), "git on its own runs the planted command");
     }
 
     #[test]

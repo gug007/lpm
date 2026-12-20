@@ -35,6 +35,30 @@ pub(crate) fn owned_listeners(panes: &HashMap<i64, String>) -> Vec<(String, i64)
         .collect()
 }
 
+/// Whether one of this account's processes holds the TCP socket going from port
+/// `from` to port `to`. macOS lets a process read only its own account's.
+#[cfg(target_os = "macos")]
+pub(crate) fn own_connection(from: u16, to: u16) -> bool {
+    own_pids()
+        .into_iter()
+        .any(|pid| mac::holds_connection(pid, from, to))
+}
+
+/// Every process of this account, the newest first: what just connected is
+/// usually among them.
+#[cfg(target_os = "macos")]
+fn own_pids() -> Vec<libc::pid_t> {
+    const PROC_UID_ONLY: u32 = 4;
+    let uid = unsafe { libc::geteuid() };
+    let mut pids = vec![0 as libc::pid_t; 16_384];
+    let bytes = std::mem::size_of_val(pids.as_slice()) as libc::c_int;
+    let got = unsafe { libc::proc_listpids(PROC_UID_ONLY, uid, pids.as_mut_ptr().cast(), bytes) };
+    pids.truncate(got.max(0) as usize / std::mem::size_of::<libc::pid_t>());
+    pids.retain(|&pid| pid > 0);
+    pids.sort_unstable_by(|a, b| b.cmp(a));
+    pids
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     // <sys/proc_info.h>, which the libc crate leaves out: a `struct
@@ -46,6 +70,7 @@ mod mac {
     const TSI_S_LISTEN: i32 = 1;
     const SOCKET_FDINFO_SIZE: usize = 792;
     const SOI_KIND: usize = 256;
+    const TCP_FOREIGN_PORT: usize = 264;
     const TCP_LOCAL_PORT: usize = 268;
     const TCP_STATE: usize = 344;
 
@@ -56,27 +81,48 @@ mod mac {
         };
         let mut ports = Vec::new();
         for fd in socket_fds(pid) {
-            let mut info = [0u64; SOCKET_FDINFO_SIZE / 8];
-            let got = unsafe {
-                libc::proc_pidfdinfo(
-                    pid,
-                    fd,
-                    PROC_PIDFDSOCKETINFO,
-                    info.as_mut_ptr().cast(),
-                    SOCKET_FDINFO_SIZE as libc::c_int,
-                )
-            };
-            if got as usize != SOCKET_FDINFO_SIZE {
+            let Some(info) = tcp_socket(pid, fd) else {
                 continue;
-            }
-            let bytes: &[u8] =
-                unsafe { std::slice::from_raw_parts(info.as_ptr().cast(), SOCKET_FDINFO_SIZE) };
-            let int_at = |at: usize| i32::from_ne_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
-            if int_at(SOI_KIND) == SOCKINFO_TCP && int_at(TCP_STATE) == TSI_S_LISTEN {
-                ports.push(i64::from(u16::from_be(int_at(TCP_LOCAL_PORT) as u16)));
+            };
+            if int_at(&info, TCP_STATE) == TSI_S_LISTEN {
+                ports.push(i64::from(port_at(&info, TCP_LOCAL_PORT)));
             }
         }
         ports
+    }
+
+    /// Whether `pid` holds the TCP socket going from port `from` to port `to`.
+    pub(super) fn holds_connection(pid: libc::pid_t, from: u16, to: u16) -> bool {
+        socket_fds(pid).into_iter().any(|fd| {
+            tcp_socket(pid, fd).is_some_and(|info| {
+                port_at(&info, TCP_LOCAL_PORT) == from && port_at(&info, TCP_FOREIGN_PORT) == to
+            })
+        })
+    }
+
+    fn tcp_socket(pid: libc::c_int, fd: i32) -> Option<[u64; SOCKET_FDINFO_SIZE / 8]> {
+        let mut info = [0u64; SOCKET_FDINFO_SIZE / 8];
+        let got = unsafe {
+            libc::proc_pidfdinfo(
+                pid,
+                fd,
+                PROC_PIDFDSOCKETINFO,
+                info.as_mut_ptr().cast(),
+                SOCKET_FDINFO_SIZE as libc::c_int,
+            )
+        };
+        (got as usize == SOCKET_FDINFO_SIZE && int_at(&info, SOI_KIND) == SOCKINFO_TCP)
+            .then_some(info)
+    }
+
+    fn int_at(info: &[u64; SOCKET_FDINFO_SIZE / 8], at: usize) -> i32 {
+        let bytes: &[u8] =
+            unsafe { std::slice::from_raw_parts(info.as_ptr().cast(), SOCKET_FDINFO_SIZE) };
+        i32::from_ne_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    }
+
+    fn port_at(info: &[u64; SOCKET_FDINFO_SIZE / 8], at: usize) -> u16 {
+        u16::from_be(int_at(info, at) as u16)
     }
 
     fn socket_fds(pid: libc::c_int) -> Vec<i32> {

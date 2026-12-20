@@ -63,7 +63,8 @@ fn local_command(dir: &str, script: &str) -> Command {
 }
 
 /// What `cmd` printed to stdout, held to `TIMEOUT` and `max` bytes. A failure
-/// quotes stderr when the caller piped it.
+/// quotes stderr when the caller piped it, without its full stop: the caller
+/// ends the sentence.
 pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("couldn't start: {e}"))?;
@@ -101,7 +102,7 @@ pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, String> {
             .map(|c| format!("exited with {c}"))
             .unwrap_or_else(|| "was stopped".into());
         return Err(match last_line(&err) {
-            Some(reason) => format!("{code}: {reason}"),
+            Some(reason) => format!("{code}: {}", reason.trim_end_matches('.')),
             None => code,
         });
     }

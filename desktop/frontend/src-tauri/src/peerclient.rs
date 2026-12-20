@@ -27,6 +27,7 @@ use tauri::{Emitter, Manager, State};
 use tungstenite::{Error as WsError, Message, WebSocket};
 
 mod agentfiles;
+mod pairqr;
 mod phone;
 mod removal;
 mod share;
@@ -1134,6 +1135,7 @@ impl PeerClientHub {
             REMOTE_PAIR_TIMEOUT,
             |req| json!({ "t": "remotePair", "reqId": req }),
         )
+        .map(pairqr::with_own_qr)
     }
 
     /// Whether this peer takes an attached file in chunks. Not a guard: a host that
@@ -2682,7 +2684,7 @@ fn connect_session(
     if !guest {
         conn.shares_sync_switch
             .store(rv.get("autoSync").is_some(), Ordering::Relaxed);
-        syncswitch::take(hub, &conn.slug, &rv["autoSync"]);
+        syncswitch::take_from_host(hub, &conn.slug, &rv["autoSync"]);
         syncswitch::announce(hub, &conn.slug);
     }
     emit_state_changed(hub);
@@ -2924,7 +2926,7 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
         // The config-sync switch was flipped there: the two machines share one.
         "autoSync" => {
             if let Some(app) = app {
-                syncswitch::take(&app.state::<PeerClientHub>(), slug, &v);
+                syncswitch::take_from_host(&app.state::<PeerClientHub>(), slug, &v);
             }
         }
         // What a command an agent here runs there printed.

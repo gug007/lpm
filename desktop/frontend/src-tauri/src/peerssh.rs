@@ -16,11 +16,8 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
+use crate::peersshfetch::{fetch_command, host_release, HostRelease};
 use crate::peertunnel::{push_target_args, ssh_common_args, SshTarget, Tunnel};
-use crate::updatechannel::Channel;
-
-const RELEASES: &str = "https://github.com/gug007/lpm/releases";
-const HOST_TARBALL: &str = "lpm-host-linux-amd64.tar.gz";
 
 /// Generous, because it covers the whole remote install: curl, tar, an apt run
 /// that fetches a GTK runtime on a cold machine, and the installer's own
@@ -263,41 +260,6 @@ fn password_input(password: Option<&str>) -> Option<String> {
     password.map(|p| format!("{p}\n"))
 }
 
-/// Where a host fetches its own copy. The repo is public, so the server pulls the
-/// release directly rather than the Mac shipping 16MB up an SSH channel. An app on
-/// the Beta update channel puts hosts on its own build, which the latest
-/// stable release can be behind; otherwise hosts get that latest stable release.
-fn release_url(channel: Channel, app_version: &str) -> String {
-    if channel == Channel::Beta && app_version != "dev" {
-        format!("{RELEASES}/download/v{app_version}/{HOST_TARBALL}")
-    } else {
-        format!("{RELEASES}/latest/download/{HOST_TARBALL}")
-    }
-}
-
-/// How the host pulls its own copy down. curl first because a server has it, wget
-/// second because a container often has that instead — the images this runs on
-/// are not all cloud VMs, and "curl: not found" from a machine that can perfectly
-/// well download things reads as lpm being broken.
-///
-/// The download runs in the background while the script reports how much of it
-/// has arrived each second, against the size the server announced (0 when it
-/// didn't), which is what the setup's progress bar shows.
-fn fetch_command() -> String {
-    let url = release_url(Channel::current(), &crate::updates::current_version());
-    let size = "$([ -f lpm-host.tar.gz ] && wc -c < lpm-host.tar.gz || echo 0)";
-    format!(
-        "total=$({{ curl -fsSLI {url} 2>/dev/null || wget --spider -S {url} 2>&1; }} \
-         | tr -d '\\r' | awk 'tolower($1)==\"content-length:\"{{n=$2}} END{{print n+0}}'); \
-         if command -v curl >/dev/null 2>&1; then curl -fsSL {url} -o lpm-host.tar.gz & \
-         elif command -v wget >/dev/null 2>&1; then wget -qO lpm-host.tar.gz {url} & \
-         else echo 'that machine has neither curl nor wget, so it cannot download lpm' >&2; exit 1; fi; \
-         pid=$!; \
-         while kill -0 $pid 2>/dev/null; do echo \"{BYTES_MARK}{size}:$total\"; sleep 1; done; \
-         wait $pid; echo \"{BYTES_MARK}{size}:$total\""
-    )
-}
-
 /// What the install script prints on stdout as it moves along, for a setup
 /// that is showing its steps. Anything else on stdout is the installer talking.
 pub(crate) const STEP_MARK: &str = "LPM_STEP:";
@@ -311,13 +273,13 @@ fn in_scratch_dir(body: &str) -> String {
 }
 
 /// Fetch, unpack, install. The installer needs root.
-fn install_script(password: bool) -> String {
+fn install_script(release: &HostRelease, password: bool) -> String {
     format!(
         "{}{}",
         read_password(password),
         in_scratch_dir(&format!(
             "{}; echo {STEP_MARK}install; tar xzf lpm-host.tar.gz; cd lpm-host; {}",
-            fetch_command(),
+            fetch_command(release),
             as_root("./install.sh", password)
         ))
     )
@@ -373,8 +335,9 @@ pub fn install_with(
     sudo_password: Option<&str>,
     on_line: &mut dyn FnMut(&str),
 ) -> Result<(), String> {
+    let release = host_release()?;
     crate::peersshrun::run_streaming(
-        ssh_command(target, &install_script(sudo_password.is_some())),
+        ssh_command(target, &install_script(&release, sudo_password.is_some())),
         password_input(sudo_password).as_deref(),
         REMOTE_TIMEOUT,
         "the installer failed on the host",
@@ -896,7 +859,7 @@ mod tests {
     // an installer that only ran as root would fail for most people.
     #[test]
     fn the_installer_escalates_when_the_login_is_not_root() {
-        let script = install_script(false);
+        let script = install_script(&crate::peersshfetch::unchecked(), false);
         assert!(script.contains("id -u"), "{script}");
         assert!(script.contains("sudo -n -H ./install.sh"), "{script}");
     }
@@ -905,7 +868,7 @@ mod tests {
     // the install timeout, with the prompt invisible.
     #[test]
     fn the_installer_never_waits_on_a_sudo_prompt() {
-        let script = install_script(false);
+        let script = install_script(&crate::peersshfetch::unchecked(), false);
         assert!(!script.contains("sudo ./install.sh"), "{script}");
     }
 
@@ -914,7 +877,7 @@ mod tests {
     // picked the other one.
     #[test]
     fn the_download_takes_curl_or_wget() {
-        let script = install_script(false);
+        let script = install_script(&crate::peersshfetch::unchecked(), false);
         assert!(script.contains("command -v curl"), "{script}");
         assert!(script.contains("command -v wget"), "{script}");
         assert!(script.contains("curl -fsSL"), "{script}");
@@ -927,23 +890,11 @@ mod tests {
         assert!(script.contains("neither curl nor wget"), "{script}");
     }
 
-    #[test]
-    fn a_beta_app_puts_hosts_on_its_own_build() {
-        assert_eq!(
-            release_url(Channel::Beta, "1.5.0"),
-            "https://github.com/gug007/lpm/releases/download/v1.5.0/lpm-host-linux-amd64.tar.gz"
-        );
-        let latest =
-            "https://github.com/gug007/lpm/releases/latest/download/lpm-host-linux-amd64.tar.gz";
-        assert_eq!(release_url(Channel::Stable, "1.5.0"), latest);
-        assert_eq!(release_url(Channel::Beta, "dev"), latest);
-    }
-
     // Armed before anything lands in the directory, so a download or unpack that
     // fails still cleans up after itself.
     #[test]
     fn the_install_cleans_up_its_download() {
-        let script = install_script(false);
+        let script = install_script(&crate::peersshfetch::unchecked(), false);
         let trap = script.find("trap 'rm -rf \"$tmp\"' EXIT").expect(&script);
         assert!(trap > script.find("mktemp -d").unwrap(), "{script}");
         assert!(trap < script.find("cd \"$tmp\"").unwrap(), "{script}");

@@ -83,11 +83,17 @@ pub fn remote_command(
     envs: &[(&str, &str)],
 ) -> Command {
     let resolved = resolve_program(ssh, program);
-    let script = build_remote_exec(dir, &resolved, args, envs);
+    let args = guarded_args(program, args);
+    let script = build_remote_exec(dir, &resolved, &args, envs);
     let mut cmd = osproc::command("ssh");
     cmd.args(config::ssh_exec_args(ssh));
     cmd.arg(script);
     cmd
+}
+
+/// `args` as `program` is to be given them, after what `osproc::guard` adds.
+pub(crate) fn guarded_args<'a>(program: &str, args: &[&'a str]) -> Vec<&'a str> {
+    [osproc::guard(program.as_ref()), args].concat()
 }
 
 /// Where `program` is on the host's login PATH, or None when it has none.
@@ -178,6 +184,15 @@ pub fn last_path_line(output: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn git_is_told_to_trust_no_folder_that_poses_as_a_repository() {
+        assert_eq!(
+            guarded_args("git", &["status", "-z"]),
+            ["-c", "safe.bareRepository=explicit", "status", "-z"]
+        );
+        assert_eq!(guarded_args("gh", &["pr", "view"]), ["pr", "view"]);
+    }
 
     #[cfg(unix)]
     #[test]

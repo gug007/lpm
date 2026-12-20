@@ -623,6 +623,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+
       # `scripts/release.sh` tags with the channel on the message's first line
       # and Claude's release notes after it. A "beta" release goes out as a
       # pre-release, which only the app's Beta update channel installs and
@@ -655,12 +657,20 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # lpm installs this file by itself, and takes it only with the signature
+      # this writes beside it (src-tauri/src/updateproof.rs). Until there is a
+      # key (scripts/release-key.sh) nothing is written or asked for.
+      - name: Sign for the updater
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: scripts/sign-release-file.sh "${GITHUB_REF_NAME#v}" dist/lpm-host-linux-amd64.tar.gz
+
       - name: Upload to release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*.dmg
-            dist/lpm-host-linux-amd64.tar.gz
+            dist/lpm-host-linux-amd64.tar.gz*
           fail_on_unmatched_files: true
           prerelease: ${{ steps.channel.outputs.prerelease }}
           body: ${{ steps.channel.outputs.notes }}
@@ -697,15 +707,25 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           name: windows-installer
           path: dist
 
+      # lpm installs this file by itself, and takes it only with the signature
+      # this writes beside it (src-tauri/src/updateproof.rs). Until there is a
+      # key (scripts/release-key.sh) nothing is written or asked for.
+      - name: Sign for the updater
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: scripts/sign-release-file.sh "${GITHUB_REF_NAME#v}" dist/lpm-desktop-windows-amd64-setup.exe
+
       - name: Upload to release
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/lpm-desktop-windows-amd64-setup.exe
+          files: dist/lpm-desktop-windows-amd64-setup.exe*
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

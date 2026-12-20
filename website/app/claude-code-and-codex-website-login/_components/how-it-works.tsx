@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: "You allow it, and lpm types it in",
-    body: "A card on your computer and your phone names the agent, the site and the reason. Allow, and lpm fills the form in a tab of its own, code included. The agent hears “signed in”, reloads the page and carries on.",
+    body: "A card on your computer and your phone names the agent, the site and the reason. Allow, and lpm fills the form where no agent is connected, code included. The agent hears “signed in”, reloads the page and carries on.",
   },
 ];
 

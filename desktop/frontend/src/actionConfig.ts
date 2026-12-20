@@ -48,8 +48,15 @@ export function hasActionBody(entry: unknown): boolean {
   return false;
 }
 
-function actionLayers(projectName: string): readonly ConfigLayer[] {
-  return [projectLayer(projectName), repoLayer(projectName), projectGlobalLayer(projectName)];
+// Topmost first. `repoWaits` leaves the repo's file out: until it's allowed to
+// change the user's own action, that one is on screen and an edit belongs in
+// its file.
+function layerNames(repoWaits: boolean): ActionConfigLayer[] {
+  return repoWaits ? ["project", "global"] : ["project", "repo", "global"];
+}
+
+function actionLayers(projectName: string, repoWaits = false): readonly ConfigLayer[] {
+  return layerNames(repoWaits).map((name) => layerFor(projectName, name));
 }
 
 export function appendActionToLayer(
@@ -78,15 +85,11 @@ export function appendActionToLayer(
 export async function findActionSource(
   projectName: string,
   key: string,
+  repoWaits = false,
 ): Promise<ActionConfigLayer | null> {
-  const candidates: Array<[ActionConfigLayer, ConfigLayer]> = [
-    ["project", projectLayer(projectName)],
-    ["repo", repoLayer(projectName)],
-    ["global", projectGlobalLayer(projectName)],
-  ];
-  for (const [name, layer] of candidates) {
+  for (const name of layerNames(repoWaits)) {
     try {
-      const content = await layer.read();
+      const content = await layerFor(projectName, name).read();
       const doc = YAML.parseDocument(content || "{}");
       const match = findActionSection(doc, key);
       if (!match) continue;
@@ -122,8 +125,9 @@ export function actionEntryToPayload(
 export async function readActionPayload(
   projectName: string,
   key: string,
+  repoWaits = false,
 ): Promise<Record<string, unknown> | null> {
-  for (const layer of actionLayers(projectName)) {
+  for (const layer of actionLayers(projectName, repoWaits)) {
     try {
       const content = await layer.read();
       const doc = YAML.parseDocument(content || "{}");
@@ -154,8 +158,8 @@ export function mergeActionPayload(
 
 // Acts on the topmost layer that defines the key; the lower layer remains
 // as the new fallback once the topmost copy is removed.
-export async function deleteAction(projectName: string, key: string) {
-  await editFirstLayer(actionLayers(projectName), (doc) => {
+export async function deleteAction(projectName: string, key: string, repoWaits = false) {
+  await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
     const match = findActionSection(doc, key);
     if (!match) return false;
     match.node.delete(key);
@@ -173,8 +177,8 @@ export interface ActionPatch {
 // wizard doesn't manage (env, inputs, ...) survive an edit. Skips layers
 // whose entry is just a thin override (no cmd / actions) so edits land
 // on the canonical definition, not on top of a position-only override.
-export async function replaceAction(projectName: string, key: string, patch: ActionPatch) {
-  await editFirstLayer(actionLayers(projectName), (doc) => {
+export async function replaceAction(projectName: string, key: string, patch: ActionPatch, repoWaits = false) {
+  await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
     const match = findActionSection(doc, key);
     if (!match) return false;
     const entry = match.node.get(key, true);
@@ -211,8 +215,13 @@ export function updatePlacementNote(
 // Whole-payload replacement for the YAML editor: drops every existing field
 // on the entry and writes only what the user supplied. Same source-layer
 // rule as replaceAction.
-export async function replaceActionPayload(projectName: string, key: string, payload: Record<string, unknown>) {
-  await editFirstLayer(actionLayers(projectName), (doc) => {
+export async function replaceActionPayload(
+  projectName: string,
+  key: string,
+  payload: Record<string, unknown>,
+  repoWaits = false,
+) {
+  await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
     const match = findActionSection(doc, key);
     if (!match) return false;
     const entry = match.node.get(key, true);

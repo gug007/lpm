@@ -8,6 +8,7 @@ use crate::lpm_commands::{
     LegacyList, RawList, Snapshot, MAX_FILE_BYTES,
 };
 use crate::lpm_commands_git::{GitView, CLAUDE_ROOT, SHARED_ROOT};
+use crate::lpm_commands_inside as inside;
 use crate::lpm_commands_layout as layout;
 use crate::lpm_commands_local::{LEGACY_DIR, LEGACY_DONE, LEGACY_DONE_NOTE};
 use std::path::{Path, PathBuf};
@@ -43,6 +44,7 @@ for d in \"$C\"/*; do
   fi
 done
 (
+  git() {{ command git {git_safe} \"$@\"; }}
   cd \"$R\" 2>/dev/null && git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
   printf 'G\\n'
   git ls-files -- {shared} {claude_root} | while IFS= read -r p; do printf 'T\\037%s\\n' \"$p\"; done
@@ -52,6 +54,7 @@ done
 true
 ",
         cap = MAX_FILE_BYTES,
+        git_safe = crate::osproc::GIT_SAFE.join(" "),
         shared = SHARED_ROOT,
         claude_root = CLAUDE_ROOT,
         legacy = LEGACY_DIR,
@@ -391,6 +394,11 @@ rmdir \"$D\" 2>/dev/null
         }
     }
 
+    fn held_names(&self) -> Result<Vec<String>, String> {
+        self.run(&inside::remote_script(&self.root))
+            .map(|bytes| inside::parse_names(&bytes))
+    }
+
     fn legacy_list(&self) -> Result<LegacyList, String> {
         self.run(&legacy_script(&self.lpm(LEGACY_DIR)))
             .map(|bytes| parse_legacy(&bytes))
@@ -405,7 +413,9 @@ rmdir \"$D\" 2>/dev/null
         let beside: Vec<String> = commands.iter().map(|c| format!("{c}.md")).collect();
         let script = format!(
             "D={dir}
-cd {from} || exit 0
+F={from}
+if [ -L \"$F\" ]; then exit 0; fi
+cd \"$F\" || exit 0
 for e in * .[!.]*; do
   [ -e \"$e\" ] || continue
   case \"$e\" in {beside}) continue;; esac

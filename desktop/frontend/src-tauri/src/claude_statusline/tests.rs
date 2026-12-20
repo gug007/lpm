@@ -591,6 +591,25 @@ fn git_status_marks_a_dirty_branch() {
     assert!(!clean.contains('✳'), "clean tree has no marker: {clean:?}");
 }
 
+/// The agent can be in a folder of a cloned repo that git would take for a bare
+/// repository, and run a command its config names.
+#[test]
+fn the_branch_runs_nothing_a_folder_posing_as_a_repository_names() {
+    let repo = make_dirty_repo();
+    let (sub, ran) = crate::gitignore::tests::planted(repo.path());
+    let payload = serde_json::json!({ "cwd": sub.to_str().unwrap() }).to_string();
+    for git_status in [true, false] {
+        let mut spec = cspec(&["folder", "branch"], "·", "bar");
+        spec.git_status = git_status;
+        let text = run_script(&build_custom_statusline(&spec).unwrap(), &payload);
+        assert!(
+            text.contains("assets") && !text.contains("main"),
+            "{text:?}"
+        );
+        assert!(!ran.exists());
+    }
+}
+
 #[test]
 fn custom_spec_accepts_legacy_string_form() {
     // Old custom.json stored segments as a plain array of ids.

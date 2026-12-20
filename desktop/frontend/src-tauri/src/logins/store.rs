@@ -1,9 +1,11 @@
 // The files behind saved logins, for one place: a project family's folder or
 // the shared one. sites.json lists the logins with no secret in it. logins.enc
-// holds each login's password and authenticator key sealed on its own
-// (AES-256-GCM) under the place's key, and key.enc holds that key sealed under
+// holds each login's password and authenticator key, with what the person agreed
+// to for it (agreed.rs), sealed on its own (AES-256-GCM) under the place's key,
+// and key.enc holds that key sealed under
 // the Sites key. Removing the folder destroys the key, and every login with it.
-use super::{Login, Secret};
+use super::agreed::{stricter, Agreed};
+use super::{Login, Rule, Secret};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
@@ -20,6 +22,16 @@ const KEY: &str = "key.enc";
 #[derive(Serialize, Deserialize, Default)]
 struct List {
     logins: Vec<Login>,
+}
+
+/// What logins.enc keeps of a login.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Kept {
+    #[serde(flatten)]
+    pub secret: Secret,
+    /// None for one saved before lpm sealed it, until `seal_older`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agreed: Option<Agreed>,
 }
 
 pub(super) struct Place {
@@ -51,34 +63,115 @@ impl Place {
         write_private(&self.dir.join(LIST), &bytes)
     }
 
+    /// The folder's name: the project family's, or the shared one's.
+    pub fn name(&self) -> String {
+        let name = self.dir.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    }
+
     /// The login's password and authenticator key; None for one saved without.
     pub fn secret(&self, sites_key: &[u8; 32], id: &str) -> Result<Option<Secret>, String> {
+        Ok(self.kept(sites_key, id)?.map(|kept| kept.secret))
+    }
+
+    pub fn kept(&self, sites_key: &[u8; 32], id: &str) -> Result<Option<Kept>, String> {
         let Some(sealed) = self.sealed()?.remove(id) else {
             return Ok(None);
         };
         let key = self
             .key(sites_key, false)?
             .ok_or("the saved logins' key is missing")?;
-        let mut plain = open(&key, &aad("login", id), &sealed)?;
-        let secret =
-            serde_json::from_slice(&plain).map_err(|_| "a saved login is damaged".to_string());
-        plain.zeroize();
-        secret.map(Some)
+        open_kept(&key, id, &sealed).map(Some)
     }
 
+    /// Seal `login`'s password with what the person agreed to for it.
     pub fn put_secret(
         &self,
         sites_key: &[u8; 32],
-        id: &str,
-        secret: &Secret,
+        login: &Login,
+        secret: Secret,
     ) -> Result<(), String> {
         let key = self
             .key(sites_key, true)?
             .ok_or("couldn't make a key for saved logins")?;
-        let plain = Zeroizing::new(serde_json::to_vec(secret).map_err(|e| e.to_string())?);
         let mut all = self.sealed()?;
-        all.insert(id.to_string(), seal(&key, &aad("login", id), &plain)?);
+        all.insert(
+            login.id.clone(),
+            seal_kept(&key, &self.name(), login, secret)?,
+        );
         self.write_sealed(&all)
+    }
+
+    /// Seal what the person agrees to now with the password of each of `logins`
+    /// that `now` gives it for, from the login as listed and what was agreed to
+    /// before. One that doesn't open is no use to anyone, so it's left as it is.
+    pub fn agree(
+        &self,
+        sites_key: &[u8; 32],
+        logins: &[Login],
+        now: impl Fn(&Login, Option<&Agreed>) -> Option<Login>,
+    ) -> Result<(), String> {
+        let mut all = self.sealed()?;
+        let Ok(Some(key)) = self.key(sites_key, false) else {
+            return Ok(());
+        };
+        let name = self.name();
+        let mut changed = false;
+        for login in logins {
+            let Some(sealed) = all.get_mut(&login.id) else {
+                continue;
+            };
+            let Ok(kept) = open_kept(&key, &login.id, sealed) else {
+                continue;
+            };
+            if let Some(agreed) = now(login, kept.agreed.as_ref()) {
+                *sealed = seal_kept(&key, &name, &agreed, kept.secret)?;
+                changed = true;
+            }
+        }
+        if changed {
+            self.write_sealed(&all)?;
+        }
+        Ok(())
+    }
+
+    /// The logins as the person agreed to them, whatever the list says now. One
+    /// lpm can't check asks before it's used, and isn't used in the end.
+    pub fn logins_as_agreed(&self, sites_key: Option<&[u8; 32]>) -> Vec<Login> {
+        let sealed = self.sealed().unwrap_or_default();
+        let key = sites_key.and_then(|key| self.key(key, false).ok().flatten());
+        let name = self.name();
+        self.logins()
+            .into_iter()
+            .filter_map(|mut login| {
+                let Some(sealed) = sealed.get(&login.id) else {
+                    return Some(login);
+                };
+                let kept = key
+                    .as_ref()
+                    .and_then(|key| open_kept(key, &login.id, sealed).ok());
+                match kept.and_then(|kept| kept.agreed) {
+                    Some(agreed) => agreed.applied(&name, &login),
+                    None => {
+                        login.rule = stricter(login.rule, Rule::Ask);
+                        Some(login)
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// Every password as a lpm before `agreed` sealed it.
+    #[cfg(test)]
+    pub fn unseal_agreed_for_tests(&self, sites_key: &[u8; 32]) {
+        let key = self.key(sites_key, false).unwrap().unwrap();
+        let mut all = self.sealed().unwrap();
+        for (id, sealed) in &mut all {
+            let kept = self.kept(sites_key, id).unwrap().unwrap();
+            let plain = serde_json::to_vec(&kept.secret).unwrap();
+            *sealed = seal(&key, &aad("login", id), &plain).unwrap();
+        }
+        self.write_sealed(&all).unwrap();
     }
 
     pub fn drop_secret(&self, id: &str) -> Result<(), String> {
@@ -139,6 +232,20 @@ impl Place {
         }
         Ok(())
     }
+}
+
+fn open_kept(key: &[u8; 32], id: &str, sealed: &str) -> Result<Kept, String> {
+    let plain = Zeroizing::new(open(key, &aad("login", id), sealed)?);
+    serde_json::from_slice(&plain).map_err(|_| "a saved login is damaged".to_string())
+}
+
+fn seal_kept(key: &[u8; 32], place: &str, login: &Login, secret: Secret) -> Result<String, String> {
+    let kept = Kept {
+        secret,
+        agreed: Some(Agreed::to(place, login)),
+    };
+    let plain = Zeroizing::new(serde_json::to_vec(&kept).map_err(|e| e.to_string())?);
+    seal(key, &aad("login", &login.id), &plain)
 }
 
 fn aad(kind: &str, id: &str) -> Vec<u8> {
@@ -210,7 +317,7 @@ mod tests {
             password: "hunter2-very-secret".into(),
             totp: None,
         };
-        place.put_secret(&sites_key, "a", &secret).unwrap();
+        place.put_secret(&sites_key, &login("a"), secret).unwrap();
         assert_eq!(place.logins().len(), 2);
         assert_eq!(
             place.secret(&sites_key, "a").unwrap().unwrap().password,

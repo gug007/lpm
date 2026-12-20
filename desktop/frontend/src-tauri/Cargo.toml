@@ -52,7 +52,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 serde_norway = "0.9"
 dirs = "7"
 dunce = "1"
@@ -110,6 +110,8 @@ mdns-sd = "0.21"
 rustls = "0.23"
 rcgen = "0.14"
 rustls-pemfile = "2"
+# The same crypto rustls uses: checks the signature on a release (updateproof.rs).
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 # Browser guests of a shared tab (sharerelay.rs): the relay is reached over wss
 # with the OS's own certificate checks, and each guest's session is end-to-end
 # encrypted with Noise NK so the relay only ever forwards ciphertext.

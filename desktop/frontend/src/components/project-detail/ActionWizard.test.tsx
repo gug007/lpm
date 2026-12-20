@@ -340,3 +340,56 @@ describe("ActionWizard placement in a zone's layers", () => {
     expect(patch.set).not.toHaveProperty("layer");
   });
 });
+
+describe("ActionWizard with a repo's .lpm.yml waiting", () => {
+  beforeEach(() => {
+    localStorage.setItem("lpm.actionWizard.mode", "form");
+  });
+
+  async function click(start: string) {
+    const button = [...document.querySelectorAll("button")].find((b) =>
+      b.textContent?.trim().startsWith(start),
+    )!;
+    await act(async () => {
+      button.click();
+    });
+  }
+
+  async function save(editing: ActionInfo, moveTo?: string) {
+    await render({ editing, existingActionKeys: ["deploy"] });
+    if (moveTo) {
+      await click("Saves for");
+      await click(moveTo);
+    }
+    await click("Save changes");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return replaceAction.mock.calls[0] as unknown as [
+      string,
+      string,
+      { set: Record<string, unknown>; remove: string[] },
+      boolean | undefined,
+    ];
+  }
+
+  it("keeps a shortcut that waits to be allowed", async () => {
+    const [, , patch] = await save({ ...makeEditing(), configShortcut: "cmd+shift+b" });
+    expect(patch.set.shortcut).toBe("cmd+shift+b");
+    expect(patch.remove).not.toContain("shortcut");
+  });
+
+  it("edits the user's own action and not the repo's", async () => {
+    const [, , , repoWaits] = await save({ ...makeEditing(), repoWaits: true });
+    expect(repoWaits).toBe(true);
+    expect(findActionSource).toHaveBeenCalledWith("demo", "deploy", true);
+    expect(readActionPayload).toHaveBeenCalledWith("demo", "deploy", true);
+  });
+
+  it("keeps the edits of an action moved into the repo's file", async () => {
+    const waiting = { ...makeEditing(), repoWaits: true };
+    expect((await save(waiting, "Everyone on demo"))[3]).toBe(false);
+    replaceAction.mockClear();
+    expect((await save(waiting, "All my projects"))[3]).toBe(true);
+  });
+});

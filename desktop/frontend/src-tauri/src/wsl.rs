@@ -240,7 +240,7 @@ pub fn tool_command(
         &target.distro,
         &target.linux,
         program,
-        args,
+        &crate::sshexec::guarded_args(program, args),
         envs,
     ));
     cmd

@@ -48,9 +48,23 @@ pub(crate) fn held(root: &str, is_remote: bool) -> BTreeSet<String> {
     held_in(&super::lpm_dir(), root, is_remote)
 }
 
-/// Allows every command the project's `.lpm.yml` runs by itself now.
-pub(crate) fn allow(root: &str) -> Result<(), String> {
-    allow_in(&super::lpm_dir(), root)
+/// Allows every command the project's `.lpm.yml` runs by itself now, and
+/// `reach`, what repo_reach.rs says waits.
+pub(super) fn allow(root: &str, reach: BTreeSet<String>) -> Result<(), String> {
+    allow_in(&super::lpm_dir(), root, reach)
+}
+
+/// Allows `reach` alone.
+pub(super) fn allow_reach(root: &str, reach: BTreeSet<String>) -> Result<(), String> {
+    add_allowed(&super::lpm_dir(), root, reach.into_iter())
+}
+
+/// What's been allowed for the folder.
+pub(super) fn allowed(root: &str) -> BTreeSet<String> {
+    load(&super::lpm_dir())
+        .get(&key(root))
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn held_in(dir: &Path, root: &str, is_remote: bool) -> BTreeSet<String> {
@@ -73,8 +87,8 @@ pub(crate) fn allow_only(root: &str, entries: &[String]) -> Result<(), String> {
     allow_only_in(&super::lpm_dir(), root, entries)
 }
 
-fn allow_in(dir: &Path, root: &str) -> Result<(), String> {
-    add_allowed(dir, root, repo_commands(root).iter().cloned())
+fn allow_in(dir: &Path, root: &str, reach: BTreeSet<String>) -> Result<(), String> {
+    add_allowed(dir, root, repo_commands(root).iter().cloned().chain(reach))
 }
 
 fn allow_only_in(dir: &Path, root: &str, entries: &[String]) -> Result<(), String> {
@@ -122,15 +136,19 @@ fn commands_of(bytes: &[u8]) -> BTreeSet<String> {
         }
     }
     for (id, def) in crate::jobs::raw_jobs(bytes) {
-        let written = serde_json::to_string(&def)
-            .or_else(|_| serde_norway::to_string(&def).map(|y| y.trim().replace('\n', " ")))
-            .unwrap_or_default();
-        out.insert(format!("{}{written}", job_prefix(&id)));
+        out.insert(format!("{}{}", job_prefix(&id), as_written(&def)));
     }
     if let Ok(yaml) = serde_norway::from_slice::<serde_norway::Value>(bytes) {
         out.extend(crate::copy_scripts::held_entries(&yaml));
     }
     out
+}
+
+/// A part of the file on one line, as it's written there.
+pub(super) fn as_written(part: &serde_norway::Value) -> String {
+    serde_json::to_string(part)
+        .or_else(|_| serde_norway::to_string(part).map(|y| y.trim().replace('\n', " ")))
+        .unwrap_or_default()
 }
 
 fn collect(action: &ActionFull, out: &mut BTreeSet<String>) {

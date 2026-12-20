@@ -9,10 +9,11 @@ interface HeldCommandsBarProps {
   commands: string[];
 }
 
-// The commands the repo's .lpm.yml would run by itself (button labels,
-// labelSvg, popups, automations), its pages, which can run its actions, and
-// the files those pages read, held until they're allowed: a repo from someone else mustn't run its code
-// just because its project is open.
+// What waits in the repo's .lpm.yml: the commands it would run by itself
+// (button labels, labelSvg, popups, automations), its pages, which can run its
+// actions, the files those pages read, its shortcuts, and its changes to the
+// user's own actions. A repo from someone else mustn't run its code just
+// because its project is open, nor from a key or button the user knows.
 export function HeldCommandsBar({ projectName, commands }: HeldCommandsBarProps) {
   const [reviewing, setReviewing] = useState(false);
   const [allowing, setAllowing] = useState(false);
@@ -36,8 +37,8 @@ export function HeldCommandsBar({ projectName, commands }: HeldCommandsBarProps)
         <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
           This repo's <span className="font-mono">.lpm.yml</span> has{" "}
           {one
-            ? "something that runs by itself. It waits until you allow it."
-            : `${commands.length} things that run by themselves. They wait until you allow them.`}
+            ? "something that waits until you allow it."
+            : `${commands.length} things that wait until you allow them.`}
         </span>
         <BarButton aria-expanded={reviewing} onClick={() => setReviewing((v) => !v)}>
           {reviewing ? "Hide" : "Review"}

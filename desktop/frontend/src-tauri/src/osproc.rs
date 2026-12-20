@@ -108,11 +108,27 @@ pub fn no_window(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// `Command::new` with `no_window` applied.
+/// `Command::new` with `no_window` and `guard` applied.
 pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let guard = guard(program.as_ref());
     let mut cmd = Command::new(program);
     no_window(&mut cmd);
+    cmd.args(guard);
     cmd
+}
+
+/// Git takes a folder laid out like a bare repository for one and runs commands
+/// its config names, and a cloned repo can hold such a folder. With this, a bare
+/// repository counts only when it's named or reached through a `.git`.
+pub const GIT_SAFE: [&str; 2] = ["-c", "safe.bareRepository=explicit"];
+
+/// What `program` is always given first: `GIT_SAFE` for git.
+pub fn guard(program: &std::ffi::OsStr) -> &'static [&'static str] {
+    if program == "git" {
+        &GIT_SAFE
+    } else {
+        &[]
+    }
 }
 
 #[cfg(windows)]

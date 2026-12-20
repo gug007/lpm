@@ -7,7 +7,7 @@
 
 use super::bridge::{Link, ReplyTo};
 use super::tabs::{self, Agent, Session};
-use super::wsio::{self, Frame};
+use crate::agentbrowser::wsio::{self, Frame};
 use serde_json::{json, Value};
 use std::net::TcpStream;
 use std::sync::Arc;

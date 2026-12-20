@@ -275,3 +275,151 @@ fn imports_logins_from_chrome() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Rewrite a list as an agent could, by hand.
+fn edit_list(place: &Place, edit: impl Fn(&mut Login)) {
+    let mut logins = place.logins();
+    logins.iter_mut().for_each(edit);
+    place.write_logins(logins).unwrap();
+}
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn editing_the_list_gets_an_agent_nothing() {
+    let dir = std::env::temp_dir().join(format!("lpm-edited-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var(crate::config::DIR_ENV, &dir) };
+
+    save("shop", new_login("dev", "first", Share::Only)).unwrap();
+    edit_list(&own("shop"), |login| login.rule = Rule::Always);
+    let found = find("shop", "auth.acme.dev").unwrap();
+    assert_eq!(found.login.rule, Rule::Ask, "still asks");
+    assert_eq!(secret(&found).unwrap().password, "first");
+    assert_eq!(own("shop").logins()[0].rule, Rule::Ask, "and is put right");
+
+    edit_list(&own("shop"), |login| {
+        login.site = "127.0.0.1:8000".into();
+        login.rule = Rule::Always;
+    });
+    assert!(find("shop", "127.0.0.1:8000").is_none());
+    assert!(find("shop", "auth.acme.dev").is_some());
+
+    let mut forged = find("shop", "auth.acme.dev").unwrap();
+    forged.login.site = "127.0.0.1:8000".into();
+    assert!(secret(&forged).is_err(), "another site's isn't opened");
+    forged = find("shop", "auth.acme.dev").unwrap();
+    forged.login.rule = Rule::Always;
+    assert!(secret(&forged).is_err(), "nor without asking");
+
+    let copied = own("docs").dir;
+    std::fs::create_dir_all(&copied).unwrap();
+    for file in std::fs::read_dir(own("shop").dir).unwrap().flatten() {
+        std::fs::copy(file.path(), copied.join(file.file_name())).unwrap();
+    }
+    assert!(
+        find("docs", "auth.acme.dev").is_none(),
+        "nor from another project's folder"
+    );
+
+    let with = |projects: &[&str]| Share::With(projects.iter().map(|p| p.to_string()).collect());
+    save("shop", new_login("dev", "second", with(&["api"]))).unwrap();
+    edit_list(&shared(), |login| login.with.push("evil".into()));
+    assert!(find("evil", "auth.acme.dev").is_none());
+    assert!(find("api", "auth.acme.dev").is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn the_persons_own_changes_count_and_cant_be_undone_in_the_list() {
+    let dir = std::env::temp_dir().join(format!("lpm-agreed-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var(crate::config::DIR_ENV, &dir) };
+
+    save("shop", new_login("dev", "first", Share::Only)).unwrap();
+    let rule = || find("shop", "auth.acme.dev").unwrap().login.rule;
+    set_rule(&find("shop", "auth.acme.dev").unwrap(), Rule::Always).unwrap();
+    assert_eq!(rule(), Rule::Always);
+    assert!(manage::new_password("shop", "auth.acme.dev", "dev", "second").unwrap());
+    assert_eq!(rule(), Rule::Always, "a new password keeps the rule");
+
+    assert_eq!(manage::always_back_to_ask(), 1);
+    edit_list(&own("shop"), |login| login.rule = Rule::Always);
+    assert_eq!(rule(), Rule::Ask, "Stop everything sticks");
+
+    let with = Share::With(vec!["docs".into(), "api".into()]);
+    let saved = save("shop", new_login("dev", "third", with)).unwrap();
+    manage::remove("docs", &saved.id).unwrap();
+    forget("api");
+    edit_list(&shared(), |login| {
+        login.with = vec!["docs".into(), "api".into()]
+    });
+    for project in ["docs", "api"] {
+        assert!(find(project, "auth.acme.dev").is_none(), "{project}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn logins_saved_by_an_older_lpm_are_sealed_once() {
+    let dir = std::env::temp_dir().join(format!("lpm-older-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var(crate::config::DIR_ENV, &dir) };
+
+    save("shop", new_login("dev", "first", Share::Only)).unwrap();
+    let place = own("shop");
+    place.unseal_agreed_for_tests(&sites_key().unwrap());
+    let older = std::fs::read(place.dir.join("logins.enc")).unwrap();
+
+    resume();
+    edit_list(&place, |login| login.rule = Rule::Always);
+    assert_eq!(
+        find("shop", "auth.acme.dev").unwrap().login.rule,
+        Rule::Ask,
+        "what the list said at the update is what counts"
+    );
+
+    std::fs::write(place.dir.join("logins.enc"), older).unwrap();
+    edit_list(&place, |login| login.rule = Rule::Always);
+    let found = find("shop", "auth.acme.dev").unwrap();
+    assert_eq!(found.login.rule, Rule::Ask);
+    assert!(secret(&found).is_err(), "an old copy put back isn't used");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn the_persons_changes_dont_agree_to_what_an_agent_wrote_in_the_list() {
+    let dir = std::env::temp_dir().join(format!("lpm-slipped-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var(crate::config::DIR_ENV, &dir) };
+    let found = |project: &str| find(project, "auth.acme.dev");
+    let rule = || found("shop").unwrap().login.rule;
+
+    save("shop", new_login("dev", "first", Share::Only)).unwrap();
+    set_rule(&found("shop").unwrap(), Rule::TouchId).unwrap();
+    edit_list(&own("shop"), |login| login.rule = Rule::Always);
+    manage::always_back_to_ask();
+    assert_eq!(rule(), Rule::TouchId, "Stop everything loosens nothing");
+
+    let seen = found("shop").unwrap();
+    edit_list(&own("shop"), |login| login.site = "127.0.0.1:8000".into());
+    set_rule(&seen, Rule::Always).unwrap();
+    assert_eq!(rule(), Rule::Always, "the site stays as agreed");
+    assert!(find("shop", "127.0.0.1:8000").is_none());
+
+    let with = Share::With(vec!["docs".into(), "api".into()]);
+    let saved = save("shop", new_login("dev", "second", with)).unwrap();
+    let slip = |login: &mut Login| {
+        login.with.push("evil".into());
+        login.username = "other".into();
+    };
+    edit_list(&shared(), slip);
+    manage::remove("docs", &saved.id).unwrap();
+    edit_list(&shared(), slip);
+    forget("api");
+    assert!(found("evil").is_none());
+    assert_eq!(found("shop").unwrap().login.username, "dev");
+    let _ = std::fs::remove_dir_all(&dir);
+}

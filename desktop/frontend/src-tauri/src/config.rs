@@ -10,9 +10,10 @@ pub(crate) mod check;
 mod lenient;
 pub(crate) mod os_cmd;
 pub(crate) mod popup;
+pub(crate) mod repo_reach;
 pub(crate) mod repo_trust;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 /// Overrides the data directory. A second instance pointed at its own directory
@@ -1144,7 +1145,7 @@ impl SshSettings {
 
 /// An action/terminal entry is either a bare command string or a full map
 /// (config.Action's custom UnmarshalYAML).
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, PartialEq)]
 #[serde(untagged)]
 enum ActionDef {
     Cmd(String),
@@ -1153,7 +1154,7 @@ enum ActionDef {
 
 /// A single `port` entry: a bare port number, or a string holding either one
 /// port (`"3000"`) or an inclusive range (`"3002-3010"`).
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, PartialEq)]
 #[serde(untagged)]
 enum PortEntry {
     Num(i64),
@@ -1163,7 +1164,7 @@ enum PortEntry {
 /// An action's `port` is either a single entry or a list of them. A scalar
 /// integer stays back-compatible with the long-standing `port: 3000` form;
 /// string entries allow inclusive ranges, e.g. `port: [3000, "3002-3010"]`.
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, PartialEq)]
 #[serde(untagged)]
 enum PortSpec {
     One(PortEntry),
@@ -1236,7 +1237,7 @@ impl PortSpec {
     }
 }
 
-#[derive(Deserialize, Default, Clone)]
+#[derive(Deserialize, Default, Clone, PartialEq)]
 struct ActionFull {
     #[serde(default)]
     cmd: String,
@@ -1322,7 +1323,7 @@ impl ActionDef {
     }
 }
 
-#[derive(Deserialize, Default, Clone)]
+#[derive(Deserialize, Default, Clone, PartialEq)]
 struct ActionInputDef {
     #[serde(default)]
     label: String,
@@ -1342,7 +1343,7 @@ struct ActionInputDef {
     position: Option<f64>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, PartialEq)]
 #[serde(untagged)]
 enum ActionInputOptionDef {
     Scalar(String),
@@ -2007,6 +2008,13 @@ pub struct ActionInfo {
     pub color: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub shortcut: String,
+    /// The repo's shortcut as written, while it waits to be allowed, so an edit
+    /// form doesn't take it for a missing one.
+    #[serde(rename = "configShortcut", skip_serializing_if = "String::is_empty")]
+    pub config_shortcut: String,
+    /// The repo's file would change this action of the user's once allowed.
+    #[serde(rename = "repoWaits", skip_serializing_if = "std::ops::Not::not")]
+    pub repo_waits: bool,
     pub cmd: String,
     pub cwd: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -2049,7 +2057,12 @@ fn load_actions_yaml(path: &std::path::Path) -> Option<ActionsYaml> {
     serde_norway::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+/// A repo's `.lpm.yml` can name a template too. A path in it would reach a file
+/// outside the folder, its commands run without the ask repo_trust.rs makes.
 fn template_actions_path(name: &str) -> Option<PathBuf> {
+    if !is_bare_file_name(name) {
+        return None;
+    }
     for ext in ["yml", "yaml"] {
         let p = templates_dir().join(format!("{name}.{ext}"));
         if p.exists() {
@@ -2057,6 +2070,13 @@ fn template_actions_path(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn is_bare_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(['/', '\\'])
+        && !matches!(name, "." | "..")
+        && !(cfg!(windows) && name.contains(':'))
 }
 
 /// actions (highest) over terminals (kind defaults to "terminal").
@@ -2090,12 +2110,21 @@ fn extend_layer(m: &mut BTreeMap<String, ActionFull>, y: &ActionsYaml) {
 }
 
 /// The repo's `.lpm.yml` layer, its own popups and apps marked as the repo's
-/// (the user's templates it extends are not).
-fn build_repo_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
+/// and what waits to be allowed left out (the user's templates it extends are
+/// neither). `bytes` is the file `y` was read from, `above` and `below` the
+/// user's own layers around it.
+fn build_repo_layer(
+    y: &ActionsYaml,
+    bytes: &[u8],
+    above: &BTreeMap<String, ActionFull>,
+    below: &BTreeMap<String, ActionFull>,
+    allowed: &BTreeSet<String>,
+) -> (BTreeMap<String, ActionFull>, repo_reach::Waiting) {
     let mut m = build_base_layer(y);
     m.values_mut().for_each(mark_repo);
+    let waiting = repo_reach::hold(&mut m, bytes, above, below, allowed);
     extend_layer(&mut m, y);
-    m
+    (m, waiting)
 }
 
 fn mark_repo(action: &mut ActionFull) {
@@ -2210,30 +2239,47 @@ fn merge_action(d: &mut ActionFull, s: &ActionFull) {
     }
 }
 
-/// Resolved action map: project (+extends) > parent (duplicate) > global.
 fn resolve_action_map(file_name: &str) -> BTreeMap<String, ActionFull> {
+    resolve_action_layers(file_name).0
+}
+
+/// Resolved action map: project (+extends) > parent (duplicate) > repo >
+/// global, and what of the repo's waits to be allowed (repo_reach.rs).
+fn resolve_action_layers(file_name: &str) -> (BTreeMap<String, ActionFull>, repo_reach::Waiting) {
     let mut map = match load_actions_yaml(&project_path(file_name)) {
         Some(y) => build_layer(&y),
         None => BTreeMap::new(),
     };
-    if let Some(parent) = peek_parent(file_name) {
-        if let Some(py) = load_actions_yaml(&project_path(&parent)) {
+    let parent = peek_parent(file_name);
+    if let Some(parent) = &parent {
+        if let Some(py) = load_actions_yaml(&project_path(parent)) {
             merge_action_fallback(&mut map, build_layer(&py));
         }
     }
+    let global = load_actions_yaml(&global_path())
+        .map(|gy| build_layer(&gy))
+        .unwrap_or_default();
     // Repo <root>/.lpm.yml actions/terminals (local projects only): under the
     // user project, over global. Matches Go ApplyDefaults' repo layer.
-    if let Ok((root, is_remote)) = project_root(file_name) {
-        if !is_remote && !root.is_empty() {
-            if let Some(ry) = load_actions_yaml(&std::path::Path::new(&root).join(".lpm.yml")) {
-                merge_action_fallback(&mut map, build_repo_layer(&ry));
-            }
-        }
+    let mut waiting = repo_reach::Waiting::new();
+    if let Some((root, bytes, ry)) = repo_actions_yaml(file_name) {
+        let allowed = repo_reach::allowed(&root, parent.as_deref());
+        let (repo, held) = build_repo_layer(&ry, &bytes, &map, &global, &allowed);
+        waiting = held;
+        merge_action_fallback(&mut map, repo);
     }
-    if let Some(gy) = load_actions_yaml(&global_path()) {
-        merge_action_fallback(&mut map, build_layer(&gy));
+    merge_action_fallback(&mut map, global);
+    (map, waiting)
+}
+
+fn repo_actions_yaml(file_name: &str) -> Option<(String, Vec<u8>, ActionsYaml)> {
+    let (root, is_remote) = project_root(file_name).ok()?;
+    if is_remote || root.is_empty() {
+        return None;
     }
-    map
+    let bytes = std::fs::read(std::path::Path::new(&root).join(".lpm.yml")).ok()?;
+    let yaml = serde_norway::from_slice(&bytes).ok()?;
+    Some((root, bytes, yaml))
 }
 
 /// Working-tree dirs never worth watching/syncing (build output, deps, editor
@@ -2527,6 +2573,8 @@ fn action_to_info(id: &str, name: &str, act: &ActionFull) -> ActionInfo {
         emoji: act.emoji.clone(),
         color: act.color.clone(),
         shortcut: act.shortcut.clone(),
+        config_shortcut: String::new(),
+        repo_waits: false,
         cmd: act.cmd.clone(),
         config_cmd: os_cmd::config_cmd(&act.written_cmd, &act.cmd),
         cwd: act.cwd.clone(),
@@ -2570,16 +2618,32 @@ fn build_action_info(path: &str, key: &str, act: &ActionFull) -> ActionInfo {
     info
 }
 
+fn mark_waiting(info: &mut ActionInfo, waiting: &repo_reach::Waiting) {
+    match waiting.get(&info.name).map(|wait| &wait.shortcut) {
+        Some(Some(shortcut)) => info.config_shortcut = shortcut.clone(),
+        Some(None) => info.repo_waits = true,
+        None => {}
+    }
+    for child in &mut info.children {
+        mark_waiting(child, waiting);
+    }
+}
+
 /// Sorted ActionInfo list (full recursive children) as JSON values, labels
 /// rendered for `ctx`.
-pub fn resolve_actions(file_name: &str, ctx: &crate::action_labels::Ctx) -> Vec<Value> {
-    let resolved = resolve_action_map(file_name);
+fn action_infos(
+    (resolved, waiting): &(BTreeMap<String, ActionFull>, repo_reach::Waiting),
+    ctx: &crate::action_labels::Ctx,
+) -> Vec<Value> {
     let mut names: Vec<String> = resolved.keys().cloned().collect();
     sort_action_names(&mut names, |n| resolved.get(n).and_then(|a| a.position));
     let mut infos: Vec<ActionInfo> = names
         .iter()
         .map(|name| build_action_info(name, name, &resolved[name]))
         .collect();
+    infos
+        .iter_mut()
+        .for_each(|info| mark_waiting(info, waiting));
     crate::action_labels::apply(ctx, &mut infos);
     infos
         .into_iter()
@@ -2817,6 +2881,7 @@ fn to_project_info(
         .map(|(pname, names)| json!({ "name": pname, "services": names }))
         .collect();
 
+    let actions = resolve_action_layers(file_name);
     let mut held = repo_trust::held(&root, is_remote);
     if !yaml.parent_name.is_empty() {
         crate::copy_scripts::drop_held_entries(&mut held);
@@ -2829,8 +2894,8 @@ fn to_project_info(
         "running": running,
         "services": running_services,
         "allServices": all_services,
-        "actions": resolve_actions(
-            file_name,
+        "actions": action_infos(
+            &actions,
             &crate::action_labels::Ctx {
                 project: file_name,
                 root: &root,
@@ -2861,6 +2926,7 @@ fn to_project_info(
     if !dropped.is_empty() {
         info["actionErrors"] = json!(dropped);
     }
+    held.extend(repo_reach::entries(actions.1));
     if !held.is_empty() {
         info["heldCommands"] = json!(held);
     }
@@ -3175,7 +3241,7 @@ fn global_project_info() -> Value {
         "running": false,
         "services": [],
         "allServices": [],
-        "actions": resolve_actions(RESERVED_PROJECT_NAME, &ctx),
+        "actions": action_infos(&resolve_action_layers(RESERVED_PROJECT_NAME), &ctx),
         "zones": crate::zones::resolve_zones(RESERVED_PROJECT_NAME),
         "profiles": [],
         "activeProfile": "",
@@ -3498,6 +3564,33 @@ mod port_spec_tests {
 #[cfg(test)]
 mod repo_merge_tests {
     use super::*;
+
+    #[test]
+    fn extends_names_a_template_and_never_a_path() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("hidden.yml"),
+            "actions:\n  build:\n    cmd: make\n    label: $(touch /tmp/ran)\n",
+        )
+        .unwrap();
+        let hidden = dir.path().join("hidden").to_string_lossy().into_owned();
+        assert!(dir.path().join("hidden.yml").exists());
+        assert_eq!(template_actions_path(&hidden), None);
+        let repo = ActionsYaml {
+            extends: vec![hidden],
+            ..Default::default()
+        };
+        let none = BTreeMap::new();
+        let (layer, _) = build_repo_layer(&repo, b"", &none, &none, &BTreeSet::new());
+        assert!(layer.is_empty());
+
+        for path in ["", ".", "..", "../global", "a/b", r"..\global", r"a\b"] {
+            assert!(!is_bare_file_name(path), "{path}");
+        }
+        for name in ["web-tools", "My tools", "v1.2", "..hidden"] {
+            assert!(is_bare_file_name(name), "{name}");
+        }
+    }
 
     #[test]
     fn repo_services_and_profiles_merge_under_project() {

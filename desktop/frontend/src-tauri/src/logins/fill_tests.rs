@@ -265,7 +265,7 @@ fn target(chrome: &Chrome, url: &str) -> Value {
     target
 }
 
-fn login(site: &str, code: Code) -> Login {
+pub(super) fn login(site: &str, code: Code) -> Login {
     Login {
         id: "t".into(),
         site: site.into(),
@@ -279,7 +279,7 @@ fn login(site: &str, code: Code) -> Login {
     }
 }
 
-fn secret(password: &str, with_key: bool) -> Secret {
+pub(super) fn secret(password: &str, with_key: bool) -> Secret {
     Secret {
         password: password.into(),
         totp: with_key.then(totp),
@@ -287,20 +287,12 @@ fn secret(password: &str, with_key: bool) -> Secret {
 }
 
 fn href(tab: &mut dyn Tab) -> String {
-    let reply = tab
-        .call(
-            "Runtime.evaluate",
-            json!({ "expression": "location.pathname", "returnByValue": true }),
-        )
-        .unwrap();
-    reply["result"]["value"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string()
+    let path = agentbrowser::evaluate(tab, "location.pathname").unwrap();
+    path.as_str().unwrap_or_default().to_string()
 }
 
 /// The person, as each test needs them.
-struct Tester {
+pub(super) struct Tester {
     code: Box<dyn FnMut() -> CodeAnswer>,
     asked: usize,
     /// What approving on their phone does.
@@ -310,7 +302,7 @@ struct Tester {
     stops: bool,
 }
 
-fn tester() -> Tester {
+pub(super) fn tester() -> Tester {
     Tester {
         code: Box::new(|| CodeAnswer::Gone),
         asked: 0,

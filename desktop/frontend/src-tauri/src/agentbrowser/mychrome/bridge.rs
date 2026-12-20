@@ -2,9 +2,9 @@
 // on a port kept in browser/bridge.json, with a secret only the extension's
 // folder holds. One Chrome profile at a time; another is told it's busy.
 
-use super::wsio::{self, Frame, Out, Reader};
 use super::{tabs, write_extension};
 use crate::agentbrowser::gateway;
+use crate::agentbrowser::wsio::{self, Frame, Out, Reader};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::net::TcpStream;

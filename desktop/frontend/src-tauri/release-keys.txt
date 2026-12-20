@@ -1,0 +1,5 @@
+# The public halves of the keys lpm's releases are signed with, one per line.
+# lpm built with a key here installs a Windows update, or lpm on a server, only
+# when the release is signed with it (src/updateproof.rs). Make one with
+# scripts/release-key.sh. The private half is never in this repository.
+BZsKmChyrYLDMU5OSGM0Nh2KON0tNIxookskauJoiv4=

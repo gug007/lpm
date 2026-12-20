@@ -2,6 +2,7 @@
 // sign-ins page, and "Stop everything" putting every Always login back on Ask.
 // A project changes only the logins it saved; one shared with it by another
 // project it can only stop using.
+use super::agreed::{agree_to_less, as_agreed};
 use super::store::Place;
 use super::totp::Totp;
 use super::{lock, own, shared, sites_key, Code, Login, NewLogin, Rule, Share, EVERYONE};
@@ -45,7 +46,7 @@ pub fn new_password(
     let sites_key = sites_key()?;
     let _held = lock();
     for (place, check_owner) in [(own(&owner), false), (shared(), true)] {
-        let mut logins = place.logins();
+        let mut logins = as_agreed(&place);
         let Some(login) = logins.iter_mut().find(|l| {
             (!check_owner || l.owner == owner) && l.site == site && l.username == username
         }) else {
@@ -61,7 +62,7 @@ pub fn new_password(
             password: password.to_string(),
             totp,
         };
-        place.put_secret(&sites_key, &login.id, &secret)?;
+        place.put_secret(&sites_key, login, secret)?;
         login.saved = chrono::Utc::now().timestamp();
         place.write_logins(logins)?;
         return Ok(true);
@@ -141,7 +142,10 @@ pub fn remove(project: &str, id: &str) -> Result<(), String> {
         ));
     }
     login.with.retain(|p| *p != owner);
-    place.write_logins(logins)
+    let login = login.clone();
+    place.write_logins(logins)?;
+    agree_to_less(&place, &[login]);
+    Ok(())
 }
 
 fn drop_login(place: &Place, id: &str) -> Result<(), String> {
@@ -162,14 +166,15 @@ pub fn always_back_to_ask() -> usize {
     for dir in dirs.flatten().filter(|d| d.path().is_dir()) {
         let place = Place { dir: dir.path() };
         let mut logins = place.logins();
-        let mut any = false;
+        let mut asking = Vec::new();
         for login in logins.iter_mut().filter(|l| l.rule == Rule::Always) {
             login.rule = Rule::Ask;
-            any = true;
-            changed += 1;
+            asking.push(login.clone());
         }
-        if any {
+        if !asking.is_empty() {
             let _ = place.write_logins(logins);
+            agree_to_less(&place, &asking);
+            changed += asking.len();
         }
     }
     changed

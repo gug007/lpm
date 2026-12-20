@@ -5,6 +5,10 @@
 //! other. A machine says where its switch stands when the two connect and when
 //! someone flips it, and the later choice wins.
 //!
+//! Synced config runs commands (automations, actions), so a computer can turn
+//! the switch on here only when it is signed in to this one, which already lets
+//! it run things here. One this computer merely opens can only turn it off.
+//!
 //! It is meant to be on, but the first sync with a computer waits for a yes: it
 //! replaces config and copies signing keys and the Telegram bot's token, so the
 //! person here sees what would change before it runs (FirstSyncPrompt.tsx).
@@ -33,12 +37,23 @@ fn choose(entry: &mut PeerEntry, on: bool, at: i64) {
     entry.auto_sync_at = at;
 }
 
-/// Take the other machine's choice when it is the later one.
-fn adopt(entry: &mut PeerEntry, v: &Value) -> bool {
+/// How the other machine reached this one to say where its switch stands.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    /// Signed in here with a token this computer gave it.
+    Device,
+    /// Opened from here.
+    Host,
+}
+
+/// Take the other machine's choice when it is the later one. A time still to
+/// come counts as `now`, or no later choice made here could win over it.
+fn adopt(entry: &mut PeerEntry, v: &Value, from: Side, now: i64) -> bool {
     let (Some(on), Some(at)) = (v["on"].as_bool(), v["at"].as_i64()) else {
         return false;
     };
-    if at <= entry.auto_sync_at {
+    let at = at.min(now);
+    if at <= entry.auto_sync_at || (on && !entry.auto_sync && from == Side::Host) {
         return false;
     }
     choose(entry, on, at);
@@ -83,18 +98,22 @@ pub(crate) fn take_from_device(app: &AppHandle, device_id: &str, v: &Value) {
         peer_of_device(&cfg, device_id).map(|p| p.slug.clone())
     };
     if let Some(slug) = slug {
-        take(&hub, &slug, v);
+        take(&hub, &slug, v, Side::Device);
     }
 }
 
-/// The machine `slug` says where its switch for this one stands.
-pub(super) fn take(hub: &PeerClientHub, slug: &str, v: &Value) {
+/// The computer this one opens as `slug` says where its switch stands.
+pub(super) fn take_from_host(hub: &PeerClientHub, slug: &str, v: &Value) {
+    take(hub, slug, v, Side::Host);
+}
+
+fn take(hub: &PeerClientHub, slug: &str, v: &Value, from: Side) {
     let on = {
         let mut cfg = hub.inner.config.lock().unwrap();
         let Some(entry) = cfg.peers.iter_mut().find(|p| p.slug == slug) else {
             return;
         };
-        if !adopt(entry, v) {
+        if !adopt(entry, v, from, crate::status::now_millis()) {
             return;
         }
         let on = entry.auto_sync;
@@ -212,13 +231,48 @@ mod tests {
     #[test]
     fn the_later_choice_wins_on_both_computers() {
         let mut here = entry("studio");
-        assert!(adopt(&mut here, &json!({ "on": true, "at": 10 })));
-        assert!(here.auto_sync && !offered(&here));
-        assert!(!adopt(&mut here, &json!({ "on": false, "at": 10 })));
-        assert!(!adopt(&mut here, &json!({ "on": false, "at": 9 })));
-        assert!(adopt(&mut here, &json!({ "on": false, "at": 11 })));
-        assert!(!here.auto_sync && !offered(&here));
-        assert!(!adopt(&mut here, &Value::Null));
+        let mut says = |on: bool, at: i64| {
+            let took = adopt(&mut here, &json!({ "on": on, "at": at }), Side::Device, 100);
+            (took, here.auto_sync, offered(&here))
+        };
+        assert_eq!(says(true, 10), (true, true, false));
+        assert_eq!(says(false, 10), (false, true, false));
+        assert_eq!(says(false, 9), (false, true, false));
+        assert_eq!(says(false, 11), (true, false, false));
+        assert!(!adopt(&mut here, &Value::Null, Side::Device, 100));
+    }
+
+    #[test]
+    fn a_computer_opened_from_here_can_turn_sync_off_but_not_on() {
+        let on = json!({ "on": true, "at": 10 });
+        let mut never_chose = entry("studio");
+        assert!(!adopt(&mut never_chose, &on, Side::Host, 100));
+        assert!(!never_chose.auto_sync);
+        assert!(offered(&never_chose), "the person here is still asked");
+
+        let mut said_no = entry("studio");
+        choose(&mut said_no, false, 5);
+        assert!(!adopt(&mut said_no, &on, Side::Host, 100));
+        assert!(!said_no.auto_sync);
+
+        let mut said_yes = entry("studio");
+        choose(&mut said_yes, true, 5);
+        assert!(adopt(&mut said_yes, &on, Side::Host, 100));
+        assert!(said_yes.auto_sync);
+        let off = json!({ "on": false, "at": 11 });
+        assert!(adopt(&mut said_yes, &off, Side::Host, 100));
+        assert!(!said_yes.auto_sync);
+    }
+
+    #[test]
+    fn a_choice_from_the_future_does_not_outlast_one_made_here() {
+        let mut here = entry("studio");
+        let off = json!({ "on": false, "at": i64::MAX });
+        assert!(adopt(&mut here, &off, Side::Host, 100));
+        assert_eq!(here.auto_sync_at, 100);
+        let on = json!({ "on": true, "at": 101 });
+        assert!(adopt(&mut here, &on, Side::Device, 101));
+        assert!(here.auto_sync);
     }
 
     #[test]

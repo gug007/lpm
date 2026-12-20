@@ -2064,7 +2064,7 @@ An agent that finds a site signed out in its project's agent browser runs
 `lpm signin <url> --reason "…"`, and lpm signs it back in. The agent never sees a
 password: it hears only whether it's signed in. When the project has a saved login
 for the site (kept encrypted on the Mac, never on a phone), lpm types it in itself
-in a tab of its own: with no card at all when the login is set to Always, otherwise
+where no agent is connected: with no card at all when the login is set to Always, otherwise
 once the person allows it. Without one, or when they'd rather, the person signs in
 themselves on the Mac where the project's agents browse.
 
@@ -3121,6 +3121,11 @@ actions: [ActionInfo]     // recursive: { name (composite parent:child), label, 
                           // rerun the action's commands when hovered; the phone has no hover and ignores it
                           // The `labelSvg` the desktop draws on a button isn't sent: phones show `label`, which stays
                           // the button's name.
+                          // Two things in a repo's `.lpm.yml` wait until they're allowed on the computer, and the
+                          // action is sent as it runs until then: a shortcut (`shortcut` is absent and `configShortcut`
+                          // holds it as written) and an entry that changes an action of the user's own
+                          // (`repoWaits: true`; the fields are the user's, and `actionBody`, `saveAction` and
+                          // `deleteAction` leave the repo's file out).
                           // `popup?: { format, title?, width, height, problem? }` — the action has a popup card (see
                           // [Action popups](#action-popups)): `format` is the config's format key ("html" today),
                           // `width`×`height` the page's size in points, `title` the card's heading when set (else

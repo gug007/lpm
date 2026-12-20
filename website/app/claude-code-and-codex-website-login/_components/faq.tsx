@@ -10,7 +10,7 @@ const FAQS: FaqItem[] = [
   {
     question: "Does Claude Code or Codex ever see my password?",
     answer:
-      "No. lpm never gives an agent the password: it isn't in the chat, the terminal or anything lpm sends back. lpm signin tells the agent only how far the sign-in got and whether it worked. lpm types the password and the two-factor code into the site in a tab of its own, then closes the tab, and the agent's own tabs share the sign-in once they reload.",
+      "No. lpm never gives an agent the password: it isn't in the chat, the terminal or anything lpm sends back. lpm signin tells the agent only how far the sign-in got and whether it worked. lpm types the password and the two-factor code into the site in a browser of its own that no agent is connected to, then moves the sign-in to the agent browser, and the agent's tabs have it once they reload.",
   },
   {
     question: "How does Codex sign in to a website?",
@@ -55,7 +55,7 @@ const FAQS: FaqItem[] = [
   {
     question: "Does it work for agents on a remote server?",
     answer:
-      "Yes, on a Linux server driven from your Mac. The server keeps no saved logins. Its agent's lpm signin shows the card on your Mac and phone, and when you allow it your Mac sends that one login to the server, where lpm types it into the project's agent browser and forgets it. Authenticator keys stay on the Mac. SSH projects don't have an agent browser.",
+      "Yes, on a Linux server driven from your Mac. The server keeps no saved logins. Its agent's lpm signin shows the card on your Mac and phone, and when you allow it your Mac sends that one login to the server, where lpm signs the project's agent browser in with it and forgets it. Authenticator keys stay on the Mac. SSH projects don't have an agent browser.",
   },
   {
     question: "How do I stop it?",

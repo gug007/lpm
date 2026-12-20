@@ -11,8 +11,9 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use tauri::http::{header, Method, Request, Response, StatusCode};
-use tauri::{AppHandle, Runtime, UriSchemeContext, UriSchemeResponder};
+use crate::loopbackhttp::empty;
+use tauri::http::{header, HeaderValue, Method, Request, Response, StatusCode};
+use tauri::{AppHandle, Runtime, UriSchemeContext, UriSchemeResponder, Url};
 
 pub const SCHEME: &str = "lpm-media";
 
@@ -60,24 +61,17 @@ pub(crate) enum Media {
     Unsatisfiable(u64),
 }
 
-fn empty(status: StatusCode) -> Response<Vec<u8>> {
-    Response::builder()
-        .status(status)
-        .body(Vec::new())
-        .expect("static response builds")
-}
-
 fn serve<R: Runtime>(
     app: &AppHandle<R>,
     label: &str,
     request: &Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
-    // Registered protocols attach to EVERY webview, including the in-pane browser
-    // that loads arbitrary remote pages — so this answers only our own frontend.
-    if !crate::ipc_gate::is_app_webview(label) {
+    let origin = request.headers().get(header::ORIGIN);
+    let dev = app.config().build.dev_url.as_ref();
+    if !may_read(label, origin, dev.filter(|_| tauri::is_dev())) {
         return empty(StatusCode::FORBIDDEN);
     }
-    serve_path(
+    let mut response = serve_path(
         app,
         request.uri().path().trim_start_matches('/'),
         request.method() == Method::HEAD,
@@ -85,7 +79,31 @@ fn serve<R: Runtime>(
             .headers()
             .get(header::RANGE)
             .and_then(|v| v.to_str().ok()),
-    )
+    );
+    if let Some(origin) = origin {
+        let readers = header::ACCESS_CONTROL_ALLOW_ORIGIN;
+        response.headers_mut().insert(readers, origin.clone());
+    }
+    response
+}
+
+/// Registered protocols attach to EVERY webview, including the in-pane browser
+/// that loads arbitrary remote pages — so this answers only our own frontend. A
+/// page in a frame of ours, such as a previewed HTML file, may ask too, but then
+/// it names its own origin, or "null".
+fn may_read(label: &str, origin: Option<&HeaderValue>, dev: Option<&Url>) -> bool {
+    crate::ipc_gate::is_app_webview(label) && origin.is_none_or(|from| is_app_origin(from, dev))
+}
+
+/// Where the app's own pages come from; `dev` while a dev server serves them.
+fn is_app_origin(origin: &HeaderValue, dev: Option<&Url>) -> bool {
+    const APP: [&str; 3] = [
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+    ];
+    APP.iter().any(|app| origin == app)
+        || dev.is_some_and(|url| origin == url.origin().ascii_serialization().as_str())
 }
 
 /// One media request, wherever it came in: `segment` is the absolute path as
@@ -188,7 +206,6 @@ fn respond(media: Result<Media, StatusCode>, head: bool) -> Response<Vec<u8>> {
     let resp = Response::builder()
         .header(header::CONTENT_TYPE, &chunk.mime)
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "content-range");
     if head {
         return resp
@@ -248,6 +265,28 @@ pub(crate) fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_apps_own_pages_may_read_media() {
+        let dev = Url::parse("http://127.0.0.1:9245").unwrap();
+        let app = |origin: &'static str, dev| {
+            may_read("main", Some(&HeaderValue::from_static(origin)), dev)
+        };
+        assert!(may_read("main", None, None));
+        assert!(!may_read("browser-3", None, None));
+        assert!(app("tauri://localhost", None));
+        assert!(app("http://tauri.localhost", None));
+        assert!(app("http://127.0.0.1:9245", Some(&dev)));
+        for other in [
+            "null",
+            "http://127.0.0.1:9245",
+            "http://127.0.0.1:50123",
+            "lpm-preview://localhost",
+            "http://tauri.localhost.evil.example",
+        ] {
+            assert!(!app(other, None), "{other}");
+        }
+    }
 
     #[test]
     fn parses_open_ended_range() {

@@ -319,6 +319,8 @@ mod linkwatch;
 mod log_streaming;
 mod loginitem;
 mod logins;
+mod loopbackhttp;
+mod loopbackpeer;
 mod lpm_commands;
 mod lpm_commands_cmds;
 mod lpm_commands_doc;
@@ -326,6 +328,7 @@ mod lpm_commands_expand;
 mod lpm_commands_folds;
 mod lpm_commands_git;
 mod lpm_commands_import;
+mod lpm_commands_inside;
 mod lpm_commands_layout;
 mod lpm_commands_leftovers;
 mod lpm_commands_local;
@@ -386,6 +389,7 @@ mod peeropen;
 mod peerread;
 mod peersettings;
 mod peerssh;
+mod peersshfetch;
 mod peersshcheck;
 mod peersshexplain;
 mod peersshlogin;
@@ -613,6 +617,8 @@ mod tts;
 mod uninstall;
 mod untrusted;
 mod updatebusy;
+#[cfg(target_os = "macos")]
+mod updatebundle;
 mod updatechannel;
 mod updateidle;
 mod updateimpact;
@@ -620,6 +626,7 @@ mod updatejob;
 mod updatenote;
 #[cfg(any(not(target_os = "macos"), test))]
 mod updatenotice;
+mod updateproof;
 mod updates;
 mod updates_windows;
 mod updatesocket;
@@ -660,6 +667,7 @@ mod workruns;
 mod worksharing;
 mod worktree_files;
 mod wsl;
+mod wslimit;
 mod wslprompt;
 mod wslstatus;
 #[cfg(windows)]
@@ -1333,6 +1341,7 @@ pub fn run() {
                 sshsync::prune_orphan_sync_dirs(&config::project_names().into_iter().collect());
                 portforward::resume_port_pollers(&h2);
                 agentbrowser::resume(); // be there for the lpm extension in My Chrome mode
+                logins::resume();
                 logins::health::start(&h2);
             });
             Ok(())
