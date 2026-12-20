@@ -719,7 +719,7 @@ impl PeerClientHub {
     /// After pairing, the entry `slug` is the one for its machine: any other
     /// for the same machine (paired before, under another slug) goes, so the
     /// machine and its projects aren't listed twice. What was chosen about its
-    /// config sync stays.
+    /// config sync stays, and the copies that follow it keep following.
     fn keep_newest(&self, slug: &str) -> Result<(), String> {
         let replaced: Vec<String> = {
             let mut cfg = self.inner.config.lock().unwrap();
@@ -745,6 +745,14 @@ impl PeerClientHub {
             peer::save_config(&snapshot)?;
             replaced
         };
+        for old in &replaced {
+            crate::gitfollowstore::carry_over(old, slug);
+        }
+        if !replaced.is_empty() {
+            if let Some(app) = self.app() {
+                crate::gitfollow::follows_changed(&app);
+            }
+        }
         // A machine that predates `replaces` kept the old record: have it drop it.
         let told: Vec<bool> = replaced
             .iter()
@@ -3400,8 +3408,8 @@ enum DialFailure {
 /// usual one: mistyped, used by someone else first, or replaced by a newer invite.
 fn refusal_message(error: &str) -> String {
     if error == "pairing rejected" {
-        "That invite didn't work: it was already used, or a newer one replaced it. \
-         Create a new invite on that Mac."
+        "That invite didn't work: its code was mistyped, already used, or replaced by a \
+         newer invite. Check the code, or create a new invite on that Mac."
             .to_string()
     } else {
         error.to_string()
@@ -4390,6 +4398,7 @@ mod tests {
         assert_eq!(dialed, ["a"]);
         assert!(!err.contains("could not reach"), "{err}");
         assert!(err.contains("invite didn't work"), "{err}");
+        assert!(err.contains("mistyped"), "{err}");
     }
 
     #[test]

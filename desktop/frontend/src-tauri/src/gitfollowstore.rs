@@ -136,6 +136,51 @@ pub fn update(project: &str, change: impl FnOnce(&mut Follow)) -> Result<(), Str
     save(&all)
 }
 
+/// A Mac paired again from another address comes back under a new slug, and its
+/// old record goes. Its follows move to the new one, and so do the refs each copy
+/// keeps under the old: without the record of what the last run landed, the next
+/// run would take that state for the user's own work and set it aside.
+pub fn carry_over(old: &str, new: &str) {
+    let mut all = load();
+    let moved = repoint(&mut all, old, new);
+    if moved.is_empty() || save(&all).is_err() {
+        return;
+    }
+    for project in moved {
+        if let Ok(root) = crate::gitbring::local_root(&project) {
+            move_refs(&root, old, new);
+        }
+    }
+}
+
+fn repoint(follows: &mut [Follow], old: &str, new: &str) -> Vec<String> {
+    follows
+        .iter_mut()
+        .filter(|f| f.slug == old)
+        .map(|f| {
+            f.slug = new.to_string();
+            f.last_error = None;
+            f.project.clone()
+        })
+        .collect()
+}
+
+fn move_refs(root: &str, old: &str, new: &str) {
+    use crate::git::git_out;
+    for name in [
+        crate::gitbringapply::bring_ref,
+        crate::gitworkstate::discarded_ref,
+    ] {
+        let (from, to) = (name(old), name(new));
+        let Ok(sha) = git_out(root, &["rev-parse", "--verify", "--quiet", &from]) else {
+            continue;
+        };
+        if git_out(root, &["update-ref", &to, &sha, ""]).is_ok() {
+            let _ = git_out(root, &["update-ref", "-d", &from, &sha]);
+        }
+    }
+}
+
 /// Drop follows whose project is gone (removed or renamed behind our back), so a
 /// stale record cannot keep a poll alive for a folder that no longer exists.
 pub fn prune_missing(existing: &[String]) -> Vec<Follow> {
@@ -189,6 +234,46 @@ mod tests {
         assert_eq!(f.last_synced_at, 0);
         assert!(!f.is_paused());
         assert!(f.last_head.is_none());
+    }
+
+    #[test]
+    fn a_mac_paired_again_keeps_only_its_own_follows() {
+        let mut all = vec![follow("web"), follow("api")];
+        all[1].slug = "11112222".into();
+        all[0].last_error = Some("unknown peer".into());
+        assert_eq!(repoint(&mut all, "a0af5f07", "be411e43"), vec!["web"]);
+        assert_eq!(all[0].slug, "be411e43");
+        assert!(all[0].last_error.is_none());
+        assert_eq!(all[1].slug, "11112222");
+    }
+
+    #[test]
+    fn a_copys_refs_move_to_the_new_slug() {
+        use crate::git::git_out;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        git_out(root, &["init", "-q"]).unwrap();
+        let tree = git_out(root, &["write-tree"]).unwrap();
+        let sha = crate::git::git_out_env(
+            root,
+            &["commit-tree", &tree, "-m", "landed"],
+            &[
+                ("GIT_AUTHOR_NAME", "lpm"),
+                ("GIT_AUTHOR_EMAIL", "lpm@localhost"),
+                ("GIT_COMMITTER_NAME", "lpm"),
+                ("GIT_COMMITTER_EMAIL", "lpm@localhost"),
+            ],
+        )
+        .unwrap();
+        let bring = crate::gitbringapply::bring_ref;
+        git_out(root, &["update-ref", &bring("old"), &sha]).unwrap();
+
+        move_refs(root, "old", "new");
+
+        assert_eq!(git_out(root, &["rev-parse", &bring("new")]).unwrap(), sha);
+        assert!(git_out(root, &["rev-parse", "--verify", "--quiet", &bring("old")]).is_err());
+        let set_aside = crate::gitworkstate::discarded_ref("new");
+        assert!(git_out(root, &["rev-parse", "--verify", "--quiet", &set_aside]).is_err());
     }
 
     #[test]

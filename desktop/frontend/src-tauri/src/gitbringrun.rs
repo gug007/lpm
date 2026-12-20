@@ -100,10 +100,9 @@ fn receive_and_land(
         let _ = std::fs::remove_file(&pack);
         indexed?;
     }
-    ga::update_bring_ref(project_root, &req.source_slug, &target_sha)?;
 
     check_cancelled(id)?;
-    let (project, root, replaced) = land(req)?;
+    let (project, root, replaced) = land(req, &target_sha)?;
     progress(app, id, "applying", 0, 0);
     let landing = ga::Landing::new(&root, &branch, &target_sha, &head, snapshot.is_some());
     ga::apply_state(&match &req.follow {
@@ -180,11 +179,27 @@ fn download(
 
 /// The folder that receives the state, and the recovery ref if anything already
 /// there had to be set aside to make room.
-fn land(req: &Request) -> Result<(String, String, Option<String>), String> {
+fn land(req: &Request, target_sha: &str) -> Result<(String, String, Option<String>), String> {
     let name = req.project.clone();
     let root = local_root(&name)?;
-    let replaced = clear_the_way(&root, req, &name)?;
+    let replaced = make_room(&root, req, &name, target_sha)?;
     Ok((name, root, replaced))
+}
+
+/// The bring ref is the record of what the last run landed, which is how
+/// `clear_the_way` tells that state from the user's own work. So it moves to the
+/// incoming state only once that question is answered: moved first, the mirrored
+/// edits still in the folder read as local changes, and every sync sets them
+/// aside over the one recovery ref.
+fn make_room(
+    root: &str,
+    req: &Request,
+    name: &str,
+    target_sha: &str,
+) -> Result<Option<String>, String> {
+    let replaced = clear_the_way(root, req, name)?;
+    ga::update_bring_ref(root, &req.source_slug, target_sha)?;
+    Ok(replaced)
 }
 
 /// Make room for the incoming state. Done here rather than only when the run
@@ -216,4 +231,147 @@ pub(crate) fn string_of(v: &Value, key: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::git::{git_out, git_out_env};
+    use crate::gitbring::Follow;
+    use crate::gitbringapply::{apply_state, Landing};
+    use crate::gitworkstate::{discarded_ref, head_sha, working_state_tree};
+
+    const SLUG: &str = "test";
+    const IDENTITY: [(&str, &str); 4] = [
+        ("GIT_AUTHOR_NAME", "lpm"),
+        ("GIT_AUTHOR_EMAIL", "lpm@localhost"),
+        ("GIT_COMMITTER_NAME", "lpm"),
+        ("GIT_COMMITTER_EMAIL", "lpm@localhost"),
+    ];
+
+    struct Follower {
+        _sender_dir: tempfile::TempDir,
+        sender: String,
+        _receiver_dir: tempfile::TempDir,
+        receiver: String,
+        landed_head: Option<String>,
+    }
+
+    impl Follower {
+        fn new() -> Self {
+            let sender_dir = tempfile::tempdir().unwrap();
+            let sender = sender_dir.path().to_string_lossy().to_string();
+            git_out(&sender, &["init", "-q", "-b", "main"]).unwrap();
+            std::fs::write(sender_dir.path().join("a.txt"), "one\n").unwrap();
+            git_out(&sender, &["add", "-A"]).unwrap();
+            git_out_env(&sender, &["commit", "-q", "-m", "first"], &IDENTITY).unwrap();
+            let receiver_dir = tempfile::tempdir().unwrap();
+            let receiver = receiver_dir
+                .path()
+                .join("work")
+                .to_string_lossy()
+                .to_string();
+            git_out(
+                &receiver_dir.path().to_string_lossy(),
+                &[
+                    "clone",
+                    "-q",
+                    "-c",
+                    "core.autocrlf=false",
+                    &sender,
+                    &receiver,
+                ],
+            )
+            .unwrap();
+            Follower {
+                _sender_dir: sender_dir,
+                sender,
+                _receiver_dir: receiver_dir,
+                receiver,
+                landed_head: None,
+            }
+        }
+
+        fn edit_on_sender(&self, file: &str, text: &str) {
+            std::fs::write(std::path::Path::new(&self.sender).join(file), text).unwrap();
+        }
+
+        /// One sync run as `receive_and_land` makes it: the objects arrive
+        /// unanchored, then room is made, then the state lands.
+        fn sync(&mut self) -> Option<String> {
+            let head = head_sha(&self.sender).unwrap();
+            let tree = working_state_tree(&self.sender, &head).unwrap();
+            let target = git_out_env(
+                &self.sender,
+                &[
+                    "commit-tree",
+                    &tree,
+                    "-p",
+                    &head,
+                    "-m",
+                    "lpm: working state",
+                ],
+                &IDENTITY,
+            )
+            .unwrap();
+            let incoming = format!("+{target}:refs/test/incoming");
+            git_out(
+                &self.receiver,
+                &["fetch", "--no-tags", &self.sender, &incoming],
+            )
+            .unwrap();
+            let req = Request {
+                source_slug: SLUG.into(),
+                source_root: String::new(),
+                project: "work".into(),
+                follow: Some(Follow {
+                    previous_head: self.landed_head.clone(),
+                }),
+            };
+            let replaced = make_room(&self.receiver, &req, "work", &target).unwrap();
+            let landing = Landing::new(&self.receiver, "lpm/main", &target, &head, true);
+            apply_state(&landing.replacing(self.landed_head.as_deref())).unwrap();
+            self.landed_head = Some(head);
+            replaced
+        }
+
+        fn set_aside(&self, file: &str) -> Option<String> {
+            let spec = format!("{}:{file}", discarded_ref(SLUG));
+            git_out(&self.receiver, &["show", &spec]).ok()
+        }
+    }
+
+    #[test]
+    fn the_other_macs_uncommitted_edits_are_not_taken_for_local_ones() {
+        let mut f = Follower::new();
+        f.edit_on_sender("a.txt", "v1\n");
+        assert_eq!(f.sync(), None);
+        f.edit_on_sender("a.txt", "v2\n");
+        assert_eq!(f.sync(), None, "what the last run landed is not the user's");
+        f.edit_on_sender("b.txt", "new\n");
+        assert_eq!(f.sync(), None);
+        assert_eq!(f.set_aside("a.txt"), None, "nothing was set aside");
+    }
+
+    #[test]
+    fn local_work_set_aside_once_survives_the_next_run() {
+        let mut f = Follower::new();
+        f.edit_on_sender("a.txt", "v1\n");
+        f.sync();
+        std::fs::write(
+            std::path::Path::new(&f.receiver).join("mine.txt"),
+            "my work\n",
+        )
+        .unwrap();
+        f.edit_on_sender("a.txt", "v2\n");
+        assert_eq!(f.sync(), Some(discarded_ref(SLUG)));
+        assert_eq!(f.set_aside("mine.txt").as_deref(), Some("my work"));
+        f.edit_on_sender("a.txt", "v3\n");
+        assert_eq!(f.sync(), None);
+        assert_eq!(
+            f.set_aside("mine.txt").as_deref(),
+            Some("my work"),
+            "the recovery ref still holds the user's work"
+        );
+    }
 }
