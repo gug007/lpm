@@ -100,9 +100,16 @@ pub fn detect_services(root: &Path) -> Vec<DetectedService> {
         }
     }
 
+    let cargo_members = stacks::cargo_workspace_members(root);
     let nested: Vec<(String, Vec<Candidate>)> = dirs
         .into_iter()
-        .map(|(rel, dir)| (rel, scan_dir(&dir, root)))
+        .map(|(rel, dir)| {
+            let mut found = scan_dir(&dir, root);
+            if cargo_members.contains(&dir) {
+                found.retain(|c| c.stack != "cargo");
+            }
+            (rel, found)
+        })
         .filter(|(_, found)| !found.is_empty())
         .collect();
 

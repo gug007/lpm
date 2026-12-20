@@ -13,6 +13,7 @@ import {
   layoutWithoutZone,
   listOf,
   movedByZoneResize,
+  moveToEnd,
   resolveTarget,
   rowOfZone,
   sameLayout,
@@ -286,5 +287,19 @@ describe("movedByZoneResize", () => {
       "web",
       "docs",
     ]);
+  });
+});
+
+describe("moveToEnd", () => {
+  it("puts a button last in its row, zone or footer", () => {
+    expect(moveToEnd(layout(), "test")?.header).toEqual([zoneItemId("build"), "lint", "test"]);
+    expect(moveToEnd(layout(), "ios")?.zones.build).toEqual(["android", "ios"]);
+    expect(moveToEnd(layered(), "web")?.zones["build/web"]).toEqual(["docs", "web"]);
+  });
+
+  it("leaves a button that is already last, or nowhere, alone", () => {
+    expect(moveToEnd(layout(), "lint")).toBeNull();
+    expect(moveToEnd(layout(), "logs")).toBeNull();
+    expect(moveToEnd(layout(), "gone")).toBeNull();
   });
 });

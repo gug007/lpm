@@ -398,6 +398,17 @@
             "labelRefreshOnHover": { "type": "boolean", "description": "Run the $(…) commands in the label, emoji and options of this action and its menu items again when the pointer rests on the button (at most every 5s). lpm refresh-label does the same from a script." },
             "labelRefreshOnChange": { "type": "boolean", "description": "Run the $(…) commands in this action's labels again soon after files in the project change: an edit, a commit, a checkout. Folders like node_modules and build output are ignored. Local projects only; SSH projects keep labelRefresh." },
             "labelSvg": { "type": "string", "description": "The <svg> the button draws in place of its text label: written in place, or $(a command) that prints it. \"label\" stays the button's name and its fallback." },
+            "app": {
+              "type": ["boolean", "string", "object"],
+              "description": "Makes the button a mini app: a click opens a page in a tab of its own, where it keeps running. true opens the popup's page; otherwise it's written like popup: a file whose ending names its format (app.html), or the format as a key (html) beside data, title and refresh.",
+              "properties": {
+                "html": { "type": "string", "description": "The page: a file relative to the action's cwd, the page written in place, or $(a command) whose whole output is the page. Up to 1.5 MB." },
+                "data": { "description": "What the page reads as lpm.data: $(a command), a file, or YAML written in place. Output that is JSON arrives parsed; anything else arrives as text in lpm.text. Up to 1 MB." },
+                "title": { "type": ["string", "number"], "description": "The tab's title. Defaults to the button's label." },
+                "refresh": { "type": ["string", "number"], "description": "\"open\" (the default) runs the commands as the page opens; seconds, or a number with s, m or h (at least 5s), runs them again on that interval while it's open.", "examples": ["open", "5m"] },
+                "cache": { "type": ["string", "number"], "description": "How long a result stays current, so opening the page again runs nothing: seconds, or a number with s, m or h, at least 5s. Defaults to 30s.", "examples": ["30s", "1m"] }
+              }
+            },
             "popup": {
               "type": ["string", "object"],
               "description": "A page shown in a card while the pointer rests on the button, or on a long press in lpm Link. The short form is a file whose ending names its format (popup.html); the long form names the format as a key (html) beside the card's settings.",
@@ -454,8 +465,8 @@
             "primary": { "type": "string", "examples": ["last-used"], "description": "For an action with sub-actions: which sub-action the button's main part shows and runs. \"last-used\" follows your most recent pick; a sub-action key always shows that one. The arrow still opens the full list." },
             "type": {
               "type": "string",
-              "enum": ["terminal", "command", "background"],
-              "description": "How it runs. Omit for a one-shot with streamed output; \"terminal\" opens the command in a terminal tab; \"command\" submits the command into the currently focused terminal; \"background\" runs it hidden with a completion toast. Sub-actions inherit it."
+              "enum": ["terminal", "command", "background", "app"],
+              "description": "How it runs. Omit for a one-shot with streamed output; \"terminal\" opens the command in a terminal tab; \"command\" submits the command into the currently focused terminal; \"background\" runs it hidden with a completion toast; \"app\" opens its page in a tab (see app). Sub-actions inherit it."
             },
             "reuse": { "type": "boolean", "description": "With type terminal: reuse the terminal this action already opened instead of opening another. In a file that adjusts an entry declared elsewhere, false leaves the other file's value in place." },
             "mode": {
@@ -534,6 +545,17 @@
             "labelRefreshOnHover": { "type": "boolean", "description": "Run the $(…) commands in the label, emoji and options of this action and its menu items again when the pointer rests on the button (at most every 5s). lpm refresh-label does the same from a script." },
             "labelRefreshOnChange": { "type": "boolean", "description": "Run the $(…) commands in this action's labels again soon after files in the project change: an edit, a commit, a checkout. Folders like node_modules and build output are ignored. Local projects only; SSH projects keep labelRefresh." },
             "labelSvg": { "type": "string", "description": "The <svg> the button draws in place of its text label: written in place, or $(a command) that prints it. \"label\" stays the button's name and its fallback." },
+            "app": {
+              "type": ["boolean", "string", "object"],
+              "description": "Makes the button a mini app: a click opens a page in a tab of its own, where it keeps running. true opens the popup's page; otherwise it's written like popup: a file whose ending names its format (app.html), or the format as a key (html) beside data, title and refresh.",
+              "properties": {
+                "html": { "type": "string", "description": "The page: a file relative to the action's cwd, the page written in place, or $(a command) whose whole output is the page. Up to 1.5 MB." },
+                "data": { "description": "What the page reads as lpm.data: $(a command), a file, or YAML written in place. Output that is JSON arrives parsed; anything else arrives as text in lpm.text. Up to 1 MB." },
+                "title": { "type": ["string", "number"], "description": "The tab's title. Defaults to the button's label." },
+                "refresh": { "type": ["string", "number"], "description": "\"open\" (the default) runs the commands as the page opens; seconds, or a number with s, m or h (at least 5s), runs them again on that interval while it's open.", "examples": ["open", "5m"] },
+                "cache": { "type": ["string", "number"], "description": "How long a result stays current, so opening the page again runs nothing: seconds, or a number with s, m or h, at least 5s. Defaults to 30s.", "examples": ["30s", "1m"] }
+              }
+            },
             "popup": {
               "type": ["string", "object"],
               "description": "A page shown in a card while the pointer rests on the button, or on a long press in lpm Link. The short form is a file whose ending names its format (popup.html); the long form names the format as a key (html) beside the card's settings.",
@@ -590,8 +612,8 @@
             "primary": { "type": "string", "examples": ["last-used"], "description": "For an action with sub-actions: which sub-action the button's main part shows and runs. \"last-used\" follows your most recent pick; a sub-action key always shows that one. The arrow still opens the full list." },
             "type": {
               "type": "string",
-              "enum": ["terminal", "command", "background"],
-              "description": "How it runs. Defaults to \"terminal\" in this section; \"terminal\" opens the command in a terminal tab; \"command\" submits the command into the currently focused terminal; \"background\" runs it hidden with a completion toast. Sub-actions inherit it."
+              "enum": ["terminal", "command", "background", "app"],
+              "description": "How it runs. Defaults to \"terminal\" in this section; \"terminal\" opens the command in a terminal tab; \"command\" submits the command into the currently focused terminal; \"background\" runs it hidden with a completion toast; \"app\" opens its page in a tab (see app). Sub-actions inherit it."
             },
             "reuse": { "type": "boolean", "description": "With type terminal: reuse the terminal this action already opened instead of opening another. In a file that adjusts an entry declared elsewhere, false leaves the other file's value in place." },
             "mode": {

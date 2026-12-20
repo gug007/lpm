@@ -7,6 +7,7 @@ use crate::services::RunState;
 use serde::Deserialize;
 
 pub(crate) mod check;
+pub(crate) mod identity;
 mod lenient;
 pub(crate) mod os_cmd;
 pub(crate) mod popup;

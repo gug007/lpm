@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActionInfo, ZoneDisplay, ZoneInfo, ZoneRows } from "./types";
 import { buildActionsModel, nextActionPosition, sortByPosition } from "./actionsLayoutModel";
-import { zoneItemId } from "./components/actionsDndLayout";
+import { moveToEnd, zoneItemId } from "./components/actionsDndLayout";
 
 const action = (name: string, display = "", position?: number): ActionInfo =>
   ({ name, label: name, cmd: `run ${name}`, confirm: false, display, position }) as ActionInfo;
@@ -13,6 +13,16 @@ const zone = (name: string, position?: number, rows: ZoneRows = 1, display?: Zon
   position,
   source: "project",
   ...(display ? { display } : {}),
+});
+
+describe("a new action from the wizard", () => {
+  it("lands after the row's buttons that have no position", () => {
+    const actions = [action("claude", "header"), action("codex", "header"), action("lint", "footer")];
+    const position = buildActionsModel(actions, []).nextHeaderPosition;
+    const before = buildActionsModel([...actions, action("smoke-test", "header", position)], []).layout;
+    expect(before.header).toEqual(["smoke-test", "claude", "codex"]);
+    expect(moveToEnd(before, "smoke-test")?.header).toEqual(["claude", "codex", "smoke-test"]);
+  });
 });
 
 describe("buildActionsModel", () => {

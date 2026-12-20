@@ -1558,7 +1558,8 @@ pub fn generate_project_config(
     if yaml.is_empty() {
         return Err(format!("no YAML found in {cli} output"));
     }
-    Ok(yaml)
+    let current = crate::config_cmds::read_project_config(&project_name).unwrap_or_default();
+    Ok(config::identity::keep_identity(&yaml, &current))
 }
 
 pub(crate) fn ropts(
