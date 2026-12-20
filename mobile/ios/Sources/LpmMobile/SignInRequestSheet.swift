@@ -140,7 +140,7 @@ struct SignInRequestSheet: View {
                         .background(Color.orange.opacity(0.14), in: Capsule())
                 }
             }
-            if !login.faceID {
+            if !login.faceID && !login.shared {
                 Toggle("Always allow for \(project)", isOn: $always)
                     .font(.subheadline)
                     .disabled(busy)

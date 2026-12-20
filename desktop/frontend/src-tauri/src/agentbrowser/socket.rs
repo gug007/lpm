@@ -105,9 +105,13 @@ pub(super) fn normalize(url: &str) -> Result<Option<String>, String> {
             )),
         };
     }
-    let local = ["localhost", "127.0.0.1", "[::1]"].iter().any(|host| {
-        url == *host || url.starts_with(&format!("{host}:")) || url.starts_with(&format!("{host}/"))
-    });
+    let host = url.split(['/', '?', '#']).next().unwrap_or(url);
+    let name = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
+    let local = name == "localhost"
+        || name.ends_with(".localhost")
+        || name == "127.0.0.1"
+        || host == "[::1]"
+        || host.starts_with("[::1]:");
     let scheme = if local { "http" } else { "https" };
     Ok(Some(format!("{scheme}://{url}")))
 }
@@ -126,6 +130,17 @@ mod tests {
         assert_eq!(
             normalize("localhost:3000").unwrap().as_deref(),
             Some("http://localhost:3000")
+        );
+        for local in ["app.localhost:3000/login", "127.0.0.1", "[::1]:8080", "LOCALHOST/x"] {
+            assert_eq!(
+                normalize(local).unwrap(),
+                Some(format!("http://{local}")),
+                "{local}"
+            );
+        }
+        assert_eq!(
+            normalize("localhost.evil.example").unwrap().as_deref(),
+            Some("https://localhost.evil.example")
         );
         assert_eq!(
             normalize("http://example.com").unwrap().as_deref(),

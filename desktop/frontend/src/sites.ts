@@ -132,6 +132,14 @@ export const RULE_LABELS: Record<SignInRule, string> = {
   self: "Only I sign in",
 };
 
+/** The site a typed address names, as lpm saves it: "console.acme.dev" from
+ * "https://Console.acme.dev/login?next=/". */
+export function siteOfAddress(address: string): string {
+  const rest = address.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+  const host = rest.split(/[/?#]/)[0];
+  return host.slice(host.lastIndexOf("@") + 1).toLowerCase();
+}
+
 export function siteStatus(row: SiteRow): string {
   if (row.status === "in") return "Signed in";
   if (row.status === "out")

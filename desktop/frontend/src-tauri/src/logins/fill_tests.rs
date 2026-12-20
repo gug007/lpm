@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 const SECRET: &str = "JBSWY3DPEHPK3PXP";
@@ -32,10 +32,15 @@ struct Site {
     port: u16,
     /// The person approved the push sign-in.
     approved: AtomicBool,
+    /// Sign-in forms sent to /session.
+    tries: AtomicUsize,
 }
 
 fn route(method: &str, path: &str, form: &str, site: &Site) -> (u16, String, String) {
     let (approved, port) = (&site.approved, site.port);
+    if (method, path) == ("POST", "/session") {
+        site.tries.fetch_add(1, Ordering::SeqCst);
+    }
     let field = |name: &str| {
         form.split('&')
             .find_map(|pair| pair.strip_prefix(&format!("{name}=")))
@@ -468,8 +473,10 @@ fn says_nothing_of_signed_in_while_the_site_waits_on_the_person() {
 #[test]
 #[ignore = "drives a real Chrome"]
 fn says_when_the_password_is_wrong() {
-    let (site, chrome) = (format!("127.0.0.1:{}", serve()), chrome());
+    let (served, chrome) = (serve_site(), chrome());
+    let site = format!("127.0.0.1:{}", served.port);
     let mut tab = tab(&chrome, &format!("http://{site}/login"));
+    let started = Instant::now();
     let result = run(
         tab.as_mut(),
         &login(&site, Code::None),
@@ -480,6 +487,48 @@ fn says_when_the_password_is_wrong() {
         why(result),
         "the site didn't take the password; it may have changed"
     );
+    assert_eq!(
+        served.tries.load(Ordering::SeqCst),
+        1,
+        "the form the site showed again is never sent empty"
+    );
+    assert!(
+        started.elapsed() < STEP_WAIT,
+        "a page loaded again is a page that moved on"
+    );
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn a_browser_signed_in_already_is_signed_in() {
+    let (served, chrome) = (serve_site(), chrome());
+    let site = format!("127.0.0.1:{}", served.port);
+    let mut tab = tab(&chrome, &format!("http://{site}/home"));
+    let started = Instant::now();
+    let result = run(
+        tab.as_mut(),
+        &login(&site, Code::None),
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    assert_eq!(why(result), "signed in");
+    assert!(started.elapsed() < FORM_WAIT, "without waiting for a form");
+    assert_eq!(served.tries.load(Ordering::SeqCst), 0, "typing nothing");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn a_site_that_cant_be_reached_isnt_signed_in() {
+    let chrome = chrome();
+    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let mut tab = tab(&chrome, &format!("http://{closed}/home"));
+    let result = run(
+        tab.as_mut(),
+        &login(&closed.to_string(), Code::None),
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    assert_eq!(why(result), "lpm found no sign-in form on the page");
 }
 
 #[test]

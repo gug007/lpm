@@ -190,3 +190,52 @@ fn a_paired_servers_notice_names_the_server() {
         "{line}"
     );
 }
+
+fn found(owner: &str, shared: bool, saved_by: &str) -> crate::logins::Found {
+    crate::logins::Found {
+        login: crate::logins::Login {
+            id: "l".into(),
+            site: "console.acme.dev".into(),
+            asks: vec![],
+            username: "dev".into(),
+            rule: Rule::Ask,
+            code: Code::None,
+            owner: saved_by.into(),
+            with: vec![owner.into()],
+            saved: 0,
+        },
+        shared,
+        owner: owner.into(),
+    }
+}
+
+#[test]
+fn a_login_another_project_shared_is_named_shared_and_isnt_its_to_change() {
+    let theirs = found("docs", true, "shop");
+    assert!(!theirs.mine());
+    assert!(LoginCard::of(&theirs, "console.acme.dev").shared);
+    for own in [found("shop", true, "shop"), found("shop", false, "")] {
+        assert!(own.mine());
+        assert!(!LoginCard::of(&own, "console.acme.dev").shared);
+    }
+}
+
+#[test]
+fn waiting_stops_once_whoever_asked_has_gone() {
+    let (tx, rx) = sync_channel(4);
+    let tick = Duration::from_millis(20);
+    let mut asked = 0;
+    let gone = answer_while(&rx, Duration::from_secs(60), tick, || {
+        asked += 1;
+        asked < 3
+    });
+    assert!(gone.is_none());
+    assert_eq!(asked, 3, "asked each tick until they'd gone");
+
+    tx.send(mac(Decision::Deny)).unwrap();
+    let answered = answer_while(&rx, Duration::from_secs(60), tick, || true);
+    assert!(matches!(answered.map(|a| a.decision), Some(Decision::Deny)));
+
+    let timed_out = answer_while(&rx, Duration::from_millis(50), tick, || true);
+    assert!(timed_out.is_none(), "nobody answered in time");
+}

@@ -2115,7 +2115,9 @@ being signed in there.
 `rule` is when lpm may use it: ask each time, ask with Touch ID (Face ID on a
 phone), always, or never (`"self"`: the person always signs in themselves). `code`
 is the second step: none, an authenticator key lpm keeps, or a code the person
-types each time. `shared` is a login another project shared with this one.
+types each time. `shared` is a login another project shared with this one: the card
+offers no Always for it, and `always` leaves it as it is, since only the project that
+saved it decides when agents get it.
 `canFill` is false when lpm keeps no password for it or its try just failed.
 `sensitive` marks email, banking and accounts like it: the card warns before
 Always. `keptOn` (**optional**, empty when absent) names the paired Mac that keeps

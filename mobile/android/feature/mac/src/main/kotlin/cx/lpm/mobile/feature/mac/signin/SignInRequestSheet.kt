@@ -353,7 +353,7 @@ private fun LoginBox(
                 )
             }
         }
-        if (!login.faceId) {
+        if (!login.faceId && !login.shared) {
             val label = stringResource(R.string.signin_always_allow, project)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

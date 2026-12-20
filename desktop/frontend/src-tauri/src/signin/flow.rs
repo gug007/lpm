@@ -20,6 +20,9 @@ const SIGN_IN_WAIT: Duration = Duration::from_secs(9 * 60);
 const ELSEWHERE: &str = "elsewhere";
 /// Answered on the Mac driving this one, or that Mac's phone.
 const OTHER_MAC: &str = "otherMac";
+/// The agent stopped waiting before anyone answered: its card goes, and
+/// nothing happened to note.
+const LEFT: &str = "left";
 
 /// Who answered, for the activity log.
 fn how(from: From) -> &'static str {
@@ -89,7 +92,7 @@ impl<'a, W: Write> Flow<'a, W> {
 
     pub fn run(mut self) -> End {
         let end = self.go();
-        if self.how == ELSEWHERE {
+        if self.how == ELSEWHERE || self.how == LEFT {
             return end;
         }
         logins::sites::note(
@@ -151,7 +154,7 @@ impl<'a, W: Write> Flow<'a, W> {
         self.session(ASKING);
         self.progress("waiting");
         loop {
-            let Some(Answer { decision, from }) = self.wait(ASK_WAIT) else {
+            let Some(Answer { decision, from }) = self.asked() else {
                 return End::TimedOut;
             };
             let end = match decision {
@@ -171,6 +174,22 @@ impl<'a, W: Write> Flow<'a, W> {
 
     fn wait(&self, limit: Duration) -> Option<Answer> {
         self.session.as_ref()?.wait(limit)
+    }
+
+    /// The person's answer while the card asks, or None when nobody answered
+    /// in time or the agent stopped waiting. Once they've answered, a sign-in
+    /// under way goes on without it.
+    fn asked(&mut self) -> Option<Answer> {
+        let (session, w) = (self.session.as_ref()?, &mut *self.w);
+        let mut left = false;
+        let answer = session.wait_while(ASK_WAIT, || {
+            left = !crate::agentexec::still_there(w);
+            !left
+        });
+        if left {
+            self.how = LEFT;
+        }
+        answer
     }
 
     /// lpm tried and couldn't: say why on the card, and offer only what's left.
@@ -201,7 +220,7 @@ impl<'a, W: Write> Flow<'a, W> {
             how(from)
         };
         if always {
-            if let Some(found) = &self.found {
+            if let Some(found) = self.found.as_ref().filter(|f| f.mine()) {
                 let _ = logins::set_rule(found, Rule::Always);
             }
         }

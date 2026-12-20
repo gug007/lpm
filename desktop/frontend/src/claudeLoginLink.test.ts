@@ -8,6 +8,13 @@ describe("claudeLoginLink", () => {
     expect(claudeLoginLink(`If the browser didn't open, visit: \x1b[36m${LINK}\x1b[39m\r\n`)).toBe(LINK);
   });
 
+  it("reads the short link a newer claude prints as a hyperlink", () => {
+    const short = "https://claude.ai/oauth/authorize?a-1bCd2EFgHiJkL_mN34Op_qRSTuvWxYzabCdEfGhi0JKL";
+    const printed = `visit:\r\n\x1b]8;;${short}\x07\x1b[94m${short}\x1b[39m\x1b]8;;\x07\r\nPaste code here`;
+    expect(claudeLoginLink(printed)).toBe(short);
+    expect(claudeLoginLink(`${short.slice(0, 60)}\r\n${short.slice(60)}\r\n`)).toBeNull();
+  });
+
   it("waits until the whole link has arrived", () => {
     expect(claudeLoginLink(`visit: ${LINK}`)).toBeNull();
     expect(claudeLoginLink("nothing yet\r\n")).toBeNull();

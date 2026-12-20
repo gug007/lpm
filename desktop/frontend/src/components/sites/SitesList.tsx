@@ -9,7 +9,7 @@ import {
   SiteSignOut,
 } from "../../../bridge/commands";
 import { MACHINE } from "../../machineWords";
-import type { LoginInput, SiteRow } from "../../sites";
+import { siteOfAddress, type LoginInput, type SiteRow } from "../../sites";
 import { toast } from "../../notifications/toast";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
@@ -112,7 +112,7 @@ export function SitesList({
     try {
       if (form?.editing) await LoginEdit(project, form.editing.loginId, login);
       else await LoginAdd(project, login);
-      toast.success(`Saved the login for ${login.site}`);
+      toast.success(`Saved the login for ${siteOfAddress(login.site)}`);
       return true;
     } catch (err) {
       toast.error("Couldn't save the login", { description: String(err) });
