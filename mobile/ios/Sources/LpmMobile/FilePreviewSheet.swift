@@ -30,7 +30,7 @@ struct FilePreviewSheet: View {
     let target: FilePreviewTarget
     /// Puts an `@path:line` mention in the prompt of the tab the file was opened
     /// from; nil where there's no prompt to put it in.
-    var onMention: ((String) -> Void)? = nil
+    var onMention: ((_ path: String, _ line: String) -> Void)? = nil
     @State private var fetch: FileFetch
     @State private var codeView = CodeViewHandle()
     @State private var showDiff = false
@@ -38,7 +38,7 @@ struct FilePreviewSheet: View {
     /// The tapped path's line, until the sheet steps to another image.
     @State private var line: Int
 
-    init(target: FilePreviewTarget, onMention: ((String) -> Void)? = nil) {
+    init(target: FilePreviewTarget, onMention: ((_ path: String, _ line: String) -> Void)? = nil) {
         self.target = target
         self.onMention = onMention
         _fetch = State(initialValue: FileFetch(project: target.project, candidates: target.paths))
@@ -188,9 +188,8 @@ struct FilePreviewSheet: View {
         .onDisappear { fetch.close() }
     }
 
-    private func mentionFile(_ mention: (String) -> Void) {
-        let suffix = line > 0 ? ":\(line)" : ""
-        mention("@\(shownPath)\(suffix)")
+    private func mentionFile(_ mention: (_ path: String, _ line: String) -> Void) {
+        mention(shownPath, line > 0 ? ":\(line)" : "")
         Haptics.tap()
         dismiss()
     }

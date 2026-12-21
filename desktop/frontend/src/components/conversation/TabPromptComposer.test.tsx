@@ -10,6 +10,7 @@ const calls = vi.hoisted(() => ({
   recorded: [] as unknown[],
   queued: [] as { kind: string; text: string }[],
   delivers: true,
+  uploadFails: false,
 }));
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -24,7 +25,13 @@ vi.mock("../../store/terminalTargets", () => ({
     return calls.delivers;
   },
 }));
-vi.mock("../../composerPayload", () => ({ buildTerminalPayload: async (_id: string, text: string) => text }));
+vi.mock("../../composerPayload", () => ({
+  buildTerminalPayload: async (_id: string, text: string) => {
+    if (calls.uploadFails) throw new Error("scp: Connection closed");
+    return text;
+  },
+  toastUploadFailed: () => null,
+}));
 vi.mock("../../store/messageHistory", () => ({
   recordMessage: (entry: unknown) => calls.recorded.push(entry),
   saveDraft: async () => "d1",
@@ -78,6 +85,7 @@ beforeEach(() => {
   calls.recorded = [];
   calls.queued = [];
   calls.delivers = true;
+  calls.uploadFails = false;
   away = false;
   onDone.mockClear();
 });
@@ -99,6 +107,14 @@ describe("TabPromptComposer", () => {
   it("stays open when the prompt couldn't go", async () => {
     calls.delivers = false;
     await sendPrompt("make the icon 14 px");
+    expect(calls.recorded).toEqual([]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("stays open and sends nothing when an image couldn't be uploaded", async () => {
+    calls.uploadFails = true;
+    await sendPrompt("make the icon 14 px");
+    expect(calls.sent).toEqual([]);
     expect(calls.recorded).toEqual([]);
     expect(onDone).not.toHaveBeenCalled();
   });

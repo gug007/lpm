@@ -103,10 +103,19 @@ class ComposerQueueTest {
 
         socket.receive(
             """{"t":"queued","rev":1,"ok":true,"items":[{"id":"q1","project":"storefront",""" +
-                """"tabKey":"k1","text":"Also bump the version","at":1}]}"""
+                """"tabKey":"k1","text":"Also bump the version","agent":"claude","at":1}]}"""
         )
         testScheduler.runCurrent()
         assertEquals(listOf("q1"), vm.uiState.value.queue.prompts.map { it.id })
+        assertFalse(vm.uiState.value.queue.agentGone)
+
+        socket.receive(
+            """{"t":"terminals","project":"storefront","terminals":[""" +
+                """{"id":"t1","tabKey":"k1","label":"Claude","project":"storefront",""" +
+                """"cli":"claude","agentEnded":true}]}"""
+        )
+        testScheduler.runCurrent()
+        assertTrue(vm.uiState.value.queue.agentGone)
 
         socket.receive(
             """{"t":"queued","rev":2,"ok":false,"error":"Gone.","terminalId":"t1",""" +

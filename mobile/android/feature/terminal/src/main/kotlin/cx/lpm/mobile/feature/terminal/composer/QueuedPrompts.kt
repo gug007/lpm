@@ -41,10 +41,11 @@ internal fun QueuedPrompts(
     prompts: List<QueuedPrompt>,
     label: String,
     actions: QueuedPromptActions,
-    agent: AgentState? = null
+    agent: AgentState? = null,
+    agentGone: Boolean = false
 ) {
     if (prompts.isEmpty()) return
-    val hold = queueHold(agent, label)
+    val hold = queueHold(agent, agentGone, label)
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -67,12 +68,14 @@ internal fun QueuedPrompts(
 
 /**
  * Why a tab's queued prompts aren't going out, when it isn't the turn they wait
- * for: the Mac holds them while the agent asks, and after a turn that failed.
+ * for: the Mac holds them while the agent asks, after a turn that failed, and
+ * once the agent has quit ([gone]), until it is started again.
  */
 @Composable
-private fun queueHold(agent: AgentState?, label: String): String? = when (agent) {
-    AgentState.Error -> stringResource(R.string.composer_queued_problem, label)
-    AgentState.NeedsYou -> stringResource(R.string.composer_queued_asking, label)
+private fun queueHold(agent: AgentState?, gone: Boolean, label: String): String? = when {
+    gone -> stringResource(R.string.composer_queued_starting, label)
+    agent == AgentState.Error -> stringResource(R.string.composer_queued_problem, label)
+    agent == AgentState.NeedsYou -> stringResource(R.string.composer_queued_asking, label)
     else -> null
 }
 

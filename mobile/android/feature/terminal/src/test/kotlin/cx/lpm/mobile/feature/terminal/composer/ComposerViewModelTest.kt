@@ -225,6 +225,10 @@ class ComposerViewModelTest {
         s.vm.pickPath("app/page.tsx")
         testScheduler.runCurrent()
         assertEquals("look at @app/page.tsx ", s.vm.input.text.toString())
+        type(s.vm, "follow @br")
+        s.vm.pickPath("docs/Brand guide.md")
+        testScheduler.runCurrent()
+        assertEquals("follow @\"docs/Brand guide.md\" ", s.vm.input.text.toString())
     }
 
     @Test

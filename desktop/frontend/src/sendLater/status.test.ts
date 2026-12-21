@@ -84,7 +84,14 @@ describe("queueHeading", () => {
 
   it("counts what waits for the agent's turn", () => {
     expect(queueHeading(queue, { a: "busy" }, "Claude")).toEqual({ text: "2 queued for when Claude is done", paused: false });
-    expect(queueHeading(queue, { a: "starting" }, "").text).toBe("2 queued for when the agent is done");
+    expect(queueHeading(queue, { a: "settling" }, "").text).toBe("2 queued for when the agent is done");
+  });
+
+  it("says when no agent is there to take them", () => {
+    expect(queueHeading([queue[0]], { a: "starting" }, "Claude")).toEqual({
+      text: "1 queued · Waiting for Claude to start",
+      paused: true,
+    });
   });
 
   it("says why the first one isn't going out", () => {

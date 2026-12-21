@@ -7,19 +7,32 @@ const mocks = vi.hoisted(() => ({
   focusProjectTerminal: vi.fn(),
   keepAsDraft: vi.fn(),
   deleteMessage: vi.fn(),
+  add: vi.fn(),
+  remove: vi.fn(),
+  error: vi.fn(),
 }));
 
-vi.mock("../../bridge/commands", () => ({ SendLaterSendNow: mocks.sendNow }));
+vi.mock("../../bridge/commands", () => ({
+  SendLaterAdd: mocks.add,
+  SendLaterRemove: mocks.remove,
+  SendLaterSendNow: mocks.sendNow,
+}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}) }));
-vi.mock("../notifications/toast", () => ({ toast: Object.assign(mocks.toast, { error: vi.fn(), success: mocks.success }) }));
+vi.mock("../notifications/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.error, success: mocks.success }) }));
 vi.mock("../store/app", () => ({
   useAppStore: { getState: () => ({ focusProjectTerminal: mocks.focusProjectTerminal }) },
 }));
 vi.mock("./closeout", () => ({ keepAsDraft: mocks.keepAsDraft }));
 vi.mock("../store/messageHistory", () => ({ deleteMessage: mocks.deleteMessage }));
 
-import { keepScheduledAsDraft, registerComposerHost, sendScheduledNow } from "./actions";
-import { setHold, type ScheduledPrompt } from "../store/sendLater";
+import {
+  cancelScheduled,
+  editScheduled,
+  keepScheduledAsDraft,
+  registerComposerHost,
+  sendScheduledNow,
+} from "./actions";
+import { setHold, takeEditedTiming, type ScheduledPrompt } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
 
 const item: ScheduledPrompt = {
@@ -67,6 +80,66 @@ describe("sendScheduledNow", () => {
       expect.objectContaining({ description: expect.stringContaining("right after") }),
     );
     expect(mocks.focusProjectTerminal).toHaveBeenCalledWith("api", "pty-7");
+  });
+});
+
+describe("sendScheduledNow with no agent running", () => {
+  it("says so instead of doing nothing", () => {
+    setHold(item.id, "starting");
+    sendScheduledNow(item);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      "Terminal 1 isn't running",
+      expect.objectContaining({ description: expect.stringContaining("Start it again") }),
+    );
+    expect(mocks.focusProjectTerminal).toHaveBeenCalledWith("api", "pty-7");
+  });
+});
+
+describe("taking a prompt off the schedule", () => {
+  const HOUR = 3_600_000;
+  const hourly: ScheduledPrompt = { ...item, state: "scheduled", dueAt: Date.now() + 2 * HOUR, repeatMs: HOUR };
+
+  async function undoCancel(prompt: ScheduledPrompt) {
+    mocks.remove.mockReset().mockResolvedValue(prompt);
+    await cancelScheduled(prompt);
+    const { action } = mocks.toast.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
+    action.onClick();
+    await vi.waitFor(() => expect(mocks.add).toHaveBeenCalled());
+  }
+
+  beforeEach(() => {
+    mocks.add.mockReset().mockResolvedValue(hourly);
+    mocks.error.mockReset();
+  });
+
+  it("undo puts it back with its time and repeat", async () => {
+    await undoCancel(hourly);
+    expect(mocks.add).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "next step", dueAt: hourly.dueAt, repeatMs: HOUR, kind: "time" }),
+    );
+  });
+
+  it("undo still waits for the other tab it waited on", async () => {
+    const after = { projectName: "api", historyKey: "hk-2", label: "Claude" };
+    await undoCancel({ ...item, kind: "done", after });
+    const sent = mocks.add.mock.calls[0][0];
+    expect(sent).toMatchObject({ kind: "done", after });
+    expect(sent.dueAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("says when undo couldn't put it back", async () => {
+    mocks.add.mockRejectedValue("the disk is full");
+    await undoCancel(hourly);
+    await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Couldn't put it back: the disk is full"));
+  });
+
+  it("edit keeps its time and repeat for Send later", async () => {
+    const unregister = registerComposerHost("hk-1", { restore: vi.fn(), openPicker: vi.fn(), openDrafts: vi.fn(() => true) });
+    mocks.remove.mockReset().mockResolvedValue(hourly);
+    await editScheduled(hourly);
+    expect(takeEditedTiming("hk-1")).toEqual({ dueAt: hourly.dueAt, repeatMs: HOUR });
+    expect(takeEditedTiming("hk-1")).toBeNull();
+    unregister();
   });
 });
 

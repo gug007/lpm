@@ -126,10 +126,9 @@ fn upload_files(ssh: &config::SshSettings, locals: &[String]) -> Result<Vec<Stri
         .output()
         .map_err(|e| format!("scp: {e}"))?;
     if !scp.status.success() {
-        return Err(format!(
-            "scp: {}",
-            trim_output(&String::from_utf8_lossy(&scp.stderr))
-        ));
+        let stderr = String::from_utf8_lossy(&scp.stderr);
+        let reason = trim_output(&stderr);
+        return Err(format!("scp: {}", reason.trim_start_matches("scp: ")));
     }
 
     Ok(locals
