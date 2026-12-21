@@ -117,7 +117,10 @@ a commit's line under its subject (hash ·
   watch to have a screen lock and be unlocked, where iOS checks wrist detection (the demo
   Mac's needs neither); the
   watch's input screen (voice, handwriting or keyboard) takes written answers and Talk
-  sentences where iOS dictates into a text field; Wear OS has no Double Tap, so a
+  sentences where iOS dictates into a text field; its screen is round, so a list's rows
+  shrink toward the top and bottom to stay inside the circle (`RoundList`, `edgeScaled`: a
+  row cut by the curve fails Google Play's review), its text is centered, and each
+  suggested answer is a row of its own where iOS wraps them; Wear OS has no Double Tap, so a
   prompt's Allow isn't the watch's primary action; and a bridged notification carries
   every button with its suggestions through a `WearableExtender` where iOS draws its own
   long look; Android has no Handoff, so an open tab isn't offered to another device the
@@ -514,7 +517,8 @@ Needs an account:
   adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
   `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist. The
   reviewer instructions (App content → Sign in details) have to say to start the demo on
-  the phone first.
+  the phone first. The review also wants the store description to name every surface the
+  watch app has: Wear OS, the tile and the complication.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
   It refuses to run without the upload key or `google-services.json`; `assembleRelease`
   (CI) still builds unsigned. Bump `versionCode` for every upload; `versionName` follows

@@ -180,6 +180,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "duplicate-done",
   // A copy deleted on the host left something behind: { name, message }.
   "copy-cleanup-failed",
+  // A copy made on the host couldn't pull the newest commits: { project, message }.
+  "copy-pull-failed",
   "agent-session",
   "agent-session-ended",
   // A Claude session's model or level news: { sessionId }, a globally unique id.
@@ -552,6 +554,7 @@ export function translatePeerEventPayload(
       return payload;
     case "ci-fix-loop":
     case "log-update":
+    case "copy-pull-failed":
       if (payload && typeof payload === "object") {
         const p = payload as { project?: unknown };
         if (typeof p.project === "string") {

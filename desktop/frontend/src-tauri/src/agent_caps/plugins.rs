@@ -12,47 +12,79 @@ use super::{KIND_HOOK, KIND_PLUGIN};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// `(plugin@marketplace, installPath, enabled)` for every installed plugin. The
-/// enable flag travels with the install because everything a plugin ships is
-/// gated behind it — a caller that enumerates its skills without the flag
-/// reports them as loading when they do not.
-pub fn installed_plugins(home: &Path) -> Vec<(String, PathBuf, bool)> {
+/// `(plugin@marketplace, installPath, enabled)` for every installed plugin, as
+/// the project at `root` sees it. The enable flag travels with the install
+/// because everything a plugin ships is gated behind it — a caller that
+/// enumerates its skills without the flag reports them as loading when they do
+/// not.
+pub fn installed_plugins(home: &Path, root: Option<&Path>) -> Vec<(String, PathBuf, bool)> {
     let Some(json) = read_json(&home.join(".claude/plugins/installed_plugins.json")) else {
         return Vec::new();
     };
     let Some(map) = json.get("plugins").and_then(Value::as_object) else {
         return Vec::new();
     };
-    let settings = read_json(&home.join(".claude/settings.json"));
+    let settings = plugin_settings(home, root);
     map.iter()
         .filter_map(|(name, installs)| {
-            let path = installs
-                .as_array()?
-                .first()?
-                .get("installPath")?
-                .as_str()?
-                .to_string();
-            let on = plugin_enabled(settings.as_ref(), name);
+            let path = install_for(installs, root)?.get("installPath")?.as_str()?;
+            let on = plugin_enabled(&settings, name);
             Some((name.clone(), PathBuf::from(path), on))
         })
         .collect()
 }
 
+/// The settings files that can turn a plugin on or off, strongest first: the
+/// project's own answer beats the user's.
+fn plugin_settings(home: &Path, root: Option<&Path>) -> Vec<Value> {
+    let project = root.map(|r| r.join(".claude"));
+    project
+        .iter()
+        .flat_map(|dir| [dir.join("settings.local.json"), dir.join("settings.json")])
+        .chain([home.join(".claude/settings.json")])
+        .filter_map(|path| read_json(&path))
+        .collect()
+}
+
+/// Of a plugin's installs, the one made for this project, else the one made for
+/// every project.
+fn install_for<'a>(installs: &'a Value, root: Option<&Path>) -> Option<&'a Value> {
+    let installs = installs.as_array()?;
+    let project = |i: &Value| i.get("projectPath").and_then(Value::as_str).map(PathBuf::from);
+    installs
+        .iter()
+        .find(|i| project(i).zip(root).is_some_and(|(p, r)| same_dir(&p, r)))
+        .or_else(|| installs.iter().find(|i| project(i).is_none()))
+        .or_else(|| installs.first())
+}
+
+fn same_dir(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
+fn plugin_enabled(settings: &[Value], name: &str) -> bool {
+    settings
+        .iter()
+        .find_map(|s| plugin_flag(s, name))
+        .unwrap_or(false)
+}
+
 /// `enabledPlugins` ships as an object map of `name -> bool`. An array of names
 /// is accepted too, because being wrong here silently reports every plugin as
 /// disabled — the exact failure this pane exists to catch.
-fn plugin_enabled(settings: Option<&Value>, name: &str) -> bool {
-    let Some(field) = settings.and_then(|j| j.get("enabledPlugins")) else {
-        return false;
-    };
-    if let Some(map) = field.as_object() {
-        return map.get(name).and_then(Value::as_bool).unwrap_or(false);
+fn plugin_flag(settings: &Value, name: &str) -> Option<bool> {
+    let field = settings.get("enabledPlugins")?;
+    match field.as_object() {
+        Some(map) => map.get(name).and_then(Value::as_bool),
+        None => str_array(Some(field))
+            .iter()
+            .any(|e| e == name)
+            .then_some(true),
     }
-    str_array(Some(field)).iter().any(|e| e == name)
 }
 
-fn claude_plugins(home: &Path, out: &mut AgentCapabilities) {
-    for (name, install_path, on) in installed_plugins(home) {
+fn claude_plugins(home: &Path, root: Option<&Path>, out: &mut AgentCapabilities) {
+    for (name, install_path, on) in installed_plugins(home, root) {
         let marketplace = name
             .split_once('@')
             .map(|(_, m)| m.to_string())
@@ -121,7 +153,7 @@ fn claude_hooks(home: &Path, root: Option<&Path>, out: &mut AgentCapabilities) {
 }
 
 pub fn scan(home: &Path, root: Option<&Path>, out: &mut AgentCapabilities) {
-    claude_plugins(home, out);
+    claude_plugins(home, root, out);
     claude_hooks(home, root, out);
 }
 
@@ -134,25 +166,78 @@ mod tests {
         let settings = serde_json::json!({
             "enabledPlugins": { "figma@official": true, "old@official": false }
         });
-        assert!(plugin_enabled(Some(&settings), "figma@official"));
-        assert!(!plugin_enabled(Some(&settings), "old@official"));
-        assert!(!plugin_enabled(Some(&settings), "absent@official"));
+        let settings = [settings];
+        assert!(plugin_enabled(&settings, "figma@official"));
+        assert!(!plugin_enabled(&settings, "old@official"));
+        assert!(!plugin_enabled(&settings, "absent@official"));
     }
 
     #[test]
     fn an_array_of_names_is_accepted_too() {
-        let settings = serde_json::json!({ "enabledPlugins": ["figma@official"] });
-        assert!(plugin_enabled(Some(&settings), "figma@official"));
-        assert!(!plugin_enabled(Some(&settings), "other@official"));
+        let settings = [serde_json::json!({ "enabledPlugins": ["figma@official"] })];
+        assert!(plugin_enabled(&settings, "figma@official"));
+        assert!(!plugin_enabled(&settings, "other@official"));
     }
 
     #[test]
     fn missing_settings_disables_rather_than_panicking() {
-        assert!(!plugin_enabled(None, "figma@official"));
+        assert!(!plugin_enabled(&[], "figma@official"));
         assert!(!plugin_enabled(
-            Some(&serde_json::json!({})),
+            &[serde_json::json!({})],
             "figma@official"
         ));
+    }
+
+    #[test]
+    fn a_plugin_installed_for_one_project_is_on_there_and_only_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let shop = tmp.path().join("shop");
+        let docs = tmp.path().join("docs");
+        let write = |path: PathBuf, value: Value| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, value.to_string()).unwrap();
+        };
+        std::fs::create_dir_all(&docs).unwrap();
+        write(
+            shop.join(".claude/settings.json"),
+            serde_json::json!({ "enabledPlugins": { "kit@team": true } }),
+        );
+        write(
+            home.join(".claude/plugins/installed_plugins.json"),
+            serde_json::json!({ "plugins": { "kit@team": [
+                { "scope": "user", "installPath": "/kit/1" },
+                { "scope": "project", "projectPath": shop, "installPath": "/kit/2" }
+            ] } }),
+        );
+        let seen = |root: Option<&Path>| installed_plugins(&home, root).remove(0);
+        assert_eq!(
+            seen(Some(&shop)),
+            ("kit@team".into(), PathBuf::from("/kit/2"), true)
+        );
+        assert_eq!(
+            seen(Some(&docs)),
+            ("kit@team".into(), PathBuf::from("/kit/1"), false)
+        );
+        assert!(!seen(None).2);
+    }
+
+    #[test]
+    fn a_projects_own_answer_beats_the_users() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (home, root) = (tmp.path().join("home"), tmp.path().join("shop"));
+        let set = |path: PathBuf, on: bool| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let value = serde_json::json!({ "enabledPlugins": { "kit@team": on } });
+            std::fs::write(path, value.to_string()).unwrap();
+        };
+        let on = || plugin_enabled(&plugin_settings(&home, Some(&root)), "kit@team");
+        set(home.join(".claude/settings.json"), true);
+        assert!(on());
+        set(root.join(".claude/settings.json"), false);
+        assert!(!on());
+        set(root.join(".claude/settings.local.json"), true);
+        assert!(on());
     }
 
     #[test]

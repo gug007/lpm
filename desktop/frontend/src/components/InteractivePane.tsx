@@ -61,6 +61,8 @@ import { isPeerName, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFiles } from "../peer/uploadFiles";
 import { reclaimPeerSession } from "../peer/retainedSessions";
 import { relaunchNoticePlacer, takeRelaunchNotice } from "../peer/relaunchNotices";
+import { discardCarriedOutput, restoreCarriedOutput } from "./terminal/carriedOutput";
+import { onTerminalExit } from "./terminal/terminalExit";
 import { openedByOtherMacJustNow } from "../peer/openedByOtherMac";
 import { SSH_TRANSPORT_EXIT_CODE } from "../reconnect";
 import {
@@ -79,11 +81,10 @@ import {
   type MirrorSize,
 } from "../mirror";
 import {
+  adoptControlOwner,
   amControlOwner,
   onControlChange,
-  applyControlOwner,
   isOwnedByDetachedWindow,
-  type ControlOwner,
 } from "../store/terminalControl";
 import { useControlRevealResync } from "../hooks/terminals/useControlRevealResync";
 import {
@@ -375,6 +376,7 @@ function ensureThemeObserver() {
 }
 
 export function disposeInteractivePaneSession(terminalId: string) {
+  discardCarriedOutput(terminalId);
   const s = interactiveSessions.get(terminalId);
   if (!s) return;
   disposeSession(s);
@@ -632,6 +634,7 @@ function createInteractiveSession(
     term.loadAddon(u);
     term.unicode.activeVersion = "11";
   } catch {}
+  restoreCarriedOutput(terminalId, term);
 
   // Local plain-drag selection only pays off where scrollback exists: on the
   // normal buffer a drag past the top edge scrolls through history, so plain
@@ -1086,7 +1089,9 @@ function createInteractiveSession(
   textarea?.addEventListener("paste", handlePaste, true);
 
   const placeNotice = relaunchNoticePlacer(relaunchNotice);
+  let heardOutput = false;
   const cleanupOutput = EventsOn("pty-output-" + terminalId, (data: string) => {
+    heardOutput = true;
     session.lastOutputAt = performance.now();
     const placed = placeNotice(data, session.fitted);
     if (!placed) {
@@ -1109,10 +1114,13 @@ function createInteractiveSession(
 
   const cleanupSize = followPtySize(term, terminalId, amOwner);
 
-  const cleanupExit = EventsOn(
-    "pty-exit-" + terminalId,
-    (exitCode: number) => {
+  const cleanupExit = onTerminalExit(
+    terminalId,
+    (exitCode, missed) => {
+      // A mirror's snapshot of its owner's screen shows it already.
+      if (missed !== undefined && IS_MIRROR_WINDOW) return;
       session.exited = true;
+      if (missed && !heardOutput) writeData(missed);
       // A remote terminal's SSH transport dropping exits 255; useTerminals then
       // auto-respawns the pane, so surface the recovery instead of a raw code.
       if (exitCode === SSH_TRANSPORT_EXIT_CODE) {
@@ -1308,7 +1316,7 @@ function createInteractiveSession(
     textarea?.removeEventListener("paste", handlePaste, true);
     if (typeof cleanupOutput === "function") cleanupOutput();
     stopReplay?.();
-    if (typeof cleanupExit === "function") cleanupExit();
+    cleanupExit();
     if (typeof cleanupGone === "function") cleanupGone();
     if (typeof cleanupSize === "function") cleanupSize();
     window.removeEventListener("focus", onWinFocus);
@@ -1358,9 +1366,8 @@ function claimIfActive(session: InteractiveSession, terminalId: string): void {
   if (openedByOtherMacJustNow(terminalId)) return;
   const peer = isPeerName(terminalId);
   if (!peer && amControlOwner(terminalId)) return;
-  TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
-    .then((owner: ControlOwner) => {
-      applyControlOwner(terminalId, owner);
+  adoptControlOwner(terminalId, TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label))
+    .then(() => {
       if (peer) session.reassertSize?.();
     })
     .catch(() => {});
@@ -1721,10 +1728,7 @@ export function InteractivePane({
       document.hasFocus() && !openedByOtherMacJustNow(terminalId)
         ? TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
         : TerminalPresentControl(terminalId, REALM.kind, REALM.id, REALM.label);
-    // A deferring present isn't broadcast, so learn the owner from the return.
-    call.then((owner: ControlOwner) => applyControlOwner(terminalId, owner)).catch(
-      () => {},
-    );
+    adoptControlOwner(terminalId, call).catch(() => {});
     return () => {
       if (session) session.presenting = false;
       TerminalUnpresentControl(terminalId, REALM.kind, REALM.id).catch(() => {});

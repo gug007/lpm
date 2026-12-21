@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { GitShowPrefix } from "../../bridge/commands";
 import { basename, folderAbove, relTo } from "../path";
 import { stripMarker } from "../peer/markers";
 import { isSourceImage, mediaKind } from "./fileMedia";
@@ -28,25 +27,6 @@ export function viewerLocation(absPath: string, projectRoot: string, onHost = fa
   if (rel !== absPath) return { root: projectRoot, rel };
   if (onHost) return { root: projectRoot, rel: stripMarker(absPath) };
   return { root: folderAbove(absPath) ?? absPath, rel: basename(absPath) };
-}
-
-// Where the root sits in its repo: git reports repo-root-relative paths.
-// Undefined while asking, null outside a repo. A host too old to answer is
-// taken to be at its repo's top, as before this was asked.
-function useRepoPrefix(root: string, active: boolean): string | null | undefined {
-  const [prefix, setPrefix] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    GitShowPrefix(root).then(
-      (p: unknown) => live && setPrefix(typeof p === "string" ? p : ""),
-      (err: unknown) => live && setPrefix(/not a git repository/i.test(String(err)) ? null : ""),
-    );
-    return () => {
-      live = false;
-    };
-  }, [root, active]);
-  return prefix;
 }
 
 // This computer's own errors carry their number; an SSH host's are what its
@@ -79,16 +59,14 @@ export function useFileViewerFile(absPath: string, projectRoot: string, onHost =
 
   // The project's repo says nothing of a host's file outside it.
   const tracked = readsText && !(onHost && rel.startsWith("/"));
-  const prefix = useRepoPrefix(root, tracked);
-  const repoPath = tracked && typeof prefix === "string" ? prefix + rel : null;
   const changes = useChangedFiles(root, tracked);
   const status =
-    repoPath && changes.status === "ready"
-      ? changes.files.find((f) => f.path === repoPath)?.status
+    tracked && changes.status === "ready"
+      ? changes.files.find((f) => f.path === rel)?.status
       : undefined;
   const diffView = useDiffView(
     root,
-    repoPath ?? rel,
+    rel,
     status && HAS_HEAD.has(status) ? status : undefined,
     tracked,
   );
@@ -101,7 +79,7 @@ export function useFileViewerFile(absPath: string, projectRoot: string, onHost =
   const head: HeadText | null = diffView.diff?.head ?? null;
   const fileLoading = !file || file.loading;
   const gitPending =
-    tracked && (prefix === undefined || changes.status === "loading" || head?.status === "loading");
+    tracked && (changes.status === "loading" || head?.status === "loading");
   // Git only holds the first showing back: a file that turns modified while
   // open keeps its editor, and gains a Diff option once HEAD arrives.
   const [settled, setSettled] = useState(false);

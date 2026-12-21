@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { EMPTY_PICK, switchableCLI } from "../../agentModelSwitch";
 import type { AgentSessionRef } from "../../agentSession";
-import { buildTerminalPayload } from "../../composerPayload";
+import { buildTerminalPayload, toastUploadFailed } from "../../composerPayload";
 import type { ComposerValue } from "../../composerValue";
 import { heldBySwitch, useAgentModelSwitch } from "../../hooks/useAgentModelSwitch";
 import { noteSentPrompt } from "../../hooks/useAgentStop";
@@ -78,7 +78,8 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
   const send: Hand = async (text, images) => {
     if (heldBySwitch(terminalId)) return false;
     if (tab.agentAway()) return false;
-    const payload = await buildTerminalPayload(terminalId, text, images);
+    const payload = await buildTerminalPayload(terminalId, text, images).catch(toastUploadFailed);
+    if (payload === null) return false;
     if (edit.before && !(await edit.before())) return false;
     if (!sendToTerminal(projectName, terminalId, payload)) {
       toast.error("Couldn't send it: the terminal isn't running");

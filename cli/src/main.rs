@@ -5,6 +5,8 @@
 //! delegates to the running app over the status socket. It never writes to
 //! `~/.lpm` or the repo configs directly — all mutation flows through the app.
 
+#[macro_use]
+mod printing;
 mod about;
 mod ask;
 mod auto_pull;
@@ -258,7 +260,7 @@ automation reports to, and the first answer from any of them wins."
         #[arg(long, conflicts_with_all = ["service", "port"])]
         agent: bool,
         /// Give up after this many seconds (1..=3600).
-        #[arg(long, default_value_t = 60)]
+        #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(i64).range(1..=3600))]
         timeout: i64,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]

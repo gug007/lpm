@@ -58,6 +58,17 @@ impl AgentWatch {
         }
     }
 
+    /// Why a wait nobody answered timed out, when its agents were through
+    /// before it began: the turn it was meant for may be one of those.
+    fn unreported_hint(&self, entries: &[StatusEntry], project: &str) -> String {
+        if self.others(entries).is_empty() || !self.seen_running.is_empty() {
+            return String::new();
+        }
+        format!(
+            "\nnone has reported since the wait began; `lpm status {project}` shows where they were before it"
+        )
+    }
+
     /// Takes one poll's entries; true once the agents have settled.
     fn settled(&mut self, entries: &[StatusEntry]) -> bool {
         let others = self.others(entries);
@@ -160,8 +171,9 @@ pub fn run(ctx: &Ctx, project: Option<&str>, timeout: i64, as_json: bool) -> Res
                 }));
             }
             return Err(RunError::Internal(format!(
-                "timed out after {timeout}s waiting for {waiting_for}{}",
-                paused_hint(&entries)
+                "timed out after {timeout}s waiting for {waiting_for}{}{}",
+                paused_hint(&entries),
+                watch.unreported_hint(&entries, &file_name)
             )));
         }
     }
@@ -205,6 +217,21 @@ mod tests {
         assert!(!w.settled(&queued));
         let finished = [old[0].clone(), entry("claude_code_new", "Done", "p2", 30)];
         assert!(w.settled(&finished));
+    }
+
+    #[test]
+    fn a_wait_begun_after_the_turns_ended_says_so() {
+        let old = [entry("claude_code_old", "Done", "p1", 10)];
+        let mut watch = AgentWatch::new(None, &old);
+        assert!(!watch.settled(&old));
+        assert!(watch.unreported_hint(&old, "shop").contains("`lpm status shop`"));
+
+        assert_eq!(watch.unreported_hint(&[], "shop"), "");
+        let started = [entry("claude_code_new", "Running", "p2", 20)];
+        assert!(!watch.settled(&started));
+        assert_eq!(watch.unreported_hint(&started, "shop"), "");
+        let busy = AgentWatch::new(None, &started);
+        assert_eq!(busy.unreported_hint(&started, "shop"), "");
     }
 
     #[test]

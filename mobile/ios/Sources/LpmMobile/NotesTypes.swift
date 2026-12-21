@@ -48,7 +48,8 @@ struct NoteAttachment: Identifiable {
     let size: Int
     let mimeType: String
 
-    var id: String { hash }
+    /// A note can hold the same bytes under two names.
+    var id: String { "\(hash)/\(name)" }
 
     init(_ o: [String: Any]) {
         hash = o["hash"] as? String ?? ""

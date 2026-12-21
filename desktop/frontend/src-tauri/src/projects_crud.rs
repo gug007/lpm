@@ -4,7 +4,10 @@
 // serde_norway writes configs.
 use crate::adopt::{self, AdoptedProject};
 use crate::config;
+use crate::copy_prune::{copied_whole, Prune};
+use crate::copy_pull;
 use crate::copy_scripts::{self, Cleanup};
+use crate::copy_worktrees;
 use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
 use crate::rt::AppHandle;
@@ -425,33 +428,23 @@ fn next_available_duplicate(
     Err("could not generate a unique duplicate name".into())
 }
 
-fn is_prunable(name: &std::ffi::OsStr, skip_node_modules: bool) -> bool {
-    name.to_str().is_some_and(|s| {
-        config::DUPLICATE_SKIP_DIRS.contains(&s) || (skip_node_modules && s == "node_modules")
-    })
-}
-
-fn subtree_has_prunable(dir: &Path, skip_node_modules: bool) -> bool {
+fn subtree_has_prunable(dir: &Path, prune: &Prune) -> bool {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return false;
     };
     let mut subdirs = Vec::new();
     for entry in rd.flatten() {
-        let name = entry.file_name();
-        if is_prunable(&name, skip_node_modules) {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if prune.skips(&entry.path(), kind) {
             return true;
         }
-        // A kept node_modules is opaque: packages ship dist/build/out we must not strip.
-        if name.to_str() == Some("node_modules") {
-            continue;
-        }
-        if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+        if kind.is_dir() && !copied_whole(&entry.file_name()) {
             subdirs.push(entry.path());
         }
     }
-    subdirs
-        .iter()
-        .any(|d| subtree_has_prunable(d, skip_node_modules))
+    subdirs.iter().any(|d| subtree_has_prunable(d, prune))
 }
 
 /// Recursive copy args, preferring a copy-on-write clone where the platform and
@@ -522,34 +515,30 @@ fn copy_entry(from: &Path, to: &Path, roots: (&Path, &Path)) -> Result<(), Strin
 
 /// macOS APFS copy-on-write clone (kernel falls back to a full copy off-APFS).
 /// Recurses only into dirs holding something prunable, so the rest is cloned whole
-/// in one `cp -c -R` and keeps COW. Caches are pruned at every depth in both modes;
-/// the reinstall variant additionally prunes node_modules, while a kept node_modules
-/// is cloned whole/opaque (its packages ship dist/build/out we must not strip).
-fn cp_clone(src: &Path, dst: &Path, skip_node_modules: bool) -> Result<(), String> {
-    clone_pruned(src, dst, skip_node_modules, (src, dst))
+/// in one `cp -c -R` and keeps COW. Caches are pruned at every depth outside
+/// installed packages, and node_modules when `prune` says so.
+fn cp_clone(src: &Path, dst: &Path, prune: &Prune) -> Result<(), String> {
+    clone_pruned(src, dst, prune, (src, dst))
 }
 
 fn clone_pruned(
     src: &Path,
     dst: &Path,
-    skip_node_modules: bool,
+    prune: &Prune,
     roots: (&Path, &Path),
 ) -> Result<(), String> {
     std::fs::create_dir(dst).map_err(|e| format!("create duplicate dir failed: {e}"))?;
     for entry in std::fs::read_dir(src).map_err(|e| format!("read source failed: {e}"))? {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name();
-        if is_prunable(&name, skip_node_modules) {
+        let from = entry.path();
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        if prune.skips(&from, kind) {
             continue;
         }
-        let from = entry.path();
         let to = dst.join(&name);
-        let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
-        if is_dir
-            && name.to_str() != Some("node_modules")
-            && subtree_has_prunable(&from, skip_node_modules)
-        {
-            clone_pruned(&from, &to, skip_node_modules, roots)?;
+        if kind.is_dir() && !copied_whole(&name) && subtree_has_prunable(&from, prune) {
+            clone_pruned(&from, &to, prune, roots)?;
         } else {
             copy_entry(&from, &to, roots)?;
         }
@@ -754,16 +743,6 @@ fn strip_uncommitted(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-// Fast-forward the copy's current branch to the newest commits on its upstream.
-// Best-effort: a branch with no upstream, a diverged history, or an offline
-// remote just leaves the copy on the commit it was cloned at.
-fn pull_latest_branch(root: &Path) -> Result<(), String> {
-    if !root.join(".git").exists() {
-        return Ok(());
-    }
-    git_in(root, &["pull", "--ff-only"])
-}
-
 /// Login shell (`-ilc`) so PATH and version managers (nvm/fnm/volta, corepack)
 /// resolve the binary, matching how actions run.
 pub(crate) fn run_install(root: &Path, pm: crate::detect::PackageManager) -> Result<(), String> {
@@ -879,7 +858,8 @@ fn write_marks(m: &mut Mapping, plan: &DuplicatePlan, marks: CopyMarks) {
 /// the copy's config. On any failure before the config is written the partial
 /// folder is removed; a failed reinstall leaves the (already written) copy in
 /// place, matching the previous synchronous behavior, and so does a failed setup
-/// script.
+/// script. A pull that didn't work leaves the copy on the source's commit, and
+/// the answer is why.
 pub(crate) fn run_duplicate(
     app: &AppHandle,
     plan: &DuplicatePlan,
@@ -887,12 +867,16 @@ pub(crate) fn run_duplicate(
     exclude_uncommitted: bool,
     reinstall_deps: bool,
     pull_latest: bool,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     copy_folder(plan, exclude_uncommitted, reinstall_deps)?;
-    if pull_latest {
-        let _ = pull_latest_branch(&plan.new_root);
+    let behind = pull_latest
+        .then(|| copy_pull::pull_latest(&plan.new_root))
+        .flatten();
+    if let Some(why) = &behind {
+        copy_pull::report(app, &plan.original, why);
     }
-    settle_copy(app, plan, marks, true, reinstall_deps)
+    settle_copy(app, plan, marks, true, reinstall_deps)?;
+    Ok(behind)
 }
 
 fn is_linked_checkout(root: &Path) -> bool {
@@ -914,12 +898,12 @@ pub(crate) fn copy_folder(
         );
     }
 
-    if let Err(e) = cp_clone(plan.source_root(), new_root, skip_node_modules) {
+    let prune = Prune::of(plan.source_root(), skip_node_modules);
+    if let Err(e) = cp_clone(plan.source_root(), new_root, &prune) {
         let _ = std::fs::remove_dir_all(new_root);
         return Err(e);
     }
-    // Drop worktree registrations copied from the source (stale refs).
-    let _ = std::fs::remove_dir_all(new_root.join(".git").join("worktrees"));
+    crate::copy_git::settle(plan.source_root(), new_root, prune.repos());
 
     if exclude_uncommitted {
         if let Err(e) = strip_uncommitted(new_root) {
@@ -1141,6 +1125,12 @@ impl From<CopyFailure> for String {
     }
 }
 
+pub(crate) struct Copied {
+    pub name: String,
+    /// Why Pull latest left it on the original's commit, when it did.
+    pub behind: Option<String>,
+}
+
 pub(crate) fn duplicate_one(
     app: &AppHandle,
     name: &str,
@@ -1149,9 +1139,9 @@ pub(crate) fn duplicate_one(
     reinstall_deps: bool,
     pull_latest: bool,
     folder_id: Option<&str>,
-) -> Result<String, CopyFailure> {
+) -> Result<Copied, CopyFailure> {
     let plan = prepare_duplicate(name, folder_id)?;
-    run_duplicate(
+    let behind = run_duplicate(
         app,
         &plan,
         marks,
@@ -1160,7 +1150,10 @@ pub(crate) fn duplicate_one(
         pull_latest,
     )
     .map_err(|e| CopyFailure::of(&plan, e))?;
-    Ok(plan.new_name)
+    Ok(Copied {
+        name: plan.new_name,
+        behind,
+    })
 }
 
 pub(crate) fn duplicate_worktree_one(
@@ -1200,6 +1193,7 @@ pub fn duplicate_project(
         pull_latest,
         folder_id.as_deref(),
     )
+    .map(|copy| copy.name)
     .map_err(String::from)
 }
 
@@ -1343,6 +1337,7 @@ pub fn start_duplicate_project(
             reinstall_deps,
             pull_latest,
         )
+        .map(drop)
     }))
 }
 
@@ -1392,7 +1387,7 @@ pub fn duplicate_projects(
             pull_latest,
             None,
         ) {
-            Ok(new_name) => created.push(new_name),
+            Ok(copy) => created.push(copy.name),
             Err(e) => {
                 if created.is_empty() {
                     return Err(e.message);
@@ -1531,6 +1526,7 @@ pub fn move_project_root(
     if config::duplicates_of(&name)?
         .into_iter()
         .any(|duplicate| config::peek_worktree(&duplicate))
+        || !copy_worktrees::made_from(&name).is_empty()
     {
         return Err("Remove this project's Git worktrees before moving its folder.".into());
     }
@@ -1571,6 +1567,9 @@ pub fn move_project_root(
 // ---- remove -----------------------------------------------------------------
 
 fn worktree_repository_root(info: &SrcInfo) -> Option<PathBuf> {
+    if let Some(repository) = copy_worktrees::repository(Path::new(&info.root)) {
+        return Some(repository);
+    }
     let parent_root = info.parent.as_deref().and_then(|parent| {
         let (root, is_remote) = config::project_root(parent).ok()?;
         (!is_remote && !root.trim().is_empty() && Path::new(&root).exists())
@@ -1629,6 +1628,9 @@ fn remove_one(
     if info.as_ref().is_some_and(|i| i.worktree) && worktree_root.is_none() {
         return Err("Could not find the Git repository for this worktree.".into());
     }
+    if is_duplicate && worktree_root.is_none() {
+        copy_worktrees::ensure_none_made_from(name)?;
+    }
 
     // Stop the running session before deleting files (session name == file name
     // for created projects), then tear down port forwards/poller + sync mirror.
@@ -1660,7 +1662,8 @@ fn remove_one(
     crate::workchoice::forget(name);
 
     if is_duplicate {
-        if info.as_ref().is_some_and(|i| i.worktree) {
+        let is_worktree = info.as_ref().is_some_and(|i| i.worktree);
+        if is_worktree && !copy_worktrees::is_orphan(Path::new(&root)) {
             let branch = match info.as_ref().and_then(|i| i.worktree_branch.clone()) {
                 // Named like the forge names its own, so another branch may have the
                 // name now; git's link to the issue or pull request tells them apart.
@@ -1779,7 +1782,7 @@ fn cascade_remove(
     name: &str,
     cleanup_of: impl Fn(&str) -> Option<Cleanup>,
 ) -> Result<(), String> {
-    for copy in config::duplicates_of(name)? {
+    for copy in copy_worktrees::worktrees_first(config::duplicates_of(name)?) {
         remove_one(app, &copy, cleanup_of(&copy))?;
     }
     remove_one(app, name, None)?;
@@ -1804,7 +1807,7 @@ pub fn remove_project_cascade(app: AppHandle, name: String) -> Result<(), String
 #[tauri::command(async)]
 pub fn remove_projects(app: AppHandle, names: Vec<String>) -> Result<Vec<String>, String> {
     let mut failed = Vec::new();
-    for name in &names {
+    for name in &copy_worktrees::worktrees_first(names) {
         if remove_one(&app, name, copy_scripts::cleanup_of(name)).is_err() {
             failed.push(name.clone());
         }
@@ -2029,7 +2032,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let src = tmp.path().join("src");
         make_src(&src);
-        cp_clone(&src, &tmp.path().join("dst"), skip_node_modules).unwrap();
+        let prune = Prune::of(&src, skip_node_modules);
+        cp_clone(&src, &tmp.path().join("dst"), &prune).unwrap();
         tmp
     }
 

@@ -1,24 +1,21 @@
 package cx.lpm.mobile.wear.answer
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import cx.lpm.mobile.core.watch.WatchButton
 import cx.lpm.mobile.core.watch.WatchItem
 import cx.lpm.mobile.wear.R
+import cx.lpm.mobile.wear.ui.RoundList
+import cx.lpm.mobile.wear.ui.TITLE_WIDTH
 import cx.lpm.mobile.wear.ui.WearColors
+import cx.lpm.mobile.wear.ui.edgeScaled
 
 /**
  * An item opened from the list (iOS `AnswerView`): what it asks, then its buttons.
@@ -37,52 +34,49 @@ fun AnswerScreen(
         AnswerOutcomeView(done, to = item.from, onDone = onDone, modifier = modifier)
         return
     }
-    val list = rememberTransformingLazyColumnState()
-    ScreenScaffold(scrollState = list, modifier = modifier) { padding ->
-        TransformingLazyColumn(state = list, contentPadding = padding) {
+    RoundList(modifier) {
+        // Centered: the top of a round screen is too narrow for text from the left edge.
+        item {
+            ItemLabel(
+                item,
+                Modifier.fillMaxWidth().edgeScaled(this, TITLE_WIDTH).padding(horizontal = 24.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+        item {
+            Text(
+                item.headline,
+                modifier = Modifier.fillMaxWidth().edgeScaled(this).padding(horizontal = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center
+            )
+        }
+        if (item.details.isNotEmpty()) {
+            item { ItemDetails(item, Modifier.edgeScaled(this)) }
+        }
+        state.problem?.let { problem ->
             item {
-                // Centered: the top of a round screen is too narrow for text from the left edge.
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ItemLabel(
-                        item,
-                        Modifier.padding(horizontal = 24.dp),
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        item.headline,
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center
-                    )
-                    if (item.details.isNotEmpty()) ItemDetails(item)
-                }
+                Text(
+                    problem,
+                    modifier = Modifier.fillMaxWidth().edgeScaled(this),
+                    color = WearColors.red,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
             }
-            state.problem?.let { problem ->
-                item {
-                    Text(
-                        problem,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = WearColors.red,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+        }
+        if (item.buttons.isEmpty()) {
             item {
-                if (item.buttons.isEmpty()) {
-                    Text(
-                        stringResource(R.string.wear_answer_on_phone),
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center
-                    )
-                } else {
-                    AnswerButtons(item, state.pressed, onPress)
-                }
+                Text(
+                    stringResource(R.string.wear_answer_on_phone),
+                    modifier = Modifier.fillMaxWidth().edgeScaled(this),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
             }
+        } else {
+            answerButtons(item, state.pressed, onPress)
         }
     }
 }

@@ -2516,6 +2516,8 @@ fn start_git_watch(
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel::<()>();
     let root = path.clone();
+    let outside = crate::gitoutside::OutsideGit::of(&root);
+    let git = outside.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         if let Ok(ev) = res {
             if crate::watchfilter::is_read_only(&ev) {
@@ -2523,7 +2525,9 @@ fn start_git_watch(
             }
             for p in &ev.paths {
                 let full = p.to_string_lossy();
-                if !crate::git::should_ignore(&root, &full) {
+                if !crate::git::should_ignore(&root, &full)
+                    || git.as_ref().is_some_and(|g| g.moved(&full))
+                {
                     let _ = tx.send(());
                     break;
                 }
@@ -2534,6 +2538,9 @@ fn start_git_watch(
     watcher
         .watch(std::path::Path::new(&path), RecursiveMode::Recursive)
         .map_err(|e| e.to_string())?;
+    if let Some(git) = outside {
+        git.watch(&mut watcher);
+    }
 
     let (project, out, thread_stop) = (project.to_string(), out.clone(), stop.clone());
     std::thread::spawn(move || loop {

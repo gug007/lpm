@@ -62,6 +62,30 @@ fn a_project_reached_through_a_link_is_still_the_project() {
     assert_eq!(found.rel.as_deref(), Some("a.txt"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_that_leaves_the_project_says_so() {
+    use std::os::unix::fs::symlink;
+    let (dir, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(other.path().join("key"), "x").unwrap();
+    std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+    symlink("a.txt", dir.path().join("inside")).unwrap();
+    symlink(other.path().join("key"), dir.path().join("out")).unwrap();
+    symlink(other.path(), dir.path().join("folder")).unwrap();
+    let at = |path: &str| {
+        let found = locate_path(root_of(&dir), path.into()).unwrap();
+        (found.rel, found.leads_out)
+    };
+    assert_eq!(at("a.txt"), (Some("a.txt".into()), false));
+    assert_eq!(at("inside"), (Some("inside".into()), false));
+    assert_eq!(at("out"), (Some("out".into()), true));
+    assert_eq!(at("folder/key"), (Some("folder/key".into()), true));
+    assert_eq!(at("gone"), (Some("gone".into()), false));
+
+    symlink("/dev/zero", dir.path().join("endless")).unwrap();
+    assert_eq!(at("endless"), (Some("endless".into()), true));
+}
+
 #[test]
 fn tells_files_from_folders_and_nothing() {
     let dir = tempfile::tempdir().unwrap();
@@ -238,6 +262,38 @@ mod scripts {
             assert_eq!(found.rel.as_deref(), rel);
             std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
+    }
+
+    #[test]
+    fn locate_follows_a_link_to_where_the_file_really_is() {
+        use std::os::unix::fs::symlink;
+        let (_top, project, home) = host();
+        symlink("it's.ts", project.join("src/near")).unwrap();
+        symlink("../src/near", project.join("src/twice")).unwrap();
+        symlink(home.join(".config/app.json"), project.join("out")).unwrap();
+        symlink("../out", project.join("src/chain")).unwrap();
+        symlink(home.join(".config"), project.join("conf")).unwrap();
+        symlink("/dev/zero", project.join("endless")).unwrap();
+        let at = |typed: &str| {
+            parse_located(&run(LOCATE_SCRIPT, &project, &home, &[typed]), typed).unwrap()
+        };
+        for (typed, leads_out) in [
+            ("src/it's.ts", false),
+            ("src/near", false),
+            ("src/twice", false),
+            ("out", true),
+            ("src/chain", true),
+            ("conf/app.json", true),
+            ("conf", true),
+            ("endless", true),
+        ] {
+            let found = at(typed);
+            assert_eq!(
+                (found.rel.as_deref(), found.leads_out),
+                (Some(typed), leads_out)
+            );
+        }
+        assert_eq!(at("endless").kind, PathKind::Missing);
     }
 
     #[test]

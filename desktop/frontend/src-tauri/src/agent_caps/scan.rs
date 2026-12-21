@@ -179,7 +179,8 @@ fn skills_in(cli: &str, scope: &str, dir: &Path, owner: &str, out: &mut AgentCap
     }
 }
 
-/// Flat or nested `*.md`, named by file stem.
+/// Flat or nested `*.md`. A command is named as it is run, its folders included
+/// (`ops/restart.md` is `ops:restart`); a subagent by its file alone.
 fn markdown_in(cli: &str, kind: &str, scope: &str, dir: &Path, out: &mut AgentCapabilities) {
     root_of(cli, kind, scope, dir, out);
     markdown_files(cli, kind, scope, dir, "", out);
@@ -193,16 +194,15 @@ fn markdown_files(
     owner: &str,
     out: &mut AgentCapabilities,
 ) {
-    let pattern = dir.join("**/*.md");
-    let Ok(paths) = glob::glob(&pattern.to_string_lossy()) else {
-        return;
-    };
-    for path in paths.filter_map(Result::ok) {
-        let Some(name) = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .map(str::to_string)
-        else {
+    for path in crate::aigen::glob_md(dir) {
+        let name = if kind == KIND_COMMAND {
+            crate::agent_command_files::command_name(dir, &path)
+        } else {
+            path.file_stem()
+                .and_then(|s| s.to_str())
+                .map(str::to_string)
+        };
+        let Some(name) = name else {
             continue;
         };
         let (description, manual, bytes) = describe(&path);
@@ -295,7 +295,7 @@ pub(super) fn claude(
     // commands and subagents with it. Reporting them as loading is the exact
     // failure this pane exists to catch — and it would put their descriptions
     // in the token estimate too.
-    for (plugin, install_path, enabled) in plugins::installed_plugins(home) {
+    for (plugin, install_path, enabled) in plugins::installed_plugins(home, root) {
         let first = out.items.len();
         skills_in(
             "claude",
@@ -365,6 +365,19 @@ mod tests {
         super::describe_content(content).1
     }
 
+    #[test]
+    fn a_folder_with_brackets_in_its_name_is_read_like_any_other() {
+        let tmp = tempdir().unwrap();
+        let dir = tmp.path().join("checkout [v2]/.claude/commands");
+        std::fs::create_dir_all(dir.join("git")).unwrap();
+        std::fs::write(dir.join("ship.md"), "Ship it").unwrap();
+        std::fs::write(dir.join("git/sync.md"), "Sync it").unwrap();
+        let mut out = AgentCapabilities::default();
+        super::markdown_files("claude", super::KIND_COMMAND, "project", &dir, "", &mut out);
+        let names: Vec<&str> = out.items.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["git:sync", "ship"]);
+    }
+
     /// Builds a one-skill root and reports what the scan makes of it.
     fn scanned_manual(cli: &str, skill_md: &str, opt_out: Option<&str>) -> bool {
         let root = tempdir().unwrap();
@@ -383,6 +396,26 @@ mod tests {
             .find(|c| c.name == "deploy")
             .expect("the skill was not listed")
             .manual
+    }
+
+    #[test]
+    fn a_command_in_a_folder_is_named_as_it_is_run() {
+        let root = tempdir().unwrap();
+        for folder in ["db", "ops"] {
+            std::fs::create_dir_all(root.path().join(folder)).unwrap();
+            std::fs::write(root.path().join(folder).join("restart.md"), OPEN).unwrap();
+        }
+        std::fs::write(root.path().join("fix.md"), OPEN).unwrap();
+
+        let names = |kind: &str| {
+            let mut out = AgentCapabilities::default();
+            super::markdown_in("claude", kind, "project", root.path(), &mut out);
+            let mut names: Vec<String> = out.items.iter().map(|c| c.name.clone()).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(super::KIND_COMMAND), ["db:restart", "fix", "ops:restart"]);
+        assert_eq!(names(super::KIND_SUBAGENT), ["fix", "restart", "restart"]);
     }
 
     #[test]

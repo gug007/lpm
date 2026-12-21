@@ -35,6 +35,7 @@ import { NotesComposer, type PendingAttachment } from "./notes/NotesComposer";
 import { NotesDaySeparator } from "./notes/NotesDaySeparator";
 import { NotesSearchBar } from "./notes/NotesSearchBar";
 import { NotesSearchResults } from "./notes/NotesSearchResults";
+import { NotesUnavailable } from "./notes/NotesUnavailable";
 import { buildDayGroups } from "./notes/notesFormat";
 import { buildHighlighter } from "./notes/notesHighlight";
 
@@ -196,7 +197,8 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
     // Gate on the debounced value so a mid-typing render doesn't fire an
     // empty-query request before the user has settled.
     enabled: visible && trimmedSearch.length > 0,
-    staleTime: 30_000,
+    // Notes change between two searches for the same words, here or on a phone.
+    staleTime: 0,
   });
   const hits = useMemo<notes.SearchHit[]>(
     () => searchQuery.data ?? [],
@@ -485,6 +487,9 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
     createChatMutation.mutate("General");
   }, [chatsQuery.isSuccess, chats.length, createChatMutation, projectName]);
 
+  // The chat list stays in reach beside open search results.
+  const refreshSearch = () => void qc.invalidateQueries({ queryKey: ["notes", projectName, "search"] });
+
   const renameChatMutation = useMutation({
     mutationFn: async (input: { id: string; title: string }) => {
       await NotesRenameChat(projectName, input.id, input.title);
@@ -496,6 +501,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
           c.id === id ? notes.Chat.createFrom({ ...c, title }) : c,
         ),
       );
+      refreshSearch();
     },
     onError: (err) => toast.error(`Rename: ${err}`),
   });
@@ -511,6 +517,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
       );
       qc.removeQueries({ queryKey: messagesKey(projectName, id) });
       if (activeChatID === id) setActiveChatID(null);
+      refreshSearch();
     },
     onError: (err) => toast.error(`Delete chat: ${err}`),
   });
@@ -667,7 +674,9 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
               onScroll={handleScroll}
               className={`-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-3 ${searchOn ? "hidden" : ""}`}
             >
-              {isEmpty ? (
+              {chatsQuery.isError ? (
+                <NotesUnavailable error={chatsQuery.error} />
+              ) : isEmpty ? (
                 <div className="flex flex-1 items-center justify-center">
                   <EmptyState
                     icon={<MessageSquare size={20} strokeWidth={1.8} />}

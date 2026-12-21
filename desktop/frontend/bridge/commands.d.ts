@@ -310,6 +310,7 @@ export function IsTerminalRemote(...args: any[]): Promise<any>;
 export function TerminalExists(...args: any[]): Promise<boolean>;
 export function AdoptTerminal(...args: any[]): Promise<boolean>;
 export function ShowTerminal(...args: any[]): Promise<boolean>;
+export function TerminalEnding(...args: any[]): Promise<{ code: number; output: string } | null>;
 export function UnclaimedTerminals(...args: any[]): Promise<string[]>;
 export function TerminalsSurviveQuit(...args: any[]): Promise<boolean>;
 export function ListProjectTerminals(...args: any[]): Promise<any>;

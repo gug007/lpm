@@ -44,7 +44,7 @@ export const DUPLICATE_LIMITS: {
   {
     icon: FolderX,
     title: "Folders named like build output are skipped",
-    body: "Folders such as .next, dist, build, out and target are left out at any depth, even when Git tracks them.",
+    body: "Folders such as .next, dist, build, out and target are left out at any depth, unless Git tracks files in them. Outside a Git repository they go by name alone.",
   },
   {
     icon: Trash2,

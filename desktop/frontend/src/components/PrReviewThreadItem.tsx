@@ -2,10 +2,9 @@ import { useState, type KeyboardEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 import { ReplyToReviewThread, ResolveReviewThread } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
-import { joinAbs } from "../path";
 import { isMac } from "../platform";
 import { relativeTime } from "../relativeTime";
-import { openFileViewer } from "../store/fileViewer";
+import { openRepoFile } from "../repoFileOpen";
 import type { ReviewThread } from "../types";
 
 const ACTION =
@@ -39,12 +38,7 @@ export function PrReviewThreadItem({
 
   const openFile = () => {
     onClose();
-    openFileViewer({
-      absPath: joinAbs(projectPath, thread.path),
-      line: thread.line ?? 0,
-      col: thread.line ? 1 : 0,
-      projectRoot: projectPath,
-    });
+    void openRepoFile(projectPath, thread.path, { line: thread.line ?? 0, fromTop: true });
   };
 
   const send = () => {

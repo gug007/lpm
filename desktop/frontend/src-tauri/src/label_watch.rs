@@ -59,6 +59,8 @@ pub fn watch(project: &str, action: &str, root: &str) {
 
 fn start(root: &str) -> Option<RecommendedWatcher> {
     let key = root.to_string();
+    let outside = crate::gitoutside::OutsideGit::of(root);
+    let git = outside.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         let Ok(ev) = res else {
             return;
@@ -66,10 +68,10 @@ fn start(root: &str) -> Option<RecommendedWatcher> {
         if crate::watchfilter::is_read_only(&ev) {
             return;
         }
-        let relevant = ev
-            .paths
-            .iter()
-            .any(|p| !crate::git::should_ignore(&key, &p.to_string_lossy()));
+        let relevant = ev.paths.iter().any(|p| {
+            let full = p.to_string_lossy();
+            !crate::git::should_ignore(&key, &full) || git.as_ref().is_some_and(|g| g.moved(&full))
+        });
         if relevant {
             changed()
                 .lock()
@@ -81,6 +83,9 @@ fn start(root: &str) -> Option<RecommendedWatcher> {
     watcher
         .watch(std::path::Path::new(root), RecursiveMode::Recursive)
         .ok()?;
+    if let Some(git) = outside {
+        git.watch(&mut watcher);
+    }
     Some(watcher)
 }
 

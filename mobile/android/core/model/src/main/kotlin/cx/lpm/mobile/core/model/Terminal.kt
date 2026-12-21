@@ -16,6 +16,8 @@ data class TerminalInfo(
     // The AI CLI this terminal runs (e.g. "claude"), as detected by the desktop;
     // empty for a plain shell or an older server.
     val cli: String,
+    // That agent quit or crashed, and the tab is back at its shell.
+    val agentEnded: Boolean = false,
     // What the desktop's tab menu offers for this tab; false from an older server.
     val canFork: Boolean = false,
     val canForkCopy: Boolean = false,
@@ -44,6 +46,8 @@ data class TerminalInfo(
     /** The tab's name as its row shows it, led by the tab's emoji. */
     val title: String get() = if (emoji.isEmpty()) label else "$emoji $label"
 
+    val agentRunning: Boolean get() = cli.isNotEmpty() && !agentEnded
+
     companion object {
         fun parse(o: JsonObject): TerminalInfo = TerminalInfo(
             id = o.string("id").orEmpty(),
@@ -55,6 +59,7 @@ data class TerminalInfo(
             pinned = o.bool("pinned") ?: false,
             emoji = o.string("emoji").orEmpty(),
             cli = o.string("cli").orEmpty(),
+            agentEnded = o.bool("agentEnded") ?: false,
             canFork = o.bool("canFork") ?: false,
             canForkCopy = o.bool("canForkCopy") ?: false,
             canContinueIn = o.bool("canContinueIn") ?: false,

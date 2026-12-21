@@ -24,6 +24,13 @@ EJECUTA TUS PROYECTOS
 • Bloquea tu equipo o ponlo en reposo, ahora o cuando terminen los agentes
 • Conecta varios equipos y cambia entre ellos; en una tableta, los proyectos y una pestaña lado a lado
 
+EN TU RELOJ CON WEAR OS
+• La app del reloj muestra cada agente y automatización que te espera: permite, rechaza o responde desde la muñeca, con la voz o con un toque
+• Una tarjeta (tile) muestra cuántos agentes te necesitan y qué pregunta el primero
+• Una complicación pone ese número en la esfera del reloj
+• Talk: di qué debe pasar, revisa el plan y apruébalo
+• Funciona con lpm Link en tu teléfono cerca
+
 PRIVADA POR DISEÑO
 • Solo habla con los equipos que conectas, por TLS fijado al certificado propio de cada uno
 • La salida de la terminal, el código y los prompts van directamente entre tu teléfono y tu equipo, sin pasar por un servidor nuestro

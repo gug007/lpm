@@ -73,7 +73,10 @@ fn minutes_or_zero(text: &str) -> Result<u64, RunError> {
         None if rest.is_empty() => 0,
         _ => return Err(usage(&text)),
     };
-    Ok(hours * 60 + mins)
+    hours
+        .checked_mul(60)
+        .and_then(|m| m.checked_add(mins))
+        .ok_or_else(|| usage(&text))
 }
 
 /// `18:00` or `9:30`, as the app reads it: the next time the clock shows it.
@@ -174,6 +177,7 @@ mod tests {
         assert!(minutes("soon").is_err());
         assert!(minutes("1h30").is_err());
         assert!(minutes("h").is_err());
+        assert!(minutes("307445734561825861h").is_err());
     }
 
     #[test]

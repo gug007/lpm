@@ -506,15 +506,7 @@ impl Report {
 }
 
 fn validate_candidate(ctx: &Ctx, target: &ConfigTarget, path: &Path, source: &str) -> Report {
-    let value: Value = match serde_norway::from_str(source) {
-        Ok(value) => value,
-        Err(error) => {
-            let mut report = Report::new();
-            report.error("config", format!("invalid YAML: {error}"));
-            return report;
-        }
-    };
-    let mut report = validate_value(ctx, path, target.layer.kind(), &value);
+    let mut report = source_report(ctx, path, target.layer.kind(), source);
     if !report.errors.is_empty() {
         return report;
     }
@@ -613,17 +605,31 @@ fn effective_report(project: &ResolvedProject) -> Report {
     report
 }
 
+fn source_report(ctx: &Ctx, path: &Path, kind: ConfigKind, source: &str) -> Report {
+    match serde_norway::from_str::<Value>(source) {
+        Ok(value) => validate_value(ctx, path, kind, &value),
+        Err(error) => {
+            let mut report = Report::new();
+            report.error("config", format!("invalid YAML: {error}"));
+            report
+        }
+    }
+}
+
+fn file_report(ctx: &Ctx, path: &Path, source: &str) -> Report {
+    let kind = config_kind(ctx, path);
+    let mut report = source_report(ctx, path, kind, source);
+    if kind == ConfigKind::Project && report.errors.is_empty() {
+        validate_effective_project(ctx, path, &mut report);
+    }
+    report
+}
+
 fn validate(ctx: &Ctx, path: &Path, as_json: bool) -> Result<(), RunError> {
     let path = absolute_path(path)?;
     let source = std::fs::read_to_string(&path)
         .map_err(|e| RunError::NotFound(format!("{}: {e}", path.display())))?;
-    let value: Value = serde_norway::from_str(&source)
-        .map_err(|e| RunError::Internal(format!("{}: invalid YAML: {e}", path.display())))?;
-    let kind = config_kind(ctx, &path);
-    let mut report = validate_value(ctx, &path, kind, &value);
-    if kind == ConfigKind::Project && report.errors.is_empty() {
-        validate_effective_project(ctx, &path, &mut report);
-    }
+    let report = file_report(ctx, &path, &source);
     let valid = report.errors.is_empty();
     if as_json {
         print_json(&json!({
@@ -1679,6 +1685,14 @@ mod tests {
         };
         std::fs::create_dir_all(ctx.projects_dir()).unwrap();
         (dir, ctx)
+    }
+
+    #[test]
+    fn broken_yaml_is_reported_like_any_other_error() {
+        let (_dir, ctx) = context();
+        let report = file_report(&ctx, &ctx.project_path("web"), "services:\n  web: [npm run dev\n");
+        assert_eq!(report.errors.len(), 1);
+        assert!(report.errors[0].starts_with("config: invalid YAML: "), "{:?}", report.errors);
     }
 
     #[test]

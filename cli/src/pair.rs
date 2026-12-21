@@ -34,7 +34,7 @@ pub fn run(
     } else {
         "peer_pair".to_string()
     };
-    let reply = control::send_command(ctx, &command)?;
+    let reply = control::send_command(ctx, &command).map_err(refused_address)?;
     let value = control::parse_json(&reply)?;
 
     if json {
@@ -74,6 +74,15 @@ pub fn run(
         println!("tunnel or a private network, pair over that address instead.");
     }
     Ok(())
+}
+
+fn refused_address(error: RunError) -> RunError {
+    match error {
+        RunError::Internal(msg) if msg.starts_with("can't listen on ") => RunError::NotFound(
+            format!("{msg}\npass --bind <address> with one it has, or --lan for every interface"),
+        ),
+        error => error,
+    }
 }
 
 /// The address the host listens on now. A pair without --lan or --bind keeps
@@ -300,6 +309,14 @@ fn platform_suffix(row: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_address_this_computer_lacks_is_a_mistake_in_the_command() {
+        let refused = |msg: &str| refused_address(RunError::Internal(msg.into()));
+        let bad = refused("can't listen on 192.0.2.1: this computer has no such address");
+        assert!(matches!(bad, RunError::NotFound(_)));
+        assert!(matches!(refused("disk full"), RunError::Internal(_)));
+    }
 
     #[test]
     fn the_listening_note_follows_the_address_in_use() {

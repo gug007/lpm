@@ -119,7 +119,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       {
         verdict: "yes",
         value: "Copied",
-        detail: "Except folders named like caches: .next, dist, build, out, target",
+        detail: "Except build output and caches Git doesn't track: .next, dist, build, out, target",
       },
     ],
   },

@@ -131,14 +131,8 @@ fn debounce_and_push(inbox: Receiver<String>, out: SyncSender<String>) {
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        for root in std::mem::take(&mut pending) {
-            let now = Instant::now();
-            if last_checked
-                .get(&root)
-                .is_some_and(|t| now.duration_since(*t) < MIN_GAP)
-            {
-                continue;
-            }
+        let now = Instant::now();
+        for root in take_due(&mut pending, &last_checked, now) {
             last_checked.insert(root.clone(), now);
             let Some(state) = fingerprint(&root) else {
                 continue;
@@ -158,6 +152,23 @@ fn debounce_and_push(inbox: Receiver<String>, out: SyncSender<String>) {
             sent.insert(root, state);
         }
     }
+}
+
+/// The folders whose rate limit has passed. The rest stay pending and are asked
+/// about once it has: dropping one would hide the change from the follower until
+/// its next heartbeat.
+fn take_due(
+    pending: &mut HashSet<String>,
+    last_checked: &HashMap<String, Instant>,
+    now: Instant,
+) -> HashSet<String> {
+    let (wait, due) = std::mem::take(pending).into_iter().partition(|root| {
+        last_checked
+            .get(root)
+            .is_some_and(|t| now.duration_since(*t) < MIN_GAP)
+    });
+    *pending = wait;
+    due
 }
 
 fn fingerprint(root: &str) -> Option<(String, String)> {
@@ -247,6 +258,21 @@ mod tests {
         assert!(!owns("/Users/dev/app/dist/bundle.js"));
         assert!(!owns("/Users/dev/app/packages/web/node_modules/x/y.js"));
         assert!(!owns("/Users/dev/app/.next/cache/thing"));
+    }
+
+    #[test]
+    fn a_change_inside_the_rate_limit_waits_for_it_instead_of_being_dropped() {
+        let checked = Instant::now();
+        let last_checked = HashMap::from([("busy".to_string(), checked)]);
+        let mut pending = HashSet::from(["busy".to_string(), "quiet".to_string()]);
+
+        let soon = take_due(&mut pending, &last_checked, checked + MIN_GAP / 2);
+        assert_eq!(soon, HashSet::from(["quiet".to_string()]));
+        assert_eq!(pending, HashSet::from(["busy".to_string()]));
+
+        let later = take_due(&mut pending, &last_checked, checked + MIN_GAP);
+        assert_eq!(later, HashSet::from(["busy".to_string()]));
+        assert!(pending.is_empty());
     }
 
     #[test]

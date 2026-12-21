@@ -6,9 +6,12 @@ import {
 } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
 import type { main } from "../../../bridge/models";
+import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
 import { openPortInLpm } from "../../portLinks";
 import { PortForwardIcon } from "../icons";
 import { PortsPopover } from "./PortsPopover";
+
+const PANEL_WIDTH = 448;
 
 interface PortsButtonProps {
   projectName: string;
@@ -18,6 +21,11 @@ export function PortsButton({ projectName }: PortsButtonProps) {
   const [showPopover, setShowPopover] = useState(false);
   const [forwards, setForwards] = useState<main.PortForward[]>([]);
   const [suggestions, setSuggestions] = useState<number[]>([]);
+  const panel = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
+    open: showPopover,
+    onClose: () => setShowPopover(false),
+    width: PANEL_WIDTH,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +80,7 @@ export function PortsButton({ projectName }: PortsButtonProps) {
   const active = showPopover || forwardCount > 0;
 
   return (
-    <div className="relative" style={{ "--app-draggable": "no-drag" } as React.CSSProperties}>
+    <div ref={panel.triggerRef} style={{ "--app-draggable": "no-drag" } as React.CSSProperties}>
       <button
         onClick={() => setShowPopover((v) => !v)}
         aria-label="Forwarded ports"
@@ -95,8 +103,10 @@ export function PortsButton({ projectName }: PortsButtonProps) {
           </span>
         )}
       </button>
-      {showPopover && (
+      {showPopover && panel.style && (
         <PortsPopover
+          panelRef={panel.panelRef}
+          style={panel.style}
           projectName={projectName}
           forwards={forwards}
           suggestions={suggestions}

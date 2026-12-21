@@ -15,6 +15,7 @@ macro_rules! all_command_handlers {
             ack_terminal_data,
             adopt_terminal,
             show_terminal,
+            terminal_ending,
             unclaimed_terminals,
             terminals_survive_quit,
             set_attention_badge,

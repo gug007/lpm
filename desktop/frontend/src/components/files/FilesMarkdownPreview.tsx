@@ -9,6 +9,7 @@ import { joinAbs } from "../../path";
 import { markdownComponents } from "../MessageMarkdown";
 import { allowCallouts, remarkCallouts } from "../remarkCallouts";
 import { FilesMarkdownImage } from "./FilesMarkdownImage";
+import { scrollToAnchor } from "./markdownAnchor";
 import { markdownTarget } from "./markdownLinks";
 
 export interface MarkdownPreviewOptions {
@@ -57,6 +58,10 @@ export function FilesMarkdownPreview({
               e.preventDefault();
               if (target?.kind === "external") BrowserOpenURL(target.url);
               else if (target?.kind === "file") onOpenFile(target.path);
+              else if (href) {
+                const page = e.currentTarget.closest<HTMLElement>("[data-files-preview]");
+                if (page) scrollToAnchor(page, href);
+              }
             }}
             className="text-[var(--accent-blue,#3b82f6)] underline hover:opacity-80"
           >

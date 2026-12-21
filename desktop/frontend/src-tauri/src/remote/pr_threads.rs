@@ -1,6 +1,8 @@
 //! The review comments still open on the branch's pull request, for the
 //! phone's Review sheet: listed, replied to and resolved as the desktop's PR
 //! card does (review_threads.rs).
+use crate::phonefile::repo_file;
+use crate::review_threads::ReviewThreads;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 
@@ -17,9 +19,7 @@ pub(super) fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
         let number = v["number"].as_u64().unwrap_or_default();
         let root = crate::config::project_root(&project).map(|(root, _)| root);
         let mut reply = match verb.as_str() {
-            "gitReviewThreads" => match root
-                .and_then(|root| crate::review_threads::pull_request_threads(root, number))
-            {
+            "gitReviewThreads" => match root.and_then(|root| open_threads(root, number)) {
                 Ok(open) => {
                     json!({ "t": verb, "ok": true, "threads": open.threads, "prompt": open.prompt })
                 }
@@ -50,6 +50,16 @@ pub(super) fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
         }
         let _ = out.try_send(reply.to_string());
     });
+}
+
+/// A comment's file goes out as a path the phone can ask for, or empty when it
+/// leads out of the project: the phone then shows no file to open.
+fn open_threads(root: String, number: u64) -> Result<ReviewThreads, String> {
+    let mut open = crate::review_threads::pull_request_threads(root.clone(), number)?;
+    for thread in &mut open.threads {
+        thread.path = repo_file(&root, &thread.path).unwrap_or_default();
+    }
+    Ok(open)
 }
 
 fn answer(verb: &str, r: Result<(), String>) -> Value {

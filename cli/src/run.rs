@@ -168,6 +168,9 @@ pub fn run(
             ));
             action_name = Some(resolved);
         }
+        (None, Some(c)) if c.trim().is_empty() => {
+            return Err(RunError::NotFound("--command needs a command to run".into()))
+        }
         (None, Some(c)) => {
             line.push_str(&text_opt("command", c));
             command_str = Some(c.to_string());

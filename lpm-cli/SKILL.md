@@ -1,6 +1,6 @@
 ---
 name: lpm-cli
-version: 1.26.3
+version: 1.26.5
 description: "Operate lpm projects with the `lpm` CLI: start or stop projects or services, see logs and agent status, run actions, manage automations, to-dos and lpm `/name` skills, duplicate projects, create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps sign-ins. Use for lpm runtime state, automations, to-dos, skills, images, audio, websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
@@ -33,7 +33,7 @@ description: "Operate lpm projects with the `lpm` CLI: start or stop projects or
 - `lpm ports [--computers] [--json]` — every TCP port this machine listens on, with the project and service holding it, or the process name and PID when nothing of lpm's does (empty `project` in `--json`). `--computers` adds each connected paired computer's ports. Check it before freeing a port by hand: a port held by an lpm service is freed with `lpm service <name> stop`, not by killing its process.
 - `lpm start [project] [--profile X]` / `lpm stop [project]` — start / stop a project's services. `--profile` takes one the project declares (or `default`); any other exits `2` listing them. `start` always starts them; when packages, an env file, a tool or a local database they need is missing, or another project or process holds one of their ports, it also says so on stderr (`missing` in `--json`).
 - `lpm service <name> start|stop|restart [-p proj]` — one service. `restart` stops the run still going first, then runs the command again in the same pane.
-- `lpm wait [project | -p proj] [--service X | --port N | --agent] [--timeout 60]` — block until ready: a service with a `ready` check when that check passes, otherwise when its port listens (in a copy whose original sets `copyPorts`, the copy's own port); a service whose command ended (crashed or exited) is not ready until it runs again; `--port` takes 1–65535 (any other exits `2`); `--agent` waits until an agent reports after the wait starts and none is still working (your own tab is ignored).
+- `lpm wait [project | -p proj] [--service X | --port N | --agent] [--timeout 60]` — block until ready: a service with a `ready` check when that check passes, otherwise when its port listens (in a copy whose original sets `copyPorts`, the copy's own port); a service whose command ended (crashed or exited) is not ready until it runs again; `--port` takes 1–65535 and `--timeout` 1–3600 seconds (any other exits `2`); `--agent` waits until an agent reports after the wait starts and none is still working (your own tab is ignored).
 - `lpm duplicate [project] [-n N] [--label TEXT]... [--about TEXT]... [--group X] [--run ACTION | --command CMD] [--prompt TEXT] [--include-uncommitted | --exclude-uncommitted]` — create parallel working directories. Copies share the original's ports unless its config sets `copyPorts` (see `lpm-config`); then `lpm project <copy>` shows each copy's own. When the original or its repo sets `copySetup`, that script runs in each copy before the command returns, for up to 30 minutes; if it fails the copy stays and nothing starts in it, and one from `.lpm.yml` the user hasn't allowed in the app yet is skipped with a warning. Always pass a `--label` describing the copy's purpose so it's identifiable in the app — one repeated `--label` per copy in creation order, `<project-name>-<short-description>` style such as `lpm-fix-auth`. Only omit it when you genuinely can't infer a purpose. When the task came from a ticket, thread or pull request, also pass `--about` per copy (in the same order) with a line on what it's for and that link — the app shows the link's icon beside the copy's name. Output lists each copy's path.
 - `lpm worktree [project] [-n N] [--label TEXT]... [--about TEXT]... [--group X] [--run ACTION | --command CMD] [--prompt TEXT] [--issue NUMBER] [--reinstall-deps]` — create linked Git worktrees instead of standalone copies. The same labeling and `--about` guidance applies. Output lists each worktree's path.
 - `lpm archive <name> [--json]` / `lpm unarchive <name> [--json]` — take a project out of the app's sidebar, switcher and phone without removing it, or bring it back. Archiving stops its services and its copies' too, closes its terminals and pauses its automations; its config, notes, memory and folder stay. Unarchiving puts it back where it was, and its automations resume from now. Archive only when the user asks.
@@ -73,7 +73,7 @@ Automations are tasks the app runs on a schedule, or when CI fails, a service cr
 - `lpm automations edit <id> [-p proj | --global] [flags]` — change only the fields given; `--projects`, `--every-project`, or `--no-project` change where it runs, `--machines` which paired computers may run it.
 - `lpm automations remove <id> [-p proj | --global] [--delete-copies]` — delete it and its run history; `--delete-copies` also removes the copies its runs worked in. Only when the user asks.
 - `lpm automations run <id> [-p proj | --global]` — start a run now, fire-and-forget. It can edit code, make copies, and cost money; run one only when the user asks.
-- `lpm automations stop <id> [-p proj | --global]` — stop the current run.
+- `lpm automations stop <id> [-p proj | --global]` — stop the current run; exits `2` when none is running.
 - `lpm automations take-over <id> [-p proj | --global]` — stop a running Claude automation and carry its conversation on in a terminal tab, in the folder it was working in. Only when the user asks. It refuses inside an automation run.
 - `lpm automations disable <id>` / `enable <id>` `[-p proj | --global]` (aliases `pause` / `resume`) — pause or resume the schedule. Resuming never fires the runs missed while paused.
 - `lpm automations history <id> [-p proj | --global] [-n N] [--json]` — past runs with their outputs, newest first; each run's `at` timestamp identifies it.
@@ -138,7 +138,7 @@ In My Chrome mode (`lpm browser` says "use your Chrome"), the same address reach
 ### Token rules
 
 - After `lpm start`, use `lpm wait` — never a sleep or poll loop.
-- After queueing agent work, use `lpm wait --agent -p <copy> --timeout N` instead of polling `lpm status` in a loop.
+- After queueing agent work, use `lpm wait --agent -p <copy> --timeout N` instead of polling `lpm status` in a loop. Start it right after queueing: it only counts a turn that ends after it starts. When it times out saying none has reported since, the turn may already have ended; `lpm status <copy>` shows it.
 - When you hand work to a tab with `lpm run` and need nothing back from it, follow with `lpm close <id> --when-done` so the finished tab doesn't stay behind.
 - Read logs with a small `-n` first (e.g. `-n 30`); increase only if needed.
 - Read automation results with `lpm automations history <id> -n 1` first; AI runs can be long.
@@ -146,17 +146,17 @@ In My Chrome mode (`lpm browser` says "use your Chrome"), the same address reach
 
 ### Duplicate modes
 
-- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it.
+- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it. It pulls the latest commits first unless `--no-pull` is given; when it can't, the copy stays on the original's commit and stderr says why (`warning` in `--json`).
 - `lpm worktree` makes a linked Git checkout with its own branch and shared repository data. The source must be a local Git repository, its lpm root must equal the repository root, and it must have at least one commit.
 - A worktree starts at the source's current `HEAD` on an lpm-created `lpm/<copy-name>` branch. It does not include uncommitted changes.
 - `lpm worktree --issue 431` starts from an open GitHub issue (`gh` signed in) or GitLab issue (`glab`): the branch is named from it, such as `431-retry-failed-webhooks`, and a pull request lpm opens from that branch gets `Closes #431`. With `--run` or `--command`, the issue and its comments are the agent's prompt unless `--prompt` is given.
 - Git leaves ignored files out, so a worktree brings the ones the source project's `worktreeFiles` names (by default its `.env`-style local files); edit that key with `lpm-config` when the user wants a different set.
-- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly.
+- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly. A worktree made from a duplicate keeps its branch and commits in that duplicate's folder, so `lpm remove` refuses the duplicate until the worktree is removed.
 - If a standalone duplicate reports that the source is a linked Git checkout, retry with `lpm worktree`.
 
 ### Fan-out (parallel agents)
 
-`lpm duplicate -n 3 --label <proj>-<purpose> --label <proj>-<purpose> --label <proj>-<purpose> --run <action> --prompt "..."` clones the project into 3 labeled copies and queues the task in each. Then, per copy: `lpm wait --agent -p <copy>` until it settles, review its work at the printed path (e.g. `git diff` there), and `lpm remove <copy>`.
+`lpm duplicate -n 3 --label <proj>-<purpose> --label <proj>-<purpose> --label <proj>-<purpose> --run <action> --prompt "..."` clones the project into 3 labeled copies and queues the task in each. Then start `lpm wait --agent -p <copy>` for every copy at once, each in the background, not one after another: a copy that finishes while you wait on another would leave its own wait to time out. As each settles, review its work at the printed path (e.g. `git diff` there), and `lpm remove <copy>`.
 
 Use `lpm worktree` for the fan-out when each copy should use an independent Git branch without duplicating repository data.
 

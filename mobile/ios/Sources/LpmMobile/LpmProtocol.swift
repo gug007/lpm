@@ -2970,6 +2970,8 @@ struct TerminalInfo: Identifiable, Hashable {
     // The AI CLI this terminal runs (e.g. "claude"), as detected by the desktop;
     // empty for a plain shell or an older server.
     let cli: String
+    // That agent quit or crashed, and the tab is back at its shell.
+    let agentEnded: Bool
     // What the desktop's tab menu offers for this tab; false from an older server.
     let canFork: Bool
     let canForkCopy: Bool
@@ -3004,6 +3006,7 @@ struct TerminalInfo: Identifiable, Hashable {
         pinned = o["pinned"] as? Bool ?? false
         emoji = o["emoji"] as? String ?? ""
         cli = o["cli"] as? String ?? ""
+        agentEnded = o["agentEnded"] as? Bool ?? false
         canFork = o["canFork"] as? Bool ?? false
         canForkCopy = o["canForkCopy"] as? Bool ?? false
         canContinueIn = o["canContinueIn"] as? Bool ?? false
@@ -3017,6 +3020,8 @@ struct TerminalInfo: Identifiable, Hashable {
         limitStop = LimitStop(o["limitStop"] as? [String: Any])
         forks = ConversationForkMark.list(o["forks"])
     }
+
+    var agentRunning: Bool { !cli.isEmpty && !agentEnded }
 }
 
 /// One recalled message (mirrors the Rust HistoryRow). Drafts are filtered out by

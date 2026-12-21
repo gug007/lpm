@@ -948,6 +948,9 @@ export function AdoptTerminal(id) {
 export function ShowTerminal(id) {
   return invoke("show_terminal", { id });
 }
+export function TerminalEnding(id) {
+  return invoke("terminal_ending", { id });
+}
 export function UnclaimedTerminals(project) {
   return invoke("unclaimed_terminals", { project });
 }

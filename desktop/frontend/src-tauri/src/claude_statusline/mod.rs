@@ -526,7 +526,8 @@ fn refresh_active_template_at(settings_path: &Path, dir: &Path) -> Result<(), St
     let Some(id) = detect_template_id(&prior_statusline(&settings), dir) else {
         return Ok(());
     };
-    let Some(spec) = preset_spec(&id) else {
+    let saved_custom = id == "custom" && dir.join("custom.json").exists();
+    let Some(spec) = preset_spec(&id).or_else(|| saved_custom.then(|| read_custom_spec(dir))) else {
         return Ok(());
     };
     let source = build_custom_statusline(&spec)?;

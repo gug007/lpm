@@ -205,7 +205,12 @@ impl PtySession {
         }
     }
 
-    fn resize_pty(&self, cols: u16, rows: u16) -> Result<(), String> {
+    /// Those showing it elsewhere are told after the size is stored, so one
+    /// attaching at the same moment reads it in its seed if the message misses it.
+    fn resize_pty(&self, app: &AppHandle, cols: u16, rows: u16) -> Result<(), String> {
+        if *self.closed.read().unwrap() {
+            return Err(format!("terminal closed: {}", self.id));
+        }
         {
             let master = self.master.lock().unwrap();
             let master = master
@@ -220,7 +225,13 @@ impl PtySession {
                 })
                 .map_err(|e| e.to_string())?;
         }
-        crate::tabshare::resized(&self.id, cols, rows);
+        let was = (
+            self.cols.swap(cols, Ordering::Relaxed),
+            self.rows.swap(rows, Ordering::Relaxed),
+        );
+        if was != (cols, rows) {
+            crate::peer::ptysize::resized(app, &self.id, cols, rows);
+        }
         Ok(())
     }
 }
@@ -556,6 +567,7 @@ fn spawn_io_threads(
         let mut flush_owed = false;
         // The stream offset just past everything taken from the reader.
         let mut read_to = offset;
+        let mut early = crate::ptyended::Early::default();
         loop {
             let next = if flush_owed {
                 rx.recv_timeout(Duration::from_millis(FLUSH_MS))
@@ -565,6 +577,7 @@ fn spawn_io_threads(
             match next {
                 Ok(Feed::Bytes(chunk)) => {
                     read_to += chunk.len() as u64;
+                    early.add(&chunk);
                     pending.extend_from_slice(&chunk);
                     flush_owed = true;
                     if pending.len() >= FLUSH_SIZE {
@@ -595,6 +608,7 @@ fn spawn_io_threads(
             .wait()
             .map(|s| reported_exit_code(s.exit_code(), sess.remote, cfg!(windows)))
             .unwrap_or(0);
+        crate::ptyended::note(&sess.id, code, sess.remote, &early);
         let _ = app.emit(&format!("pty-exit-{}", sess.id), code);
         crate::remote::tee_exit(&app, &sess.id, code);
         crate::termrun::exited(&app, &sess, *sess.closed.read().unwrap());
@@ -712,12 +726,19 @@ fn start_internal(
         }
         let inner = crate::statusfwd::remote_inner_cmd();
         let argv = config::ssh_command_argv(ssh, raw_cwd, &remote_env, &inner);
+        // Ahead of the calls below, which log in too unless they find this pane at it.
+        let joins = crate::sshjoin::enter(ssh);
         crate::statusfwd::ensure_status_forward(app, ssh);
         crate::hooks::install_remote_agent_hooks_once(ssh);
         // Same terms as the hooks above: the agent about to start here reads the
         // REMOTE skill dirs, which nothing else in lpm ever writes to.
         crate::skill_install_remote::install_remote_agent_skills_once(ssh);
         builder = CommandBuilder::new(&argv[0]);
+        if joins {
+            // ssh takes the first value it is given. With "auto" it would offer a
+            // connection of its own to share and complain that there is one already.
+            builder.args(["-o", "ControlMaster=no"]);
+        }
         for a in &argv[1..] {
             builder.arg(a);
         }
@@ -1291,21 +1312,13 @@ fn write_input(app: &AppHandle, sess: &Arc<PtySession>, data: &str) -> Result<()
 
 #[tauri::command]
 pub fn resize_terminal(
+    app: AppHandle,
     state: State<'_, PtyState>,
     id: String,
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
-    let sess = lookup(&state, &id)?;
-    if *sess.closed.read().unwrap() {
-        return Err(format!("terminal closed: {id}"));
-    }
-    let r = sess.resize_pty(cols, rows);
-    if r.is_ok() {
-        sess.cols.store(cols, Ordering::Relaxed);
-        sess.rows.store(rows, Ordering::Relaxed);
-    }
-    r
+    lookup(&state, &id)?.resize_pty(&app, cols, rows)
 }
 
 #[tauri::command]
@@ -1429,7 +1442,7 @@ pub fn is_terminal_remote(state: State<'_, PtyState>, id: String) -> bool {
         .unwrap()
         .get(&id)
         .map(|s| s.remote)
-        .unwrap_or(false)
+        .unwrap_or_else(|| crate::ptyended::was_remote(&id))
 }
 
 /// (remote, ssh) for a terminal id, or None if no such session. Used by the
@@ -1491,12 +1504,7 @@ pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String>
 pub fn remote_resize(app: &AppHandle, id: &str, cols: u16, rows: u16) -> Result<(), String> {
     let sess =
         session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
-    if *sess.closed.read().unwrap() {
-        return Err(format!("terminal closed: {id}"));
-    }
-    sess.resize_pty(cols, rows)?;
-    sess.cols.store(cols, Ordering::Relaxed);
-    sess.rows.store(rows, Ordering::Relaxed);
+    sess.resize_pty(app, cols, rows)?;
     let _ = app.emit(
         &format!("pty-size-{id}"),
         serde_json::json!({ "cols": cols, "rows": rows }),

@@ -8,7 +8,8 @@ import type { ClaudeSwitch } from "./store/claudeSwitches";
 import { tabAgent } from "./tabAgent";
 
 // One terminal tab as phones and paired Macs see it. `cli` is the agent it runs
-// (tabAgent.ts; empty for plain shells). `agentSession` is the conversation
+// (tabAgent.ts; empty for plain shells), and `agentEnded` that it has quit, back
+// to the tab's shell. `agentSession` is the conversation
 // whose transcript the phone's copy key reads, so only for tabs whose
 // transcripts are on this Mac; a Claude fork that saved nothing yet also names
 // the session it branched from, whose conversation it holds until then. `resumable` is the session id of the past
@@ -22,6 +23,7 @@ export interface RemoteTab {
   id: string;
   label: string;
   cli: string;
+  agentEnded: boolean;
   pinned: boolean;
   emoji: string;
   historyKey: string;
@@ -64,6 +66,7 @@ export function remoteTabOf(
     // The strip's name, which a running command can stand in for.
     label: label ?? terminalDisplayLabel(t),
     cli: tabAgent(t) ?? "",
+    agentEnded: t.agentEnded === true,
     pinned: t.pinned === true,
     emoji: t.emoji ?? "",
     // Same fallback the composer uses: an older persisted tree can carry a tab
@@ -91,6 +94,7 @@ export function sameRemoteTabs(a: RemoteTab[], b: RemoteTab[]): boolean {
         p.id === b[i].id &&
         p.label === b[i].label &&
         p.cli === b[i].cli &&
+        p.agentEnded === b[i].agentEnded &&
         p.pinned === b[i].pinned &&
         p.emoji === b[i].emoji &&
         p.historyKey === b[i].historyKey &&

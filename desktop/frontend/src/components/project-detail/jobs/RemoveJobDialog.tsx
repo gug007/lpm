@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { displayNameForProjectName } from "../../ProjectNameDisplay";
 import { jobScopePhrase, type JobInfo } from "../../../jobsFormat";
+import { RemoveCopiesCheckbox } from "./RemoveCopiesCheckbox";
 import type { ProjectInfo } from "../../../types";
 
 interface RemoveJobDialogProps {
@@ -41,25 +42,11 @@ export function RemoveJobDialog({
           {removeScope ? ` ${removeScope}` : ""}, along with its run history.
           This cannot be undone.
           {removing?.job.duplicate && (
-            <label
-              title={
-                running ? "A run is in progress — stop it first" : undefined
-              }
-              className={`mt-3 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] ${
-                running
-                  ? "opacity-50"
-                  : "cursor-pointer transition-colors hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={deleteCopies && !running}
-                disabled={running}
-                onChange={(e) => setDeleteCopies(e.target.checked)}
-                className="accent-[var(--accent-blue)] h-3 w-3"
-              />
-              Also remove the copies its runs created
-            </label>
+            <RemoveCopiesCheckbox
+              checked={deleteCopies}
+              running={running}
+              onChange={setDeleteCopies}
+            />
           )}
         </>
       }
