@@ -1984,7 +1984,7 @@ Each was reproduced at least twice on the unfixed build. Clips are in `~/Movies/
 - Rust: `cargo test --lib -- remote::queued upload agent_caps`: 110 passed, 2 ignored. The full Rust suite wasn't run.
 - Windows: `cargo check --target x86_64-pc-windows-gnu`: clean.
 - iOS: `MentionPathTests` and `QueuedPromptsTests` pass. Android: `MentionPathTest`, `QueuedPromptsTest`, `ComposerViewModelTest` and `FilePreviewViewModelTest` pass.
-- Linux headless: skipped. Another session held the Linux VM all day. The Rust changes use no platform code.
+- Linux headless: `cargo check --all-targets --no-default-features --features headless` is clean in the Linux VM, and the same Rust tests pass there (110 passed, 2 ignored). It ran on the Rust changes of commit 7826491f8, before issue 3's second part.
 - Videos: all ten pass their quality report, and every cue was also compared with the picture: one take had frozen without the report noticing, and was recorded again.
 
 ## Open issues (your call)
