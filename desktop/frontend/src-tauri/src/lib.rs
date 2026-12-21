@@ -452,6 +452,7 @@ mod projectorder;
 mod projects_crud;
 mod prompt_origin;
 mod pty;
+mod ptyended;
 mod ptymodes;
 mod ptyring;
 mod pull_request;
@@ -552,8 +553,10 @@ mod sshexec;
 mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
+mod sshjoin;
 mod sshkey;
 mod sshprobe;
+mod sshprogram;
 mod sshsync;
 #[cfg(any(windows, test))]
 mod sshsync_tar;
@@ -942,6 +945,7 @@ use tauri::Manager;
 use telegram::*;
 use templates::*;
 use terminal_move::*;
+use ptyended::terminal_ending;
 use termkeep::{adopt_terminal, show_terminal, terminals_survive_quit, unclaimed_terminals};
 use termlook::list_terminal_looks;
 use todos::*;

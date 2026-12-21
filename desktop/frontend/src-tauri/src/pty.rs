@@ -554,6 +554,7 @@ fn spawn_io_threads(
         let mut flush_owed = false;
         // The stream offset just past everything taken from the reader.
         let mut read_to = offset;
+        let mut early = crate::ptyended::Early::default();
         loop {
             let next = if flush_owed {
                 rx.recv_timeout(Duration::from_millis(FLUSH_MS))
@@ -563,6 +564,7 @@ fn spawn_io_threads(
             match next {
                 Ok(Feed::Bytes(chunk)) => {
                     read_to += chunk.len() as u64;
+                    early.add(&chunk);
                     pending.extend_from_slice(&chunk);
                     flush_owed = true;
                     if pending.len() >= FLUSH_SIZE {
@@ -593,6 +595,7 @@ fn spawn_io_threads(
             .wait()
             .map(|s| reported_exit_code(s.exit_code(), sess.remote, cfg!(windows)))
             .unwrap_or(0);
+        crate::ptyended::note(&sess.id, code, sess.remote, &early);
         let _ = app.emit(&format!("pty-exit-{}", sess.id), code);
         crate::remote::tee_exit(&app, &sess.id, code);
         crate::termrun::exited(&app, &sess, *sess.closed.read().unwrap());
@@ -700,12 +703,19 @@ fn start_internal(
         }
         let inner = crate::statusfwd::remote_inner_cmd();
         let argv = config::ssh_command_argv(ssh, raw_cwd, &remote_env, &inner);
+        // Ahead of the calls below, which log in too unless they find this pane at it.
+        let joins = crate::sshjoin::enter(ssh);
         crate::statusfwd::ensure_status_forward(app, ssh);
         crate::hooks::install_remote_agent_hooks_once(ssh);
         // Same terms as the hooks above: the agent about to start here reads the
         // REMOTE skill dirs, which nothing else in lpm ever writes to.
         crate::skill_install_remote::install_remote_agent_skills_once(ssh);
         builder = CommandBuilder::new(&argv[0]);
+        if joins {
+            // ssh takes the first value it is given. With "auto" it would offer a
+            // connection of its own to share and complain that there is one already.
+            builder.args(["-o", "ControlMaster=no"]);
+        }
         for a in &argv[1..] {
             builder.arg(a);
         }
@@ -1340,7 +1350,7 @@ pub fn is_terminal_remote(state: State<'_, PtyState>, id: String) -> bool {
         .unwrap()
         .get(&id)
         .map(|s| s.remote)
-        .unwrap_or(false)
+        .unwrap_or_else(|| crate::ptyended::was_remote(&id))
 }
 
 /// (remote, ssh) for a terminal id, or None if no such session. Used by the

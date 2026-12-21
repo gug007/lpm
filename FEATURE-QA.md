@@ -1869,6 +1869,229 @@ to. All fixes are uncommitted.
 - Sleep and Wake for network access: needs a real second Mac asleep.
 - An address change (DHCP) and Built-in Tailscale: one network and no tailnet in the sandbox.
 
+# Feature QA, round 2 (2026-12-21): Across devices
+
+Same area as round 1: 3 highlights + 14 features = 17. All fixes are uncommitted, on top of `9bee79398`.
+
+Setup: two debug instances of this duplicate, "FQ Devices A" and "FQ Devices B" (own data folders and
+homes, ping, crash reports, push and login items off), paired only with each other, plus a third one for
+the pinning test. The `lpm-linux` Lima VM (Ubuntu 24.04, ARM64) was the Linux host and the SSH server, with
+a user of its own. Tab sharing used a local relay. Agents were stand-ins. A second, unfixed copy of the
+app recorded the "before" clips of issues 1 and 2.
+
+## Features
+
+| Feature | What I tested | Result |
+| --- | --- | --- |
+| Connect computers | B's projects in A's sidebar: services start and stop, actions with inputs, a background action, one with a confirm, Review, terminals. Allow control off and on, its port changed, the port taken, B quit and started again | Pass after fixes 1 and 2 |
+| A Linux host from one SSH string | Added the VM from its SSH string twice (fresh pairing both times), with lpm already installed there. Quit A and cut the tunnel: the host kept its terminals and agent, A came back by itself. Every way of writing the string | Pass after fix 10 |
+| SSH projects | Terminals, services, an action, a project folder with a space and an accent, several tabs, an agent tab, lpm restarted with all of them open | Pass after fix 9 |
+| Share a tab with anyone | Browser guest and lpm guest through the local relay: approve, watch, Can type, Ask to type, Stop sharing, relay gone and back | Pass |
+| Pair the way that suits you | Invite, nearby Mac with its code, Deny, wrong code, spent invite, unreachable address | Pass |
+| Pinned, revocable connections | Disconnect on one side, Remove access on the other, a different instance on the same address and port refused, then the right one accepted | Pass |
+| Away from home with Tailscale | The setup card, Not now, and what it says when not signed in | Partly tested: no sign-in, by the rules |
+| Sync to this computer | Edits, quick saves, new and deleted files, edits made while B was away, Pause, Resume, Stop syncing, Remove copy, disconnect and pair again, a project on the Linux host | Pass after fix 7 |
+| Config sync between computers | First sync preview, an edit on either side, both sides changed, switch off, the Linux host | Pass after fix 8 |
+| SSH port forwarding | Suggested port, one added by hand, a new local port, a taken one, a narrow window, the connection dropped | Pass after fixes 4, 5 and 6 |
+| SSH that reconnects | Dropped the connection with output on screen, with an agent open and with several tabs. Started lpm with the server unreachable, and with a changed host key | Pass after fixes 3, 9 and 11 |
+| Files to remote terminals | Pasted and dropped files with spaces and accents on B, the SSH project and the Linux host, and compared their contents | Pass |
+| Server alerts on your computer | A stand-in agent on the host and in the SSH project went Working, Needs you, Done | Pass |
+| Manage Linux hosts | Row status, Rename, Reinstall skills there (a deleted file came back in under a second, and the row says so for 10 seconds), Disconnect (both sides forget each other, the agent there keeps running), Reinstall lpm there, the Remove lpm from this host dialog | Pass, except a completed reinstall and a completed removal (see Not testable) |
+| Remote folders in your editor | The link lpm builds for B, the Linux host and the SSH project, with an editor stand-in | Pass |
+| Take control | A and B took control of the same terminal from each other, both ways. It resized to whoever held it, and was let go on leaving the project | Pass |
+| Continue on another computer | Moved a stand-in agent's conversation from A to B and back | Pass |
+
+The CLI matches: `lpm list`, `lpm connections` (and `--json`), `lpm pair --json` and `--cancel` against A, and
+`lpm list` and `lpm connections` on the Linux host itself. `lpm exec` and `lpm cp` to another computer were refused with the switch for them
+off, and say which switch it is.
+
+## Issues found and fixed
+
+Clips are in `~/Movies/lpm-qa/fq2-devices/`, videos in `~/Movies/explaincast/<slug>/<slug>.mp4`. Rust files are
+under `desktop/frontend/src-tauri/src/`, the others under `desktop/frontend/src/`.
+
+### 1. Moving to a busy port cut off every paired Mac
+
+- Symptom: after changing the port under Allow control to one that was in use, this Mac said "Waiting for port 32861"
+  and the other Mac could no longer connect, not even after the old port was set back.
+- Repro: pair A and B. Hold a port on B with another program. On B: + → Another computer → More options → Port → that port.
+- Cause: `peer_host_set_config` told the paired Macs to dial the new port and saved it before anything tried to listen on it.
+- Fix: `peer/hostport.rs` (`check_free`) and `peer.rs` try the port first. A taken one is refused with "Port 32861 is
+  already in use on this Mac, so the port wasn't changed", shown in `connections/ThisMachineCard.tsx` and
+  `mobile/ReachOptions.tsx`. Nothing is saved or announced.
+- Checks: Rust tests in `hostport.rs`, `ThisMachineCard.test.tsx`.
+- Clips: `01-busy-port-before.mp4`, `01-busy-port-after.mp4`. Video: `fq2-devices-01-busy-port`.
+
+### 2. Allow control stayed on "Waiting for port" after the port was free
+
+- Symptom: with its port taken when lpm started or the switch was turned on, Allow control never came on, and the
+  other Macs were refused until someone turned it off and on.
+- Repro: turn Allow control off, hold its port with another program, turn it on, let go of the port after 10 seconds.
+- Cause: the listener tried for 2.5 seconds and then ended, while the page went on saying "Waiting".
+- Fix: `peer.rs`: after the quick tries it looks again every 5 seconds until the port is free or the switch is off.
+  The other Mac then reconnects by itself.
+- Checks: Rust test in `hostport.rs`. In the clip the port was held for 14 seconds and the other Mac was back 5 seconds later.
+- Clips: `02-waiting-port-before.mp4`, `02-waiting-port-after.mp4`. Video: `fq2-devices-02-waiting-port`.
+
+### 3. An SSH terminal lost its output when it reconnected
+
+- Symptom: after "Connection lost — reconnecting…" the screen and the scrollback were empty.
+- Repro: run something in an SSH project's terminal, drop the connection (`ssh -O exit`), wait.
+- Cause: a reconnect starts a new terminal in the pane, and the pane was cleared for it.
+- Fix: new `components/terminal/carriedOutput.ts` keeps what was on screen and in the scrollback, used by
+  `hooks/terminals/useSshReconnect.ts` and `components/InteractivePane.tsx`. The new session goes on below it.
+- Checks: `carriedOutput.test.ts` and the `InteractivePane` tests.
+- Clips: `03-ssh-output-lost-before.mp4`, `03-ssh-output-lost-after.mp4`. Video: `fq2-devices-03-ssh-output-lost`.
+
+### 4. The Ports panel was cut off in a narrow window
+
+- Symptom: in a window about 700 px wide, 42% of the panel was hidden, with its title, the server's port and the field for one.
+- Repro: narrow the window, open an SSH project, press Ports.
+- Cause: the panel hung off its button inside the project's area, which clips what sticks out.
+- Fix: `project-detail/PortsButton.tsx` and `PortsPopover.tsx` use the app's shared floating panel (`useAnchoredPanel`),
+  which stays inside the window.
+- Checks: `PortsButton.test.tsx` (new), `PortsPopover.test.tsx`.
+- Clips: `04-ports-panel-cut-before.mp4`, `04-ports-panel-cut-after.mp4`. Video: `fq2-devices-04-ports-panel-cut`.
+
+### 5. Changing a forward to a taken port lost the forward
+
+- Symptom: "Remap :8455: localhost:8455 is already in use on this Mac", and the forward was gone from the list.
+- Repro: Ports → the pencil on a forward → a port in use on this Mac → Return.
+- Cause: a remap closes the old forward and then opens the new one. Nothing brought the old one back.
+- Fix: `project-detail/PortsPopover.tsx` opens the old one again and says so: "Still on localhost:20871."
+- Checks: `PortsPopover.test.tsx`.
+- Clips: `05-remap-loses-forward-before.mp4`, `05-remap-loses-forward-after.mp4`. Video: `fq2-devices-05-remap-loses-forward`.
+
+### 6. Forwarded ports never came back after the connection dropped
+
+- Symptom: the terminal reconnected, the forward vanished from Ports, and the page open through it stopped loading.
+- Repro: forward a port, open its page, drop the SSH connection.
+- Cause: when a tunnel ended, `portforward.rs` only removed it from the list.
+- Fix: new `portforward/reopen.rs` opens it again on the same local port, after 2 seconds, then up to every 30. It stops when the
+  project stops or is removed, you forward that port yourself, or lpm quits.
+- Checks: Rust tests in `portforward`.
+- Clips: `06-forward-not-restored-before.mp4`, `06-forward-not-restored-after.mp4`. Video: `fq2-devices-06-forward-not-restored`.
+
+### 7. Sync to this computer missed a quick second save
+
+- Symptom: two saves about a second apart on the other Mac: only the first arrived. The copy stayed old for 3 to over 20 seconds.
+- Repro: sync a project, save a file on the other Mac, save it again a second later.
+- Cause: two places. The other Mac checks a folder at most every 2 seconds and dropped a change that came sooner
+  (`gitwatchhost.rs`). This Mac forgot a change announced while it was still copying the one before (`gitfollow.rs`).
+- Fix: the first keeps the folder pending until the 2 seconds are over, the second asks again as soon as the copy ends.
+- Checks: 3 new Rust tests. 12 pairs of saves, 0.7 to 1.3 seconds apart: none missed. The copy was right 2.0 to 2.4 seconds after.
+- Clips: `07-sync-misses-save-before.mp4`, `07-sync-misses-save-after.mp4`. Video: `fq2-devices-07-sync-misses-save`.
+
+### 8. Config sync kept the older of two changes
+
+- Symptom: with the same thing changed on both Macs, the older change could replace the newer one. The dialog promises the newer.
+- Repro: turn "Same config on both Macs" off, change an action on A, then the same one on B, turn it on again.
+- Cause: `peersync.rs` compared the number of changes, then the Mac's ID, never the time.
+- Fix: `decide_both` in `peersync.rs` compares the time of the change first. Against a deletion, which has no time, and on a tie,
+  the number of changes decides as before. Both Macs still pick the same winner, and the loser is in the backup.
+- Checks: Rust tests in `peersync`.
+- Clips: `08-clash-older-wins-before.mp4`, `08-clash-older-wins-after.mp4`. Video: `fq2-devices-08-clash-older-wins`.
+
+### 9. Several SSH tabs opening together lost their connection
+
+- Symptom: with an SSH project's tabs open, lpm quit and its shared connection expired, starting lpm showed "ControlSocket …
+  already exists, disabling multiplexing" in every tab. Some died with "Connection closed by …" and an agent's tab never resumed.
+- Repro: SSH project with 5 or more tabs, one with an agent. Quit lpm, end the shared connection, start lpm, open the project.
+- Cause: every tab logged in for itself, and so did each of lpm's own questions to the server in the same second (a dozen of them
+  only to find `git`). sshd's default `MaxStartups` turns logins away once 10 are waiting. The server's log showed exactly that.
+- Fix: new `sshjoin.rs`, called from `pty.rs`: the first tab for a server logs in, the others wait for its connection, at most 4
+  seconds, and join it without offering one of their own, which is what printed that line. lpm's own commands wait too, and let the
+  tabs go first (`sshexec.rs`). New `sshprogram.rs`, taken out of `sshexec.rs`: where a program is on the server is asked once, and everyone who needs
+  the answer waits for it. A server that was away is asked again after 10 seconds. Before, a failed lookup was kept until lpm quit.
+- Checks: 8 new Rust tests. In the app, with seven tabs: three starts without a shared connection and two with an old
+  one still open. No warning, no lost tab, and the agent resumed each time.
+- Clips: `09-ssh-notice-on-every-tab-before.mp4`, `09-ssh-notice-on-every-tab-after.mp4`. Video: `fq2-devices-09-ssh-notice-on-every-tab`.
+
+### 10. Adding a server refused a pasted ssh command
+
+- Symptom: the field says "Type what you'd type after ssh", but `-p 2222 dev@server` or `ssh dev@server` left Connect greyed out, with
+  no reason given.
+- Repro: Settings → Connections → Add a Linux host, or + → Server. Paste `ssh -p 2222 dev@server`.
+- Cause: `peer/sshTarget.ts` refused anything with a space, though the rest of lpm already handles a port and a key file.
+- Fix: it now reads `ssh`, `-p`, `-l` and `-i` in any order. Anything else is still refused, since leaving out something like a jump host
+  would connect the wrong way, and the form now says what it takes. `ssh://root@server` is refused too: it was read as a login called
+  `ssh://root`. Same in `connections/AddLinuxHost.tsx` and `InstallLpmScreen.tsx`.
+- Checks: `sshTarget.test.ts`, `InstallLpmScreen.test.tsx`. Pasted the command in the app: the server connected.
+- Clips: `10-ssh-command-refused-before.mp4`, `10-ssh-command-refused-after.mp4`. Video: `fq2-devices-10-ssh-command-refused`.
+
+### 11. SSH tabs stayed empty for good when lpm started without a network
+
+- Symptom: every tab of an SSH project was blank, with no message, and stayed so after the network was back.
+- Repro: quit lpm, turn the network off (or make the server's name unknown), start lpm, open the SSH project, turn the network on.
+- Cause: ssh gave up in milliseconds, before the new tab listened, and lpm forgot the terminal at once. So nobody saw ssh's message or
+  the exit, and the reconnect never began. A reconnect that failed as fast could be missed the same way.
+- Fix: new `ptyended.rs` remembers how the last 64 terminals ended, with up to 4 KB of what they wrote. New `components/terminal/terminalExit.ts`
+  listens first and then asks for an exit it missed. `InteractivePane.tsx` and `hooks/terminals/useSshReconnect.ts` use it. One new
+  Tauri command, `terminal_ending`, with its demo answer.
+- Checks: 2 new Rust tests, `terminalExit.test.ts` and `useSshReconnect.test.tsx` (new). In the app: with the server's name unknown the tabs showed ssh's message,
+  and when it was known again they reconnected by themselves and the agent resumed. With a changed host key a tab now shows ssh's
+  warning, and recovers once the key is right.
+- Clips: `11-tabs-dead-after-offline-start-before.mp4`, `11-tabs-dead-after-offline-start-after.mp4`. Video:
+  `fq2-devices-11-tabs-dead-after-offline-start`.
+
+## Checks on the final code
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run`: all 8,878 tests in 1,114 files passed.
+- `cargo test --lib` for the changed modules: 137 passed, in each of 6 runs. In one earlier run
+  `a_taken_local_port_is_refused_when_asked_for_and_avoided_when_not` failed. It is an old test that lets go of a random port and
+  expects it to be free a moment later, so another test can take it. Alone it passed 10 of 10.
+- Headless Linux (`cargo check --all-targets --no-default-features --features headless`, in the VM): exit 0.
+- Windows (`cargo check --target x86_64-pc-windows-gnu`): no errors.
+- No `cli/` and no `mobile/` file changed, so no CLI version bump. The phone has none of the changed screens.
+- Each video was checked for cues that missed and for a picture that froze while the Mac was busy.
+
+## The test VM
+
+The test lpm host, its Node, its service and the user `dev` were removed from `lpm-linux` by hand after the tests, with the owner's OK.
+Nothing of this round is left there.
+
+## Open issues (not changed)
+
+- Opening an SSH project still makes many logins: 78 to 100 in 45 seconds with seven tabs, and the server turned up to 5 away. They are
+  lpm's own questions (branch, changes, branches, log), about 38 in the first 3 seconds, some of them twice only because this was a dev
+  build. sshd takes ten sessions on one connection by default, the tabs come first, and what doesn't fit logs in by itself. So the
+  branch or changes can show a few seconds late, and a tab beyond the tenth shows ssh's "session request failed" line. Asking fewer
+  questions, or a few at a time, is a larger change to how lpm runs git over SSH.
+- A reconnecting SSH tab shows why the first try failed. If the reason changes while it goes on trying, it doesn't say so.
+- lpm types an agent's resume command before the server's prompt is there, so a slow server can show the command two or three times.
+- After a disconnect and a fresh pairing, a copy synced under the old pairing shows "Mirror of another Mac · unknown peer · Retry now".
+  Retry can't help. Removing the copy and syncing again does.
+- Settings → Connections says a host's terminals restart on an update. The Reinstall dialog says they keep running, which is what a
+  current host does.
+- Folders can be dropped on an SSH project's terminal, but not on one of a paired computer or Linux host.
+- A terminal shared from A: B, itself connected to A, could approve its own request to join it.
+- A bare `chmod` on an untracked file reaches a synced copy only with the next change.
+- Templates are synced only when a synced project uses them.
+- Wording: "that machine's identity changed" starts in lower case; config sync says "both Macs" for a Linux host; a toast says "Claude
+  continues on This Mac"; a "Couldn't move" toast stays after a later success.
+- While a new Linux host connects for the first time, it is listed under Your Macs with a laptop icon, then moves to Linux hosts.
+- After fix 9, tabs on a server that asks for a password, or can't be reached, open up to 4 seconds later than the first one.
+- Still open from round 1: the pairing error shown twice in Add a Mac; a paired Mac also listed under Nearby; a Mac that was off while
+  the other's port or address changed doesn't find it again by itself; Reinstall lpm there doesn't check the server's processor type
+  first; the SSH form saves port 22 when left blank; "unknown peer" shown as "Trying again"; Allow control off and on clears the other
+  Mac's scrollback.
+
+## Blocked by the no-commit rule
+
+- Continue on another computer and Sync to this computer with commits made during the test. Existing history, branches and uncommitted
+  changes were covered.
+
+## Not testable here
+
+- Signing in to Built-in Tailscale: it would join your real tailnet.
+- A finished Reinstall lpm there: signed releases start with 0.7.98 and the newest published one is 0.7.96, so lpm refused it ("That lpm
+  release isn't signed…") and left the host as it was. Published hosts are also Intel only, and the VM is ARM.
+- A finished Remove lpm from this host: the dialog and its choices were checked, but the click that uninstalls was refused by the
+  safety check on removals, so it was not made. The test install was later removed by hand, which doesn't test the dialog.
+- Windows as either side: only compiled, not run. That includes the cleared screen of fix 3 in a Windows terminal.
+- Your real editor and your real Macs: stand-ins and test instances only.
+
 ---
 
 # Feature QA, round 2 (2026-12-21): CLI & integrations

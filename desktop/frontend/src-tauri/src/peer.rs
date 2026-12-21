@@ -995,25 +995,22 @@ pub fn apply(hub: &PeerHub, app: &AppHandle) {
     let host_id = cfg.host_id.clone();
     let (hub, app) = (hub.clone(), app.clone());
     std::thread::spawn(move || {
-        let mut bound = None;
-        for _ in 0..25 {
+        let mut tries = 0;
+        let listener = loop {
             if hub.inner.generation.load(Ordering::SeqCst) != generation {
                 return;
             }
-            match TcpListener::bind(&addr) {
-                Ok(l) => {
-                    bound = Some(l);
-                    break;
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(100)),
+            if let Ok(l) = TcpListener::bind(&addr) {
+                break l;
             }
-        }
-        let Some(listener) = bound else {
-            eprintln!("warning: peer host server could not bind {addr}");
-            hub.inner.running.store(false, Ordering::Relaxed);
-            crate::mdns::withdraw_peer();
-            let _ = app.emit("peer-state-changed", ());
-            return;
+            tries += 1;
+            if tries == hostport::QUICK_BINDS {
+                eprintln!("warning: peer host server could not bind {addr}, still trying");
+                hub.inner.running.store(false, Ordering::Relaxed);
+                crate::mdns::withdraw_peer();
+                let _ = app.emit("peer-state-changed", ());
+            }
+            std::thread::sleep(hostport::bind_pause(tries));
         };
         // A newer apply() may have superseded us between binding and here; it has
         // already run its own advertise/withdraw, so re-advertising now would point
@@ -2752,7 +2749,12 @@ pub async fn peer_host_set_config(
 ) -> Result<Value, String> {
     let moving_to = {
         let mut cfg = hub.inner.config.lock().unwrap();
-        let moving_to = set_host(&mut cfg.host, enabled, port, lan);
+        let mut host = cfg.host.clone();
+        let moving_to = set_host(&mut host, enabled, port, lan);
+        if let Some(port) = moving_to {
+            hostport::check_free(&bind_address(&host), port)?;
+        }
+        cfg.host = host;
         let snapshot = cfg.clone();
         drop(cfg);
         save_config(&snapshot)?;
