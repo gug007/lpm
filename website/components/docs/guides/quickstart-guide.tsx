@@ -1,9 +1,11 @@
 import { Section } from "@/components/config/section";
+import { DocLink } from "@/components/config/doc-link";
 import { HeroDownload } from "@/components/home/hero-download";
 import { InstallStepsList } from "@/components/install-steps-list";
 import { P } from "@/components/prose";
 import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
+import { lessonPath } from "@/lib/links";
 import { GuideLesson } from "../guide-lesson";
 import { GuideMore } from "../guide-more";
 
@@ -46,6 +48,11 @@ export function QuickstartGuide() {
       <div className="mt-8">
         <GuideLesson lesson="lpm-in-3-minutes" />
       </div>
+      <p className={P}>
+        For everything else lpm does, from six agents started by one message
+        to carrying on from your phone, watch{" "}
+        <DocLink href={lessonPath("lpm-full-tutorial")}>the full lpm tutorial</DocLink>.
+      </p>
 
       <GuideMore
         links={[

@@ -82,12 +82,14 @@ fn gone(fd: RawFd) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::Shutdown;
 
     #[test]
     fn the_app_is_gone_once_it_closes_its_end() {
         let (app, here) = UnixStream::pair().unwrap();
         assert!(!gone(here.as_raw_fd()));
-        drop(app);
+        // Not a drop: a process another test is starting can still hold a copy of it.
+        app.shutdown(Shutdown::Both).unwrap();
         assert!(gone(here.as_raw_fd()));
     }
 

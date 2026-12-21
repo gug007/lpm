@@ -7682,5 +7682,631 @@
    84.4,
    "open Support and Feedback, and put your agent on it."
   ]
+ ],
+ "lpm-full-tutorial": [
+  [
+   0.5,
+   "Watch this. One message to Claude, and six jobs start at once,"
+  ],
+  [
+   5,
+   "each in its own copy of the project."
+  ],
+  [
+   7.3,
+   "All six, on one screen."
+  ],
+  [
+   10.3,
+   "Three of them are the same page,"
+  ],
+  [
+   12.3,
+   "designed three ways. Just pick the one you like."
+  ],
+  [
+   16.1,
+   "And when you leave your desk, you carry on from your phone."
+  ],
+  [
+   20.4,
+   "This is lpm."
+  ],
+  [
+   22.2,
+   "It's free, and in the next few minutes"
+  ],
+  [
+   24.5,
+   "you'll see how to do all of this yourself,"
+  ],
+  [
+   26.8,
+   "starting with your very first project."
+  ],
+  [
+   29.3,
+   "Normally, a project means a pile of terminal windows:"
+  ],
+  [
+   32.6,
+   "a web server in one, an API in another,"
+  ],
+  [
+   35.3,
+   "and an agent or two in between."
+  ],
+  [
+   37.5,
+   "lpm puts all of it in one window."
+  ],
+  [
+   40.1,
+   "Your projects are in the sidebar."
+  ],
+  [
+   42.9,
+   "Buttons for the open project are along the top,"
+  ],
+  [
+   45.6,
+   "and its Git branch and pull request are at the bottom."
+  ],
+  [
+   48.8,
+   "To add one of your own, click the plus."
+  ],
+  [
+   52.4,
+   "Pick a folder on your Mac, or clone a repository from its web address."
+  ],
+  [
+   58.3,
+   "lpm reads the project's files and sets up the commands it runs,"
+  ],
+  [
+   63,
+   "like its web server and its API,"
+  ],
+  [
+   65.4,
+   "so there's nothing to configure by hand."
+  ],
+  [
+   68.1,
+   "Here's saas-app, a sample web app."
+  ],
+  [
+   71.3,
+   "Click Start, and all of its services come up together."
+  ],
+  [
+   74.8,
+   "Each service gets its own tab,"
+  ],
+  [
+   77.3,
+   "with its live output and its port,"
+  ],
+  [
+   79.5,
+   "so you always know where it's running."
+  ],
+  [
+   82.4,
+   "A green dot in the sidebar means the project is running."
+  ],
+  [
+   85.7,
+   "When you're done, the same button stops everything."
+  ],
+  [
+   89.2,
+   "Now for the agents."
+  ],
+  [
+   90.9,
+   "Click Claude, and Claude Code opens in a new tab,"
+  ],
+  [
+   94.4,
+   "already in the project's folder. Codex works the same way."
+  ],
+  [
+   98.5,
+   "Type a task in the box below the terminal,"
+  ],
+  [
+   101.2,
+   "and press Return."
+  ],
+  [
+   103.5,
+   "Claude reads the code, makes the changes and runs the tests,"
+  ],
+  [
+   108,
+   "showing every step as it goes,"
+  ],
+  [
+   110,
+   "while your services keep running in the tabs beside it."
+  ],
+  [
+   113.1,
+   "That box is a real editor for prompts."
+  ],
+  [
+   116.5,
+   "Mention a file, paste a screenshot,"
+  ],
+  [
+   118.8,
+   "switch the model, or dictate with your voice."
+  ],
+  [
+   121.4,
+   "Rather read a chat than a terminal? Switch the tab to Chat view."
+  ],
+  [
+   126.8,
+   "The sidebar keeps track of every agent,"
+  ],
+  [
+   129.7,
+   "in every project."
+  ],
+  [
+   131.8,
+   "You can see which ones are working,"
+  ],
+  [
+   133.6,
+   "which are done, and which need you."
+  ],
+  [
+   136,
+   "One click takes you to it."
+  ],
+  [
+   138.5,
+   "Here, Codex asks whether to refit the model."
+  ],
+  [
+   141.4,
+   "Reply yes, and it carries on."
+  ],
+  [
+   143.8,
+   "Two agents editing the same folder get in each other's way,"
+  ],
+  [
+   147.7,
+   "so lpm can make a copy."
+  ],
+  [
+   150.2,
+   "Open the project's menu:"
+  ],
+  [
+   151.8,
+   "New worktree makes a Git worktree,"
+  ],
+  [
+   154.1,
+   "and Duplicate copies the whole folder."
+  ],
+  [
+   156.6,
+   "Each copy is a standalone folder that brings your environment files along."
+  ],
+  [
+   161.5,
+   "Give it a task for an agent."
+  ],
+  [
+   163.6,
+   "Click Run on the copy, and it shows up in the sidebar"
+  ],
+  [
+   167.2,
+   "with Codex already at work,"
+  ],
+  [
+   169,
+   "while Claude keeps going in the original."
+  ],
+  [
+   171.3,
+   "Now for the part you saw at the start."
+  ],
+  [
+   173.8,
+   "You don't even have to make the copies yourself:"
+  ],
+  [
+   176.6,
+   "Claude can run lpm for you, so one message is enough."
+  ],
+  [
+   180.7,
+   "Open Claude in your project"
+  ],
+  [
+   182.9,
+   "and write down the whole list:"
+  ],
+  [
+   185,
+   "dark mode, a faster dashboard,"
+  ],
+  [
+   187.4,
+   "newer packages, and three designs for the pricing page."
+  ],
+  [
+   191.1,
+   "Ask for a copy for each, and press Return."
+  ],
+  [
+   193.9,
+   "Claude uses lpm to make the copies by itself,"
+  ],
+  [
+   198.3,
+   "and names each one after its job."
+  ],
+  [
+   201.3,
+   "Dark mode. Faster dashboard. Update packages."
+  ],
+  [
+   205,
+   "Then pricing cards, pricing table, and pricing slider."
+  ],
+  [
+   209.1,
+   "Every copy is a full project with its own Claude."
+  ],
+  [
+   212.9,
+   "Open dark mode, and you see it working on that one job,"
+  ],
+  [
+   216.1,
+   "while your original project stays exactly as it was."
+  ],
+  [
+   219.6,
+   "To follow all six, open the board."
+  ],
+  [
+   222.6,
+   "Every card shows what one Claude is doing right now."
+  ],
+  [
+   226.3,
+   "A few minutes later, every job is done,"
+  ],
+  [
+   229.4,
+   "and each Claude tells you what it changed."
+  ],
+  [
+   232.5,
+   "So which pricing page is best?"
+  ],
+  [
+   235.1,
+   "Open the cards copy, click its port,"
+  ],
+  [
+   237.3,
+   "and the page opens right inside lpm."
+  ],
+  [
+   240,
+   "To see all three designs together,"
+  ],
+  [
+   242.9,
+   "hold Shift, click the last copy,"
+  ],
+  [
+   245,
+   "and choose Side by side."
+  ],
+  [
+   247.2,
+   "Hide the sidebar for more room. Here are the cards. Here's the table."
+  ],
+  [
+   251.2,
+   "And here's the slider, where the price follows the size of your team."
+  ],
+  [
+   255.2,
+   "Once you've picked a favorite,"
+  ],
+  [
+   257.2,
+   "go back to the original project,"
+  ],
+  [
+   258.8,
+   "and type which design you want to keep."
+  ],
+  [
+   261.9,
+   "Claude removes the other two copies for you."
+  ],
+  [
+   264.8,
+   "When the work is done, review it."
+  ],
+  [
+   268.2,
+   "In saas-app, click Commit, then Review Changes."
+  ],
+  [
+   272.8,
+   "Every change is laid out side by side,"
+  ],
+  [
+   275.8,
+   "file by file, so nothing slips past you."
+  ],
+  [
+   279,
+   "Generate with AI writes the commit message from those changes."
+  ],
+  [
+   283,
+   "Click Commit, and it's saved."
+  ],
+  [
+   285.4,
+   "The footer follows your pull request and its checks,"
+  ],
+  [
+   288.7,
+   "and takes care of pushing, pulling and switching branches."
+  ],
+  [
+   292.3,
+   "The buttons along the top are actions:"
+  ],
+  [
+   294.7,
+   "one click for the commands you run often."
+  ],
+  [
+   297,
+   "Run Tests runs the test suite and shows the result right away."
+  ],
+  [
+   300.7,
+   "An action can also open a mini app,"
+  ],
+  [
+   303.4,
+   "a small page of your own."
+  ],
+  [
+   305.7,
+   "Revenue shows numbers from the billing database, fresh each time it opens."
+  ],
+  [
+   310,
+   "Not ready to start something yet?"
+  ],
+  [
+   312.3,
+   "Write it down in To-dos."
+  ],
+  [
+   313.9,
+   "Each one belongs to a project,"
+  ],
+  [
+   315.6,
+   "and when you're ready, an agent can run it for you."
+  ],
+  [
+   318.6,
+   "Automations run agents on their own."
+  ],
+  [
+   321.1,
+   "Open More, then Automations:"
+  ],
+  [
+   323.4,
+   "here's a run every weekday morning,"
+  ],
+  [
+   325.4,
+   "one every night, and one whenever CI fails, each with results waiting for you."
+  ],
+  [
+   330.9,
+   "Back in the sidebar,"
+  ],
+  [
+   332.4,
+   "these meters show how much of your Claude and Codex plans you've used,"
+  ],
+  [
+   335.5,
+   "and how long until each one resets."
+  ],
+  [
+   338.6,
+   "Your projects don't have to live on one computer."
+  ],
+  [
+   341.8,
+   "Say there's a Mac mini on your desk,"
+  ],
+  [
+   343.6,
+   "also running lpm."
+  ],
+  [
+   345.4,
+   "Click the plus, then Another computer, and there it is."
+  ],
+  [
+   349.2,
+   "Click Connect, and approve it on the Mac mini."
+  ],
+  [
+   352,
+   "Now its projects sit in your sidebar, below your own."
+  ],
+  [
+   356,
+   "Open one, and it looks like any other,"
+  ],
+  [
+   358.1,
+   "but its services run on the Mac mini, and so does this Claude."
+  ],
+  [
+   362,
+   "A Linux server works the same way,"
+  ],
+  [
+   364.4,
+   "so long jobs can keep going after you close your laptop."
+  ],
+  [
+   367.8,
+   "Your phone can join in too."
+  ],
+  [
+   369.9,
+   "In the same menu, choose Phone."
+  ],
+  [
+   372.3,
+   "This is where you get lpm Link,"
+  ],
+  [
+   374.6,
+   "free for iPhone, iPad and Android."
+  ],
+  [
+   377.3,
+   "Once it's installed, click Pair a device."
+  ],
+  [
+   380.2,
+   "On the phone, tap Scan QR code,"
+  ],
+  [
+   382.7,
+   "and point it at the screen."
+  ],
+  [
+   384.8,
+   "They're paired, and your projects show up on the phone."
+  ],
+  [
+   388.1,
+   "It works away from home too,"
+  ],
+  [
+   390.4,
+   "over a private network called Tailscale"
+  ],
+  [
+   392.3,
+   "that lpm helps you set up."
+  ],
+  [
+   395,
+   "Here's what that looks like in practice."
+  ],
+  [
+   397.5,
+   "At your desk, you ask Claude to add a cancel button to the billing page."
+  ],
+  [
+   401.5,
+   "Then you head out."
+  ],
+  [
+   403.3,
+   "Claude gets to work, until it needs a decision from you."
+  ],
+  [
+   407,
+   "Your phone gets a notification with the question."
+  ],
+  [
+   409.9,
+   "Tap it, and you're in the same chat that's open on your Mac, with the same choices."
+  ],
+  [
+   415.3,
+   "Pick an answer on the phone, and Claude carries on,"
+  ],
+  [
+   418.7,
+   "back on your Mac."
+  ],
+  [
+   420.2,
+   "You can follow along as it edits the code, runs the tests, and finishes."
+  ],
+  [
+   425.2,
+   "Thought of something else?"
+  ],
+  [
+   427.3,
+   "Type the next task on your phone and send it, and the Mac starts on it right away."
+  ],
+  [
+   432.4,
+   "From the phone you can also start projects,"
+  ],
+  [
+   435.7,
+   "run actions, and review and commit changes."
+  ],
+  [
+   438.5,
+   "And when you're back at your desk,"
+  ],
+  [
+   440.3,
+   "the whole conversation is there in the same tab."
+  ],
+  [
+   443.5,
+   "That's lpm. Add a project, start it with one click,"
+  ],
+  [
+   447.6,
+   "give every agent its own copy,"
+  ],
+  [
+   449.4,
+   "and ship what they build."
+  ],
+  [
+   451.2,
+   "It's free and open source,"
+  ],
+  [
+   453.1,
+   "and the link is in the description."
+  ],
+  [
+   455.3,
+   "If you'd like a closer look at any part, ask in the comments."
+  ]
  ]
 }

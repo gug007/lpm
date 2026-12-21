@@ -352,6 +352,13 @@ const LESSONS = {
       "Found a bug in lpm? Describe it in Support & Feedback, and your own Claude Code, Codex, Gemini or OpenCode finds the cause, proves it with a test, fixes it and opens the pull request.",
     uploadDate: "2026-12-19T09:00:00+00:00",
   },
+  "lpm-full-tutorial": {
+    id: "DN3ofCAi9uk",
+    name: "One message, six Claude Code agents: the full lpm tutorial",
+    description:
+      "One message to Claude Code starts six jobs at once, each in its own copy of your project. See how to follow every agent on one screen, compare the results side by side, and carry on from your phone.",
+    uploadDate: "2026-12-20T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

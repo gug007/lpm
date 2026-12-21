@@ -235,6 +235,10 @@ const LESSON_CAPTION: Record<
     heading: "Found a bug in lpm? Let your agent fix it",
     blurb: "A short video: describe a bug in Support & Feedback with a screenshot, let your own agent find the cause and fix it, and say yes to open the pull request.",
   },
+  "lpm-full-tutorial": {
+    heading: "One message, six agents, and the rest of lpm",
+    blurb: "The full tutorial: start your services, start six Claude Code jobs from one message, compare the designs, review and ship, and carry on from your phone.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting
