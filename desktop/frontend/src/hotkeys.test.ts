@@ -72,27 +72,27 @@ describe("resolveHotkey", () => {
 });
 
 describe("configuredHotkeyCombos", () => {
-  it("collects the canonical combos of all configurable hotkeys", () => {
+  it("collects the canonical combos of all configurable hotkeys, with their names", () => {
     expect(configuredHotkeyCombos(undefined)).toEqual(
-      new Set([
-        "cmd+alt+arrowright",
-        "cmd+alt+arrowleft",
-        "cmd+alt+arrowdown",
-        "cmd+alt+arrowup",
-        "cmd+r",
-        "cmd+n",
-        "cmd+alt+p",
-        "cmd+shift+backspace",
-        "cmd+alt+s",
-        "cmd+alt+v",
+      new Map([
+        ["cmd+alt+arrowright", "Next tab"],
+        ["cmd+alt+arrowleft", "Previous tab"],
+        ["cmd+alt+arrowdown", "Next pane"],
+        ["cmd+alt+arrowup", "Previous pane"],
+        ["cmd+r", "Rename project"],
+        ["cmd+n", "Duplicate project"],
+        ["cmd+alt+p", "Pin project"],
+        ["cmd+shift+backspace", "Delete project"],
+        ["cmd+alt+s", "Status menu"],
+        ["cmd+alt+v", "Dictate"],
       ]),
     );
   });
 
   it("excludes the row being edited", () => {
-    expect(configuredHotkeyCombos(undefined, "tabSwitchNext")).toEqual(
-      new Set(["cmd+alt+arrowleft", "cmd+alt+arrowdown", "cmd+alt+arrowup", "cmd+r", "cmd+n", "cmd+alt+p", "cmd+shift+backspace", "cmd+alt+s", "cmd+alt+v"]),
-    );
+    const others = configuredHotkeyCombos(undefined, "tabSwitchNext");
+    expect(others.has("cmd+alt+arrowright")).toBe(false);
+    expect(others.size).toBe(configuredHotkeyCombos(undefined).size - 1);
   });
 });
 

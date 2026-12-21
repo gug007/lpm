@@ -72,11 +72,20 @@ describe("isReservedShortcut", () => {
     expect(isReservedShortcut(parseShortcut("alt+r")!)).toBe(false);
   });
 
-  it("also blocks combos passed via the extra set", () => {
-    const extra = new Set(["cmd+shift+a", "cmd+alt+arrowright"]);
-    expect(isReservedShortcut(parseShortcut("cmd+shift+a")!, extra)).toBe(true);
-    expect(isReservedShortcut(parseShortcut("cmd+alt+arrowright")!, extra)).toBe(true);
-    expect(isReservedShortcut(parseShortcut("cmd+alt+arrowleft")!, extra)).toBe(false);
+  it("also blocks combos something of the user's holds", () => {
+    const held = new Map([["cmd+shift+g", "Deploy"], ["cmd+alt+arrowright", "Next tab"]]);
+    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!, held)).toBe(true);
+    expect(isReservedShortcut(parseShortcut("cmd+alt+arrowright")!, held)).toBe(true);
+    expect(isReservedShortcut(parseShortcut("cmd+alt+arrowleft")!, held)).toBe(false);
+  });
+
+  it("names what holds a combo, and says lpm only for lpm's own", () => {
+    const held = new Map([["cmd+n", "Duplicate project"]]);
+    expect(reservedShortcutMessage(parseShortcut("cmd+n")!, held, true)).toBe("⌘N is already used by “Duplicate project”");
+    expect(reservedShortcutMessage(parseShortcut("cmd+n")!, held, false)).toBe(
+      "Ctrl+Shift+N is already used by “Duplicate project”",
+    );
+    expect(reservedShortcutMessage(parseShortcut("cmd+shift+f")!, held, true)).toBe("⌘⇧F is reserved by lpm");
   });
 });
 
@@ -111,7 +120,7 @@ describe("reserved shortcuts off macOS", () => {
   it("free the pane chords from lpm's own list only, never from the desktop's", () => {
     const down = parseShortcut("cmd+alt+arrowdown")!;
     expect(isReservedShortcut(down, undefined, true, PANE_MAY_TAKE)).toBe(false);
-    expect(isReservedShortcut(down, new Set(["cmd+alt+arrowdown"]), true, PANE_MAY_TAKE)).toBe(true);
+    expect(isReservedShortcut(down, new Map([["cmd+alt+arrowdown", "Previous pane"]]), true, PANE_MAY_TAKE)).toBe(true);
     expect(reservedShortcutMessage(down, undefined, false, PANE_MAY_TAKE)).toBe("Ctrl+Alt+↓ is reserved by the system");
   });
 
@@ -123,10 +132,10 @@ describe("reserved shortcuts off macOS", () => {
     expect(isReservedShortcut(parseShortcut("cmd+alt+shift+r")!, undefined, false)).toBe(true);
     expect(isReservedShortcut(parseShortcut("cmd+alt+shift+r")!, undefined, true)).toBe(false);
 
-    const extra = new Set(["cmd+alt+shift+g"]);
-    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!, extra, false)).toBe(true);
-    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!, extra, true)).toBe(false);
-    expect(isReservedShortcut(parseShortcut("cmd+g")!, extra, false)).toBe(false);
+    const held = new Map([["cmd+alt+shift+g", "Deploy"]]);
+    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!, held, false)).toBe(true);
+    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!, held, true)).toBe(false);
+    expect(isReservedShortcut(parseShortcut("cmd+g")!, held, false)).toBe(false);
   });
 
   it("keep a reserved \"+\" key, which parseShortcut can't read back", () => {

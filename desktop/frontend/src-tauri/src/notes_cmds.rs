@@ -394,12 +394,13 @@ pub async fn vault_export_key(
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// False when no file was picked, so nothing was restored.
 #[tauri::command]
 pub async fn vault_import_key(
     app: AppHandle,
     state: State<'_, NotesState>,
     passphrase: String,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let Some(path) = crate::files::pick_path(app, |app| {
         app.dialog()
             .file()
@@ -409,12 +410,12 @@ pub async fn vault_import_key(
     })
     .await?
     else {
-        return Ok(());
+        return Ok(false);
     };
     let data = std::fs::read(&path).map_err(|e| e.to_string())?;
     vault::import_key(&passphrase, &data)?;
     state.invalidate_key();
-    Ok(())
+    Ok(true)
 }
 
 // --- helpers -----------------------------------------------------------------

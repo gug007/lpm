@@ -21,8 +21,8 @@ export interface KeyboardShortcut {
   /** Require Shift. When omitted, shift state is ignored. */
   shift?: boolean;
   /**
-   * Require Alt/Option. When omitted, alt state is ignored, except that off
-   * macOS a ⌘+letter chord then never matches Ctrl+Alt+letter (⌘⌥letter).
+   * Require Alt/Option. When omitted, alt state is ignored, except that a letter
+   * chord then never matches its ⌥ form: ⌘⌥W is not ⌘W.
    */
   alt?: boolean;
   /** Call `event.preventDefault()` when the shortcut fires. Defaults to true. */
@@ -38,9 +38,11 @@ export interface KeyboardShortcut {
 }
 
 function matchesMac(event: KeyEventLike, shortcut: KeyboardShortcut): boolean {
-  // A digit is read through ⌥ only for a chord that names ⌥, so ⌘⌥1 never
-  // also stands for ⌘1.
-  const physical = isAsciiLetter(shortcut.key) || (shortcut.alt === true && /^[0-9]$/.test(shortcut.key));
+  // A letter or digit is read through ⌥ only for a chord that names ⌥, so ⌘⌥W
+  // never also stands for ⌘W, nor ⌘⌥1 for ⌘1.
+  const letter = isAsciiLetter(shortcut.key);
+  if (letter && !shortcut.alt && event.altKey) return false;
+  const physical = shortcut.alt === true && (letter || /^[0-9]$/.test(shortcut.key));
   const pressed = (physical && optionLetter(event)) || event.key;
   if (pressed.toLowerCase() !== shortcut.key.toLowerCase()) return false;
   if (shortcut.cmdOnly && event.ctrlKey) return false;

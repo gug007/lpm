@@ -36,6 +36,7 @@ export function ThisMachineCard({
   const headline = hostHeadline(host, builtInReachable(tailnet.state) || !!appIp, peersOverTailscale);
   const live = host.enabled && host.running;
   const route = host.running ? "ready" : host.enabled ? "starting" : "off";
+  const control = rowProps("connections.allowControl");
 
   const [failure, setFailure] = useState("");
 
@@ -57,7 +58,7 @@ export function ThisMachineCard({
   return (
     <>
       <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]">
-        <div className="flex items-center gap-3 px-4 py-3.5">
+        <div className="flex items-center gap-3 px-4 py-3.5" data-settings-row={control.id}>
           <div
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors"
             style={{
@@ -68,12 +69,12 @@ export function ThisMachineCard({
             <LaptopIcon size={17} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[var(--text-primary)]">Allow control of {M.thisMachine}</p>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{control.label}</p>
             <StatusLine tone={headline.tone} text={headline.text} className="mt-0.5 text-[12px]" />
           </div>
           <Toggle
             enabled={host.enabled}
-            aria-label={`Allow control of ${M.thisMachine}`}
+            aria-label={control.label}
             onChange={(v) => void applyHost({ enabled: v })}
           />
         </div>

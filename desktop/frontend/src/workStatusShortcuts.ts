@@ -1,5 +1,5 @@
-import { canonicalShortcut, parseShortcut } from "./shortcutParse";
-import { workStatusKey } from "./workStatus";
+import { canonicalShortcut, parseShortcut, type HeldCombos } from "./shortcutParse";
+import { workStatusKey, workStatusKeyLabel } from "./workStatus";
 
 /** A status's own keys, by its status key (`done`, `custom:Review`…), each a
  *  canonical shortcut. Kept in `statuses.json` beside the palette. */
@@ -49,23 +49,24 @@ export function removeWorkStatusShortcut(
   return map[customKey(label)] ? setWorkStatusShortcut(map, customKey(label), null) : undefined;
 }
 
-/** Every combo a status holds; `exceptKey` frees the status being recorded. */
+/** Every combo a status holds, with that status's name; `exceptKey` frees the
+ *  status being recorded. */
 export function workStatusShortcutCombos(
   map: WorkStatusShortcuts | undefined,
   exceptKey?: string,
-): Set<string> {
-  return new Set(
+): HeldCombos {
+  return new Map(
     Object.entries(map ?? {})
       .filter(([key]) => key !== exceptKey)
-      .map(([, combo]) => combo),
+      .map(([key, combo]) => [combo, `${workStatusKeyLabel(key)} status`]),
   );
 }
 
 /** `combos` plus every status's, for a recorder that must keep off both. */
 export function withWorkStatusShortcuts(
-  combos: Set<string>,
+  combos: HeldCombos,
   map: WorkStatusShortcuts | undefined,
   exceptKey?: string,
-): Set<string> {
-  return new Set([...combos, ...workStatusShortcutCombos(map, exceptKey)]);
+): HeldCombos {
+  return new Map([...combos, ...workStatusShortcutCombos(map, exceptKey)]);
 }

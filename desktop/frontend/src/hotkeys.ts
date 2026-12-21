@@ -1,5 +1,5 @@
 import type { KeyboardShortcut } from "./hooks/useKeyboardShortcut";
-import { canonicalShortcut, parseShortcut, shortcutIdentity } from "./shortcutParse";
+import { canonicalShortcut, parseShortcut, shortcutIdentity, type HeldCombos } from "./shortcutParse";
 import { isMac } from "./platform";
 
 export type HotkeyId =
@@ -126,22 +126,23 @@ export function resolveHotkey(cfg: HotkeysConfig | undefined, id: HotkeyId): str
   return typeof raw === "string" && raw ? raw : (HOTKEY_BY_ID.get(id)?.default ?? "");
 }
 
-function configuredShortcuts(cfg: HotkeysConfig | undefined, exceptId?: HotkeyId): KeyboardShortcut[] {
-  return HOTKEYS.flatMap((def) => (def.id === exceptId ? [] : (parseShortcut(resolveHotkey(cfg, def.id)) ?? [])));
-}
-
-// Canonical combos already claimed by configurable hotkeys, so the recorder and
-// the action-shortcut wizard keep them reserved. `exceptId` frees the row being
-// edited from clashing with itself.
-export function configuredHotkeyCombos(
-  cfg: HotkeysConfig | undefined,
-  exceptId?: HotkeyId,
-): Set<string> {
-  return new Set(configuredShortcuts(cfg, exceptId).map((shortcut) => canonicalShortcut(shortcut)));
+// Canonical combos already claimed by configurable hotkeys, each with its
+// hotkey's name, so the recorder and the action-shortcut wizard keep off them.
+// `exceptId` frees the row being edited from clashing with itself.
+export function configuredHotkeyCombos(cfg: HotkeysConfig | undefined, exceptId?: HotkeyId): HeldCombos {
+  const held = new Map<string, string>();
+  for (const def of HOTKEYS) {
+    const shortcut = def.id === exceptId ? null : parseShortcut(resolveHotkey(cfg, def.id));
+    if (shortcut) held.set(canonicalShortcut(shortcut), def.label);
+  }
+  return held;
 }
 
 // Whether one of the configurable hotkeys is set to this chord.
 export function hotkeyTakes(cfg: HotkeysConfig | undefined, shortcut: KeyboardShortcut): boolean {
   const id = shortcutIdentity(shortcut);
-  return configuredShortcuts(cfg).some((taken) => shortcutIdentity(taken) === id);
+  return HOTKEYS.some((def) => {
+    const taken = parseShortcut(resolveHotkey(cfg, def.id));
+    return taken !== null && shortcutIdentity(taken) === id;
+  });
 }

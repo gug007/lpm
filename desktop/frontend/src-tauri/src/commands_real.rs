@@ -51,13 +51,19 @@ pub fn load_settings() -> Value {
 #[tauri::command]
 pub fn save_settings(s: Value) -> Result<(), String> {
     config::save_settings(&s)?;
+    settings_saved(&s);
+    Ok(())
+}
+
+/// What has to hear about it at once when settings.json changes.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+pub(crate) fn settings_saved(s: &Value) {
     #[cfg(target_os = "macos")]
-    crate::video_settings::sync_narrator(&s);
+    crate::video_settings::sync_narrator(s);
     crate::hostautoupdate::nudge();
     crate::status::seen::nudge();
     crate::updateidle::nudge();
     crate::quiethours::recheck();
-    Ok(())
 }
 
 #[tauri::command]

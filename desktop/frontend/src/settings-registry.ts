@@ -28,7 +28,8 @@ export type SettingsRowEntry = {
   // Backed by something only macOS has; the row and its search entry are
   // hidden elsewhere.
   macOnly?: boolean;
-  // The switch this row is nested under; it shows only while that is on.
+  // The row to land on while this one isn't drawn: the switch it is nested
+  // under, or the setting it waits for.
   parent?: string;
   // Which connected machines it can be changed on; unset, only this one.
   reach?: SettingsReach;
@@ -222,6 +223,7 @@ export const ROWS = {
     label: "Stop at battery level",
     description: "Let it sleep once the battery drops this low",
     keywords: ["keep awake", "battery", "percent", "low", "charge"],
+    parent: "general.keepAwakeBattery",
   },
   "general.version": {
     kind: "row",
@@ -248,6 +250,7 @@ export const ROWS = {
     label: "Update channel",
     description: "Beta gets new versions first. They may be less stable",
     keywords: ["beta", "stable", "pre-release", "early access", "roll back", "rollback", "downgrade"],
+    parent: "general.updates",
   },
   "general.idleUpdates": {
     kind: "row",
@@ -256,6 +259,7 @@ export const ROWS = {
     label: "Install automatically",
     description: "When you've been away 10 minutes and no agent is working",
     keywords: ["install updates when idle", "automatic", "auto update", "upgrade", "away", "background", "unattended"],
+    parent: "general.updates",
   },
   "general.crashReports": {
     kind: "row",
@@ -282,6 +286,7 @@ export const ROWS = {
     label: "Restart services",
     description: "Services still running on the version from before an update",
     keywords: ["services", "old version", "outdated", "daemon", "update"],
+    parent: "general.updates",
   },
   "general.removeApp": {
     kind: "row",
@@ -590,6 +595,7 @@ export const ROWS = {
     label: "Engine",
     description: "Kokoro on this computer, or OpenAI's or Google's voices",
     keywords: ["speech", "kokoro", "openai", "google", "gemini", "engine", "voice", "cloud"],
+    parent: "tts.enable",
   },
   "tts.model": {
     kind: "row",
@@ -599,6 +605,7 @@ export const ROWS = {
     label: "Model",
     description: "Which OpenAI or Google speech model reads, and what a minute costs",
     keywords: ["speech", "model", "gpt", "realtime", "gemini", "chirp", "studio", "neural2", "wavenet", "tts-1"],
+    parent: "tts.engine",
   },
   "tts.language": {
     kind: "row",
@@ -608,6 +615,7 @@ export const ROWS = {
     label: "Language",
     description: "The language a Google Cloud voice speaks",
     keywords: ["speech", "language", "locale", "google cloud"],
+    parent: "tts.model",
   },
   "tts.cloudVoice": {
     kind: "row",
@@ -617,6 +625,7 @@ export const ROWS = {
     label: "Voice",
     description: "The cloud voice that reads, with a sample to hear",
     keywords: ["speech", "voice", "openai", "google", "gemini", "marin", "kore"],
+    parent: "tts.engine",
   },
   "tts.key": {
     kind: "row",
@@ -628,6 +637,7 @@ export const ROWS = {
       ? "The key the cloud voice bills, in the macOS Keychain"
       : "The key the cloud voice bills, stored on this computer",
     keywords: ["speech", "openai", "google", "gemini", "api key", "keychain", "secret"],
+    parent: "tts.engine",
   },
   "tts.voice": {
     kind: "row",
@@ -637,6 +647,7 @@ export const ROWS = {
     label: "Voice",
     description: "Kokoro voice",
     keywords: ["speech", "kokoro"],
+    parent: "tts.engine",
   },
   "tts.speed": {
     kind: "row",
@@ -646,6 +657,7 @@ export const ROWS = {
     label: "Speed",
     description: "Playback speed",
     keywords: ["speech", "rate"],
+    parent: "tts.enable",
   },
   "tts.kokoro": {
     kind: "row",
@@ -655,6 +667,7 @@ export const ROWS = {
     label: "Kokoro Engine",
     description: "Kokoro TTS engine",
     keywords: ["speech", "install", "engine"],
+    parent: "tts.engine",
   },
   "agents.keepRunning": {
     kind: "row",
@@ -800,6 +813,7 @@ export const ROWS = {
     label: "Ask before using an organization's account",
     description: "Outside personal Pro and Max plans, use can be billed to the organization. Projects and automations already on it don't ask",
     keywords: ["work", "team", "enterprise", "company", "billing", "confirm", "warn", "account", "accounts", "claude"],
+    parent: "ai.accounts",
   },
   "ai.accountSwitching": {
     kind: "row",
@@ -809,6 +823,7 @@ export const ROWS = {
     label: "Switch accounts automatically",
     description: "New Claude sessions move to the next account as one nears its 5-hour or weekly limit",
     keywords: ["switch", "rotate", "rotation", "turn order", "limit", "usage", "pool", "accounts", "claude", "5-hour", "weekly"],
+    parent: "ai.accounts",
   },
   "accounts.readClaudeUsage": {
     kind: "row",
@@ -1016,7 +1031,7 @@ export const ROWS = {
     tab: "backup",
     id: "backup.export",
     label: "Export config",
-    description: `Saves your projects and settings in one file, to bring to ${MACHINE.anotherMachine}`,
+    description: `Saves your projects, templates and settings in one file, to bring to ${MACHINE.anotherMachine}`,
     keywords: ["backup", "archive", "transfer"],
   },
   "backup.import": {
@@ -1024,7 +1039,7 @@ export const ROWS = {
     tab: "backup",
     id: "backup.import",
     label: "Import config",
-    description: "Brings in projects and settings from an exported file. It can replace projects with the same name, after backing yours up",
+    description: "Brings in projects, templates and settings from an exported file. It can replace ones with the same name, after backing yours up",
     keywords: ["backup", "archive", "restore", "transfer"],
   },
   "backup.vaultExport": {
@@ -1070,6 +1085,14 @@ export const ROWS = {
     description: "While remote control or Allow control is on and it's plugged in",
     keywords: ["sleep", "awake", "power", "battery", "port", "caffeinate", "security code", "identity"],
   },
+  "connections.allowControl": {
+    kind: "row",
+    tab: "connections",
+    id: "connections.allowControl",
+    label: `Allow control of ${MACHINE.thisMachine}`,
+    description: `Lets your other ${MACHINE.plural} work in the projects here`,
+    keywords: ["remote", "peer", "host", "pair", "share", "access"],
+  },
   "connections.keepAwake": {
     kind: "row",
     tab: "connections",
@@ -1077,6 +1100,7 @@ export const ROWS = {
     label: `Keep ${MACHINE.thisMachine} awake`,
     description: `While Allow control is on and it's plugged in, so your other ${MACHINE.plural} can reach it`,
     keywords: ["sleep", "awake", "power", "battery", "caffeinate", "allow control", "peer", "host"],
+    parent: "connections.allowControl",
   },
   "connections.peers": {
     kind: "row",
@@ -1110,6 +1134,7 @@ export const ROWS = {
     description:
       "When lpm updates, each Linux host follows once none of its agents are working. Its terminals restart; services keep running.",
     keywords: ["linux", "server", "host", "upgrade", "update", "version", "auto"],
+    parent: "connections.peers",
   },
   "connections.sync": {
     kind: "row",

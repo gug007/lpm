@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PANE_MAY_TAKE } from "./shortcutParse";
+import { PANE_MAY_TAKE, type HeldCombos } from "./shortcutParse";
 import { captureShortcut, shortcutRequirementHint } from "./shortcutRecord";
 
 type Mods = Partial<Record<"ctrl" | "meta" | "shift" | "alt" | "altGraph", boolean>>;
@@ -14,9 +14,9 @@ const press = (key: string, mods: Mods = {}, code = "") => ({
   getModifierState: (k: string) => k === "AltGraph" && !!mods.altGraph,
 });
 
-const pc = (key: string, mods: Mods = {}, reserved?: ReadonlySet<string>) =>
+const pc = (key: string, mods: Mods = {}, reserved?: HeldCombos) =>
   captureShortcut(press(key, mods), reserved, undefined, false);
-const mac = (key: string, mods: Mods = {}, reserved?: ReadonlySet<string>) =>
+const mac = (key: string, mods: Mods = {}, reserved?: HeldCombos) =>
   captureShortcut(press(key, mods), reserved, undefined, true);
 
 describe("captureShortcut on macOS", () => {
@@ -38,18 +38,21 @@ describe("captureShortcut on macOS", () => {
   it("explains missing modifiers and reserved combos in macOS glyphs", () => {
     expect(mac("j")).toEqual({ kind: "hint", text: "Add ⌘ or ⌥ to make a shortcut" });
     expect(mac("t", { meta: true })).toEqual({ kind: "hint", text: "⌘T is reserved by lpm" });
-    expect(mac("j", { meta: true }, new Set(["cmd+j"]))).toEqual({ kind: "hint", text: "⌘J is reserved by lpm" });
+    expect(mac("j", { meta: true }, new Map([["cmd+j", "Next tab"]]))).toEqual({
+      kind: "hint",
+      text: "⌘J is already used by “Next tab”",
+    });
     expect(mac("Shift", { shift: true })).toEqual({ kind: "ignore" });
   });
 
   it("lets the pane shortcuts take back ⌘⌥↑ / ⌘⌥↓ while other rows stay away from the Files chords", () => {
-    const pane = (key: string, mods: Mods, reserved?: ReadonlySet<string>) =>
+    const pane = (key: string, mods: Mods, reserved?: HeldCombos) =>
       captureShortcut(press(key, mods), reserved, PANE_MAY_TAKE, true, false);
     expect(pane("ArrowDown", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowdown" });
     expect(pane("ArrowUp", { meta: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+arrowup" });
-    expect(pane("ArrowUp", { meta: true, alt: true }, new Set(["cmd+alt+arrowup"]))).toEqual({
+    expect(pane("ArrowUp", { meta: true, alt: true }, new Map([["cmd+alt+arrowup", "Previous pane"]]))).toEqual({
       kind: "hint",
-      text: "⌘⌥↑ is reserved by lpm",
+      text: "⌘⌥↑ is already used by “Previous pane”",
     });
     expect(pane("t", { meta: true })).toEqual({ kind: "hint", text: "⌘T is reserved by lpm" });
     expect(mac("ArrowDown", { meta: true, alt: true })).toEqual({ kind: "hint", text: "⌘⌥↓ is reserved by lpm" });
@@ -62,7 +65,7 @@ describe("captureShortcut on Linux and Windows", () => {
     expect(pc("g", { ctrl: true, alt: true })).toEqual({ kind: "capture", canonical: "cmd+alt+g" });
     expect(pc("G", { ctrl: true, alt: true, shift: true })).toEqual({ kind: "capture", canonical: "cmd+shift+g" });
     expect(pc("F5", { ctrl: true })).toEqual({ kind: "capture", canonical: "cmd+f5" });
-    expect(pc("Enter", { alt: true, shift: true })).toEqual({ kind: "capture", canonical: "alt+shift+enter" });
+    expect(pc("Home", { alt: true, shift: true })).toEqual({ kind: "capture", canonical: "alt+shift+home" });
   });
 
   it("records the Latin letter of the physical key on non-Latin layouts", () => {
@@ -116,9 +119,9 @@ describe("captureShortcut on Linux and Windows", () => {
       kind: "hint",
       text: "Ctrl+Alt+PageDown is reserved by lpm",
     });
-    expect(pc("J", { ctrl: true, shift: true }, new Set(["cmd+j"]))).toEqual({
+    expect(pc("J", { ctrl: true, shift: true }, new Map([["cmd+j", "Next tab"]]))).toEqual({
       kind: "hint",
-      text: "Ctrl+Shift+J is reserved by lpm",
+      text: "Ctrl+Shift+J is already used by “Next tab”",
     });
   });
 
@@ -127,9 +130,9 @@ describe("captureShortcut on Linux and Windows", () => {
       kind: "hint",
       text: "Ctrl+Alt+Shift+C is reserved by lpm",
     });
-    expect(pc("J", { ctrl: true, alt: true, shift: true }, new Set(["cmd+alt+shift+j"]))).toEqual({
+    expect(pc("J", { ctrl: true, alt: true, shift: true }, new Map([["cmd+alt+shift+j", "Next tab"]]))).toEqual({
       kind: "hint",
-      text: "Ctrl+Alt+Shift+J is reserved by lpm",
+      text: "Ctrl+Alt+Shift+J is already used by “Next tab”",
     });
   });
 

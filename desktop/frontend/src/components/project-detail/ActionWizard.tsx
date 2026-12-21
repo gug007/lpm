@@ -86,6 +86,7 @@ import {
   parseShortcut,
   reservedShortcutMessage,
   shortcutIdentity,
+  shortcutTakenMessage,
 } from "../../shortcutParse";
 import { shortcutRequirementHint } from "../../shortcutRecord";
 import { AIActionModal } from "./AIActionModal";
@@ -1748,7 +1749,7 @@ function ShortcutField({
     parsed && reserved
       ? reserved
       : parsed && holder
-        ? `${formatShortcut(parsed)} is already used by “${holder}”`
+        ? shortcutTakenMessage(parsed, holder)
         : null;
   const borderClass = recording
     ? "border-[var(--accent-cyan)] bg-[var(--bg-secondary)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-cyan)_15%,transparent)]"

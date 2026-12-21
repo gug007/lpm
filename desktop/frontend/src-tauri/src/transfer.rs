@@ -28,6 +28,7 @@ const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 // Newest pre-mutation snapshots kept; older `~/.lpm.backup-*` dirs are pruned so
 // they don't accumulate without bound.
 const BACKUP_KEEP: usize = 10;
+const TEMPLATES: &str = "templates";
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +89,12 @@ fn build_archive(path: &Path) -> Result<(), String> {
     let projects = config::projects_dir();
     if projects.is_dir() {
         tw.append_dir_all("projects", &projects)
+            .map_err(|e| e.to_string())?;
+    }
+    // A project can take its actions from a template, so they travel together.
+    let templates = config::templates_dir();
+    if templates.is_dir() {
+        tw.append_dir_all(TEMPLATES, &templates)
             .map_err(|e| e.to_string())?;
     }
     for dir in export_global_dirs() {
@@ -187,6 +194,9 @@ pub async fn import_config(
     report.missing_tools = tools;
 
     let _ = app.emit("projects-changed", ());
+    let _ = app.emit("templates-changed", ());
+    let _ = app.emit("config-imported", ());
+    crate::commands_real::settings_saved(&config::load_settings());
     Ok(Some(report))
 }
 
@@ -437,29 +447,20 @@ fn apply_import(tmp: &Path, overwrite: bool, report: &mut ImportReport) -> Resul
     let dst = config::lpm_dir();
     std::fs::create_dir_all(&dst).map_err(|e| e.to_string())?;
 
-    // Projects: skip existing when !overwrite (reported skipped); else copy.
-    let proj_src = tmp.join("projects");
-    if let Ok(entries) = std::fs::read_dir(&proj_src) {
-        std::fs::create_dir_all(config::projects_dir()).map_err(|e| e.to_string())?;
-        let mut names: Vec<String> = entries
-            .flatten()
-            .filter(|e| {
-                e.path().extension().and_then(|x| x.to_str()) == Some("yml") && e.path().is_file()
-            })
-            .filter_map(|e| e.file_name().to_str().map(String::from))
-            .collect();
-        names.sort();
-        for file in names {
-            let stem = file.trim_end_matches(".yml").to_string();
-            let dst_file = config::projects_dir().join(&file);
-            if dst_file.exists() && !overwrite {
-                report.skipped.push(stem);
-                continue;
-            }
-            copy_file(&proj_src.join(&file), &dst_file, 0o644)?;
-            report.imported.push(stem);
-        }
-    }
+    import_ymls(
+        &tmp.join("projects"),
+        &config::projects_dir(),
+        overwrite,
+        "",
+        report,
+    )?;
+    import_ymls(
+        &tmp.join(TEMPLATES),
+        &config::templates_dir(),
+        overwrite,
+        " (template)",
+        report,
+    )?;
 
     // Top-level files: always clobber (overwrite ignored).
     for n in export_top_level_files() {
@@ -497,6 +498,40 @@ fn apply_import(tmp: &Path, overwrite: bool, report: &mut ImportReport) -> Resul
             let mode = fsperm::mode(&std::fs::metadata(&src).map_err(|e| e.to_string())?);
             copy_tree(&src, &dst_dir, mode)?;
         }
+    }
+    Ok(())
+}
+
+/// Copy every `.yml` in `src` to `dst`. One that is there already is skipped, and
+/// reported so, unless `overwrite`. `kind` follows its name in the report.
+fn import_ymls(
+    src: &Path,
+    dst: &Path,
+    overwrite: bool,
+    kind: &str,
+    report: &mut ImportReport,
+) -> Result<(), String> {
+    let Ok(entries) = std::fs::read_dir(src) else {
+        return Ok(());
+    };
+    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|e| {
+            e.path().extension().and_then(|x| x.to_str()) == Some("yml") && e.path().is_file()
+        })
+        .filter_map(|e| e.file_name().to_str().map(String::from))
+        .collect();
+    names.sort();
+    for file in names {
+        let shown = format!("{}{kind}", file.trim_end_matches(".yml"));
+        let dst_file = dst.join(&file);
+        if dst_file.exists() && !overwrite {
+            report.skipped.push(shown);
+            continue;
+        }
+        copy_file(&src.join(&file), &dst_file, 0o644)?;
+        report.imported.push(shown);
     }
     Ok(())
 }
@@ -591,11 +626,21 @@ fn detect_import_issues() -> (Vec<MissingRoot>, Vec<String>) {
     (missing_roots, missing_tools)
 }
 
-/// First whitespace token that isn't a `VAR=val` env assignment (programToken).
+/// Words the shell answers itself, so there is no program to look for.
+const SHELL_WORDS: &[&str] = &[
+    ".", ":", "[", "[[", "!", "alias", "autoload", "builtin", "case", "cd", "command", "declare",
+    "echo", "emulate", "eval", "exec", "exit", "export", "false", "for", "function", "if", "local",
+    "popd", "printf", "pushd", "pwd", "read", "return", "set", "setopt", "shift", "shopt",
+    "source", "test", "time", "trap", "true", "type", "typeset", "ulimit", "umask", "unalias",
+    "unset", "until", "wait", "while",
+];
+
+/// The program a command starts with, past any `VAR=val`, or None when it starts with the shell's own
+/// syntax: a word of its own, a group, a comment, a quote or a variable.
 fn program_token(cmd: &str) -> Option<String> {
-    cmd.split_whitespace()
-        .find(|f| !f.contains('='))
-        .map(String::from)
+    let first = cmd.split_whitespace().find(|f| !f.contains('='))?;
+    let syntax = first.starts_with(['#', '(', '{', '"', '\'', '`', '$', '<', '>']);
+    (!syntax && !SHELL_WORDS.contains(&first)).then(|| first.to_string())
 }
 
 // ---- fs helpers (port of duplicate.go copyFile/copyTree) --------------------
@@ -860,6 +905,57 @@ mod tests {
                 std::fs::read_to_string(out.join("projects/Client: Site.yml")).unwrap(),
                 "colon"
             );
+        }
+    }
+
+    #[test]
+    fn templates_come_in_under_the_same_overwrite_rule_as_projects() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("archive"), tmp.path().join("templates"));
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+        std::fs::write(src.join("database.yml"), "actions: {}\n").unwrap();
+        std::fs::write(src.join("web.yml"), "theirs\n").unwrap();
+        std::fs::write(src.join("notes.txt"), "x").unwrap();
+        std::fs::write(dst.join("web.yml"), "ours\n").unwrap();
+
+        let mut report = ImportReport::default();
+        import_ymls(&src, &dst, false, " (template)", &mut report).unwrap();
+        assert_eq!(report.imported, ["database (template)"]);
+        assert_eq!(report.skipped, ["web (template)"]);
+        assert!(dst.join("database.yml").is_file());
+        assert!(!dst.join("notes.txt").exists());
+        assert_eq!(std::fs::read(dst.join("web.yml")).unwrap(), b"ours\n");
+
+        let mut report = ImportReport::default();
+        import_ymls(&src, &dst, true, " (template)", &mut report).unwrap();
+        assert_eq!(report.imported, ["database (template)", "web (template)"]);
+        assert_eq!(std::fs::read(dst.join("web.yml")).unwrap(), b"theirs\n");
+
+        import_ymls(&tmp.path().join("none"), &dst, true, "", &mut report).unwrap();
+        assert_eq!(report.imported.len(), 2);
+    }
+
+    #[test]
+    fn only_programs_can_be_missing_not_words_of_the_shell() {
+        let token = |cmd: &str| program_token(cmd);
+        assert_eq!(token("node src/api.js").as_deref(), Some("node"));
+        assert_eq!(token("PORT=3000 npm start").as_deref(), Some("npm"));
+        for cmd in [
+            "source .env && node src/api.js",
+            ". .env && node src/api.js",
+            "export QUEUE=mail && node src/worker.js",
+            "cd web && npm start",
+            "if [ -f .env ]; then npm start; fi",
+            "[ -d node_modules ] || npm install",
+            "(cd web && npm start)",
+            "{ npm run a & npm run b; }",
+            "# starts the api\nnode src/api.js",
+            "$NODE src/api.js",
+            "\"my tool\" --serve",
+            "",
+        ] {
+            assert_eq!(token(cmd), None, "{cmd}");
         }
     }
 

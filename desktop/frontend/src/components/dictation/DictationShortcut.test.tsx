@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const toggle = vi.hoisted(() => vi.fn());
 const shortcut = vi.hoisted(() => ({
-  handler: null as ((event: KeyboardEvent) => void) | null,
+  handler: null as ((event: KeyboardEvent, matched: { key: string }) => void) | null,
 }));
+const actionTakes = vi.hoisted(() => vi.fn(() => false));
 const field = vi.hoisted(() => ({ el: null as HTMLElement | null }));
 
 const stub = vi.hoisted(() => () =>
@@ -17,10 +18,11 @@ const stub = vi.hoisted(() => () =>
 vi.mock("../../../bridge/runtime", stub);
 vi.mock("../../../bridge/commands", stub);
 vi.mock("../../hooks/useKeyboardShortcut", () => ({
-  useKeyboardShortcut: (_s: unknown, handler: (event: KeyboardEvent) => void) => {
+  useKeyboardShortcut: (_s: unknown, handler: (event: KeyboardEvent, matched: { key: string }) => void) => {
     shortcut.handler = handler;
   },
 }));
+vi.mock("../../hooks/useActionShortcuts", () => ({ actionTakes }));
 vi.mock("../../hooks/useDictateShortcut", () => ({
   useDictateShortcut: () => ({ shortcut: { key: "v", meta: true, alt: true }, label: "⌥⌘V" }),
 }));
@@ -42,7 +44,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const press = (repeat: boolean) =>
-  act(() => shortcut.handler!(new KeyboardEvent("keydown", { key: "v", metaKey: true, altKey: true, repeat })));
+  act(() => shortcut.handler!(new KeyboardEvent("keydown", { key: "v", metaKey: true, altKey: true, repeat }), { key: "v" }));
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,5 +69,11 @@ describe("DictationShortcut", () => {
 
     expect(toggle).toHaveBeenCalledTimes(1);
     expect(toggle).toHaveBeenCalledWith(field.el);
+  });
+
+  it("leaves the keys to an action of the project that runs on them", () => {
+    actionTakes.mockReturnValueOnce(true);
+    press(false);
+    expect(toggle).not.toHaveBeenCalled();
   });
 });

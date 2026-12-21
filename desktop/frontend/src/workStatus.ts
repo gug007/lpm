@@ -36,6 +36,12 @@ export function workStatusLabel(status: StatusIdentity): string {
   return status.state === "custom" ? (status.label ?? "") : WORK_STATE_LABEL[status.state];
 }
 
+/** The label of the status a workStatusKey names. */
+export function workStatusKeyLabel(key: string): string {
+  if (key.startsWith("custom:")) return key.slice("custom:".length);
+  return WORK_STATE_LABEL[key as BuiltInWorkState] ?? key;
+}
+
 export function workStatusEmoji(status: Pick<WorkStatus, "state" | "emoji">): string {
   return status.state === "custom" ? (status.emoji ?? "") : WORK_STATE_EMOJI[status.state];
 }

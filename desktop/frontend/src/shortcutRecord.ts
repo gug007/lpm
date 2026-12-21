@@ -2,7 +2,7 @@ import type { KeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { keyName } from "./keys";
 import { chordLetter, isAltGraphChar, optionLetter, type KeyEventLike } from "./keyEvents";
 import { isLinux, isMac, isWindows } from "./platform";
-import { canonicalShortcut, reservedShortcutMessage } from "./shortcutParse";
+import { canonicalShortcut, reservedShortcutMessage, type HeldCombos } from "./shortcutParse";
 
 export type CaptureResult =
   | { kind: "ignore" }
@@ -29,7 +29,7 @@ function pressedLabel(e: KeyEventLike, key: string = e.key): string {
 
 function finish(
   shortcut: KeyboardShortcut,
-  reserved: ReadonlySet<string> | undefined,
+  reserved: HeldCombos | undefined,
   mac: boolean,
   allowed?: ReadonlySet<string>,
 ): CaptureResult {
@@ -68,7 +68,7 @@ function claimedByInputMethod(e: KeyEventLike): boolean {
 
 export function captureShortcut(
   e: KeyEventLike,
-  reserved?: ReadonlySet<string>,
+  reserved?: HeldCombos,
   allowed?: ReadonlySet<string>,
   mac: boolean = isMac,
   linux: boolean = isLinux,

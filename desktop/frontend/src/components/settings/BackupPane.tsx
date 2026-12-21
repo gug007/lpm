@@ -67,8 +67,7 @@ export function BackupPane() {
   const handleVaultImport = async (passphrase: string) => {
     setShowVaultImport(false);
     try {
-      await VaultImportKey(passphrase);
-      toast.success("Vault key imported");
+      if (await VaultImportKey(passphrase)) toast.success("Vault key imported");
     } catch (err) {
       toast.error(`Vault import failed: ${err}`);
     }
@@ -114,8 +113,8 @@ export function BackupPane() {
             <label className="mt-4 flex cursor-pointer items-start gap-2 text-[var(--text-primary)]">
               <input type="checkbox" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} className="mt-0.5" />
               <span>
-                Overwrite existing projects
-                <span className="block text-[11px] text-[var(--text-muted)]">When off, projects with the same name are skipped.</span>
+                Overwrite existing projects and templates
+                <span className="block text-[11px] text-[var(--text-muted)]">When off, ones with the same name are skipped.</span>
               </span>
             </label>
           </>
