@@ -75,7 +75,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
 
 fn when(said: &Reply) -> &'static str {
     match said.result.as_str() {
-        "sent" => "it went in now",
+        "sent" => "it goes in now, or once the agent has started or answered you",
         _ => "it goes in when the agent is free",
     }
 }
@@ -113,7 +113,7 @@ mod tests {
     fn says_whether_it_went_in_now_or_waits() {
         assert_eq!(
             when(&said(json!({ "ok": true, "result": "sent" }))),
-            "it went in now"
+            "it goes in now, or once the agent has started or answered you"
         );
         assert_eq!(
             when(&said(json!({ "ok": true, "result": "queued" }))),

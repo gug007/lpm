@@ -517,7 +517,8 @@ or type one yourself."
         project: Option<String>,
         /// Send it now, as Send later's "Send now" does, instead of waiting for
         /// the agent to be free: an agent with background work still running
-        /// counts as busy after its turn ends.
+        /// counts as busy after its turn ends. Like Send now, it still waits
+        /// for an agent that is starting or asking you something.
         #[arg(long)]
         now: bool,
         /// Emit a single machine-readable JSON object.
