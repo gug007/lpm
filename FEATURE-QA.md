@@ -2013,3 +2013,38 @@ Nothing in this area needs a commit or a push.
 - Pairing to the end with a second computer or a phone: the Across devices and phone areas have that. Here invites and codes were made, checked and withdrawn.
 - `lpm logs`, `cp` and `exec` against a connected computer: no second computer in the sandbox.
 - Real Claude Code and Codex runs: replaced by the scripted stand-in.
+
+
+# Feature QA, round 2 (2026-12-21): Automations & usage
+
+**Status: unfinished.** Seven issues were reproduced and filmed on the unfixed build. A fix for each is written and uncommitted, but none has been checked in the running app yet: no "after" clips and no videos. The Rust unit tests, the Windows check and the headless Linux check have not been run. HEAD at the start: `93d6184a4`.
+
+Checks run so far: `npx vitest run` on `scheduleBoard`, `jobsOccurrences`, `jobNextRun` and `jobsFormat` tests (all pass), `npx tsc --noEmit` (clean).
+
+### Issues (before clips in `~/Movies/lpm-qa/fq2-automations/`)
+
+1. **Checks after a run aren't part of the run** (`01-checks-stop-before.mp4`). While the `--verify` command runs, Stop does nothing and a second run can start alongside. Cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel. Fix: `jobs/verify.rs`, `jobs.rs`.
+2. **A run that finishes while lpm is closed is saved as an error, even with exit 0** (`02-finished-while-closed-before.mp4`). Cause: nothing kept the exit code once the app was gone. Fix: the run writes it beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`).
+3. **A new automation can miss its first minute** (`03-new-job-first-run-before.mp4`). A job made seconds before its time doesn't run that day, and a service crash right after making a service-crash job is missed. Cause: only the once-a-minute tick notices new jobs. Fix: a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`).
+4. **Cron automations are missing from the week board and "Next 24 hours"** (`04-cron-week-before.mp4`). Cause: `isPlaceable` left cron out. Fix: `src/scheduleBoard.ts`.
+5. **Moving an automation to a time already past today runs it at once**, while the editor says the next run is tomorrow (`05-moved-earlier-before.mp4`). Cause: the new schedule was compared with the old last run. Fix: a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`).
+6. **"N random weekdays" jobs show days that weren't drawn as missed** (`06-random-days-before.mp4`). Fix: `src/jobsOccurrences.ts`.
+7. **An automation that never ran is listed under "Recently finished"** (`07-never-ran-finished-before.mp4`). Cause: rows send `lastRunAt: null` and the page only checked for `undefined`. Fix: `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`.
+
+### Tested, no issue found
+
+- Scheduled automations: daily jobs start within the documented five minutes.
+- Token usage stats: totals match hand-computed values for all four ranges, on synthetic logs.
+- Plan limit meters: Codex only.
+- Started by an event: Linear label and assignment events (local stand-in), service crash after the first scan.
+- Work in a fresh copy: copy and worktree runs ran in the right place. Cleanup not tested.
+- Many projects, or none: each run used the right folder.
+- Results in Telegram (local stand-in): linking, results, failed runs, questions with buttons, a stranger's tap refused.
+
+### Not tested yet
+
+More than three runs at once, quiet jobs, "only when there's work", reply to a run, retries, pause and resume, runs missed while lpm was closed, copy cleanup, removing a running job, unread and mark read, agent, model and access per job, the Claude plan meter, pull request and CI events, round 1's fixes, and whether lpm Link needs matching changes.
+
+### Read in the code, not reproduced
+
+- With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
