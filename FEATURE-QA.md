@@ -2017,37 +2017,482 @@ Nothing in this area needs a commit or a push.
 
 # Feature QA, round 2 (2026-12-21): Automations & usage
 
-**Status: unfinished.** Seven issues were reproduced and filmed on the unfixed build. A fix for each is written and uncommitted, but none has been checked in the running app yet: no "after" clips and no videos. The Rust unit tests, the Windows check and the headless Linux check have not been run. HEAD at the start: `93d6184a4`.
+**Status: done.** All twelve features were tested. Eight issues: seven were fixed on main in `9ab53ba8b` before anyone had tried them in the running app, and **all seven hold there**; nothing in that commit needed changing. The eighth was found this session and is fixed here, **uncommitted**.
 
-Checks run so far: `npx vitest run` on `scheduleBoard`, `jobsOccurrences`, `jobNextRun` and `jobsFormat` tests (all pass), `npx tsc --noEmit` (clean).
+Builds: before = `93d6184a4` for issues 1–7 and `9ab53ba8b` for issue 8; after = `9ab53ba8b` for 1–7, and `9ab53ba8b` with this checkout's changes for 8. Everything ran in two test copies of lpm on their own data folders, with stand-ins for the agents, `gh`, Telegram and Linear, and made-up usage readings.
 
-### Issues (before clips in `~/Movies/lpm-qa/fq2-automations/`)
+Clips are in `~/Movies/lpm-qa/fq2-automations/`, as `<name>-before.mp4` and `<name>-after.mp4`. Videos are in `~/Movies/explaincast/`.
 
-1. **Checks after a run aren't part of the run** (`01-checks-stop-before.mp4`). While the `--verify` command runs, Stop does nothing and a second run can start alongside. Cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel. Fix: `jobs/verify.rs`, `jobs.rs`.
-2. **A run that finishes while lpm is closed is saved as an error, even with exit 0** (`02-finished-while-closed-before.mp4`). Cause: nothing kept the exit code once the app was gone. Fix: the run writes it beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`).
-3. **A new automation can miss its first minute** (`03-new-job-first-run-before.mp4`). A job made seconds before its time doesn't run that day, and a service crash right after making a service-crash job is missed. Cause: only the once-a-minute tick notices new jobs. Fix: a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`).
-4. **Cron automations are missing from the week board and "Next 24 hours"** (`04-cron-week-before.mp4`). Cause: `isPlaceable` left cron out. Fix: `src/scheduleBoard.ts`.
-5. **Moving an automation to a time already past today runs it at once**, while the editor says the next run is tomorrow (`05-moved-earlier-before.mp4`). Cause: the new schedule was compared with the old last run. Fix: a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`).
-6. **"N random weekdays" jobs show days that weren't drawn as missed** (`06-random-days-before.mp4`). Fix: `src/jobsOccurrences.ts`.
-7. **An automation that never ran is listed under "Recently finished"** (`07-never-ran-finished-before.mp4`). Cause: rows send `lastRunAt: null` and the page only checked for `undefined`. Fix: `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`.
+## Features
 
-### Tested, no issue found
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily, cron, random weekdays; a job made seconds before its time; a time moved earlier; missed while lpm was closed (ran once, with the missed time in `LPM_SCHEDULED_FOR`); added or rescheduled while closed (didn't run); paused over its time and resumed (didn't run); four and more due at once (three ran, the rest "waited its turn" and then ran) | Pass after 3, 4, 5, 6 |
+| Token usage stats | Totals match hand-computed values for all four ranges | Pass |
+| Plan limit meters | Codex. Claude: Enable and Turn off (only the test copy's settings changed), 5-hour and weekly readings on the page and in the sidebar, "runs out in", an idle session's old reading doesn't replace a newer one, a reset does, a reply without plan windows changes nothing | Pass |
+| Started by an event | Service crash (also one second after making the job); a teammate's new pull request and review each ran their job once, a stranger's and my own didn't; Linear label and assignment | Pass after 3. CI failure: see below |
+| Work in a fresh copy | Copy and worktree; the next run waits while the last copy is still there; `--delete-copies` on a run and on the automation removes the copy, the worktree and its `lpm/` branch | Pass after 8 |
+| Only when there's work | Check failing ends as "Nothing to do" with its output, check passing runs; checks after a run, passing and failing; a quiet job with nothing to report leaves no entry | Pass after 1 |
+| Reply to a run | From the page and the CLI, Claude resumes its session, Codex too; a session with no room left starts over with the conversation so far and answers | Pass |
+| Run now, stop, or pause | Run now, Stop during the run and during its checks, Retry on a failed row, a second run during the checks is skipped with its reason, removing during a run | Pass after 1, 8 |
+| Week view and unread results | Board, Not on the board, Next 24 hours, Recently finished, unread counts, mark read | Pass after 4, 6, 7 |
+| Results in Telegram | Linking, results, failed runs, questions with buttons, a stranger's tap refused (local stand-in) | Pass |
+| Agent, model, and access per job | Claude, Codex, Gemini and OpenCode got the right model, effort and access; OpenCode read-only is refused on save; a failing agent shows its error | Pass |
+| Many projects, or none | Several projects, every project, none: each run used the right folder | Pass after 8 |
 
-- Scheduled automations: daily jobs start within the documented five minutes.
-- Token usage stats: totals match hand-computed values for all four ranges, on synthetic logs.
-- Plan limit meters: Codex only.
-- Started by an event: Linear label and assignment events (local stand-in), service crash after the first scan.
-- Work in a fresh copy: copy and worktree runs ran in the right place. Cleanup not tested.
-- Many projects, or none: each run used the right folder.
-- Results in Telegram (local stand-in): linking, results, failed runs, questions with buttons, a stranger's tap refused.
+Round 1's fixes were checked again in the app and hold: jobs too frequent to chart stay off the board, a reply read on its page stays read, failed checks show a red cross, and marking read or pausing from the CLI shows in the open list.
 
-### Not tested yet
+## Issues
 
-More than three runs at once, quiet jobs, "only when there's work", reply to a run, retries, pause and resume, runs missed while lpm was closed, copy cleanup, removing a running job, unread and mark read, agent, model and access per job, the Claude plan meter, pull request and CI events, round 1's fixes, and whether lpm Link needs matching changes.
+### 1. Stop did nothing during the checks after a run
+- Symptom: with `--verify`, the page says Running while the checks go, but Stop is ignored, and a second run can start alongside.
+- Repro: an automation with `--cmd 'sleep 4' --verify 'sleep 22'`; Run now; press Stop after 6 s.
+- Root cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel.
+- Fix (on main): `src-tauri/src/jobs/verify.rs`, `jobs.rs`, with tests in `verify_tests.rs`.
+- Checked in the app: Stop ends it ("Stopped", 9 s); a second run is skipped.
+- Clips: `01-checks-stop`, also `01-checks-overlap-before.mp4`. Video: ~/Movies/explaincast/fq2-automations-01-checks-stop/fq2-automations-01-checks-stop.mp4
 
-### Read in the code, not reproduced
+### 2. A run that finished while lpm was closed was saved as failed
+- Symptom: "Problem during the run" for a command that exited 0.
+- Repro: run a 12 s command, quit lpm during it, open lpm after it ends.
+- Root cause: nothing kept the exit code once the app was gone.
+- Fix (on main): the run writes its code beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`), with tests in `exitcode_tests.rs`.
+- Checked in the app: "Done, 12s"; a command that failed while lpm was closed is still a failure.
+- Clips: `02-finished-while-closed`. Video: ~/Movies/explaincast/fq2-automations-02-finished-while-closed/fq2-automations-02-finished-while-closed.mp4
 
-- With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
+### 3. A new automation could miss its first minute
+- Symptom: a job made seconds before its time didn't run that day; a crash right after making a service-crash job was missed.
+- Repro: add a daily job due within the minute.
+- Root cause: only the once-a-minute look noticed new jobs, and a job counts from when it was noticed.
+- Fix (on main): a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`), with tests in `anchor_tests.rs`.
+- Checked in the app: made at 18:18:51 for 18:19, ran at 18:19:51; a crash 1 s after making the job started it.
+- Clips: `03-new-job-first-run`. Video: ~/Movies/explaincast/fq2-automations-03-new-job-first-run/fq2-automations-03-new-job-first-run.mp4
+
+### 4. Cron automations were missing from the week board and Next 24 hours
+- Symptom: "0 18 * * 1-5" was listed under Not on the board.
+- Repro: add it, open Week.
+- Root cause: `isPlaceable` left cron out.
+- Fix (on main): `src/scheduleBoard.ts`, with tests.
+- Checked in the app: on the board at 18:00 on weekdays, and in Next 24 hours.
+- Clips: `04-cron-week`. Video: ~/Movies/explaincast/fq2-automations-04-cron-week/fq2-automations-04-cron-week.mp4
+
+### 5. Moving an automation to a time already past ran it at once
+- Symptom: the editor says the next run is tomorrow, and it runs within a minute.
+- Repro: move a job from 23:00 to 14:00 in the evening.
+- Root cause: the new time was compared with the old last run, so it looked missed.
+- Fix (on main): a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`), with tests.
+- Checked in the app: no run; next run tomorrow at 14:00.
+- Clips: `05-moved-earlier`. Video: ~/Movies/explaincast/fq2-automations-05-moved-earlier/fq2-automations-05-moved-earlier.mp4
+
+### 6. "N random weekdays" showed days that weren't drawn as missed
+- Symptom: last week shows Monday, Wednesday and Friday as missed for a job that drew Tuesday and Thursday.
+- Repro: a job on 2 random weekdays with a week of history; open last week.
+- Root cause: the board drew every day the job could pick, also in the past.
+- Fix (on main): `src/jobsOccurrences.ts`, with tests.
+- Checked in the app: only the two days that ran.
+- Clips: `06-random-days`. Video: ~/Movies/explaincast/fq2-automations-06-random-days/fq2-automations-06-random-days.mp4
+
+### 7. An automation that never ran was listed under Recently finished
+- Symptom: "Thu 04:00 · Finished" for a job whose row says Never run.
+- Repro: a manual job with no runs; open Week.
+- Root cause: rows send `lastRunAt: null` and the page only checked for `undefined`.
+- Fix (on main): `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`, with tests.
+- Checked in the app: not listed.
+- Clips: `07-never-ran-finished`. Video: ~/Movies/explaincast/fq2-automations-07-never-ran-finished/fq2-automations-07-never-ran-finished.mp4
+
+### 8. Removing an automation from the CLI or the phone left its run going
+- Symptom: `lpm automations remove` while it runs: the automation is gone and its command keeps running, with nothing left to show or stop it. With `--delete-copies` it says "This job is running — wait for it to finish." (exit 1) although the automation is already gone. From the code, the app's own editor did the same when "Also remove the copies" was ticked, and its Remove stopped an automation in several projects in only one of them.
+- Repro: `lpm automations run sync-orders`, then `lpm automations remove sync-orders --delete-copies`, `lpm automations list`. Reproduced on the CLI four times. The phone uses the same function (`delete_job_body`); that is from the code too, not tried from a phone.
+- Root cause: only the app's Remove asked for a stop first, and the check for a live run came after the config was already changed.
+- Fix (uncommitted): `src-tauri/src/jobs/removal.rs` (new) checks for a live run before anything is removed, and forgetting an automation's state ends its run in every project (`jobs.rs`). The editor's Delete and the Remove dialog share one checkbox that is off while a run is going (`RemoveCopiesCheckbox.tsx`, new; `JobEditorModal.tsx`, `RemoveJobDialog.tsx`, `JobDialogs.tsx`, `ScheduledView.tsx`, `useJobRemoval.ts`). `mobile/PROTOCOL.md` and the `lpm-cli` skill (1.26.4 → 1.26.5) say so. The CLI itself didn't change.
+- Tests: `jobs/removal_tests.rs` (3), one in `JobDialogs.test.tsx`.
+- Checked in the app: refused with `--delete-copies` and still listed; removed without it, the command is gone; the same for a run in its checks, for one automation running in two projects, and from the editor. Made again, it starts with an empty history.
+- Clips: `08-remove-while-running`. Video: ~/Movies/explaincast/fq2-automations-08-remove-while-running/fq2-automations-08-remove-while-running.mp4
+
+## Checks
+
+- Rust tests: `jobs::` 210, `remote` 425, `agent_limits` 43, `socketsrv` 28, `ci_watch` 6, all pass with the fix for 8. After that run only the line breaks in `removal_tests.rs` changed (rustfmt); a repeat run was stopped for low memory before it started.
+- Frontend: `vitest run` on the automations components, `src/hooks`, the four schedule modules and the demo defaults, 787 pass; `tsc --noEmit` clean.
+- Windows: `cargo check --target x86_64-pc-windows-gnu` passes (one old warning, `ci_watch.rs:424`).
+- Headless Linux: CI passed for `9ab53ba8b`. **Not run for the fix of 8:** the Mac ran out of memory for the Linux VM. The fix has no platform code, and CI runs this check when it is pushed.
+- lpm Link needs no change: both apps read a missing last or next run safely, and they have no week board or Recently finished list.
+
+## Open
+
+- **fish as the login shell.** Automations may never start: `captured_shell_line` wraps the command in `( … )` and `exitcode::recorded_shell_line` uses `code=$?`, and a comment in `action_exec.rs` calls the first a syntax error in fish. No test covers it and no fish was available, so it is not confirmed.
+- A manual run of a job with no check says "Found work" in its toast.
+- A job in a repository's `.lpm.yml` is noticed on the next once-a-minute look, not at once: only the files in `~/.lpm` are watched (read in the code).
+
+## Blocked by the no-commit rule
+
+- The CI failed event needs a pushed commit. Its `ci_watch` unit tests pass; it was not tried live.
+
+# Feature QA, round 2 (2026-12-21): Review, Git & files
+
+Tested on main at `9bee79398` with a debug build on its own data folder, sample repositories with a
+local bare `origin`, stand-ins for `gh`, `glab` and the agent CLIs, and a second test instance paired
+as another Mac. 13 issues found and fixed. Clips are in `~/Movies/lpm-qa/fq2-git/`,
+videos in `~/Movies/explaincast/`.
+
+## Features (20)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| Review every change | Added, edited, deleted, renamed, binary, Unicode, 60,000-line, latin1, UTF-16, CRLF, empty and permission-only files, symlinks, a submodule, names with quotes, brackets and a leading dash; split and unified; editing and the save conflict; the same on a paired Mac | Fixed 9; the rest passed |
+| AI commit messages | Message from the ticked files, the instructions menu, a failing agent, a repository with no commits | Fixed 2; the rest passed. Auto Commit: see Blocked |
+| Auto Create PR | Menu entry and its states | Not pressed, see Blocked |
+| Commit dialog | List, counts, folders, inline diffs, discard and undo, secrets check, up to Commit | Fixed 2, 9 and 13; the rest passed |
+| Pull request dialog | Base branch, commits, title and description by AI, up to Create PR | Fixed 3; the rest passed |
+| PR status in the footer | Failing, approved, conflicting, running, draft and merged pull requests, switching branches | Fixed 10; the rest passed |
+| CI checks in the footer | Checks of a pull request and of the last pushed commit, the Fix with entries, Re-run failed jobs | Passed |
+| CI alerts | Unit tests; a real alert needs a push | Passed as far as tested, see Blocked |
+| Keep fixing until green | The switch and its place above Fix with; the rounds by unit tests | Passed as far as tested, see Blocked |
+| GitHub and GitLab | Both through stand-ins: PR and MR lookup, checks, a GitLab pipeline on the default branch | Passed |
+| Merge pull requests | The card in every state, methods, Merge when checks pass, up to Merge | Passed, see Blocked |
+| Branch switcher | Search, checkout, create, rename, delete, duplicate names, a branch named like a tag, deleted remote branches | Fixed 4, 6 and 11; the rest passed |
+| Merge with AI conflict help | A real four-file conflict: Use theirs, Open at the marker, Resolve with AI, Mark resolved, Abort; Continue merge up to the click | Passed |
+| Sync, publish, pull, push | Pull (3 commits, fast-forward), fetch, offline errors, Publish and Push up to the click | Fixed 1 and 5; the rest passed |
+| Your rules for AI git text | Project rules saved, shown and sent with the prompt | Passed |
+| Git from the sidebar | The project's right-click menu | Passed |
+| Files tab | Tree colors, ⌘⇧E, ⌘P by name and by path, search inside files, edit and ⌘S, a file changed elsewhere; the same on a paired Mac | Passed |
+| Markdown, image, and video preview | Tables, task lists, HTML, Mermaid, footnotes, images with spaces, zoom, MP4 | Fixed 12; the rest passed |
+| Open at the exact line | The command each editor gets, by unit tests and reading; the merge view's Open went to the marker | Passed. No real editor was opened, since it would have been the user's own |
+| Always current | Edits, commits and switches from a terminal in a plain project, a worktree, a linked folder, a subfolder project and a paired Mac | Fixed 7 and 8; the rest passed |
+
+## Issues fixed
+
+### 1. An empty repository shows a broken branch name
+- **Symptom:** the footer shows `main...o…ain [gone]` instead of `main`.
+- **Repro:** clone an empty repository, open it in lpm, look at the branch button.
+- **Cause:** `parse_status_header` took all of Git's `No commits yet on main...origin/main [gone]` as
+  the name.
+- **Fix:** stop at the dots, as for any other branch (`git.rs`).
+- **Clips:** `01-empty-repo-branch-name-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-01-empty-repo-branch-name/fq2-git-01-empty-repo-branch-name.mp4`
+
+### 2. A first commit has no diffs, counts or AI message
+- **Symptom:** before the first commit, a staged file has no line count, opens as "No changes", and
+  Generate with AI fails with "no diff to summarize". A staged file you untick would still go into the
+  commit.
+- **Repro:** in a repository with no commits, `git add` a file, open Commit, open the file, untick the
+  others, Generate with AI.
+- **Cause:** everything ran `git diff HEAD`, and there is no HEAD yet. Clearing the stage ran
+  `git reset HEAD`, which fails for the same reason.
+- **Fix:** `githeaddiff.rs` compares with an empty tree until there is a commit; the dialog, the
+  counts, the sidebar and the AI all use it (`git.rs`, `gitlines.rs`, `aigen.rs`, `rowstats.rs`). The
+  stage is cleared with a plain `git reset`.
+- **Clips:** `02-first-commit-staged-files-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-02-first-commit-staged-files/fq2-git-02-first-commit-staged-files.mp4`
+
+### 3. The PR dialog cuts a default branch that has a slash
+- **Symptom:** with a default branch `release/16.x`, the dialog aims at `16.x` and says "No commits
+  ahead of 16.x to include."
+- **Repro:** a repository whose `origin/HEAD` is `origin/release/16.x`, a branch ahead of it, Create PR.
+- **Cause:** `compute_default_branch` kept only what follows the last slash.
+- **Fix:** take off `refs/remotes/origin/` and keep the rest (`git.rs`).
+- **Clips:** `03-default-branch-with-slash-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-03-default-branch-with-slash/fq2-git-03-default-branch-with-slash.mp4`
+
+### 4. A branch named like a tag can't be checked out
+- **Symptom:** a branch `v2` beside a tag `v2` is listed as `heads/v2`; picking it leaves the project
+  on a bare commit instead of the branch.
+- **Repro:** a branch and a tag with one name, pick the branch in the switcher.
+- **Cause:** `%(refname:short)` writes `heads/v2` when the name is ambiguous, and Git reads that as a
+  commit. Merging and counting commits by the bare name would have used the tag.
+- **Fix:** list branches by `%(refname:lstrip=2)` (`git.rs`, `branch_links.rs`, `pr_worktree.rs`) and
+  spell the branch out where a revision is needed (`branch_rev`).
+- **Clips:** `04-branch-and-tag-same-name-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-04-branch-and-tag-same-name/fq2-git-04-branch-and-tag-same-name.mp4`
+
+### 5. No Publish button after the remote branch is deleted
+- **Symptom:** a branch whose remote copy was deleted shows no Publish button and no hint that the
+  commits are only on this computer.
+- **Repro:** publish a branch, delete it on the remote, `git fetch --prune`, look at the footer.
+- **Cause:** Git keeps naming the old upstream, with `[gone]` after it. lpm read any upstream as one
+  that exists.
+- **Fix:** `[gone]` counts as no upstream (`git.rs`). When the branch's pull request was merged, the
+  button stays hidden (`BranchSwitcher.tsx`).
+- **Clips:** `05-upstream-deleted-no-publish-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-05-upstream-deleted-no-publish/fq2-git-05-upstream-deleted-no-publish.mp4`
+
+### 6. Deleted remote branches stay listed when a repository has its own SSH command
+- **Symptom:** with `core.sshCommand` set (a work key, for example), a branch deleted on the remote
+  never leaves the switcher.
+- **Repro:** set `core.sshCommand`, delete a branch on the remote, open the switcher and wait.
+- **Cause:** the background prune set `GIT_SSH_COMMAND`, which overrides the repository's own command.
+  The connection failed and nothing said so.
+- **Fix:** use `gitorigin::quiet_git_command`, which leaves a repository's own command alone (`git.rs`).
+- **Clips:** `06-deleted-branch-lingers-own-ssh-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-06-deleted-branch-lingers-own-ssh/fq2-git-06-deleted-branch-lingers-own-ssh.mp4`
+
+### 7. A worktree's footer misses a branch switch
+- **Symptom:** switch branches in a worktree, or in a project that is a subfolder of its repository,
+  and the footer keeps the old name.
+- **Repro:** open a linked worktree, `git switch -C fix-login` in its terminal, watch the branch button.
+- **Cause:** only the project's folder was watched, but its HEAD and index are in the main
+  repository's Git folder.
+- **Fix:** `gitoutside.rs` finds a Git folder outside the project and watches it as well, for the
+  window, the phone and automatic labels (`git.rs`, `remote.rs`, `label_watch.rs`). It uses the same
+  file events, no polling.
+- **Clips:** `07-worktree-branch-switch-unnoticed-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-07-worktree-branch-switch-unnoticed/fq2-git-07-worktree-branch-switch-unnoticed.mp4`
+
+### 8. A project opened through a link never refreshes
+- **Symptom:** when the project's folder is a symlink, edits don't change the Commit count, Review or
+  the file list.
+- **Repro:** open a symlink to a repository as a project, add a line to a file in its terminal.
+- **Cause:** the change was announced under the real folder's name, and the window knows the project by
+  the link.
+- **Fix:** announce it under the name the project was opened with (`git.rs`, `gitwatch.rs`).
+- **Clips:** `08-symlinked-project-never-refreshes-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-08-symlinked-project-never-refreshes/fq2-git-08-symlinked-project-never-refreshes.mp4`
+
+### 9. Review shows whole files as deleted in a project that is a subfolder of its repository
+- **Symptom:** two added lines show as a deleted file. The phone's diffs, conflict
+  files and secrets findings use the same lists; they weren't reproduced separately.
+- **Repro:** open `docs/` of a repository as a project, edit a file in it, ⌘⇧R.
+- **Cause:** Git names changed files from the top of the repository, and lpm looked them up from the
+  project's folder.
+- **Fix:** `gitpaths.rs` turns Git's names into the project's in every listing, and contents are read
+  as `HEAD:./path` (`git.rs`, `gitstage.rs`, `gitdiscards.rs`, `gitconflict.rs`, `gitresolve.rs`,
+  `git_history.rs`, `githook.rs`, `gitsecrets.rs`, `gitlines.rs`, `useFileViewerFile.ts`). Opening a
+  file from a PR review comment finds it too (`PrReviewThreadItem.tsx`). `mobile/PROTOCOL.md` says how
+  paths are named; the phone needs no change.
+- **Clips:** `09-nested-project-diff-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-09-nested-project-diff/fq2-git-09-nested-project-diff.mp4`
+
+### 10. The PR button is missing after a branch switch
+- **Symptom:** switch a project to a branch with a pull request while another project is open, then open
+  it. The footer has no PR button, 14 seconds later still none.
+- **Repro:** as above; `git -C <project> switch <branch>` from another project's terminal.
+- **Cause:** `useBranchPullRequest` allows one lookup at a time. The one for the old branch was
+  running, so the one for the new branch was dropped, and the old answer was kept.
+- **Fix:** a new branch is looked up at once, and a late answer about another branch is ignored
+  (`useBranchPullRequest.ts`). The check that runs five seconds after a Git change
+  also kept the old branch, so its answer could hide the new branch's button or put it beside the
+  old branch. It now uses the branch you're on when it runs.
+- **Clips:** `10-pr-pill-missing-after-switch-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-10-pr-pill-missing-after-switch/fq2-git-10-pr-pill-missing-after-switch.mp4`
+
+### 11. Renaming a branch to a name with spaces shows Git's error
+- **Symptom:** "fatal: 'cart quantity updates' is not a valid branch name". Round 1 listed it as open.
+- **Repro:** rename a branch in the switcher to a name with spaces.
+- **Cause:** creating a branch turns spaces into dashes; renaming sent them as typed.
+- **Fix:** renaming does the same and keeps capitals (`BranchSearchMenu.tsx`).
+- **Clips:** `11-rename-branch-with-spaces-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-11-rename-branch-with-spaces/fq2-git-11-rename-branch-with-spaces.mp4`
+
+### 12. Contents links do nothing in the Markdown preview
+- **Symptom:** a click on `[Shipping](#shipping)` leaves the page where it is.
+- **Repro:** open a Markdown file with a contents list in the Files tab, click an entry.
+- **Cause:** the preview's headings had no ids, so the links had no target.
+- **Fix:** `markdownAnchor.ts` finds a heading by the id GitHub would give it, repeated headings and
+  footnotes included (`FilesMarkdownPreview.tsx`). lpm Link already did this.
+- **Clips:** `12-markdown-contents-links-dead-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-12-markdown-contents-links-dead/fq2-git-12-markdown-contents-links-dead.mp4`
+
+### 13. A Git diff setting breaks the Commit dialog and blinds its secrets check
+- **Symptom:** with `diff.external` or `color.ui=always` in the Git config, the dialog shows raw tool
+  output, and the check for passwords and keys before a commit finds nothing.
+- **Repro:** `git config diff.external difft`, open Commit, open a file. For the check: a file with a
+  GitHub token.
+- **Cause:** lpm read `git diff` as the user's settings shape it.
+- **Fix:** every diff lpm reads asks for Git's plain form (`githeaddiff::PLAIN`). The setting still
+  applies in terminals.
+- **Clips:** `13-diff-tool-setting-breaks-commit-dialog-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-13-diff-tool-setting-breaks-commit-dialog/fq2-git-13-diff-tool-setting-breaks-commit-dialog.mp4`
+
+## Checks
+
+- All of these ran on the fixes merged with GitHub's main at `9ab53ba8b`.
+- Frontend: `npx vitest run` over the whole app, 8,873 tests passed. Three files that load the code
+  editor timed out while the Mac was busy, and pass on their own. `npx tsc --noEmit`: no errors.
+- Rust on the Mac: the Git tests, 624 passed; their neighbours (remote, watch, peer, CI, files), 1,041
+  passed; what else changed on main (jobs, socket, config watch), 239 passed.
+- Linux, in the `lpm-linux` VM: the headless check passes. Of the whole `cargo test --lib`, 5,024 passed
+  and one failed, `a_held_back_service_opens_idle_and_runs_when_told`. With `SHELL` unset, as
+  in that run, it failed three times out of four; with it set, as on CI, it passed five out of five.
+  This round didn't change that code.
+- Windows: `cargo check --lib --tests --target x86_64-pc-windows-gnu` passes. The tests can't be run on
+  a Mac. Reading them for Windows turned up one that would have failed there,
+  `a_worktree_follows_its_own_head_and_the_shared_branches`; `gitoutside.rs` now resolves `..` in the
+  shared Git folder's path itself.
+- In the app, all 13 fixes were repeated on the fixed build. On a paired computer, 7, 9 and 10 were
+  repeated too. The secrets check was run in the app with `diff.external` set, and found the key.
+- Videos: all 13 pass their checks with no warnings. None has a frozen picture where it shows the fix.
+
+## Open issues and notes (not fixed)
+
+- Discard in a repository with no commits fails with a raw Git error. Nothing is lost.
+- A link to a heading in another file (`api.md#errors`) opens the file at the top. Front matter shows as
+  a heading.
+- A subfolder project isn't told about edits elsewhere in its repository, though its Commit count
+  includes them; it catches up at the next refresh.
+- `gitwatchhost.rs` (following a computer) doesn't watch a worktree's outside Git folder. Found by
+  reading, not reproduced.
+- An older lpm on a paired computer still sends names from the top of the repository, so issue 9 needs
+  the fix on that computer.
+- `agent_handoff.rs` has no line counts before a first commit.
+- Still open from round 1: "Pull with autostash" doesn't say that it rebases; discarding an untracked
+  folder leaves empty folders; a permission-only change has an empty diff with no note; undoing a
+  discarded staged rename; the CI menu shows the commit ID in capitals.
+- For the user to decide, unchanged since round 1: renames in inline and phone diffs, zoom keys in the
+  docked viewer, what cancelling a Keep fixing run does.
+
+## Blocked by the no-commit rule
+
+Tested up to the last click, never pressed: Commit, Commit and Push, Auto Commit, Auto Commit and Push,
+Auto Create PR, Publish, Push, Create PR, Merge, Merge when checks pass and Continue merge. So these
+weren't seen working here: a first commit without its unticked staged files (issue 2), Publish on a
+branch that was deleted (issue 5), a CI alert after a push, and Keep fixing's rounds.
+
+## Not testable here
+
+- Opening a file in Cursor, VS Code, Windsurf, Zed, Sublime Text or WebStorm: it would have opened the
+  user's own editor.
+- Real GitHub and GitLab: only stand-ins for `gh` and `glab`, by the rules of this round.
+- For about a minute at its first launch, the test instance had the production push relay in its
+  settings. No phone was paired and no alert was sent. It was set to a local address after that.
+
+---
+
+# Feature QA, round 2 (2026-12-21): Prompt composer
+
+All 16 features tested again, on the desktop app, on an SSH project and on lpm Link. 10 new issues, all 10 fixed here, uncommitted. Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
+
+## Setup
+
+- Test instance "FQ Composer A" (own data folder, sandboxed home, Vite on 9603) with sample projects only; daily ping, crash reports and the push relay off. An SSH project ("shop-server") through a stand-in `ssh`/`scp` whose upload can be made slow or made to fail.
+- A stand-in `claude`/`codex` that answers, stays busy, asks, crashes and opens the files you mention. A stand-in `gh` for pull requests and issues. No real agent was called.
+- lpm Link on a simulator of its own ("FQ Composer iPhone"), paired with the test instance.
+- "Before" clips were recorded on the unfixed build.
+
+## Features
+
+| # | Feature | What was tested in this round | Result |
+|---|---|---|---|
+| 1 | A composer under every terminal | Several lines with quotes, `$HOME`, backticks, unicode and emoji arrive as one paste; undo and redo; ⌘I keeps the draft; Enter while a Japanese word is being composed doesn't send; the same field in a Codex tab, with its own slash list, a mention and the queue | Pass |
+| 2 | @ mentions | Every group in the menu; changes, a commit, terminal output, an agent, a project, a file with spaces, a branch, a pull request and an issue with code fences and quotes; typing on while one loads; the same from the phone | Issues 9 and 10, fixed |
+| 3 | Slash commands with hints | The list, filtering, hints, mid-prompt, not inside paths, a command added while the tab is open, commands in folders | Issue 8, fixed |
+| 4 | Images and files | Paste, undo, redo, send, recall, two different screenshots with the same words, a 219 KB paste as a chip; an image to a project on a server, slow and failing | Issues 6 and 7, fixed |
+| 5 | Switch model and effort | Model, then level: the agent gets `/model sonnet` and `/effort high`, and the button follows | Pass |
+| 6 | Switch the agent's mode | ⇧⇥ reaches the agent | Pass |
+| 7 | Refine with AI | "Improve prompt" with a stand-in, and undo | Pass |
+| 8 | Copy the last answer | The button and the list of earlier answers | Pass |
+| 9 | Prompt tabs and drafts | ⌘⇧T, ⌘⇧W, two prompt tabs over a relaunch, and over a relaunch with a phone writing in the same tab | Issue 2, fixed |
+| 10 | History and favorites | ↑/↓, search (case, `%`, quotes), this project and all projects, favorites, a new folder and moving a prompt into it, delete, a click puts the prompt back | Pass |
+| 11 | Send later | Near times, the day and time fields, repeats, Undo and Edit; one due after a relaunch goes out; a daily one that came due while lpm was closed goes out once and is set for the same time tomorrow | Issue 1, fixed |
+| 12 | Send when done | Several short turns, a real Claude Code hook capture with a split-second Done in it (`cc-race`: the prompt goes in 2.1 s after the real end, not in the gap), a question, an agent that quits, Send now, `lpm send` (free, busy, `--now`, `--json`, unknown tab, blank) and `lpm when-done` | Issues 3 and 4, fixed |
+| 13 | Send to another tab | Send and move to input | Pass |
+| 14 | Voice dictation | With a stand-in speech app: record, stop and insert at the end and mid-sentence, cancel, Escape, send what was dictated; the clipboard stays untouched | Pass. Real speech: see "Not tested" |
+| 15 | Video answers | The setup list and the button | Pass, without recording a video |
+| 16 | Toolbar customization | A tool from More shown as a button, kept over a relaunch | Pass |
+
+The Mute project dialog shares its time picker with Send later, which is how issue 5 came up.
+
+## Issues
+
+Each was reproduced at least twice on the unfixed build. Clips are in `~/Movies/lpm-qa/fq2-composer/` as `NN-…-before.mp4` and `NN-…-after.mp4`, explainer videos in `~/Movies/explaincast/<name>/<name>.mp4`. Paths below start at `desktop/frontend/src/` unless they say otherwise.
+
+### 1. Undo and Edit turn a repeating prompt into a one-time one (fixed)
+- Symptom: schedule a prompt with "Hourly", press Stop repeating, then Undo. It comes back without its repeat and goes out once. Edit does the same: the picker opens on Once. Undo also dropped "after another tab".
+- Cause: both remove the prompt and write a new one, and carried over only the text, the images and the time.
+- Fix: `store/sendLater.ts`, `sendLater/actions.ts`, `hooks/useComposerSendLater.ts`, `components/SendLaterPopover.tsx` pass the repeat (and the wait) along.
+- Checks: `actions.test.ts`, `SendLaterPopover.test.tsx`.
+- Clips: `01-repeat-lost`. Video: `fq2-composer-01-repeat-lost`
+
+### 2. Typing on the phone after a relaunch wipes the prompts waiting on the Mac (fixed)
+- Symptom: leave two prompt tabs in a tab, relaunch, open that tab on the phone and type. Its field is empty, and its first words replace both prompts on the Mac.
+- Cause: a restored draft was never announced to phones, and a phone's edit to a tab whose composer wasn't open yet created a new, empty draft over the saved one.
+- Fix: new `store/restoredDrafts.ts`; `store/composerDrafts.ts`, `hooks/useAppEvents.ts`, `components/TerminalView.tsx`.
+- Checks: `restoredDrafts.test.ts`, `composerDrafts.test.ts`.
+- Clips: `02-phone-draft-relaunch`. The phone's typing is scripted in them. Video: `fq2-composer-02-phone-keeps-prompts`
+
+### 3. After an agent quits, the queue still waits for it, and Send now does nothing (fixed)
+- Symptom: queue a prompt with Send when done and let the agent crash. The queue keeps saying "queued for when Claude is done", and Send now does nothing and says nothing. lpm Link shows the same line, and keeps it.
+- Cause: the queue had one reason to wait, a busy agent, and an agent that isn't running looked the same. The Mac told phones which agent a tab was opened with, but never that it had quit.
+- Fix: `sendLater/readiness.ts`, `status.ts`, `runner.ts`, `actions.ts`: "1 queued · Waiting for Claude to start", and Send now says "Claude isn't running" and what to do. The phones get the agent with each queued prompt (`src-tauri/src/remote/queued.rs`, `mobile/PROTOCOL.md`) and say the same (iOS `QueuedPromptsStore.swift`, `QueuedPromptsView.swift`; Android `QueuedPrompt.kt`, `ComposerQueue.kt`, `QueuedPrompts.kt`, `strings.xml`).
+- Second part: commit 7826491f8 fixed the phones only for a tab where Claude was typed by hand. A tab opened with the Claude button kept the old line, because it still names its agent after the agent quits. Each tab now also tells phones that its agent has ended (`agentEnded`: `remoteTabs.ts`, `src-tauri/src/remote/tabs.rs`, `src-tauri/src/remote/tab_menu.rs`, `mobile/PROTOCOL.md`), and both apps read it (iOS `LpmProtocol.swift`, `QueuedPromptsView.swift`; Android `Terminal.kt`, `ComposerQueue.kt`). In the running app it turns on about a second after a crash, also after `/exit`, and off when the agent is started again.
+- Not covered: a tab on an SSH server. lpm can't see which program runs there, so its queue can't tell that the agent has quit. That comes from reading the code and wasn't tried.
+- Checks: `readiness.test.ts`, `status.test.ts`, `remoteTabs.test.ts`, Rust tests in `queued.rs`, `tabs.rs` and `tab_menu.rs`, `QueuedPromptsTests.swift`, `QueuedPromptsTest.kt`, `ComposerQueueTest.kt`.
+- Clips: `03-queue-after-quit`. Video: `fq2-composer-03-queue-after-quit`
+
+### 4. The queue sits idle between short turns (fixed)
+- Symptom: queue two prompts with answers of a few seconds. The second one goes in some 17 seconds after the agent is free: 24 s in all.
+- Cause: lpm waits for the screen to be quiet before it sends. When it looked a little too early, nothing made it look again until an unrelated event did.
+- Fix: new `sendLater/sentLog.ts`; `readiness.ts` and `runner.ts` look again right when that wait ends. The same steps take 9 s.
+- Checks: `sentLog.test.ts`, `readiness.test.ts`.
+- Clips: `04-queue-idle`. Video: `fq2-composer-04-queue-idle`
+
+### 5. Muting a project for 5 minutes doesn't work (fixed)
+- Symptom: in the Mute dialog type `5m`. It says "in 5m", but within seconds the button goes off with "Pick a time at least 5 min ahead".
+- Cause: the picked time was compared with a clock that kept moving.
+- Fix: `components/MuteProjectDialog.tsx`: a time far enough ahead when it was picked stays good until it has passed.
+- Checks: `MuteProjectDialog.test.tsx`.
+- Clips: `05-mute-5m`. Video: `fq2-composer-05-mute-5m`
+
+### 6. Words typed while a prompt's image uploads are wiped (fixed)
+- Symptom: in an SSH project send a prompt with an image and keep typing. When the upload ends, the prompt goes out and the new words are gone.
+- Cause: a send ended by emptying the whole field.
+- Fix: new `components/composerRemainder.ts`; `TerminalComposer.tsx` remembers what was sent and takes out only that.
+- Checks: `composerRemainder.test.ts`.
+- Clips: `06-typing-lost-during-upload`. Video: `fq2-composer-06-typing-during-upload`
+
+### 7. A failed image upload sends the prompt anyway, with a path only your Mac has (fixed)
+- Symptom: in an SSH project send a prompt with an image while the upload fails. The agent on the server gets the Mac's own path, and nothing tells you.
+- Cause: a failed upload fell back to the local path.
+- Fix: `composerPayload.ts`, `TerminalComposer.tsx`, `conversation/TabPromptComposer.tsx` stop the send, keep the prompt and its image, and say "Couldn't upload the image"; `src-tauri/src/upload.rs` no longer says "scp:" twice.
+- Checks: `composerPayload.test.ts`, `TabPromptComposer.test.tsx`.
+- Clips: `07-failed-upload`. Video: `fq2-composer-07-failed-upload`
+
+### 8. Agent setup names commands in folders wrong, and reports a clash that isn't one (fixed)
+- Symptom: with `.claude/commands/db/restart.md` and `ops/restart.md`, Agent setup lists `restart` twice under "Needs attention". The slash list has `/db:restart` and `/ops:restart` (round 1's issue 2; this page was left).
+- Cause: the page took the name from the file alone.
+- Fix: `src-tauri/src/agent_caps/scan.rs` builds it the way the slash list does.
+- Checks: Rust tests.
+- Clips: `08-agent-setup-names`. Video: `fq2-composer-08-command-names`
+
+### 9. On the phone, a mentioned file with a space in its name isn't found (fixed)
+- Symptom: in lpm Link mention `Brand guide.md`. The prompt gets `@Brand guide.md`, and the agent looks for `Brand`. The Mac has written quotes since round 1.
+- Cause: both apps wrote the path raw, in the composer and in the file preview.
+- Fix: new `MentionPath.swift` and `MentionPath.kt`, used by iOS `TerminalComposer.swift`, `FilePreviewContent.swift`, `FilePreviewSheet.swift`, `TerminalScreen.swift` and Android `ComposerViewModel.kt`, `FilePreviewViewModel.kt`.
+- Checks: `MentionPathTests.swift`, `MentionPathTest.kt`, `ComposerViewModelTest.kt`. The clips show the iPhone; Android is covered by its unit tests.
+- Clips: `09-phone-mention-space`. Video: `fq2-composer-09-phone-mention-spaces`
+
+### 10. Words typed while a pull request, commit or log is being fetched are wiped (fixed)
+- Symptom: write `Fix @cart`, pick a pull request and type on. A second later it arrives, and everything typed after it is gone. After a line break it never goes in at all.
+- Cause: the text went in at the cursor, replacing the line from there back to its last "@".
+- Fix: new `components/composerPickedSpot.ts`; `TerminalComposer.tsx` remembers the spot when you pick, replaces only the mention and leaves the cursor where it is. The same for issues, commits, changes and service logs.
+- Checks: `composerPickedSpot.test.ts`.
+- Clips: `10-typing-lost-during-mention`. Video: `fq2-composer-10-typing-during-mention`
+
+## Checks run
+
+- Frontend unit tests: the full suite, 8,890 tests, passes. Two code editor test files first timed out while starting on the overloaded Mac and passed on their own; two tests in `TabPromptComposer.test.tsx` needed a stand-in for issue 7's new helper, and passed in a run of that file after it.
+- `npx tsc --noEmit`: clean.
+- Rust: `cargo test --lib -- remote::queued upload agent_caps`: 110 passed, 2 ignored. The full Rust suite wasn't run.
+- Windows: `cargo check --target x86_64-pc-windows-gnu`: clean.
+- iOS: `MentionPathTests` and `QueuedPromptsTests` pass. Android: `MentionPathTest`, `QueuedPromptsTest`, `ComposerViewModelTest` and `FilePreviewViewModelTest` pass.
+- Linux headless: `cargo check --all-targets --no-default-features --features headless` is clean in the Linux VM, and the same Rust tests pass there (110 passed, 2 ignored). It ran on the Rust changes of commit 7826491f8, before issue 3's second part.
+- Videos: all ten pass their quality report, and every cue was also compared with the picture: one take had frozen without the report noticing, and was recorded again.
+
+## Open issues (your call)
+
+- Closing a prompt tab has no Undo, an edited queued prompt goes to the end of the queue, a plugin's commands are missing from the slash list, and Send to another tab doesn't search by computer name: noted in round 1, left as they were.
+- Press Enter before a picked pull request has loaded, and the prompt goes out with the bare `@cart`. It could wait for it, or refuse.
+- Editing a prompt queued with `lpm when-done` puts it back in the field without its wait for the other tab; the field has no place to show one.
+- A command added while the slash list is open shows the next time you type `/`.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needs a commit. Commit mentions were tested on the sample repository's existing commit.
+
+## Not tested, and why
+
+- Voice dictation with real speech: round 1 found that this Mac's microphone doesn't pick up speech from its speakers, and the sound settings aren't mine to change.
+- Issue 3's new wording on a phone's screen: the simulator stopped responding while the Mac was out of memory. Unit tests on both apps cover it.
+- A real video answer: the brief excludes recording one.
+- A real pull request on GitHub, and a real server over SSH: stand-ins, so nothing left the Mac.
 
 
 # Feature QA, round 2 (2026-12-21): Parallel work

@@ -58,9 +58,10 @@ class QueuedPromptsTest {
     @Test
     fun `a failed turn or a question says what holds them`() {
         var agent by mutableStateOf(AgentState.Error)
+        var gone by mutableStateOf(false)
         compose.setContent {
             LpmTheme(darkTheme = true) {
-                QueuedPrompts(prompts, "Claude", QueuedPromptActions(), agent)
+                QueuedPrompts(prompts, "Claude", QueuedPromptActions(), agent, gone)
             }
         }
         compose.onNodeWithText(
@@ -70,5 +71,7 @@ class QueuedPromptsTest {
         compose.onNodeWithText("2 queued · Waiting for your answer in Claude").assertExists()
         agent = AgentState.Working
         compose.onNodeWithText("2 queued for when Claude is done").assertExists()
+        gone = true
+        compose.onNodeWithText("2 queued · Waiting for Claude to start").assertExists()
     }
 }

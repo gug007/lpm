@@ -76,6 +76,7 @@ pub(crate) mod events;
 mod exitcode;
 mod keyed;
 pub(crate) mod machines;
+mod removal;
 mod rowruns;
 mod runstep;
 mod signin;
@@ -4827,7 +4828,7 @@ pub fn delete_job_history(
             return Ok(Vec::new());
         };
         if delete_copies && job_is_live(st, &key) {
-            return Err("This job is running — wait for it to finish.".to_string());
+            return Err(removal::still_running(""));
         }
         Ok(remove_history_entries(&mut st.history, at, thread))
     })??;
@@ -4839,8 +4840,8 @@ pub fn delete_job_history(
 
 /// Forget a deleted job's saved state — run history, pause override, pending
 /// work — so re-creating the same id later starts clean instead of inheriting
-/// the old job's past. With `delete_copies`, duplicates its runs made and left
-/// behind go too.
+/// the old job's past, and end the run it has going (jobs/removal.rs). With
+/// `delete_copies`, duplicates its runs made and left behind go too.
 #[tauri::command(async)]
 pub fn clear_job_state(
     app: AppHandle,
@@ -4853,12 +4854,13 @@ pub fn clear_job_state(
         if delete_copies {
             if let Some(st) = f.jobs.get(&key) {
                 if job_is_live(st, &key) {
-                    return Err("This job is running — wait for it to finish.".to_string());
+                    return Err(removal::still_running(""));
                 }
             }
         }
         Ok(f.jobs.remove(&key))
     })??;
+    removal::end_run(&key);
     if delete_copies {
         if let Some(st) = removed {
             remove_job_copies(&app, &project, &copies_of(&st.history))?;
@@ -4897,9 +4899,7 @@ pub fn clear_job_state_global(
             for (key, st) in f.jobs.iter() {
                 if doomed(key) && job_is_live(st, key) {
                     let project = state_key_project(key, &job_id).unwrap_or_default();
-                    return Err(format!(
-                        "This job is running in {project} — wait for it to finish."
-                    ));
+                    return Err(removal::still_running(project));
                 }
             }
         }
@@ -4914,6 +4914,9 @@ pub fn clear_job_state_global(
         });
         Ok(dropped)
     })??;
+    for (project, _) in &removed {
+        removal::end_run(&state_key(project, &job_id));
+    }
     if delete_copies {
         let mut first_err = None;
         for (project, st) in removed {
@@ -5105,6 +5108,9 @@ pub fn delete_job_body(
     id: String,
     delete_copies: bool,
 ) -> Result<(), String> {
+    if delete_copies {
+        removal::copies_free(&source, &project, &id)?;
+    }
     remove_job_value(&source, &project, &id)?;
     if source == SOURCE_GLOBAL {
         clear_job_state_global(app, id, delete_copies)

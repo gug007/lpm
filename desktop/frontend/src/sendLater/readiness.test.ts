@@ -39,7 +39,7 @@ describe("readiness", () => {
 
   it("waits for a starting agent to settle before typing", () => {
     const held = readiness({ ...base, quietMs: 500, force: true });
-    expect(held).toEqual({ ready: false, hold: "starting", retryAt: NOW + SETTLED_QUIET_MS - 500 });
+    expect(held).toEqual({ ready: false, hold: "settling", retryAt: NOW + SETTLED_QUIET_MS - 500 });
   });
 
   it("waits while the agent works or asks a question", () => {

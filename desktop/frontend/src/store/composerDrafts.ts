@@ -85,6 +85,16 @@ export function createInputTab(): ComposerInputTab {
   return { id: crypto.randomUUID(), text: "", imagePaths: new Map(), imgCounter: 0, histIdx: -1, stash: null };
 }
 
+function activeTabOf(draft: ComposerDraft): ComposerInputTab | undefined {
+  return draft.tabs.find((t) => t.id === draft.activeTabId) ?? draft.tabs[0];
+}
+
+/** What the prompt on screen in a terminal's composer says. */
+export function activeDraftText(terminalId: string, historyKey?: string): string {
+  const draft = loadComposerDraft(terminalId, historyKey);
+  return (draft && activeTabOf(draft)?.text) ?? "";
+}
+
 // loadComposerDraft hands back a deep clone so each composer owns an isolated
 // working copy. saveComposerDraft parks that same copy by reference — the owning
 // composer is its only writer and the next load clones again — so typing, which
@@ -129,24 +139,25 @@ export function subscribeRemoteDraft(terminalId: string, cb: RemoteDraftCallback
 // Apply a remote draft (phone-typed) to a terminal's active input. When its
 // composer is mounted the callback owns the change (it writes the live editor and
 // re-parks the draft, and may drop the apply if the user is actively typing);
-// otherwise the parked draft is updated in place so the text is there when the
-// composer next mounts.
-export function applyRemoteDraft(terminalId: string, text: string): void {
+// otherwise the parked draft, or the one kept on disk since before a relaunch, is
+// updated in place so the text is there when the composer next mounts.
+export function applyRemoteDraft(terminalId: string, text: string, historyKey?: string): void {
   const cb = remoteDraftSubs.get(terminalId);
   if (cb) {
     cb(text);
     return;
   }
-  const existing = drafts.get(terminalId);
-  if (existing) {
-    const active =
-      existing.tabs.find((t) => t.id === existing.activeTabId) ?? existing.tabs[0];
-    if (active) active.text = text;
-  } else {
-    const tab = createInputTab();
-    tab.text = text;
-    drafts.set(terminalId, { tabs: [tab], activeTabId: tab.id, history: [] });
+  const durable = historyKey === terminalId ? undefined : historyKey;
+  const draft = loadComposerDraft(terminalId, durable);
+  const active = draft && activeTabOf(draft);
+  if (active) {
+    Object.assign(active, { text, histIdx: -1, stash: null });
+    saveComposerDraft(terminalId, draft, durable);
+    return;
   }
+  const tab = createInputTab();
+  tab.text = text;
+  saveComposerDraft(terminalId, { tabs: [tab], activeTabId: tab.id, history: draft?.history ?? [] }, durable);
 }
 
 // A prompt handed to this terminal from another composer ("move to another
@@ -282,7 +293,7 @@ export function insertComposerText(
   }
   const durable = historyKey === terminalId ? undefined : historyKey;
   const draft = loadComposerDraft(terminalId, durable);
-  const tab = draft?.tabs.find((t) => t.id === draft.activeTabId) ?? draft?.tabs[0];
+  const tab = draft && activeTabOf(draft);
   if (!draft || !tab) {
     const fresh = createInputTab();
     fresh.text = adoptImages(fresh, text, images);

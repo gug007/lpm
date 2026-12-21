@@ -390,7 +390,8 @@ export function BranchSwitcher({
 
   const needsSync =
     status.hasUpstream && (status.ahead > 0 || status.behind > 0);
-  const unpublished = isUnpublished(status);
+  // A merged pull request's branch is usually deleted on the remote for good.
+  const unpublished = isUnpublished(status) && pullRequest?.state !== "MERGED";
 
   return (
     <div className="flex items-center gap-1">

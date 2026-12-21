@@ -13,6 +13,7 @@ export type JobEditing =
 interface JobDialogsProps {
   projects: ProjectInfo[];
   editing: JobEditing;
+  editingRunning: boolean;
   onCloseEditor: () => void;
   onSaved: () => void;
   actionsFor: (project: string) => ActionInfo[];
@@ -32,6 +33,7 @@ interface JobDialogsProps {
 export function JobDialogs({
   projects,
   editing,
+  editingRunning,
   onCloseEditor,
   onSaved,
   actionsFor,
@@ -56,6 +58,7 @@ export function JobDialogs({
             ? { project: editing.project, job: editing.job }
             : null
         }
+        running={editingRunning}
         newProject={editing?.mode === "new" ? editing.project : undefined}
         onClose={onCloseEditor}
         onSaved={onSaved}

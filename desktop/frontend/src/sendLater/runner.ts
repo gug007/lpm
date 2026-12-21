@@ -7,13 +7,14 @@ import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
 import { onStatusEntriesChange, projectStatusEntries } from "../projectStatusEntries";
 import { useAppStore } from "../store/app";
 import { recordMessage } from "../store/messageHistory";
-import { markPromptSent, setHold, useSendLater, type ScheduledPrompt } from "../store/sendLater";
+import { markPromptSent, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
 import { sendToTerminal, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
 import { afterReadiness, foregroundKind, readiness, stoppedOnProblem } from "./readiness";
 import { createClosedTabReconciler } from "./reconcile";
+import { createSentLog } from "./sentLog";
 
 // A terminal that refuses a prompt (a paste still going in, a session that
 // ended) is tried again after this, doubling each time up to the cap.
@@ -61,7 +62,7 @@ export function startSendLaterRunner(): () => void {
   const busyTerminals = new Set<string>();
   // Typed in already, waiting for the schedule to drop them: never typed again.
   const sent = new Set<string>();
-  const lastSent = new Map<string, number>();
+  const sentLog = createSentLog();
   // Refused by its terminal: tried again after a growing pause.
   const retryAfter = new Map<string, number>();
   // Not ready yet: left alone until its time to look again, or until its
@@ -96,11 +97,12 @@ export function startSendLaterRunner(): () => void {
     });
   };
 
-  const refused = (id: string) => {
+  const refused = (id: string, why?: SendLaterHold) => {
     const n = (failures.get(id) ?? 0) + 1;
     failures.set(id, n);
     retryAfter.set(id, Date.now() + Math.min(RETRY_MS * 2 ** (n - 1), RETRY_CAP_MS));
-    if (n >= AWAY_AFTER_FAILURES) setHold(id, "away");
+    if (why) setHold(id, why);
+    else if (n >= AWAY_AFTER_FAILURES) setHold(id, "away");
   };
 
   const dropSent = (id: string) => {
@@ -141,7 +143,7 @@ export function startSendLaterRunner(): () => void {
         agent: agent?.state,
         quietMs: outputAt > 0 ? performance.now() - outputAt : Infinity,
         switchingModel: isSwitchingModel(target.id),
-        lastSentAt: lastSent.get(due.historyKey) ?? null,
+        lastSentAt: sentLog.sentAt(due.historyKey),
         stoppedOnProblem: stoppedOnProblem(due, agent),
       });
       if (!verdict.ready) {
@@ -149,7 +151,11 @@ export function startSendLaterRunner(): () => void {
         held.set(due.id, { until: verdict.retryAt ?? Infinity, agentState: agentsKey(due, target) });
         return;
       }
-      const payload = await buildTerminalPayload(target.id, due.text, due.images);
+      const payload = await buildTerminalPayload(target.id, due.text, due.images).catch(() => null);
+      if (payload === null) {
+        refused(due.id, "upload");
+        return;
+      }
       const still = current(item.id);
       if (!still || still.state !== "due") return;
       if (!sendToTerminal(still.projectName, target.id, payload)) {
@@ -160,7 +166,7 @@ export function startSendLaterRunner(): () => void {
       sent.add(still.id);
       failures.delete(still.id);
       setHold(still.id, null);
-      lastSent.set(still.historyKey, Date.now());
+      sentLog.sent(still.projectName, still.historyKey, Date.now(), agent?.state);
       recordMessage({
         text: still.text,
         projectName: still.projectName,
@@ -186,6 +192,10 @@ export function startSendLaterRunner(): () => void {
     const live = new Set(items.map((i) => i.id));
     for (const id of sent) if (!live.has(id)) sent.delete(id);
     for (const id of sawBusy) if (!live.has(id)) sawBusy.delete(id);
+    sentLog.look((projectName, historyKey) => {
+      const tab = findTab(projectName, historyKey);
+      return tab ? paneAgentOf(projectName, tab.id)?.state : undefined;
+    });
     let soonest = reconcile(items, now);
     for (const item of items) {
       if (item.state !== "due" || sent.has(item.id) || inFlight.has(item.id)) continue;

@@ -64,8 +64,19 @@ interface Snapshot {
 }
 
 // Why a due prompt hasn't gone out yet. Known only to the window that sends.
-// "after" waits on the other tab's agent, "gone" on one whose tab was closed.
-export type SendLaterHold = "busy" | "asking" | "starting" | "away" | "problem" | "after" | "gone";
+// "starting": no agent runs in the tab, only its shell; "settling": one does and
+// is still drawing its screen. "after" waits on the other tab's agent, "gone" on
+// one whose tab was closed. "upload": an image didn't reach the tab's server.
+export type SendLaterHold =
+  | "busy"
+  | "asking"
+  | "starting"
+  | "settling"
+  | "away"
+  | "problem"
+  | "after"
+  | "gone"
+  | "upload";
 
 interface SendLaterStoreState {
   items: ScheduledPrompt[];
@@ -149,16 +160,17 @@ export function setHold(id: string, hold: SendLaterHold | null): void {
   });
 }
 
-// The terminal's time for a prompt it put back in the input to edit: reopening
-// Send later there starts from that time instead of the last one used.
-const editedTimes = new Map<string, number>();
+// When a prompt the terminal put back in the input to edit was to go out:
+// reopening Send later there starts from that instead of the last time used.
+export type EditedTiming = Pick<ScheduledPrompt, "dueAt" | "repeatMs">;
+const editedTimings = new Map<string, EditedTiming>();
 
-export function rememberEditedTime(historyKey: string, dueAt: number): void {
-  editedTimes.set(historyKey, dueAt);
+export function rememberEditedTiming(historyKey: string, timing: EditedTiming): void {
+  editedTimings.set(historyKey, timing);
 }
 
-export function takeEditedTime(historyKey: string): number | null {
-  const at = editedTimes.get(historyKey) ?? null;
-  editedTimes.delete(historyKey);
-  return at;
+export function takeEditedTiming(historyKey: string): EditedTiming | null {
+  const timing = editedTimings.get(historyKey) ?? null;
+  editedTimings.delete(historyKey);
+  return timing;
 }

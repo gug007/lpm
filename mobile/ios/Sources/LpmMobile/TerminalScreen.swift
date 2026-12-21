@@ -255,8 +255,9 @@ struct TerminalScreen: View {
                 .environment(model)
             }
             .sheet(item: $preview) { target in
-                FilePreviewSheet(target: target, onMention: controlled && ended == nil ? { mention in
-                    model.composerStore(for: term.id, project: term.project, label: term.label).appendText(mention + " ")
+                FilePreviewSheet(target: target, onMention: controlled && ended == nil ? { path, line in
+                    let path = mentionPath(path, agent: term.cli, windows: model.activeRecord?.platform == "windows")
+                    model.composerStore(for: term.id, project: term.project, label: term.label).appendText("@\(path)\(line) ")
                 } : nil)
                 .environment(model)
             }

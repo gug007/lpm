@@ -41,11 +41,11 @@ pub fn project_row_stats(cwd: String, since_branch: bool) -> RowStats {
     } else {
         None
     };
-    let against = base.as_deref().unwrap_or("HEAD");
-    if let Ok(out) = git_out(
-        &cwd,
-        &["--no-optional-locks", "diff", "--shortstat", against],
-    ) {
+    let stat = match &base {
+        Some(base) => git_out(&cwd, &["--no-optional-locks", "diff", "--shortstat", base]),
+        None => crate::githeaddiff::diff_head(&cwd, &["--shortstat"], &[]),
+    };
+    if let Ok(out) = stat {
         (st.insertions, st.deletions) = parse_shortstat(&out);
     }
     st.files = changed_files(&cwd, base.as_deref());

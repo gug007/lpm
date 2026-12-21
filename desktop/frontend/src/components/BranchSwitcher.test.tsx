@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { useGitStatus } from "../hooks/useGitStatus";
+import type { PullRequestInfo } from "../types";
 
 vi.mock("../../bridge/commands", () =>
   new Proxy(
@@ -107,5 +108,28 @@ describe.each([
     expect(useOverlayStore.getState().count).toBe(0);
     render(true);
     expect(panel()).toBeUndefined();
+  });
+});
+
+describe("BranchSwitcher publishing", () => {
+  const show = (state: string | null) => {
+    const status = { ...gitState.status, isGitRepo: true, branch: "feat", hasUpstream: false, hasRemote: true };
+    act(() =>
+      root.render(
+        <BranchSwitcher
+          projectName="web"
+          projectPath="/tmp/web"
+          gitState={{ ...gitState, status } as typeof gitState}
+          pullRequest={state ? { number: 7, url: "", state, title: "Seven", isDraft: false } as PullRequestInfo : null}
+        />,
+      ),
+    );
+    return [...container.querySelectorAll("button")].some((b) => b.textContent?.includes("Publish"));
+  };
+
+  it("offers a branch the remote doesn't have, unless its pull request was merged", () => {
+    expect(show(null)).toBe(true);
+    expect(show("CLOSED")).toBe(true);
+    expect(show("MERGED")).toBe(false);
   });
 });
