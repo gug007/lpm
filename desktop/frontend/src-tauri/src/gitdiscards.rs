@@ -3,6 +3,7 @@
 // per-worktree ref, so Undo and Git › History › Discarded can bring them back
 // with `git stash apply` for a week. The user's own stash list is never touched.
 use crate::git::{git_out, name_status_entries_z, path_args};
+use crate::gitpaths::Place;
 use crate::gitscratch::{commit_tree, git_dir, now_ms, ScratchIndex};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -57,9 +58,10 @@ pub(crate) fn staged_renames(cwd: &str) -> Vec<(String, String)> {
         "--diff-filter=R",
     ];
     let raw = git_out(cwd, &args).unwrap_or_default();
+    let place = Place::of(cwd);
     name_status_entries_z(&raw)
         .into_iter()
-        .filter_map(|(_, old, new)| Some((old?.to_string(), new.to_string())))
+        .filter_map(|(_, old, new)| Some((place.from_top(old?), place.from_top(new))))
         .collect()
 }
 
@@ -110,7 +112,11 @@ fn untracked_in(cwd: &str, paths: &[&str]) -> Vec<String> {
 }
 
 fn changed_names(cwd: &str, from: &str, to: &str) -> Vec<String> {
+    let place = Place::of(cwd);
     lines(&git_out(cwd, &["diff", "--name-only", "-z", from, to]).unwrap_or_default())
+        .iter()
+        .map(|p| place.from_top(p))
+        .collect()
 }
 
 /// Builds and stores the saved copy. None when there is nothing to keep.

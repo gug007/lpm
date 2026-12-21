@@ -15,6 +15,7 @@ import { loadAgentModels } from "../agentModelCatalogLoad";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useAutomationOpen } from "../store/automationOpen";
 import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
+import { terminalTarget } from "../store/terminalTargets";
 import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
 import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
 import { onFocusMainTerminal } from "../windowFocus";
@@ -305,7 +306,7 @@ export function useAppEvents(): void {
       "remote-composer-draft",
       (payload: { id: string; text: string; rev: number }) => {
         if (payload?.id !== undefined && typeof payload.text === "string") {
-          applyRemoteDraft(payload.id, payload.text);
+          applyRemoteDraft(payload.id, payload.text, terminalTarget(payload.id)?.historyKey);
         }
       },
     );

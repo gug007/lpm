@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   diff: "",
   changed: [] as { path: string; status: string }[],
   heads: {} as Record<string, string>,
-  prefixes: {} as Record<string, string>,
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
 }));
 
@@ -29,7 +28,6 @@ vi.mock("../../bridge/commands", () => ({
     return Promise.resolve({ content, binary, tooLarge: false, size: content.length, writable: true });
   }),
   GitDiff: vi.fn(() => Promise.resolve(mocks.diff)),
-  GitShowPrefix: vi.fn((root: string) => Promise.resolve(mocks.prefixes[root] ?? "")),
   GitChangedFiles: vi.fn(() => Promise.resolve(mocks.changed.map((c) => ({ ...c, staged: false })))),
   GitFileDiff: vi.fn((_root: string, path: string) =>
     Promise.resolve({ original: mocks.heads[path] ?? "", modified: "", binary: false, tooLarge: false }),
@@ -120,7 +118,6 @@ beforeEach(() => {
   mocks.diff = "";
   mocks.changed = [];
   mocks.heads = {};
-  mocks.prefixes = {};
   mocks.listeners.clear();
 });
 
@@ -422,9 +419,8 @@ describe("FileViewerModal locations", () => {
   });
 
   it("finds a changed file's diff from a terminal in a repo subfolder", async () => {
-    mocks.prefixes["/mono/apps/web"] = "apps/web/";
     mocks.files["/mono/apps/web/src/app.ts"] = "const v = 2;\n";
-    change("apps/web/src/app.ts", "modified", "const v = 1;\n", "");
+    change("src/app.ts", "modified", "const v = 1;\n", "");
     await open("/mono/apps/web/src/app.ts", 0, "/mono/apps/web");
     await settle();
     expect(viewButton("Diff")?.getAttribute("aria-pressed")).toBe("true");
@@ -434,9 +430,8 @@ describe("FileViewerModal locations", () => {
   });
 
   it("doesn't borrow the repo root's change for a same-named file in a subfolder", async () => {
-    mocks.prefixes["/mono/apps/web"] = "apps/web/";
     mocks.files["/mono/apps/web/README.md"] = "# Web\n";
-    change("README.md", "modified", "# Mono\n", "");
+    change("../../README.md", "modified", "# Mono\n", "");
     await open("/mono/apps/web/README.md", 0, "/mono/apps/web");
     await settle();
     expect(pageText()).not.toContain("Modified");

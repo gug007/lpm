@@ -28,6 +28,8 @@ fn fake_app(ctx: &Ctx) -> Arc<Mutex<Vec<String>>> {
             "list_jobs" => r#"[{"id":"shared","source":"global"}]"#.into(),
             "job_history" if line.contains("'beta'") => r#"[{"at":30},{"at":40}]"#.into(),
             "job_history" => r#"[{"at":10},{"at":50}]"#.into(),
+            "stop_job" if line.contains("'alpha'") => r#"{"ok":true,"running":true}"#.into(),
+            "stop_job" => r#"{"ok":true,"running":false}"#.into(),
             _ => r#"{"ok":true}"#.into(),
         };
         log.lock().unwrap().push(line);
@@ -195,6 +197,21 @@ fn reply_continues_the_newest_conversation_across_projects() {
     )
     .unwrap_err();
     assert!(err.message().contains("no run at 99"), "{}", err.message());
+}
+
+#[test]
+fn stopping_says_when_there_is_no_run_to_stop() {
+    let (_dir, ctx, _seen) = harness();
+    let stop = |target: Target| mutate(&ctx, "stop_job", "stopping", &target, "", true);
+
+    stop(target("shared", Some("alpha"), false)).unwrap();
+    let err = stop(target("shared", Some("beta"), false)).unwrap_err();
+    assert_eq!(err.message(), "automation shared isn't running in beta");
+    assert_eq!(err.code(), 2);
+
+    // Stopped where it runs is enough; the projects it is idle in are no failure.
+    stop(target("shared", None, true)).unwrap();
+    assert!(stop(target("home", None, true)).is_err());
 }
 
 #[test]

@@ -2796,6 +2796,8 @@ pub(crate) fn start_pairing(
     hub: &PeerHub,
     bind: Option<&str>,
 ) -> Result<Value, String> {
+    let listening = bind.map_or_else(|| bind_address(&hub.host_config()), String::from);
+    listen::check_address(&listening)?;
     let code = gen_pairing_code();
     let (hosts, port) = {
         let mut cfg = hub.inner.config.lock().unwrap();

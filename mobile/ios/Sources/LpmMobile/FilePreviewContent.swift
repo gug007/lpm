@@ -12,7 +12,7 @@ struct FilePreviewContent: View {
     let truncated: Bool
     let line: Int
     var codeView: CodeViewHandle? = nil
-    var onMention: ((String) -> Void)? = nil
+    var onMention: ((_ path: String, _ line: String) -> Void)? = nil
     /// Steps to the folder's previous (-1) or next (1) image on a sideways swipe.
     var onSwipe: ((Int) -> Void)? = nil
     // One choice for every Markdown file, remembered, like the desktop's.

@@ -64,6 +64,7 @@ import { pinLaunchMode } from "../../agentLaunchMode";
 import { pinLaunchCommand } from "../../agentLaunchModel";
 import { agentFolderRoots, withAgentFolders } from "../../agentFolders";
 import { DEFAULT_SHELL } from "../../shells";
+import { detectAICLI } from "../../slashCommands";
 
 // An older lpm on a connected computer can't cut a conversation at a message.
 const FORKED_WHOLE = "Forked the whole conversation. Update lpm on that computer to fork from a message.";
@@ -299,6 +300,7 @@ export function useTabCreation({
           color: opts?.color,
           startCmd: opts?.startCmd,
           resumeCmd: opts?.resumeCmd,
+          launchedCli: detectAICLI(cmd) ?? undefined,
           memory: opts?.memory,
         }),
         opts?.paneId,

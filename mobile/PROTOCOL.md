@@ -443,7 +443,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "dismissJobQuestion", "project": "<name>", "jobId": "<id>", "askId": "<ask id>" }` | `{ "t": "dismissJobQuestion", "project": "<name>", "jobId": "<id>", "ok": true }` / `{ "ok": false, "error": "…" }` — drops the question unanswered: an agent run stays where it stopped, a waiting command hears that no answer is coming. Pushes `jobs-changed` |
 | `{ "t": "jobConfig", "project": "<name>", "jobId": "<id>", "source": "project"\|"repo"\|"global" }` | `{ "t": "jobConfig", "project": "<name>", "jobId": "<id>", "ok": true, "job": { …raw YAML body… } }` / `{ "ok": false, "error": "…" }` — the stored job body (`label`/`emoji`/`schedule`/`check`/`duplicate`/`run`/`projects`) read from `source`'s layer file, so the phone editor can seed an edit. Mirrors the desktop's readJobPayloadFrom |
 | `{ "t": "saveJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "job": { …body… } }` | `{ "t": "saveJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — write `job` to `jobs.<id>` in `source`'s layer file (create if new, overwrite if it exists). A new job's `id` is a fresh slug the phone derives from the label, uniquified against every visible job id so it never shadows another job's saved history; editing reuses the job's own id. An empty `id` is rejected. `job` is the full YAML body (same shape the desktop's buildJobPayload writes): `label`, optional `emoji`, `schedule` (`{ manual: true }` \| `{ every: "30m"\|"6h"\|"2d" }` — the interval floor is 5 minutes \| `{ at: "09:00", days?: [mon…] }`; a schedule the phone has no controls for — a cron line, an event's `{ on, branches?, services?, from?, atMost? }`, several times a day and the like — is written back exactly as `jobConfig` read it), optional `check`, optional `verify` (a shell command run after the run finishes, deciding whether it is reported as done or as needing a look; rejected on `action` jobs, which lpm hands off without waiting), optional `onAnswer` (a shell command run when a keyed question is answered; the phone has no control for it and leaves it out, which keeps the job's own), optional `duplicate` (`true` for a plain copy with default options, or `{ mode?: "copy"\|"worktree", pullLatest?, reinstallDeps?, excludeUncommitted? }` — **write back every key you read**, since the body replaces the job's whole mapping), `run` (`{ action }` \| `{ cmd }` \| `{ prompt, agent?, model?, effort?, access?: "read" }`), and — global-layer jobs only — `projects` (the "runs in" list; `[]` = standalone, omitted = every project), and optional `machines` (the computers that may run it, best first: hostIds, `"this"` for this Mac, a paired computer's name, and `"any"` last for any other computer that's on; `[]` = every computer that has it). A body without `machines` keeps the job's own, and a new job without one runs on this Mac only. New jobs use `source: "global"`. Writes off the read loop; on success the desktop's Jobs views refresh and a `jobs-changed` push goes to phones. The scheduler validates on its next read, so a bad body surfaces as an invalid row, not an error here |
-| `{ "t": "deleteJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "deleteCopies": bool }` | `{ "t": "deleteJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — remove the job from `source`'s layer file and forget its saved state (run history, pause override); `deleteCopies` also tears down the duplicates its runs left behind. Writes off the read loop; refreshes desktop + pushes `jobs-changed` like `saveJob` |
+| `{ "t": "deleteJob", "id": "<id>", "source": "project"\|"repo"\|"global", "project": "<name>", "deleteCopies": bool }` | `{ "t": "deleteJob", "ok": true, "id": "<id>" }` / `{ "ok": false, "id": "<id>", "error": "…" }` — remove the job from `source`'s layer file and forget its saved state (run history, pause override); `deleteCopies` also tears down the duplicates its runs left behind. A run still going is stopped; with `deleteCopies` the call is refused until it ends, and nothing is removed. Writes off the read loop; refreshes desktop + pushes `jobs-changed` like `saveJob` |
 | `{ "t": "terminals", "project": "<name>" }` | `{ "t": "terminals", "project": "<name>", "terminals": [Terminal…] }` — a project the Mac hasn't shown since lpm started has its saved tabs restored first (off screen), so the reply can take a few seconds |
 | `{ "t": "slash", "id": "<termId>", "project": "<name>" }` | `{ "t": "slash", "id": "<termId>", "commands": [SlashCommand…] }` — slash-command autocomplete; empty unless the terminal runs a known AI CLI (the frontend registers each terminal's CLI: the one it was launched with, or one started from its shell until it exits). When `features` has `"lpmCommands"`, the list holds the user's [lpm commands](#lpm-commands) too (`source: "lpm"`, with `folder` and `scope`), and an agent command whose name one of them takes is left out. Any row may carry `recentRuns` and `lastRunAt`, and a skill not made in lpm its `folder`; the phone [puts the rows in order](#lpm-commands) |
 | `{ "t": "answers", "id": "<termId>", "project": "<name>", "limit": N, "reqId": <any> }` | `{ "t": "answers", "id": "<termId>", "ok": true, "answers": [{ "text": "…", "at": N\|null, "media"?: [Media…] }…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the terminal agent's most recent answers, **newest first**, as the raw markdown it wrote (read from its Claude Code, Codex or OpenCode transcript, the same text the desktop's copy pill copies). `at` is epoch ms, `null` when the record had no timestamp. `media` is the pictures and videos the answer names, read the way [an agent's conversation](#an-agents-conversation) reads a `text` item's; left out when it names none, and by a Mac that predates it. The phone doesn't show them. `limit` defaults to 1 and is clamped to 1–20; the phone's copy key asks for 1, its earlier-answers sheet for 20. The phone names the terminal, never a session: the Mac maps it to the conversation the desktop's tab tree reported, and a terminal with none (a plain shell, a Codex session before its first hook, a peer-hosted or SSH tab) answers `ok: true` with an empty list. A reply carries at most about 1 MiB, dropping the oldest answers first; the newest always goes out whole. Runs on a worker thread, so replies may arrive out of order: `reqId` is echoed verbatim. Only when `features` has `"agentAnswers"` |
@@ -691,7 +691,7 @@ the desktop Merge dialog's conflicts panel above the files:
 
 **MergeState** = `{ "merging": bool, "source": "<what is being merged in>"|"", "files":
 [{ "path", "conflicts": N, "firstLine": N, "resolved": bool, "unmarked"? }…], "resolving"?: { "line":
-"<what the AI is doing>" } }`. `path` is relative to the repository, as in `files`;
+"<what the AI is doing>" } }`. `path` is relative to the project's folder, as in `files`;
 `conflicts` counts the `<<<<<<<` lines left in it and `firstLine` is the first one's
 1-based line (0 when none is left); `resolved` means staged with no markers left.
 `unmarked` says why a file git put no markers in is in conflict: `"oursDeleted"`,
@@ -891,7 +891,8 @@ file does not).
 - **Debounced, fire-and-forget.** Both sides debounce the push (~250ms trailing)
   and send it best-effort (no ack). Sending a message flushes the resulting cleared
   draft immediately. Empty text **clears** the stored draft on the Mac.
-- **Restore on open/reconnect.** The stored draft rides the `seed` (the `draft`
+- **Restore on open/reconnect.** A tab that opens on a prompt kept from before lpm was
+  relaunched has it stored at once. The stored draft rides the `seed` (the `draft`
   field), present only when non-empty, and is applied **only into an empty input**
   so reconnecting never clobbers a prompt in progress. The `rev` reset that a clear
   would imply is avoided by the global counter — a re-typed draft always outranks a
@@ -1099,7 +1100,9 @@ main window types it in, so nothing goes in while it's closed. Each tab's queue 
 in a tray above its composer, as on the desktop: "N queued for when <tab> is done" (the
 Mac holds them while the agent asks, and after a turn that failed, so say that instead
 from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N queued ·
-Paused · <tab> hit a problem · Send now sends it anyway"), and on each prompt Edit (take
+Paused · <tab> hit a problem · Send now sends it anyway"; and once the agent has quit,
+which is when a prompt with an `agent` waits in a tab with no `cli` or with `agentEnded`,
+"N queued · Waiting for <tab> to start"), and on each prompt Edit (take
 it off and put its text back in the field), Remove, and Send now, which types it into
 the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
@@ -1113,7 +1116,7 @@ the way one typed there does.
 | `{ "t": "queuedRemove", "id": "<id>" }` | the same frame, without it |
 | *(server push)* | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
-**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "at": ms }`, oldest first. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
+**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "agent": "<cli>"\|"", "at": ms }`, oldest first. `agent` is the one it was written for, empty for a shell's prompt and absent from an older Mac. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
 
 ### Machines this Mac connects to
 
@@ -3633,6 +3636,7 @@ canForkCopy: bool // … and Fork into copy (not for a project that runs over SS
 canContinueIn: bool // … and Continue in another agent (a Claude, Codex or OpenCode tab with a conversation, not over SSH)
 canTitle: bool   // … and Use conversation title (a renamed agent tab with a conversation)
 closesWhenDone: bool // waits for its agent to finish, then closes by itself (absent = false); `keepTerminal` takes it back
+agentEnded: bool // its agent quit or crashed and the tab is back at its shell, though `cli` can still name it (absent = false)
 canSwitchAccount: bool // … and Claude account (a Claude tab on this Mac, not over SSH)
 claudeAccount?: string // with canSwitchAccount: the account the tab runs as ("default" is the main login)
 switchingTo?: string   // while the tab moves to another account: that account's name

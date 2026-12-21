@@ -42,7 +42,7 @@ beforeEach(async () => {
     root.render(
       <SendLaterPopover
         anchorRef={anchorRef}
-        picker={{ mode: "new", initialAt: NOW + 2 * HOUR, lastUsedAt: null }}
+        picker={{ mode: "new", initialAt: NOW + 2 * HOUR, initialRepeatMs: 0, lastUsedAt: null }}
         projectName="storefront"
         agent="claude"
         onPick={onPick}
@@ -74,5 +74,25 @@ describe("SendLaterPopover", () => {
     await act(async () => vi.advanceTimersByTimeAsync(6 * MINUTE));
     expect(button(/at least 5 min ahead/).disabled).toBe(true);
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("opens on the repeat an edited prompt had", async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () =>
+      root.render(
+        <SendLaterPopover
+          anchorRef={{ current: document.body }}
+          picker={{ mode: "new", initialAt: NOW + 2 * HOUR, initialRepeatMs: HOUR, lastUsedAt: null }}
+          projectName="storefront"
+          agent="claude"
+          onPick={onPick}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    await click(button(/^Schedule for .* then every hour/));
+    expect(onPick).toHaveBeenCalledWith(NOW + 2 * HOUR, "time", null, HOUR);
   });
 });

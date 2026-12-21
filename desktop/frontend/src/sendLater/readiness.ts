@@ -52,7 +52,7 @@ export function readiness(input: ReadinessInput): Readiness {
   if (input.forAgent && input.foreground === "shell") return hold("starting", now + STARTING_RETRY_MS);
   if (input.agent === "needs-you") return hold("asking", null);
   if (input.forAgent && input.agent !== "working" && input.quietMs < SETTLED_QUIET_MS) {
-    return hold("starting", now + (SETTLED_QUIET_MS - input.quietMs));
+    return hold("settling", now + (SETTLED_QUIET_MS - input.quietMs));
   }
   if (input.force) return { ready: true };
   if (input.stoppedOnProblem) return hold("problem", null);
