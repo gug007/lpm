@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Grip, Wifi } from "lucide-react";
 import { PeerHostSetConfig } from "../../../bridge/commands";
 import type { PeerHostState } from "../../peer/usePeerState";
@@ -37,11 +37,16 @@ export function ThisMachineCard({
   const live = host.enabled && host.running;
   const route = host.running ? "ready" : host.enabled ? "starting" : "off";
 
+  const [failure, setFailure] = useState("");
+
   const applyHost = useCallback(
     async (next: { enabled?: boolean; port?: number }) => {
       const merged = { enabled: host.enabled, port: host.port, ...next };
       try {
         await PeerHostSetConfig(merged.enabled, merged.port, true);
+        setFailure("");
+      } catch (err) {
+        setFailure(String(err));
       } finally {
         await refresh();
       }
@@ -100,7 +105,7 @@ export function ThisMachineCard({
           </WayInRow>
           <ReachOptions
             port={host.port}
-            onPort={(port) => void applyHost({ port })}
+            onPort={(port) => applyHost({ port })}
             keepAwake={keepAwake.on}
             keepAwakeStatus={keepAwake.status}
             onKeepAwake={host.enabled ? keepAwake.set : undefined}
@@ -110,6 +115,7 @@ export function ThisMachineCard({
           />
         </div>
       </div>
+      {failure && <RemoteNotice tone={REMOTE_TONE_STYLE.problem}>{failure}</RemoteNotice>}
       {keepAwake.failure && <RemoteNotice tone={REMOTE_TONE_STYLE.problem}>{keepAwake.failure}</RemoteNotice>}
     </>
   );
