@@ -24,6 +24,13 @@ RUN YOUR PROJECTS
 • Lock your computer or put it to sleep, now or when agents finish
 • Pair several computers and switch between them; on a tablet, projects and a tab side by side
 
+ON YOUR WEAR OS WATCH
+• The watch app lists every agent and automation waiting on you: allow, deny or answer from your wrist, by voice or with a tap
+• A tile shows how many agents need you and what the first one asks
+• A complication puts that count on your watch face
+• Talk: say what should happen, check the plan and approve it
+• Works with lpm Link on your phone nearby
+
 PRIVATE BY DESIGN
 • Talks only to the computers you pair, over TLS pinned to each one's own certificate
 • Terminal output, code and prompts go straight between your phone and your computer, not through a server of ours

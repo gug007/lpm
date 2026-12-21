@@ -1,11 +1,10 @@
 package cx.lpm.mobile.wear.talk
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -17,7 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.MaterialTheme
@@ -26,6 +28,7 @@ import cx.lpm.mobile.core.watch.WatchPlan
 import cx.lpm.mobile.core.watch.WatchStep
 import cx.lpm.mobile.wear.R
 import cx.lpm.mobile.wear.ui.WearColors
+import cx.lpm.mobile.wear.ui.edgeScaled
 import cx.lpm.mobile.wear.ui.stepIcon
 
 /**
@@ -33,51 +36,69 @@ import cx.lpm.mobile.wear.ui.stepIcon
  * steps, each with its symbol, the prompt, and what approving will do when it isn't
  * plain. A project or agent no one named is a row that chooses it.
  */
-@Composable
-fun TalkPlanCard(plan: WatchPlan, onPick: () -> Unit, modifier: Modifier = Modifier) {
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+fun TransformingLazyColumnScope.talkPlanCard(plan: WatchPlan, onPick: () -> Unit) {
+    item {
         Text(
             stringResource(R.string.wear_talk_run_plan, plan.title),
+            modifier = Modifier.fillMaxWidth().edgeScaled(this),
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
         )
-        plan.steps.forEach { step ->
-            if (step.missing && plan.pick != null) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onPick),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StepLine(step, WearColors.orange, Modifier.weight(1f))
-                    Icon(
-                        painterResource(R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = secondary
-                    )
-                }
-            } else {
-                StepLine(step, if (step.missing) WearColors.orange else LocalContentColor.current)
+    }
+    items(plan.steps) { step ->
+        val row = Modifier.fillMaxWidth().edgeScaled(this)
+        if (step.missing && plan.pick != null) {
+            Row(
+                row.clickable(role = Role.Button, onClick = onPick).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StepLine(step, WearColors.orange, Modifier.weight(1f))
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+        } else {
+            StepLine(
+                step,
+                if (step.missing) WearColors.orange else LocalContentColor.current,
+                row.padding(horizontal = 8.dp)
+            )
         }
-        if (plan.prompt.isNotEmpty()) {
+    }
+    if (plan.prompt.isNotEmpty()) {
+        item {
             Text(
                 plan.prompt,
-                color = secondary,
+                modifier = Modifier.fillMaxWidth().edgeScaled(this),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
-                fontStyle = FontStyle.Italic
+                fontStyle = FontStyle.Italic,
+                textAlign = TextAlign.Center
             )
         }
-        if (!plan.canRun && plan.pick == null) {
+    }
+    val unfinished = !plan.canRun && plan.pick == null
+    if (unfinished || plan.footnote.isNotEmpty()) {
+        item {
             Text(
-                stringResource(R.string.wear_talk_finish_on_phone),
-                color = WearColors.orange,
-                style = MaterialTheme.typography.bodyExtraSmall
+                if (unfinished) {
+                    stringResource(R.string.wear_talk_finish_on_phone)
+                } else {
+                    plan.footnote
+                },
+                modifier = Modifier.fillMaxWidth().edgeScaled(this),
+                color = if (unfinished) {
+                    WearColors.orange
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                style = MaterialTheme.typography.bodyExtraSmall,
+                textAlign = TextAlign.Center
             )
-        } else if (plan.footnote.isNotEmpty()) {
-            Text(plan.footnote, color = secondary, style = MaterialTheme.typography.bodyExtraSmall)
         }
     }
 }
