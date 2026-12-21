@@ -31,10 +31,16 @@ const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string
   asking: (label) => `Waiting for your answer in ${label}`,
   away: (label) => `Waiting for ${label} to open`,
   starting: (label) => `Waiting for ${label} to start`,
+  settling: (label) => `Waiting for ${label} to start`,
   problem: (_, subject) => `Paused · ${subject} hit a problem`,
   after: (_, subject) => `Next, when ${subject} finishes`,
   gone: (_, subject) => `Paused · ${subject} was closed`,
+  upload: () => "An image didn't upload · trying again",
 };
+
+// The holds that say more than that a tab's agent is still at its turn.
+// "Settling" isn't one: every turn's end passes it.
+const QUEUE_HOLDS: ReadonlySet<SendLaterHold> = new Set(["problem", "asking", "starting", "away", "upload"]);
 
 const SEND_ANYWAY = "Send now sends it anyway";
 
@@ -83,7 +89,7 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
 
 // What heads the prompts queued behind a tab's agent, and whether something
 // other than its turn holds them. They go in order, so the first one's hold is
-// the one that counts. "Starting" is left out: every turn's end passes it.
+// the one that counts.
 export function queueHeading(
   items: readonly ScheduledPrompt[],
   holds: Record<string, SendLaterHold>,
@@ -91,7 +97,7 @@ export function queueHeading(
 ): { text: string; paused: boolean } {
   const name = label || "the agent";
   const hold = items[0] && holds[items[0].id];
-  if (hold !== "problem" && hold !== "asking" && hold !== "away") {
+  if (!hold || !QUEUE_HOLDS.has(hold)) {
     return { text: `${items.length} queued for when ${name} is done`, paused: false };
   }
   const how = hold === "problem" ? ` · ${SEND_ANYWAY}` : "";

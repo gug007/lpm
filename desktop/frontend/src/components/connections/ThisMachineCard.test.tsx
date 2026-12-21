@@ -9,11 +9,12 @@ const mocks = vi.hoisted(() => ({
   remote: { keepAwake: false, keepAwakeStatus: "off" },
   listeners: new Map<string, () => void>(),
   remoteState: vi.fn(),
+  hostSetConfig: vi.fn(),
   setKeepAwake: vi.fn(),
 }));
 
 vi.mock("../../../bridge/commands", () => ({
-  PeerHostSetConfig: vi.fn(() => Promise.resolve()),
+  PeerHostSetConfig: mocks.hostSetConfig,
   RemoteState: mocks.remoteState,
   RemoteSetKeepAwake: mocks.setKeepAwake,
 }));
@@ -71,6 +72,7 @@ beforeEach(() => {
   root = createRoot(container);
   mocks.remote = { keepAwake: false, keepAwakeStatus: "off" };
   mocks.listeners.clear();
+  mocks.hostSetConfig.mockReset().mockResolvedValue(undefined);
   mocks.remoteState.mockImplementation(() => Promise.resolve({ ...mocks.remote }));
   mocks.setKeepAwake.mockImplementation((on: boolean) => {
     mocks.remote = { keepAwake: on, keepAwakeStatus: on ? "awake" : "off" };
@@ -121,5 +123,31 @@ describe("ThisMachineCard keep awake", () => {
     await act(async () => mocks.listeners.get("remote-devices-changed")?.());
     expect(container.textContent).toContain("This Mac stays awake");
     expect(container.textContent).toContain("On battery");
+  });
+});
+
+describe("ThisMachineCard port", () => {
+  const field = () => container.querySelector<HTMLInputElement>('[aria-label="Port"]')!;
+  const setPort = (port: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), port);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      field().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+
+  it("says why a port was refused and shows the one still in use", async () => {
+    await render(host());
+    mocks.hostSetConfig.mockRejectedValueOnce(
+      "Port 8080 is already in use on this Mac, so the port wasn't changed.",
+    );
+    await setPort("8080");
+    expect(mocks.hostSetConfig).toHaveBeenCalledWith(true, 8080, true);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Port 8080 is already in use on this Mac, so the port wasn't changed.",
+    );
+    expect(field().value).toBe("8766");
+
+    await setPort("8767");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

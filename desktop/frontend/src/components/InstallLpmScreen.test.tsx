@@ -27,6 +27,7 @@ vi.mock("../../bridge/runtime", () => ({
 }));
 
 import { InstallLpmScreen } from "./InstallLpmScreen";
+import { SSH_TARGET_HINT } from "../peer/sshTarget";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -93,6 +94,23 @@ describe("InstallLpmScreen", () => {
     await connect();
 
     expect(mocks.addSshHost).not.toHaveBeenCalled();
+  });
+
+  it("connects with a pasted ssh command, and says so when it can't read one", async () => {
+    type("ssh -J bastion deploy@web");
+    expect(container.textContent).toContain(SSH_TARGET_HINT);
+
+    type("ssh -p 2222 deploy@web");
+    expect(container.textContent).not.toContain(SSH_TARGET_HINT);
+    await connect();
+
+    expect(mocks.addSshHost).toHaveBeenCalledWith(
+      { host: "web", user: "deploy", port: 2222, key: "" },
+      "",
+      true,
+      {},
+      expect.any(String),
+    );
   });
 
   it("shows the error and stays put when pairing fails", async () => {

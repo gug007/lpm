@@ -1,5 +1,6 @@
 import { UploadAndQuoteForTerminal } from "../bridge/commands";
 import { isImagePath, quoteImagePathForPaste } from "./composerValue";
+import { toast } from "./notifications/toast";
 import { shellQuote } from "./terminal-io";
 import { attachesImages, splitByImageTokens } from "./components/composerEditor";
 import { peerSlugOf } from "./peer/markers";
@@ -14,7 +15,8 @@ import { peerSlugOf } from "./peer/markers";
 //
 // Resolved against the terminal it is going TO, never the one it came from: the
 // upload has to land on that pane's host, so a prompt sent across projects is
-// composed for its target.
+// composed for its target. Rejects when an upload fails: the path it has here
+// means nothing to an agent on that host.
 export async function buildTerminalPayload(
   terminalId: string,
   text: string,
@@ -32,9 +34,15 @@ export async function buildTerminalPayload(
       if (isRemotePeer) {
         return ` ${isImagePath(path) ? quoteImagePathForPaste(path) : shellQuote(path)} `;
       }
-      const uploaded = await UploadAndQuoteForTerminal(terminalId, [path]).catch(() => "");
+      const uploaded = await UploadAndQuoteForTerminal(terminalId, [path]);
       return ` ${uploaded || quoteImagePathForPaste(path)} `;
     }),
   );
   return parts.filter((p) => p.trim().length > 0);
+}
+
+// Says why a prompt stayed where it was. Null, so a send can stop on it.
+export function toastUploadFailed(err: unknown): null {
+  toast.error("Couldn't upload the image", { description: `The prompt wasn't sent. ${String(err)}` });
+  return null;
 }

@@ -610,6 +610,7 @@ fn cmd_duplicate_project(
     });
 
     let mut created: Vec<String> = Vec::new();
+    let mut behind: Vec<(String, String)> = Vec::new();
     let mut err: Option<String> = None;
     for i in 0..count as usize {
         let marks = crate::projects_crud::CopyMarks {
@@ -628,6 +629,7 @@ fn cmd_duplicate_project(
                     .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
                     .as_ref(),
             )
+            .map(|name| crate::projects_crud::Copied { name, behind: None })
         } else {
             crate::projects_crud::duplicate_one(
                 &app,
@@ -640,8 +642,10 @@ fn cmd_duplicate_project(
             )
         };
         match result {
-            Ok(n) => {
+            Ok(copy) => {
+                let n = copy.name;
                 created.push(n.clone());
+                behind.extend(copy.behind.map(|why| (n.clone(), why)));
                 writeln!(w, "PROGRESS {} {} {}", created.len(), count, n)?;
                 w.flush()?;
             }
@@ -663,7 +667,10 @@ fn cmd_duplicate_project(
         let _ = app.emit("sidebar-changed", ());
     }
 
-    let mut warning = crate::copy_scripts::setup_held_note(&name);
+    let mut warnings: Vec<String> = crate::copy_scripts::setup_held_note(&name)
+        .into_iter()
+        .chain(crate::copy_pull::summary(&behind))
+        .collect();
     let run_task = if run_action.is_some() {
         Some(serde_json::json!({
             "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
@@ -687,18 +694,18 @@ fn cmd_duplicate_project(
                 );
             }
         } else {
-            warning = Some(format!(
+            warnings.push(format!(
                 "Copies created, but the task didn't start on them: lpm's window isn't running on your {MACHINE}."
             ));
         }
     }
     if let Some(e) = err {
-        warning = Some(format!("Stopped after {} — {}", created.len(), e));
+        warnings.push(format!("Stopped after {} — {}", created.len(), e));
     }
 
     let mut reply = serde_json::json!({ "ok": true, "names": created });
-    if let Some(wn) = warning {
-        reply["warning"] = serde_json::json!(wn);
+    if !warnings.is_empty() {
+        reply["warning"] = serde_json::json!(warnings.join("\n"));
     }
     writeln!(w, "{reply}")
 }

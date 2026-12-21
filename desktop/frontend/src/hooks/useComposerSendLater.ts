@@ -5,7 +5,7 @@ import { choiceAt, DEFAULT_CHOICE, loadLastChoice, saveLastChoice, type LastChoi
 import { whenDoneCopy } from "../sendLater/status";
 import { shortWhenLabel } from "../sendLater/time";
 import { withRepeat } from "../sendLater/repeat";
-import { reschedulePrompt, takeEditedTime, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
+import { reschedulePrompt, takeEditedTiming, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
 
 export interface ComposerPrompt {
   id: string;
@@ -34,7 +34,7 @@ interface Options {
 
 // The picker is open for the prompt in the input, or to move a waiting one.
 export type SendLaterPicker =
-  | { mode: "new"; initialAt: number; lastUsedAt: number | null }
+  | { mode: "new"; initialAt: number; initialRepeatMs: number; lastUsedAt: number | null }
   | { mode: "reschedule"; item: ScheduledPrompt; initialAt: number; lastUsedAt: number | null };
 
 // The picker opens on the time last picked, or the default one; only a real
@@ -69,8 +69,9 @@ export function useComposerSendLater({
     if (!readPrompt()) return;
     const now = Date.now();
     const { lastUsedAt, suggestedAt } = rememberedTimes(now);
-    const edited = takeEditedTime(historyKey);
-    setPicker({ mode: "new", initialAt: edited && edited > now ? edited : suggestedAt, lastUsedAt });
+    const edited = takeEditedTiming(historyKey);
+    const initialAt = edited && edited.dueAt > now ? edited.dueAt : suggestedAt;
+    setPicker({ mode: "new", initialAt, initialRepeatMs: edited?.repeatMs ?? 0, lastUsedAt });
   }, [readPrompt, historyKey]);
 
   const openForItem = useCallback((item: ScheduledPrompt) => {

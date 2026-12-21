@@ -179,7 +179,8 @@ fn skills_in(cli: &str, scope: &str, dir: &Path, owner: &str, out: &mut AgentCap
     }
 }
 
-/// Flat or nested `*.md`, named by file stem.
+/// Flat or nested `*.md`. A command is named as it is run, its folders included
+/// (`ops/restart.md` is `ops:restart`); a subagent by its file alone.
 fn markdown_in(cli: &str, kind: &str, scope: &str, dir: &Path, out: &mut AgentCapabilities) {
     root_of(cli, kind, scope, dir, out);
     markdown_files(cli, kind, scope, dir, "", out);
@@ -194,11 +195,14 @@ fn markdown_files(
     out: &mut AgentCapabilities,
 ) {
     for path in crate::aigen::glob_md(dir) {
-        let Some(name) = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .map(str::to_string)
-        else {
+        let name = if kind == KIND_COMMAND {
+            crate::agent_command_files::command_name(dir, &path)
+        } else {
+            path.file_stem()
+                .and_then(|s| s.to_str())
+                .map(str::to_string)
+        };
+        let Some(name) = name else {
             continue;
         };
         let (description, manual, bytes) = describe(&path);
@@ -371,7 +375,7 @@ mod tests {
         let mut out = AgentCapabilities::default();
         super::markdown_files("claude", super::KIND_COMMAND, "project", &dir, "", &mut out);
         let names: Vec<&str> = out.items.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, ["sync", "ship"]);
+        assert_eq!(names, ["git:sync", "ship"]);
     }
 
     /// Builds a one-skill root and reports what the scan makes of it.
@@ -392,6 +396,26 @@ mod tests {
             .find(|c| c.name == "deploy")
             .expect("the skill was not listed")
             .manual
+    }
+
+    #[test]
+    fn a_command_in_a_folder_is_named_as_it_is_run() {
+        let root = tempdir().unwrap();
+        for folder in ["db", "ops"] {
+            std::fs::create_dir_all(root.path().join(folder)).unwrap();
+            std::fs::write(root.path().join(folder).join("restart.md"), OPEN).unwrap();
+        }
+        std::fs::write(root.path().join("fix.md"), OPEN).unwrap();
+
+        let names = |kind: &str| {
+            let mut out = AgentCapabilities::default();
+            super::markdown_in("claude", kind, "project", root.path(), &mut out);
+            let mut names: Vec<String> = out.items.iter().map(|c| c.name.clone()).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(super::KIND_COMMAND), ["db:restart", "fix", "ops:restart"]);
+        assert_eq!(names(super::KIND_SUBAGENT), ["fix", "restart", "restart"]);
     }
 
     #[test]

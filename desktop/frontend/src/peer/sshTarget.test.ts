@@ -43,6 +43,32 @@ describe("parseSshTarget", () => {
     expect(parseSshTarget("root@host/path")).toBeNull();
   });
 
+  // The command as it stands in someone's shell history.
+  it("takes the whole ssh command, with its port, login and key", () => {
+    expect(parseSshTarget("ssh root@10.0.0.5")).toMatchObject({ host: "10.0.0.5", user: "root" });
+    expect(parseSshTarget("ssh -p 2222 root@10.0.0.5")).toMatchObject({ port: 2222 });
+    expect(parseSshTarget("root@10.0.0.5 -p2222")).toMatchObject({ port: 2222 });
+    expect(parseSshTarget("-i ~/.ssh/work -l deploy box")).toEqual({
+      host: "box",
+      user: "deploy",
+      port: 0,
+      key: "~/.ssh/work",
+    });
+  });
+
+  it("still takes a server that is called ssh", () => {
+    expect(parseSshTarget("ssh")).toMatchObject({ host: "ssh" });
+  });
+
+  // Left out, any of these would connect somewhere or some way nobody asked for.
+  it("rejects options it can't honor", () => {
+    expect(parseSshTarget("ssh -J bastion root@h")).toBeNull();
+    expect(parseSshTarget("ssh -p root@h")).toBeNull();
+    expect(parseSshTarget("ssh root@h -p")).toBeNull();
+    expect(parseSshTarget("ssh root@h uptime")).toBeNull();
+    expect(parseSshTarget("ssh://root@h")).toBeNull();
+  });
+
   // A username can contain @ (an email-style login), so the split is on the LAST
   // one — otherwise the host would come out as the tail of the username.
   it("splits on the last @ so email-style logins survive", () => {

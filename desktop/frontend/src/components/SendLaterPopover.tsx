@@ -46,7 +46,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
   const earliest = now + MIN_DELAY;
   const [value, setValue] = useState(() => Math.max(picker.initialAt, Date.now() + MIN_DELAY));
   const [choice, setChoice] = useState<LastChoice | null>(null);
-  const [repeat, setRepeat] = useState(() => (picker.mode === "reschedule" ? (picker.item.repeatMs ?? 0) : 0));
+  const [repeat, setRepeat] = useState(() => (picker.mode === "reschedule" ? (picker.item.repeatMs ?? 0) : picker.initialRepeatMs));
   const [preview, setPreview] = useState<number | null>(null);
   const [panel, setPanel] = useState<"line" | "date">(() =>
     picker.initialAt > buildScale(Date.now()).end ? "date" : "line",

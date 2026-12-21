@@ -36,6 +36,7 @@ fn frame(rev: u64, items: &[ScheduledPrompt]) -> Value {
                 "project": item.project_name,
                 "tabKey": item.history_key,
                 "text": item.text,
+                "agent": item.agent,
                 "at": item.created_at,
             })
         })
@@ -150,7 +151,7 @@ mod tests {
 
     fn prompt(id: &str, kind: &str, created_at: i64) -> ScheduledPrompt {
         serde_json::from_value(json!({
-            "id": id, "projectName": "app", "historyKey": "tab-1", "text": id,
+            "id": id, "projectName": "app", "historyKey": "tab-1", "text": id, "agent": "claude",
             "dueAt": 0, "createdAt": created_at, "state": "due", "kind": kind,
         }))
         .unwrap()
@@ -175,6 +176,7 @@ mod tests {
             .collect();
         assert_eq!(ids, ["a", "b"]);
         assert_eq!(f["items"][0]["tabKey"], "tab-1");
+        assert_eq!(f["items"][0]["agent"], "claude");
         assert_eq!(
             (f["t"].as_str(), f["rev"].as_u64()),
             (Some("queued"), Some(3))

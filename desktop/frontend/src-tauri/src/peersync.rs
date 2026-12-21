@@ -563,7 +563,7 @@ pub fn compute_plan(local: &DigestMap, remote: &DigestMap) -> Vec<SyncItem> {
 
 /// Revision-aware (configSync2) plan. `bases` is the base agreed with this peer per
 /// item key. Each differing unit resolves to a fast-forward (one side moved off the
-/// base), a conflict (both moved — higher revision wins, backups cover the loser),
+/// base), a conflict (both moved — the newer change wins, backups cover the loser),
 /// or, when no base exists yet (first sync / Phase-1 upgrade), `resolve_no_base`:
 /// the mtime direction, except that a project scaffold always yields to a real
 /// config and any other differing project is flagged a conflict. Deletions of
@@ -798,10 +798,14 @@ fn decide_both(
             } else if replaces_config(local_moved, l, r) {
                 item(kind, name, "toLocal", l.mtime, r.mtime, true, r.deleted)
             } else if local_moved && remote_moved {
-                // Conflict: the higher (revision, device, content) wins. Both Macs
-                // compare the same pair, so each picks the same winner and only the
-                // direction (push vs pull) differs.
-                let local_wins = (l.rev, l.device.as_str(), lc) > (r.rev, r.device.as_str(), rc);
+                // Conflict: the newer change wins. A deletion keeps no time, so against
+                // one the revision decides, as it does a tie. Both Macs compare the same
+                // pair, so each picks the same winner and only the direction (push vs
+                // pull) differs.
+                let timed = !l.deleted && !r.deleted;
+                let rank = |s: &SideInfo| (if timed { s.mtime } else { 0 }, s.rev);
+                let local_wins =
+                    (rank(l), l.device.as_str(), lc) > (rank(r), r.device.as_str(), rc);
                 if local_wins {
                     item(kind, name, "toRemote", l.mtime, r.mtime, true, l.deleted)
                 } else {
@@ -1821,6 +1825,25 @@ mod tests {
         let it = plan.iter().find(|i| i.name == "web").unwrap();
         assert!(it.conflict);
         assert_eq!(it.direction, "toRemote"); // local (rev 6) wins -> pushed
+    }
+
+    #[test]
+    fn v2_conflict_newer_change_wins_over_revision_and_device() {
+        let at = |mtime, item: ItemDigest| ItemDigest { mtime, ..item };
+        let older = at(100, idv("OLD", 9, "dz"));
+        let newer = at(200, idv("NEW", 2, "da"));
+        let b = bases(&[("global/global.yml", live_base(1, "O"))]);
+        for (local, remote, direction) in
+            [(&older, &newer, "toLocal"), (&newer, &older, "toRemote")]
+        {
+            let mut l = DigestMap::default();
+            let mut r = DigestMap::default();
+            l.globals.insert("global.yml".into(), local.clone());
+            r.globals.insert("global.yml".into(), remote.clone());
+            let plan = compute_plan_v2(&l, &r, &b);
+            assert!(plan[0].conflict);
+            assert_eq!(plan[0].direction, direction);
+        }
     }
 
     #[test]

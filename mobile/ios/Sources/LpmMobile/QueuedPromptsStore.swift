@@ -7,6 +7,8 @@ struct QueuedPrompt: Identifiable, Equatable {
     let project: String
     let tabKey: String
     let text: String
+    // The agent it was written for; empty for a shell's, or from an older Mac.
+    let agent: String
     let at: Double
 
     init?(_ o: [String: Any]) {
@@ -15,6 +17,7 @@ struct QueuedPrompt: Identifiable, Equatable {
         project = o["project"] as? String ?? ""
         tabKey = o["tabKey"] as? String ?? ""
         text = o["text"] as? String ?? ""
+        agent = o["agent"] as? String ?? ""
         at = (o["at"] as? NSNumber)?.doubleValue ?? 0
     }
 }

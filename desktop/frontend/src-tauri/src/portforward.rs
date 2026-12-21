@@ -19,6 +19,8 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, State};
 
+mod reopen;
+
 const READY_TIMEOUT: Duration = Duration::from_secs(4);
 const DIAL_TIMEOUT: Duration = Duration::from_millis(200);
 const POLL_SLEEP: Duration = Duration::from_millis(75);
@@ -79,6 +81,8 @@ pub struct PortFwdState {
     // project -> teardown generation; a stop bumps it so an in-flight
     // forward_impl aborts instead of registering a tunnel after teardown
     epochs: Mutex<HashMap<String, u64>>,
+    // forwards whose tunnel dropped, on their way back
+    reopening: reopen::Reopening,
     // ssh children spawned but not yet registered, so quitting kills them too
     starting: Mutex<HashSet<u32>>,
     // set once the app is quitting: no tunnel may outlive it, and nothing may
@@ -302,10 +306,9 @@ fn forward_impl(
 
     // Lifecycle: when the ssh child dies, drop the entry and refetch the UI.
     {
-        let (done, forwards, suggestions, app2, project2) = (
+        let (done, forwards, app2, project2) = (
             done.clone(),
             state.forwards.clone(),
-            state.suggestions.clone(),
             app.clone(),
             project.to_string(),
         );
@@ -327,11 +330,18 @@ fn forward_impl(
                 }
             };
             // Entry still present == the tunnel died on its own (not manual
-            // removal or project teardown, which drain the map first): un-mark
-            // so the next poll can re-suggest / re-forward the port.
+            // removal or project teardown, which drain the map first).
             if removed {
-                unmark_port_suggested(&suggestions, &project2, remote_port);
-                remember(&app2.state::<PortFwdState>());
+                let lost = PortForward {
+                    local_port,
+                    remote_port,
+                };
+                let state = app2.state::<PortFwdState>();
+                unmark_port_suggested(&state.suggestions, &project2, remote_port);
+                reopen::note(&state, &project2, lost.clone());
+                let _ = app2.emit("ports-changed", &project2);
+                reopen::run(&app2, &project2, lost, epoch);
+                return;
             }
             let _ = app2.emit("ports-changed", &project2);
         });
@@ -407,20 +417,31 @@ fn remember(state: &PortFwdState) {
     if state.quitting.load(Ordering::SeqCst) {
         return;
     }
-    let saved = forwards
-        .iter()
-        .map(|(project, v)| {
-            let list = v
-                .iter()
-                .map(|e| PortForward {
-                    local_port: e.local_port,
-                    remote_port: e.remote_port,
-                })
-                .collect();
-            (project.clone(), list)
-        })
-        .collect();
-    crate::portforwardstore::save(&saved);
+    crate::portforwardstore::save(&on_record(&forwards, &state.reopening.lock().unwrap()));
+}
+
+/// The open tunnels, and the dropped ones still on their way back.
+fn on_record(
+    forwards: &HashMap<String, Vec<Forward>>,
+    reopening: &HashMap<String, Vec<PortForward>>,
+) -> crate::portforwardstore::Saved {
+    let mut saved = crate::portforwardstore::Saved::new();
+    for (project, v) in forwards {
+        let open = v.iter().map(|e| PortForward {
+            local_port: e.local_port,
+            remote_port: e.remote_port,
+        });
+        saved.entry(project.clone()).or_default().extend(open);
+    }
+    for (project, v) in reopening {
+        let list = saved.entry(project.clone()).or_default();
+        for pf in v {
+            if list.iter().all(|open| open.remote_port != pf.remote_port) {
+                list.push(pf.clone());
+            }
+        }
+    }
+    saved
 }
 
 fn is_forwarded(state: &PortFwdState, project: &str, port: u16) -> bool {
@@ -568,6 +589,7 @@ pub fn stop_project_forwards(app: &AppHandle, project: &str) {
     for pid in pids {
         osproc::kill(pid);
     }
+    state.reopening.lock().unwrap().remove(project);
     remember(&state);
     {
         let mut s = state.suggestions.lock().unwrap();
@@ -589,6 +611,7 @@ pub fn stop_all_forwards(app: &AppHandle) {
     for e in state.epochs.lock().unwrap().values_mut() {
         *e += 1;
     }
+    state.reopening.lock().unwrap().clear();
     let all: HashMap<String, Vec<Forward>> = std::mem::take(&mut state.forwards.lock().unwrap());
     for (_, v) in all {
         for e in v {
@@ -873,8 +896,9 @@ fn observe_port(
     declared: &HashSet<u16>,
     port: u16,
 ) {
-    // Already tunneled? nothing to do. (forward_impl re-loads ssh from config.)
-    if is_forwarded(state, project, port) {
+    // Already tunneled, or about to be again? nothing to do. (forward_impl
+    // re-loads ssh from config.)
+    if is_forwarded(state, project, port) || reopen::is_reopening(state, project, port) {
         return;
     }
     let epoch = armed_epoch(state, project);

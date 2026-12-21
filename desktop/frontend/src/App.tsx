@@ -95,6 +95,7 @@ import { usePrMergeWatchEvents } from "./hooks/usePrMergeWatchEvents";
 import { useCiFixLoopEvents } from "./hooks/useCiFixLoopEvents";
 import { useServiceCrashAlerts } from "./hooks/useServiceCrashAlerts";
 import { useCopyCleanupFailures } from "./hooks/useCopyCleanupFailures";
+import { useCopyPullFailures } from "./hooks/useCopyPullFailures";
 import { useKeepAwakeHeadsUp } from "./hooks/useKeepAwakeHeadsUp";
 import { useQuietHoursOver } from "./hooks/useQuietHoursOver";
 import { usePeerState } from "./peer/usePeerState";
@@ -230,6 +231,7 @@ export default function App() {
   useKeepAwakeHeadsUp();
   useQuietHoursOver();
   useCopyCleanupFailures();
+  useCopyPullFailures();
   useCiResultToasts();
   usePrMergeWatchEvents();
   useCiFixLoopEvents();
