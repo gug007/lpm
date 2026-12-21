@@ -88,6 +88,8 @@ pub struct NewPrompt {
     #[serde(default)]
     pub kind: String,
     #[serde(default)]
+    pub force: bool,
+    #[serde(default)]
     pub repeat_ms: i64,
     #[serde(default)]
     pub after: Option<AfterTab>,

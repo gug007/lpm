@@ -8,7 +8,7 @@
 //! Local socket only: not in socketsrv's remote_allowed list.
 use crate::pty::PtyState;
 use crate::rt::AppHandle;
-use crate::send_later_model::{NewPrompt, ScheduledPrompt};
+use crate::send_later_model::NewPrompt;
 use crate::status::StatusStore;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -61,35 +61,30 @@ pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) ->
     };
     answer["project"] = json!(project);
     if answer["result"] == json!("found") {
-        let held = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text));
-        answer = sent(answer, held.map(|item| went_in(app, item, ask.now)));
+        let held = crate::remote::queued::hold(app, prompt(&project, &answer, &ask));
+        answer = sent(answer, ask.now, held.map(|item| item.id));
     }
     answer.to_string()
 }
 
 /// The prompt for the tab the window found, queued as the phone queues one.
-fn prompt(project: &str, found: &Value, text: &str) -> NewPrompt {
+fn prompt(project: &str, found: &Value, ask: &Ask) -> NewPrompt {
     let field = |k: &str| found[k].as_str().unwrap_or_default().to_string();
-    crate::remote::queued::done_prompt(project, field("key"), field("name"), field("agent"), text)
+    let (key, name, agent) = (field("key"), field("name"), field("agent"));
+    NewPrompt {
+        force: ask.now,
+        ..crate::remote::queued::done_prompt(project, key, name, agent, &ask.text)
+    }
 }
 
-/// With `--now` the held prompt is sent at once; without, it waits its turn.
-fn went_in(app: &AppHandle, item: ScheduledPrompt, now: bool) -> (&'static str, String) {
-    let result = match now {
-        true => crate::remote::queued::send_now(app, &item),
-        false => "queued",
-    };
-    (result, item.id)
-}
-
-fn sent(mut answer: Value, held: Result<(&str, String), String>) -> Value {
+fn sent(mut answer: Value, now: bool, held: Result<String, String>) -> Value {
     if let Some(map) = answer.as_object_mut() {
         map.remove("key");
         map.remove("agent");
     }
     match held {
-        Ok((result, id)) => {
-            answer["result"] = json!(result);
+        Ok(id) => {
+            answer["result"] = json!(if now { "sent" } else { "queued" });
             answer["id"] = json!(id);
         }
         Err(error) => {
@@ -111,9 +106,13 @@ mod tests {
             "key": "k-2", "agent": "claude", "project": "api" })
     }
 
+    fn ask(request: &str) -> Ask {
+        serde_json::from_str(request).unwrap()
+    }
+
     #[test]
     fn the_prompt_goes_to_the_tabs_lasting_key_as_a_done_prompt() {
-        let p = prompt("api", &found(), "run the tests");
+        let p = prompt("api", &found(), &ask(r#"{"text":"run the tests"}"#));
         assert_eq!(
             (
                 p.project_name.as_str(),
@@ -124,36 +123,29 @@ mod tests {
         );
         assert_eq!((p.agent.as_str(), p.kind.as_str()), ("claude", KIND_DONE));
         assert_eq!(p.text, "run the tests");
+        assert!(!p.force);
+    }
+
+    #[test]
+    fn now_sends_the_prompt_without_waiting_for_the_agent() {
+        assert!(prompt("api", &found(), &ask(r#"{"text":"hi","now":true}"#)).force);
+        assert_eq!(
+            sent(found(), true, Ok("p-1".into()))["result"],
+            json!("sent")
+        );
     }
 
     #[test]
     fn says_whether_the_prompt_was_queued() {
-        let ok = sent(found(), Ok(("queued", "p-1".into())));
+        let ok = sent(found(), false, Ok("p-1".into()));
         assert_eq!(
             (ok["result"].as_str(), ok["id"].as_str()),
             (Some("queued"), Some("p-1"))
         );
         assert!(ok.get("key").is_none() && ok.get("agent").is_none());
-        let no = sent(found(), Err("another lpm sends".into()));
+        let no = sent(found(), true, Err("another lpm sends".into()));
         assert_eq!(no["ok"], json!(false));
         assert_eq!(no["result"], json!("refused"));
         assert_eq!(no["error"], json!("another lpm sends"));
-    }
-
-    #[test]
-    fn now_says_where_the_held_prompt_went() {
-        let ok = sent(found(), Ok(("sent", "p-1".into())));
-        assert_eq!(
-            (ok["result"].as_str(), ok["id"].as_str()),
-            (Some("sent"), Some("p-1"))
-        );
-    }
-
-    #[test]
-    fn an_ask_without_now_waits_for_the_agent() {
-        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi"}"#).unwrap();
-        assert!(!ask.now);
-        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi","now":true}"#).unwrap();
-        assert!(ask.now);
     }
 }

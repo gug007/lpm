@@ -51,18 +51,29 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
         "send_prompt --request-hex={}",
         hex_encode(&request.to_string())
     );
-    let reply = control::parse_json(&control::send_within(ctx, &line, control::SSH_REPLY)?)?;
+    let mut reply = control::parse_json(&control::send_within(ctx, &line, control::SSH_REPLY)?)?;
     let said: Reply = serde_json::from_value(reply.clone()).unwrap_or_default();
     if said.ok {
+        let warning = not_now(&said, args.now);
         if args.json {
+            if let Some(warning) = warning {
+                reply["warning"] = json!(warning);
+            }
             print_json(&reply);
+            return Ok(());
+        }
+        let when = if said.result == "sent" {
+            "it goes in now, or once the agent has started or answered you"
         } else {
-            println!(
-                "sent to {:?} in {} ({})",
-                said.name,
-                config::status_group_label(&said.project),
-                when(&said)
-            );
+            "it goes in when the agent is free"
+        };
+        println!(
+            "sent to {:?} in {} ({when})",
+            said.name,
+            config::status_group_label(&said.project)
+        );
+        if let Some(warning) = warning {
+            eprintln!("lpm: {warning}");
         }
         return Ok(());
     }
@@ -73,11 +84,12 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
     Err(error)
 }
 
-fn when(said: &Reply) -> &'static str {
-    match said.result.as_str() {
-        "sent" => "it goes in now, or once the agent has started or answered you",
-        _ => "it goes in when the agent is free",
-    }
+/// An app from before `--now` skips what it doesn't know and queues the prompt.
+/// It is held all the same, so this warns: a retry would send it twice.
+fn not_now(said: &Reply, now: bool) -> Option<&'static str> {
+    (now && said.result != "sent").then_some(
+        "the running lpm app doesn't support --now, so the prompt is queued and waits for the agent; don't send it again — restart the app with a newer build",
+    )
 }
 
 /// Why the prompt wasn't sent: blank text or a tab that can't be told (exit 2),
@@ -110,15 +122,12 @@ mod tests {
     }
 
     #[test]
-    fn says_whether_it_went_in_now_or_waits() {
-        assert_eq!(
-            when(&said(json!({ "ok": true, "result": "sent" }))),
-            "it goes in now, or once the agent has started or answered you"
-        );
-        assert_eq!(
-            when(&said(json!({ "ok": true, "result": "queued" }))),
-            "it goes in when the agent is free"
-        );
+    fn warns_when_an_older_app_queued_a_prompt_meant_for_now() {
+        let sent = said(json!({ "ok": true, "result": "sent" }));
+        let queued = said(json!({ "ok": true, "result": "queued" }));
+        assert!(not_now(&queued, true).unwrap().contains("newer build"));
+        assert_eq!(not_now(&sent, true), None);
+        assert_eq!(not_now(&queued, false), None);
     }
 
     #[test]
