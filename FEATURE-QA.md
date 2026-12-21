@@ -2275,3 +2275,255 @@ branch that was deleted (issue 5), a CI alert after a push, and Keep fixing's ro
 - Real GitHub and GitLab: only stand-ins for `gh` and `glab`, by the rules of this round.
 - For about a minute at its first launch, the test instance had the production push relay in its
   settings. No phone was paired and no alert was sent. It was set to a local address after that.
+
+# Feature QA, round 2 (2026-12-21): Projects & services
+
+Tested on commit `d0e870d8d` (main, 2026-12-21 18:45; it did not move during the run), on debug builds
+of this duplicate: instance A for local projects and instance B, with its own home folder, for SSH
+projects. Both ran on sandbox data (`~/.lpm-qa/fq/projects`, project folders under
+`/Users/Shared/lpm-qa/fq-projects`) with no daily ping and no crash report. Each issue was recorded on
+the unfixed build first, then fixed, then recorded again with the same steps.
+
+- The SSH host was the `lpm-linux` Lima VM (round 1 could not get it).
+- **AI drafts used a stand-in, not a real agent:** a small script named `gemini`, first on the test
+  instance's PATH, that prints a fixed config draft or fixed action fields.
+- This session had no desktop mouse or keyboard control. Clicks, keys and drags in the test app were
+  sent from the page's own script, which is how dnd-kit drags and shortcuts were exercised. What that
+  cannot stand in for is listed under "Not testable here".
+
+## Results per feature (25)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| H1 | Automatic service detection | 60 sample folders, one per stack and variant in the docs, compared with what Add a project found | Pass |
+| H2 | One-click start and stop | Start, Stop, the sidebar dot, a project with several services, start of a profile after another | **Issue 1** fixed |
+| H3 | Action buttons | Buttons from the wizard and from YAML in every run mode, on local and SSH projects | **Issues 2 and 6** fixed |
+| 1 | Four ways to add a project | Local folder. Clone over HTTPS of a small public repo with Advanced › Branch (only that branch was fetched; `file://` is refused on purpose). **SSH project** on the VM: add, terminal, services, port forwards, actions, CLI, unreachable host, still there after a relaunch | Pass after issue 2. One open issue (host key, below). Templates: row 2 |
+| 2 | Project templates | The Add a project menu offers Local folder, Clone repository, Server, Another computer and Phone | Still no template entry: round 1's open issue stands |
+| 3 | Services keep running after you quit | Quit the test instance (its own session daemon kept), relaunched several times over the run: services were still up with their output | Pass. The real app's daemon was never touched |
+| 4 | Profiles | Start a named profile, `default`, the last-used one within a session; `lpm list` and `lpm project` while a profile runs | **Issue 3** fixed. Last-used profile after a relaunch: still forgotten (round 1's open issue, see open issue 5) |
+| 5 | Toggle single services | One service on and off while others run; its dependencies start first; `ready` and `dependsOn`; `restart: on-crash` | Pass |
+| 6 | Live output with real ports | Per-service tabs, the All tab with four services, a real port that differs from the configured one (shown in amber), the badge of a crashed service | Pass |
+| 7 | Port conflicts, explained | The dialog with a real listener on the port. Round 1's open item is done on main: `lpm start` now warns ("Port N is in use by…"). `lpm start` with `portConflict` set to `ask`, `free` and `fail` | **Issue 5** fixed |
+| 8 | Open in the browser | Open in lpm from the row menu opened the service's page in an in-app browser tab | Pass. Open in default browser: see "One slip" |
+| 9 | Four ways to run an action | Pop-up, background card (timer, Output, Cancel), reused terminal, typed into the current terminal | **Issue 6** fixed |
+| 10 | Suggested actions | Suggestions from package.json, Cargo, Go, pytest, Makefile and justfile; at most 9, 6 shown at first | Pass |
+| 11 | Inputs and confirmations | Text, choice and secret inputs; the confirm prompt; a split button's child | Pass |
+| 12 | Shortcuts, menus, and colors | A shortcut, emoji and colour; drag to reorder (writes `position:`) and to nest after resting on a button (saved as `lint.actions.token`), both with scripted pointer events | Pass. Not done with a real mouse |
+| 13 | Mini apps | Hover card with data from its command, refresh, open as a tab, and **`lpm.run("lint")` from inside the native page**: the action ran and the page got its answer | Pass. The button was pressed by the page's own script, not a real click |
+| 14 | AI-drafted config and actions | With the stand-in: agent list with only the installed one enabled, progress line, review ("+10 −1 · Replaces your current config: 1 service you wrote isn't in the new one"), Apply leaves the file alone until ⌘S, the project keeps its own folder. An action draft fills the wizard and saves nothing until Create | Pass |
+| 15 | Form or source editor | ⌘E, Form and YAML on the same file, ⌘S, validation, autocomplete, Discard, the three layer tabs, the file changing while the editor is open | **Issue 4** fixed |
+| 16 | Personal, team, and global setups | `lpm config validate` on a project file, `.lpm.yml` and a template; a project that `extends` a template; `lpm project --full` shows each layer's items; the "This repo's .lpm.yml has 2 things that wait until you allow them" bar, then Allow | Pass |
+| 17 | Open in your editor | Open with lists the installed apps | Pass. No entry was clicked: that would drive your own apps |
+| 18 | Customizable project rows | Classic, Two lines, Three lines, Everything, Reset; branch, changes, files, last commit, ports, version, PR; "4 lines is the most a row can have" | Pass. Dragging a detail onto the row was not tried |
+| 19 | An About for each copy | The About dialog, link icons with their titles, `lpm about` with and without `--json`, set from the CLI and shown live | Pass |
+| 20 | Folders and work statuses | Built-in statuses, a note under the name, a custom status with its emoji, New folder, collapse and expand, reorder in the sidebar | Pass |
+| 21 | Archive a project | Stop and archive, gone from the sidebar and its port closed, `lpm list` says archived, More › Archive with sizes, the Free space dialog (cancelled), `lpm unarchive` | Pass. Archive › Open not confirmed (see "Not testable here") |
+| 22 | Fast switching | ⌘1/2/3/9, ⌃Tab, ⌘B | Pass |
+
+## Issues (6 found, 6 fixed)
+
+### 1. Starting a profile leaves the output pane blank (fixed)
+- **Symptom:** after Start, the pane shows the tab of the one running service, unselected, and nothing
+  under it. The service is running; its output appears only when you click the tab.
+- **Repro:** start storefront in full (api and web), click the web tab, Stop, then Start › `backend`
+  (api only). Seen every time.
+- **Root cause:** a pane with only service tabs remembers the last one by name
+  (`pane.activeServiceName`). When a start leaves that service out, nothing moved the pane to a
+  service that is running.
+- **Fix:** `useServiceTabFallback` moves such a pane to the first running service when the one it
+  remembers isn't running; a remembered service that is running stays in front. Files:
+  `desktop/frontend/src/hooks/terminals/useServiceTabFallback.ts` (new),
+  `useServiceTabFallback.test.ts` (new, 6 tests), `src/components/TerminalView.tsx`.
+- **Checks:** the 6 new tests pass; live, the same steps show the api output at once.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/01-blank-output-before.mp4`, `~/Movies/lpm-qa/fq2-projects/01-blank-output-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-01-blank-output/fq2-projects-01-blank-output.mp4`
+
+### 2. Actions of an SSH project fail with "No such file or directory" (fixed)
+- **Symptom:** on a project that lives on a server, a pop-up action, a background action and a
+  terminal's Run button all fail at once with `No such file or directory (os error 2)`. Actions that
+  open a terminal work.
+- **Repro:** add an SSH project, give it `Where am I` (pop-up) and `List files` (background), press
+  either. Seen every time.
+- **Root cause:** the run started `ssh` in the project's local folder, and an SSH project has none, so
+  the folder was an empty path and the spawn failed before anything reached the server. Once that was
+  fixed, the output also began with ssh's "Pseudo-terminal will not be allocated…" and the shell's
+  job-control notices.
+- **Fix:** `ActionPlan::remote` starts ssh from a folder that exists (`config::remote_local_spawn_dir`),
+  and `output_lines` drops those notices for a shell that has no terminal. Files:
+  `desktop/frontend/src-tauri/src/actions.rs` (with tests), `command_run.rs`.
+- **Checks:** `cargo test --lib -- actions:: command_run::`; live, `Where am I` shows the server's name,
+  the project's folder and `Linux`, and `List files` lists that folder.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/02-ssh-actions-before.mp4`, `~/Movies/lpm-qa/fq2-projects/02-ssh-actions-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-02-ssh-actions/fq2-projects-02-ssh-actions.mp4`
+
+### 3. The CLI calls a service running that the profile never started (fixed)
+- **Symptom:** with jobs-app's `default` profile running (api only), `lpm list` says `3/3 services`
+  and `lpm project jobs-app` shows mailer and worker as `running` ("no port declared — inferred from
+  the running session"). The app shows one of three.
+- **Repro:** a project with one service that has a port and two that don't; start a profile with only
+  the first. Seen every time.
+- **Root cause:** the CLI checks a service by its port. For one with no port it only asked whether the
+  project's session was running.
+- **Fix:** the CLI reads which services the session started (`sessions::started_services`) and
+  `service_status` uses that for a service with no port, in `lpm list`, `lpm project` and
+  `lpm wait --service`. Files: `cli/src/sessions.rs`, `service.rs`,
+  `list.rs`, `project.rs`, `wait.rs`; `cli/Cargo.toml` 0.77.2 to 0.77.3 (and `Cargo.lock`);
+  `lpm-cli/SKILL.md` 1.26.4 to 1.26.5.
+- **Checks:** `cargo test` in `cli/`: 399 passed, plus the integration tests; live, `1/3 services`,
+  and mailer and worker read `stopped`.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/03-cli-portless-before.mp4`, `~/Movies/lpm-qa/fq2-projects/03-cli-portless-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-03-cli-portless/fq2-projects-03-cli-portless.mp4`
+
+### 4. The config editor keeps old text when the file changes, and Save writes it back (fixed)
+- **Symptom:** with the editor open, a `cache` service is added to the file from outside (an agent,
+  `lpm config apply`, another window). The app's menus list it; the editor still shows the old text.
+  Change anything else and save, and the `cache` service is gone from the file.
+- **Repro:** open payments-api's config, append a service to `payments-api.yml` from a shell, edit a
+  port in the editor, ⌘S. Seen every time.
+- **Root cause:** the editor read the file once, when it opened, and a save wrote back everything it
+  held.
+- **Fix:** `useYamlEditor` takes a `watch` and reloads on `projects-changed`. With nothing unsaved it
+  shows the changed file at once. With unsaved text it leaves the text alone and keeps the changed
+  file as what Discard goes back to. Files: `desktop/frontend/src/hooks/useYamlEditor.ts`,
+  `src/components/ConfigEditor.tsx`, `src/hooks/useYamlEditorDrafts.test.tsx` (3 new tests).
+- **Checks:** the three `useYamlEditor*` test files: 13 passed; live, `cache` appears in the open
+  editor and is still in the file after a save.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/04-editor-outside-edit-before.mp4`, `~/Movies/lpm-qa/fq2-projects/04-editor-outside-edit-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-04-editor-outside-edit/fq2-projects-04-editor-outside-edit.mp4`
+
+### 5. `lpm start` and the phone's Start ignore a service's `portConflict` (fixed)
+- **Symptom:** jobs-app's api is set to `portConflict: free` and another program holds its port.
+  `lpm start jobs-app` prints the port warning and starts anyway: api crashes, and the other program
+  keeps the port. With `fail` the same happens, where the app's own Start refuses.
+- **Repro:** hold a service's port with any listener, set `portConflict: free` or `fail`, run
+  `lpm start`. Seen every time.
+- **Root cause:** `portConflict` was applied only in the window's Start. The CLI and the phone went
+  straight to `services::start_project`.
+- **Fix:** new `portpolicy::start_project`, used by both: a held `fail` port refuses the whole start
+  with `api can't start: port 20130 is in use by node (PID …) (portConflict: fail)` (exit 1, `ok: false`
+  on the phone), a held `free` port is freed first, and `ask` still gets the warning, since there is
+  no dialog to ask in. The start check no longer warns about a port that start frees by itself.
+  Files: `desktop/frontend/src-tauri/src/portpolicy.rs` (new, 3 tests), `lib.rs`, `socketsrv.rs`,
+  `remote.rs`, `startcheck/ports.rs`, `lpm-cli/SKILL.md`, `mobile/PROTOCOL.md`.
+- **Checks:** `cargo test --lib -- portpolicy:: startcheck::ports`; live with all three settings:
+  `fail` exits 1, starts nothing and leaves the holder alone; `free` stops the holder and the port
+  answers as the project's api; `ask` warns as before.
+- **Not checked on a phone** (iOS tools are off limits until Xcode's setup is done). The phone's Start
+  calls the same function and the answer keeps its shape. `mobile/` was not changed; see open
+  issue 3 for what the phone does with a refusal.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/05-cli-port-policy-before.mp4`, `~/Movies/lpm-qa/fq2-projects/05-cli-port-policy-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-05-cli-port-policy/fq2-projects-05-cli-port-policy.mp4`
+
+### 6. Cancel on a background action lets the rest of its line run (fixed)
+- **Symptom:** an action runs `build; ship; report`. Cancel during the build stops the build, and then
+  the card shows the ship and report steps running. Any line with `;` or several commands does this
+  for up to three seconds after Cancel.
+- **Repro:** a background action `echo "1. building"; sleep 5; echo "2. shipping"; sleep 2; echo "3.
+  shipped"`, Cancel two seconds in: lines 2 and 3 appear. Seen every time.
+- **Root cause:** an action's line runs in an interactive login shell, which ignores SIGTERM. Cancel
+  sent SIGTERM to the tree: the command that was running died, the shell moved on to the next one,
+  and only the SIGKILL three seconds later ended it.
+- **Fix:** new `runcancel::end` hangs the shell up first (`proctree::hang_up_tree_async`, what a closed
+  terminal and a stopped agent run already do), then stops what is left as before. Used by Cancel, by
+  a cancel that lands while the action is starting, and by the Stop of a terminal's Run command.
+  Windows is unchanged (it has no signals; the tree is ended outright). Files:
+  `desktop/frontend/src-tauri/src/runcancel.rs` (new, 1 test), `actions.rs`, `command_run.rs`, `lib.rs`.
+- **Checks:** the new test runs a real login shell and fails without the fix (`["first", "after"]`);
+  live, the card stops at `1. building`.
+- **Clips:** `~/Movies/lpm-qa/fq2-projects/06-cancel-runs-on-before.mp4`, `~/Movies/lpm-qa/fq2-projects/06-cancel-runs-on-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-projects-06-cancel-runs-on/fq2-projects-06-cancel-runs-on.mp4`
+
+## Checks run
+- `npx tsc --noEmit` in `desktop/frontend`: clean.
+- `npx vitest run` on the new and changed test files and their neighbours
+  (`useServiceTabFallback.test.ts`, the three `useYamlEditor*` files, `src/demo/defaults.test.ts`,
+  and the `ConfigEditor` and `TerminalView` tests): 6 files, 35 tests passed.
+- `cargo test` in `cli/`: 399 passed, plus 5 integration tests.
+- Desktop `cargo test --lib -- runcancel:: portpolicy:: startcheck::ports actions:: command_run::`:
+  21 passed.
+- Windows: `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu` for the desktop
+  crate and for `cli/`: both finished. The desktop crate's one warning (`ci_watch.rs`) is not from
+  this round.
+- Headless Linux: `cargo check --all-targets --no-default-features --features headless` in the
+  `lpm-linux` VM, on a copy of this tree: finished. Its warnings are all in files this round did not
+  touch (`ci_watch.rs`, `remotetls.rs`, `termlook/mod.rs`, `sleepwatch.rs`, `vault.rs`).
+- The desktop debug build with every fix was built and used for the "after" clips.
+- `rustfmt --check` on the two new Rust files: clean.
+- Videos: each one's `qa/report.json` has no FAIL and no WARN, and none has a still stretch of 6 s
+  or more. Lengths: 45, 52, 47, 55, 58 and 50 s.
+- Not run: the whole desktop test suite (only the modules above), clippy, and the phone apps' builds
+  (nothing in `mobile/` changed but `PROTOCOL.md`).
+
+## Open issues (not fixed; your call)
+1. **An SSH project's first Start stops at ssh's host-key question.** On a host this computer has not
+   connected to before, the service pane shows `Are you sure you want to continue connecting
+   (yes/no/[fingerprint])?` and nothing can answer it there, so the service never starts. Opening a
+   terminal tab on the project and answering once gets past it. A start-check item, or the trust
+   step Add a project already has (`sshhostkey::scan`), would close this; it is a new dialog, so I
+   left it.
+2. **Unsaved text still wins over an outside change** (what is left of issue 4). With unsaved typing
+   in the editor and the file changed from outside, Save writes the editor's text and the outside
+   change is lost, without a word. Discard now goes to the changed file. A "this file changed" bar
+   with a choice is a design decision.
+3. **lpm Link says nothing when a start is refused or fails.** Neither phone app handles the answer to
+   `start`, so `ok: false` and its reason are dropped. That was already so for any start that
+   failed; with issue 5 it is also what a held `portConflict: fail` port gives. The phone's start
+   check does list the held port before Start. Showing the reason is a phone change I did not make,
+   since nothing on iOS can be built or checked this round.
+4. **Project templates** still have no entry in the app (round 1's open issue 2).
+5. **Last-used profile is still forgotten after a relaunch** (round 1's open issue 1). Rechecked:
+   storefront started with its `backend` profile (api only), stopped, plain Start in the same
+   session ran api only; after quitting and reopening the app, plain Start ran api and web. Where
+   to keep the choice (settings, or the project's own state) is yours to decide.
+6. Smaller things seen, not changed:
+   - An action's input dialog orders its fields by key, as documented.
+   - The editor saves a profile that names a service that doesn't exist; `lpm config validate` and
+     Start report it. An unknown top-level key is a warning and still saves.
+   - After a relaunch storefront's action buttons sat on their own row under the title; before it,
+     with the same window size, they shared the title's row. Not looked into.
+   - `desktop/frontend/src-tauri/src/actions.rs` was 784 lines before this round and is 842 now.
+     The additions belong to `ActionPlan` and `output_lines`, which live there.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push. Cloning was tested with a small public repository;
+no commit was made anywhere, and the row details that show commits and pull requests only read.
+
+## Not testable here
+- **A real mouse click on a mini app's button, and real mouse drags** to reorder and nest actions:
+  this session had no desktop mouse or keyboard control. The mini app's own script pressed its
+  button, and the drags were pointer events sent from the page.
+- **Start from a phone** with `portConflict` (issue 5): iOS tools are off limits until Xcode's setup
+  is done. The phone's Start and `lpm start` call the same function.
+- **Open in default browser, and the Open with entries**: they open your own apps.
+- **Archive › Open** ("shows one in the sidebar until you leave it"): my one try selected the project
+  but I could not find its row in the sidebar. The step that would have settled it was one you
+  declined, so I left it: neither confirmed nor shown broken.
+- **AI drafts by a real agent**: a stand-in wrote them, so the wording of a real draft was not judged.
+- **Issue 6 on Windows and Linux**: compile-checked only. Windows keeps its old path, which ends the
+  whole tree at once.
+
+## One slip
+I clicked **Open in default browser** once, behind a stub that turned out not to take effect, so the
+sample storefront page (`http://localhost:20101`) most likely opened in your default browser. There
+may be one stray tab to close. Nothing else left the sandbox.
+
+## Things to know
+- The test instance made a few read-only requests on its own: site icons for the links in About,
+  and GitHub's pull-request lookup for the cloned public repository.
+- An SSH project installs lpm's skills on the server, as designed. In the VM that rewrote the guest
+  user's `~/.claude/skills/lpm*` and `~/.agents/skills/lpm*` and `~/.lpm/skills-stamp` with this
+  duplicate's copy (lpm-cli 1.26.5). I left them: the next lpm build that connects there compares
+  the stamp and writes its own.
+- Rust formatting: only the two new files were run through rustfmt; in the files I edited, my lines
+  match rustfmt and the rest was left as it was.
+
+## Cleanup
+Both test instances were quit and their services stopped; the Vite server on 9601 was stopped.
+Deleted: `~/.lpm-qa/fq/projects`, `/Users/Shared/lpm-qa/fq-projects`, this duplicate's
+`desktop/frontend/src-tauri/target` and `cli/target`, the copy of the tree and the sample SSH project
+in the VM (`~/fq-projects` there, then `sudo fstrim -av`), the forward socket the test instance left
+in the VM's `~/.lpm/fwd`, and my scratch files. The VM was started by me and is stopped again. The
+`lima` and `cargo` locks are released. Kept: the twelve clips in `~/Movies/lpm-qa/fq2-projects`, the
+six video folders in `~/Movies/explaincast`, and this report. Nothing is committed: every change
+above is in the working tree on `d0e870d8d`.

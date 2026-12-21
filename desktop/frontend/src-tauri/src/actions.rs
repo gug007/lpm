@@ -15,9 +15,9 @@
 // stderr is merged into stdout via dup2(1,2) so lines interleave in write order,
 // matching Go's single os.Pipe (Windows hands both handles one pipe instead).
 use crate::rt::AppHandle;
-use crate::{config, ports, proctree};
+use crate::{config, ports};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Read};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -192,6 +192,38 @@ pub(crate) struct ActionPlan {
     pub(crate) claude_env: config::ClaudeEnv,
     /// Ran after the action's process exits (e.g. push a sync-mode mirror).
     pub(crate) on_exit: Option<Box<dyn FnOnce() + Send>>,
+    /// cmd_str is an ssh line: the command's shell runs on the project's host.
+    pub(crate) on_host: bool,
+}
+
+impl ActionPlan {
+    /// Whether the run's shell is interactive with no terminal to run jobs on,
+    /// and says so ahead of the action's own output: Git Bash for a local
+    /// action on Windows, the host's bash for an ssh line.
+    pub(crate) fn shell_has_no_terminal(&self) -> bool {
+        self.on_host || (cfg!(windows) && self.login_shell)
+    }
+
+    /// A line run on an SSH project's host. The ssh client starts in a local
+    /// folder that exists: such a project has no local root.
+    pub(crate) fn remote(
+        ssh: &config::SshSettings,
+        root: &str,
+        cwd: &str,
+        env: &BTreeMap<String, String>,
+        cmd: &str,
+        ports: Vec<i64>,
+    ) -> Self {
+        Self {
+            cmd_str: config::ssh_command_line(ssh, cwd, env, cmd),
+            cwd: config::remote_local_spawn_dir(root),
+            ports,
+            login_shell: false,
+            claude_env: config::ClaudeEnv::Inherit,
+            on_exit: None,
+            on_host: true,
+        }
+    }
 }
 
 /// Substitute {{key}} inputs into the resolved action. `cmd` is a shell
@@ -255,16 +287,12 @@ fn resolve_action_command(
                 on_exit: Some(Box::new(move || {
                     crate::sshsync::push_after_action(&app2, &project2)
                 })),
+                on_host: false,
             });
         }
-        Ok(ActionPlan {
-            cmd_str: config::ssh_command_line(&info.ssh, &a.cwd, &a.env, &a.cmd),
-            cwd: info.root, // local cwd for the ssh client
-            ports: a.ports,
-            login_shell: false,
-            claude_env: config::ClaudeEnv::Inherit,
-            on_exit: None,
-        })
+        Ok(ActionPlan::remote(
+            &info.ssh, &info.root, &a.cwd, &a.env, &a.cmd, a.ports,
+        ))
     } else {
         Ok(ActionPlan {
             cmd_str: config::build_local_script(&a.env, &a.cmd),
@@ -273,6 +301,7 @@ fn resolve_action_command(
             login_shell: true,
             claude_env: crate::claude_pool::spawn_env(project, None, switching).env,
             on_exit: None,
+            on_host: false,
         })
     }
 }
@@ -317,16 +346,23 @@ pub(crate) fn spawn_merged(mut cmd: Command) -> Result<(Child, Box<dyn Read + Se
     }
 }
 
-/// The lines a run prints. On Windows a local action's Git Bash, interactive
-/// with no terminal to run jobs on, says so before the action's own output
-/// starts; those notices are dropped.
+const SSH_NO_TERMINAL: &str =
+    "Pseudo-terminal will not be allocated because stdin is not a terminal.";
+
+/// The lines a run prints. A shell with no terminal (`shell_has_no_terminal`)
+/// says so before the action's own output starts, and ssh that it had none to
+/// pass on; those notices are dropped.
 pub(crate) fn output_lines(
     stdout: Box<dyn Read + Send>,
-    login_shell: bool,
+    no_terminal: bool,
 ) -> impl Iterator<Item = std::io::Result<String>> {
-    let mut leading = cfg!(windows) && login_shell;
+    let notice = |line: &str| {
+        let line = line.trim_end();
+        line == SSH_NO_TERMINAL || crate::shellpath::is_job_control_notice(line)
+    };
+    let mut leading = no_terminal;
     std::io::BufReader::new(stdout).lines().filter(move |line| {
-        leading = leading && matches!(line, Ok(l) if crate::shellpath::is_job_control_notice(l));
+        leading = leading && matches!(line, Ok(l) if notice(l));
         !leading
     })
 }
@@ -373,13 +409,13 @@ pub fn run_action(
     let on_exit = plan.on_exit.take();
 
     let (mut child, stdout) = spawn_merged(action_command(&plan))?;
-    let login_shell = plan.login_shell;
+    let no_terminal = plan.shell_has_no_terminal();
 
     let app2 = app.clone();
     std::thread::spawn(move || {
         // lines() drops the trailing '\n' and still yields a final newline-less
         // tail — matches Go bufio.Scanner default.
-        for line in output_lines(stdout, login_shell) {
+        for line in output_lines(stdout, no_terminal) {
             match line {
                 Ok(line) => {
                     let run_id = run_id.clone();
@@ -560,13 +596,13 @@ fn run_action_background_inner(
         }
     };
     if cancelled_during_spawn {
-        proctree::kill_tree_async(child.id() as i32);
+        crate::runcancel::end(child.id() as i32);
     }
 
     // Stream lines so the run toast can preview output live and the phone poll can
     // read the accumulated buffer; keep a bounded tail for the failure message.
     let mut tail: Vec<u8> = Vec::new();
-    for line in output_lines(stdout, plan.login_shell) {
+    for line in output_lines(stdout, plan.shell_has_no_terminal()) {
         let Ok(l) = line else { break };
         tail.extend_from_slice(l.as_bytes());
         tail.push(b'\n');
@@ -622,7 +658,7 @@ pub fn cancel_action_background(run_id: String) -> Result<(), String> {
         }
     };
     if pid > 0 {
-        proctree::kill_tree_async(pid);
+        crate::runcancel::end(pid);
     }
     Ok(())
 }
@@ -639,6 +675,7 @@ mod command_tests {
             login_shell,
             claude_env: config::ClaudeEnv::Inherit,
             on_exit: None,
+            on_host: false,
         }
     }
 
@@ -659,6 +696,21 @@ mod command_tests {
         assert_eq!(cmd.get_program(), "/bin/sh");
         let args: Vec<_> = cmd.get_args().collect();
         assert_eq!(args, ["-c", "make 'a b'"]);
+    }
+
+    #[test]
+    fn a_remote_action_starts_ssh_in_a_folder_that_exists() {
+        let ssh = config::SshSettings {
+            host: "devbox".into(),
+            dir: "~/app".into(),
+            ..Default::default()
+        };
+        let plan = ActionPlan::remote(&ssh, "", "", &BTreeMap::new(), "ls", vec![4000]);
+        assert!(Path::new(&plan.cwd).is_dir(), "{:?}", plan.cwd);
+        assert!(!plan.login_shell);
+        assert!(plan.shell_has_no_terminal());
+        assert_eq!(plan.ports, [4000]);
+        assert!(plan.cmd_str.starts_with("ssh "), "{}", plan.cmd_str);
     }
 
     #[cfg(windows)]
@@ -687,23 +739,32 @@ mod command_tests {
     }
 
     #[test]
-    fn git_bash_job_control_notices_stay_out_of_a_local_actions_output() {
-        let out = "bash: cannot set terminal process group (-1): Inappropriate ioctl for device\n\
+    fn a_shell_with_no_terminal_keeps_its_notices_out_of_the_output() {
+        let out = "Pseudo-terminal will not be allocated because stdin is not a terminal.\r\n\
+                   bash: cannot set terminal process group (-1): Inappropriate ioctl for device\n\
                    bash: no job control in this shell\n\
                    hello\n\
                    bash: no job control in this shell\n";
-        let lines = |login_shell| {
+        let lines = |no_terminal| {
             output_lines(
                 Box::new(std::io::Cursor::new(out.as_bytes().to_vec())),
-                login_shell,
+                no_terminal,
             )
             .map(Result::unwrap)
             .collect::<Vec<_>>()
         };
         let all: Vec<String> = out.lines().map(String::from).collect();
         assert_eq!(lines(false), all);
-        let expected = if cfg!(windows) { &all[2..] } else { &all[..] };
-        assert_eq!(lines(true), expected);
+        assert_eq!(lines(true), &all[3..]);
+    }
+
+    #[test]
+    fn only_git_bash_and_a_hosts_shell_run_with_no_terminal() {
+        assert_eq!(
+            plan("/srv/app", true).shell_has_no_terminal(),
+            cfg!(windows)
+        );
+        assert!(!plan("/srv/app", false).shell_has_no_terminal());
     }
 }
 

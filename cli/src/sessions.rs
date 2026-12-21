@@ -48,6 +48,23 @@ pub fn ended_services(panes: &[Pane]) -> std::collections::HashSet<String> {
         .collect()
 }
 
+/// The services a session started, by its panes' labels. `None` when no pane
+/// carries one (an older daemon's session): what it started is then unknown.
+pub fn started_services(panes: &[Pane]) -> Option<std::collections::HashSet<String>> {
+    let named: std::collections::HashSet<String> = panes
+        .iter()
+        .filter(|pane| !pane.service.is_empty())
+        .map(|pane| pane.service.clone())
+        .collect();
+    (!named.is_empty()).then_some(named)
+}
+
+/// Whether `service` is one the session started, or may be: see
+/// `started_services`.
+pub fn started(started: Option<&std::collections::HashSet<String>>, service: &str) -> bool {
+    started.is_none_or(|names| names.contains(service))
+}
+
 /// One live pane of a session, in creation order. Field names are the daemon's
 /// wire names (sessionproto::PaneInfo); the two that differ are renamed here.
 #[derive(Deserialize)]

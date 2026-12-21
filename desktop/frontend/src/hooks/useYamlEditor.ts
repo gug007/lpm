@@ -15,6 +15,9 @@ export function useYamlEditor(
   draftKey?: string,
   // Asked before valid text is saved; a no leaves it in the editor, unsaved.
   okToSave?: (content: string) => Promise<boolean>,
+  // Subscribes to the file changing while the editor is open: an agent's
+  // edit, another window's, one made by hand.
+  watch?: (onChange: () => void) => () => void,
 ) {
   const [content, setContent] = useState("");
   const [original, setOriginal] = useState("");
@@ -55,7 +58,41 @@ export function useYamlEditor(
     else drafts.set(draftKey, { content, base: original });
   }, [content, original, loaded, draftKey]);
 
-  const discard = useCallback(() => setContent(original), [original]);
+  // The changed file replaces what the editor shows only while nothing in it
+  // is unsaved: typed text is never swapped out from under its author. Under
+  // unsaved text it is kept as what Discard goes back to.
+  const clean = useRef(false);
+  clean.current = loaded && !dirty;
+  const changedUnderEdits = useRef<string | null>(null);
+  useEffect(() => {
+    changedUnderEdits.current = null;
+    if (!watch) return;
+    let closed = false;
+    const off = watch(() => {
+      load()
+        .then((data) => {
+          if (closed || loadedKey.current !== draftKey) return;
+          if (!clean.current) {
+            changedUnderEdits.current = data;
+            return;
+          }
+          setContent(data);
+          setOriginal(data);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      closed = true;
+      off();
+    };
+  }, [watch, load, draftKey]);
+
+  const discard = useCallback(() => {
+    const onDisk = changedUnderEdits.current ?? original;
+    changedUnderEdits.current = null;
+    setContent(onDisk);
+    setOriginal(onDisk);
+  }, [original]);
 
   // Puts `next` in the editor and saves it, for content that arrives whole
   // rather than typed (an AI-generated config).
@@ -73,6 +110,7 @@ export function useYamlEditor(
       setSaveFailure(null);
       try {
         await save(next);
+        changedUnderEdits.current = null;
         setOriginal(next);
       } catch (err) {
         setSaveFailure({ message: `${err}`, content: next });

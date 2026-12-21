@@ -3453,12 +3453,7 @@ fn handle_msg(
         "start" => {
             let name = str_field("name").unwrap_or_default();
             let profile = str_field("profile").unwrap_or_default();
-            let r = services::start_project(
-                app.clone(),
-                app.state::<services::ServiceState>(),
-                name,
-                profile,
-            );
+            let r = crate::portpolicy::start_project(app, &name, &profile);
             send(ws, result_reply("start", r))?;
         }
         "stop" => {
