@@ -77,6 +77,7 @@ import { CopyClaudeSessionForFork } from "../../bridge/commands";
 import { loadLevelMap, levelOf as levelOfMap, type LevelMap } from "../actionLevels";
 import { type StructuralOp, structuralSubject } from "../actionsGesture";
 import { resolveRunnableAction } from "../actionTree";
+import { actionFromConfig } from "../queuedAction";
 import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import {
   type ActionInfo,
@@ -263,8 +264,6 @@ export function ProjectDetail({
     if (!spawnTasks?.tasks.length || spawnConsumed.current === spawnTasks.nonce)
       return;
     const actions = project.actions ?? [];
-    const needsActions = spawnTasks.tasks.some((t) => t.kind === "action");
-    if (needsActions && actions.length === 0) return;
     spawnConsumed.current = spawnTasks.nonce;
     consumeSpawnTasks(project.name);
     for (const task of spawnTasks.tasks) {
@@ -320,20 +319,24 @@ export function ProjectDetail({
             ),
           );
       } else {
-        const action = resolveRunnableAction(actions, task.actionName);
-        if (action)
-          handleRunAction(action, {
-            prompt: spawnPrompt(task, action.cmd),
-            launchModel: task.launchModel,
-            fixedAccount: task.fixedAccount,
-            onTab: report,
-          });
-        else {
+        const run = (action: ActionInfo | null) => {
+          if (action) {
+            handleRunAction(action, {
+              prompt: spawnPrompt(task, action.cmd),
+              launchModel: task.launchModel,
+              fixedAccount: task.fixedAccount,
+              onTab: report,
+            });
+            return;
+          }
           toast.error(
             `Couldn't run "${task.actionName}" in ${shownName(project.name)} — no matching action.`,
           );
           report?.({ error: `no action "${task.actionName}" in ${project.name}` });
-        }
+        };
+        const listed = resolveRunnableAction(actions, task.actionName);
+        if (listed) run(listed);
+        else void actionFromConfig(project.name, task.actionName).then(run);
       }
     }
   }, [spawnTasks, project.actions, project.name, consumeSpawnTasks, handleRunAction, switchDetailView]);

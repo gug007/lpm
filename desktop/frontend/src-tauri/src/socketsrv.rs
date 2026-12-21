@@ -1060,10 +1060,11 @@ fn cmd_stop_job(args: &[String]) -> String {
         return serde_json::json!({ "ok": false, "error": "usage: stop_job <project> <job_id>" })
             .to_string();
     };
-    job_result(
-        ensure_job_exists(job.project, job.id)
-            .and_then(|_| crate::jobs::stop_job_run(job.project.into(), job.id.into())),
-    )
+    if let Err(error) = ensure_job_exists(job.project, job.id) {
+        return job_result(Err(error));
+    }
+    let running = crate::jobs::stop_live_run(job.project, job.id);
+    serde_json::json!({ "ok": true, "running": running }).to_string()
 }
 
 fn cmd_take_over_job(args: &[String], app: &AppHandle) -> String {

@@ -63,6 +63,7 @@ const NOTHING_TO_REPORT: &str = "NOTHING_TO_REPORT";
 const QUIET_INSTRUCTION: &str = "If you find nothing new or worth reporting, reply with exactly NOTHING_TO_REPORT and nothing else.";
 const ASK_INSTRUCTION: &str = "If you can't go on without a decision or information only the user has, ask them with `lpm ask` (yes/no: `lpm ask \"Deploy to staging?\" --confirm`; a pick from a list: `lpm ask \"Which region?\" --choice us-east --choice eu-west`; free text: `lpm ask \"What should the release be called?\" --text`; `lpm ask --help` for more), then end your turn: their answer comes back as your next message. Only the user answers it; never answer or dismiss it yourself. Don't ask about anything you can decide yourself.";
 
+pub(crate) mod anchor;
 pub(crate) mod ask;
 pub(crate) mod askform;
 mod event_happening;
@@ -72,12 +73,14 @@ pub(crate) mod event_pulls;
 pub(crate) mod event_rounds;
 pub(crate) mod event_runs;
 pub(crate) mod events;
+mod exitcode;
 mod keyed;
 pub(crate) mod machines;
 mod rowruns;
 mod runstep;
 mod signin;
 pub(crate) mod takeover;
+mod verify;
 
 // ---- config parsing ---------------------------------------------------------
 
@@ -1223,6 +1226,16 @@ struct JobState {
     /// When the scheduler first saw the job, about when it was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     since: Option<u64>,
+    /// The schedule the job was last seen on, and when it was put on it if it
+    /// had another before (jobs/anchor.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    schedule: Option<String>,
+    #[serde(
+        default,
+        rename = "scheduleFrom",
+        skip_serializing_if = "Option::is_none"
+    )]
+    schedule_from: Option<u64>,
 }
 
 impl JobState {
@@ -1970,7 +1983,8 @@ fn run_check(
         active_runs()
             .lock()
             .unwrap()
-            .insert(k.to_string(), now_secs());
+            .entry(k.to_string())
+            .or_insert_with(now_secs);
     }
     let verdict = wait_or_kill(&mut child, std::time::Instant::now() + timeout, key);
     if let Some(k) = key {
@@ -2699,7 +2713,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
     let log_path = logs.join(format!("{}-{}.log", key.replace('/', "_"), now_secs()));
     let cmdline = capture_cmdline(agent.as_deref(), &cmdline, &log_path);
     let is_agent = agent.is_some();
-    let line = captured_shell_line(&cmdline, &log_path);
+    let line = exitcode::recorded_shell_line(&cmdline, &log_path);
     match captured_command(root, &line, &env, &claude, is_agent).spawn() {
         Ok(mut child) => {
             let started = now_secs();
@@ -2746,7 +2760,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                         let log2 = log_path.with_extension("compact.log");
                         if let Ok(mut retry) = captured_command(
                             &root2,
-                            &captured_shell_line(&fb, &log2),
+                            &exitcode::recorded_shell_line(&fb, &log2),
                             &env2,
                             &claude,
                             is_agent,
@@ -2777,26 +2791,23 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                 if result == ERROR && agent.as_deref() == Some("claude") {
                     output = signin::explain(output, &last_log, account.as_deref(), &claude);
                 }
+                // After the final attempt, including the condensed retry — a
+                // run that needed a second try still gets checked once.
+                let checks = match &verify {
+                    Some(cmd) if verify::wanted(&key2, quiet, result, output.as_deref()) => {
+                        verify::run(&key2, &root2, cmd, &env2, &claude)
+                    }
+                    _ => verify::Verdict::default(),
+                };
+                if checks.stopped {
+                    result = CANCELED;
+                }
                 active_runs().lock().unwrap().remove(&key2);
                 if ended_quietly(&app2, &key2, quiet, manual, result, output.as_deref()) {
                     return;
                 }
                 let at = now_secs();
-                // After the final attempt, including the condensed retry — a
-                // run that needed a second try still gets checked once. A run
-                // waiting to be resumed with an answer hasn't finished its work.
-                let (verified, verify_output) = match &verify {
-                    Some(cmd) if result == COMPLETED && !ask::resumes(&live_asks(&key2)) => {
-                        match run_check(&root2, cmd, VERIFY_TIMEOUT, None, &env2, &claude) {
-                            Ok(v) => (Some(v.work), v.output),
-                            Err(e) => (
-                                Some(false),
-                                Some(format!("The check after the run couldn't finish: {e}.")),
-                            ),
-                        }
-                    }
-                    _ => (None, None),
-                };
+                let (verified, verify_output) = (checks.passed, checks.said);
                 let detail = notification_detail(output.as_deref(), cost)
                     .into_iter()
                     .chain(verify_note(verified))
@@ -3518,6 +3529,7 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
     } else {
         with_state(|f| {
             let st = f.jobs.entry(key.clone()).or_default();
+            st.seen_from(now_secs());
             match evaluate_lock(&st.running, now_secs()) {
                 LockDecision::Busy => LockDecision::Busy,
                 LockDecision::Acquire => {
@@ -3699,15 +3711,17 @@ fn orphan_alive(run: &ActiveRun) -> bool {
 }
 
 /// The history entry for a run whose watcher died with the previous app
-/// process: its result is salvaged from the log. A clean agent result line
-/// means the run finished its work; anything else is honest about what is
-/// known. `ended_at` is None when the exit wasn't observed (the child was
-/// already gone at launch), which leaves the duration unknown.
+/// process: its result is the exit code it left, else salvaged from the log. A
+/// clean agent result line means the run finished its work; anything else is
+/// honest about what is known. `ended_at` is None when the exit wasn't observed
+/// (the child was already gone at launch, leaving no code), which leaves the
+/// duration unknown.
 fn orphan_entry(
     run: &ActiveRun,
     log: &str,
     canceled: bool,
     timed_out: bool,
+    exit_ok: Option<bool>,
     at: u64,
     ended_at: Option<u64>,
 ) -> HistoryEntry {
@@ -3728,13 +3742,14 @@ fn orphan_entry(
         CANCELED
     } else if timed_out {
         TIMED_OUT
-    } else if finished_cleanly {
+    } else if exit_ok.unwrap_or(finished_cleanly) {
         COMPLETED
     } else {
         ERROR
     };
     let output = output.or_else(|| {
-        (result == ERROR).then(|| "The app closed before this run finished.".to_string())
+        (result == ERROR && exit_ok.is_none())
+            .then(|| "The app closed before this run finished.".to_string())
     });
     HistoryEntry {
         at,
@@ -3769,7 +3784,17 @@ fn finish_orphan(
     ended_at: Option<u64>,
 ) {
     let log = std::fs::read_to_string(&run.log_path).unwrap_or_default();
-    let entry = orphan_entry(run, &log, canceled, timed_out, now_secs(), ended_at);
+    let left = exitcode::read(Path::new(&run.log_path));
+    let ended_at = left.as_ref().map(|l| l.at).or(ended_at);
+    let entry = orphan_entry(
+        run,
+        &log,
+        canceled,
+        timed_out,
+        left.map(|l| l.ok),
+        ended_at.unwrap_or_else(now_secs),
+        ended_at,
+    );
     if ended_quietly(
         app,
         key,
@@ -3891,25 +3916,21 @@ fn prune_job_logs() {
 /// Anchor, enablement, and due-check for one resolved job. `project` is the
 /// sentinel `""` for a standalone job.
 /// How long a due job has been waiting, or None if it isn't due. Anchors a job
-/// seen for the first time so one added while the app was closed never fires
-/// retroactively.
+/// seen for the first time or on a new schedule, so one added or changed while
+/// the app was closed never fires retroactively.
 fn overdue_by(project: &str, id: &str, job: &JobResolved, now: u64) -> Option<u64> {
     let key = state_key(project, id);
-    let st = load_job_state(&key);
-
-    let last = match st.last_run_at {
-        Some(l) => l,
-        None => {
-            let _ = with_state(|f| {
-                let s = f.jobs.entry(key.clone()).or_default();
-                if s.last_run_at.is_none() {
-                    s.last_run_at = Some(now_secs());
-                    s.since = s.last_run_at;
-                }
-            });
-            return None;
-        }
-    };
+    let mut st = load_job_state(&key);
+    let schedule = anchor::name_of(&job.schedule);
+    if st.needs_anchor(&schedule) {
+        st = with_state(|f| {
+            let s = f.jobs.entry(key.clone()).or_default();
+            s.anchor(&schedule, now);
+            s.clone()
+        })
+        .ok()?;
+    }
+    let last = st.counts_from(&schedule, now);
 
     if !st.job_on(job) {
         return None;
@@ -4046,7 +4067,7 @@ pub fn start_scheduler(app: AppHandle) {
             tick(&app);
             app.state::<crate::todos::TodoStore>().new_day(&app);
             ticks += 1;
-            std::thread::sleep(TICK);
+            anchor::wait(TICK);
         }
     });
 }
@@ -4190,7 +4211,7 @@ fn global_job_row(
             if job_enabled {
                 if let Some(nf) = next_fire_at(
                     &job.schedule,
-                    st.last_run_at.unwrap_or(now),
+                    st.counts_from(&anchor::name_of(&job.schedule), now),
                     now,
                     job_seed(t, id),
                 ) {
@@ -4363,11 +4384,9 @@ fn project_job_rows(project: &str, names: &machines::Names) -> Vec<Value> {
             match res {
                 Ok(job) => {
                     let enabled = st.job_on(&job);
-                    // A job the scheduler hasn't anchored yet (created moments
-                    // ago) predicts from now — the anchor the next tick writes.
                     let next = next_fire_at(
                         &job.schedule,
-                        st.last_run_at.unwrap_or(now),
+                        st.counts_from(&anchor::name_of(&job.schedule), now),
                         now,
                         job_seed(&project, &id),
                     );
@@ -4474,8 +4493,13 @@ pub fn run_job_now(app: AppHandle, project: String, job_id: String) -> Result<()
 /// records a "canceled" entry; a no-op when nothing is running.
 #[tauri::command(async)]
 pub fn stop_job_run(project: String, job_id: String) -> Result<(), String> {
-    request_cancel(&state_key(&project, &job_id));
+    stop_live_run(&project, &job_id);
     Ok(())
+}
+
+/// Stops the job's run; false when none was going.
+pub(crate) fn stop_live_run(project: &str, job_id: &str) -> bool {
+    request_cancel(&state_key(project, job_id))
 }
 
 /// Ends the live Claude run and says which tab carries it on, for the window
@@ -6412,7 +6436,7 @@ mod tests {
         };
         let clean =
             "noise\n{\"result\":\"Did the work.\",\"session_id\":\"s-9\",\"total_cost_usd\":0.05}";
-        let e = orphan_entry(&run, clean, false, false, 200, Some(180));
+        let e = orphan_entry(&run, clean, false, false, None, 200, Some(180));
         assert_eq!(e.result, COMPLETED);
         assert_eq!(e.output.as_deref(), Some("Did the work."));
         assert_eq!(e.session.as_deref(), Some("s-9"));
@@ -6421,18 +6445,28 @@ mod tests {
         assert_eq!(e.cost_usd, Some(0.05));
 
         // no clean result line: honest error with whatever the log holds
-        let e = orphan_entry(&run, "partial raw log", false, false, 200, None);
+        let e = orphan_entry(&run, "partial raw log", false, false, None, 200, None);
         assert_eq!(e.result, ERROR);
         assert_eq!(e.output.as_deref(), Some("partial raw log"));
         assert_eq!(e.duration_secs, None);
 
-        let e = orphan_entry(&run, "", false, false, 200, None);
+        let e = orphan_entry(&run, "", false, false, None, 200, None);
         assert_eq!(e.result, ERROR);
         assert!(e.output.unwrap().contains("app closed"));
 
-        let e = orphan_entry(&run, "", true, false, 200, Some(150));
+        // the exit code it left says how it ended, whatever the log holds
+        let e = orphan_entry(&run, "120 rows", false, false, Some(true), 200, Some(180));
+        assert_eq!(e.result, COMPLETED);
+        assert_eq!(e.output.as_deref(), Some("120 rows"));
+        assert_eq!(e.duration_secs, Some(80));
+        let e = orphan_entry(&run, clean, false, false, Some(false), 200, Some(180));
+        assert_eq!(e.result, ERROR);
+        let e = orphan_entry(&run, "", false, false, Some(false), 200, Some(180));
+        assert_eq!((e.result.as_str(), e.output), (ERROR, None));
+
+        let e = orphan_entry(&run, "", true, false, None, 200, Some(150));
         assert_eq!(e.result, CANCELED);
-        let e = orphan_entry(&run, "", false, true, 200, Some(150));
+        let e = orphan_entry(&run, "", false, true, None, 200, Some(150));
         assert_eq!(e.result, TIMED_OUT);
     }
 

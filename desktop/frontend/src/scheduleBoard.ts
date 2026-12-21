@@ -108,7 +108,7 @@ function dayIndexOf(days: BoardDay[], at: number): number {
 function isPlaceable(job: BoardJob): boolean {
   if (!job.valid) return false;
   const mode = job.schedule?.mode;
-  return mode === "calendar" || mode === "interval";
+  return mode === "calendar" || mode === "interval" || mode === "cron";
 }
 
 export interface BuildBoardOptions {
@@ -152,7 +152,7 @@ export function buildBoard({
     if (occurrences.length === 0) {
       // A schedule the backend gave no fire point for can't be drawn, but the
       // job still exists and shouldn't silently vanish from the week.
-      if (job.nextFireAt === undefined && job.lastRunAt === undefined) {
+      if (job.nextFireAt == null && job.lastRunAt == null) {
         unscheduled.push(job);
       }
       continue;
@@ -271,7 +271,7 @@ export function recentRuns(
   limit = 8,
 ): RecentRun[] {
   return jobs
-    .filter((job) => job.lastRunAt !== undefined)
+    .filter((job) => job.lastRunAt != null)
     .map((job) => ({
       job,
       key: keyOf(job),

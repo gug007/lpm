@@ -109,7 +109,8 @@ export interface JobInfo {
   duplicate?: boolean;
   runKind?: JobRunKind;
   schedule?: JobSchedule;
-  lastRunAt?: number;
+  // Null (or absent) for a job that never ran.
+  lastRunAt?: number | null;
   lastResult?: string;
   // What the last run said about itself (a failure's reason, or the head of its
   // output), and how long it ran. Absent from older machines.
@@ -120,7 +121,8 @@ export interface JobInfo {
   // alone. Absent from older machines.
   recentRuns?: { at: number; result: string }[];
   runsSince?: number;
-  nextFireAt?: number;
+  // Null (or absent) when nothing is scheduled.
+  nextFireAt?: number | null;
   running?: boolean;
   runningSince?: number;
   // What a run is doing before its own work starts, the copy it works in, and
@@ -601,7 +603,7 @@ function sameDay(a: Date, b: Date): boolean {
 // "Next run today at 09:00" / "tomorrow at 09:00" / "Monday at 09:00" /
 // "on Jul 20 at 09:00". `now` is injectable for tests.
 export function formatNextRun(
-  nextFireAt: number | undefined,
+  nextFireAt: number | null | undefined,
   now: Date = new Date(),
 ): string {
   if (!nextFireAt) return "";

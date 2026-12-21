@@ -11,7 +11,7 @@ export interface Lesson {
 export const LESSONS: readonly Lesson[] = [
   {
     id: "DN3ofCAi9uk",
-    title: "One message, six Claude Code agents: the full lpm tutorial",
+    title: "lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel",
     published: "2026-12-20",
   },
   {

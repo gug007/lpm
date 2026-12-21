@@ -1869,6 +1869,185 @@ to. All fixes are uncommitted.
 - Sleep and Wake for network access: needs a real second Mac asleep.
 - An address change (DHCP) and Built-in Tailscale: one network and no tailnet in the sandbox.
 
+---
+
+# Feature QA, round 2 (2026-12-21): CLI & integrations
+
+Tested on commit `9bee79398` (it did not move during the run), on a debug build of this duplicate with its
+own data, home folder and ports, and with sample projects only. No daily ping, crash report or push left
+the machine. A scripted stand-in fired Claude Code's hooks from inside lpm tabs, so no real agent ran.
+Each issue was recorded on the unfixed build first, then fixed, then recorded again with the same steps.
+
+## Results per feature (14)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| The lpm command | `list`, `project`, `status`, prefixes, unknown names, inference, app closed; every command piped into a reader that stops early; `send` and the new `send --now` | Issues 1 and 3 fixed |
+| Agent skills | 194 commands and flags in 13 skill files checked against `--help` | Pass; the lpm-cli skill updated for issues 5, 6 and 8 |
+| Status with no setup | Claude Code hooks: missing, installed, one removed, the user's own hook kept, broken JSON refused; Running and Done from the stand-in | Pass (round 1's I6 holds) |
+| lpm wait | Port, service, project, agent, crashed service, timeouts | Issues 5 and 8 fixed |
+| lpm duplicate, lpm worktree | Copies and worktrees with labels and queued commands, `remove` | Pass; one note below |
+| lpm run | Actions, `--command`, `--prompt`, a new action right after it's added, blank command | Issues 2 and 4 fixed |
+| lpm close | By id and name, busy tab, `--force`, `--when-done` | Pass |
+| lpm logs, lpm status | Service output, `--pane`, `--json`, ages | Issue 4 fixed |
+| lpm config | `get`, `resolve`, `validate`, `apply`: stale revision, broken and empty files, missing template | Issue 7 fixed |
+| lpm automations | `add`, `list`, `run`, `stop`, `history`, `edit`, `enable`, `disable`, `mark-read`, `test-check`, `remove`; a real run stopped; overlapping runs | Issue 6 fixed |
+| lpm set-status | Unicode, several lines, empty, colours, unknown project, clearing | Pass; one note below |
+| lpm awake | Every form, `agents` with an agent working, `off` | Issue 4 fixed (overflow) |
+| lpm pair, lpm mobile pair | Invite, `--cancel`, `--bind`, `--lan`, `connections`, phone code, `revoke` | Issue 9 fixed |
+| One-click install | Unit tests and the status check only; never run for real | See "Not testable here" |
+
+`lpm send --now` in full: sent while the agent was idle, working, busy in the background, and asking a
+question (it goes in right after the answer; a plain send waits for the end of the turn); 200 KB and
+multi-line prompts; unknown and ambiguous tabs; from inside an automation, where it is refused with a
+clear reason.
+
+## Issues (9 found, 9 fixed)
+
+### 1. `lpm send` refuses an agent that is still starting (fixed)
+- **Symptom:** `lpm run --command claude -p docs-site && lpm send claude "Fix the header" -p docs-site` ends with `"claude" runs no agent`, exit 2. `--now` is refused the same way, and `lpm when-done <tab>` fails with exit 1. The same command works a few seconds later.
+- **Repro:** open an agent with `lpm run` and send to it in the same script. Seen every time until the agent's first hook.
+- **Root cause:** the window learns which agent a tab runs from that agent's first hook. Until then the tab counts as a plain terminal, though `lpm run` had just launched the agent in it.
+- **Fix:** the tab itself notes the agent its opening command launches (`launchedCli` in `src/paneTree.ts`, set in `src/hooks/terminals/useTabCreation.ts`), and counts as running it until the agent reports (`src/tabAgent.ts`). The existing "wait until the agent has started" rule then holds the prompt. This also covers agents that never report a conversation, such as Gemini, and shows the agent on such a tab sooner on phones and connected computers.
+- **Checks:** new cases in `tabAgent.test.ts` and `useTabCreation.test.tsx`; live, both prompts reached the agents as soon as they were ready.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/01-send-after-run-before.mp4`, `~/Movies/lpm-qa/fq2-cli/01-send-after-run-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-01-send-after-run/fq2-cli-01-send-after-run.mp4`
+
+### 2. `lpm run` can't find an action that was just added (fixed)
+- **Symptom:** after `lpm config apply` adds the action `hello`, `lpm run hello` fails with `no action "hello" in docs-site`, exit 1, and the app shows "Couldn't run". Moments later it works.
+- **Repro:** apply a config with a new action and run it in the same script. Seen every time.
+- **Root cause:** the CLI finds the action in the config file, but the window looks it up in its own list, which it refreshes shortly after the file changes.
+- **Fix:** when the window's list lacks the name, it reads the project's config again before it gives up (`src/queuedAction.ts`, used by `src/components/ProjectDetail.tsx`). It no longer holds the request while the list is empty, so a project's very first action runs too. A name that isn't there still gets the error.
+- **Checks:** new `queuedAction.test.ts`; three new actions in a row ran on the first try.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/02-run-new-action-before.mp4`, `~/Movies/lpm-qa/fq2-cli/02-run-new-action-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-02-run-new-action/fq2-cli-02-run-new-action.mp4`
+
+### 3. `lpm` crashes when the reader of a pipe stops early (fixed)
+- **Symptom:** `lpm list | true` prints a panic ("failed printing to stdout: Broken pipe") and exits 101. The help promises only 0, 1 or 2. (Round 1's O1.)
+- **Repro:** pipe `list`, `status --json` or `automations list` into a command that doesn't read. 10 of 12 commands crashed, 3 out of 3 tries.
+- **Root cause:** Rust's `print!` and `println!` panic on any write error, including a reader that has gone.
+- **Fix:** the CLI's own `print!`, `println!` and `eprintln!` (`cli/src/printing.rs`) ignore a gone reader and nothing else; a full disk is still reported.
+- **Checks:** 3 new unit tests; the same commands now exit 0.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/03-broken-pipe-before.mp4`, `~/Movies/lpm-qa/fq2-cli/03-broken-pipe-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-03-broken-pipe/fq2-cli-03-broken-pipe.mp4`
+
+### 4. Mistakes in a command exit 1, as if the command had failed (fixed)
+- **Symptom:** `lpm service nope restart`, `lpm logs --pane 9` and `lpm run --command ""` exit 1, while `lpm run nope` exits 2. The contract is 2 for a wrong command and 1 for a failure. `lpm awake 307445734561825861h` panicked in a debug build and wrapped around in a release build.
+- **Repro:** run each one; seen every time.
+- **Root cause:** these checks returned the "internal failure" error instead of the "not found or usage" one; the awake time was multiplied without an overflow check.
+- **Fix:** `cli/src/service_cmd.rs` (checks the name against the project's services before asking the app), `cli/src/logs.rs`, `cli/src/run.rs` (now says "--command needs a command to run"), `cli/src/awake.rs`. A service that really fails to start still exits 1.
+- **Checks:** new tests in `service_cmd.rs` and `awake.rs`.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/04-exit-codes-before.mp4`, `~/Movies/lpm-qa/fq2-cli/04-exit-codes-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-04-exit-codes/fq2-cli-04-exit-codes.mp4`
+
+### 5. `lpm wait --timeout` quietly changes the number you give (fixed)
+- **Symptom:** `--timeout 0` waits a second and `--timeout 7200` gives up after an hour, with no word about it, though the help says 1 to 3600. (Round 1's O4.)
+- **Repro:** `lpm wait --port 4999 --timeout 0`, then `--timeout 7200`.
+- **Root cause:** the value was moved into the range after parsing.
+- **Fix:** the argument itself takes 1..=3600 (`cli/src/main.rs`; the silent clamp in `cli/src/wait.rs` is gone). Anything else exits 2 at once and names the range.
+- **Checks:** new test in `main_tests.rs`.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/05-wait-timeout-before.mp4`, `~/Movies/lpm-qa/fq2-cli/05-wait-timeout-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-05-wait-timeout/fq2-cli-05-wait-timeout.mp4`
+
+### 6. `lpm automations stop` says it is stopping a run that doesn't exist (fixed)
+- **Symptom:** on an idle automation it prints "stopping automation nightly", exit 0, and `--json` says ok. (Round 1's O2.)
+- **Repro:** stop an automation that isn't running; seen every time.
+- **Root cause:** the app looks for a run, finds none, and answers ok without saying so.
+- **Fix:** the app answers whether a run was going (`stop_live_run` in `jobs.rs`, `cmd_stop_job` in `socketsrv.rs`), and the CLI says "automation nightly isn't running in storefront", exit 2 (`cli/src/job_runtime.rs`). For an automation in several projects, stopping it where it runs is enough. The app's and the phone's Stop buttons are unchanged.
+- **Checks:** new test in `job_runtime_tests.rs`; live, a run in progress was stopped (exit 0) and a second stop exited 2.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/06-stop-idle-before.mp4`, `~/Movies/lpm-qa/fq2-cli/06-stop-idle-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-06-stop-idle/fq2-cli-06-stop-idle.mp4`
+
+### 7. `lpm config validate --json` prints no JSON for broken YAML (fixed)
+- **Symptom:** a wrong port gives `{"valid": false, "errors": […]}`, but a file with a missing bracket gives only a text message, so a script reading `.valid` gets nothing. `config apply --json` does report it.
+- **Repro:** `lpm config validate broken.yml --json` with an unclosed `[`.
+- **Root cause:** a YAML error left the command before the report was built.
+- **Fix:** it is now one more error in the same report, with its line and column (`cli/src/config_cmd.rs`). The exit code is still 1.
+- **Checks:** new test `broken_yaml_is_reported_like_any_other_error`.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/07-validate-json-before.mp4`, `~/Movies/lpm-qa/fq2-cli/07-validate-json-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-07-validate-json/fq2-cli-07-validate-json.mp4`
+
+### 8. `lpm wait --agent` times out on an agent that has already finished, and doesn't say why (fixed)
+- **Symptom:** with two agents working, waiting for the slow one and then the quick one makes the second wait time out, though its agent is Done.
+- **Repro:** follow the lpm-cli skill's old recipe (wait on one copy after another) with a copy that finishes early.
+- **Root cause:** the wait only counts a report made after it starts. That is deliberate (an old Done must not end it, and a test guards it), but the message didn't say so and the skill's recipe ran straight into it.
+- **Fix:** the message now ends with "none has reported since the wait began; `lpm status docs-site` shows where they were before it" (`cli/src/waitagent.rs`), and the skill says to start every wait at once, in the background (`lpm-cli/SKILL.md`).
+- **Checks:** new test in `waitagent.rs`; live, both waits started together returned when their agents finished.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/08-wait-agent-done-before.mp4`, `~/Movies/lpm-qa/fq2-cli/08-wait-agent-done-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-08-wait-agent-done/fq2-cli-08-wait-agent-done.mp4`
+
+### 9. `lpm pair --bind` hands out an invite for an address this computer doesn't have (fixed)
+- **Symptom:** `lpm pair --bind 10.99.99.99` prints an invite and "Listening on 10.99.99.99 only.", exit 0, while `lpm connections` says "Hosting: off", so nobody can use the invite. It sticks: a plain `lpm pair` afterwards keeps the bad address, and so does a restart.
+- **Repro:** any address the computer doesn't have, or a typo such as `999.1.1.1`. Seen every time.
+- **Root cause:** the address was saved and the invite made first; the listener starts later, in the background, where its failure only reaches the log (`peer.rs`, `apply`).
+- **Fix:** pairing tries the address before it saves anything (`check_address` in `peer/listen.rs`, called by `start_pairing` in `peer.rs`), and the CLI exits 2 with "can't listen on 10.99.99.99: this computer has no such address" (`cli/src/pair.rs`). A saved address the computer has since lost gets the same answer.
+- **Checks:** new tests in `peer/listen.rs` and `pair.rs`; live, the bad addresses are refused and hosting stays on. The before clip was taken again after the fix, on a kept copy of the unfixed build, because the first take's terminal was busy.
+- **Clips:** `~/Movies/lpm-qa/fq2-cli/09-pair-bad-address-before.mp4`, `~/Movies/lpm-qa/fq2-cli/09-pair-bad-address-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-cli-09-pair-bad-address/fq2-cli-09-pair-bad-address.mp4`
+
+Versions: `cli/Cargo.toml` 0.77.1 to 0.77.2 (and `cli/Cargo.lock`), `lpm-cli/SKILL.md` 1.26.3 to 1.26.4.
+
+## Checks run
+- CLI: `cargo test`: 396 + 2 + 3 passed, 0 failed. `cargo clippy --all-targets`: nothing in the new code.
+- Desktop: `cargo test --lib` for `peer::listen`, `tab_close`, `tabsend`, `tab_when_done`, `jobs`, `socketsrv`, `cli_install`, `hooks` and `skill`: 606 passed, 0 failed, 1 ignored. Debug build fine; its one warning, in `ci_watch.rs`, was already there.
+- Frontend: `npx tsc --noEmit` clean; `vitest` for the changed files, `sendLater`, `tabClose` and the demo: 267 passed in 34 files.
+- Windows: `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu` passes for the CLI (`--all-targets`) and the desktop crate.
+- **Not run: the headless Linux check.** The `lpm-linux` VM was locked and in use by the devices area for the whole run. The changed Rust is shared code with no platform or feature gates, but `cargo check --all-targets --no-default-features --features headless` is still owed on Linux.
+- Every fix repeated live on the fixed build with the steps of its before clip.
+- Videos: `qa/report.json` has no FAIL, except video 3, whose checker flags the words "panicked at" on screen. That is the crash the video is about. All contact sheets were looked at.
+
+## Open issues (not fixed; your call)
+- `lpm automations add --cron "61 * * * *"` saves an automation that can never run. It does say so, exit 1. The CLI only counts the cron fields; the check of their ranges is in the app (`jobcron.rs`).
+- `lpm duplicate --command ""` and `lpm worktree --command ""` report `queued command ""` and make the copy; nothing runs in it. `lpm run --command ""` is refused.
+- `lpm logs -n` quietly keeps its number within 1 to 10000. `lpm set-status` takes an empty value.
+- Exit 1 where 2 would fit: an unknown computer in `cp` and `exec --on`, `generate --model nope`, `skills share nope`, `todo add ""`, `signin ""`.
+- A wide emoji in a project name shifts the columns of `lpm list` by one.
+- Round 1's O3 (skills don't follow `CLAUDE_CONFIG_DIR`) is unchanged and still your decision.
+- Seen once: a tab opened with `lpm run --command claude` was gone seconds later, while the machine was very busy. It did not happen again in 10 more tries, so no cause was found.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push.
+
+## Not testable here
+- One-click install for real: it writes `/usr/local/bin/lpm` behind an admin prompt. Covered by its unit tests.
+- Pairing to the end with a second computer or a phone: the Across devices and phone areas have that. Here invites and codes were made, checked and withdrawn.
+- `lpm logs`, `cp` and `exec` against a connected computer: no second computer in the sandbox.
+- Real Claude Code and Codex runs: replaced by the scripted stand-in.
+
+
+# Feature QA, round 2 (2026-12-21): Automations & usage
+
+**Status: unfinished.** Seven issues were reproduced and filmed on the unfixed build. A fix for each is written and uncommitted, but none has been checked in the running app yet: no "after" clips and no videos. The Rust unit tests, the Windows check and the headless Linux check have not been run. HEAD at the start: `93d6184a4`.
+
+Checks run so far: `npx vitest run` on `scheduleBoard`, `jobsOccurrences`, `jobNextRun` and `jobsFormat` tests (all pass), `npx tsc --noEmit` (clean).
+
+### Issues (before clips in `~/Movies/lpm-qa/fq2-automations/`)
+
+1. **Checks after a run aren't part of the run** (`01-checks-stop-before.mp4`). While the `--verify` command runs, Stop does nothing and a second run can start alongside. Cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel. Fix: `jobs/verify.rs`, `jobs.rs`.
+2. **A run that finishes while lpm is closed is saved as an error, even with exit 0** (`02-finished-while-closed-before.mp4`). Cause: nothing kept the exit code once the app was gone. Fix: the run writes it beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`).
+3. **A new automation can miss its first minute** (`03-new-job-first-run-before.mp4`). A job made seconds before its time doesn't run that day, and a service crash right after making a service-crash job is missed. Cause: only the once-a-minute tick notices new jobs. Fix: a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`).
+4. **Cron automations are missing from the week board and "Next 24 hours"** (`04-cron-week-before.mp4`). Cause: `isPlaceable` left cron out. Fix: `src/scheduleBoard.ts`.
+5. **Moving an automation to a time already past today runs it at once**, while the editor says the next run is tomorrow (`05-moved-earlier-before.mp4`). Cause: the new schedule was compared with the old last run. Fix: a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`).
+6. **"N random weekdays" jobs show days that weren't drawn as missed** (`06-random-days-before.mp4`). Fix: `src/jobsOccurrences.ts`.
+7. **An automation that never ran is listed under "Recently finished"** (`07-never-ran-finished-before.mp4`). Cause: rows send `lastRunAt: null` and the page only checked for `undefined`. Fix: `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`.
+
+### Tested, no issue found
+
+- Scheduled automations: daily jobs start within the documented five minutes.
+- Token usage stats: totals match hand-computed values for all four ranges, on synthetic logs.
+- Plan limit meters: Codex only.
+- Started by an event: Linear label and assignment events (local stand-in), service crash after the first scan.
+- Work in a fresh copy: copy and worktree runs ran in the right place. Cleanup not tested.
+- Many projects, or none: each run used the right folder.
+- Results in Telegram (local stand-in): linking, results, failed runs, questions with buttons, a stranger's tap refused.
+
+### Not tested yet
+
+More than three runs at once, quiet jobs, "only when there's work", reply to a run, retries, pause and resume, runs missed while lpm was closed, copy cleanup, removing a running job, unread and mark read, agent, model and access per job, the Claude plan meter, pull request and CI events, round 1's fixes, and whether lpm Link needs matching changes.
+
+### Read in the code, not reproduced
+
+- With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
 
 # Feature QA, round 2 (2026-12-21): Review, Git & files
 
