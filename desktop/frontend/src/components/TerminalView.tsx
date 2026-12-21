@@ -81,6 +81,7 @@ import { joinAbs } from "../path";
 import { isAICLI, type ActionInfo } from "../types";
 import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
+import { useServiceTabFallback } from "../hooks/terminals/useServiceTabFallback";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
 import { TerminalCommandRuns } from "./terminal/TerminalCommandRuns";
 import { keepsFullscreen } from "./terminal/fullscreenPane";
@@ -427,6 +428,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     if (tree || stableServices.length === 0) return;
     ensureRootPane(stableServices[0]?.name);
   }, [tree, stableServices, ensureRootPane]);
+  useServiceTabFallback(tree, stableServices, focusService);
 
   useEffect(() => {
     if (fullscreenPaneId && !keepsFullscreen(fullscreenPaneId, !!getPane(fullscreenPaneId), focusedPaneId)) {

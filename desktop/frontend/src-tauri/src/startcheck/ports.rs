@@ -1,5 +1,6 @@
 //! A port something else holds, said where a start has no port dialog of its
 //! own: `lpm start` and the phone's Start. The desktop asks in its dialog.
+//! Not one that start frees by itself (`portConflict: free`).
 use super::{StartItem, CAP};
 use crate::config;
 use crate::ports::PortConflictInfo;
@@ -30,6 +31,7 @@ fn taken(name: &str, profile: &str) -> Vec<StartItem> {
     let own_ports = config::peek_copy_ports(&original).is_some();
     conflicts
         .iter()
+        .filter(|c| !crate::portpolicy::frees(c))
         .map(|c| {
             let sibling =
                 !c.lpm_project.is_empty() && config::original_of(&c.lpm_project) == original;

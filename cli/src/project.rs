@@ -112,12 +112,17 @@ fn render_json(
     full: bool,
 ) -> Value {
     let now = now_millis();
+    let started = sessions::started_services(panes);
 
     let services: Vec<Value> = p
         .services
         .iter()
         .map(|s| {
-            let st = service_status(s.port, session_running);
+            let st = service_status(
+                s.port,
+                session_running,
+                sessions::started(started.as_ref(), &s.name),
+            );
             let ended = ended_pane(panes, &s.name);
             let mut o = json!({
                 "name": s.name,
@@ -296,8 +301,13 @@ fn render_human(
     if p.services.is_empty() {
         o.push_str(&format!("  {}\n", s.dim("(none)")));
     }
+    let started = sessions::started_services(panes);
     for svc in &p.services {
-        let st = service_status(svc.port, session_running);
+        let st = service_status(
+            svc.port,
+            session_running,
+            sessions::started(started.as_ref(), &svc.name),
+        );
         let badge = if let Some(pane) = ended_pane(panes, &svc.name) {
             s.red(&format!("○ {}", exit_text(pane.code)))
         } else if st.running {
@@ -592,6 +602,44 @@ mod tests {
         assert_eq!(v["services"][0]["exitCode"], 1);
         let human = render_human(&Style { on: false }, &p, true, &panes, None);
         assert!(human.contains("○ exited (1) web"), "{human}");
+    }
+
+    #[test]
+    fn a_portless_service_its_session_left_out_reads_as_stopped() {
+        let mut p = project_with_content();
+        p.services.push(crate::config::ResolvedService {
+            name: "worker".into(),
+            cmd: "node worker.js".into(),
+            cwd: String::new(),
+            port: 0,
+            port_conflict: String::new(),
+            env: Default::default(),
+            depends_on: Vec::new(),
+            ready: None,
+            restart_on_crash: false,
+        });
+        let panes = |v| serde_json::from_value::<Vec<Pane>>(v).unwrap();
+
+        let left_out = panes(json!([{"id": "%1", "service": "web"}]));
+        let v = render_json(&p, true, &left_out, &[], None, false);
+        assert_eq!(v["services"][1]["running"], false);
+        assert_eq!(v["services"][1]["runningSource"], "stopped");
+        let human = render_human(&Style { on: false }, &p, true, &left_out, None);
+        assert!(human.contains("○ stopped worker"), "{human}");
+        assert!(
+            !human.contains("inferred from the running session"),
+            "{human}"
+        );
+
+        let started =
+            panes(json!([{"id": "%1", "service": "web"}, {"id": "%2", "service": "worker"}]));
+        let v = render_json(&p, true, &started, &[], None, false);
+        assert_eq!(v["services"][1]["running"], true);
+        assert_eq!(v["services"][1]["runningSource"], "session");
+
+        let unlabelled = panes(json!([{"id": "%1"}]));
+        let v = render_json(&p, true, &unlabelled, &[], None, false);
+        assert_eq!(v["services"][1]["running"], true);
     }
 
     #[test]

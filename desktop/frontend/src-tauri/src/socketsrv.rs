@@ -473,11 +473,10 @@ fn cmd_start_project(args: &[String], app: &AppHandle) -> String {
         return "ERROR: usage: start_project <project> [--profile=X]".into();
     }
     let profile = options.get("profile").cloned().unwrap_or_default();
-    reply(crate::services::start_project(
-        app.clone(),
-        app.state::<crate::services::ServiceState>(),
-        positional[0].clone(),
-        profile,
+    reply(crate::portpolicy::start_project(
+        app,
+        &positional[0],
+        &profile,
     ))
 }
 

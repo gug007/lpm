@@ -6,7 +6,7 @@ import {
   ReadRepoConfig,
   GenerateProjectConfig,
 } from "../../bridge/commands";
-import { BrowserOpenURL } from "../../bridge/runtime";
+import { BrowserOpenURL, EventsOn } from "../../bridge/runtime";
 import { stripMarker } from "../peer/markers";
 import { useYamlEditor } from "../hooks/useYamlEditor";
 import { projectGlobalLayer, projectLayer, queueWrite, repoLayer, saveLayer } from "../yamlQueue";
@@ -59,6 +59,8 @@ function targetFile(target: ConfigTarget, projectName: string): { path: string; 
   if (target === "global") return { path: "~/.lpm/global.yml", note: "defaults every project uses unless it sets its own" };
   return { path: `~/.lpm/projects/${stripMarker(projectName)}.yml`, note: "your own settings for this project, kept in lpm" };
 }
+
+const watchConfigs = (onChange: () => void) => EventsOn("projects-changed", onChange);
 
 const MODE_OPTIONS = [
   { value: "form" as const, label: "Form" },
@@ -142,13 +144,29 @@ export function ConfigEditor({
     [projectName],
   );
 
-  const userEditor = useYamlEditor(userLoad, userSave, validateYaml, `config:${projectName}`, userOkToSave);
-  const repoEditor = useYamlEditor(repoLoad, repoSave, validateYaml, `repo-config:${projectName}`);
+  const userEditor = useYamlEditor(
+    userLoad,
+    userSave,
+    validateYaml,
+    `config:${projectName}`,
+    userOkToSave,
+    watchConfigs,
+  );
+  const repoEditor = useYamlEditor(
+    repoLoad,
+    repoSave,
+    validateYaml,
+    `repo-config:${projectName}`,
+    undefined,
+    watchConfigs,
+  );
   const globalEditor = useYamlEditor(
     globalLoad,
     globalSave,
     validateYaml,
     projectGlobalLayer(projectName).queueKey,
+    undefined,
+    watchConfigs,
   );
   const active =
     target === "user" ? userEditor : target === "repo" ? repoEditor : globalEditor;

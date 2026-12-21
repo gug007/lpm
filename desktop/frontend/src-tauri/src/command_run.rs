@@ -5,8 +5,8 @@
 // server started this way would otherwise run on with nothing showing it.
 use crate::actions::{self, ActionDone, ActionOutput, ActionPlan};
 use crate::agent_env::AgentEnv;
+use crate::config;
 use crate::rt::AppHandle;
-use crate::{config, proctree};
 use std::collections::{BTreeMap, HashMap};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
@@ -22,14 +22,14 @@ fn running() -> &'static Mutex<HashMap<String, i32>> {
 fn command_plan(project_name: &str, cmd: &str) -> Result<ActionPlan, String> {
     let info = config::spawn_info(project_name)?;
     if info.is_remote {
-        return Ok(ActionPlan {
-            cmd_str: config::ssh_command_line(&info.ssh, "", &BTreeMap::new(), cmd),
-            cwd: info.root,
-            ports: Vec::new(),
-            login_shell: false,
-            accounts: AgentEnv::default(),
-            on_exit: None,
-        });
+        return Ok(ActionPlan::remote(
+            &info.ssh,
+            &info.root,
+            "",
+            &BTreeMap::new(),
+            cmd,
+            Vec::new(),
+        ));
     }
     Ok(ActionPlan {
         cmd_str: cmd.to_string(),
@@ -42,6 +42,7 @@ fn command_plan(project_name: &str, cmd: &str) -> Result<ActionPlan, String> {
             None,
         ),
         on_exit: None,
+        on_host: false,
     })
 }
 
@@ -72,9 +73,9 @@ pub fn run_command(
         .unwrap()
         .insert(run_id.clone(), child.id() as i32);
 
-    let login_shell = plan.login_shell;
+    let no_terminal = plan.shell_has_no_terminal();
     std::thread::spawn(move || {
-        for line in actions::output_lines(stdout, login_shell) {
+        for line in actions::output_lines(stdout, no_terminal) {
             let Ok(line) = line else { break };
             let _ = app.emit(
                 "action-output",
@@ -111,7 +112,7 @@ pub fn run_command(
 pub fn stop_command(project_name: String, run_id: String) -> Result<(), String> {
     let _ = project_name;
     match running().lock().unwrap().remove(&run_id) {
-        Some(pid) if pid > 0 => proctree::kill_tree_async(pid),
+        Some(pid) if pid > 0 => crate::runcancel::end(pid),
         _ => {}
     }
     Ok(())
