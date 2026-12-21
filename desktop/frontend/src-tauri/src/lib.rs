@@ -169,10 +169,14 @@ mod configwatch;
 #[cfg(any(windows, test))]
 mod conptyreply;
 mod control;
+mod copy_git;
+mod copy_prune;
+mod copy_pull;
 mod copy_reinstall;
 mod copy_script_run;
 mod copy_scripts;
 mod copy_space;
+mod copy_worktrees;
 mod copyports;
 mod copyports_app;
 mod crashreport;

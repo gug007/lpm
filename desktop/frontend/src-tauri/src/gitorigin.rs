@@ -6,7 +6,7 @@ use crate::git::{git_command, git_default_branch, git_out, parse_ahead_behind};
 use crate::weekly_recap_git::origin_key;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -177,11 +177,7 @@ pub(crate) fn quiet_fetch(cwd: &str) -> bool {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
+    own_group(&mut cmd);
     let Ok(mut child) = cmd.spawn() else {
         return false;
     };
@@ -193,16 +189,31 @@ pub(crate) fn quiet_fetch(cwd: &str) -> bool {
             _ => break,
         }
     }
+    end_group(&mut child);
+    false
+}
+
+/// Starts `cmd` in a process group of its own, for `end_group`.
+pub(crate) fn own_group(cmd: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    #[cfg(not(unix))]
+    let _ = cmd;
+}
+
+/// Ends a git started with `own_group`, and the ssh or credential helper it started.
+pub(crate) fn end_group(child: &mut Child) {
     #[cfg(unix)]
     unsafe {
         libc::kill(-(child.id() as i32), libc::SIGKILL);
     }
-    // No process groups: end the ssh (or credential helper) git started too.
     #[cfg(windows)]
     crate::osproc::kill_tree(child.id());
     let _ = child.kill();
     let _ = child.wait();
-    false
 }
 
 #[cfg(test)]

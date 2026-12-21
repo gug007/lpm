@@ -2048,3 +2048,184 @@ More than three runs at once, quiet jobs, "only when there's work", reply to a r
 ### Read in the code, not reproduced
 
 - With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
+
+
+# Feature QA, round 2 (2026-12-21): Parallel work
+
+Area: "Parallel work" (`PARALLEL_AREA`): 3 highlights + 10 features = 13, all tested. Build under
+test: 9ab53ba8b. 7 defects found, all 7 fixed (uncommitted), each with a clip before and after
+and a video of its own.
+
+Setup: two debug instances of this duplicate, A and B, each with its own data folder, paired only
+with each other. The unfixed baseline was kept beside the fixed build, so every issue was
+reproduced and recorded on the unfixed code first. Samples: storefront, payments-api, docs-site,
+shop (a copy of a public repo with a dirty README, 3 commits behind a local `origin`) and action
+(a public GitHub action that keeps `dist/index.js` in Git). `gh`, `claude` and `codex` were
+stand-ins that log what they get. The phone was driven over its real protocol by a small client.
+
+## Features
+
+| Feature | What I tested in this round | Result |
+| --- | --- | --- |
+| Duplicate a project | From the dialog and `lpm duplicate`: projects with tracked and ignored build folders, Python and PHP packages, branches with slashes, a Git command still running in the original, three duplicates at once, Cancel in the dialog, a copy of a copy | Pass after fixes 1, 3 and 5. Three at once got separate slots. A copy of a copy belongs to the original |
+| Git worktrees | From the dialog and `lpm worktree`, from an original and from a copy; ignored files ticked; deleted by hand, on another branch, detached, locked | Pass after fixes 6 and 7 |
+| Run in duplicates | ×3 from the Send menu | Pass. The current terminal and both copies got the prompt |
+| A worktree from an issue | #77, #12, #5, a missing #999, two worktrees for one issue; dialog and CLI | Pass. Taken branch names get a number, and #999 gives a clear error |
+| Copy options | Committed work only. Pull latest: work in the way, nothing in the way, only ahead, diverged, no upstream, remote gone, remote out of reach. Reinstall dependencies on and off. A folder with "ü" and an emoji | Pass after fixes 2 and 4 |
+| A task for every copy | 3 copies with a different task each: a Claude prompt with quotes, `$HOME` and "ü", a shell command, nothing. A picture pasted into the prompt | Pass. Prompts arrive letter for letter, and the picture as a file path |
+| Copies stay organized | Labels with emoji, quotes and `<b>`, an About with links (also edited later), nesting, the collapsed stack ("1 duplicate"), terminals after a relaunch | Pass |
+| Copies inherit your setup | A service added to the original later shows in its copy. Actions and buttons are the original's. A choice made on the original changed what the copy's agent was started with | Pass |
+| Shared memory across copies | `LPM_MEMORY_DIR` in a copy and in a worktree | Pass. Both use the original's folder |
+| Copies on another computer | One copy here and one on B in the same dialog, into the same sidebar folder; deleted again from here. A failed pull on B | Pass after fix 2: the warning from B shows here |
+| Ports of their own | Copies on 20440, 20540, 20640 and 20740, a freed slot used again | Pass |
+| Clean up in one step | A copy with unsaved work, the original with its copies (asks for the name), a cleanup script that works and one that fails, a copy that worktrees were made from (window, CLI, phone; while running; in every order), worktrees whose repository is already gone | Pass after fixes 6 and 7. A refused copy keeps running, and its cleanup script doesn't run |
+| From the CLI or your phone | `lpm duplicate -n 2` with labels, About, group, run and prompt. Over the phone's protocol: 2 copies with labels, About and a folder, a failed pull, committed work only, an unknown project, deleting copies | Pass after fix 2: the CLI prints the reason, the phone gets it as `warning` |
+
+## Issues
+
+### 1. A copy lost files that belong to the project (fixed)
+
+- **Symptom:** in a copy of a project that keeps `dist/` in Git, Changes lists `dist/index.js` as
+  deleted. New files in such a folder that Git doesn't ignore are missing too, plain files called
+  `build` are gone, `pip` crashes in a copied `.venv` ("No module named
+  'pip._internal.operations.build'"), and packages in `vendor/` lose their `dist`.
+- **Repro:** duplicate any project with a tracked `dist`, `build`, `out` or `target` folder, then
+  open Changes in the copy.
+- **Root cause:** `cp_clone` in `projects_crud.rs` left out everything named like build output, at
+  any depth, files included, whatever Git says about it. Only `node_modules` was spared.
+- **Fix:** a new module, `copy_prune.rs`, asks Git. A folder with such a name comes along when Git
+  tracks something in it, or when it holds new files Git doesn't ignore. Plain files are never left
+  out. `.git`, `node_modules`, `site-packages`, `vendor` and `Pods` are copied whole. Repositories
+  inside the project answer for themselves. `duplicate_space.rs` uses the same rule, so the size in
+  the dialog matches.
+- **Changes documented behavior:** the site said such folders are left out "even if Git tracks
+  them". I read that as a description of the bug, not a promise, and updated the texts:
+  `website/app/git-worktree-alternative/_components/{faq-data,comparison-data,when-to-use-data}.ts`,
+  `website/app/git-worktree-for-ai-agents/_components/faq.tsx`, `copies-guide.tsx` and the
+  `lpm-cli` skill.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/01-tracked-build-folder-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-01-tracked-build-folder/fq2-parallel-01-tracked-build-folder.mp4`
+
+### 2. Pull latest failed without a word (fixed)
+
+- **Symptom:** "Created 1 copy of shop", but the copy is still 3 commits behind. Pull latest is on
+  by default, so an agent starts on old code and nobody knows. The same from the CLI, the phone and
+  a paired computer.
+- **Repro:** change a file that the newest commits change too, then duplicate with Pull latest on.
+- **Root cause:** `run_duplicate` threw the result of `pull_latest_branch` away (`let _ =`).
+- **Fix:** a new module, `copy_pull.rs`, fetches, fast-forwards and says why it couldn't. The reason
+  shows as a warning in the window (`useCopyPullFailures.ts`, a new event `copy-pull-failed`, also
+  sent on from a paired computer through `peer.rs` and `peer/router.ts`), in the CLI's output and in
+  the phone's `warning`. Several copies that fail for one reason give one line. A copy with no
+  upstream, or that is only ahead, says nothing.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/02-pull-latest-silent-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-02-pull-latest-silent/fq2-parallel-02-pull-latest-silent.mp4`
+
+### 3. A copy made while Git was busy stayed locked for good (fixed)
+
+- **Symptom:** in the copy, `git add` fails with "Unable to create '.git/index.lock': File exists",
+  and keeps failing.
+- **Repro:** run `git add` on a very large file, duplicate the project while it runs, then change
+  anything with Git in the copy.
+- **Root cause:** the clone copies Git's lock file, but the command that removes it only runs in the
+  original.
+- **Fix:** a new module, `copy_git.rs`, removes copied `*.lock` files (and the worktree list, as
+  before) from every repository in the copy. The original's lock stays.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/03-copied-git-lock-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-03-copied-git-lock/fq2-parallel-03-copied-git-lock.mp4`
+
+### 4. Duplicate hung for over a minute when the Git server was out of reach (fixed)
+
+- **Symptom:** "Creating 1 copy of shop" spins for 75 seconds, for each copy, and then says nothing.
+- **Repro:** point `origin` at an address that doesn't answer (such as `https://10.255.255.1/…`),
+  then duplicate.
+- **Root cause:** the pull had no time limit, and every copy of a batch started it again.
+- **Fix:** the fetch in `copy_pull.rs` stops after 30 seconds without a word from the server, or
+  after 2 minutes without progress, and a server that didn't answer isn't asked again for the copies
+  made right after. The message is "origin didn't answer. Check your connection or VPN, then pull in
+  the copy." Two copies took 32 s in all, instead of 75 s each. No Git process is left behind.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/04-unreachable-remote-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-04-unreachable-remote/fq2-parallel-04-unreachable-remote.mp4`
+
+### 5. A copy lost its branch when the branch was called `build/…` (fixed)
+
+- **Symptom:** on a branch such as `build/faster-ci`, the copy says "your current branch does not
+  have any commits yet", and every file is new.
+- **Repro:** `git checkout -b build/faster-ci`, duplicate, `git log` in the copy. The same with
+  `dist/…`, `out/…` and `target/…`, or a branch with just that name.
+- **Root cause:** Git keeps the branch in `.git/refs/heads/build/`, and the clone left out folders
+  named `build` inside `.git` too.
+- **Fix:** `.git` is copied whole (`copy_prune.rs`, see 1).
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/05-branch-named-build-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-05-branch-named-build/fq2-parallel-05-branch-named-build.mp4`
+
+### 6. A worktree made from a copy couldn't be deleted (fixed)
+
+- **Symptom:** "Failed to remove Checkout idea: could not remove Git worktree: fatal: '…' is not a
+  working tree". The worktree stays in the sidebar and on the disk. The same from `lpm remove`. It
+  also stopped the original from being deleted with its copies.
+- **Repro:** duplicate a project, make a worktree from the copy, delete the worktree.
+- **Root cause:** copies are kept flat under the original, and `worktree_repository_root` asked the
+  original's repository about every worktree. Only the copy's knows this one.
+- **Fix:** a new module, `copy_worktrees.rs`, reads the repository from the worktree's own `.git`
+  link. A worktree whose repository is gone, which Git can't remove, has its folder deleted.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/06-worktree-of-a-copy-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-06-worktree-of-a-copy/fq2-parallel-06-worktree-of-a-copy.mp4`
+
+### 7. Deleting a copy destroyed the Git data of worktrees made from it (fixed)
+
+- **Symptom:** delete a copy, and `git log` in a worktree made from it says "fatal: not a git
+  repository". Its branch, and every commit made only there, are gone. The question before the
+  delete doesn't mention it.
+- **Repro:** duplicate a project, make a worktree from the copy, delete the copy, then use Git in the
+  worktree.
+- **Root cause:** a worktree's branch and commits live in the repository it was made from, here the
+  copy's folder. The config names only the original as its parent, so `remove_one` never knew.
+- **Fix:** lpm refuses to delete such a copy and names the worktrees to delete first
+  (`copy_worktrees.rs`), before anything is stopped or any script runs. Deleting several at once, or
+  an original with its copies, now takes the worktrees first. Moving the folder of such a copy is
+  refused as it already was for an original. `mobile/PROTOCOL.md`, the `lpm-cli` skill and
+  `copies-guide.tsx` say so.
+- **Clips:** `~/Movies/lpm-qa/fq2-parallel/07-copy-with-worktrees-before.mp4`, `…-after.mp4`
+- **Video:** `~/Movies/explaincast/fq2-parallel-07-copy-with-worktrees/fq2-parallel-07-copy-with-worktrees.mp4`
+
+## Checks
+
+- Rust tests for everything touched (`cargo test --lib` with `copy_prune copy_pull copy_git
+  copy_worktrees duplicate_space projects_crud gitorigin clonerun remote::duplicate gitconflict
+  pr_worktree`): 71 passed, 0 failed, 2 ignored. The rest of the Rust suite was not run.
+- `cargo build` of the desktop app: passes, with one warning that was there before.
+- Desktop frontend: `tsc --noEmit` clean; `vitest` for the demo answers, the pull warning and the
+  peer router: 67 passed.
+- Website: `tsc --noEmit` and `eslint` on the changed files clean.
+- `rustfmt --check` on the new Rust files clean.
+- Windows: `cargo check --target x86_64-pc-windows-gnu` passes, with the same one warning.
+- Headless Linux: `cargo-zigbuild check --all-targets --no-default-features --features headless
+  --target aarch64-unknown-linux-gnu` passes on this Mac, with no warnings in the files changed here.
+  The system libraries were answered for by a stand-in `pkg-config`, since a check never links. The
+  tests were not run on Linux.
+- No change in `cli/` or in the app code of lpm Link, so no CLI version bump and no mobile build.
+
+## Seen, not fixed
+
+- Removing a locked worktree through Git's own refusal ends in a cut-off sentence, "cannot remove a
+  locked working tree;".
+- A copy deleted while its setup script runs makes `lpm duplicate` report the script as failed.
+- Opening Review on a deleted file with 32,000 lines froze the test build's window for about two
+  minutes. It belongs to the Git area, and I saw it only in a debug build.
+- Worktrees that other tools make from a copy, outside lpm, still break when the copy is deleted:
+  lpm checks only the worktrees it lists.
+
+## Blocked by the no-commit rule
+
+- A unit test of the whole Pull latest chain needs commits in a temporary repository, so I didn't
+  write one. The paths were checked live, with commits that already existed.
+- The same goes for "commits not pushed" in the delete question, and for losing commits in issue 7:
+  the clip shows the lost history with the commit that was already there.
+
+## Not tested, and why
+
+- lpm Link's own Duplicate screens: another session was using the simulator and the emulator. I
+  checked the phone's side over its protocol instead.
+- Switching between two signed-in Claude accounts in a copy: a test build would have linked the real
+  `~/.claude`. The unit tests in `config.rs` cover the rule.

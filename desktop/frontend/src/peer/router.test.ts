@@ -232,6 +232,14 @@ describe("translatePeerEventPayload", () => {
     });
   });
 
+  it("marks the project whose copy on a paired computer couldn't pull", () => {
+    expect(GLOBAL_PEER_EVENTS.has("copy-pull-failed")).toBe(true);
+    expect(translatePeerEventPayload("copy-pull-failed", A, { project: "app", message: "why" })).toEqual({
+      project: prefixName(A, "app"),
+      message: "why",
+    });
+  });
+
   it("prefixes the project root for git-changed and keeps files", () => {
     const out = translatePeerEventPayload("git-changed", A, {
       path: "/Users/dev/app",

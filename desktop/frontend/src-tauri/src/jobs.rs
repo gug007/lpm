@@ -3109,6 +3109,7 @@ fn pipeline_body(
                 dup.pull_latest,
                 None,
             )
+            .map(|copy| copy.name)
         };
         match result {
             Ok(c) => (c.clone(), Some(c)),

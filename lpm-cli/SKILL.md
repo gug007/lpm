@@ -146,12 +146,12 @@ In My Chrome mode (`lpm browser` says "use your Chrome"), the same address reach
 
 ### Duplicate modes
 
-- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it.
+- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it. It pulls the latest commits first unless `--no-pull` is given; when it can't, the copy stays on the original's commit and stderr says why (`warning` in `--json`).
 - `lpm worktree` makes a linked Git checkout with its own branch and shared repository data. The source must be a local Git repository, its lpm root must equal the repository root, and it must have at least one commit.
 - A worktree starts at the source's current `HEAD` on an lpm-created `lpm/<copy-name>` branch. It does not include uncommitted changes.
 - `lpm worktree --issue 431` starts from an open GitHub issue (`gh` signed in) or GitLab issue (`glab`): the branch is named from it, such as `431-retry-failed-webhooks`, and a pull request lpm opens from that branch gets `Closes #431`. With `--run` or `--command`, the issue and its comments are the agent's prompt unless `--prompt` is given.
 - Git leaves ignored files out, so a worktree brings the ones the source project's `worktreeFiles` names (by default its `.env`-style local files); edit that key with `lpm-config` when the user wants a different set.
-- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly.
+- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly. A worktree made from a duplicate keeps its branch and commits in that duplicate's folder, so `lpm remove` refuses the duplicate until the worktree is removed.
 - If a standalone duplicate reports that the source is a linked Git checkout, retry with `lpm worktree`.
 
 ### Fan-out (parallel agents)

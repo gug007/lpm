@@ -1,6 +1,7 @@
 // What one more copy of a project would take, and the room left where it goes,
 // for the Duplicate dialog. A copy goes beside the project (projects_crud), so
 // that folder's disk is the one asked about.
+use crate::copy_prune::{copied_whole, Prune};
 use crate::diskspace::DiskSpace;
 use crate::ttl_cache::TtlCache;
 use serde::Serialize;
@@ -20,12 +21,13 @@ pub struct DuplicateSpace {
 }
 
 /// The bytes a standalone copy writes: everything but the caches Duplicate
-/// leaves behind (config::DUPLICATE_SKIP_DIRS), with node_modules counted whole
-/// as Duplicate copies it.
+/// leaves behind (copy_prune), with node_modules counted whole as Duplicate
+/// copies it.
 fn copy_bytes(root: &Path) -> u64 {
+    let prune = Prune::of(root, false);
     let mut total = 0u64;
     let mut stack = vec![(root.to_path_buf(), false)];
-    while let Some((dir, in_deps)) = stack.pop() {
+    while let Some((dir, whole)) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         };
@@ -33,13 +35,8 @@ fn copy_bytes(root: &Path) -> u64 {
             let Ok(meta) = entry.metadata() else { continue };
             if meta.is_file() {
                 total += meta.len();
-            } else if meta.is_dir() {
-                let name = entry.file_name();
-                let name = name.to_str().unwrap_or_default();
-                if !in_deps && crate::config::DUPLICATE_SKIP_DIRS.contains(&name) {
-                    continue;
-                }
-                stack.push((entry.path(), in_deps || name == "node_modules"));
+            } else if meta.is_dir() && (whole || !prune.skips(&entry.path(), meta.file_type())) {
+                stack.push((entry.path(), whole || copied_whole(&entry.file_name())));
             }
         }
     }
