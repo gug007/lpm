@@ -11,14 +11,14 @@ fun notesKey(project: String, id: String): String = project + "\n" + id
  * [notesKey] of the chat; note-level maps by [notesKey] of the note.
  */
 data class NotesState(
-    /** Most recently updated first. */
+    /** Pinned first, then most recently updated first. */
     val chats: Map<String, List<NoteChat>> = emptyMap(),
     val chatsLoaded: Set<String> = emptySet(),
     val chatsLoading: Set<String> = emptySet(),
     val chatsError: Map<String, String> = emptyMap(),
-    /** A create in flight (by project) or a rename/delete (by chat key). */
+    /** A create in flight (by project) or a rename/pin/delete (by chat key). */
     val chatMutating: Set<String> = emptySet(),
-    /** Chat create/rename/delete failures, by project. */
+    /** Chat create/rename/pin/delete failures, by project. */
     val chatError: Map<String, String> = emptyMap(),
     /** One-shot: the id a create produced, for the list to open. */
     val createdChatId: Map<String, String> = emptyMap(),

@@ -607,6 +607,8 @@
 {"at": 62500, "frame": {"t": "notesRenameChat", "project": "storefront", "chatId": "chat-56", "title": "Ideas 2"}}
 {"at": 62500, "frame": {"t": "notesRenameChat", "project": "storefront", "chatId": "chat-x", "title": "x"}}
 {"at": 62500, "frame": {"t": "notesDeleteChat", "project": "storefront", "chatId": "chat-65"}}
+{"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-56", "pinned": true}}
+{"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-x", "pinned": true}}
 {"at": 63500, "frame": {"t": "notesChats", "project": "storefront"}}
 {"at": 63500, "frame": {"t": "notesSearch", "project": "storefront", "query": "EDITED"}}
 {"at": 63500, "frame": {"t": "notesMessages", "project": "storefront", "chatId": "chat-1", "limit": 3}}
@@ -634,6 +636,7 @@
 {"at": 64100, "frame": {"t": "history", "project": "storefront", "q": ""}}
 {"at": 64500, "frame": {"t": "notesAttachment", "project": "storefront", "hash": "44212c0702f15f50af2ae799a3b69e2454def7d591febb3b36a2d25863f6885dx"}}
 {"at": 64500, "frame": {"t": "notesChats", "project": "storefront"}}
+{"at": 64600, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-56", "pinned": false}}
 {"at": 65000, "frame": {"t": "composerDraft", "id": "demo-storefront-claude", "text": "Hello"}}
 {"at": 65000, "frame": {"t": "composerDraft", "id": "demo-storefront-1", "text": ""}}
 {"at": 65050, "frame": {"t": "titleTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
@@ -647,6 +650,7 @@
 {"at": 65100, "frame": {"t": "renameTerminal", "id": "demo-storefront-3", "label": "Logs"}}
 {"at": 65100, "frame": {"t": "pinTerminal", "id": "demo-storefront-3"}}
 {"at": 65100, "frame": {"t": "reorderTerminals", "project": "storefront", "order": ["demo-storefront-claude", "demo-storefront-3"]}}
+{"at": 65200, "frame": {"t": "notesChats", "project": "storefront"}}
 {"at": 65200, "frame": {"t": "terminals", "project": "storefront"}}
 {"at": 65210, "frame": {"t": "switchTerminalAccount", "project": "storefront", "id": "demo-storefront-claude", "account": "work"}}
 {"at": 65220, "frame": {"t": "switchTerminalAccount", "project": "storefront", "id": "demo-storefront-7", "account": "laptop"}}

@@ -5,7 +5,6 @@ import {
   DetachIcon,
   FileIcon,
   HardDriveIcon,
-  MessageIcon,
   MoreHorizontalIcon,
   SettingsIcon,
   SparkleIcon,
@@ -43,7 +42,6 @@ export interface ProjectMoreSubmenuProps {
   parentCodexAccount?: string;
   onPickCodexAccount: (account: string | null) => void;
   onEditConfig: () => void;
-  onOpenNotes: () => void;
   onOpenAI: () => void;
   onOpenMemory: () => void;
   // Omitted for a project whose agents browse on another computer.
@@ -74,7 +72,6 @@ export function ProjectMoreSubmenu({
   parentCodexAccount,
   onPickCodexAccount,
   onEditConfig,
-  onOpenNotes,
   onOpenAI,
   onOpenMemory,
   onOpenSites,
@@ -139,7 +136,6 @@ export function ProjectMoreSubmenu({
       )}
       <ContextMenuSubmenu label="Project files" icon={<FileIcon size={14} />}>
         <ContextMenuItem label="Edit Config" icon={<SettingsIcon />} shortcut={chordLabel({ key: "e", meta: true })} onClick={close(onEditConfig)} />
-        <ContextMenuItem label="Notes" icon={<MessageIcon />} shortcut={chordLabel({ key: "n", meta: true, shift: true })} onClick={close(onOpenNotes)} />
         <ContextMenuItem label="AI Instructions" icon={<SparkleIcon />} onClick={close(onOpenAI)} />
         {!sshRemote && (
           <ContextMenuItem label="Memory" icon={<BrainIcon />} shortcut={chordLabel({ key: "m", meta: true, shift: true })} onClick={close(onOpenMemory)} />

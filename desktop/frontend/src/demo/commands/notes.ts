@@ -6,6 +6,7 @@ interface Chat {
   title: string;
   createdAt: number;
   updatedAt: number;
+  pinned: boolean;
 }
 
 interface Message {
@@ -33,7 +34,7 @@ function chatsOf(project: string): Chat[] {
     const seeded = seedData().notes?.[project];
     if (seeded?.length) {
       const now = Date.now();
-      const chat: Chat = { id: id("chat"), title: "General", createdAt: now - 3 * 60 * MINUTE, updatedAt: now - 12 * MINUTE };
+      const chat: Chat = { id: id("chat"), title: "General", createdAt: now - 3 * 60 * MINUTE, updatedAt: now - 12 * MINUTE, pinned: false };
       list.push(chat);
       messages.set(
         chat.id,
@@ -62,16 +63,22 @@ function findMessage(project: string, messageId: unknown): Message | undefined {
 }
 
 export const notesCommands: CommandMap = {
-  notes_list_chats: ({ project }) => [...chatsOf(String(project))].sort((a, b) => b.updatedAt - a.updatedAt),
+  notes_list_chats: ({ project }) =>
+    [...chatsOf(String(project))].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt),
   notes_create_chat: ({ project, title }) => {
     const now = Date.now();
-    const chat: Chat = { id: id("chat"), title: String(title || "Untitled"), createdAt: now, updatedAt: now };
+    const chat: Chat = { id: id("chat"), title: String(title || "Untitled"), createdAt: now, updatedAt: now, pinned: false };
     chatsOf(String(project)).push(chat);
     return chat;
   },
   notes_rename_chat: ({ project, chatId, title }) => {
     const chat = chatsOf(String(project)).find((c) => c.id === chatId);
     if (chat) chat.title = String(title);
+    return null;
+  },
+  notes_set_chat_pinned: ({ project, chatId, pinned }) => {
+    const chat = chatsOf(String(project)).find((c) => c.id === chatId);
+    if (chat) chat.pinned = Boolean(pinned);
     return null;
   },
   notes_delete_chat: ({ project, chatId }) => {

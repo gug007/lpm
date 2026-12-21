@@ -32,13 +32,15 @@ class NotesActions(
     val open: (NoteChat) -> Unit = {},
     val openHit: (NoteSearchHit) -> Unit = {},
     val rename: (NoteChat) -> Unit = {},
+    val pin: (NoteChat) -> Unit = {},
     val delete: (NoteChat) -> Unit = {},
     val dismissError: () -> Unit = {}
 )
 
 /**
- * A project's notebook (iOS `NotesScreen`): its chats, newest activity first, and a
- * search across every note in them. A row or a hit opens that chat's thread.
+ * A project's notebook (iOS `NotesScreen`): its chats, pinned ones and then newest
+ * activity first, and a search across every note in them. A row or a hit opens that
+ * chat's thread.
  * [searchActive] gives the bar's place to the search field.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +86,8 @@ fun NotesScreen(
                             first = i == 0,
                             onOpen = { actions.open(row.chat) },
                             onRename = { actions.rename(row.chat) },
-                            onDelete = { actions.delete(row.chat) }
+                            onDelete = { actions.delete(row.chat) },
+                            onPin = if (state.canPin) ({ actions.pin(row.chat) }) else null
                         )
                     }
                 }

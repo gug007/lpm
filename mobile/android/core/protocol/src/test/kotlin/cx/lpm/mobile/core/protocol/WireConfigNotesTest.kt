@@ -126,6 +126,10 @@ class WireConfigNotesTest {
             Wire.notesRenameChat("a", "c-1", "Todo")
         )
         assertFrame(
+            """{ "t": "notesPinChat", "project": "a", "chatId": "c-1", "pinned": true }""",
+            Wire.notesPinChat("a", "c-1", true)
+        )
+        assertFrame(
             """{ "t": "notesDeleteChat", "project": "a", "chatId": "c-1" }""",
             Wire.notesDeleteChat("a", "c-1")
         )

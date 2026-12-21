@@ -12,6 +12,9 @@
     <string name="notes_search">Search notes</string>
     <string name="notes_new_chat">New Chat</string>
     <string name="notes_rename">Rename</string>
+    <string name="notes_pin">Pin to top</string>
+    <string name="notes_unpin">Unpin</string>
+    <string name="notes_pinned">Pinned</string>
     <string name="notes_search_failed">Search failed</string>
     <string name="notes_no_results">No Results for “%1$s”</string>
     <string name="notes_no_results_hint">Check the spelling or try a new search.</string>

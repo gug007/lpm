@@ -182,6 +182,7 @@ started on one of them; `"gitCheckLog"` — `gitCheckLog`, the end of a
 failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project file;
 `"startCheck"` — `startCheck` and `startFix`, what's missing before a project can
 start;
+`"notesPin"` — `notesPinChat`, and `pinned` on a **NoteChat** (see [Notes](#notes));
 `"talk"` — `talkPlan` and `talkRun`, a spoken or typed request turned into a plan
 to approve (see [Talk](#talk));
 `"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
@@ -1962,9 +1963,10 @@ hold as `beforeId` (`""` for the first page). Chat and message timestamps are un
 
 | Request | Reply |
 |---|---|
-| `{ "t": "notesChats", "project": "<name>" }` | `{ "t": "notesChats", "project": "<name>", "ok": true, "chats": [NoteChat…] }` / `{ "ok": false, "error": "…" }` — every chat, most recently updated first. A project with no chat yet (its notes never opened on the desktop, a new copy) gets the "General" chat the desktop seeds on first open, made by this request, so a share or a note from the phone always has a chat to go to. Async (worker) |
+| `{ "t": "notesChats", "project": "<name>" }` | `{ "t": "notesChats", "project": "<name>", "ok": true, "chats": [NoteChat…] }` / `{ "ok": false, "error": "…" }` — every chat, pinned ones first, then most recently updated first within each group. A project with no chat yet (its notes never opened on the desktop, a new copy) gets the "General" chat the desktop seeds on first open, made by this request, so a share or a note from the phone always has a chat to go to. Async (worker) |
 | `{ "t": "notesCreateChat", "project": "<name>", "title": "…" }` | `{ "t": "notesCreateChat", "project": "<name>", "ok": true, "chat": NoteChat }` / `{ "ok": false, "error": "…" }` — Async (worker) |
 | `{ "t": "notesRenameChat", "project": "<name>", "chatId": "<id>", "title": "…" }` | `{ "t": "notesRenameChat", "project": "<name>", "chatId": "<id>", "ok": true }` / `{ "ok": false, "error": "…" }` — Async (worker) |
+| `{ "t": "notesPinChat", "project": "<name>", "chatId": "<id>", "pinned": bool }` | `{ "t": "notesPinChat", "project": "<name>", "chatId": "<id>", "pinned": bool, "ok": true }` / `{ "ok": false, "error": "…" }` — the desktop's **Pin to top** / **Unpin** on a chat: a pinned chat stays above the others however recently they were written to. `pinned` is echoed. Pinning leaves `updatedAt` alone. Only when `features` has `"notesPin"`. Async (worker) |
 | `{ "t": "notesDeleteChat", "project": "<name>", "chatId": "<id>" }` | `{ "t": "notesDeleteChat", "project": "<name>", "chatId": "<id>", "ok": true }` / `{ "ok": false, "error": "…" }` — deletes the chat, its messages, and any blobs they alone referenced, then sweeps pre-existing orphans. Async (worker) |
 | `{ "t": "notesMessages", "project": "<name>", "chatId": "<id>", "limit": N, "beforeId": "<id>"\|"" }` | `{ "t": "notesMessages", "project": "<name>", "chatId": "<id>", "beforeId": "…", "ok": true, "messages": [NoteMessage…] }` / `{ "ok": false, "error": "…" }` — one page, newest first; `limit` defaults to 50. A short page means the history is exhausted. `beforeId` is echoed so a page landing out of order can be dropped. Async (worker) |
 | `{ "t": "notesAddMessage", "project": "<name>", "chatId": "<id>", "text": "…", "attachments": [NoteAttachmentInput…], "reqId": <any>? }` | `{ "t": "notesAddMessage", "project": "<name>", "chatId": "<id>", "ok": true, "message": NoteMessage }` / `{ "ok": false, "error": "…" }` — attachment bytes ride inline as base64 and are capped at **8MiB each** on this link (the desktop's own drop limit is 100MB); over that the reply is `"That file is too large to send from your phone. Add it from your Mac instead."` and nothing is written. The cap is set by the frame, not the disk — base64 inflates by 4/3 and the desktop refuses to read a WebSocket frame over 16MiB, and a frame over that drops the whole connection. So the phone keeps each `notesAddMessage` to at most 10 MiB of file bytes in all: a note whose attachments come to more goes as several, one after another, the first carrying the text and the rest only files, each sent once the last is accepted. The composer keeps the text and the attachments until the reply for the part that carried them says `ok`; a failure, a timeout or a dropped link leaves them there with the error ("The connection dropped before your Mac confirmed this note. Check the chat before sending it again." for a drop). Sending to a deleted chat is rejected before any blob is stored. Async (worker) |
@@ -3556,7 +3558,7 @@ content: string       // preview (first 1200 chars) on `memory`; full text on `m
 
 **SlashCommand** rows that are lpm commands: `{ name, description, argumentHint, source: "lpm", folder: string | null, scope: "global" | "project" }`. Any row, an agent's too, adds `recentRuns` (its runs in the last 30 days) and `lastRunAt` (unix millis) when it has run in that time; a row from a Mac on an older lpm has neither.
 
-**NoteChat**: `{ id, title, createdAt: unix millis, updatedAt: unix millis }`.
+**NoteChat**: `{ id, title, createdAt: unix millis, updatedAt: unix millis, pinned: bool }`. `pinned` is missing from a Mac that predates `"notesPin"`; read that as `false`.
 
 **NoteMessage** — note the short keys:
 ```

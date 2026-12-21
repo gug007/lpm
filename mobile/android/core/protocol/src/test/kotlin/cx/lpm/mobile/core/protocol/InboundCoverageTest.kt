@@ -33,7 +33,7 @@ class InboundCoverageTest {
         "readConfig", "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService",
         "saveProfile", "deleteProfile", "saveAction", "deleteAction", "memory", "memorySession",
         "memorySave", "memoryDelete", "memory-changed", "notesChats", "notesCreateChat",
-        "notesRenameChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
+        "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
         "updateUnschedule", "pong", "restartService",
@@ -79,7 +79,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(265, iosTypes.size)
+        assertEquals(266, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

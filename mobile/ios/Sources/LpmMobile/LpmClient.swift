@@ -303,6 +303,7 @@ final class LpmClient: NSObject {
     var onNotesChats: ((_ project: String, _ chats: [NoteChat], _ error: String?) -> Void)?
     var onNotesCreateChat: ((_ project: String, _ chat: NoteChat?, _ error: String?) -> Void)?
     var onNotesRenameChat: ((_ project: String, _ chatId: String, _ error: String?) -> Void)?
+    var onNotesPinChat: ((_ project: String, _ chatId: String, _ pinned: Bool, _ error: String?) -> Void)?
     var onNotesDeleteChat: ((_ project: String, _ chatId: String, _ error: String?) -> Void)?
     var onNotesMessages: ((_ project: String, _ chatId: String, _ beforeId: String, _ messages: [NoteMessage], _ error: String?) -> Void)?
     var onNotesAddMessage: ((_ project: String, _ chatId: String, _ message: NoteMessage?, _ error: String?) -> Void)?
@@ -408,6 +409,7 @@ final class LpmClient: NSObject {
     static let agentArchiveFeature = "agentArchive"
     static let finishPausedFeature = "finishPaused"
     static let projectPinsFeature = "projectPins"
+    static let notesPinFeature = "notesPin"
     static let gitHistoryFeature = "gitHistory"
     static let gitChecksFeature = "gitChecks"
     static let gitCommitChecksFeature = "gitCommitChecks"
@@ -726,7 +728,7 @@ final class LpmClient: NSObject {
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
-                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
+                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.gitHistoryFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
@@ -1480,6 +1482,9 @@ final class LpmClient: NSObject {
     }
     func notesRenameChat(project: String, chatId: String, title: String) {
         send(Wire.notesRenameChat(project: project, chatId: chatId, title: title))
+    }
+    func notesPinChat(project: String, chatId: String, pinned: Bool) {
+        send(Wire.notesPinChat(project: project, chatId: chatId, pinned: pinned))
     }
     func notesDeleteChat(project: String, chatId: String) {
         send(Wire.notesDeleteChat(project: project, chatId: chatId))
@@ -2251,6 +2256,8 @@ final class LpmClient: NSObject {
                 self.onNotesCreateChat?(project, chat, error)
             case .notesRenameChat(let project, let chatId, let error):
                 self.onNotesRenameChat?(project, chatId, error)
+            case .notesPinChat(let project, let chatId, let pinned, let error):
+                self.onNotesPinChat?(project, chatId, pinned, error)
             case .notesDeleteChat(let project, let chatId, let error):
                 self.onNotesDeleteChat?(project, chatId, error)
             case .notesMessages(let project, let chatId, let beforeId, let messages, let error):

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -32,8 +35,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.notes.R
 
 /**
- * One chat: its title and last activity; Rename and Delete swiped from the right. The
- * [first] row carries the list's top separator.
+ * One chat: its title and last activity; Rename and Delete swiped from the right, and
+ * Pin to top or Unpin from the left when [onPin] is given. The [first] row carries the
+ * list's top separator.
  */
 @Composable
 internal fun NoteChatRow(
@@ -42,13 +46,23 @@ internal fun NoteChatRow(
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPin: (() -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val pin = onPin?.let {
+        SwipeAction(
+            stringResource(if (row.chat.pinned) R.string.notes_unpin else R.string.notes_pin),
+            if (row.chat.pinned) DesignR.drawable.ic_keep_off else DesignR.drawable.ic_keep,
+            colors.orange,
+            it
+        )
+    }
     SwipeActionsBox(
         modifier = modifier.plainListSeparator(colors.listSeparator, top = first),
+        leading = listOfNotNull(pin),
         trailing = listOf(
             SwipeAction(
                 stringResource(R.string.notes_rename),
@@ -78,12 +92,26 @@ internal fun NoteChatRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = row.title.ifEmpty { stringResource(R.string.notes_untitled) },
-                    style = LpmTheme.typography.callout.copy(fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = row.title.ifEmpty { stringResource(R.string.notes_untitled) },
+                        style = LpmTheme.typography.callout.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (row.chat.pinned) {
+                        Icon(
+                            painter = painterResource(DesignR.drawable.ic_keep_fill),
+                            contentDescription = stringResource(R.string.notes_pinned),
+                            tint = colors.orange,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
                 Text(
                     text = row.time,
                     style = LpmTheme.typography.caption1,

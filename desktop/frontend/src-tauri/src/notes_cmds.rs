@@ -185,6 +185,19 @@ pub fn notes_rename_chat(
 }
 
 #[tauri::command(async)]
+pub fn notes_set_chat_pinned(
+    state: State<'_, NotesState>,
+    project: String,
+    chat_id: String,
+    pinned: bool,
+) -> Result<(), String> {
+    state
+        .open(&project)?
+        .store
+        .set_chat_pinned(&chat_id, pinned)
+}
+
+#[tauri::command(async)]
 pub fn notes_delete_chat(
     state: State<'_, NotesState>,
     project: String,

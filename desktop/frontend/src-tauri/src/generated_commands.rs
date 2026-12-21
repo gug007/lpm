@@ -434,6 +434,7 @@ macro_rules! all_command_handlers {
             notes_read_attachment,
             notes_read_file_as_input,
             notes_rename_chat,
+            notes_set_chat_pinned,
             notes_save_attachment,
             notes_save_attachment_data,
             notes_search,

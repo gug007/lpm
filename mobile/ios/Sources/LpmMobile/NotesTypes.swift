@@ -4,18 +4,21 @@ import Foundation
 // Every timestamp here is unix MILLISECONDS — session memory's `updatedAt` is
 // seconds.
 
-/// One notebook chat. `updatedAt` orders the list (most recent first).
+/// One notebook chat. Pinned chats lead the list; `updatedAt` orders each group
+/// (most recent first). A Mac that doesn't pin chats sends no `pinned`.
 struct NoteChat: Identifiable {
     let id: String
     let title: String
     let createdAt: Int   // unix millis
     let updatedAt: Int   // unix millis
+    let pinned: Bool
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
         title = o["title"] as? String ?? ""
         createdAt = o["createdAt"] as? Int ?? 0
         updatedAt = o["updatedAt"] as? Int ?? 0
+        pinned = o["pinned"] as? Bool ?? false
     }
 }
 

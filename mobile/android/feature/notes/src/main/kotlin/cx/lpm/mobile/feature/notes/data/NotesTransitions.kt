@@ -31,7 +31,7 @@ internal fun NotesState.chatsTimedOut(project: String, unanswered: String?): Not
 internal fun NotesState.chatMutationStarted(key: String, project: String): NotesState =
     copy(chatMutating = chatMutating + key, chatError = chatError - project)
 
-/** A rename or delete answered, or [error] when it failed or timed out. */
+/** A rename, pin or delete answered, or [error] when it failed or timed out. */
 internal fun NotesState.chatMutationFinished(key: String, project: String, error: String?) = copy(
     chatMutating = chatMutating - key,
     chatError = if (error != null) chatError + (project to error) else chatError
@@ -49,7 +49,7 @@ internal fun NotesState.withCreatedChat(
         )
     }
     return done.copy(
-        chats = chats + (project to listOf(chat) + chatList(project)),
+        chats = chats + (project to NoteChat.ordered(chatList(project) + chat)),
         createdChatId = createdChatId + (project to chat.id)
     )
 }
@@ -128,15 +128,9 @@ internal fun NotesState.withAddedNote(
     val key = notesKey(project, chatId)
     val done = copy(sending = sending - key)
     if (message == null) return done.sendRefused(key, error ?: "Couldn't add the note.")
-    // The chats list is ordered by last activity, so this chat is now first.
-    val list = chatList(project)
-    val moved = list.firstOrNull { it.id == chatId }?.let { chat ->
-        listOf(chat) + list.filterNot { it.id == chatId }
-    }
-    return done.copy(
+    return done.withChatTouched(project, chatId, message.ts).copy(
         sendError = sendError - key,
-        messages = messages[key]?.let { messages + (key to listOf(message) + it) } ?: messages,
-        chats = if (moved != null) chats + (project to moved) else chats
+        messages = messages[key]?.let { messages + (key to listOf(message) + it) } ?: messages
     )
 }
 

@@ -1,10 +1,10 @@
 package cx.lpm.mobile.core.demo
 
 /**
- * Demo handlers for the Notes notebook: chats, paged notes, posting, editing, deleting,
- * search, and attachment bytes. Everything is mutable fixture state, so a note written
- * in Demo Mode is there when the chat is reopened, and the seeded thread is long enough
- * that paging and a short final page both happen.
+ * Demo handlers for the Notes notebook: chats, pinning, paged notes, posting, editing,
+ * deleting, search, and attachment bytes. Everything is mutable fixture state, so a note
+ * written in Demo Mode is there when the chat is reopened, and the seeded thread is long
+ * enough that paging and a short final page both happen.
  *
  * Notes have no change push on a real Mac either (screens refetch), so nothing here
  * pushes.
@@ -65,6 +65,29 @@ internal fun DemoServer.registerNotesHandlers() {
                 return@pushAfter reply
             }
             if (title.isNotEmpty()) chat.title = title
+            reply["ok"] = true
+            reply
+        }
+    }
+
+    register("notesPinChat") { o ->
+        val project = o.string("project") ?: return@register
+        val chatId = o.string("chatId") ?: return@register
+        val pinned = o.bool("pinned") ?: false
+        pushAfter(0.35) {
+            val reply = mutableMapOf<String, Any?>(
+                "t" to "notesPinChat",
+                "project" to project,
+                "chatId" to chatId,
+                "pinned" to pinned
+            )
+            val chat = world.noteChats[project]?.firstOrNull { it.id == chatId }
+            if (chat == null) {
+                reply["ok"] = false
+                reply["error"] = "That chat is no longer on your Mac."
+                return@pushAfter reply
+            }
+            chat.pinned = pinned
             reply["ok"] = true
             reply
         }
@@ -205,7 +228,8 @@ private fun noteChatDict(chat: DemoWorld.NoteChatRec): Dict = mapOf(
     "id" to chat.id,
     "title" to chat.title,
     "createdAt" to chat.createdAt,
-    "updatedAt" to chat.updatedAt
+    "updatedAt" to chat.updatedAt,
+    "pinned" to chat.pinned
 )
 
 private fun noteDict(note: DemoWorld.NoteRec): Dict {

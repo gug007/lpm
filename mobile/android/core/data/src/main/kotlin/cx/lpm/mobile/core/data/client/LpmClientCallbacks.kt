@@ -540,6 +540,9 @@ abstract class LpmClientCallbacks {
     var onNotesChats: ((project: String, chats: List<NoteChat>, error: String?) -> Unit)? = null
     var onNotesCreateChat: ((project: String, chat: NoteChat?, error: String?) -> Unit)? = null
     var onNotesRenameChat: ((project: String, chatId: String, error: String?) -> Unit)? = null
+    var onNotesPinChat: (
+        (project: String, chatId: String, pinned: Boolean, error: String?) -> Unit
+    )? = null
     var onNotesDeleteChat: ((project: String, chatId: String, error: String?) -> Unit)? = null
     var onNotesMessages: (
         (

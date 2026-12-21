@@ -1322,6 +1322,9 @@ export function NotesReadFileAsInput(path, maxBytes) {
 export function NotesRenameChat(project, chatID, title) {
   return invoke("notes_rename_chat", { project, chatId: chatID, title });
 }
+export function NotesSetChatPinned(project, chatID, pinned) {
+  return invoke("notes_set_chat_pinned", { project, chatId: chatID, pinned });
+}
 export function NotesSaveAttachment(project, hash, name) {
   return invoke("notes_save_attachment", { project, hash, name });
 }

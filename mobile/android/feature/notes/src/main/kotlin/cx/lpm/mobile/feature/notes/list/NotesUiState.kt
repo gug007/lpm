@@ -43,10 +43,12 @@ data class NotesUiState(
     val overlay: NotesOverlay = NotesOverlay.None,
     /** A create in flight disables the new-chat button. */
     val creating: Boolean = false,
-    /** A create, rename or delete that failed, shown in the banner. */
+    /** A create, rename, pin or delete that failed, shown in the banner. */
     val chatError: String? = null,
     /** A chat the user just created, to open. */
-    val created: NoteChat? = null
+    val created: NoteChat? = null,
+    /** The Mac pins chats, so a row offers Pin to top or Unpin. */
+    val canPin: Boolean = false
 ) {
     val searching: Boolean get() = search.trimmingWhitespace().isNotEmpty()
 }
@@ -56,7 +58,8 @@ internal fun notesUiState(
     search: String,
     notes: NotesState,
     found: NotesSearchState,
-    clock: NotesClock
+    clock: NotesClock,
+    canPin: Boolean = false
 ): NotesUiState {
     val trimmed = search.trimmingWhitespace()
     val chats = notes.chatList(project)
@@ -97,6 +100,7 @@ internal fun notesUiState(
         overlay = overlay,
         creating = project in notes.chatMutating,
         chatError = notes.chatError[project],
-        created = createdId?.let { id -> chats.firstOrNull { it.id == id } }
+        created = createdId?.let { id -> chats.firstOrNull { it.id == id } },
+        canPin = canPin
     )
 }

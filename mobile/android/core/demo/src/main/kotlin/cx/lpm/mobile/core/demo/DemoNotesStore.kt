@@ -35,7 +35,9 @@ internal fun DemoServer.newChat(project: String, title: String): DemoWorld.NoteC
 }
 
 internal fun DemoServer.sortedChats(project: String): List<DemoWorld.NoteChatRec> =
-    (world.noteChats[project] ?: emptyList()).sortedByDescending { it.updatedAt }
+    (world.noteChats[project] ?: emptyList()).sortedWith(
+        compareByDescending<DemoWorld.NoteChatRec> { it.pinned }.thenByDescending { it.updatedAt }
+    )
 
 private fun DemoServer.chat(project: String, chatId: String): DemoWorld.NoteChatRec? =
     world.noteChats[project]?.firstOrNull { it.id == chatId }

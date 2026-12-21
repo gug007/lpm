@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Pin, PinOff } from "lucide-react";
 import type { notes } from "../../bridge/models";
 import { PlusIcon, PencilIcon, TrashIcon, SidebarIcon, SearchIcon } from "./icons";
 import { RenameInput } from "./RenameInput";
@@ -11,6 +12,7 @@ interface ChatListProps {
   onCreate: () => void;
   onSearch: () => void;
   onRename: (id: string, title: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
   onDelete: (id: string) => void;
   onCollapse: () => void;
   canDelete: boolean;
@@ -23,6 +25,7 @@ export function ChatList({
   onCreate,
   onSearch,
   onRename,
+  onPin,
   onDelete,
   onCollapse,
   canDelete,
@@ -106,11 +109,23 @@ export function ChatList({
                 />
               ) : (
                 <>
+                  {c.pinned && <Pin size={11} aria-label="Pinned" className="shrink-0 text-[var(--text-muted)]" />}
                   <span className="flex-1 truncate">{c.title}</span>
                   <span className="shrink-0 text-[11px] text-[var(--text-muted)] group-hover:hidden group-focus-within:hidden">
                     {relativeShort(c.updatedAt)}
                   </span>
                   <div className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPin(c.id, !c.pinned);
+                      }}
+                      className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]"
+                      title={c.pinned ? "Unpin" : "Pin to top"}
+                      aria-label={c.pinned ? "Unpin chat" : "Pin chat to top"}
+                    >
+                      {c.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+                    </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

@@ -3465,6 +3465,9 @@ final class AppModel {
         c.onNotesRenameChat = { [weak self] project, chatId, error in
             self?.notes.finishRenameChat(project, chatId: chatId, error: error)
         }
+        c.onNotesPinChat = { [weak self] project, chatId, pinned, error in
+            self?.notes.finishPinChat(project, chatId: chatId, pinned: pinned, error: error)
+        }
         c.onNotesDeleteChat = { [weak self] project, chatId, error in
             self?.notes.finishDeleteChat(project, chatId: chatId, error: error)
         }

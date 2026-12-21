@@ -600,6 +600,12 @@ sealed interface Inbound {
         Inbound
     data class NotesRenameChat(val project: String, val chatId: String, val error: String?) :
         Inbound
+    data class NotesPinChat(
+        val project: String,
+        val chatId: String,
+        val pinned: Boolean,
+        val error: String?
+    ) : Inbound
     data class NotesDeleteChat(val project: String, val chatId: String, val error: String?) :
         Inbound
 
