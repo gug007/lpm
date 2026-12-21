@@ -17,6 +17,11 @@ describe("the agent a tab runs", () => {
     expect(tabAgent(resumed)).toBe("claude");
   });
 
+  it("is the one its opening command launched, which has yet to say or never does", () => {
+    expect(tabAgent(makeTerminal("t8", "gemini", { launchedCli: "gemini" }))).toBe("gemini");
+    expect(tabAgent(makeTerminal("t9", "claude", { launchedCli: "claude", agentSession: session, agentEnded: true }))).toBeNull();
+  });
+
   it("is none for a shell, or once that agent exits back to it", () => {
     expect(tabAgent(makeTerminal("t5", "Terminal 1"))).toBeNull();
     expect(tabAgent(makeTerminal("t6", "npm run dev", { startCmd: "npm run dev" }))).toBeNull();

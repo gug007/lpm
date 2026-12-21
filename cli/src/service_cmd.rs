@@ -1,7 +1,6 @@
 //! `lpm service <service> <start|stop|restart> [-p <project>]` — drive one
-//! service via the running app. The service name is passed through verbatim:
-//! the app owns matching, so there is no client-side prefix matching. When the
-//! app reports an unknown service, the declared service list is appended.
+//! service via the running app. The service name is matched exactly, as the app
+//! does; one the project doesn't declare is refused with the list of those it does.
 
 use crate::config::{self, Ctx};
 use crate::control;
@@ -49,6 +48,11 @@ pub fn run(
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
     let file_name = resolve_or_infer(ctx, project)?;
+    let declared = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
+    let names = declared.services.iter().map(|s| s.name.as_str());
+    if let Some(unknown) = unknown_service(&file_name, service, names) {
+        return Err(RunError::NotFound(unknown));
+    }
 
     let line = format!(
         "{} {} {}",
@@ -70,21 +74,37 @@ pub fn run(
             }
             Ok(())
         }
-        // An "unknown service" reply is more useful with the declared list; other
-        // failures (e.g. "not running") pass straight through.
-        Err(RunError::Internal(msg)) if msg.contains("not found") => Err(RunError::Internal(
-            format!("{msg}\n{}", declared_services_hint(ctx, &file_name)),
-        )),
         Err(e) => Err(e),
     }
 }
 
-fn declared_services_hint(ctx: &Ctx, file_name: &str) -> String {
-    match config::resolve_project(ctx, file_name) {
-        Ok(p) if !p.services.is_empty() => {
-            let names: Vec<&str> = p.services.iter().map(|s| s.name.as_str()).collect();
-            format!("declared services: {}", names.join(", "))
-        }
-        _ => "this project declares no services".to_string(),
+fn unknown_service<'a>(
+    project: &str,
+    service: &str,
+    declared: impl IntoIterator<Item = &'a str>,
+) -> Option<String> {
+    let names: Vec<&str> = declared.into_iter().collect();
+    if names.contains(&service) {
+        return None;
+    }
+    let hint = match names.is_empty() {
+        true => "this project declares no services".to_string(),
+        false => format!("declared services: {}", names.join(", ")),
+    };
+    Some(format!("service {service:?} not found in project {project:?}\n{hint}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_service_the_project_lacks_is_refused_with_the_declared_ones() {
+        assert_eq!(unknown_service("shop", "web", ["api", "web"]), None);
+        assert_eq!(
+            unknown_service("shop", "nope", ["api", "web"]).unwrap(),
+            "service \"nope\" not found in project \"shop\"\ndeclared services: api, web"
+        );
+        assert!(unknown_service("shop", "web", []).unwrap().ends_with("declares no services"));
     }
 }

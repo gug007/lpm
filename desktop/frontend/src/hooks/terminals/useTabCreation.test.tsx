@@ -35,6 +35,7 @@ import { BrowserOpenURL } from "../../../bridge/runtime";
 import { forkedSessionOf } from "../../forkSession";
 import { toast } from "../../notifications/toast";
 import { collectTerminals, makePaneLeaf, makeTerminal } from "../../paneTree";
+import { tabAgent } from "../../tabAgent";
 import { loadComposerDraft } from "../../store/composerDrafts";
 import { useTabCreation } from "./useTabCreation";
 import { useTreeCore } from "./useTreeCore";
@@ -224,6 +225,15 @@ describe("useTabCreation", () => {
       ["pty-1", "Claude"],
       ["pty-2", "Claude 2"],
     ]);
+  });
+
+  it("names the agent a typed command launches before it reports, and none for others", async () => {
+    bridge.StartTerminal.mockResolvedValueOnce("web-1").mockResolvedValueOnce("web-2");
+    await act(async () => {
+      await tabs.createTerminalWithCmd("claude", "claude --model opus");
+      await tabs.createTerminalWithCmd("npm", "npm run dev");
+    });
+    expect(collectTerminals(core.treeRef.current!).map(tabAgent)).toEqual(["claude", null]);
   });
 
   it("says why a launch didn't start rather than rejecting", async () => {

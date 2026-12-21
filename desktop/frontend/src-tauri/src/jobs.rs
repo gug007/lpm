@@ -4474,8 +4474,13 @@ pub fn run_job_now(app: AppHandle, project: String, job_id: String) -> Result<()
 /// records a "canceled" entry; a no-op when nothing is running.
 #[tauri::command(async)]
 pub fn stop_job_run(project: String, job_id: String) -> Result<(), String> {
-    request_cancel(&state_key(&project, &job_id));
+    stop_live_run(&project, &job_id);
     Ok(())
+}
+
+/// Stops the job's run; false when none was going.
+pub(crate) fn stop_live_run(project: &str, job_id: &str) -> bool {
+    request_cancel(&state_key(project, job_id))
 }
 
 /// Ends the live Claude run and says which tab carries it on, for the window

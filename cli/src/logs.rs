@@ -117,7 +117,7 @@ the service-to-pane mapping may be off",
     };
 
     let Some(target) = panes.get(idx) else {
-        return Err(RunError::Internal(format!(
+        return Err(RunError::NotFound(format!(
             "pane index {idx} is out of range (session has {} pane(s))",
             panes.len()
         )));
