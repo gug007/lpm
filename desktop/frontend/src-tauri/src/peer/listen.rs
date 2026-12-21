@@ -38,9 +38,30 @@ pub(crate) fn target(cfg: &HostConfig, sharing: bool) -> Option<(Listen, u16)> {
     plan(cfg, sharing).map(|p| (p, effective_port(cfg.port)))
 }
 
+/// Whether this computer can listen on `addr` at all. The listener itself binds
+/// in the background, too late to tell whoever is waiting for the invite.
+pub(crate) fn check_address(addr: &str) -> Result<(), String> {
+    match std::net::TcpListener::bind(format!("{addr}:0")) {
+        Ok(_) => Ok(()),
+        Err(_) => Err(format!("can't listen on {addr}: this computer has no such address")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_address_this_computer_has_can_be_listened_on() {
+        for good in [LOOPBACK, ALL_INTERFACES] {
+            assert_eq!(check_address(good), Ok(()), "{good}");
+        }
+        // 192.0.2.1 is reserved for documentation, so no computer has it.
+        for bad in ["192.0.2.1", "999.1.1.1", "127.0.0.1:33000"] {
+            let error = check_address(bad).unwrap_err();
+            assert!(error.starts_with(&format!("can't listen on {bad}: ")), "{error}");
+        }
+    }
 
     fn control_off() -> HostConfig {
         HostConfig::default()

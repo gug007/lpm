@@ -15,7 +15,6 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
-const MAX_TIMEOUT: i64 = 3600;
 
 /// A declared service as `wait` sees it.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,7 +140,6 @@ pub fn run(
     timeout: i64,
     as_json: bool,
 ) -> Result<(), RunError> {
-    let timeout = timeout.clamp(1, MAX_TIMEOUT);
     if agent {
         return crate::waitagent::run(ctx, project, timeout, as_json);
     }
