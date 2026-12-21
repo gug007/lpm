@@ -158,7 +158,7 @@ fn run_on_answer(project: &str, job_id: &str, ask: &Ask) -> Result<CheckOutcome,
         ON_ANSWER_TIMEOUT,
         None,
         &env,
-        &claude,
+        &AgentEnv::new(claude, project, None),
     )
     .map_err(|e| {
         if e == "check timed out" {

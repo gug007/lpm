@@ -107,6 +107,21 @@ export const projectFields: Field[] = [
     ),
   },
   {
+    name: "codexAccount",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        Id of the Codex account this project&rsquo;s new Codex sessions use.
+        Accounts are added in the desktop app under Settings &rarr; Accounts
+        &amp; usage, and the project menu writes this field for you. Set it to
+        an empty string to always use your main Codex login; leave it out to
+        follow the parent project, then your main login. A resumed conversation
+        goes back to the account it began on. Not applied to SSH projects.
+      </>
+    ),
+  },
+  {
     name: "autoPull",
     type: "bool",
     required: false,

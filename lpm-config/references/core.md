@@ -34,6 +34,7 @@ services:
 | `worktreeFiles` | `copy` and `link` lists of git-ignored files (`.env`, local keys) that each new worktree of this project brings; see [Duplicate projects](#duplicate-projects). |
 | `claudeAccount` | Claude account id that this project's terminals, actions, and AI features always run as; see [Claude account](#claude-account). |
 | `claudeAccounts` | Ordered Claude account ids that new sessions take turns on; see [Claude account](#claude-account). |
+| `codexAccount` | Codex account id that this project's new Codex sessions run as; see [Codex account](#codex-account). |
 | `autoPull` | `true` or `false`: whether the app fast-forwards this project from origin by itself; omit to follow the parent or the Settings mode. See [Auto pull](#auto-pull). |
 | `copyPorts` | On an original: `true` (or a step such as `10`) gives each copy and worktree its own ports, so they run side by side; omit for copies on the original's ports. See [Ports in copies](#ports-in-copies). |
 | `copySlot` | Written by lpm in each copy: which of the original's copies it is, for its ports. Keep it as returned; do not author it. |
@@ -71,6 +72,20 @@ claudeAccounts: [work, side]
 - A duplicate without either key follows its parent's choice; `claudeAccounts: []` in its own file means the main accounts instead.
 - SSH projects ignore both; the remote host has its own login.
 - A duplicate's own file can only be changed in the app (the project's account menu), because `--layer project` targets the parent's file.
+
+## Codex account
+
+`codexAccount` sets the Codex login a project uses, from the accounts added in lpm Settings → Accounts & usage. Processes the project starts get `CODEX_HOME` pointing at that account's own folder, so its login and conversations stay separate while settings, `AGENTS.md`, prompts, and skills stay shared.
+
+```yaml
+codexAccount: work
+```
+
+- The value is an account id from Settings: letters, digits, `-`, or `_`. An id that no longer exists falls back to the main login.
+- Set `codexAccount: ""` to always use the main login. Omit it to follow the parent (for a duplicate), then the main login.
+- A resumed conversation runs on the account it began on, whatever the project is set to.
+- SSH projects ignore it; the remote host has its own login.
+- There is no list to take turns on: `claudeAccounts` has no Codex equivalent.
 
 Use short lowercase hyphenated keys such as `web`, `api-worker`, and `db-migrate`.
 
@@ -214,7 +229,7 @@ worktreeFiles:
 
 Without `worktreeFiles`, worktrees copy the ignored files that look like local configuration (`.env*` other than templates, `*.local`, keys); `worktreeFiles: {}` brings none. The New worktree dialog's Options write this key, and a worktree of a worktree uses the original project's choice.
 
-The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and Claude account choice (`claudeAccount` or `claudeAccounts`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `autoPull`, `copySlot`, `copyScripts`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, `copyPorts`, `copySetup`, and `copyCleanup` there.
+The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and account choices (`claudeAccount` or `claudeAccounts`, and `codexAccount`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `codexAccount`, `autoPull`, `copySlot`, `copyScripts`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, `copyPorts`, `copySetup`, and `copyCleanup` there.
 
 `lpm config get` and `lpm config apply` with `--layer project --project <duplicate>` read and write the parent's file, so a change there reaches the parent and every copy.
 

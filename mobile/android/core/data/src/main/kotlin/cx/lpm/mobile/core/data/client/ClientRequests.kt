@@ -213,6 +213,12 @@ fun LpmClient.setClaudeAccount(
     confirm: List<String>
 ) = send(Wire.setClaudeAccount(project, choice, confirm))
 
+fun LpmClient.requestCodexAccounts() = send(Wire.codexAccounts())
+
+/** Set a project's Codex account; "" is the main login, null follows its parent. */
+fun LpmClient.setCodexAccount(project: String, account: String?) =
+    send(Wire.setCodexAccount(project, account))
+
 fun LpmClient.sidebarCreateFolder(name: String) = send(Wire.sidebarCreateFolder(name))
 
 fun LpmClient.sidebarRenameFolder(name: String, newName: String) =

@@ -8,16 +8,14 @@ extension AppModel {
         guard case .ready = connection, !demoMode, !isVisit, usage.snapshot != nil,
               let record = activeRecord else { return nil }
         let rows = currentUsageRows(at: Date())
-        let inUse = claudeAccounts?.inUse(nil, parent: nil)
-        // As on the projects list, a lone account needs no tag to tell it apart.
-        let tagged = rows.filter { $0.account != nil }.count >= 2
+        let marks = UsageAccountMarks(rows: rows, claude: claudeAccounts?.inUse(nil, parent: nil), codex: codexMainLogin)
         let offset = usage.clockOffsetMs
         return UsageWidgetMac(id: agentWidgetId(record), rows: rows.map { row in
             UsageWidgetRow(
                 id: row.id,
                 provider: row.provider,
                 label: row.label,
-                mark: tagged ? usageWidgetMark(row.account, inUse) : nil,
+                mark: marks.of(row).map(UsageWidgetMark.init),
                 weekly: row.data?.weekly.map(UsageWidgetWindow.init),
                 fiveHour: row.data?.fiveHour.map(UsageWidgetWindow.init),
                 tokens: row.tokens,
@@ -26,12 +24,14 @@ extension AppModel {
             )
         })
     }
+}
 
-    private func usageWidgetMark(_ account: String?, _ inUse: ClaudeInUse?) -> UsageWidgetMark? {
-        guard let account, let inUse else { return nil }
-        if account == inUse.current { return .current }
-        if inUse.standby.contains(account) { return .standby }
-        return nil
+private extension UsageWidgetMark {
+    init(_ mark: UsageAccountMark) {
+        switch mark {
+        case .current: self = .current
+        case .standby: self = .standby
+        }
     }
 }
 

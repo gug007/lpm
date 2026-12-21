@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
@@ -176,12 +177,14 @@ class ProjectMenuViewModel @AssistedInject constructor(
 
     /**
      * The menu's screen came up: its Review Changes count wants a fresh snapshot, and
-     * its Claude Account menu the accounts (an SSH project's agents use the far host's).
+     * its Claude Account and Codex Account menus the accounts (an SSH project's agents use
+     * the far host's).
      */
     fun onAppear() {
         git?.load(project)
         if (projects?.state?.value?.project(project)?.isRemote != true) {
             session?.store<ClaudeAccountsStore>()?.load()
+            session?.store<CodexAccountsStore>()?.load()
         }
     }
 

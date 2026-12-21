@@ -4,15 +4,18 @@ use crate::agent_conversation_search::SESSION_CAP;
 fn codex_found(project: &str, id: &str, at: i64) -> (String, Found) {
     (
         project.to_string(),
-        Found::Codex(AgentSessionSummary {
-            provider: "codex",
-            session_id: id.to_string(),
-            title: None,
-            preview: Some(format!("{id} prompt")),
-            updated_at: at,
-            git_branch: None,
-            account: None,
-        }),
+        Found::Codex(
+            PathBuf::new(),
+            AgentSessionSummary {
+                provider: "codex",
+                session_id: id.to_string(),
+                title: None,
+                preview: Some(format!("{id} prompt")),
+                updated_at: at,
+                git_branch: None,
+                account: None,
+            },
+        ),
     )
 }
 

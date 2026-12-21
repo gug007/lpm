@@ -573,7 +573,7 @@ pub(crate) struct RunOptions {
     effort: String,
     fast: bool,
     writes: bool,
-    claude_env: config::ClaudeEnv,
+    accounts: crate::agent_env::AgentEnv,
     // The project the run picks its Claude account for, and the account it
     // picked (None when it isn't known, as for a remote project).
     project: Option<String>,
@@ -808,7 +808,7 @@ fn run_ai_with(
             .as_deref()
             .unwrap_or(crate::aigen_limit::GLOBAL_PROJECT);
         let spawn = crate::claude_pool::chosen_spawn_env(project, &id)?;
-        opts.claude_env = spawn.env;
+        opts.accounts.claude = spawn.env;
         opts.account = spawn.account;
     }
     let args = build_args(cli, (!PROMPT_ON_STDIN).then_some(prompt), &opts);
@@ -820,7 +820,7 @@ fn run_ai_with(
     if PROMPT_ON_STDIN {
         cmd.stdin(Stdio::piped());
     }
-    opts.claude_env.apply(&mut cmd);
+    opts.accounts.apply(&mut cmd);
     // Own session so cancelling reaps the CLI's descendants along with it.
     // Windows cancels through the job the run is put in below, which needs no group.
     #[cfg(unix)]
@@ -1564,17 +1564,14 @@ pub(crate) fn ropts(
     fast: bool,
     writes: bool,
 ) -> RunOptions {
-    let spawn = crate::claude_pool::spawn_env(
-        project_name.unwrap_or(crate::aigen_limit::GLOBAL_PROJECT),
-        None,
-        true,
-    );
+    let project = project_name.unwrap_or(crate::aigen_limit::GLOBAL_PROJECT);
+    let spawn = crate::claude_pool::spawn_env(project, None, true);
     RunOptions {
         model,
         effort,
         fast,
         writes,
-        claude_env: spawn.env,
+        accounts: crate::agent_env::AgentEnv::new(spawn.env, project, None),
         project: project_name.map(str::to_string),
         account: spawn.account,
     }

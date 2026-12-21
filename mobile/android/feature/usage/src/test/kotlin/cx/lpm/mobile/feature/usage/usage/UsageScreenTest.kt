@@ -49,7 +49,7 @@ class UsageScreenTest {
             UsageBody.Loaded(
                 claude = listOf(UsageCard("claude:default", claude, "Claude", "you@example.com")),
                 claudeEnabled = true,
-                codex = null,
+                codex = emptyList(),
                 refreshError = null,
                 dimmed = false
             )
@@ -75,7 +75,7 @@ class UsageScreenTest {
             UsageBody.Loaded(
                 claude = listOf(UsageCard("claude:default", weeklyOnly, "Claude", null)),
                 claudeEnabled = true,
-                codex = null,
+                codex = emptyList(),
                 refreshError = null,
                 dimmed = false
             )
@@ -85,12 +85,41 @@ class UsageScreenTest {
     }
 
     @Test
+    fun aCodexAccountSignedInAsAnotherPointsToItsCard() {
+        val codex = claude.copy(provider = "codex", accountId = "team", label = "business")
+        show(
+            UsageBody.Loaded(
+                claude = emptyList(),
+                claudeEnabled = true,
+                codex = listOf(
+                    UsageCard(
+                        "codex:team",
+                        codex,
+                        "Team",
+                        null,
+                        account = "team",
+                        sameAsTitle = "Codex",
+                        email = "you@example.com"
+                    )
+                ),
+                refreshError = null,
+                dimmed = false
+            )
+        )
+        compose.onNodeWithText(
+            "Signed in as the same ChatGPT account as Codex, so its usage shows on that card.",
+            substring = true
+        ).assertExists()
+        compose.onNodeWithText("BUSINESS").assertDoesNotExist()
+    }
+
+    @Test
     fun claudeReportingOffSaysWhereToTurnItOn() {
         show(
             UsageBody.Loaded(
                 emptyList(),
                 claudeEnabled = false,
-                codex = null,
+                codex = emptyList(),
                 refreshError = null,
                 dimmed = false
             )
@@ -106,7 +135,7 @@ class UsageScreenTest {
             UsageBody.Loaded(
                 emptyList(),
                 claudeEnabled = true,
-                codex = null,
+                codex = emptyList(),
                 refreshError = "The Mac is busy.",
                 dimmed = false
             )

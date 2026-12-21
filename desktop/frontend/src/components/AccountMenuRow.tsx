@@ -1,3 +1,4 @@
+import type { AccountTool } from "../accountTools";
 import { providerMeta } from "../agentStatus";
 import type { AccountUsage } from "../sidebarUsage";
 import { AccountUsageBar } from "./AccountUsageBar";
@@ -5,7 +6,8 @@ import { AccountUsageNumbers } from "./AccountUsageNumbers";
 import { SelectedMark } from "./ui/SelectedMark";
 import { SELECTED_ROW } from "./ui/selectedRow";
 
-interface ClaudeAccountMenuRowProps {
+interface AccountMenuRowProps {
+  tool: AccountTool;
   label: string;
   signedIn: boolean;
   usage: AccountUsage | null;
@@ -19,10 +21,11 @@ interface ClaudeAccountMenuRowProps {
   onClick: () => void;
 }
 
-/** One account in the Claude account menu: its name, then its limits drawn the
+/** One account in an account menu: its name, then its limits drawn the
  *  way the sidebar draws them, so the account with room left can be picked at
  *  a glance. */
-export function ClaudeAccountMenuRow({
+export function AccountMenuRow({
+  tool,
   label,
   signedIn,
   usage,
@@ -31,7 +34,7 @@ export function ClaudeAccountMenuRow({
   sameAsName,
   disabled,
   onClick,
-}: ClaudeAccountMenuRowProps) {
+}: AccountMenuRowProps) {
   return (
     <button
       type="button"
@@ -52,7 +55,7 @@ export function ClaudeAccountMenuRow({
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: signedIn ? providerMeta("claude").color : "var(--text-muted)" }}
+              style={{ backgroundColor: signedIn ? providerMeta(tool).color : "var(--text-muted)" }}
             />
           )}
         </span>

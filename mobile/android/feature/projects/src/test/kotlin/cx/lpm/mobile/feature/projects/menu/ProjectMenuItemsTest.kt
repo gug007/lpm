@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.model.WorkState
@@ -25,6 +28,7 @@ import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.model.builtInWorkStatuses
 import cx.lpm.mobile.feature.projects.project
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +74,40 @@ class ProjectMenuItemsTest {
             .forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Review Changes").performClick()
         assertEquals(listOf("review"), events)
+    }
+
+    private fun showAccounts(project: Project) = compose.setContent {
+        LpmTheme {
+            Box {
+                ContextMenu(expanded = true, onDismissRequest = {}) {
+                    ProjectMenuItems(
+                        state = ProjectMenuUiState(),
+                        project = project,
+                        actions = ProjectMenuActions(
+                            claudeAccount = { ContextMenuItem("Claude Account", onClick = {}) },
+                            codexAccount = { ContextMenuItem("Codex Account", onClick = {}) }
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
+
+    @Test
+    fun codexAccountFollowsClaudeAccount() {
+        showAccounts(storefront)
+        assertTrue(top("Automations") < top("Claude Account"))
+        assertTrue(top("Claude Account") < top("Codex Account"))
+        assertTrue(top("Codex Account") < top("Status"))
+    }
+
+    @Test
+    fun anSshProjectHasNoAccountsHere() {
+        showAccounts(project("far", remote = true))
+        compose.onNodeWithText("Claude Account").assertDoesNotExist()
+        compose.onNodeWithText("Codex Account").assertDoesNotExist()
     }
 
     private fun showRunning(armed: Boolean) = compose.setContent {

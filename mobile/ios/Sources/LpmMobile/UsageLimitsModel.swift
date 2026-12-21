@@ -6,8 +6,8 @@ import Foundation
 // Two units live inside one object: `resetsAt` is unix SECONDS while `updatedAt`
 // is unix MILLIS. Optional fields are omitted from the payload, never null.
 
-/// One tool's latest reading. `accountId` is Claude-only (its per-account config
-/// directory, usually "default"); `label` is the Codex plan or the Claude model
+/// One tool's latest reading. `accountId` names the account it is for (usually
+/// "default"; the Mac leaves it out for Codex's main login); `label` is the Codex plan or the Claude model
 /// display name. `updatedAt` is unix millis, so it is read through NSNumber —
 /// millisecond timestamps overflow a 32-bit bridge. `noFiveHour` marks a plan
 /// with a weekly window and no 5-hour one, whose 5-hour meter is left out.
@@ -31,7 +31,8 @@ struct ProviderLimits {
     }
 }
 
-/// The whole snapshot: entries keyed "codex" or "claude:<accountId>", plus
+/// The whole snapshot: entries keyed "claude:<accountId>", "codex" for Codex's
+/// main login or "codex:<accountId>", plus
 /// whether Claude reporting is switched on for this Mac. Without the flag an
 /// empty map is ambiguous — a Mac with Claude reporting off never reports Claude
 /// windows at all, and the screen has to say so instead of waiting forever.
@@ -75,7 +76,7 @@ struct UsageCard: Identifiable {
     let data: ProviderLimits
     let title: String
     let subtitle: String?
-    /// The Claude account the card reads ("default" for the main login).
+    /// The account the card reads ("default" for the main login).
     var account: String = claudeMainLogin
     /// The earlier account this one shares a login with, which speaks for it.
     var sameAsTitle: String? = nil
@@ -84,9 +85,10 @@ struct UsageCard: Identifiable {
     var id: String { key }
 }
 
-/// A Claude account's card title: its name on the Mac, or its id.
-func claudeTitle(_ id: String, accounts: [ClaudeAccountInfo]) -> String {
-    id == claudeMainLogin ? "Claude" : (accounts.first { $0.id == id }?.name ?? id)
+/// An account's card title: its name on the Mac, or its id; the tool's own name
+/// for the main login.
+private func usageTitle(_ id: String, tool: String, accounts: [any UsageAccount]) -> String {
+    id == claudeMainLogin ? providerMeta(tool).short : (accounts.first { $0.id == id }?.name ?? id)
 }
 
 /// The Claude cards, one per account, ordered by title then key so the list does
@@ -96,20 +98,31 @@ func claudeTitle(_ id: String, accounts: [ClaudeAccountInfo]) -> String {
 /// Mac (its id until the accounts arrive) over its signed-in email, or over its
 /// id when no email is known.
 func claudeCards(_ snapshot: LimitsSnapshot, accounts: [ClaudeAccountInfo]) -> [UsageCard] {
-    guard snapshot.claudeEnabled else { return [] }
-    return snapshot.entries
-        .filter { $0.value.provider == "claude" }
+    snapshot.claudeEnabled ? usageCards(snapshot, tool: "claude", accounts: accounts) : []
+}
+
+/// The Codex cards, likewise. An account that was removed on the Mac is left out
+/// once the accounts have arrived.
+func codexCards(_ snapshot: LimitsSnapshot, accounts: CodexAccounts?) -> [UsageCard] {
+    let known = accounts?.accounts ?? []
+    return usageCards(snapshot, tool: "codex", accounts: known)
+        .filter { card in accounts == nil || card.account == codexMainLogin || known.contains { $0.id == card.account } }
+}
+
+private func usageCards(_ snapshot: LimitsSnapshot, tool: String, accounts: [any UsageAccount]) -> [UsageCard] {
+    snapshot.entries
+        .filter { $0.value.provider == tool }
         .map { key, data -> UsageCard in
             let id = data.accountId.flatMap { $0.isEmpty ? nil : $0 } ?? claudeMainLogin
             let account = accounts.first { $0.id == id }
             let email = account.flatMap { $0.email.isEmpty ? nil : $0.email }
-            let also = accounts.filter { $0.sameAs == id }.map { claudeTitle($0.id, accounts: accounts) }
+            let also = accounts.filter { $0.sameAs == id }.map { usageTitle($0.id, tool: tool, accounts: accounts) }
             let withAlso = { (text: String?) -> String? in
                 also.isEmpty ? text : [text, "also on \(also.joined(separator: ", "))"].compactMap { $0 }.joined(separator: " · ")
             }
-            let sameAsTitle = account?.sameAs.map { claudeTitle($0, accounts: accounts) }
+            let sameAsTitle = account?.sameAs.map { usageTitle($0, tool: tool, accounts: accounts) }
             let named = id != claudeMainLogin && account?.name != nil
-            return UsageCard(key: key, data: data, title: claudeTitle(id, accounts: accounts),
+            return UsageCard(key: key, data: data, title: usageTitle(id, tool: tool, accounts: accounts),
                              subtitle: withAlso(email ?? (named ? id : nil)),
                              account: id, sameAsTitle: sameAsTitle, email: email)
         }

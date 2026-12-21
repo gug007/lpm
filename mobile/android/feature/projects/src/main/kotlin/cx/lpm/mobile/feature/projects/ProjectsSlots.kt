@@ -49,6 +49,9 @@ class ProjectsSlots(
     /** "Claude Account ▸" in a project's menu, when the Mac has accounts (`:feature:claudeaccount`). */
     val claudeAccountMenu: @Composable ColumnScope.(session: SessionKey, project: Project) -> Unit =
         { _, _ -> },
+    /** "Codex Account ▸" beside it (`:feature:claudeaccount`). */
+    val codexAccountMenu: @Composable ColumnScope.(session: SessionKey, project: Project) -> Unit =
+        { _, _ -> },
     /**
      * "Claude Account ▸" in a Claude tab's long press, to continue its conversation on
      * another account (`:feature:claudeaccount`); `working` while its turn runs.

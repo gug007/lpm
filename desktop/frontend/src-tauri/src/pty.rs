@@ -73,6 +73,8 @@ pub struct PtySession {
     /// The Claude account this terminal's shell was started for (`default` for
     /// the main login); None for remote panes and the login pane.
     pub claude_account: Option<String>,
+    /// The same for Codex.
+    pub codex_account: Option<String>,
     writer: Mutex<Box<dyn Write + Send>>,
     // None only on Windows, once the shell has exited and the pseudoconsole
     // was closed to give the reader its EOF (see `close_on_exit`).
@@ -660,14 +662,24 @@ pub(crate) fn env_lacks_locale<I: IntoIterator<Item = (String, String)>>(vars: I
 
 use crate::sys::require_login_shell;
 
+/// The accounts a terminal's agents run as; None for remote panes and the login
+/// pane.
+#[derive(Clone, Default)]
+struct Accounts {
+    claude: Option<String>,
+    codex: Option<String>,
+}
+
 /// Project-level launch inputs resolved once per spawn: root dir, ssh (Some
-/// only when remote), and the Claude account env decision (applied to local
-/// terminals only — the pinned dir is a local path).
+/// only when remote), and the Claude and Codex accounts (applied to local
+/// terminals only — an account's folder is a local path).
 struct SpawnTarget {
     root: String,
     ssh: Option<config::SshSettings>,
     claude_env: config::ClaudeEnv,
-    claude_account: Option<String>,
+    /// The folder of the Codex account it runs as, when that isn't the main one.
+    codex_home: Option<String>,
+    accounts: Accounts,
     /// A plain terminal's chosen shell (shells.rs); None is the login shell.
     shell: Option<crate::shells::Shell>,
     /// Run by the terminal host while the setting has it keep terminals running.
@@ -761,7 +773,15 @@ fn start_internal(
         #[cfg(windows)]
         if let Some(wsl) = crate::wsl::parse(&dir).filter(|_| target.shell.is_none()) {
             let builder = crate::wslterm::builder(app, &wsl, project_name, &id, extra_env);
-            return spawner(target)(app, state, id, project_name, None, None, builder);
+            return spawner(target)(
+                app,
+                state,
+                id,
+                project_name,
+                None,
+                Accounts::default(),
+                builder,
+            );
         }
         let shell = match &target.shell {
             Some(chosen) => {
@@ -841,6 +861,9 @@ fn start_internal(
             }
             config::ClaudeEnv::Inherit => {}
         }
+        if let Some(home) = &target.codex_home {
+            builder.env(crate::codex_accounts::CODEX_HOME_ENV, home);
+        }
         for (k, v) in extra_env {
             builder.env(k, v);
         }
@@ -852,7 +875,7 @@ fn start_internal(
         id,
         project_name,
         ssh.cloned(),
-        target.claude_account.clone(),
+        target.accounts.clone(),
         builder,
     )
 }
@@ -863,7 +886,7 @@ type Spawn = fn(
     String,
     &str,
     Option<config::SshSettings>,
-    Option<String>,
+    Accounts,
     CommandBuilder,
 ) -> Result<String, String>;
 
@@ -886,13 +909,14 @@ fn spawn_with_builder(
     id: String,
     project_name: &str,
     ssh: Option<config::SshSettings>,
-    claude_account: Option<String>,
+    accounts: Accounts,
     builder: CommandBuilder,
 ) -> Result<String, String> {
     let meta = crate::termhosted::Meta {
         project: project_name.to_string(),
         remote: ssh.is_some(),
-        claude_account: claude_account.clone(),
+        claude_account: accounts.claude.clone(),
+        codex_account: accounts.codex.clone(),
     };
     let io = match crate::termkeep::hosting().then(|| {
         // Not before startup has taken back what the host kept, or retired a host
@@ -907,7 +931,7 @@ fn spawn_with_builder(
         }
         None => Io::local(builder)?,
     };
-    put(app, state, id, project_name, ssh, claude_account, io)
+    put(app, state, id, project_name, ssh, accounts, io)
 }
 
 /// `spawn_with_builder` for a terminal that ends when the app does.
@@ -917,11 +941,11 @@ fn spawn_local(
     id: String,
     project_name: &str,
     ssh: Option<config::SshSettings>,
-    claude_account: Option<String>,
+    accounts: Accounts,
     builder: CommandBuilder,
 ) -> Result<String, String> {
     let io = Io::local(builder)?;
-    put(app, state, id, project_name, ssh, claude_account, io)
+    put(app, state, id, project_name, ssh, accounts, io)
 }
 
 fn put(
@@ -930,14 +954,15 @@ fn put(
     id: String,
     project_name: &str,
     ssh: Option<config::SshSettings>,
-    claude_account: Option<String>,
+    accounts: Accounts,
     io: Io,
 ) -> Result<String, String> {
     let terminal = Terminal {
         id: id.clone(),
         project: project_name.to_string(),
         ssh,
-        claude_account,
+        claude_account: accounts.claude,
+        codex_account: accounts.codex,
         cols: 80,
         rows: 24,
         shown: true,
@@ -990,10 +1015,11 @@ fn resolve_restore_cmds(cmd: &str) -> (String, String) {
 
 // --- commands ----------------------------------------------------------------
 
-/// `session_id` is set when the terminal continues an existing Claude
+/// `session_id` is set when the terminal continues an existing Claude or Codex
 /// conversation, which then starts on the account that holds it.
 /// `fixed_account` is set for a scheduled job's terminal: it never switches.
-/// `account` is the one the user moved this tab to, which wins over both.
+/// `account` is the Claude account the user moved this tab to, which wins over
+/// both.
 fn resolve_spawn(
     project_name: &str,
     session_id: Option<&str>,
@@ -1010,12 +1036,20 @@ fn resolve_spawn(
         Some(id) => crate::claude_pool::chosen_spawn_env(project_name, id)?,
         None => crate::claude_pool::spawn_env(project_name, resume, switching),
     };
+    // Finding one of Codex's can take a walk through its folders, so not for a
+    // conversation Claude has.
+    let codex_session = session_id.filter(|_| account.is_none() && !spawn.resumes);
+    let codex = crate::codex_choice::spawn_for(project_name, codex_session);
     let ssh = if info.is_remote { Some(info.ssh) } else { None };
     Ok(SpawnTarget {
         root: info.root,
         ssh,
         claude_env: spawn.env,
-        claude_account: spawn.account,
+        codex_home: codex.home,
+        accounts: Accounts {
+            claude: spawn.account,
+            codex: codex.account,
+        },
         shell: None,
         keep: true,
     })
@@ -1134,19 +1168,70 @@ pub fn start_claude_login(
                 .ok_or_else(|| format!("unknown Claude account: {id}"))?,
         ),
     };
+    start_login(
+        &app,
+        &state,
+        "claude-login",
+        crate::claude_login_cmd::LOGIN_LINE,
+        dir.map(|dir| (config::CLAUDE_CONFIG_DIR_ENV, dir)),
+    )
+}
+
+/// The same for a Codex account, under its own `CODEX_HOME`. `device` signs in
+/// with a code typed into a browser elsewhere, for an account on a paired
+/// computer; a computer nobody sits at always does.
+#[tauri::command(async)]
+pub fn start_codex_login(
+    app: AppHandle,
+    state: State<'_, PtyState>,
+    account_id: String,
+    device: Option<bool>,
+) -> Result<String, String> {
+    let dir = match account_id.as_str() {
+        crate::codex_accounts::MAIN_LOGIN => None,
+        id if crate::codex_accounts::is_registered(id) => Some(
+            crate::codex_accounts::ensure_dir(id)?
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        id => return Err(format!("unknown Codex account: {id}")),
+    };
+    let line = if device == Some(true) || crate::sys::headless() {
+        crate::codex_login::DEVICE_LOGIN_LINE
+    } else {
+        crate::codex_login::LOGIN_LINE
+    };
+    start_login(
+        &app,
+        &state,
+        "codex-login",
+        line,
+        dir.map(|dir| (crate::codex_accounts::CODEX_HOME_ENV, dir)),
+    )
+}
+
+/// An interactive login shell in the home folder that runs `line` and exits,
+/// with `account` set last so an inherited value can't sign in the wrong one.
+fn start_login(
+    app: &AppHandle,
+    state: &State<'_, PtyState>,
+    session: &str,
+    line: &str,
+    account: Option<(&str, String)>,
+) -> Result<String, String> {
     let home = config::expand_home("~");
     if home.is_empty() {
         return Err("no home directory".into());
     }
     let n = state.next_serial();
-    let id = format!("claude-login-{n}");
+    let id = format!("{session}-{n}");
 
     let shell = require_login_shell()?;
     let mut builder = CommandBuilder::new(&shell);
-    // Interactive login shell that runs the login command and exits, so the
-    // account's profile (PATH etc.) is sourced before `claude` is resolved.
+    // Interactive, so the user's profile (PATH etc.) is sourced before the CLI
+    // is looked up.
     builder.arg("-ilc");
-    builder.arg(crate::claude_login_cmd::LOGIN_LINE);
+    builder.arg(line);
     builder.cwd(&home);
     if cfg!(unix) && env_lacks_locale(std::env::vars()) {
         builder.env("LC_CTYPE", "UTF-8");
@@ -1167,15 +1252,13 @@ pub fn start_claude_login(
     // path (`C:/Program Files/Git/login`) unless told not to.
     #[cfg(windows)]
     builder.env("MSYS_NO_PATHCONV", "1");
-    // Pin the login to this account's config dir. Set last so no inherited
-    // CLAUDE_CONFIG_DIR can leak the login into the wrong account's store.
-    if let Some(dir) = dir {
-        builder.env(config::CLAUDE_CONFIG_DIR_ENV, dir);
+    if let Some((name, dir)) = account {
+        builder.env(name, dir);
     }
 
     // The login belongs to its dialog: kept past a quit, it would come back with
     // no tab to claim it.
-    spawn_local(&app, &state, id, "claude-login", None, None, builder)
+    spawn_local(app, state, id, session, None, Accounts::default(), builder)
 }
 
 /// The Claude account a terminal was started for, so a tab can say which
@@ -1184,6 +1267,12 @@ pub fn start_claude_login(
 pub fn terminal_claude_account(state: State<'_, PtyState>, id: String) -> Option<String> {
     let sess = state.sessions.lock().unwrap().get(&id).cloned()?;
     sess.claude_account.clone()
+}
+
+/// The same for Codex.
+#[tauri::command]
+pub fn terminal_codex_account(state: State<'_, PtyState>, id: String) -> Option<String> {
+    session(&state, &id)?.codex_account.clone()
 }
 
 #[tauri::command]
@@ -1388,6 +1477,9 @@ pub struct RemoteTerminal {
     /// that offers moving to another (remote/tab_account.rs).
     #[serde(skip)]
     pub claude_account: Option<String>,
+    /// The same for Codex, listed for a Codex tab.
+    #[serde(skip)]
+    pub codex_account: Option<String>,
 }
 
 pub(crate) fn session(state: &PtyState, id: &str) -> Option<Arc<PtySession>> {
@@ -1445,6 +1537,7 @@ pub fn remote_terminals(state: &PtyState, project: &str) -> Vec<RemoteTerminal> 
             rows: s.rows.load(Ordering::Relaxed),
             remote: s.remote,
             claude_account: s.claude_account.clone(),
+            codex_account: s.codex_account.clone(),
         })
         .collect();
     out.sort_by(|a, b| a.id.cmp(&b.id));

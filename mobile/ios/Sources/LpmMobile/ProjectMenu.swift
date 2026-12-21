@@ -166,6 +166,7 @@ struct ProjectRunControl: View {
                 }
                 // An SSH project's agents run on the other host under its own login.
                 ClaudeAccountMenu(project: project, consentFor: $claudeConsent)
+                CodexAccountMenu(project: project)
             }
             if project.canHaveWorkStatus {
                 WorkStatusMenu(project: project, noteFor: $noteFor)

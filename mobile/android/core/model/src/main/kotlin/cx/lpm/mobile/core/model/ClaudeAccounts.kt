@@ -14,12 +14,12 @@ const val CLAUDE_MAIN_LOGIN = "default"
  * the Mac's Settings › Accounts & usage › Claude.
  */
 data class ClaudeAccountInfo(
-    val id: String,
+    override val id: String,
     val label: String,
     /** The name given on the Mac, which usage cards and rows are titled by. */
-    val name: String?,
-    val signedIn: Boolean,
-    val email: String,
+    override val name: String?,
+    override val signedIn: Boolean,
+    override val email: String,
     /** "max", "pro", "team", "enterprise", or "" when unknown. */
     val plan: String,
     /** Confirmed on the Mac as this person's alone, needed before it takes turns in a list. */
@@ -28,8 +28,8 @@ data class ClaudeAccountInfo(
      * The earlier account signed in as the same Claude account, after a `/login` inside
      * this one picked it; its usage shows on that account's card.
      */
-    val sameAs: String? = null
-) {
+    override val sameAs: String? = null
+) : UsageAccount {
     /** Personal plans take turns without the Mac allowing them first. */
     val personal: Boolean get() = plan == "max" || plan == "pro"
 

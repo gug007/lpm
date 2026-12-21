@@ -5,11 +5,40 @@
 use crate::agent_session_titles::{
     codex_state_databases, compact_fallback, compact_title, threads_columns,
 };
-use crate::agent_sessions::{escape_like, AgentSessionSummary};
+use crate::agent_sessions::{escape_like, AgentSessionSummary, StorePage};
+use crate::codex_accounts::CodexHome;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::Duration;
+
+/// The project's newest threads over every login folder in `homes`.
+pub(crate) fn page(homes: &[CodexHome], cwd: &str, needle: &str, limit: usize) -> StorePage {
+    let rows: Vec<_> = homes
+        .iter()
+        .flat_map(|home| of_home(home, cwd, needle, limit))
+        .collect();
+    // Each folder stops at the page size with no way to tell a full page from
+    // an exhausted store.
+    StorePage {
+        more: rows.len() >= limit,
+        rows,
+    }
+}
+
+/// `summaries` of one login, each naming it.
+pub(crate) fn of_home(
+    home: &CodexHome,
+    cwd: &str,
+    needle: &str,
+    limit: usize,
+) -> Vec<AgentSessionSummary> {
+    let mut rows = summaries(&home.dir, cwd, needle, limit);
+    for row in &mut rows {
+        row.account = Some(home.id.clone());
+    }
+    rows
+}
 
 /// Every resumable thread this project has, newest first.
 pub(crate) fn summaries(

@@ -5,9 +5,13 @@ import { accountLabel, MAIN_LOGIN } from "../../claudePoolText";
 import { relativeTime, shortStamp } from "../../relativeTime";
 import { echoesTitle } from "../../sessionText";
 import type { SessionRow } from "../../agentSessions";
+import { codexAccountLabel } from "../../store/codexAccounts";
+import type { CodexAccount } from "../../types";
 
 interface ResumeSessionRowProps {
   row: SessionRow;
+  // Names the account a Codex conversation resumes on; undefined until known.
+  codexAccounts?: CodexAccount[];
   active: boolean;
   domId: string;
   onHover: (key: string) => void;
@@ -21,10 +25,18 @@ function detailOf(row: SessionRow): string {
   return echoesTitle(row.title, row.preview) ? "" : row.preview;
 }
 
+// The added account a conversation is on, by name; the main login goes unsaid.
+function accountOf(row: SessionRow, codexAccounts?: CodexAccount[]): string | undefined {
+  if (!row.account || row.account === MAIN_LOGIN) return undefined;
+  if (row.provider !== "codex") return accountLabel(row.account);
+  return codexAccounts && codexAccountLabel(row.account, codexAccounts);
+}
+
 // One conversation. The whole row is the button; the age gives up its slot to
 // the remove control on hover, so nothing shifts and no text sits underneath.
 export const ResumeSessionRow = memo(function ResumeSessionRow({
   row,
+  codexAccounts,
   active,
   domId,
   onHover,
@@ -35,6 +47,7 @@ export const ResumeSessionRow = memo(function ResumeSessionRow({
   const openInTab = row.openInTerminalId !== undefined;
   const detail = detailOf(row);
   const dated = row.updatedAt > 0;
+  const account = accountOf(row, codexAccounts);
 
   return (
     <div
@@ -74,9 +87,9 @@ export const ResumeSessionRow = memo(function ResumeSessionRow({
             style={{ backgroundColor: meta.color }}
           />
           <span className="shrink-0 text-[var(--text-secondary)]">{meta.short}</span>
-          {row.account && row.account !== MAIN_LOGIN && (
-            <span className="shrink-0" title="Resumes on this Claude account">
-              · {accountLabel(row.account)}
+          {account && (
+            <span className="shrink-0" title={`Resumes on this ${meta.short} account`}>
+              · {account}
             </span>
           )}
           {row.gitBranch && (

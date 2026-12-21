@@ -18,7 +18,7 @@ class InboundCoverageTest {
         "setProjectAbout", "setCopyPorts", "copyScripts", "setCopyScripts",
         "allowCopyScripts", "linkIcon", "setWorkStatus", "setAutoPull", "file",
         "claudeAccounts",
-        "setClaudeAccount", "sidebarCreateFolder",
+        "setClaudeAccount", "codexAccounts", "setCodexAccount", "sidebarCreateFolder",
         "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk",
         "runAction", "newTerminal", "projects-changed", "status-changed", "git", "gitDiff",
         "gitDiffs", "gitCommit", "gitPush", "gitGenMessage", "gitGenPr", "gitCreatePr", "gitPull",
@@ -79,7 +79,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(263, iosTypes.size)
+        assertEquals(265, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

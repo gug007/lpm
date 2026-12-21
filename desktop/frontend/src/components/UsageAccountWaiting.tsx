@@ -1,7 +1,9 @@
+import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
 import { providerMeta } from "./stats/limitsFormat";
 import { UsageEmptyPanel } from "./UsageEmptyPanel";
 
 interface UsageAccountWaitingProps {
+  tool: AccountTool;
   name: string;
   signedIn: boolean;
   projects: string[];
@@ -15,19 +17,20 @@ function projectList(projects: string[]): string {
   return `${first}, ${second}, or ${rest} other project${rest === 1 ? "" : "s"}`;
 }
 
-function waitingText({ signedIn, projects }: UsageAccountWaitingProps): string {
+function waitingText({ tool, signedIn, projects }: UsageAccountWaitingProps): string {
+  const { name } = ACCOUNT_TOOLS[tool];
   if (!signedIn) {
-    return "This account isn't signed in yet. Sign in under Settings → Accounts & usage, and its usage appears here once Claude replies in a project that uses it.";
+    return `This account isn't signed in yet. Sign in under Settings → Accounts & usage, and its usage appears here once ${name} replies in a project that uses it.`;
   }
   if (projects.length === 0) {
-    return "No project uses this account yet. Choose it as the Claude account in a project's settings, and its usage appears here once Claude replies there.";
+    return `No project uses this account yet. Choose it as the ${name} account in a project's settings, and its usage appears here once ${name} replies there.`;
   }
-  return `Waiting for a Claude reply on this account. Its usage appears here as soon as Claude answers in ${projectList(projects)}.`;
+  return `Waiting for a ${name} reply on this account. Its usage appears here as soon as ${name} answers in ${projectList(projects)}.`;
 }
 
 export function UsageAccountWaiting(props: UsageAccountWaitingProps) {
   return (
-    <UsageEmptyPanel dot={providerMeta("claude").dot} dim name={props.name}>
+    <UsageEmptyPanel dot={providerMeta(props.tool).dot} dim name={props.name}>
       <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
         {waitingText(props)}
       </p>

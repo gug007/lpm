@@ -7,7 +7,7 @@ import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../peer/markers";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
 import type { AICLI } from "../types";
-import { ClaudeAccountMenuRow } from "./ClaudeAccountMenuRow";
+import { AccountMenuRow } from "./AccountMenuRow";
 import { SettingsIcon } from "./icons";
 import { TabAgentList } from "./terminal/TabAgentList";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
@@ -31,7 +31,7 @@ interface AILimitMenuProps {
 export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick, onClose }: AILimitMenuProps) {
   const machine = useClaudeAccountsOf(projectName);
   const slug = peerSlugOf(projectName);
-  const usageOf = useAccountUsage(slug);
+  const usageOf = useAccountUsage(slug, "claude");
   const label = (id: string) => accountLabel(id, machine?.pool, machine?.accounts);
   const ids = accounts && machine ? [MAIN_LOGIN, ...machine.accounts.map((a) => a.id)] : [];
   const onClaude = stop.agent ? ({ cli: "claude", model: "" } as const) : {};
@@ -50,7 +50,8 @@ export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick,
           {ids.map((id) => {
             const signedIn = machine?.statuses[id]?.signedIn !== false;
             return (
-              <ClaudeAccountMenuRow
+              <AccountMenuRow
+                tool="claude"
                 key={id}
                 label={label(id)}
                 signedIn={signedIn}

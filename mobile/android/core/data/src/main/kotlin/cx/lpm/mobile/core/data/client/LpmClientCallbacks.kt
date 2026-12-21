@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.CiFixLoop
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.ComposerAction
@@ -459,6 +460,8 @@ abstract class LpmClientCallbacks {
     var onSetAutoPull: ((project: String, error: String?) -> Unit)? = null
     var onClaudeAccounts: ((accounts: ClaudeAccounts?) -> Unit)? = null
     var onSetClaudeAccount: ((project: String, error: String?) -> Unit)? = null
+    var onCodexAccounts: ((accounts: CodexAccounts?) -> Unit)? = null
+    var onSetCodexAccount: ((project: String, error: String?) -> Unit)? = null
     var onGitCreateBranch: ((project: String, error: String?) -> Unit)? = null
     var onGitAuto: ((project: String, run: GitAutoRun?, error: String?) -> Unit)? = null
     var onGitAutoSwitchBase: (

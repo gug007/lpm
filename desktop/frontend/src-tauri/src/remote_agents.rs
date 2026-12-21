@@ -27,6 +27,18 @@ const DEFAULT_LIMIT: u64 = 40;
 const MAIN_LOGIN: &str = "default";
 const UNTITLED: &str = "Untitled session";
 
+/// The names of the Claude and Codex accounts a past conversation can be on, by
+/// id, which no two share.
+pub fn account_labels() -> HashMap<String, String> {
+    let mut labels = crate::remote_claude::labels();
+    labels.extend(
+        crate::codex_accounts::registered()
+            .into_iter()
+            .map(|a| (a.id, a.label)),
+    );
+    labels
+}
+
 /// Live terminal id -> the past conversation its tab holds, for every agent
 /// the list shows (`resumable` in the tab report). Claude's and Codex's are
 /// also known from their live sessions; Gemini's, OpenCode's and Cursor's only
@@ -157,7 +169,7 @@ pub fn sessions(out: &SyncSender<String>, v: &Value, open: HashMap<String, Strin
         let mut reply = match list_agent_sessions(project.clone(), limit as usize, search) {
             Ok(page) => {
                 let saved = saved_tabs(&project);
-                let labels = crate::remote_claude::labels();
+                let labels = account_labels();
                 let rows: Vec<Value> = page
                     .sessions
                     .iter()

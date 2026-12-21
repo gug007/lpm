@@ -58,19 +58,28 @@ data class ConversationTurnStats(
 /**
  * A conversation's context meter: how full its agent's window is, and which agent it
  * is, for the card that says the rest. [provider]: "claude" or "codex": OpenCode says no
- * window.
+ * window. [codexAccount]: the Codex account the conversation's tab runs as, when the Mac
+ * says.
  */
-data class ConversationMeter(val usage: ConversationUsage, val provider: String) {
+data class ConversationMeter(
+    val usage: ConversationUsage,
+    val provider: String,
+    val codexAccount: String? = null
+) {
     /** The agent as the card names it. */
     val agent: String get() = if (provider == "codex") "Codex" else "Claude"
 
     /**
-     * How much of the plan's week the agent's account has used, from the freshest
-     * reading of [snapshot] for it.
+     * How much of the plan's week the agent's account has used: a Codex tab's own
+     * account, else the freshest reading of [snapshot] for the agent.
      */
     fun weeklyUsed(snapshot: LimitsSnapshot?): Double? {
-        val reading = snapshot?.entries?.values?.filter { it.provider == provider }
-            ?.maxByOrNull { it.updatedAt }
+        val reading = if (provider == "codex" && codexAccount != null) {
+            snapshot?.entries?.get(limitsKey(provider, codexAccount))
+        } else {
+            snapshot?.entries?.values?.filter { it.provider == provider }
+                ?.maxByOrNull { it.updatedAt }
+        }
         return reading?.weekly?.usedPercent?.takeIf { it.isFinite() }
     }
 }

@@ -218,6 +218,23 @@ class WireProjectsTest {
     }
 
     @Test
+    fun codexAccountChoices() {
+        assertFrame("""{ "t": "codexAccounts" }""", Wire.codexAccounts())
+        assertFrame(
+            """{ "t": "setCodexAccount", "project": "api", "account": "team" }""",
+            Wire.setCodexAccount("api", "team")
+        )
+        assertFrame(
+            """{ "t": "setCodexAccount", "project": "api", "account": "" }""",
+            Wire.setCodexAccount("api", "")
+        )
+        assertFrame(
+            """{ "t": "setCodexAccount", "project": "api", "account": null }""",
+            Wire.setCodexAccount("api", null)
+        )
+    }
+
+    @Test
     fun sidebarPin() {
         assertFrame(
             """{ "t": "sidebarPin", "project": "api", "pinned": true }""",

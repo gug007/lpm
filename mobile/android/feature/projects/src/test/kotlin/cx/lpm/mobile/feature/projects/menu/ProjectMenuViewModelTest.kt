@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.menu
 
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.client.sendInput
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.WorkState
@@ -88,13 +89,15 @@ class ProjectMenuViewModelTest {
     }
 
     @Test
-    fun `the menu reads the Claude accounts its Claude Account menu lists`() = runTest {
+    fun `the menu reads the accounts its Claude Account and Codex Account menus list`() = runTest {
         val t = demoSession()
         val vm = subscribed(t)
         assertNull(t.store<ClaudeAccountsStore>().state.value.accounts)
+        assertNull(t.store<CodexAccountsStore>().state.value)
         vm.onAppear()
         t.settle()
         assertTrue(t.store<ClaudeAccountsStore>().state.value.accounts?.hasAdded == true)
+        assertTrue(t.store<CodexAccountsStore>().state.value?.hasAdded == true)
     }
 
     @Test

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle, RefreshCw, X } from "lucide-react";
-import { useAgentLimits, pickProvider } from "../hooks/useAgentLimits";
+import { useAgentLimits } from "../hooks/useAgentLimits";
 import { useUsageMachine } from "../hooks/useUsageMachine";
 import { useEditableHostSettings } from "../peer/useHostSettings";
 import type { MachineClaudeAccounts } from "../peer/hostClaude";
@@ -13,6 +13,7 @@ import { useSettingsStore } from "../store/settings";
 import { sameLoginOf, useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
 import { tokensToday } from "../sidebarUsage";
 import { providerMeta } from "./stats/limitsFormat";
+import { CodexUsageCards } from "./CodexUsageCards";
 import { UsageProviderCard } from "./UsageProviderCard";
 import { UsageEmptyPanel } from "./UsageEmptyPanel";
 import { UsageAccountWaiting } from "./UsageAccountWaiting";
@@ -22,7 +23,7 @@ import { UsageMachineMenu } from "./UsageMachineMenu";
 import { MACHINE } from "../machineWords";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { UsageSameLoginCard } from "./UsageSameLoginCard";
-import { ClaudeLoginModal } from "./ClaudeLoginModal";
+import { AccountLoginModal } from "./AccountLoginModal";
 import { useClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { useClaudeReadingsOn } from "./settings/useClaudeReadings";
 import type { ClaudeAccount } from "../types";
@@ -119,7 +120,6 @@ export function UsageView({ onClose }: UsageViewProps) {
 
   const spentToday = useMemo(() => tokensToday(todayStats), [todayStats]);
 
-  const codex = pickProvider(map, "codex");
   const showClaudeEnable = claudeCards.length === 0 && !enabled;
   const showClaudeWaiting = claudeCards.length === 0 && waitingAccounts.length === 0 && enabled;
   const hasSnapshot = Object.keys(map).length > 0;
@@ -142,6 +142,7 @@ export function UsageView({ onClose }: UsageViewProps) {
     return (
       <UsageSameLoginCard
         key={key}
+        tool="claude"
         name={name}
         email={statuses[id]?.email}
         sameAsName={titleOf(sameAs, accounts)}
@@ -271,6 +272,7 @@ export function UsageView({ onClose }: UsageViewProps) {
                   sameLoginCard(account.id, account.id, account.label) ?? (
                     <UsageAccountWaiting
                       key={account.id}
+                      tool="claude"
                       name={account.label}
                       signedIn={statuses[account.id]?.signedIn ?? true}
                       projects={pinned[account.id] ?? []}
@@ -304,22 +306,7 @@ export function UsageView({ onClose }: UsageViewProps) {
                 </UsageEmptyPanel>
               )}
 
-              {codex ? (
-                <UsageProviderCard
-                  data={codex}
-                  now={now}
-                  title="Codex"
-                  reminders={reminders}
-                  limitKey="codex"
-                />
-              ) : (
-                <UsageEmptyPanel dot={providerMeta("codex").dot} dim name="Codex">
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                    Codex usage appears here automatically the first time you run Codex in a
-                    project.
-                  </p>
-                </UsageEmptyPanel>
-              )}
+              <CodexUsageCards host={host} limits={map} now={now} reminders={reminders} />
             </div>
 
             <UsageSidebarSection tokensToday={spentToday} />
@@ -328,7 +315,8 @@ export function UsageView({ onClose }: UsageViewProps) {
       </div>
 
       {loginAccount && claude && (
-        <ClaudeLoginModal
+        <AccountLoginModal
+          tool="claude"
           account={loginAccount}
           startLogin={claude.startLogin}
           status={{

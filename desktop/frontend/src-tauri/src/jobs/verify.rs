@@ -25,9 +25,9 @@ pub(super) fn run(
     root: &str,
     cmd: &str,
     env: &[(String, String)],
-    claude: &config::ClaudeEnv,
+    accounts: &AgentEnv,
 ) -> Verdict {
-    let checked = run_check(root, cmd, VERIFY_TIMEOUT, Some(key), env, claude);
+    let checked = run_check(root, cmd, VERIFY_TIMEOUT, Some(key), env, accounts);
     if take_canceled(key) {
         return Verdict {
             stopped: true,

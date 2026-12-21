@@ -24,18 +24,19 @@ struct UsageRowsSection: View {
         let inUse = model.claudeAccounts?.inUse(project, parent: project.flatMap { model.parentProject(of: $0) })
         // Switching needs an account beyond the main login, as the Claude Account menu does.
         let switches = project != nil && model.claudeAccounts?.hasAdded == true
-        // As on the desktop, a lone account needs no tag to tell it apart.
-        let tagged = rows.filter { $0.account != nil }.count >= 2
         // An SSH project's agents use no account of this Mac's: the main one stands in.
         let current = (inUse ?? model.claudeAccounts?.inUse(nil, parent: nil))?.current
-        let fold = foldUsageRows(rows, current: current ?? claudeMainLogin)
+        let codexCurrent = codexInUse
+        let marks = UsageAccountMarks(rows: rows, claude: inUse, codex: codexCurrent)
+        let fold = foldUsageRows(rows, current: current ?? claudeMainLogin,
+                                 codexCurrent: codexCurrent ?? codexMainLogin)
 
         if !rows.isEmpty {
             Section {
                 ForEach(unfolded ? fold.shown + fold.folded : fold.shown) { row in
                     UsageRowView(
                         row: row,
-                        mark: tagged ? mark(row, inUse) : nil,
+                        mark: marks.of(row),
                         inUse: inUse,
                         expanded: expanded.contains(row.id),
                         now: now,
@@ -90,11 +91,11 @@ struct UsageRowsSection: View {
         }
     }
 
-    private func mark(_ row: UsageRow, _ inUse: ClaudeInUse?) -> UsageAccountMark? {
-        guard let inUse, let account = row.account else { return nil }
-        if account == inUse.current { return .current }
-        if inUse.standby.contains(account) { return .standby }
-        return nil
+    /// The Codex account new sessions use: the project's, or the main login on the
+    /// projects list. Nil for an SSH project.
+    private var codexInUse: String? {
+        guard let project else { return codexMainLogin }
+        return model.codexAccounts?.inUse(project, parent: model.parentProject(of: project))
     }
 
     private func toggle(_ id: String) {
@@ -132,6 +133,7 @@ extension AppModel {
     /// show them.
     func currentUsageRows(at date: Date) -> [UsageRow] {
         usageRows(usage.snapshot, today: usage.today, accounts: claudeAccounts?.accounts ?? [],
+                  codexAccounts: codexAccounts?.accounts ?? [],
                   now: date.timeIntervalSince1970 * 1000, macNow: usage.macMillis(date))
     }
 }

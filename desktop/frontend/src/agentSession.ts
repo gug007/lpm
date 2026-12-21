@@ -154,6 +154,23 @@ export function claudeResumeSessionId(command: string | undefined): string | und
   return ref?.provider === "claude" ? ref.sessionId : undefined;
 }
 
+// The Codex conversation a command carries on, or forks: a fork reads the
+// original where it is, so it has to start on the account holding it.
+export function codexSourceSessionId(command: string | undefined): string | undefined {
+  const parsed = parseAgentCommand(command);
+  if (parsed?.program !== "codex") return undefined;
+  const { tokens, programIdx } = parsed;
+  if (tokens[programIdx + 1] !== "resume" && tokens[programIdx + 1] !== "fork") return undefined;
+  const sessionId = tokens[programIdx + 2];
+  return sessionId?.startsWith("-") ? undefined : validRef("codex", sessionId)?.sessionId;
+}
+
+// The conversation that decides which account a terminal started for `command`
+// runs on. Undefined leaves it to the project's own choice.
+export function accountSessionId(command: string | undefined): string | undefined {
+  return claudeResumeSessionId(command) ?? codexSourceSessionId(command);
+}
+
 // Which agent conversation a tab belongs to: the live id its SessionStart hook
 // reported, falling back to the resume command until that first event lands.
 export function agentSessionOf(tab: TerminalInstance): AgentSessionRef | null {

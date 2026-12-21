@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { formatTokenCount } from "../agentUsageFormat";
-import { usageRows, type UsageRow } from "../sidebarUsage";
-import { accountNote, type AccountMark, type AccountNote } from "../sidebarUsageNote";
+import { limitsKey, usageRows, type UsageAccount, type UsageRow } from "../sidebarUsage";
+import { accountNote, codexAccountNote, type AccountMark, type AccountNote } from "../sidebarUsageNote";
 import { useAgentLimits } from "../hooks/useAgentLimits";
+import { projectCodexAccount } from "../codexProjectAccount";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
+import { useCodexAccountsOf } from "../hooks/useCodexAccountsOf";
 import { useNow } from "../hooks/useNow";
 import { useOnScreenClaudeTabAccount } from "../hooks/useOnScreenClaudeTabAccount";
 import { useProjectClaudeAccounts } from "../hooks/useProjectClaudeAccounts";
@@ -22,7 +24,6 @@ import { Tooltip } from "./ui/Tooltip";
 
 const HOVER_DELAY_MS = 250;
 const USAGE_POPOVER_WIDTH = 360;
-const CLAUDE_ACCOUNT_ROW = "claude:";
 
 function spentLine(row: UsageRow): string {
   if (row.tokens <= 0) return "";
@@ -47,6 +48,13 @@ const TAG: Record<AccountMark, { text: string; className: string }> = {
       "text-[var(--text-muted)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--text-primary)_20%,transparent)]",
   },
 };
+
+function usageAccounts(
+  accounts: { id: string; label: string }[] = [],
+  statuses: Record<string, { email: string }> = {},
+): UsageAccount[] {
+  return accounts.map((a) => ({ id: a.id, label: a.label, email: statuses[a.id]?.email }));
+}
 
 function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
   const width = row.fraction > 0 ? Math.max(2, Math.round(row.fraction * 100)) : 0;
@@ -105,8 +113,8 @@ function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
   );
 }
 
-// Live plan usage in the sidebar footer: one line per agent CLI — or per Claude
-// account, since each carries its own plan — with when its window comes back,
+// Live plan usage in the sidebar footer: one line per agent CLI — or per account
+// of it, since each carries its own plan — with when its window comes back,
 // over a two-lane bar of how much of that window and the other one is gone (the
 // thin lower lane). A tool that has no window yet falls back
 // to what it spent today, so a row never goes blank. Hovering a row opens the
@@ -115,7 +123,8 @@ function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
 // account listed, the selected project's account carries an "in use" tag and
 // the rest of its pool a "pool" tag. A Claude tab on screen that runs on
 // another account tags that one "this tab", and the project's then reads
-// "new tabs". Right-clicking an account row switches to that account.
+// "new tabs". Right-clicking an account row switches to that account. Codex's
+// accounts carry only the "in use" tag, as a project has one of them at a time.
 export function SidebarUsage({ onOpen, collapsed = false }: { onOpen: () => void; collapsed?: boolean }) {
   const enabled = useSettingsStore((s) => s.usageInSidebar ?? true);
   const seen = enabled && !collapsed;
@@ -135,16 +144,17 @@ export function SidebarUsage({ onOpen, collapsed = false }: { onOpen: () => void
   const [menu, setMenu] = useState<{ account: string; label: string; x: number; y: number } | null>(null);
   const timer = useRef<number | null>(null);
 
+  const codexMachine = useCodexAccountsOf(enabled ? selected : null);
   const claudeAccounts = machine?.accounts;
-  const accountStatuses = machine?.statuses;
+  const claudeStatuses = machine?.statuses;
+  const codexAccounts = codexMachine?.accounts;
+  const codexStatuses = codexMachine?.statuses;
   const accounts = useMemo(
-    () =>
-      (claudeAccounts ?? []).map((a) => ({
-        id: a.id,
-        label: a.label,
-        email: accountStatuses?.[a.id]?.email,
-      })),
-    [claudeAccounts, accountStatuses],
+    () => ({
+      claude: usageAccounts(claudeAccounts, claudeStatuses),
+      codex: usageAccounts(codexAccounts, codexStatuses),
+    }),
+    [claudeAccounts, claudeStatuses, codexAccounts, codexStatuses],
   );
 
   const rows = useMemo(
@@ -172,25 +182,25 @@ export function SidebarUsage({ onOpen, collapsed = false }: { onOpen: () => void
 
   if (rows.length === 0) return null;
 
-  const accountRows = rows.filter((row) => row.id.startsWith(CLAUDE_ACCOUNT_ROW)).length;
+  const selectedProject = projects.find((p) => p.name === selected);
+  const codexInUse = selectedProject ? projectCodexAccount(selectedProject, projects, codexAccounts ?? []) : null;
   // An account with no row has nowhere to carry "this tab", and "new tabs"
   // without it would read as if nothing were in use.
   const tabAccount =
-    onScreenAccount && rows.some((row) => row.id === CLAUDE_ACCOUNT_ROW + onScreenAccount) ? onScreenAccount : null;
+    onScreenAccount && rows.some((row) => row.id === limitsKey("claude", onScreenAccount)) ? onScreenAccount : null;
   const noteFor = (row: UsageRow): AccountNote | undefined => {
-    if (!selected || accountRows < 2 || !row.id.startsWith(CLAUDE_ACCOUNT_ROW)) return undefined;
+    if (!selected || !row.account || !row.split) return undefined;
     const name = displayNameForProjectName(selected, projects);
-    return accountNote(
-      row.id.slice(CLAUDE_ACCOUNT_ROW.length),
-      inUse,
-      tabAccount,
-      machineName ? `${name} on ${machineName}` : name,
-    );
+    const project = machineName ? `${name} on ${machineName}` : name;
+    return row.provider === "codex"
+      ? codexAccountNote(row.account, codexInUse, project)
+      : accountNote(row.account, inUse, tabAccount, project);
   };
 
   return (
     <div className="flex flex-col gap-0.5 px-2 pb-0.5 pt-1">
       {rows.map((row) => {
+        const { account } = row;
         const note = noteFor(row);
         const button = (
           <button
@@ -199,11 +209,10 @@ export function SidebarUsage({ onOpen, collapsed = false }: { onOpen: () => void
             onMouseEnter={(e) => row.data && open(row.id, e.currentTarget)}
             onMouseLeave={close}
             onContextMenu={
-              row.id.startsWith(CLAUDE_ACCOUNT_ROW)
+              row.provider === "claude" && account
                 ? (e) => {
                     e.preventDefault();
                     close();
-                    const account = row.id.slice(CLAUDE_ACCOUNT_ROW.length);
                     setMenu({ account, label: row.label, x: e.clientX, y: e.clientY });
                   }
                 : undefined

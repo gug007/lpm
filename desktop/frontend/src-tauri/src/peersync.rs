@@ -1003,7 +1003,7 @@ pub fn read_item(kind: &str, name: &str) -> Result<WireItem, String> {
     let path = read_path(kind, name)?;
     let mut bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     if kind == "project" {
-        bytes = without_account_list(bytes);
+        bytes = without_accounts(bytes);
     }
     let mtime = mtime_millis(&path);
     let secret = (kind == "global" && name == crate::telegramlink::FILE)
@@ -1028,18 +1028,19 @@ pub fn read_item(kind: &str, name: &str) -> Result<WireItem, String> {
     })
 }
 
-/// A project's own Claude account list names accounts on this Mac only. The
-/// receiver keeps its own anyway, and an older build that doesn't know the key
-/// as machine-local would store this Mac's list and never match digests again,
-/// so it is not sent.
-fn without_account_list(bytes: Vec<u8>) -> Vec<u8> {
+/// A project's own Claude account list and Codex account name accounts on this
+/// Mac only. The receiver keeps its own anyway, and an older build that doesn't
+/// know the keys as machine-local would store this Mac's and never match
+/// digests again, so they are not sent.
+fn without_accounts(bytes: Vec<u8>) -> Vec<u8> {
     let Ok(mut y) = serde_norway::from_slice::<serde_norway::Value>(&bytes) else {
         return bytes;
     };
-    let removed = y
-        .as_mapping_mut()
-        .and_then(|m| m.remove(serde_norway::Value::String("claudeAccounts".into())))
-        .is_some();
+    let removed = y.as_mapping_mut().is_some_and(|m| {
+        ["claudeAccounts", "codexAccount"]
+            .map(|key| m.remove(serde_norway::Value::String(key.into())).is_some())
+            .contains(&true)
+    });
     match removed.then(|| serde_norway::to_string(&y)).transpose() {
         Ok(Some(out)) => out.into_bytes(),
         _ => bytes,
@@ -1375,17 +1376,14 @@ mod tests {
     }
 
     #[test]
-    fn the_account_list_is_neither_compared_nor_sent() {
-        let own = "name: web\nroot: /x\nclaudeAccounts: [work, default]\nservices:\n  api:\n    cmd: run\n";
+    fn the_accounts_are_neither_compared_nor_sent() {
+        let own = "name: web\nroot: /x\nclaudeAccounts: [work, default]\ncodexAccount: work\nservices:\n  api:\n    cmd: run\n";
         let none = "name: web\nroot: /x\nservices:\n  api:\n    cmd: run\n";
         assert_eq!(digest(own), digest(none));
-        let sent = String::from_utf8(without_account_list(own.as_bytes().to_vec())).unwrap();
-        assert!(!sent.contains("claudeAccounts"));
+        let sent = String::from_utf8(without_accounts(own.as_bytes().to_vec())).unwrap();
+        assert!(!sent.contains("claudeAccounts") && !sent.contains("codexAccount"));
         assert_eq!(digest(&sent), digest(none));
-        assert_eq!(
-            without_account_list(none.as_bytes().to_vec()),
-            none.as_bytes()
-        );
+        assert_eq!(without_accounts(none.as_bytes().to_vec()), none.as_bytes());
     }
 
     #[test]

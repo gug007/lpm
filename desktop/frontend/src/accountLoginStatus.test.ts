@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signedInLine } from "./claudeLoginStatus";
+import { signedInLine } from "./accountLoginStatus";
 
 describe("signedInLine", () => {
   it("names the account and its plan", () => {

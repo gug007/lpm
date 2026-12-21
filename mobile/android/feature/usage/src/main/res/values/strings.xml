@@ -129,6 +129,7 @@
     <string name="usage_reading">Reading…</string>
     <string name="usage_read_hint">Claude reports usage only when it replies; this asks it for one short reply.</string>
     <string name="usage_same_login">Signed in as the same Claude account as %1$s, so its usage shows on that card.</string>
+    <string name="usage_same_login_codex">Signed in as the same ChatGPT account as %1$s, so its usage shows on that card.</string>
     <string name="usage_same_login_hint">Sign it in again in lpm on your Mac.</string>
 
     <!-- Usage rows -->

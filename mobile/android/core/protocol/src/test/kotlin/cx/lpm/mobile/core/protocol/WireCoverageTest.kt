@@ -20,7 +20,8 @@ class WireCoverageTest {
         "copyScripts", "setCopyScripts", "allowCopyScripts",
         "linkIcon", "readFile",
         "setWorkStatus", "setAutoPull",
-        "claudeAccounts", "setClaudeAccount", "sidebarCreateFolder", "sidebarRenameFolder",
+        "claudeAccounts", "setClaudeAccount", "codexAccounts", "setCodexAccount",
+        "sidebarCreateFolder", "sidebarRenameFolder",
         "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk", "start", "stop", "toggleService",
         "ping", "apnsToken", "git", "gitDiff", "gitDiffs", "gitCommit", "gitPush", "gitGenMessage",
         "gitGenPr", "gitCreatePr", "gitPull", "gitFetch", "gitAutoPullUndo", "gitBranches",
@@ -70,7 +71,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(258, iosBuilders.toSet().size)
+        assertEquals(260, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

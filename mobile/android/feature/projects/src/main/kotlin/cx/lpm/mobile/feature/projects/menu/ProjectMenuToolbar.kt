@@ -219,7 +219,8 @@ fun ProjectMenuToolbar(
             discard = { dialog = MenuDialog.Discard }
         ),
         ci = { CiMenuItem(checks, onClick = { checksOpen = true }) },
-        claudeAccount = { slots.claudeAccountMenu(this, session, live) }
+        claudeAccount = { slots.claudeAccountMenu(this, session, live) },
+        codexAccount = { slots.codexAccountMenu(this, session, live) }
     )
     Box(modifier) {
         MenuButtons(

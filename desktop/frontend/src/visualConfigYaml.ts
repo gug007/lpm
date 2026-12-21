@@ -57,6 +57,7 @@ export interface ConfigForm {
   // The project's own account list; null when the key is absent. An empty list
   // on a copy means "the main accounts, not the parent's choice".
   claudeAccounts: string[] | null;
+  codexAccount: string | null;
   hasSsh: boolean;
   services: ServiceEntry[];
   actions: ActionEntry[];
@@ -95,6 +96,7 @@ export function parseYaml(yaml: string): ConfigForm {
       : typeof raw.claudeAccounts === "string"
         ? [raw.claudeAccounts]
         : null,
+    codexAccount: typeof raw.codexAccount === "string" ? raw.codexAccount : null,
     hasSsh: isPlainObject(raw.ssh),
     services: Object.entries((raw.services as Record<string, unknown>) || {}).map(([key, v]) => {
       const base = parseEntry(key, v);
@@ -193,6 +195,8 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
   else doc.claudeAccount = form.claudeAccount;
   if (form.claudeAccounts === null) delete doc.claudeAccounts;
   else doc.claudeAccounts = form.claudeAccounts;
+  if (form.codexAccount === null) delete doc.codexAccount;
+  else doc.codexAccount = form.codexAccount;
 
   const origSvcs = isPlainObject(doc.services) ? doc.services : {};
   const svcs: Record<string, unknown> = {};

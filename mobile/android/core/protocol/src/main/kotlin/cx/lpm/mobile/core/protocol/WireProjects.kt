@@ -183,6 +183,14 @@ sealed interface WireProjects {
         if (confirm.isNotEmpty()) putStrings("confirm", confirm)
     }
 
+    fun codexAccounts(): String = frame("codexAccounts")
+
+    /** Set a project's Codex account; "" is the main login, null follows its parent. */
+    fun setCodexAccount(project: String, account: String?): String = frame("setCodexAccount") {
+        put("project", project)
+        put("account", account)
+    }
+
     fun sidebarCreateFolder(name: String): String = frame("sidebarCreateFolder") {
         put("name", name)
     }

@@ -22,6 +22,8 @@ pub struct Meta {
     pub remote: bool,
     #[serde(default)]
     pub claude_account: Option<String>,
+    #[serde(default)]
+    pub codex_account: Option<String>,
 }
 
 /// The exit code a terminal reports when its host went away under it.

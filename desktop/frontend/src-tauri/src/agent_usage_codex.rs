@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn usage_delta(current: TokenUsage, previous: TokenUsage) -> TokenUsage {
     fn delta(current: u64, previous: u64) -> u64 {
@@ -73,16 +73,20 @@ fn trim_replayed_history(events: &mut Vec<UsageEvent>, forked: bool) {
     }
 }
 
+/// The rollouts of every Codex login on this computer, written to since `cutoff`.
+pub(crate) fn codex_rollouts(cutoff: Option<i64>) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for home in crate::codex_accounts::homes() {
+        collect_jsonl_files(&home.dir.join("sessions"), cutoff, &mut files);
+    }
+    files
+}
+
 pub(crate) fn collect_codex_events(
     matcher: &ProjectMatcher,
     cutoff: Option<i64>,
 ) -> (Vec<UsageEvent>, usize) {
-    let root = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".codex")
-        .join("sessions");
-    let mut files = Vec::new();
-    collect_jsonl_files(&root, cutoff, &mut files);
+    let files = codex_rollouts(cutoff);
     let file_count = files.len();
     let events = parse_files_parallel(files, |path| parse_codex_file(path, matcher, cutoff));
     (events, file_count)

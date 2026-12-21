@@ -15,7 +15,7 @@ const TONES: Record<AccountChip["tone"], string> = {
   muted: "bg-[var(--bg-active)] text-[var(--text-muted)]",
 };
 
-interface ClaudeAccountListRowProps {
+interface AccountListRowProps {
   label: string;
   signedIn: boolean;
   planLabel?: string;
@@ -33,9 +33,9 @@ interface ClaudeAccountListRowProps {
   menu?: ReactNode;
 }
 
-/** One account in Settings → Claude accounts: who it is, where it stands for
+/** One account in Settings → Accounts & usage: who it is, where it stands for
  *  new sessions, its usage, and what can be done with it. */
-export function ClaudeAccountListRow({
+export function AccountListRow({
   label,
   signedIn,
   planLabel,
@@ -48,7 +48,7 @@ export function ClaudeAccountListRow({
   rename,
   actions,
   menu,
-}: ClaudeAccountListRowProps) {
+}: AccountListRowProps) {
   return (
     <div className="flex items-center gap-2.5 px-4 py-2.5 text-sm">
       {handle}

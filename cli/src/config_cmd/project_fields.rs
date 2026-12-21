@@ -6,14 +6,16 @@ use std::path::{Component, Path};
 
 const WORK_STATES: [&str; 4] = ["in_progress", "blocked", "done", "custom"];
 
-// The app turns an id into a directory name under ~/.lpm/claude-accounts; an
-// empty id means the main login and stops a duplicate inheriting its parent's.
-pub(super) fn validate_claude_account(root: &Mapping, report: &mut Report) {
-    if !root.contains_key(Value::String("claudeAccount".into())) {
+// `claudeAccount` or `codexAccount`. The app turns an id into a directory name
+// under ~/.lpm/claude-accounts or ~/.lpm/codex-accounts; an empty id means the
+// main login and stops a duplicate inheriting its parent's.
+pub(super) fn validate_account(root: &Mapping, key: &str, report: &mut Report) {
+    if !root.contains_key(Value::String(key.into())) {
         return;
     }
-    validate_string_field(root, "claudeAccount", "config.claudeAccount", report);
-    let Some(id) = string_at(root, "claudeAccount") else {
+    let field = format!("config.{key}");
+    validate_string_field(root, key, &field, report);
+    let Some(id) = string_at(root, key) else {
         return;
     };
     if !id
@@ -21,7 +23,7 @@ pub(super) fn validate_claude_account(root: &Mapping, report: &mut Report) {
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
         report.error(
-            "config.claudeAccount",
+            &field,
             "expected an account id of letters, digits, '-' or '_'",
         );
     }

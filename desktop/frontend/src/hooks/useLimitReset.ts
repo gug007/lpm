@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ClaudeLimitsAccount, TerminalClaudeAccount } from "../../bridge/commands";
+import {
+  ClaudeLimitsAccount,
+  CodexLimitsAccount,
+  TerminalClaudeAccount,
+  TerminalCodexAccount,
+} from "../../bridge/commands";
 import { peerSlugOf } from "../peer/markers";
 import { useAgentLimits } from "./useAgentLimits";
 import { limitResetFor, limitsEntryFor, type LimitAgent, type LimitReset } from "../sendLater/limitReset";
@@ -18,12 +23,14 @@ export function useLimitReset(
   const [account, setAccount] = useState<string | null>(null);
 
   useEffect(() => {
-    if (agent !== "claude") return;
+    if (!agent) return;
     let alive = true;
-    const own = terminalId ? TerminalClaudeAccount(terminalId).catch(() => null) : Promise.resolve(null);
+    const [ofTerminal, ofProject] =
+      agent === "claude" ? [TerminalClaudeAccount, ClaudeLimitsAccount] : [TerminalCodexAccount, CodexLimitsAccount];
+    const own = terminalId ? ofTerminal(terminalId).catch(() => null) : Promise.resolve(null);
     own
-      .then((id) => id || ClaudeLimitsAccount(projectName))
-      .then((id: string) => alive && setAccount(id || "default"))
+      .then((id) => id || ofProject(projectName))
+      .then((id: string | null) => alive && setAccount(id || "default"))
       .catch(() => alive && setAccount("default"));
     return () => {
       alive = false;
@@ -31,7 +38,7 @@ export function useLimitReset(
   }, [projectName, agent, terminalId]);
 
   return useMemo(() => {
-    if (!agent || (agent === "claude" && account === null)) return null;
-    return limitResetFor(limitsEntryFor(limits, agent, account ?? "default"), agent, now);
+    if (!agent || account === null) return null;
+    return limitResetFor(limitsEntryFor(limits, agent, account), agent, now);
   }, [limits, agent, account, now]);
 }

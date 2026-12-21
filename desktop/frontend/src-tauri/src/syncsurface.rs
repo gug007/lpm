@@ -171,11 +171,12 @@ pub(crate) const PER_MACHINE_KEYS: [&str; 13] = [
 
 /// Project YAML keys stripped before the portable digest and preserved locally on
 /// apply — the machine-specific parts a synced project must not carry between Macs.
-pub(crate) const PROJECT_LOCAL_KEYS: [&str; 8] = [
+pub(crate) const PROJECT_LOCAL_KEYS: [&str; 9] = [
     "root",
     "ssh",
     "claudeAccount",
     "claudeAccounts",
+    "codexAccount",
     "parent_name",
     "worktree",
     "worktree_branch",
@@ -340,6 +341,7 @@ mod tests {
                 "ssh",
                 "claudeAccount",
                 "claudeAccounts",
+                "codexAccount",
                 "parent_name",
                 "worktree",
                 "worktree_branch",

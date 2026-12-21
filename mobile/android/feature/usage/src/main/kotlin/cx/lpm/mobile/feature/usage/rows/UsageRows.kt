@@ -2,11 +2,15 @@ package cx.lpm.mobile.feature.usage.rows
 
 import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
+import cx.lpm.mobile.core.model.CODEX_MAIN_LOGIN
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
+import cx.lpm.mobile.core.model.CodexAccountInfo
 import cx.lpm.mobile.core.model.LimitWindow
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.ProviderLimits
+import cx.lpm.mobile.core.model.UsageAccount
 import cx.lpm.mobile.core.model.UsageBreakdown
+import cx.lpm.mobile.core.model.limitsKey
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.usage.stats.formatTokenCount
 import cx.lpm.mobile.feature.usage.usage.STALE_MS
@@ -16,11 +20,11 @@ import kotlin.math.roundToLong
 /**
  * One line of the usage rows under the projects list and a project's screen — the
  * desktop sidebar's `usageRows` (sidebarUsage.ts): one line per agent CLI, or per
- * Claude account once more than one is in play, with when its window comes back over
- * a bar of how much of it is gone.
+ * account of it once more than one is in play, with when its window comes back over a
+ * bar of how much of it is gone.
  */
 data class UsageRow(
-    /** The account for a Claude row ("claude:<id>"), the tool otherwise. */
+    /** Its account's key in the snapshot, or the tool while it has reported nothing. */
     val id: String,
     val provider: String,
     val label: String,
@@ -65,6 +69,14 @@ data class UsageRow(
         null
     }
 
+    /** The same for a Codex account. */
+    val codexAccount: String?
+        get() = when {
+            id == "codex" -> CODEX_MAIN_LOGIN
+            id.startsWith(CODEX_PREFIX) -> id.removePrefix(CODEX_PREFIX)
+            else -> null
+        }
+
     /** "1.2M spent today · 3 sessions", or null when nothing was spent. */
     val spentLine: String?
         get() {
@@ -82,6 +94,7 @@ data class UsageLane(val fraction: Double) {
 }
 
 private const val CLAUDE_PREFIX = "claude:"
+private const val CODEX_PREFIX = "codex:"
 private val UsageTools = listOf("claude", "codex")
 
 /**
@@ -107,8 +120,8 @@ private data class Candidate(
 )
 
 /**
- * One row per agent CLI — or per Claude account, once more than one is in play — in
- * a fixed order so rows never swap places under a finger. A tool appears once it has a
+ * One row per agent CLI — or per account of it, once more than one is in play — in a
+ * fixed order so rows never swap places under a finger. A tool appears once it has a
  * usage window or has spent something today.
  *
  * [now] is the phone's clock, against which the tools' own `resetsAt` stamps are
@@ -119,12 +132,17 @@ fun usageRows(
     today: AgentStats?,
     accounts: List<ClaudeAccountInfo>,
     now: Double,
-    macNow: Double
+    macNow: Double,
+    codexAccounts: List<CodexAccountInfo> = emptyList()
 ): List<UsageRow> {
     val entries = snapshot?.entries?.values?.toList().orEmpty()
     val candidates = buildList {
         for (provider in UsageTools) {
-            val identities = identitiesFor(provider, entries, accounts)
+            val identities = identitiesFor(
+                provider,
+                entries,
+                if (provider == "claude") accounts else codexAccounts
+            )
             val split = identities.size > 1
             // The day's spend is counted per tool, not per account, so it only stands in
             // for a tool that shows a single row.
@@ -192,29 +210,20 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
     )
 }
 
-private fun identitiesFor(
-    provider: String,
-    entries: List<ProviderLimits>,
-    accounts: List<ClaudeAccountInfo>
-): List<UsageIdentity> {
-    if (provider == "claude") return claudeIdentities(entries, accounts)
-    val latest = entries.filter { it.provider == provider }.maxByOrNull { it.updatedAt }
-    return listOf(UsageIdentity(id = provider, name = providerMeta(provider).short, data = latest))
-}
-
 /**
- * One identity per Claude account the person has: every account that reported, plus
+ * One identity per account of a tool the person has: every account that reported, plus
  * the ones added on the Mac that have not run yet. Two accounts mean two rows — they
  * burn down separately.
  */
-private fun claudeIdentities(
+private fun identitiesFor(
+    provider: String,
     entries: List<ProviderLimits>,
-    accounts: List<ClaudeAccountInfo>
+    accounts: List<UsageAccount>
 ): List<UsageIdentity> {
     val registered = accounts.filter { it.id != CLAUDE_MAIN_LOGIN }
     val known = registered.map { it.id }.toSet()
     val reported = mutableMapOf<String, ProviderLimits>()
-    for (entry in entries.filter { it.provider == "claude" }) {
+    for (entry in entries.filter { it.provider == provider }) {
         val id = entry.accountId?.ifEmpty { null } ?: CLAUDE_MAIN_LOGIN
         // An account no longer on the Mac can never report again; its last reading
         // would linger as a row named by a raw id.
@@ -223,21 +232,14 @@ private fun claudeIdentities(
         if (prev != null && prev.updatedAt >= entry.updatedAt) continue
         reported[id] = entry
     }
-    if (reported.isEmpty()) {
-        return listOf(UsageIdentity(id = "claude", name = providerMeta("claude").short))
-    }
+    val tool = providerMeta(provider).short
+    if (reported.isEmpty()) return listOf(UsageIdentity(id = provider, name = tool))
     val ids = registered.map { it.id } + listOfNotNull(CLAUDE_MAIN_LOGIN.takeIf { it in reported })
     return ids.map { id ->
         val account = registered.firstOrNull { it.id == id }
         UsageIdentity(
-            id = CLAUDE_PREFIX + id,
-            name = if (id ==
-                CLAUDE_MAIN_LOGIN
-            ) {
-                providerMeta("claude").short
-            } else {
-                account?.name ?: id
-            },
+            id = limitsKey(provider, id),
+            name = if (id == CLAUDE_MAIN_LOGIN) tool else account?.name ?: id,
             subtitle = account?.email?.ifEmpty { null },
             data = reported[id]
         )

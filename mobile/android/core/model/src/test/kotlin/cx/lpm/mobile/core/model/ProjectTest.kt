@@ -143,6 +143,17 @@ class ProjectTest {
     }
 
     @Test
+    fun theCodexAccountTellsTheMainLoginFromFollowingTheParent() {
+        assertNull(Project.parse(obj("{}")).codexAccount)
+        assertNull(Project.parse(obj("""{"codexAccount": null}""")).codexAccount)
+        assertEquals("", Project.parse(obj("""{"codexAccount": ""}""")).codexAccount)
+        val team = Project.parse(obj("""{"codexAccount": "team"}"""))
+        assertEquals("team", team.codexAccount)
+        assertEquals("", team.withCodexAccount("").codexAccount)
+        assertNull(team.withCodexAccount(null).codexAccount)
+    }
+
+    @Test
     fun copiesKeepEverythingElse() {
         val p = Project.parse(storefront)
         val entry = StatusEntry("k", "Done", 0, 1, "", 0, 0)

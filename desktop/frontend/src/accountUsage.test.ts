@@ -17,7 +17,7 @@ const limits = {
 
 describe("accountUsage", () => {
   it("leads with the week, over a lane for the 5-hour window", () => {
-    expect(accountUsage(limits, "work", NOW)).toMatchObject({
+    expect(accountUsage(limits, "work", NOW, "weekly", "claude")).toMatchObject({
       percentText: "96%",
       detail: "2d",
       lane: { fraction: 0.41 },
@@ -27,11 +27,11 @@ describe("accountUsage", () => {
   });
 
   it("leads with the window chosen for the sidebar", () => {
-    expect(accountUsage(limits, "work", NOW, "fiveHour")?.percentText).toBe("41%");
+    expect(accountUsage(limits, "work", NOW, "fiveHour", "claude")?.percentText).toBe("41%");
   });
 
   it("is nothing for an account without a reading", () => {
-    expect(accountUsage(limits, "side", NOW)).toBeNull();
+    expect(accountUsage(limits, "side", NOW, "weekly", "claude")).toBeNull();
   });
 });
 

@@ -69,7 +69,7 @@ object ConversationLimit {
         val unread = mutableListOf<ClaudeAccountInfo>()
         for (account in accounts) {
             if (account.id == current || !account.signedIn) continue
-            val entry = snapshot?.entries?.get("claude:${account.id}")
+            val entry = snapshot?.entries?.get(limitsKey("claude", account.id))
             val worst = listOfNotNull(entry?.fiveHour, entry?.weekly)
                 .filter {
                     it.usedPercent.isFinite() &&

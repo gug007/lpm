@@ -1,7 +1,8 @@
 // Process primitives with one meaning on every platform. Unix gets the signal it
 // always got; Windows has no signals or process groups, so "terminate" and
 // "kill" both end the process, and a group is the process tree under its leader.
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -115,6 +116,29 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     no_window(&mut cmd);
     cmd.args(guard);
     cmd
+}
+
+/// Run `cmd` with nothing attached; false when it fails or takes longer than
+/// `timeout`, which ends it.
+pub fn succeeds_within(mut cmd: Command, timeout: Duration) -> bool {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let Ok(mut child) = cmd.spawn() else {
+        return false;
+    };
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                kill(child.id());
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
 }
 
 /// Git takes a folder laid out like a bare repository for one and runs commands

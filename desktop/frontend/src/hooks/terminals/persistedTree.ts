@@ -7,7 +7,7 @@ import {
 } from "../../../bridge/commands";
 import { askHostFollows } from "../../peer/hostFollows";
 import { isPeerMarked } from "../../peer/markers";
-import { claudeResumeSessionId } from "../../agentSession";
+import { accountSessionId } from "../../agentSession";
 import {
   type PersistedPaneNode,
   type PersistedTab,
@@ -149,11 +149,11 @@ async function reifyTab(t: PersistedTab, projectName: string): Promise<ReifiedTa
   return { id: await startFresh(t, projectName), adopted: false };
 }
 
-// A tab that continues a Claude conversation restarts on the account holding
-// it, whatever account new sessions in the project use now. One whose agent was
+// A tab that continues a conversation restarts on the account holding it,
+// whatever account new sessions in the project use now. One whose agent was
 // quit continues nothing.
 function startFresh(t: PersistedTab, projectName: string): Promise<string> {
-  return startTabTerminal(projectName, t, t.agentEnded ? undefined : claudeResumeSessionId(t.resumeCmd));
+  return startTabTerminal(projectName, t, t.agentEnded ? undefined : accountSessionId(t.resumeCmd));
 }
 
 // A tab's pty as the tab last ran: in the folder it moved with, else as its
