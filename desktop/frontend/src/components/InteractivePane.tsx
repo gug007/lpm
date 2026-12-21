@@ -27,7 +27,9 @@ import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { replayKeptTerminal } from "./terminal/keptReplay";
-import { handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
+import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
+import { selectionCopyKey } from "./terminal/selectionCopyKey";
+import { numpadEnterAsEnter } from "./terminal/numpadEnter";
 import { handleMacLineEdit, terminalYieldsToApp } from "./terminal/terminalKeys";
 import { readBackendImage, readPasteContent } from "./terminal/clipboardRead";
 import { isLinux, isMac, isWindows } from "../platform";
@@ -713,10 +715,14 @@ function createInteractiveSession(
     return true;
   };
 
+  const handleSelectionCopyKey = selectionCopyKey(term, () => copyTerminalSelection(term, serialize));
+
   // Intercept Cmd+key combos before kitty keyboard protocol encodes them.
   // Without this, Cmd+V/C/etc. are sent as CSI u sequences instead of
   // triggering paste/copy/other OS-level shortcuts.
   term.attachCustomKeyEventHandler((e) => {
+    numpadEnterAsEnter(e);
+    if (handleSelectionCopyKey(e)) return false;
     if (handleCopyShortcut(e, term, serialize)) return false;
     if (handleSelectAllShortcut(e, term)) return false;
     if (
