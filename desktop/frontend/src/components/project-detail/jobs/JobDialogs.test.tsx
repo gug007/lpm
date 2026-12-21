@@ -38,12 +38,16 @@ let root: Root;
 const job: JobInfo = { id: "triage", label: "Support triage", valid: true, enabled: true };
 const editing: JobEditing = { mode: "edit", project: "shop", job };
 
-const show = (onCloseEditor: () => void = () => {}) =>
+const show = (
+  onCloseEditor: () => void = () => {},
+  over: { editing?: JobEditing; editingRunning?: boolean } = {},
+) =>
   act(async () => {
     root.render(
       <JobDialogs
         projects={[]}
-        editing={editing}
+        editing={over.editing ?? editing}
+        editingRunning={over.editingRunning ?? false}
         onCloseEditor={onCloseEditor}
         onSaved={() => {}}
         actionsFor={() => []}
@@ -104,5 +108,25 @@ describe("JobDialogs", () => {
 
     expect(onCloseEditor).toHaveBeenCalledTimes(1);
     expect(toasted.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to remove the copies only once the run is over", async () => {
+    const copies: JobEditing = { mode: "edit", project: "shop", job: { ...job, duplicate: true } };
+    const box = () => document.body.querySelector<HTMLInputElement>('input[type="checkbox"].h-3')!;
+    await show(undefined, { editing: copies, editingRunning: true });
+    await act(async () => {
+      [...document.body.querySelectorAll("button")]
+        .find((b) => b.textContent === "Delete")!
+        .click();
+    });
+    expect(box().disabled).toBe(true);
+
+    await show(undefined, { editing: copies, editingRunning: false });
+    expect(box().disabled).toBe(false);
+    await act(async () => box().click());
+    expect(box().checked).toBe(true);
+
+    await show(undefined, { editing: copies, editingRunning: true });
+    expect(box().checked).toBe(false);
   });
 });

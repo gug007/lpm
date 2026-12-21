@@ -19,6 +19,7 @@ import { RowModelSelect } from "./RowModelSelect";
 import { RunKindPicker } from "./RunKindPicker";
 import { JobScopeRow } from "./JobScopeRow";
 import { SendToConnectModal } from "./SendToConnectModal";
+import { RemoveCopiesCheckbox } from "./RemoveCopiesCheckbox";
 import { JobAccountDialogs, type JobAccountDialog } from "./JobAccountDialogs";
 import type { ConnectIntent } from "../../../sendToConnectors";
 import { JobFrequencyCard } from "./JobFrequencyCard";
@@ -68,6 +69,8 @@ interface JobEditorModalProps {
   // null = create a new job; otherwise edit that project's job (its body is
   // read from the layer that defines it on open).
   editing: { project: string; job: JobInfo } | null;
+  // The job being edited has a run alive, so its copies have to stay.
+  running?: boolean;
   // The project a new job starts scoped to; absent = no project picked yet.
   newProject?: string;
   onClose: () => void;
@@ -91,6 +94,7 @@ export function JobEditorModal({
   actionsFor,
   knownIds,
   editing,
+  running = false,
   newProject,
   onClose,
   onSaved,
@@ -316,15 +320,16 @@ export function JobEditorModal({
 
   const remove = async () => {
     if (!editing) return;
+    const withCopies = deleteCopies && !running;
     setConfirmDelete(false);
     setSaving(true);
     try {
       if (source === "global") {
         await deleteJobGlobal(editing.job.id, machine.host);
-        await clearJobStateGlobal(editing.job.id, deleteCopies, machine.host);
+        await clearJobStateGlobal(editing.job.id, withCopies, machine.host);
       } else {
         await deleteJob(editing.project, editing.job.id);
-        await ClearJobState(editing.project, editing.job.id, deleteCopies);
+        await ClearJobState(editing.project, editing.job.id, withCopies);
       }
       toast.success("Automation deleted");
       onSaved();
@@ -592,15 +597,11 @@ export function JobEditorModal({
             </span>
             {removeScope ? ` ${removeScope}` : ""}. This cannot be undone.
             {editing?.job.duplicate && (
-              <label className="mt-3 flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={deleteCopies}
-                  onChange={(e) => setDeleteCopies(e.target.checked)}
-                  className="accent-[var(--accent-blue)] h-3 w-3"
-                />
-                Also remove the copies its runs created
-              </label>
+              <RemoveCopiesCheckbox
+                checked={deleteCopies}
+                running={running}
+                onChange={setDeleteCopies}
+              />
             )}
           </>
         }

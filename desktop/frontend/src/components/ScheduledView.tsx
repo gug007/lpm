@@ -230,6 +230,9 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     <JobDialogs
       projects={projects}
       editing={editing}
+      editingRunning={
+        editing?.mode === "edit" && removal.isRunning(editing.project, editing.job.id)
+      }
       onCloseEditor={() => setEditing(null)}
       onSaved={() => void refetch()}
       actionsFor={actionsFor}
