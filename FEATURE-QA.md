@@ -2048,3 +2048,7 @@ More than three runs at once, quiet jobs, "only when there's work", reply to a r
 ### Read in the code, not reproduced
 
 - With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
+
+# Feature QA, round 2 (2026-12-21): Accounts, skills & memory
+
+In progress.

@@ -318,8 +318,10 @@ fn parse_frontmatter(content: &str) -> (String, String, bool) {
     (description, argument_hint, user_invocable)
 }
 
-fn glob_md(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let pattern = dir.join("**/*.md");
+/// Every `.md` under `dir`, whose own path may hold characters a glob reads as
+/// a pattern, such as the brackets in `checkout [v2]`.
+pub(crate) fn glob_md(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let pattern = std::path::Path::new(&glob::Pattern::escape(&dir.to_string_lossy())).join("**/*.md");
     match glob::glob(&pattern.to_string_lossy()) {
         Ok(paths) => paths.filter_map(|p| p.ok()).collect(),
         Err(_) => Vec::new(),

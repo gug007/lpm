@@ -136,7 +136,7 @@ impl Store {
                 name TEXT NOT NULL,
                 size INTEGER NOT NULL,
                 mime_type TEXT,
-                PRIMARY KEY (message_id, hash),
+                PRIMARY KEY (message_id, hash, name),
                 FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS idx_attachments_hash ON attachments(hash);
@@ -153,7 +153,45 @@ impl Store {
         .map_err(|e| format!("notes: migrate: {e}"))?;
         drop(conn);
         self.ensure_chat_id_column()?;
+        self.ensure_attachment_name_key()?;
         self.backfill_default_chat()
+    }
+
+    /// One note can hold two files with the same contents, so an attachment is
+    /// known by its name too. Older databases allow each content once per note.
+    fn ensure_attachment_name_key(&self) -> Result<(), String> {
+        let mut conn = self.conn.lock().unwrap();
+        let named: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('attachments') WHERE name = 'name' AND pk > 0",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("notes: probe attachments schema: {e}"))?;
+        if named > 0 {
+            return Ok(());
+        }
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute_batch(
+            r#"
+            ALTER TABLE attachments RENAME TO attachments_by_hash;
+            CREATE TABLE attachments (
+                message_id TEXT NOT NULL,
+                hash TEXT NOT NULL,
+                name TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                mime_type TEXT,
+                PRIMARY KEY (message_id, hash, name),
+                FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+            );
+            INSERT INTO attachments (message_id, hash, name, size, mime_type)
+                SELECT message_id, hash, name, size, mime_type FROM attachments_by_hash ORDER BY rowid;
+            DROP TABLE attachments_by_hash;
+            CREATE INDEX idx_attachments_hash ON attachments(hash);
+            "#,
+        )
+        .map_err(|e| format!("notes: rebuild attachments: {e}"))?;
+        tx.commit().map_err(|e| e.to_string())
     }
 
     fn ensure_chat_id_column(&self) -> Result<(), String> {
@@ -355,13 +393,19 @@ impl Store {
             params![id, chat_id, now, text],
         )
         .map_err(|e| format!("notes: insert message: {e}"))?;
+        let mut kept = Vec::with_capacity(attachments.len());
         for att in attachments {
-            tx.execute(
-                "INSERT INTO attachments (message_id, hash, name, size, mime_type) \
-                 VALUES (?, ?, ?, ?, ?)",
-                params![id, att.hash, att.name, att.size, att.mime_type],
-            )
-            .map_err(|e| format!("notes: insert attachment: {e}"))?;
+            // The same file picked twice is kept once.
+            let added = tx
+                .execute(
+                    "INSERT OR IGNORE INTO attachments (message_id, hash, name, size, mime_type) \
+                     VALUES (?, ?, ?, ?, ?)",
+                    params![id, att.hash, att.name, att.size, att.mime_type],
+                )
+                .map_err(|e| format!("notes: insert attachment: {e}"))?;
+            if added > 0 {
+                kept.push(att.clone());
+            }
         }
         tx.commit().map_err(|e| e.to_string())?;
 
@@ -371,11 +415,7 @@ impl Store {
             timestamp: now,
             text: text.to_string(),
             edited_at: None,
-            attachments: if attachments.is_empty() {
-                None
-            } else {
-                Some(attachments.to_vec())
-            },
+            attachments: (!kept.is_empty()).then_some(kept),
         })
     }
 
@@ -471,7 +511,7 @@ impl Store {
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let hashes: Vec<String> = {
             let mut stmt = tx
-                .prepare("SELECT hash FROM attachments WHERE message_id = ?")
+                .prepare("SELECT DISTINCT hash FROM attachments WHERE message_id = ?")
                 .map_err(|e| format!("notes: read attachment hashes: {e}"))?;
             let rows = stmt
                 .query_map(params![id], |r| r.get::<_, String>(0))
@@ -804,6 +844,73 @@ mod tests {
         // delete -> orphan returned, FK cascade wiped the attachment row
         let orphans = s.delete_message(&m.id).unwrap();
         assert_eq!(orphans, vec![hash]);
+        assert!(s.all_attachment_hashes().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_note_keeps_two_files_with_the_same_contents() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path(), &k()).unwrap();
+        let c = s.create_chat("c").unwrap();
+        let file = |name: &str| Attachment {
+            hash: "h".into(),
+            name: name.into(),
+            size: 1,
+            mime_type: "text/plain".into(),
+        };
+        let files = [file("staging.txt"), file("production.txt"), file("staging.txt")];
+        let m = s.add_message(&c.id, "", &files).unwrap();
+        let names = |m: &Message| {
+            let mut names: Vec<String> = m
+                .attachments
+                .iter()
+                .flatten()
+                .map(|a| a.name.clone())
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(&m), ["production.txt", "staging.txt"]);
+        let read = s.list_messages(&c.id, 10, "").unwrap();
+        assert_eq!(names(&read[0]), ["production.txt", "staging.txt"]);
+        assert_eq!(s.delete_message(&m.id).unwrap(), ["h"]);
+    }
+
+    #[test]
+    fn a_database_from_before_named_attachments_keeps_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = {
+            let s = Store::open(dir.path(), &k()).unwrap();
+            let c = s.create_chat("c").unwrap();
+            let att = Attachment {
+                hash: "h".into(),
+                name: "a.txt".into(),
+                size: 1,
+                mime_type: String::new(),
+            };
+            let m = s.add_message(&c.id, "old", &[att]).unwrap();
+            s.conn
+                .lock()
+                .unwrap()
+                .execute_batch(
+                    "CREATE TABLE before (message_id TEXT NOT NULL, hash TEXT NOT NULL, \
+                     name TEXT NOT NULL, size INTEGER NOT NULL, mime_type TEXT, \
+                     PRIMARY KEY (message_id, hash), \
+                     FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE); \
+                     INSERT INTO before SELECT * FROM attachments; \
+                     DROP TABLE attachments; \
+                     ALTER TABLE before RENAME TO attachments; \
+                     CREATE INDEX idx_attachments_hash ON attachments(hash);",
+                )
+                .unwrap();
+            m.id
+        };
+        for _ in 0..2 {
+            let s = Store::open(dir.path(), &k()).unwrap();
+            assert_eq!(s.all_attachment_hashes().unwrap().len(), 1);
+        }
+        let s = Store::open(dir.path(), &k()).unwrap();
+        assert_eq!(s.delete_message(&id).unwrap(), ["h"]);
         assert!(s.all_attachment_hashes().unwrap().is_empty());
     }
 

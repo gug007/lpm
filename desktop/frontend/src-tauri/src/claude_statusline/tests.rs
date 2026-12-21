@@ -31,7 +31,6 @@ fn run_script(source: &str, payload: &str) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-#[cfg(windows)]
 #[test]
 fn a_line_without_jq_says_so_instead_of_rendering_empty() {
     let td = tempfile::tempdir().unwrap();
@@ -48,6 +47,17 @@ fn a_line_without_jq_says_so_instead_of_rendering_empty() {
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.starts_with("Install jq"), "{text:?}");
+}
+
+#[test]
+fn the_cost_shows_where_numbers_take_a_comma() {
+    let source = build_custom_statusline(&cspec(&["cost"], "·", "bar")).unwrap();
+    for locale in ["de_DE.UTF-8", "fr_FR.UTF-8", "ru_RU.UTF-8"] {
+        for set in [format!("export LC_ALL={locale}"), format!("unset LC_ALL; export LANG={locale}")] {
+            let text = run_script(&format!("{set}\n{source}"), SAMPLE_PAYLOAD);
+            assert!(text.contains("$4.20"), "{set}: {text:?}");
+        }
+    }
 }
 
 #[test]
@@ -1114,7 +1124,7 @@ fn state_reports_selected_template_and_custom() {
 }
 
 #[test]
-fn startup_refresh_rewrites_only_the_active_builtin_script() {
+fn startup_refresh_rewrites_only_the_active_script() {
     let (_td, settings, sldir) = slt_dirs();
     std::fs::write(
         &settings,
@@ -1148,6 +1158,14 @@ fn startup_refresh_rewrites_only_the_active_builtin_script() {
     assert_eq!(
         std::fs::read(sldir.join("custom.json")).unwrap(),
         custom_spec
+    );
+
+    std::fs::write(sldir.join("lpm-custom.sh"), "#!/bin/sh\necho legacy\n").unwrap();
+    refresh_active_template_at(&settings, &sldir).unwrap();
+    assert_eq!(
+        std::fs::read(sldir.join("lpm-custom.sh")).unwrap(),
+        custom_script,
+        "a custom line picks up fixes to the script too"
     );
 }
 
