@@ -60,6 +60,10 @@
     <string name="ui_agent_ask_tell_what_to_do_next">Tell %1$s what to do next…</string>
     <string name="ui_mcp_form_from">From the %1$s MCP server</string>
     <string name="ui_mcp_form_url_hint">Accept opens it in your Mac’s browser.</string>
+    <plurals name="ui_ask_folded">
+        <item quantity="one">The start is cut off: %1$d more line above.</item>
+        <item quantity="other">The start is cut off: %1$d more lines above.</item>
+    </plurals>
     <plurals name="ui_mcp_form_more_above">
         <item quantity="one">%1$d more above</item>
         <item quantity="other">%1$d more above</item>

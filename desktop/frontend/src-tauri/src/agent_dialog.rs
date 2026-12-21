@@ -98,14 +98,24 @@ pub struct AgentDialog {
     /// An MCP server's form, in place of options: `question` is its message.
     #[serde(rename = "mcpForm", skip_serializing_if = "Option::is_none")]
     pub mcp_form: Option<McpForm>,
+    /// How many rows of its top Claude folded away, as the screen can't hold it
+    /// whole (remote/chat_size.rs makes room). 0 for none.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub folded: u16,
+}
+
+fn is_zero(n: &u16) -> bool {
+    *n == 0
 }
 
 #[cfg(test)]
 pub use form::read_screen;
+pub use fold::folded_rows;
 pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 pub use mcp::{McpForm, McpFormAction, McpFormField};
 pub use mcp_keys::{plain_text, writes as mcp_form_writes};
+pub use ticks::still_answers;
 
 /// The key a pick-many question's `submit` types.
 pub const SUBMIT_KEY: &str = "\t";
@@ -152,10 +162,10 @@ static ALWAYS: LazyLock<Regex> =
 // as many rows as it needs, down to this hint.
 static ASK_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*↑/↓ to navigate · "));
 static SUBMIT_ANSWERS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^submit answers$"));
+static CANCEL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^cancel$"));
 
 const MAX_FOOTER_LINES: usize = 3;
 const MAX_BOX_LINES: usize = 20;
-const MAX_BODY_LINES: usize = 24;
 const MAX_DETAILS: usize = 3;
 // A row this close to the screen's width was wrapped by the CLI itself, so the
 // indented row under it carries on the same label rather than describing it.
@@ -268,6 +278,7 @@ fn read_options<S: AsRef<str>>(
     last: usize,
     cols: usize,
     ask: bool,
+    answered: bool,
 ) -> (Vec<AgentDialogOption>, Option<AgentDialogOption>) {
     let mut options: Vec<AgentDialogOption> = Vec::new();
     let mut ruled = Vec::new();
@@ -331,11 +342,24 @@ fn read_options<S: AsRef<str>>(
         }
         above = width(line);
     }
+    // The agent's own words can end like a key hint or a tick, or start like a box:
+    // those are Claude's only where it draws them.
+    let boxes = !ask || options.iter().all(|o| CHECKBOX.is_match(&o.label));
     for option in &mut options {
-        let (label, chosen) = form::chosen_label(&KEY_HINT.replace(&option.label, ""));
+        let hinted = if ask {
+            option.label.clone()
+        } else {
+            KEY_HINT.replace(&option.label, "").into_owned()
+        };
+        let (label, chosen) = if answered {
+            form::chosen_label(&hinted)
+        } else {
+            (hinted, false)
+        };
         option.chosen = chosen;
         let boxed = CHECKBOX
             .captures(&label)
+            .filter(|_| boxes)
             .map(|m| (&m[1] != " ", m[0].len()));
         option.checked = boxed.map(|(checked, _)| checked);
         option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
@@ -344,16 +368,35 @@ fn read_options<S: AsRef<str>>(
     (options, submit)
 }
 
-fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+/// Whether a dialog whose tabs are folded away is one of the "Ask" questions.
+fn ask_hinted<S: AsRef<str>>(lines: &[S]) -> bool {
+    let mut said = lines.iter().map(AsRef::as_ref);
+    said.rfind(|line| !is_blank(line))
+        .is_some_and(|hint| ASK_HINT.is_match(hint))
+}
+
+fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
     let first = first_option_row(lines, last)?;
     let row = form::tabs_row(lines, first);
-    let ask = row.as_deref().is_some_and(form::is_ask);
-    let submits = ask
-        && OPTION
-            .captures(lines[first].as_ref())
-            .is_some_and(|m| SUBMIT_ANSWERS.is_match(&m[4]));
-    let (options, submit) = read_options(lines, first, last, cols, ask && !submits);
+    let ask = row
+        .as_deref()
+        .map_or_else(|| folded && ask_hinted(lines), form::is_ask);
+    let tabs = row.as_deref().map(form::read_tabs);
+    // Of a form's questions, only one already answered has its answer ticked.
+    let answered = !ask
+        || tabs
+            .as_ref()
+            .is_none_or(|tabs| tabs.iter().rev().skip(1).any(|tab| tab.done));
+    // The review ends at Cancel; a question whose first answer reads the same ends
+    // at the box for one's own.
+    let labelled = |row: usize, label: &Regex| {
+        OPTION
+            .captures(lines[row].as_ref())
+            .is_some_and(|m| label.is_match(&m[4]))
+    };
+    let submits = ask && labelled(first, &SUBMIT_ANSWERS) && labelled(last, &CANCEL);
+    let (options, submit) = read_options(lines, first, last, cols, ask && !submits, answered);
     let options: Vec<AgentDialogOption> = options
         .into_iter()
         .filter(|option| option.key.chars().count() == 1)
@@ -363,11 +406,8 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     if options.len() < 2 || !selected {
         return None;
     }
-    let body = read_body(lines, first);
-    let tabs = row
-        .as_deref()
-        .map(form::read_tabs)
-        .filter(|tabs| tabs.len() > 1);
+    let body = read_body(lines, first, folded);
+    let tabs = tabs.filter(|tabs| tabs.len() > 1);
     let review = if submits {
         Some(form::read_ask_review(&body))
     } else {
@@ -413,21 +453,23 @@ pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         .rposition(|line| !is_blank(line.as_ref()))
         .filter(|&at| NAMED_RULE.is_match(lines[at].as_ref()))
         .unwrap_or(lines.len());
-    parse_rows(&lines[..end], cols)
+    let (rows, folded) = fold::cut_fold(&lines[..end]);
+    let dialog = parse_rows(&rows, cols, folded > 0)?;
+    Some(AgentDialog { folded, ..dialog })
 }
 
-fn parse_rows<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+fn parse_rows<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
     if let Some(chat) = input::cut_chat_row(lines) {
-        if let Some(dialog) = read_numbered(&chat.rows, cols) {
+        if let Some(dialog) = read_numbered(&chat.rows, cols, folded) {
             return Some(input::with_chat_row(dialog, chat.selected));
         }
     }
-    read_numbered(lines, cols).or_else(|| unnumbered::read(lines, cols))
+    read_numbered(lines, cols, folded).or_else(|| unnumbered::read(lines, cols))
 }
 
-fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
     let beside = form::without_preview(lines)
-        .and_then(|cut| read_dialog(&cut.rows, cols).map(|dialog| (dialog, cut)));
+        .and_then(|cut| read_dialog(&cut.rows, cols, folded).map(|dialog| (dialog, cut)));
     match beside {
         Some((dialog, cut)) => Some(AgentDialog {
             previews: true,
@@ -435,13 +477,24 @@ fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog>
             note: cut.note,
             ..dialog
         }),
-        None => read_dialog(lines, cols),
+        None => read_dialog(lines, cols, folded),
     }
 }
 
 /// Whether picking `option` says no to what the agent asked.
 pub fn refuses(option: &AgentDialogOption) -> bool {
     REFUSAL.is_match(&option.label)
+}
+
+/// Whether picking the option `key` drops the answers already given instead of
+/// sending them: Cancel on a form's last step, or "Chat about this".
+pub fn drops_answers(dialog: &AgentDialog, key: &str) -> bool {
+    let tabs = dialog.tabs.iter().flatten();
+    let review = tabs.last().is_some_and(|tab| tab.current);
+    let mut options = dialog.options.iter();
+    options
+        .find(|option| option.key == key)
+        .is_some_and(|o| o.chat || (review && o.label.eq_ignore_ascii_case("cancel")))
 }
 
 /// Whether picking `option` says yes and asks not to be asked this again.
@@ -550,6 +603,12 @@ mod body;
 mod input;
 use body::{join_rows, read_body, read_remarks, split_asked, split_body};
 
+#[path = "agent_dialog_fold.rs"]
+mod fold;
+
+#[path = "agent_dialog_ticks.rs"]
+mod ticks;
+
 #[path = "agent_dialog_form.rs"]
 mod form;
 
@@ -572,12 +631,20 @@ mod tests;
 mod unnumbered_tests;
 
 #[cfg(test)]
+#[path = "agent_dialog_ticks_tests.rs"]
+mod ticks_tests;
+
+#[cfg(test)]
 #[path = "agent_dialog_form_tests.rs"]
 mod form_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_ask_tests.rs"]
 mod ask_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_fold_tests.rs"]
+mod fold_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_input_tests.rs"]

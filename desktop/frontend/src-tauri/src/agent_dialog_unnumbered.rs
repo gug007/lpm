@@ -137,7 +137,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
     if start > top && !asked {
         return None;
     }
-    let mut body = read_body(lines, start);
+    let mut body = read_body(lines, start, false);
     let says_so = || {
         let label: String = line(marked).chars().skip(column).collect();
         (hint < last
@@ -271,7 +271,7 @@ fn read_ticks<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
     {
         return None;
     }
-    let (question, details, more) = split_titled(&read_body(lines, first));
+    let (question, details, more) = split_titled(&read_body(lines, first, false));
     Some(AgentDialog {
         question,
         details,
@@ -327,7 +327,7 @@ fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
     let rule = lines[..start]
         .iter()
         .rposition(|line| SOLID_RULE.is_match(line.as_ref()))?;
-    let body = read_body(lines, start);
+    let body = read_body(lines, start, false);
     let title = body.iter().find(|row| !row.is_empty())?;
     if lines.get(rule + 1)?.as_ref().trim_end() != title {
         return None;

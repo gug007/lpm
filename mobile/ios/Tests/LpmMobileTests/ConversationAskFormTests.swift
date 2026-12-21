@@ -39,6 +39,11 @@ final class ConversationAskFormTests: XCTestCase {
         XCTAssertFalse(plain.options.contains(where: \.selected))
     }
 
+    func testAQuestionSaysHowMuchOfItsStartIsCutOff() {
+        XCTAssertEqual(dialog(["folded": 6]).folded, 6)
+        XCTAssertEqual(dialog([:]).folded, 0)
+    }
+
     func testOnlyAPickOnTheReviewStepEndsAForm() {
         let option = AgentDialogOption(key: "1", label: "Grid", description: "", typed: false)
         let box = AgentDialogOption(key: "1", label: "Red", description: "", typed: false, checked: false)

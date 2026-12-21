@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
 import { interactivePaneOutputAt, interactiveSessions } from "./components/InteractivePane";
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
+import { cutFold } from "./agentDialogFold";
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
 import { readSandboxAsk } from "./agentDialogSandbox";
+import { stillAnswers } from "./agentDialogTicks";
 import { screenRows } from "./conversation/agentScreen";
 import { noteAnswered } from "./conversation/answeredAsk";
 import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
 import { keepMcpText, withMcpText } from "./agentDialogMcpText";
 import { screenDialog } from "./components/terminal/screenDialog";
+import { unfoldDialog } from "./components/terminal/unfoldDialog";
 import { sendTerminalInput } from "./terminal-io";
 
 const POLL_MS = 400;
+// Claude soon draws a cut-off dialog again in a terminal that grew for it: read then, and
+// show the cut-off one only if the whole one hasn't come by HOLD_MS.
+const REDRAW_MS = 150;
+const HOLD_MS = 900;
 // Between the writes of one form action, so the terminal reads each key apart.
 const WRITE_GAP_MS = 60;
 // An MCP form works out what a key does from what it drew for the key before.
@@ -23,6 +30,7 @@ export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolea
   if (!a || !b || !sameDialog(a, b)) return sameDialog(a, b);
   return (
     a.submit?.selected === b.submit?.selected &&
+    a.folded === b.folded &&
     a.options.every(
       (option, i) =>
         option.selected === b.options[i].selected &&
@@ -57,7 +65,7 @@ export async function answerAgentDialog(
   option: AgentDialogOption,
 ): Promise<"sent" | "changed"> {
   const now = readCardDialog(terminalId);
-  if (!now || !sameDialog(now, shown)) return "changed";
+  if (!now || !stillAnswers(now, shown, option)) return "changed";
   noteAnswered(terminalId, now);
   await sendTerminalInput(terminalId, answerKeys(now, option));
   return "sent";
@@ -72,7 +80,7 @@ export async function actOnAgentDialog(
   action: FormAction,
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
-  if (!now || !sameDialog(now, shown)) return "changed";
+  if (!now || !stillAnswers(now, shown)) return "changed";
   await sendWrites(terminalId, formWrites(now, action));
   return "sent";
 }
@@ -103,7 +111,7 @@ export async function writeAgentDialog(
   approve = false,
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
-  if (!now || !sameDialog(now, shown)) return "changed";
+  if (!now || !stillAnswers(now, shown, option)) return "changed";
   noteAnswered(terminalId, now);
   await sendWrites(terminalId, inputWrites(now, option, text, approve));
   return "sent";
@@ -119,9 +127,10 @@ async function sendWrites(terminalId: string, writes: string[], gap = WRITE_GAP_
 /** The dialog on a terminal's screen, or a question beside its message box,
  *  kept current while it is open: what a card answers. */
 export function useAgentDialog(terminalId: string | null): AgentDialog | null {
-  const [dialog, setDialog] = useState<AgentDialog | null>(() =>
-    terminalId ? readCardDialog(terminalId) : null,
-  );
+  const [dialog, setDialog] = useState<AgentDialog | null>(() => {
+    const first = terminalId ? readCardDialog(terminalId) : null;
+    return first?.folded ? null : first;
+  });
 
   useEffect(() => {
     if (!terminalId) {
@@ -129,16 +138,35 @@ export function useAgentDialog(terminalId: string | null): AgentDialog | null {
       return;
     }
     let seenOutputAt = -1;
+    let reads = 0;
+    let held: ReturnType<typeof setTimeout>[] = [];
+    const drop = () => {
+      reads += 1;
+      held.forEach(clearTimeout);
+      held = [];
+    };
+    const show = (next: AgentDialog | null) => setDialog((prev) => (sameScreen(prev, next) ? prev : next));
     const read = () => {
       const outputAt = interactivePaneOutputAt(terminalId);
       if (outputAt === seenOutputAt) return;
       seenOutputAt = outputAt;
+      drop();
       const next = readCardDialog(terminalId);
-      setDialog((prev) => (sameScreen(prev, next) ? prev : next));
+      const folded = next ? next.folded : cutFold(screenRows(terminalId)).folded;
+      if (!folded) return show(next);
+      const mine = reads;
+      void unfoldDialog(terminalId, folded).then((grew) => {
+        if (mine !== reads) return;
+        if (!grew) return show(next);
+        held = [setTimeout(read, REDRAW_MS), setTimeout(() => show(next), HOLD_MS)];
+      });
     };
     read();
     const timer = setInterval(read, POLL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      drop();
+    };
   }, [terminalId]);
 
   return dialog;

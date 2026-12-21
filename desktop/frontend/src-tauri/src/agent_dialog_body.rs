@@ -2,8 +2,8 @@
 // options: the question, and the lines about it. The twin of
 // src/agentDialogBody.ts.
 use super::{
-    form, is_blank, re, unnumbered::EDGE_SLACK, ANY_RULE, GUTTER, MAX_BODY_LINES, MAX_DETAILS,
-    SOLID_RULE, TIP, TRANSCRIPT_LINE, WRAP_MARGIN,
+    form, is_blank, re, unnumbered::EDGE_SLACK, ANY_RULE, GUTTER, MAX_DETAILS, SOLID_RULE,
+    TIP, TRANSCRIPT_LINE, WRAP_MARGIN,
 };
 use regex::Regex;
 use std::sync::LazyLock;
@@ -14,6 +14,8 @@ static REPORT_HINT: LazyLock<Regex> =
 
 // Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
 static COUNT_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}\d+ of \d+\s*$"));
+// How far up a dialog goes that has nothing drawn over it.
+const MAX_BODY_LINES: usize = 24;
 static LISTED: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[-*•]|\d{1,2}[.)])\s"));
 
 /// Whether the CLI broke `row` off `above`: its first word wouldn't have fit.
@@ -25,29 +27,54 @@ fn wrapped(above: &str, row: &str, cols: usize) -> bool {
     above.chars().count() + 1 + word + EDGE_SLACK > cols
 }
 
-/// The rows above the options that say what is being asked, top first, up to
-/// where the dialog starts: a full-width rule, the transcript's last entry, or
-/// the "Ask" tabs, over which Claude only says where its plan goes.
-/// Blank rows and rules come back as "", so paragraphs stay apart.
-pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String> {
-    let mut body = Vec::new();
+/// The row over the dialog whose options start at `first`: the full-width rule or
+/// the "Ask" tabs Claude draws over one, over which it only says where its plan
+/// goes, however long the dialog is. Without either, the transcript's last entry,
+/// or as far up as such a dialog reaches. None when the dialog goes to the top, as
+/// it does when `folded`: with its top folded away it takes the whole screen.
+fn row_over<S: AsRef<str>>(lines: &[S], first: usize, folded: bool) -> Option<usize> {
     let mut filled = 0;
+    let mut reach = None;
     for (i, line) in lines[..first].iter().enumerate().rev() {
-        if filled >= MAX_BODY_LINES {
-            break;
+        let line = line.as_ref();
+        if SOLID_RULE.is_match(line) || form::is_ask(line) {
+            return Some(i);
         }
+        if TRANSCRIPT_LINE.is_match(line) {
+            return Some(reach.map_or(i, |at: usize| at.max(i)));
+        }
+        if !is_blank(line)
+            && !ANY_RULE.is_match(line)
+            && !TIP.is_match(line)
+            && !form::FORM_TABS.is_match(line)
+        {
+            filled += 1;
+            if filled == MAX_BODY_LINES {
+                reach = i.checked_sub(1);
+            }
+        }
+    }
+    reach.filter(|_| !folded)
+}
+
+/// The rows above the options that say what is being asked, top first, up to
+/// where the dialog starts. Blank rows and rules come back as "", so paragraphs
+/// stay apart.
+pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize, folded: bool) -> Vec<String> {
+    let over = row_over(lines, first, folded);
+    let mut body = Vec::new();
+    for (i, line) in lines[..first].iter().enumerate().rev() {
         let line = line.as_ref();
         if form::FORM_TABS.is_match(line) {
             body.truncate(body.len().saturating_sub(form::wrapped_tabs(lines, i)));
         }
-        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) || form::is_ask(line) {
+        if Some(i) == over {
             break;
         }
         if is_blank(line) || ANY_RULE.is_match(line) {
             body.push(String::new());
         } else if !TIP.is_match(line) && !form::FORM_TABS.is_match(line) {
             body.push(line.trim_end().to_string());
-            filled += 1;
         }
     }
     body.reverse();
@@ -61,11 +88,9 @@ pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String>
 pub(super) fn read_remarks<S: AsRef<str>>(lines: &[S], first: usize, cols: usize) -> Vec<String> {
     let mut rows = Vec::new();
     let mut ruled = false;
-    for line in lines[..first].iter().rev().take(MAX_BODY_LINES) {
+    let start = row_over(lines, first, false).map_or(0, |over| over + 1);
+    for line in lines[start..first].iter().rev() {
         let line = line.as_ref();
-        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) || form::is_ask(line) {
-            break;
-        }
         if ANY_RULE.is_match(line) {
             ruled = true;
             break;

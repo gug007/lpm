@@ -169,4 +169,46 @@ describe("Claude Code's questions under the Ask tabs", () => {
     expect(tabKeys(second, 0)).toBe("\x1b[D");
     expect(withCurrentTab(tabs!, " Choice ✔ ", "  Ask ").map((tab) => tab.current)).toEqual([true, false, false]);
   });
+
+  const asked = (labels: string[], hint = "enter to select") => [
+    "─".repeat(COLS),
+    "  Ask · Pick",
+    "",
+    "  Which one?",
+    ...labels.flatMap((label, i) => [`  ${i ? " " : "❯"} ${i + 1}. ${label}`, "       What it means"]),
+    `    ${labels.length + 1}. Type something else`,
+    "",
+    `  ↑/↓ to navigate · ${hint} · esc to cancel`,
+  ];
+  const labels = (rows: string[]) => parseAgentDialog(rows, COLS)!.options.map((option) => option.label);
+
+  it("keeps an answer's own ending, which only looks like a key hint or a tick", () => {
+    expect(labels(asked(["Close (Esc)", "Close (Q)", "Close ✔"])).slice(0, 3)).toEqual(["Close (Esc)", "Close (Q)", "Close ✔"]);
+  });
+
+  it("takes a box for one only where every answer has it", () => {
+    const dialog = parseAgentDialog(asked(["[x] Both", "Neither"]), COLS)!;
+    expect(dialog.options[0]).toMatchObject({ label: "[x] Both" });
+    expect(dialog.options[0].checked).toBeUndefined();
+  });
+
+  it("takes only the last for a text box, whatever the answers above are called", () => {
+    const dialog = parseAgentDialog(asked(["Type something", "Chat about this"]), COLS)!;
+    expect(dialog.options.map((option) => [option.label, !!option.input, !!option.chat])).toEqual([
+      ["Type something", false, false],
+      ["Chat about this", false, false],
+      ["Type something.", true, false],
+    ]);
+    expect(answerKeys(dialog, dialog.options[0])).toBe("1");
+  });
+
+  it("asks its own question when the first answer is called Submit answers", () => {
+    const dialog = parseAgentDialog(asked(["Submit answers", "Cancel"]), COLS)!;
+    expect(dialog.question).toBe("Which one?");
+    expect(dialog.options.map((option) => [option.label, !!option.input])).toEqual([
+      ["Submit answers", false],
+      ["Cancel", false],
+      ["Type something.", true],
+    ]);
+  });
 });

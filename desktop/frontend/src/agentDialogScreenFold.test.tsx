@@ -1,0 +1,68 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CLAUDE_ASK_FOLDED, CLAUDE_ASK_UNFOLDED } from "./agentDialogFold.fixtures";
+import { parseAgentDialog } from "./agentDialog";
+
+const pane = vi.hoisted(() => ({ rows: [] as string[], at: 0, unfold: vi.fn() }));
+vi.mock("./components/InteractivePane", () => ({
+  interactiveSessions: new Map([["t1", { term: {} }]]),
+  interactivePaneOutputAt: () => pane.at,
+}));
+vi.mock("./components/terminal/screenDialog", () => ({ screenDialog: () => parseAgentDialog(pane.rows, 80) }));
+vi.mock("./conversation/agentScreen", () => ({ screenRows: () => pane.rows }));
+vi.mock("./components/terminal/unfoldDialog", () => ({ unfoldDialog: pane.unfold }));
+vi.mock("./terminal-io", () => ({ sendTerminalInput: vi.fn() }));
+
+import { useAgentDialog } from "./agentDialogScreen";
+
+let root: Root;
+const drawn: (number | null)[] = [];
+function Card() {
+  const dialog = useAgentDialog("t1");
+  drawn.push(dialog ? (dialog.folded ?? 0) : null);
+  return null;
+}
+const draw = (rows: string[]) => Object.assign(pane, { rows, at: pane.at + 1 });
+const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
+  drawn.length = 0;
+  pane.unfold.mockReset();
+  draw(CLAUDE_ASK_FOLDED);
+  root = createRoot(document.createElement("div"));
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  vi.useRealTimers();
+});
+
+const mount = () => act(async () => root.render(<Card />));
+
+it("never shows the half of a question Claude is about to draw whole", async () => {
+  pane.unfold.mockResolvedValue(true);
+  await mount();
+  await wait(100);
+  draw(CLAUDE_ASK_UNFOLDED);
+  await wait(60);
+  expect(new Set(drawn)).toEqual(new Set([null, 0]));
+});
+
+it("shows a cut-off question whose rest never comes", async () => {
+  pane.unfold.mockResolvedValue(true);
+  await mount();
+  await wait(800);
+  expect(drawn.at(-1)).toBeNull();
+  await wait(200);
+  expect(drawn.at(-1)).toBe(6);
+});
+
+it("shows a cut-off question at once where its terminal can't grow", async () => {
+  pane.unfold.mockResolvedValue(false);
+  await mount();
+  expect(drawn.at(-1)).toBe(6);
+});

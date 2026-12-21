@@ -43,7 +43,8 @@ import cx.lpm.mobile.core.model.ConversationAsk
 /**
  * One of the agent's options: its number in an orange circle, the label over what it
  * means, and a spinner while it goes to the Mac — or a keyboard when it is answered
- * in the tab. Every option dims while another is on its way or has gone through. In a
+ * in the tab. Every option dims while another is on its way or has gone through, save
+ * for a pick-many question's boxes, which show their tick at once and stay live. In a
  * conversation its number is plain, the agent's pick says so, and one typed in the tab
  * shows the terminal. Where the Mac takes written answers ([writes]), a text box shows a
  * pen and what it holds, and "Chat about this" a bubble and that it moves to a reply. In a

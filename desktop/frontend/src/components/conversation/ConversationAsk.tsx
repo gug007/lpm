@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { actOnAgentDialog, actOnMcpForm, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
-import { refuses, sameDialog, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
-import type { FormAction } from "../../agentDialogForm";
+import { refuses, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
+import { cancelsForm, type FormAction } from "../../agentDialogForm";
 import type { McpFormAction } from "../../agentDialogMcpForm";
+import { stillAnswers } from "../../agentDialogTicks";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
@@ -13,6 +14,7 @@ import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
 import { focusComposer } from "../../store/composerDrafts";
 import { ConversationAskAmends } from "./ConversationAskAmends";
+import { ConversationAskFolded } from "./ConversationAskFolded";
 import { ConversationAskHeader } from "./ConversationAskHeader";
 import { ConversationAskInput } from "./ConversationAskInput";
 import { ConversationAskKeys } from "./ConversationAskKeys";
@@ -40,6 +42,8 @@ const STUCK_MS = 2500;
 // Nothing to read this long after an answer, with the agent still waiting (an
 // answered wait moves on within 4 s, agentturn.rs): it asks what the card can't read.
 const UNREAD_MS = 5000;
+// An accepted form still up this long after was refused: a field is missing or wrong.
+const REFUSED_MS = 900;
 
 /** Whether answering `option` of `dialog` ends the question: a ticked box
  *  doesn't, and a form's answers move on to its next question, until Submit's.
@@ -89,6 +93,7 @@ export function ConversationAsk({
   const [changed, setChanged] = useState(false);
   const [noting, setNoting] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState(false);
   const answered = useRef<AgentDialog | null>(null);
   const formQueue = useRef<Promise<void>>(Promise.resolve());
   const boxed = useAskAnswer((s) => s.targets[terminalId] ?? null);
@@ -112,6 +117,19 @@ export function ConversationAsk({
     forgetOwnAnswers(terminalId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromBox]);
+  // The agent keeps a form it can't take up, so it only counts as sent once gone.
+  const form = !!dialog?.mcpForm;
+  useEffect(() => {
+    if (!accepting) return;
+    if (!form) {
+      setAccepting(false);
+      setSent(!dialog);
+      return;
+    }
+    const timer = setTimeout(() => setAccepting(false), REFUSED_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accepting, form]);
   useEffect(() => {
     if (!sent) return;
     const timer = setTimeout(() => setSent(false), dialog ? STUCK_MS : UNREAD_MS);
@@ -172,7 +190,7 @@ export function ConversationAsk({
         if (result === "changed") return setChanged(true);
         if (!ends(dialog, option)) return;
         close(!!option.chat || refuses(option) || !!dialog.tabs);
-        if (option.chat) handBackOwnAnswer(terminalId);
+        if (option.chat || cancelsForm(dialog.tabs, option)) handBackOwnAnswer(terminalId);
         else forgetOwnAnswers(terminalId);
       })
       .catch(failed);
@@ -210,7 +228,8 @@ export function ConversationAsk({
       .then(() => actOnMcpForm(terminalId, from, action))
       .then(async (result) => {
         if (result === "changed") return setChanged(true);
-        if (action.kind === "accept" || action.kind === "decline") close(false);
+        if (action.kind === "accept") setAccepting(true);
+        else if (action.kind === "decline") close(false);
         await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       })
       .catch((err) => {
@@ -227,7 +246,8 @@ export function ConversationAsk({
         className={CARD}
       >
         {header}
-        <ConversationAskMcpForm form={dialog.mcpForm} onAct={actOnForm} />
+        {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
+        <ConversationAskMcpForm form={dialog.mcpForm} busy={accepting} onAct={actOnForm} />
         {changed && (
           <p className="text-xs text-[var(--accent-red-text)]">The form changed on screen. Look again.</p>
         )}
@@ -255,7 +275,7 @@ export function ConversationAsk({
 
   const amends = dialog.options.filter((option) => option.amends).map((option) => amendBox(option, agent));
   const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
-  const inBox = boxed && sameDialog(boxed.dialog, dialog) ? boxed.option.key : null;
+  const inBox = boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
   const listed = !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
   const options = (
     <div className={listed ? "flex min-w-0 flex-1 flex-col gap-1.5" : `flex flex-wrap gap-1.5 ${PINNED}`}>
@@ -284,6 +304,7 @@ export function ConversationAsk({
       {dialog.tabs && (
         <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
       )}
+      {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
       <ConversationAskStep agent={agent} step={stepAsked(steps, dialog)} dialog={dialog} />
       {dialog.preview ? (
         <div className="flex flex-wrap items-start gap-3">

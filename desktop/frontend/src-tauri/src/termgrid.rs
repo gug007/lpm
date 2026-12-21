@@ -651,3 +651,6 @@ impl Grid {
 
 #[path = "termgrid_lit.rs"]
 mod lit;
+
+#[path = "termgrid_panel.rs"]
+mod panel;

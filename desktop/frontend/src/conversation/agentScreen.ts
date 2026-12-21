@@ -1,13 +1,13 @@
 import type { Terminal } from "@xterm/xterm";
 import { interactiveSessions } from "../components/InteractivePane";
-import { bufferLines } from "../components/terminal/consoleActions";
+import { screenLines } from "../components/terminal/consoleActions";
 import { agentInput } from "./rewindScreen";
 import { typedLines } from "./typedLines";
 
 const POLL_MS = 60;
 
-/** The rows an agent's terminal shows now. */
-export const screenRows = (terminalId: string): string[] => shown(terminalId, bufferLines);
+/** The rows an agent's terminal shows now, without a panel it draws beside them. */
+export const screenRows = (terminalId: string): string[] => shown(terminalId, (term) => screenLines(term));
 
 /** What's typed in Claude's input box, null when it's empty: the suggestion
  *  Claude shows faint in an empty box doesn't count. */

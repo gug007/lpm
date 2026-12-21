@@ -224,7 +224,12 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         PICK => {
             still_asked(&entries, r)?;
             let keys = super::dialog::still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
-            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
+            let dropped = super::dialog::drops_answers(hub, &r.terminal, &r.option);
+            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())?;
+            if dropped {
+                super::own_answer::clear(hub, app, &r.terminal);
+            }
+            Ok(())
         }
         ALWAYS => {
             prompt_still_open(&entries, r)?;

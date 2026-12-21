@@ -95,7 +95,9 @@ data class AgentDialog(
      * What the agent has to say before it goes on, rather than a question about a call it
      * waits on.
      */
-    val notice: Boolean = false
+    val notice: Boolean = false,
+    /** How many rows of its start the terminal has no room to draw; 0 for none. */
+    val folded: Int = 0
 ) {
     /**
      * Whether answering [option] ends the question: a ticked box doesn't, nor a form's
@@ -124,7 +126,8 @@ data class AgentDialog(
                 more = o.strings("more").orEmpty(),
                 remarks = o.strings("remarks").orEmpty(),
                 mcpForm = mcpForm,
-                notice = o.bool("notice") ?: false
+                notice = o.bool("notice") ?: false,
+                folded = o.int("folded") ?: 0
             )
         }
     }

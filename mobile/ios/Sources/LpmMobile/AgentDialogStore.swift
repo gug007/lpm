@@ -12,6 +12,8 @@ final class AgentDialogStore {
     private(set) var reads: [String: AgentDialogRead] = [:]
     /// The option on its way to the Mac, by terminal id.
     private(set) var picking: [String: String] = [:]
+    /// The boxes ticked and still on their way to the Mac, by terminal id.
+    private(set) var ticks: [String: AgentAskTicks] = [:]
     /// Terminals whose form has an action on its way, until the Mac's screen is read again.
     private(set) var acting: Set<String> = []
     /// Why the last pick didn't land, by terminal id.
@@ -186,17 +188,24 @@ final class AgentDialogStore {
     func apply(_ read: AgentDialogRead) {
         guard !read.terminalId.isEmpty else { return }
         var next: McpFormAction?
+        var landed = false
         if redrawing.remove(read.terminalId) != nil {
             acting.remove(read.terminalId)
             next = queued.removeValue(forKey: read.terminalId)
         }
         defer {
             if let next, read.dialog?.mcpForm != nil { send(next, on: read) }
+            if landed, let tick = ticks[read.terminalId]?.next(in: read.dialog) {
+                send(tick, of: read)
+            } else if landed {
+                ticks[read.terminalId] = nil
+            }
         }
         // No report stands for the question asked before the agent starts, so only its going says the agent moved on.
         let reportEnded = read.key.isEmpty && starting[read.terminalId] == nil
         if let shown = answered[read.terminalId], reportEnded || read.dialog?.id != shown {
             answered[read.terminalId] = nil
+            landed = true
         }
         answers.apply(read)
         guard reads[read.terminalId] != read else { return }
@@ -206,10 +215,21 @@ final class AgentDialogStore {
         reads[read.terminalId] = read
     }
 
+    /// Boxes ticked one right after another, and then Submit, go in their order.
     func pick(_ option: AgentDialogOption, of read: AgentDialogRead) {
-        guard let dialog = read.dialog, picking[read.terminalId] == nil, !acting.contains(read.terminalId),
-              let client else { return }
+        let terminal = read.terminalId
+        if ticks[terminal] != nil {
+            if ticks[terminal]?.add(option) == true { Haptics.tap() }
+            return
+        }
+        guard let dialog = read.dialog, picking[terminal] == nil, !acting.contains(terminal), client != nil else { return }
         Haptics.tap()
+        ticks[terminal] = AgentAskTicks(option, in: dialog)
+        send(option, of: read)
+    }
+
+    private func send(_ option: AgentDialogOption, of read: AgentDialogRead) {
+        guard let dialog = read.dialog, let client else { return }
         let reqId = UUID().uuidString
         sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: dialog.ends(option) ? .ends : .changes)
         picking[read.terminalId] = option.key
@@ -218,6 +238,7 @@ final class AgentDialogStore {
         timers.arm(reqId, seconds: 10) { [weak self] in
             guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
             self.picking[read.terminalId] = nil
+            self.ticks[read.terminalId] = nil
             self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
         }
     }
@@ -285,7 +306,9 @@ final class AgentDialogStore {
         guard let dialog = read.dialog, let form = dialog.mcpForm, let client else { return }
         if action.ends { Haptics.tap() }
         let reqId = UUID().uuidString
-        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action.ends ? .ends : .redraws)
+        // The agent keeps up an accepted form it can't take, with a field missing or
+        // wrong, so it only counts as answered once it has gone from the screen.
+        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action == .decline ? .ends : .redraws)
         acting.insert(read.terminalId)
         errors[read.terminalId] = nil
         client.actOnMcpForm(read, action, reqId: reqId)
@@ -308,6 +331,7 @@ final class AgentDialogStore {
             Haptics.warning()
             acting.remove(pick.terminal)
             queued[pick.terminal] = nil
+            ticks[pick.terminal] = nil
             errors[pick.terminal] = error
             refresh(pick.terminal)
             pick.failed?(error, true)
@@ -339,6 +363,7 @@ final class AgentDialogStore {
             guard let self, self.answered[pick.terminal] == pick.dialog,
                   self.reads[pick.terminal]?.dialog?.id == pick.dialog else { return }
             self.answered[pick.terminal] = nil
+            self.ticks[pick.terminal] = nil
             self.errors[pick.terminal] = "The answer didn't reach the agent. Open the tab to check."
         }
         return true
@@ -348,6 +373,7 @@ final class AgentDialogStore {
     func forget(_ terminal: String) {
         reads[terminal] = nil
         queued[terminal] = nil
+        ticks[terminal] = nil
         answers.clear(terminal)
     }
 
@@ -370,6 +396,7 @@ final class AgentDialogStore {
         redrawing = []
         answered = [:]
         queued = [:]
+        ticks = [:]
         startDrawn = []
         wait.reset()
     }

@@ -2,13 +2,14 @@ import type { IBufferCell, Terminal } from "@xterm/xterm";
 import { parseAgentDialog, type AgentDialog } from "../../agentDialog";
 import { FORM_TABS, withCurrentTab, wrappedTabs } from "../../agentDialogForm";
 import { screenLines } from "./consoleActions";
+import { ownCols } from "./sidePanel";
 
 /** The text of the cells drawn on a coloured background in a form's tabs row
  *  and the rows it wrapped onto, the tab of the question on screen, and the
  *  text before them. */
-function litTab(term: Terminal, top: number): { lit: string; before: string } {
+function litTab(term: Terminal, top: number, cols: number): { lit: string; before: string } {
   const buf = term.buffer.active;
-  const rows = Array.from({ length: term.rows }, (_, y) => buf.getLine(top + y)?.translateToString(true) ?? "");
+  const rows = Array.from({ length: term.rows }, (_, y) => buf.getLine(top + y)?.translateToString(true, 0, cols) ?? "");
   const tabs = rows.findLastIndex((row) => FORM_TABS.test(row));
   let lit = "";
   let before = "";
@@ -17,7 +18,7 @@ function litTab(term: Terminal, top: number): { lit: string; before: string } {
   const end = tabs + wrappedTabs(rows, tabs);
   for (let y = tabs; y <= end; y++) {
     const line = buf.getLine(top + y);
-    for (let x = 0; line && x < line.length; x++) {
+    for (let x = 0; line && x < cols; x++) {
       line.getCell(x, cell);
       if (!cell.getWidth()) continue;
       if (!cell.isBgDefault() || cell.isInverse()) lit += cell.getChars() || " ";
@@ -47,13 +48,13 @@ function isRed(cell: IBufferCell): boolean {
 }
 
 /** The text of the rows on screen that begin red. */
-function redRows(term: Terminal, top: number): Set<string> {
+function redRows(term: Terminal, top: number, cols: number): Set<string> {
   const buf = term.buffer.active;
   const cell = buf.getNullCell();
   const red = new Set<string>();
   for (let y = top; y < top + term.rows; y++) {
     const line = buf.getLine(y);
-    const text = line?.translateToString(true) ?? "";
+    const text = line?.translateToString(true, 0, cols) ?? "";
     const x = text.search(/\S/);
     const first = x >= 0 ? line?.getCell(x, cell) : undefined;
     if (first && isRed(first)) red.add(text.trim());
@@ -64,10 +65,11 @@ function redRows(term: Terminal, top: number): Set<string> {
 /** The dialog on a terminal's screen right now, or null when it shows none. */
 export function screenDialog(term: Terminal): AgentDialog | null {
   const top = term.buffer.active.baseY;
+  const cols = ownCols(term);
   let red: Set<string> | undefined;
-  const isWrong = (line: string) => (red ??= redRows(term, top)).has(line.trim());
-  const dialog = parseAgentDialog(screenLines(term), term.cols, isWrong);
+  const isWrong = (line: string) => (red ??= redRows(term, top, cols)).has(line.trim());
+  const dialog = parseAgentDialog(screenLines(term, cols), cols, isWrong);
   if (!dialog?.tabs || dialog.tabs.some((tab) => tab.current)) return dialog;
-  const { lit, before } = litTab(term, top);
+  const { lit, before } = litTab(term, top, cols);
   return { ...dialog, tabs: withCurrentTab(dialog.tabs, lit, before) };
 }

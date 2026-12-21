@@ -82,17 +82,18 @@ pub(super) fn with_inputs<S: AsRef<str>>(
         .into_iter()
         .enumerate()
         .map(|(i, mut option)| {
-            if chats[i] {
+            if chats[i] && !(ask && i < last) {
                 option.typed = true;
                 option.chat = true;
                 return option;
             }
-            let placeholder = PLACEHOLDER.is_match(&option.label)
-                || ((amend || open) && AMENDED_NO.is_match(&option.label));
             let own = match chats.get(i + 1) {
                 Some(chat) => *chat && ruled.get(i + 1) == Some(&true),
                 None => ask,
             };
+            // Under the "Ask" tabs a box is drawn last: "Type something" above it is an answer.
+            let placeholder = (PLACEHOLDER.is_match(&option.label) && (own || !ask))
+                || ((amend || open) && AMENDED_NO.is_match(&option.label));
             let approves = plan && i == last;
             option.typed = placeholder || own || approves;
             if !option.typed {

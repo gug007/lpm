@@ -1,16 +1,19 @@
 import type { IBuffer, IBufferLine, Terminal } from "@xterm/xterm";
 import { toast } from "../../notifications/toast";
 import { SaveTextFile, SetClipboardText } from "../../../bridge/commands";
+import { ownCols } from "./sidePanel";
+
+/** The rows the terminal's screen shows now, without a panel the agent draws beside
+ *  them. */
+export function screenLines(term: Terminal, cols = ownCols(term)): string[] {
+  const top = term.buffer.active.baseY;
+  if (cols === term.cols) return bufferLines(term, top, top + term.rows);
+  return bufferLines(term, top, top + term.rows, (line) => line.translateToString(true, 0, cols).trimEnd());
+}
 
 // Rows `from` to `to` of the buffer (the active one unless told), with lines
 // the terminal only wrapped to fit joined back into one. `read` gives a row's
 // text.
-/** The rows the terminal's screen shows now. */
-export function screenLines(term: Terminal): string[] {
-  const top = term.buffer.active.baseY;
-  return bufferLines(term, top, top + term.rows);
-}
-
 export function bufferLines(
   term: Terminal,
   from = 0,

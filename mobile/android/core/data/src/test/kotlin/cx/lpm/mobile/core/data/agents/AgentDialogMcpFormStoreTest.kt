@@ -102,6 +102,23 @@ class AgentDialogMcpFormStoreTest {
         assertEquals("accept", accept.obj("mcpForm")?.string("kind"))
         socket.receive("""{"t":"answerAgent","ok":true,"reqId":"${accept.string("reqId")}"}""")
         settle()
+        // The agent keeps up a form it can't take, so it isn't answered while still up.
+        assertFalse(store.state.value.isAnswered(store.read()))
+        assertTrue("t-1" in store.state.value.acting)
+        socket.order()
+        settle()
+        assertFalse("t-1" in store.state.value.acting)
+    }
+
+    @Test
+    fun `a declined form is answered`() = runTest {
+        val (socket, store) = ready()
+        socket.order()
+        settle()
+        store.act(McpFormAction.Decline, store.read())
+        val decline = socket.sentOf("answerAgent").last()
+        socket.receive("""{"t":"answerAgent","ok":true,"reqId":"${decline.string("reqId")}"}""")
+        settle()
         assertTrue(store.state.value.isAnswered(store.read()))
         assertFalse("t-1" in store.state.value.acting)
     }

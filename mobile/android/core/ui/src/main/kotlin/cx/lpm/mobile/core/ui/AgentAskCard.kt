@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentAskTicks
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
@@ -62,7 +63,9 @@ data class AgentAsk(
     /** The text box whose answer the message box below is writing, by its key. */
     val composing: String? = null,
     /** A message box below is on screen to write a text box's answer. */
-    val composer: Boolean = false
+    val composer: Boolean = false,
+    /** The boxes on their way to the Mac: the rest of the question stays live meanwhile. */
+    val ticks: AgentAskTicks? = null
 ) {
     val busy: Boolean get() = picking != null || answered
 }
@@ -76,7 +79,8 @@ fun AgentDialogState.ask(terminal: String, key: String): AgentAsk? {
         isAnswered(read),
         errors[terminal],
         acting = terminal in acting,
-        written = written[terminal]
+        written = written[terminal],
+        ticks = ticks[terminal]
     )
 }
 
@@ -156,6 +160,7 @@ fun AgentAskCard(
         if (onForm != null && tabs != null) {
             AgentAskTabs(tabs, enabled = enabled, onPick = { onForm(AgentFormAction.Tab(it)) })
         }
+        if (dialog.folded > 0) AgentAskFolded(dialog.folded)
         val heading = title ?: dialog.question
         if (heading.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,7 +168,9 @@ fun AgentAskCard(
                     text = heading,
                     modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
                     style = typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.label
+                    color = colors.label,
+                    maxLines = if (clampDetails) 12 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (counts != null) {
                     val digits = typography.caption1.copy(
@@ -230,19 +237,20 @@ fun AgentAskCard(
         }
         val choice = @Composable { option: AgentDialogOption ->
             key(option.key) {
+                val submits = option == dialog.submit
                 AgentAskOption(
-                    option = if (composing != null && option.checked == null &&
-                        option != dialog.submit
-                    ) {
-                        option.copy(selected = option.key == composing)
-                    } else {
-                        option
+                    option = when {
+                        composing != null && option.checked == null && !submits ->
+                            option.copy(selected = option.key == composing)
+                        ask.ticks != null -> option.copy(checked = ask.ticks.shown(option))
+                        else -> option
                     },
                     inConversation = inConversation,
                     writes = ask.input,
-                    sending = ask.picking == option.key,
-                    busy = ask.busy,
-                    enabled = enabled,
+                    sending = !option.toggles &&
+                        (ask.picking == option.key || (submits && ask.ticks?.submits == true)),
+                    busy = ask.busy && ask.ticks?.open != true,
+                    enabled = enabled || (ask.ticks?.open == true && (option.boxed || submits)),
                     inComposer = inComposer,
                     onClick = {
                         if (ask.input && option.input) {
@@ -314,12 +322,12 @@ fun AgentAskCard(
         }
         val error = ask.error
         // A question asked before the agent starts has no wait to be reminded of.
-        if (!ask.answered && error == null && ask.read.key.isNotEmpty()) {
+        if ((!ask.answered || ask.ticks != null) && error == null && ask.read.key.isNotEmpty()) {
             AgentRemindLater(ask.read, title ?: dialog.question)
         }
         if (error != null) {
             StatusLine(error, DesignR.drawable.ic_error, colors.red)
-        } else if (ask.answered) {
+        } else if (ask.answered && ask.ticks == null) {
             StatusLine(
                 stringResource(R.string.ui_agent_ask_sent),
                 DesignR.drawable.ic_check,

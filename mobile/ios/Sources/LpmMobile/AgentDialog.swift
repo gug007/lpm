@@ -28,6 +28,8 @@ struct AgentDialogOption: Identifiable, Equatable {
     var id: String { key }
     /// Picking it ticks or clears its box rather than answering.
     var toggles: Bool { checked != nil && !typed }
+    /// The key a pick-many question's `submit` types: Tab, shown as ⇥.
+    static let submitKey = "\t"
     /// It has a box in a pick-many question: one that toggles, or a text box whose text ticks it.
     var boxed: Bool { checked != nil && (!typed || input) }
     /// Picking it says no to what the agent asked.
@@ -89,6 +91,8 @@ struct AgentDialog: Equatable {
     /// The note the question takes with its answer, "" before one is written; nil
     /// when it takes none.
     var note: String? = nil
+    /// How many rows of its start the terminal has no room to draw; 0 for none.
+    var folded = 0
 
     /// The boxes Tab opens on its answers that `amends`, in their order.
     func amendBoxes(agent: String) -> [AgentDialogOption] {
@@ -142,6 +146,7 @@ extension AgentDialog {
         tabs = (o["tabs"] as? [[String: Any]]).map { $0.map(AgentDialogTab.init) }
         preview = o["preview"] as? [String]
         note = o["note"] as? String
+        folded = o["folded"] as? Int ?? 0
     }
 }
 

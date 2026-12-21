@@ -3,7 +3,7 @@
 // options when they have one, and a note to go with the answer. The twin of
 // src/agentDialogForm.ts: keep the two in step.
 use super::{
-    parse, re, AgentDialog, MAX_BODY_LINES, OPTION, PREVIEW_BOTTOM, PREVIEW_EDGE, PREVIEW_TOP,
+    parse, re, AgentDialog, OPTION, PREVIEW_BOTTOM, PREVIEW_EDGE, PREVIEW_TOP,
     SOLID_RULE, TRANSCRIPT_LINE,
 };
 use crate::termgrid::Grid;
@@ -299,7 +299,7 @@ pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Opti
 /// A form's row of tabs above the question, up to where the dialog starts,
 /// with the rows it wrapped onto joined back.
 pub(super) fn tabs_row<S: AsRef<str>>(lines: &[S], first: usize) -> Option<String> {
-    for i in (first.saturating_sub(MAX_BODY_LINES * 2)..first).rev() {
+    for i in (0..first).rev() {
         let line = lines[i].as_ref();
         if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
             return None;
@@ -381,10 +381,11 @@ pub fn read_grid(grid: &Grid) -> Option<AgentDialog> {
         return Some(AgentDialog {
             question: form.message.clone(),
             mcp_form: Some(form),
+            folded: super::folded_rows(&lines),
             ..Default::default()
         });
     }
-    let mut dialog = parse(&lines, grid.cols)?;
+    let mut dialog = parse(&lines, grid.own_cols())?;
     if let Some(tabs) = dialog
         .tabs
         .as_mut()
