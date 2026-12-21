@@ -109,7 +109,8 @@ internal class ComposerQueue(
                     agent == AgentState.Working,
             label = terminal?.label ?: target.label,
             agent = agent,
-            agentGone = !prompts.firstOrNull()?.agent.isNullOrEmpty() && terminal?.cli?.isEmpty() == true
+            agentGone =
+                !prompts.firstOrNull()?.agent.isNullOrEmpty() && terminal?.agentRunning == false
         )
     }
 }

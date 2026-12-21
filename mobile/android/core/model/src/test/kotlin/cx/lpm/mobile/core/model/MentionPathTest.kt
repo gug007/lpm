@@ -19,7 +19,13 @@ class MentionPathTest {
 
     @Test
     fun `gemini gets each special character escaped, but not on Windows`() {
-        assertEquals("docs/Brand\\ guide\\ \\(v2\\).md", mentionPath("docs/Brand guide (v2).md", "gemini"))
-        assertEquals("\"docs/Brand guide.md\"", mentionPath("docs/Brand guide.md", "gemini", windows = true))
+        assertEquals(
+            "docs/Brand\\ guide\\ \\(v2\\).md",
+            mentionPath("docs/Brand guide (v2).md", "gemini")
+        )
+        assertEquals(
+            "\"docs/Brand guide.md\"",
+            mentionPath("docs/Brand guide.md", "gemini", windows = true)
+        )
     }
 }

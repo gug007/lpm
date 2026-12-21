@@ -33,4 +33,10 @@ final class QueuedPromptsTests: XCTestCase {
         XCTAssertNil(queueHold(.working, label: "Claude"))
         XCTAssertNil(queueHold(nil, label: "Claude"))
     }
+
+    func testATabWhoseAgentQuitRunsNone() {
+        XCTAssertTrue(TerminalInfo(["id": "t1", "cli": "claude"]).agentRunning)
+        XCTAssertFalse(TerminalInfo(["id": "t1", "cli": "claude", "agentEnded": true]).agentRunning)
+        XCTAssertFalse(TerminalInfo(["id": "t1", "cli": ""]).agentRunning)
+    }
 }

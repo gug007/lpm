@@ -1922,10 +1922,12 @@ Each was reproduced at least twice on the unfixed build. Clips are in `~/Movies/
 - Clips: `02-phone-draft-relaunch`. The phone's typing is scripted in them. Video: `fq2-composer-02-phone-keeps-prompts`
 
 ### 3. After an agent quits, the queue still waits for it, and Send now does nothing (fixed)
-- Symptom: queue a prompt with Send when done and let the agent crash. The queue keeps saying "queued for when Claude is done", and Send now does nothing and says nothing. lpm Link shows the same line.
-- Cause: the queue had one reason to wait, a busy agent, and an agent that isn't running looked the same.
+- Symptom: queue a prompt with Send when done and let the agent crash. The queue keeps saying "queued for when Claude is done", and Send now does nothing and says nothing. lpm Link shows the same line, and keeps it.
+- Cause: the queue had one reason to wait, a busy agent, and an agent that isn't running looked the same. The Mac told phones which agent a tab was opened with, but never that it had quit.
 - Fix: `sendLater/readiness.ts`, `status.ts`, `runner.ts`, `actions.ts`: "1 queued · Waiting for Claude to start", and Send now says "Claude isn't running" and what to do. The phones get the agent with each queued prompt (`src-tauri/src/remote/queued.rs`, `mobile/PROTOCOL.md`) and say the same (iOS `QueuedPromptsStore.swift`, `QueuedPromptsView.swift`; Android `QueuedPrompt.kt`, `ComposerQueue.kt`, `QueuedPrompts.kt`, `strings.xml`).
-- Checks: `readiness.test.ts`, `status.test.ts`, a Rust test, `QueuedPromptsTests.swift`, `QueuedPromptsTest.kt`.
+- Second part: commit 7826491f8 fixed the phones only for a tab where Claude was typed by hand. A tab opened with the Claude button kept the old line, because it still names its agent after the agent quits. Each tab now also tells phones that its agent has ended (`agentEnded`: `remoteTabs.ts`, `src-tauri/src/remote/tabs.rs`, `src-tauri/src/remote/tab_menu.rs`, `mobile/PROTOCOL.md`), and both apps read it (iOS `LpmProtocol.swift`, `QueuedPromptsView.swift`; Android `Terminal.kt`, `ComposerQueue.kt`). In the running app it turns on about a second after a crash, also after `/exit`, and off when the agent is started again.
+- Not covered: a tab on an SSH server. lpm can't see which program runs there, so its queue can't tell that the agent has quit. That comes from reading the code and wasn't tried.
+- Checks: `readiness.test.ts`, `status.test.ts`, `remoteTabs.test.ts`, Rust tests in `queued.rs`, `tabs.rs` and `tab_menu.rs`, `QueuedPromptsTests.swift`, `QueuedPromptsTest.kt`, `ComposerQueueTest.kt`.
 - Clips: `03-queue-after-quit`. Video: `fq2-composer-03-queue-after-quit`
 
 ### 4. The queue sits idle between short turns (fixed)

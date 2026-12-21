@@ -1101,8 +1101,8 @@ in a tray above its composer, as on the desktop: "N queued for when <tab> is don
 Mac holds them while the agent asks, and after a turn that failed, so say that instead
 from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N queued ·
 Paused · <tab> hit a problem · Send now sends it anyway"; and once the agent has quit,
-which is when a prompt with an `agent` waits in a tab with no `cli`, "N queued · Waiting
-for <tab> to start"), and on each prompt Edit (take
+which is when a prompt with an `agent` waits in a tab with no `cli` or with `agentEnded`,
+"N queued · Waiting for <tab> to start"), and on each prompt Edit (take
 it off and put its text back in the field), Remove, and Send now, which types it into
 the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
@@ -3636,6 +3636,7 @@ canForkCopy: bool // … and Fork into copy (not for a project that runs over SS
 canContinueIn: bool // … and Continue in another agent (a Claude, Codex or OpenCode tab with a conversation, not over SSH)
 canTitle: bool   // … and Use conversation title (a renamed agent tab with a conversation)
 closesWhenDone: bool // waits for its agent to finish, then closes by itself (absent = false); `keepTerminal` takes it back
+agentEnded: bool // its agent quit or crashed and the tab is back at its shell, though `cli` can still name it (absent = false)
 canSwitchAccount: bool // … and Claude account (a Claude tab on this Mac, not over SSH)
 claudeAccount?: string // with canSwitchAccount: the account the tab runs as ("default" is the main login)
 switchingTo?: string   // while the tab moves to another account: that account's name

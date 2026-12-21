@@ -85,8 +85,8 @@ pub(super) fn note_agent(clis: &mut HashMap<String, String>, id: &str, item: &Va
 }
 
 /// Records the tab list the frontend just reported and says whether anything a
-/// remote shows — which tabs, their order, names, agents, pins, icons, menu, a close that
-/// waits for an agent, a move to another Claude account or where forks split
+/// remote shows — which tabs, their order, names, agents and whether they quit, pins, icons,
+/// menu, a close that waits for an agent, a move to another Claude account or where forks split
 /// off — changed.
 pub(super) fn note_tree(
     hub: &RemoteHub,
@@ -106,6 +106,7 @@ pub(super) fn note_tree(
                 item.get("id"),
                 item.get("label"),
                 item.get("cli"),
+                item.get("agentEnded"),
                 item.get("pinned"),
                 item.get("emoji"),
                 item.get("canFork"),
@@ -338,6 +339,17 @@ mod tests {
         note_agent(&mut clis, "p-1", &json!({ "cli": "" }));
         assert!(!clis.contains_key("p-1"));
         assert!(clis.contains_key("p-2"));
+    }
+
+    #[test]
+    fn an_agent_that_quit_or_came_back_counts_as_a_change() {
+        let hub = RemoteHub::default();
+        let ids = || vec!["p-1".to_string()];
+        let tab = |ended: bool| json!({ "id": "p-1", "cli": "claude", "agentEnded": ended });
+        assert!(note_tree(&hub, "p", ids(), &[tab(false)]));
+        assert!(note_tree(&hub, "p", ids(), &[tab(true)]));
+        assert!(!note_tree(&hub, "p", ids(), &[tab(true)]));
+        assert!(note_tree(&hub, "p", ids(), &[tab(false)]));
     }
 
     #[test]

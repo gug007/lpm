@@ -25,7 +25,7 @@ struct QueuedPromptsView: View {
 
     private var agentGone: Bool {
         prompts.first?.agent.isEmpty == false
-            && model.terminals[project]?.first { $0.id == terminal }?.cli.isEmpty == true
+            && model.terminals[project]?.first { $0.id == terminal }?.agentRunning == false
     }
 
     var body: some View {
