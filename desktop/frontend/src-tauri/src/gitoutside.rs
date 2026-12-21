@@ -4,6 +4,7 @@
 //! fetches there.
 
 use crate::git::{git_entry_matters, relative_to, watch_root};
+use crate::project_paths::fold;
 use notify::{RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 
@@ -15,8 +16,10 @@ pub(crate) struct OutsideGit {
     common_dir: String,
 }
 
+/// Folded first: a worktree's shared folder is written `copy/../..`, and
+/// `watch_root` leaves a path as it is on Windows.
 fn canonical(path: PathBuf) -> String {
-    watch_root(path.to_string_lossy().into_owned())
+    watch_root(fold(&path).to_string_lossy().into_owned())
 }
 
 impl OutsideGit {

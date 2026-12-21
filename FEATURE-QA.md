@@ -1874,7 +1874,7 @@ to. All fixes are uncommitted.
 
 Tested on main at `9bee79398` with a debug build on its own data folder, sample repositories with a
 local bare `origin`, stand-ins for `gh`, `glab` and the agent CLIs, and a second test instance paired
-as another Mac. 13 issues found and fixed (uncommitted). Clips are in `~/Movies/lpm-qa/fq2-git/`,
+as another Mac. 13 issues found and fixed. Clips are in `~/Movies/lpm-qa/fq2-git/`,
 videos in `~/Movies/explaincast/`.
 
 ## Features (20)
@@ -2047,17 +2047,22 @@ videos in `~/Movies/explaincast/`.
 
 ## Checks
 
-- Frontend: `npx vitest run` over the whole app passes. Three files that load the code editor timed
-  out while the Mac was busy and pass when run alone. `npx tsc --noEmit`: no errors.
-- After the last change to issue 10, only its own test file (10 tests) and `tsc` ran again; both pass.
-- Rust tests: the Git ones, 551 passed; their neighbours (remote, watch, peer, CI, files), 972 passed.
-- Windows: `cargo check --target x86_64-pc-windows-gnu` passes, with one warning in `ci_watch.rs`,
-  a file this round didn't change.
-- Skipped: the headless Linux check. Another session held the `lima` lock throughout.
+- All of these ran on the fixes merged with GitHub's main at `9ab53ba8b`.
+- Frontend: `npx vitest run` over the whole app, 8,873 tests passed. Three files that load the code
+  editor timed out while the Mac was busy, and pass on their own. `npx tsc --noEmit`: no errors.
+- Rust on the Mac: the Git tests, 624 passed; their neighbours (remote, watch, peer, CI, files), 1,041
+  passed; what else changed on main (jobs, socket, config watch), 239 passed.
+- Linux, in the `lpm-linux` VM: the headless check passes. Of the whole `cargo test --lib`, 5,024 passed
+  and one failed, `a_held_back_service_opens_idle_and_runs_when_told`. With `SHELL` unset, as
+  in that run, it failed three times out of four; with it set, as on CI, it passed five out of five.
+  This round didn't change that code.
+- Windows: `cargo check --lib --tests --target x86_64-pc-windows-gnu` passes. The tests can't be run on
+  a Mac. Reading them for Windows turned up one that would have failed there,
+  `a_worktree_follows_its_own_head_and_the_shared_branches`; `gitoutside.rs` now resolves `..` in the
+  shared Git folder's path itself.
 - In the app, all 13 fixes were repeated on the fixed build. On a paired computer, 7, 9 and 10 were
   repeated too. The secrets check was run in the app with `diff.external` set, and found the key.
-- Videos: 01, 02 and 03 are rendered. 04 to 13 are voiced and prepared but **not rendered yet**, so
-  their MP4s don't exist. Video 03 has three warnings that its voice skipped words; it needs a listen.
+- Videos: all 13 pass their checks with no warnings. None has a frozen picture where it shows the fix.
 
 ## Open issues and notes (not fixed)
 
