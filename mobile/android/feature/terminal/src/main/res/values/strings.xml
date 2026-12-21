@@ -402,6 +402,7 @@
     <string name="composer_queued_held" tools:ignore="PluralsCandidate">%1$d queued · %2$s</string>
     <string name="composer_queued_problem">Paused · %1$s hit a problem · Send now sends it anyway</string>
     <string name="composer_queued_asking">Waiting for your answer in %1$s</string>
+    <string name="composer_queued_starting">Waiting for %1$s to start</string>
     <string name="composer_queued_edit">Edit</string>
     <string name="composer_queued_remove">Remove</string>
     <string name="composer_queued_send_now">Send now</string>

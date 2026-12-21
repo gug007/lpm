@@ -891,7 +891,8 @@ file does not).
 - **Debounced, fire-and-forget.** Both sides debounce the push (~250ms trailing)
   and send it best-effort (no ack). Sending a message flushes the resulting cleared
   draft immediately. Empty text **clears** the stored draft on the Mac.
-- **Restore on open/reconnect.** The stored draft rides the `seed` (the `draft`
+- **Restore on open/reconnect.** A tab that opens on a prompt kept from before lpm was
+  relaunched has it stored at once. The stored draft rides the `seed` (the `draft`
   field), present only when non-empty, and is applied **only into an empty input**
   so reconnecting never clobbers a prompt in progress. The `rev` reset that a clear
   would imply is avoided by the global counter — a re-typed draft always outranks a
@@ -1099,7 +1100,9 @@ main window types it in, so nothing goes in while it's closed. Each tab's queue 
 in a tray above its composer, as on the desktop: "N queued for when <tab> is done" (the
 Mac holds them while the agent asks, and after a turn that failed, so say that instead
 from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N queued ·
-Paused · <tab> hit a problem · Send now sends it anyway"), and on each prompt Edit (take
+Paused · <tab> hit a problem · Send now sends it anyway"; and once the agent has quit,
+which is when a prompt with an `agent` waits in a tab with no `cli`, "N queued · Waiting
+for <tab> to start"), and on each prompt Edit (take
 it off and put its text back in the field), Remove, and Send now, which types it into
 the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
@@ -1113,7 +1116,7 @@ the way one typed there does.
 | `{ "t": "queuedRemove", "id": "<id>" }` | the same frame, without it |
 | *(server push)* | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
-**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "at": ms }`, oldest first. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
+**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "agent": "<cli>"\|"", "at": ms }`, oldest first. `agent` is the one it was written for, empty for a shell's prompt and absent from an older Mac. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
 
 ### Machines this Mac connects to
 

@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.data.terminals.typeKey
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAgentsTray
+import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.QueuedPrompt
@@ -34,6 +35,7 @@ import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.agentRowsByTerminal
+import cx.lpm.mobile.core.model.mentionPath
 import cx.lpm.mobile.core.model.parseCommandRun
 import cx.lpm.mobile.core.model.projectAgentRows
 import cx.lpm.mobile.feature.terminal.R
@@ -674,7 +676,9 @@ class ComposerViewModel @AssistedInject constructor(
     /** The field's text, for "Save as command". */
     val draftText: String get() = currentText.trim()
 
-    fun pickPath(path: String) = replaceMention("@$path ")
+    fun pickPath(path: String) = replaceMention(
+        "@${mentionPath(path, terminalCli(), windows = uiState.value.noun == MachineNoun.PC)} "
+    )
 
     fun pickBranch(branch: String) = replaceMention("@$branch ")
 

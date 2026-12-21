@@ -16,12 +16,16 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-/** The tab's queued prompts, and whether Send's menu offers Send when done; [label] names the tab, [agent] is its agent's state. */
+/**
+ * The tab's queued prompts, and whether Send's menu offers Send when done; [label] names the
+ * tab, [agent] is its agent's state, and [agentGone] says the agent they wait for has quit.
+ */
 data class ComposerQueueState(
     val prompts: List<QueuedPrompt> = emptyList(),
     val canQueue: Boolean = false,
     val label: String = "",
-    val agent: AgentState? = null
+    val agent: AgentState? = null,
+    val agentGone: Boolean = false
 )
 
 /**
@@ -97,13 +101,15 @@ internal class ComposerQueue(
         val project = p?.project(target.project)
         val agent =
             project?.let { agentRow(it, target.termId, System.currentTimeMillis())?.state }
+        val prompts = q.items(target.project, terminal?.tabKey ?: target.termId)
         return ComposerQueueState(
-            prompts = q.items(target.project, terminal?.tabKey ?: target.termId),
+            prompts = prompts,
             canQueue =
                 target.terminalTools && q.available && !terminal?.cli.isNullOrEmpty() &&
                     agent == AgentState.Working,
             label = terminal?.label ?: target.label,
-            agent = agent
+            agent = agent,
+            agentGone = !prompts.firstOrNull()?.agent.isNullOrEmpty() && terminal?.cli?.isEmpty() == true
         )
     }
 }

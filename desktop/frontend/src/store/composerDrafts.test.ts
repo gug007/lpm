@@ -241,3 +241,39 @@ describe("insertComposerText", () => {
     expect(tab?.imagePaths.size).toBe(0);
   });
 });
+
+describe("applyRemoteDraft", () => {
+  it("edits the prompt a relaunch left on disk, and leaves the others alone", async () => {
+    const before = await import("./composerDrafts");
+    before.deliverPromptDraft("pty-1", "hk-1", "Check the cart totals", {});
+    before.deliverPromptDraft("pty-1", "hk-1", "Write the release note", {});
+    vi.runAllTimers();
+    vi.resetModules();
+
+    const m = await import("./composerDrafts");
+    m.applyRemoteDraft("pty-9", "Write the release note for 2.4", "hk-1");
+    expect(m.loadComposerDraft("pty-9")!.tabs.map((t) => t.text)).toEqual([
+      "Check the cart totals",
+      "Write the release note for 2.4",
+    ]);
+    vi.runAllTimers();
+    vi.resetModules();
+    const again = await import("./composerDrafts");
+    expect(again.activeDraftText("pty-20", "hk-1")).toBe("Write the release note for 2.4");
+  });
+
+  it("starts a prompt where nothing was written", async () => {
+    const m = await import("./composerDrafts");
+    m.applyRemoteDraft("pty-1", "hello", "hk-1");
+    expect(m.activeDraftText("pty-1")).toBe("hello");
+  });
+
+  it("hands a mounted composer the text", async () => {
+    const m = await import("./composerDrafts");
+    const seen: string[] = [];
+    m.subscribeRemoteDraft("pty-1", (text) => seen.push(text));
+    m.applyRemoteDraft("pty-1", "hello", "hk-1");
+    expect(seen).toEqual(["hello"]);
+    expect(m.loadComposerDraft("pty-1", "hk-1")).toBeUndefined();
+  });
+});

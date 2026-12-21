@@ -1868,3 +1868,139 @@ to. All fixes are uncommitted.
 ## Not tested, and why
 - Sleep and Wake for network access: needs a real second Mac asleep.
 - An address change (DHCP) and Built-in Tailscale: one network and no tailnet in the sandbox.
+
+# Feature QA, round 2 (2026-12-21): Prompt composer
+
+All 16 features tested again, on the desktop app, on an SSH project and on lpm Link. 10 new issues, all 10 fixed here, uncommitted. Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
+
+## Setup
+
+- Test instance "FQ Composer A" (own data folder, sandboxed home, Vite on 9603) with sample projects only; daily ping, crash reports and the push relay off. An SSH project ("shop-server") through a stand-in `ssh`/`scp` whose upload can be made slow or made to fail.
+- A stand-in `claude`/`codex` that answers, stays busy, asks, crashes and opens the files you mention. A stand-in `gh` for pull requests and issues. No real agent was called.
+- lpm Link on a simulator of its own ("FQ Composer iPhone"), paired with the test instance.
+- "Before" clips were recorded on the unfixed build.
+
+## Features
+
+| # | Feature | What was tested in this round | Result |
+|---|---|---|---|
+| 1 | A composer under every terminal | Several lines with quotes, `$HOME`, backticks, unicode and emoji arrive as one paste; undo and redo; ⌘I keeps the draft; Enter while a Japanese word is being composed doesn't send; the same field in a Codex tab, with its own slash list, a mention and the queue | Pass |
+| 2 | @ mentions | Every group in the menu; changes, a commit, terminal output, an agent, a project, a file with spaces, a branch, a pull request and an issue with code fences and quotes; typing on while one loads; the same from the phone | Issues 9 and 10, fixed |
+| 3 | Slash commands with hints | The list, filtering, hints, mid-prompt, not inside paths, a command added while the tab is open, commands in folders | Issue 8, fixed |
+| 4 | Images and files | Paste, undo, redo, send, recall, two different screenshots with the same words, a 219 KB paste as a chip; an image to a project on a server, slow and failing | Issues 6 and 7, fixed |
+| 5 | Switch model and effort | Model, then level: the agent gets `/model sonnet` and `/effort high`, and the button follows | Pass |
+| 6 | Switch the agent's mode | ⇧⇥ reaches the agent | Pass |
+| 7 | Refine with AI | "Improve prompt" with a stand-in, and undo | Pass |
+| 8 | Copy the last answer | The button and the list of earlier answers | Pass |
+| 9 | Prompt tabs and drafts | ⌘⇧T, ⌘⇧W, two prompt tabs over a relaunch, and over a relaunch with a phone writing in the same tab | Issue 2, fixed |
+| 10 | History and favorites | ↑/↓, search (case, `%`, quotes), this project and all projects, favorites, a new folder and moving a prompt into it, delete, a click puts the prompt back | Pass |
+| 11 | Send later | Near times, the day and time fields, repeats, Undo and Edit; one due after a relaunch goes out; a daily one that came due while lpm was closed goes out once and is set for the same time tomorrow | Issue 1, fixed |
+| 12 | Send when done | Several short turns, a real Claude Code hook capture with a split-second Done in it (`cc-race`: the prompt goes in 2.1 s after the real end, not in the gap), a question, an agent that quits, Send now, `lpm send` (free, busy, `--now`, `--json`, unknown tab, blank) and `lpm when-done` | Issues 3 and 4, fixed |
+| 13 | Send to another tab | Send and move to input | Pass |
+| 14 | Voice dictation | With a stand-in speech app: record, stop and insert at the end and mid-sentence, cancel, Escape, send what was dictated; the clipboard stays untouched | Pass. Real speech: see "Not tested" |
+| 15 | Video answers | The setup list and the button | Pass, without recording a video |
+| 16 | Toolbar customization | A tool from More shown as a button, kept over a relaunch | Pass |
+
+The Mute project dialog shares its time picker with Send later, which is how issue 5 came up.
+
+## Issues
+
+Each was reproduced at least twice on the unfixed build. Clips are in `~/Movies/lpm-qa/fq2-composer/` as `NN-…-before.mp4` and `NN-…-after.mp4`, explainer videos in `~/Movies/explaincast/<name>/<name>.mp4`. Paths below start at `desktop/frontend/src/` unless they say otherwise.
+
+### 1. Undo and Edit turn a repeating prompt into a one-time one (fixed)
+- Symptom: schedule a prompt with "Hourly", press Stop repeating, then Undo. It comes back without its repeat and goes out once. Edit does the same: the picker opens on Once. Undo also dropped "after another tab".
+- Cause: both remove the prompt and write a new one, and carried over only the text, the images and the time.
+- Fix: `store/sendLater.ts`, `sendLater/actions.ts`, `hooks/useComposerSendLater.ts`, `components/SendLaterPopover.tsx` pass the repeat (and the wait) along.
+- Checks: `actions.test.ts`, `SendLaterPopover.test.tsx`.
+- Clips: `01-repeat-lost`. Video: `fq2-composer-01-repeat-lost`
+
+### 2. Typing on the phone after a relaunch wipes the prompts waiting on the Mac (fixed)
+- Symptom: leave two prompt tabs in a tab, relaunch, open that tab on the phone and type. Its field is empty, and its first words replace both prompts on the Mac.
+- Cause: a restored draft was never announced to phones, and a phone's edit to a tab whose composer wasn't open yet created a new, empty draft over the saved one.
+- Fix: new `store/restoredDrafts.ts`; `store/composerDrafts.ts`, `hooks/useAppEvents.ts`, `components/TerminalView.tsx`.
+- Checks: `restoredDrafts.test.ts`, `composerDrafts.test.ts`.
+- Clips: `02-phone-draft-relaunch`. The phone's typing is scripted in them. Video: `fq2-composer-02-phone-keeps-prompts`
+
+### 3. After an agent quits, the queue still waits for it, and Send now does nothing (fixed)
+- Symptom: queue a prompt with Send when done and let the agent crash. The queue keeps saying "queued for when Claude is done", and Send now does nothing and says nothing. lpm Link shows the same line.
+- Cause: the queue had one reason to wait, a busy agent, and an agent that isn't running looked the same.
+- Fix: `sendLater/readiness.ts`, `status.ts`, `runner.ts`, `actions.ts`: "1 queued · Waiting for Claude to start", and Send now says "Claude isn't running" and what to do. The phones get the agent with each queued prompt (`src-tauri/src/remote/queued.rs`, `mobile/PROTOCOL.md`) and say the same (iOS `QueuedPromptsStore.swift`, `QueuedPromptsView.swift`; Android `QueuedPrompt.kt`, `ComposerQueue.kt`, `QueuedPrompts.kt`, `strings.xml`).
+- Checks: `readiness.test.ts`, `status.test.ts`, a Rust test, `QueuedPromptsTests.swift`, `QueuedPromptsTest.kt`.
+- Clips: `03-queue-after-quit`. Video: `fq2-composer-03-queue-after-quit`
+
+### 4. The queue sits idle between short turns (fixed)
+- Symptom: queue two prompts with answers of a few seconds. The second one goes in some 17 seconds after the agent is free: 24 s in all.
+- Cause: lpm waits for the screen to be quiet before it sends. When it looked a little too early, nothing made it look again until an unrelated event did.
+- Fix: new `sendLater/sentLog.ts`; `readiness.ts` and `runner.ts` look again right when that wait ends. The same steps take 9 s.
+- Checks: `sentLog.test.ts`, `readiness.test.ts`.
+- Clips: `04-queue-idle`. Video: `fq2-composer-04-queue-idle`
+
+### 5. Muting a project for 5 minutes doesn't work (fixed)
+- Symptom: in the Mute dialog type `5m`. It says "in 5m", but within seconds the button goes off with "Pick a time at least 5 min ahead".
+- Cause: the picked time was compared with a clock that kept moving.
+- Fix: `components/MuteProjectDialog.tsx`: a time far enough ahead when it was picked stays good until it has passed.
+- Checks: `MuteProjectDialog.test.tsx`.
+- Clips: `05-mute-5m`. Video: `fq2-composer-05-mute-5m`
+
+### 6. Words typed while a prompt's image uploads are wiped (fixed)
+- Symptom: in an SSH project send a prompt with an image and keep typing. When the upload ends, the prompt goes out and the new words are gone.
+- Cause: a send ended by emptying the whole field.
+- Fix: new `components/composerRemainder.ts`; `TerminalComposer.tsx` remembers what was sent and takes out only that.
+- Checks: `composerRemainder.test.ts`.
+- Clips: `06-typing-lost-during-upload`. Video: `fq2-composer-06-typing-during-upload`
+
+### 7. A failed image upload sends the prompt anyway, with a path only your Mac has (fixed)
+- Symptom: in an SSH project send a prompt with an image while the upload fails. The agent on the server gets the Mac's own path, and nothing tells you.
+- Cause: a failed upload fell back to the local path.
+- Fix: `composerPayload.ts`, `TerminalComposer.tsx`, `conversation/TabPromptComposer.tsx` stop the send, keep the prompt and its image, and say "Couldn't upload the image"; `src-tauri/src/upload.rs` no longer says "scp:" twice.
+- Checks: `composerPayload.test.ts`, `TabPromptComposer.test.tsx`.
+- Clips: `07-failed-upload`. Video: `fq2-composer-07-failed-upload`
+
+### 8. Agent setup names commands in folders wrong, and reports a clash that isn't one (fixed)
+- Symptom: with `.claude/commands/db/restart.md` and `ops/restart.md`, Agent setup lists `restart` twice under "Needs attention". The slash list has `/db:restart` and `/ops:restart` (round 1's issue 2; this page was left).
+- Cause: the page took the name from the file alone.
+- Fix: `src-tauri/src/agent_caps/scan.rs` builds it the way the slash list does.
+- Checks: Rust tests.
+- Clips: `08-agent-setup-names`. Video: `fq2-composer-08-command-names`
+
+### 9. On the phone, a mentioned file with a space in its name isn't found (fixed)
+- Symptom: in lpm Link mention `Brand guide.md`. The prompt gets `@Brand guide.md`, and the agent looks for `Brand`. The Mac has written quotes since round 1.
+- Cause: both apps wrote the path raw, in the composer and in the file preview.
+- Fix: new `MentionPath.swift` and `MentionPath.kt`, used by iOS `TerminalComposer.swift`, `FilePreviewContent.swift`, `FilePreviewSheet.swift`, `TerminalScreen.swift` and Android `ComposerViewModel.kt`, `FilePreviewViewModel.kt`.
+- Checks: `MentionPathTests.swift`, `MentionPathTest.kt`, `ComposerViewModelTest.kt`. The clips show the iPhone; Android is covered by its unit tests.
+- Clips: `09-phone-mention-space`. Video: `fq2-composer-09-phone-mention-spaces`
+
+### 10. Words typed while a pull request, commit or log is being fetched are wiped (fixed)
+- Symptom: write `Fix @cart`, pick a pull request and type on. A second later it arrives, and everything typed after it is gone. After a line break it never goes in at all.
+- Cause: the text went in at the cursor, replacing the line from there back to its last "@".
+- Fix: new `components/composerPickedSpot.ts`; `TerminalComposer.tsx` remembers the spot when you pick, replaces only the mention and leaves the cursor where it is. The same for issues, commits, changes and service logs.
+- Checks: `composerPickedSpot.test.ts`.
+- Clips: `10-typing-lost-during-mention`. Video: `fq2-composer-10-typing-during-mention`
+
+## Checks run
+
+- Frontend unit tests: the full suite, 8,890 tests, passes. Two code editor test files first timed out while starting on the overloaded Mac and passed on their own; two tests in `TabPromptComposer.test.tsx` needed a stand-in for issue 7's new helper, and passed in a run of that file after it.
+- `npx tsc --noEmit`: clean.
+- Rust: `cargo test --lib -- remote::queued upload agent_caps`: 110 passed, 2 ignored. The full Rust suite wasn't run.
+- Windows: `cargo check --target x86_64-pc-windows-gnu`: clean.
+- iOS: `MentionPathTests` and `QueuedPromptsTests` pass. Android: `MentionPathTest`, `QueuedPromptsTest`, `ComposerViewModelTest` and `FilePreviewViewModelTest` pass.
+- Linux headless: skipped. Another session held the Linux VM all day. The Rust changes use no platform code.
+- Videos: all ten pass their quality report, and every cue was also compared with the picture: one take had frozen without the report noticing, and was recorded again.
+
+## Open issues (your call)
+
+- Closing a prompt tab has no Undo, an edited queued prompt goes to the end of the queue, a plugin's commands are missing from the slash list, and Send to another tab doesn't search by computer name: noted in round 1, left as they were.
+- Press Enter before a picked pull request has loaded, and the prompt goes out with the bare `@cart`. It could wait for it, or refuse.
+- Editing a prompt queued with `lpm when-done` puts it back in the field without its wait for the other tab; the field has no place to show one.
+- A command added while the slash list is open shows the next time you type `/`.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needs a commit. Commit mentions were tested on the sample repository's existing commit.
+
+## Not tested, and why
+
+- Voice dictation with real speech: round 1 found that this Mac's microphone doesn't pick up speech from its speakers, and the sound settings aren't mine to change.
+- Issue 3's new wording on a phone's screen: the simulator stopped responding while the Mac was out of memory. Unit tests on both apps cover it.
+- A real video answer: the brief excludes recording one.
+- A real pull request on GitHub, and a real server over SSH: stand-ins, so nothing left the Mac.
