@@ -3,6 +3,8 @@
 // artifact) and be any type, so the phone pulls it in slices and previews the
 // reassembled file itself. Unlike `readFile` this is not confined to the project:
 // a paired phone already drives a shell here, so it grants nothing new.
+use crate::project_paths::locate_here;
+use crate::sshexec::remote_project_for_path;
 use base64::Engine as _;
 use serde_json::{json, Value};
 use std::io::{Read, Seek, SeekFrom};
@@ -57,6 +59,23 @@ fn msys_to_windows(raw: &str) -> Option<String> {
         drive.to_ascii_uppercase(),
         tail.trim_start_matches('/').replace('/', "\\")
     ))
+}
+
+/// What to send a phone for the file git or a pull request names `path`, so that
+/// asking for it back stays in the project; None when it leads out. Whoever wrote
+/// the branch chose the name, so `~` in it is only a folder's. An SSH project's
+/// path stays as it is: the phone can't open its files.
+pub(crate) fn repo_file(root: &str, path: &str) -> Option<String> {
+    if remote_project_for_path(root).is_some() {
+        return Some(path.to_string());
+    }
+    let climbs = path.split(['/', '\\']).any(|part| part == "..");
+    let named = format!("./{path}");
+    if climbs || locate_here(root, &named).leads_out {
+        return None;
+    }
+    let plain = !path.starts_with(['~', '/']) && Path::new(path).is_relative();
+    Some(if plain { path.to_string() } else { named })
 }
 
 fn read_chunk(path: &Path, offset: u64, length: u64) -> Result<Chunk, String> {
@@ -195,6 +214,24 @@ mod tests {
         assert!(resolve(None, "scripts/beats.js").is_err());
         assert!(resolve(Some(""), "scripts/beats.js").is_err());
         assert!(resolve(Some("/proj"), "  ").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_repo_file_is_sent_only_inside_the_project() {
+        let (dir, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::fs::write(other.path().join("key"), "x").unwrap();
+        std::os::unix::fs::symlink(other.path().join("key"), dir.path().join("out")).unwrap();
+        let root = dir.path().to_str().unwrap();
+        for path in ["src/a.ts", "~/.ssh/config", "/etc/hosts"] {
+            let sent = repo_file(root, path).unwrap();
+            let asked = resolve(Some(root), &sent).unwrap();
+            assert_eq!(asked, dir.path().join(format!("./{path}")), "{path}");
+        }
+        assert_eq!(repo_file(root, "src/a.ts").as_deref(), Some("src/a.ts"));
+        for path in ["../key", "src/../../key", "a\\..\\..\\key", "out"] {
+            assert_eq!(repo_file(root, path), None, "{path}");
+        }
     }
 
     #[test]

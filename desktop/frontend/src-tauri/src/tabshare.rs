@@ -381,13 +381,6 @@ impl Registry {
         self.stop_where(|s| s.terminal == terminal, "closed")
     }
 
-    fn resized(&self, terminal: &str, cols: u16, rows: u16) {
-        let frame = json!({ "t": "size", "id": terminal, "cols": cols, "rows": rows }).to_string();
-        for s in self.shares.iter().filter(|s| s.terminal == terminal) {
-            self.tell_guests(&s.id, None, |_, _| frame.clone());
-        }
-    }
-
     fn listing(&self, invite: impl Fn(&Share) -> String) -> Value {
         let rows: Vec<Value> = self
             .shares
@@ -598,11 +591,6 @@ pub(crate) fn terminal_ended(app: &AppHandle, terminal: &str) {
         sync_listener(app);
         changed(app);
     }
-}
-
-/// Called for every resize here: a guest renders at this terminal's size.
-pub(crate) fn resized(terminal: &str, cols: u16, rows: u16) {
-    registry().resized(terminal, cols, rows);
 }
 
 // --- host commands ------------------------------------------------------------
@@ -953,36 +941,6 @@ mod tests {
         assert_eq!(first, again);
         assert_eq!(secret_of(&reg, &again), secret);
         assert_eq!(reg.share(&again).unwrap().label, "renamed");
-    }
-
-    #[test]
-    fn a_resize_reaches_only_that_terminals_guests() {
-        let mut reg = Registry::default();
-        let one = reg.start("web-1", "web", "a", 0, false);
-        let two = reg.start("web-2", "web", "b", 0, false);
-        let (a, _) = joined(&mut reg, &one);
-        let (b, _) = joined(&mut reg, &two);
-        let (tx_a, rx_a) = mpsc::sync_channel(4);
-        let (tx_b, rx_b) = mpsc::sync_channel(4);
-        reg.viewers.insert(
-            1,
-            Viewer {
-                guest: a.guest,
-                tx: tx_a,
-            },
-        );
-        reg.viewers.insert(
-            2,
-            Viewer {
-                guest: b.guest,
-                tx: tx_b,
-            },
-        );
-        reg.resized("web-1", 120, 40);
-        let frame: Value = serde_json::from_str(&rx_a.try_recv().unwrap()).unwrap();
-        assert_eq!(frame["cols"], 120);
-        assert_eq!(frame["rows"], 40);
-        assert!(rx_b.try_recv().is_err());
     }
 
     #[test]

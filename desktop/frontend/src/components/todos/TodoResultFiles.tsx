@@ -1,5 +1,5 @@
 import { count } from "../../count";
-import { joinAbs } from "../../path";
+import { joinPath } from "../../path";
 import { openFileViewer } from "../../store/fileViewer";
 import { lineTotals, shownFiles, type FileLines } from "../../todoResult";
 import { LineCounts } from "../LineCounts";
@@ -13,7 +13,7 @@ export function TodoResultFiles({ files, root }: { files: FileLines[]; root: str
   const { shown, more } = shownFiles(files);
   const total = lineTotals(files);
   const openDiff = (path: string) =>
-    openFileViewer({ absPath: joinAbs(root, path), line: 0, col: 0, projectRoot: root, diff: true });
+    openFileViewer({ absPath: joinPath(root, path), line: 0, col: 0, projectRoot: root, diff: true });
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline gap-2 text-[11.5px] text-[var(--text-muted)]">

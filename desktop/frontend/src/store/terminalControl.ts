@@ -44,9 +44,7 @@ function ownersEqual(
   return a.kind === b.kind && a.id === b.id;
 }
 
-// Record a terminal's owner and wake the imperative listeners — from either the
-// Rust broadcast or a control command's return value (a deferring present isn't
-// broadcast, so the caller learns the owner from the return). Skips the store
+// Record a terminal's owner and wake the imperative listeners. Skips the store
 // copy + listener fan-out when the owner is unchanged.
 export function applyControlOwner(id: string, owner: ControlOwner | null): void {
   if (ownersEqual(useTerminalControl.getState().ownerById[id], owner)) return;
@@ -54,10 +52,22 @@ export function applyControlOwner(id: string, owner: ControlOwner | null): void 
   for (const cb of controlListeners) cb(id);
 }
 
+const broadcasts = new Map<string, number>();
+
+/** Takes the owner a control command answers with, since a deferring present
+ *  isn't broadcast. A broadcast that lands while the answer is on its way is the
+ *  newer word: another computer taking the terminal overtakes it. */
+export async function adoptControlOwner(id: string, answer: Promise<ControlOwner | null>): Promise<void> {
+  const heard = broadcasts.get(id);
+  const owner = await answer;
+  if (broadcasts.get(id) === heard) applyControlOwner(id, owner);
+}
+
 EventsOn(
   "terminal-control-changed",
   (m: { id?: string; owner?: ControlOwner | null }) => {
     if (!m || typeof m.id !== "string") return;
+    broadcasts.set(m.id, (broadcasts.get(m.id) ?? 0) + 1);
     applyControlOwner(m.id, m.owner ?? null);
   },
 );

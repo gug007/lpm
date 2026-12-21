@@ -25,6 +25,9 @@ pub struct LocatedPath {
     /// Its `/`-separated place in the project, "" for the project's folder;
     /// None outside it.
     pub rel: Option<String>,
+    /// What is there is outside the project once links are followed, even with a
+    /// place in it by name.
+    pub leads_out: bool,
 }
 
 /// `path` is absolute, under the home folder (`~/`), or relative to the project.
@@ -91,10 +94,11 @@ pub(crate) fn fold(path: &Path) -> PathBuf {
     out
 }
 
-fn locate_here(root: &str, path: &str) -> LocatedPath {
+pub(crate) fn locate_here(root: &str, path: &str) -> LocatedPath {
     let base = fold(Path::new(&expand_home(root)));
     let full = full_path(root, path);
-    let kind = match std::fs::metadata(&full) {
+    let there = std::fs::metadata(&full);
+    let kind = match &there {
         Ok(meta) if meta.is_dir() => PathKind::Dir,
         Ok(meta) if meta.is_file() => PathKind::File,
         _ => PathKind::Missing,
@@ -103,6 +107,7 @@ fn locate_here(root: &str, path: &str) -> LocatedPath {
         kind,
         path: full.to_string_lossy().into_owned(),
         rel: place_in(&base, &full),
+        leads_out: there.is_ok() && place_resolved(&base, &full).is_none(),
     }
 }
 
@@ -110,10 +115,12 @@ fn locate_here(root: &str, path: &str) -> LocatedPath {
 /// itself, None outside it. As named first, so a link inside the folder keeps its
 /// place there; then with both sides resolved, since `/tmp` is `/private/tmp`.
 pub(crate) fn place_in(root: &Path, path: &Path) -> Option<String> {
-    relative(path, root).or_else(|| {
-        let path = dunce::canonicalize(path).ok()?;
-        relative(&path, &dunce::canonicalize(root).ok()?)
-    })
+    relative(path, root).or_else(|| place_resolved(root, path))
+}
+
+fn place_resolved(root: &Path, path: &Path) -> Option<String> {
+    let path = dunce::canonicalize(path).ok()?;
+    relative(&path, &dunce::canonicalize(root).ok()?)
 }
 
 fn relative(path: &Path, root: &Path) -> Option<String> {
@@ -136,9 +143,10 @@ fn after_mark(stdout: &[u8]) -> Option<&[u8]> {
     Some(&stdout[at + MARK.len()..])
 }
 
-/// Prints the kind, then, for what is there, the project's folder and the path's,
-/// each as named and with links resolved, and the file's name, all NUL-ended. A
-/// folder there is no going into is still where it is.
+/// Prints the kind (`o` for what is there but doesn't open), then, for what is
+/// there, the project's folder and the path's, each as named and with links
+/// resolved, the file's name, and the folder and name of the file a link to one
+/// ends at, all NUL-ended. A folder there is no going into is still where it is.
 const LOCATE_SCRIPT: &str = r#"unset CDPATH
 p=$1
 case $p in
@@ -147,8 +155,10 @@ case $p in
   /*) ;;
   *) p=./$p ;;
 esac
+dir=${p%/*}/ name=${p##*/}
 if [ -d "$p" ]; then kind=d dir=$p name=
-elif [ -f "$p" ]; then kind=f dir=${p%/*}/ name=${p##*/}
+elif [ -f "$p" ]; then kind=f
+elif [ -e "$p" ]; then kind=o
 else printf 'lpm-path:m\0'; exit
 fi
 printf 'lpm-path:%s\0%s\0%s\0' "$kind" "$(pwd -L)" "$(pwd -P)"
@@ -157,7 +167,13 @@ cd "$dir" 2>/dev/null || {
   printf '%s\0%s\0\0' "$p" "$p"
   exit
 }
-printf '%s\0%s\0%s\0' "$(pwd -L)" "$(pwd -P)" "$name""#;
+printf '%s\0%s\0%s\0' "$(pwd -L)" "$(pwd -P)" "$name"
+while [ -L "$name" ]; do
+  to=$(readlink "$name")
+  case $to in */*) cd -P "${to%/*}/" 2>/dev/null || exit ;; esac
+  name=${to##*/}
+done
+printf '%s\0%s\0' "$(pwd -P)" "$name""#;
 
 fn locate_on_host(ssh: &SshSettings, root: &str, path: &str) -> Result<LocatedPath, String> {
     let out = remote_output(ssh, root, "sh", &["-c", LOCATE_SCRIPT, "sh", path])?;
@@ -170,21 +186,31 @@ fn parse_located(stdout: &[u8], typed: &str) -> Option<LocatedPath> {
     let kind = match fields.next()? {
         "d" => PathKind::Dir,
         "f" => PathKind::File,
-        _ => PathKind::Missing,
+        "o" => PathKind::Missing,
+        _ => {
+            return Some(LocatedPath {
+                kind: PathKind::Missing,
+                path: typed.to_string(),
+                rel: None,
+                leads_out: false,
+            })
+        }
     };
-    if kind == PathKind::Missing {
-        return Some(LocatedPath {
-            kind,
-            path: typed.to_string(),
-            rel: None,
-        });
-    }
     let (root, real_root) = (fields.next()?, fields.next()?);
     let (dir, real_dir, name) = (fields.next()?, fields.next()?, fields.next()?);
+    let ends = match (fields.next(), fields.next()) {
+        (Some(dir), Some(name)) if !dir.is_empty() => join_posix(dir, name),
+        _ => join_posix(real_dir, name),
+    };
     let path = join_posix(dir, name);
     let rel = relative_posix(&path, root)
         .or_else(|| relative_posix(&join_posix(real_dir, name), real_root));
-    Some(LocatedPath { kind, path, rel })
+    Some(LocatedPath {
+        kind,
+        path,
+        rel,
+        leads_out: relative_posix(&ends, real_root).is_none(),
+    })
 }
 
 /// Without `.` and `..`, which are only there when the host couldn't go in and
