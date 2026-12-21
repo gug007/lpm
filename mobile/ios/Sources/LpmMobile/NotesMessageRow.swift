@@ -22,7 +22,7 @@ struct NotesMessageRow: View, Equatable {
             && a.message.id == b.message.id
             && a.message.text == b.message.text
             && a.message.editedAt == b.message.editedAt
-            && a.message.attachments?.map(\.hash) == b.message.attachments?.map(\.hash)
+            && a.message.attachments?.map(\.id) == b.message.attachments?.map(\.id)
     }
 
     private var attachments: [NoteAttachment] { message.attachments ?? [] }

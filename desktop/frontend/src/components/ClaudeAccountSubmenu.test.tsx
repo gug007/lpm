@@ -108,6 +108,21 @@ describe("ClaudeAccountSubmenu", () => {
     expect(row("Side").textContent).toContain("Not signed in");
   });
 
+  it("shows a pin whose account was removed, and what it uses now", () => {
+    const { onPick, onClose } = open({ own: { claudeAccount: "gone" } });
+    expect(checked("Removed account")).toBe(true);
+    expect(row("Removed account").textContent).toContain("uses main login");
+    expect(checked("Main login only")).toBe(false);
+    act(() => row("Removed account").click());
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("has no removed account to show for a pin that still works", () => {
+    open({ own: { claudeAccount: "work" } });
+    expect(host.textContent).not.toContain("Removed account");
+  });
+
   it("checks the main login when it is pinned", () => {
     const { onPick } = open({ own: { claudeAccount: "" } });
     expect(checked("Main login only")).toBe(true);

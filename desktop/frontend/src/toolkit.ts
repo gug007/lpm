@@ -252,7 +252,7 @@ export function splitFrontmatter(content: string): {
     const raw = pair[2].trim();
     const value = /^[>|]/.test(raw)
       ? blockScalar(lines, at + 1).filter(Boolean).join(" ")
-      : unquote(raw);
+      : flowScalar(raw, lines, at + 1).replace(/\n+/g, " ");
     fields.push({ key: pair[1], value });
   });
   return { fields, body: content.slice(match[0].length) };
@@ -266,6 +266,29 @@ export function unquote(value: string): string {
     return value.slice(1, -1).replace(/''/g, "'");
   }
   return value;
+}
+
+// A plain or quoted value and the indented lines it runs on into, read the way
+// YAML does: a line break is a space, a blank line a break. A nested map or
+// list is not text, so it reads as empty.
+export function flowScalar(first: string, lines: string[], from: number): string {
+  const rest = blockScalar(lines, from);
+  const start = first || rest.find(Boolean) || "";
+  const quoted = /^["']/.test(start);
+  if (!first && !quoted && /^(-\s|#|.*:(\s|$))/.test(start)) return "";
+  let text = first;
+  let blanks = 0;
+  for (const line of rest) {
+    if (!line) {
+      blanks += 1;
+      continue;
+    }
+    if (!quoted && line.startsWith("#")) break;
+    if (text) text += blanks ? "\n".repeat(blanks) : " ";
+    text += line;
+    blanks = 0;
+  }
+  return unquote(text);
 }
 
 // The lines of a `>-` or `|` value: the indented ones under its key.

@@ -8,10 +8,18 @@ input=$(cat)
 jqr() { printf '%s' "$input" | jq -r "$1"; }
 "##;
 
-/// Git for Windows ships no jq, and without it every line renders empty, so a
-/// Windows line says what is missing instead.
-pub(super) const STATUSLINE_NEEDS_JQ: &str = r##"command -v jq >/dev/null 2>&1 || { printf 'Install jq to see this status line (winget install jqlang.jq)'; exit 0; }
-"##;
+/// macOS before 15, many Linux installs and Git for Windows have no jq, and
+/// without it every line renders empty, so the line says what is missing instead.
+pub(super) fn statusline_needs_jq() -> String {
+    let how = if cfg!(windows) {
+        "winget install jqlang.jq"
+    } else if cfg!(target_os = "macos") {
+        "brew install jq"
+    } else {
+        "with your package manager"
+    };
+    format!("command -v jq >/dev/null 2>&1 || {{ printf 'Install jq to see this status line ({how})'; exit 0; }}\n")
+}
 
 pub(super) const STATUSLINE_TINT_FN: &str = r##"tint() { if [ "$1" -ge 80 ]; then printf '\033[31m'; elif [ "$1" -ge 50 ]; then printf '\033[33m'; else printf '\033[32m'; fi; }
 "##;
@@ -499,10 +507,12 @@ pub(super) fn segment_snippet(
             }
         }
         "cost" => {
+            // jq prints a point, which printf rejects where numbers take a comma.
+            // macOS's sh ignores a locale set in front of its own printf.
             let o = open_seq(color, false);
             let label = segment_label_prefix(segment, "");
             format!(
-                "cost_raw=$(jqr '.cost.total_cost_usd // empty')\n[ -n \"$cost_raw\" ] && cost=$(printf '%.2f' \"$cost_raw\" 2>/dev/null) || cost=\"\"\n[ -n \"$cost\" ] && append \"{o}{ic}{label}\\$${{cost}}{c}\"\n",
+                "cost_raw=$(jqr '.cost.total_cost_usd // empty')\n[ -n \"$cost_raw\" ] && cost=$(LC_ALL=C; printf '%.2f' \"$cost_raw\" 2>/dev/null) || cost=\"\"\n[ -n \"$cost\" ] && append \"{o}{ic}{label}\\$${{cost}}{c}\"\n",
                 c = close_seq(&o)
             )
         }
@@ -616,9 +626,7 @@ pub(super) fn build_custom_statusline(spec: &CustomSpec) -> Result<String, Strin
         "git() {{ command git {} \"$@\"; }}\n",
         crate::osproc::GIT_SAFE.join(" ")
     ));
-    if cfg!(windows) {
-        out.push_str(STATUSLINE_NEEDS_JQ);
-    }
+    out.push_str(&statusline_needs_jq());
     out.push_str("DIM='\\033[2m'; RESET='\\033[0m'; SEP=\" ${DIM}");
     out.push_str(sep);
     out.push_str("${RESET} \"\n");

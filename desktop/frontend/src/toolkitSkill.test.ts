@@ -196,6 +196,15 @@ describe("skillDescription", () => {
     }
   });
 
+  it("reads a description wrapped onto the next lines whole", () => {
+    const doc = (value: string) => `---\nname: seed\ndescription: ${value}\nmodel: sonnet\n---\n\nBody.`;
+    const whole = "Fill the database. Use when the user needs test data.";
+    expect(skillDescription(doc("Fill the database. Use when the user\n  needs test data."))).toBe(whole);
+    expect(skillDescription(doc("\n  Fill the database. Use when the user\n  needs test data."))).toBe(whole);
+    expect(skillDescription(doc('"Fill the database. Use when the user\n  needs test data."'))).toBe(whole);
+    expect(skillDescription(doc('"Say \\"hi\\".\n\n  Use when asked."'))).toBe('Say "hi".\nUse when asked.');
+  });
+
   it("unfolds a hand-written block, and drops the blank lines under it", () => {
     const doc = "---\nname: deploy\ndescription: |\n  Ship it.\n\n  Use when asked.\n\nmodel: sonnet\n---\n\nBody.";
     expect(skillDescription(doc)).toBe("Ship it.\n\nUse when asked.");

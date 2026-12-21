@@ -79,6 +79,8 @@ export function ClaudeAccountSubmenu({
     return pool.paused ? `Paused · ${name}` : name;
   })();
   const list = own?.claudeAccount === undefined ? own?.claudeAccounts ?? [] : [];
+  // A pin whose account is gone starts sessions on the main login.
+  const pinnedToRemoved = !!own?.claudeAccount && !accounts.some((a) => a.id === own.claudeAccount);
 
   return (
     <ContextMenuSubmenu label="Claude account" icon={<UserIcon />}>
@@ -126,6 +128,16 @@ export function ClaudeAccountSubmenu({
             onClick={then(() => onPick({ kind: "pin", id: a.id }))}
           />
         ))}
+        {pinnedToRemoved && (
+          <ClaudeAccountMenuRow
+            label="Removed account"
+            signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
+            usage={usageOf(MAIN_LOGIN)}
+            current
+            currentTag="uses main login"
+            onClick={onClose}
+          />
+        )}
         <ContextMenuSeparator />
         <ContextMenuItem
           label="Choose accounts…"

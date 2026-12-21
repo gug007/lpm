@@ -157,6 +157,27 @@ fn check_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Agents name files freely, and a session the pane lists is one it must be able
+/// to edit, rename and delete, so a name outside the rules passes once its file
+/// is there. It still can't point outside the folder.
+fn check_known_name(dir: &Path, name: &str) -> Result<(), String> {
+    let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', ':']);
+    if plain && !is_valid_name(name) && is_listed(dir, name) {
+        return Ok(());
+    }
+    check_name(name)
+}
+
+/// By its exact spelling: a disk that ignores case would find `keep.md` for `Keep`.
+fn is_listed(dir: &Path, name: &str) -> bool {
+    let file = format!("{name}.md");
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|e| e.file_name() == file.as_str() && e.path().is_file())
+    })
+}
+
 /// `con.md` and friends open a device, not a file, on Windows.
 fn is_windows_device_name(name: &str) -> bool {
     matches!(name, "con" | "prn" | "aux" | "nul")
@@ -189,7 +210,7 @@ pub(crate) fn write_session_at(
     content: &str,
     baseline: Option<&str>,
 ) -> Result<(), String> {
-    check_name(name)?;
+    check_known_name(dir, name)?;
     let path = dir.join(format!("{name}.md"));
     if let Some(expected) = baseline {
         let current = match std::fs::read(&path) {
@@ -225,7 +246,7 @@ pub fn delete_memory_session(project: String, name: String) -> Result<(), String
 }
 
 fn delete_session_at(dir: &Path, name: &str) -> Result<(), String> {
-    check_name(name)?;
+    check_known_name(dir, name)?;
     let path = dir.join(format!("{name}.md"));
     match std::fs::remove_file(&path) {
         Ok(()) => Ok(()),
@@ -253,7 +274,7 @@ pub fn rename_memory_session(
 }
 
 fn rename_session_at(dir: &Path, from: &str, to: &str) -> Result<(), String> {
-    check_name(from)?;
+    check_known_name(dir, from)?;
     check_name(to)?;
     if from == to {
         return Ok(());
@@ -263,7 +284,10 @@ fn rename_session_at(dir: &Path, from: &str, to: &str) -> Result<(), String> {
     if !src.is_file() {
         return Err("This session was removed.".into());
     }
-    if dst.exists() {
+    // `Auth.md` and `auth.md` are one file on a disk that ignores case.
+    let same_file = from.eq_ignore_ascii_case(to)
+        && matches!((src.canonicalize(), dst.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    if dst.exists() && !same_file {
         return Err(format!("“{to}” is already taken by another session."));
     }
     std::fs::rename(&src, &dst).map_err(|e| format!("cannot rename {}: {e}", src.display()))
@@ -545,6 +569,45 @@ mod tests {
         // quietly creating an empty session under the new name.
         assert!(rename_session_at(tmp.path(), "gone", "still-here").is_err());
         assert!(!tmp.path().join("still-here.md").exists());
+    }
+
+    #[test]
+    fn a_listed_file_with_a_free_form_name_can_be_changed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("web");
+        write_memory(&dir, "Auth_Refactor.md", "# Auth");
+        write_session_at(&dir, "Auth_Refactor", "# Auth 2", Some("# Auth")).unwrap();
+        rename_session_at(&dir, "Auth_Refactor", "auth-refactor").unwrap();
+        assert_eq!(names(&read_sessions_at(&dir)), ["auth-refactor"]);
+        assert_eq!(read_sessions_at(&dir).sessions[0].content, "# Auth 2");
+
+        write_memory(&dir, "Old Notes.md", "# Old");
+        delete_session_at(&dir, "Old Notes").unwrap();
+        assert_eq!(names(&read_sessions_at(&dir)), ["auth-refactor"]);
+        assert!(write_session_at(&dir, "New Notes", "# New", None).is_err());
+    }
+
+    #[test]
+    fn a_name_can_change_only_its_capitals() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("web");
+        write_memory(&dir, "Auth.md", "# Auth");
+        rename_session_at(&dir, "Auth", "auth").unwrap();
+        assert_eq!(names(&read_sessions_at(&dir)), ["auth"]);
+    }
+
+    #[test]
+    fn a_free_form_name_cannot_reach_outside_the_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("web");
+        write_memory(&dir, "a.md", "# A");
+        write_memory(tmp.path(), "Secret.md", "keep");
+        write_memory(&dir, ".Hidden.md", "keep");
+        for name in ["../Secret", ".Hidden", ""] {
+            assert!(delete_session_at(&dir, name).is_err(), "{name}");
+            assert!(rename_session_at(&dir, name, "b").is_err(), "{name}");
+        }
+        assert!(tmp.path().join("Secret.md").exists() && dir.join(".Hidden.md").exists());
     }
 
     #[test]
