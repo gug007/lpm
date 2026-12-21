@@ -50,6 +50,7 @@ mod guestlink;
 mod hostport;
 mod listen;
 mod ownership;
+pub(crate) mod ptysize;
 
 pub(crate) use agentfiles::peer_host_set_agent_files;
 pub(crate) use agentwork::FEATURE as CODE_FEATURE;
@@ -543,6 +544,16 @@ impl PeerHub {
         sent
     }
 
+    /// Everyone elsewhere showing terminal `id`: paired machines and shared-tab guests.
+    fn viewers(&self, id: &str) -> Vec<SyncSender<String>> {
+        let clients = self.inner.clients.lock().unwrap();
+        clients
+            .values()
+            .filter(|c| c.subs.lock().unwrap().contains(id))
+            .map(|c| c.tx.clone())
+            .collect()
+    }
+
     pub(crate) fn host_id(&self) -> String {
         self.inner.config.lock().unwrap().host.host_id.clone()
     }
@@ -709,14 +720,7 @@ pub fn tee_output(app: &AppHandle, id: &str, _project: &str, text: &str) {
     // one flush thread (pty::flush), so this is its only sender.
     let (off, viewers) = {
         let mut rings = hub.inner.rings.locked();
-        let off = rings.push(id, text);
-        let clients = hub.inner.clients.lock().unwrap();
-        let viewers: Vec<SyncSender<String>> = clients
-            .values()
-            .filter(|c| c.subs.lock().unwrap().contains(id))
-            .map(|c| c.tx.clone())
-            .collect();
-        (off, viewers)
+        (rings.push(id, text), hub.viewers(id))
     };
     if viewers.is_empty() {
         return;
@@ -743,14 +747,9 @@ pub fn tee_exit(app: &AppHandle, id: &str, code: i32) {
     let payload = json!({ "t": "exit", "id": id, "code": code }).to_string();
     // Read under the rings, against `ring_attach` checking the terminal is alive
     // and subscribing as one step.
-    let viewers: Vec<SyncSender<String>> = {
+    let viewers = {
         let _rings = hub.inner.rings.locked();
-        let clients = hub.inner.clients.lock().unwrap();
-        clients
-            .values()
-            .filter(|c| c.subs.lock().unwrap().contains(id))
-            .map(|c| c.tx.clone())
-            .collect()
+        hub.viewers(id)
     };
     for tx in viewers {
         let _ = tx.try_send(payload.clone());
@@ -2449,6 +2448,7 @@ fn fast_path(
             let id = s("id");
             // Something else holds it, and renders at the size it set.
             if !ownership::may_resize(app, device_id, &id) {
+                ptysize::refused(app, device_id, &id);
                 return Some(Ok(Value::Null));
             }
             cancel_nudge(app, &id);

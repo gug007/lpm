@@ -79,11 +79,10 @@ import {
   type MirrorSize,
 } from "../mirror";
 import {
+  adoptControlOwner,
   amControlOwner,
   onControlChange,
-  applyControlOwner,
   isOwnedByDetachedWindow,
-  type ControlOwner,
 } from "../store/terminalControl";
 import { useControlRevealResync } from "../hooks/terminals/useControlRevealResync";
 import {
@@ -1358,9 +1357,8 @@ function claimIfActive(session: InteractiveSession, terminalId: string): void {
   if (openedByOtherMacJustNow(terminalId)) return;
   const peer = isPeerName(terminalId);
   if (!peer && amControlOwner(terminalId)) return;
-  TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
-    .then((owner: ControlOwner) => {
-      applyControlOwner(terminalId, owner);
+  adoptControlOwner(terminalId, TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label))
+    .then(() => {
       if (peer) session.reassertSize?.();
     })
     .catch(() => {});
@@ -1721,10 +1719,7 @@ export function InteractivePane({
       document.hasFocus() && !openedByOtherMacJustNow(terminalId)
         ? TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
         : TerminalPresentControl(terminalId, REALM.kind, REALM.id, REALM.label);
-    // A deferring present isn't broadcast, so learn the owner from the return.
-    call.then((owner: ControlOwner) => applyControlOwner(terminalId, owner)).catch(
-      () => {},
-    );
+    adoptControlOwner(terminalId, call).catch(() => {});
     return () => {
       if (session) session.presenting = false;
       TerminalUnpresentControl(terminalId, REALM.kind, REALM.id).catch(() => {});

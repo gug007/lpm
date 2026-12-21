@@ -8,6 +8,9 @@ export interface LocatedPath {
   path: string;
   // Its place in the project ("" is the project's own folder); null outside it.
   rel: string | null;
+  // Once links are followed it's outside the project, even where `rel` is set. A
+  // connected computer's older lpm leaves this out.
+  leadsOut?: boolean;
 }
 
 export function locatePath(root: string, path: string): Promise<LocatedPath> {

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => mocks.open(url) }));
 vi.mock("../../bridge/commands", async (original) => ({
   ...(await original<typeof import("../../bridge/commands")>()),
+  LocatePath: () => Promise.resolve({ kind: "file", path: "", rel: "", leadsOut: false }),
   PullRequestMergeOffer: mocks.offer,
   PullRequestMergeWatch: mocks.watch,
   PullRequestThreads: mocks.threads,
@@ -117,7 +118,7 @@ describe("the PR card's review comments", () => {
     expect(thread("maria").textContent).toContain("src/lib/billing.ts:15");
     expect(thread("maria").textContent).toContain("Good catch");
     expect(thread("sam").textContent).toContain("On lines that have changed since");
-    act(() => buttonByText("src/lib/billing.ts:15")!.click());
+    await act(async () => buttonByText("src/lib/billing.ts:15")!.click());
     expect(mocks.viewer).toHaveBeenCalledWith(expect.objectContaining({ absPath: "/p/src/lib/billing.ts", line: 15 }));
   });
 

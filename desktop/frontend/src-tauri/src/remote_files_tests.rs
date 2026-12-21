@@ -25,6 +25,7 @@ fn a_typed_path_is_answered_with_where_it_leads() {
         kind: PathKind::Dir,
         path: "/work/shop/src".into(),
         rel: Some("src".into()),
+        leads_out: false,
     };
     assert_eq!(
         locate_reply("shop", "./src", Ok(found)),
@@ -35,6 +36,7 @@ fn a_typed_path_is_answered_with_where_it_leads() {
         kind: PathKind::File,
         path: "/var/log/app.log".into(),
         rel: None,
+        leads_out: false,
     };
     assert!(locate_reply("shop", "/var/log/app.log", Ok(outside))["rel"].is_null());
     let failed = locate_reply("shop", "/x", Err("no such project".into()));

@@ -203,7 +203,12 @@ impl PtySession {
         }
     }
 
-    fn resize_pty(&self, cols: u16, rows: u16) -> Result<(), String> {
+    /// Those showing it elsewhere are told after the size is stored, so one
+    /// attaching at the same moment reads it in its seed if the message misses it.
+    fn resize_pty(&self, app: &AppHandle, cols: u16, rows: u16) -> Result<(), String> {
+        if *self.closed.read().unwrap() {
+            return Err(format!("terminal closed: {}", self.id));
+        }
         {
             let master = self.master.lock().unwrap();
             let master = master
@@ -218,7 +223,13 @@ impl PtySession {
                 })
                 .map_err(|e| e.to_string())?;
         }
-        crate::tabshare::resized(&self.id, cols, rows);
+        let was = (
+            self.cols.swap(cols, Ordering::Relaxed),
+            self.rows.swap(rows, Ordering::Relaxed),
+        );
+        if was != (cols, rows) {
+            crate::peer::ptysize::resized(app, &self.id, cols, rows);
+        }
         Ok(())
     }
 }
@@ -1202,21 +1213,13 @@ fn write_input(app: &AppHandle, sess: &Arc<PtySession>, data: &str) -> Result<()
 
 #[tauri::command]
 pub fn resize_terminal(
+    app: AppHandle,
     state: State<'_, PtyState>,
     id: String,
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
-    let sess = lookup(&state, &id)?;
-    if *sess.closed.read().unwrap() {
-        return Err(format!("terminal closed: {id}"));
-    }
-    let r = sess.resize_pty(cols, rows);
-    if r.is_ok() {
-        sess.cols.store(cols, Ordering::Relaxed);
-        sess.rows.store(rows, Ordering::Relaxed);
-    }
-    r
+    lookup(&state, &id)?.resize_pty(&app, cols, rows)
 }
 
 #[tauri::command]
@@ -1399,12 +1402,7 @@ pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String>
 pub fn remote_resize(app: &AppHandle, id: &str, cols: u16, rows: u16) -> Result<(), String> {
     let sess =
         session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
-    if *sess.closed.read().unwrap() {
-        return Err(format!("terminal closed: {id}"));
-    }
-    sess.resize_pty(cols, rows)?;
-    sess.cols.store(cols, Ordering::Relaxed);
-    sess.rows.store(rows, Ordering::Relaxed);
+    sess.resize_pty(app, cols, rows)?;
     let _ = app.emit(
         &format!("pty-size-{id}"),
         serde_json::json!({ "cols": cols, "rows": rows }),
