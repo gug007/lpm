@@ -2017,37 +2017,115 @@ Nothing in this area needs a commit or a push.
 
 # Feature QA, round 2 (2026-12-21): Automations & usage
 
-**Status: unfinished.** Seven issues were reproduced and filmed on the unfixed build. A fix for each is written and uncommitted, but none has been checked in the running app yet: no "after" clips and no videos. The Rust unit tests, the Windows check and the headless Linux check have not been run. HEAD at the start: `93d6184a4`.
+**Status: done.** All twelve features were tested. Eight issues: seven were fixed on main in `9ab53ba8b` before anyone had tried them in the running app, and **all seven hold there**; nothing in that commit needed changing. The eighth was found this session and is fixed here, **uncommitted**.
 
-Checks run so far: `npx vitest run` on `scheduleBoard`, `jobsOccurrences`, `jobNextRun` and `jobsFormat` tests (all pass), `npx tsc --noEmit` (clean).
+Builds: before = `93d6184a4` for issues 1–7 and `9ab53ba8b` for issue 8; after = `9ab53ba8b` for 1–7, and `9ab53ba8b` with this checkout's changes for 8. Everything ran in two test copies of lpm on their own data folders, with stand-ins for the agents, `gh`, Telegram and Linear, and made-up usage readings.
 
-### Issues (before clips in `~/Movies/lpm-qa/fq2-automations/`)
+Clips are in `~/Movies/lpm-qa/fq2-automations/`, as `<name>-before.mp4` and `<name>-after.mp4`. Videos are in `~/Movies/explaincast/`.
 
-1. **Checks after a run aren't part of the run** (`01-checks-stop-before.mp4`). While the `--verify` command runs, Stop does nothing and a second run can start alongside. Cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel. Fix: `jobs/verify.rs`, `jobs.rs`.
-2. **A run that finishes while lpm is closed is saved as an error, even with exit 0** (`02-finished-while-closed-before.mp4`). Cause: nothing kept the exit code once the app was gone. Fix: the run writes it beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`).
-3. **A new automation can miss its first minute** (`03-new-job-first-run-before.mp4`). A job made seconds before its time doesn't run that day, and a service crash right after making a service-crash job is missed. Cause: only the once-a-minute tick notices new jobs. Fix: a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`).
-4. **Cron automations are missing from the week board and "Next 24 hours"** (`04-cron-week-before.mp4`). Cause: `isPlaceable` left cron out. Fix: `src/scheduleBoard.ts`.
-5. **Moving an automation to a time already past today runs it at once**, while the editor says the next run is tomorrow (`05-moved-earlier-before.mp4`). Cause: the new schedule was compared with the old last run. Fix: a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`).
-6. **"N random weekdays" jobs show days that weren't drawn as missed** (`06-random-days-before.mp4`). Fix: `src/jobsOccurrences.ts`.
-7. **An automation that never ran is listed under "Recently finished"** (`07-never-ran-finished-before.mp4`). Cause: rows send `lastRunAt: null` and the page only checked for `undefined`. Fix: `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`.
+## Features
 
-### Tested, no issue found
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily, cron, random weekdays; a job made seconds before its time; a time moved earlier; missed while lpm was closed (ran once, with the missed time in `LPM_SCHEDULED_FOR`); added or rescheduled while closed (didn't run); paused over its time and resumed (didn't run); four and more due at once (three ran, the rest "waited its turn" and then ran) | Pass after 3, 4, 5, 6 |
+| Token usage stats | Totals match hand-computed values for all four ranges | Pass |
+| Plan limit meters | Codex. Claude: Enable and Turn off (only the test copy's settings changed), 5-hour and weekly readings on the page and in the sidebar, "runs out in", an idle session's old reading doesn't replace a newer one, a reset does, a reply without plan windows changes nothing | Pass |
+| Started by an event | Service crash (also one second after making the job); a teammate's new pull request and review each ran their job once, a stranger's and my own didn't; Linear label and assignment | Pass after 3. CI failure: see below |
+| Work in a fresh copy | Copy and worktree; the next run waits while the last copy is still there; `--delete-copies` on a run and on the automation removes the copy, the worktree and its `lpm/` branch | Pass after 8 |
+| Only when there's work | Check failing ends as "Nothing to do" with its output, check passing runs; checks after a run, passing and failing; a quiet job with nothing to report leaves no entry | Pass after 1 |
+| Reply to a run | From the page and the CLI, Claude resumes its session, Codex too; a session with no room left starts over with the conversation so far and answers | Pass |
+| Run now, stop, or pause | Run now, Stop during the run and during its checks, Retry on a failed row, a second run during the checks is skipped with its reason, removing during a run | Pass after 1, 8 |
+| Week view and unread results | Board, Not on the board, Next 24 hours, Recently finished, unread counts, mark read | Pass after 4, 6, 7 |
+| Results in Telegram | Linking, results, failed runs, questions with buttons, a stranger's tap refused (local stand-in) | Pass |
+| Agent, model, and access per job | Claude, Codex, Gemini and OpenCode got the right model, effort and access; OpenCode read-only is refused on save; a failing agent shows its error | Pass |
+| Many projects, or none | Several projects, every project, none: each run used the right folder | Pass after 8 |
 
-- Scheduled automations: daily jobs start within the documented five minutes.
-- Token usage stats: totals match hand-computed values for all four ranges, on synthetic logs.
-- Plan limit meters: Codex only.
-- Started by an event: Linear label and assignment events (local stand-in), service crash after the first scan.
-- Work in a fresh copy: copy and worktree runs ran in the right place. Cleanup not tested.
-- Many projects, or none: each run used the right folder.
-- Results in Telegram (local stand-in): linking, results, failed runs, questions with buttons, a stranger's tap refused.
+Round 1's fixes were checked again in the app and hold: jobs too frequent to chart stay off the board, a reply read on its page stays read, failed checks show a red cross, and marking read or pausing from the CLI shows in the open list.
 
-### Not tested yet
+## Issues
 
-More than three runs at once, quiet jobs, "only when there's work", reply to a run, retries, pause and resume, runs missed while lpm was closed, copy cleanup, removing a running job, unread and mark read, agent, model and access per job, the Claude plan meter, pull request and CI events, round 1's fixes, and whether lpm Link needs matching changes.
+### 1. Stop did nothing during the checks after a run
+- Symptom: with `--verify`, the page says Running while the checks go, but Stop is ignored, and a second run can start alongside.
+- Repro: an automation with `--cmd 'sleep 4' --verify 'sleep 22'`; Run now; press Stop after 6 s.
+- Root cause: `spawn_captured` dropped the job from `active_runs` before the checks and ran them with no way to cancel.
+- Fix (on main): `src-tauri/src/jobs/verify.rs`, `jobs.rs`, with tests in `verify_tests.rs`.
+- Checked in the app: Stop ends it ("Stopped", 9 s); a second run is skipped.
+- Clips: `01-checks-stop`, also `01-checks-overlap-before.mp4`. Video: ~/Movies/explaincast/fq2-automations-01-checks-stop/fq2-automations-01-checks-stop.mp4
 
-### Read in the code, not reproduced
+### 2. A run that finished while lpm was closed was saved as failed
+- Symptom: "Problem during the run" for a command that exited 0.
+- Repro: run a 12 s command, quit lpm during it, open lpm after it ends.
+- Root cause: nothing kept the exit code once the app was gone.
+- Fix (on main): the run writes its code beside its log and the next launch reads it (`jobs/exitcode.rs`, `orphan_entry` in `jobs.rs`), with tests in `exitcode_tests.rs`.
+- Checked in the app: "Done, 12s"; a command that failed while lpm was closed is still a failure.
+- Clips: `02-finished-while-closed`. Video: ~/Movies/explaincast/fq2-automations-02-finished-while-closed/fq2-automations-02-finished-while-closed.mp4
 
-- With fish as the login shell, automations may never start: `captured_shell_line` wraps the command in `( … )`, which a comment in `action_exec.rs` calls a syntax error in fish. No fish was available to try it.
+### 3. A new automation could miss its first minute
+- Symptom: a job made seconds before its time didn't run that day; a crash right after making a service-crash job was missed.
+- Repro: add a daily job due within the minute.
+- Root cause: only the once-a-minute look noticed new jobs, and a job counts from when it was noticed.
+- Fix (on main): a config change wakes the scheduler (`jobs/anchor.rs`, `configwatch.rs`), with tests in `anchor_tests.rs`.
+- Checked in the app: made at 18:18:51 for 18:19, ran at 18:19:51; a crash 1 s after making the job started it.
+- Clips: `03-new-job-first-run`. Video: ~/Movies/explaincast/fq2-automations-03-new-job-first-run/fq2-automations-03-new-job-first-run.mp4
+
+### 4. Cron automations were missing from the week board and Next 24 hours
+- Symptom: "0 18 * * 1-5" was listed under Not on the board.
+- Repro: add it, open Week.
+- Root cause: `isPlaceable` left cron out.
+- Fix (on main): `src/scheduleBoard.ts`, with tests.
+- Checked in the app: on the board at 18:00 on weekdays, and in Next 24 hours.
+- Clips: `04-cron-week`. Video: ~/Movies/explaincast/fq2-automations-04-cron-week/fq2-automations-04-cron-week.mp4
+
+### 5. Moving an automation to a time already past ran it at once
+- Symptom: the editor says the next run is tomorrow, and it runs within a minute.
+- Repro: move a job from 23:00 to 14:00 in the evening.
+- Root cause: the new time was compared with the old last run, so it looked missed.
+- Fix (on main): a changed schedule counts from the change (`jobs/anchor.rs`, `jobs.rs`), with tests.
+- Checked in the app: no run; next run tomorrow at 14:00.
+- Clips: `05-moved-earlier`. Video: ~/Movies/explaincast/fq2-automations-05-moved-earlier/fq2-automations-05-moved-earlier.mp4
+
+### 6. "N random weekdays" showed days that weren't drawn as missed
+- Symptom: last week shows Monday, Wednesday and Friday as missed for a job that drew Tuesday and Thursday.
+- Repro: a job on 2 random weekdays with a week of history; open last week.
+- Root cause: the board drew every day the job could pick, also in the past.
+- Fix (on main): `src/jobsOccurrences.ts`, with tests.
+- Checked in the app: only the two days that ran.
+- Clips: `06-random-days`. Video: ~/Movies/explaincast/fq2-automations-06-random-days/fq2-automations-06-random-days.mp4
+
+### 7. An automation that never ran was listed under Recently finished
+- Symptom: "Thu 04:00 · Finished" for a job whose row says Never run.
+- Repro: a manual job with no runs; open Week.
+- Root cause: rows send `lastRunAt: null` and the page only checked for `undefined`.
+- Fix (on main): `src/jobsFormat.ts`, `src/jobNextRun.ts`, `src/scheduleBoard.ts`, `src/jobsOccurrences.ts`, with tests.
+- Checked in the app: not listed.
+- Clips: `07-never-ran-finished`. Video: ~/Movies/explaincast/fq2-automations-07-never-ran-finished/fq2-automations-07-never-ran-finished.mp4
+
+### 8. Removing an automation from the CLI or the phone left its run going
+- Symptom: `lpm automations remove` while it runs: the automation is gone and its command keeps running, with nothing left to show or stop it. With `--delete-copies` it says "This job is running — wait for it to finish." (exit 1) although the automation is already gone. From the code, the app's own editor did the same when "Also remove the copies" was ticked, and its Remove stopped an automation in several projects in only one of them.
+- Repro: `lpm automations run sync-orders`, then `lpm automations remove sync-orders --delete-copies`, `lpm automations list`. Reproduced on the CLI four times. The phone uses the same function (`delete_job_body`); that is from the code too, not tried from a phone.
+- Root cause: only the app's Remove asked for a stop first, and the check for a live run came after the config was already changed.
+- Fix (uncommitted): `src-tauri/src/jobs/removal.rs` (new) checks for a live run before anything is removed, and forgetting an automation's state ends its run in every project (`jobs.rs`). The editor's Delete and the Remove dialog share one checkbox that is off while a run is going (`RemoveCopiesCheckbox.tsx`, new; `JobEditorModal.tsx`, `RemoveJobDialog.tsx`, `JobDialogs.tsx`, `ScheduledView.tsx`, `useJobRemoval.ts`). `mobile/PROTOCOL.md` and the `lpm-cli` skill (1.26.4 → 1.26.5) say so. The CLI itself didn't change.
+- Tests: `jobs/removal_tests.rs` (3), one in `JobDialogs.test.tsx`.
+- Checked in the app: refused with `--delete-copies` and still listed; removed without it, the command is gone; the same for a run in its checks, for one automation running in two projects, and from the editor. Made again, it starts with an empty history.
+- Clips: `08-remove-while-running`. Video: ~/Movies/explaincast/fq2-automations-08-remove-while-running/fq2-automations-08-remove-while-running.mp4
+
+## Checks
+
+- Rust tests: `jobs::` 210, `remote` 425, `agent_limits` 43, `socketsrv` 28, `ci_watch` 6, all pass with the fix for 8. After that run only the line breaks in `removal_tests.rs` changed (rustfmt); a repeat run was stopped for low memory before it started.
+- Frontend: `vitest run` on the automations components, `src/hooks`, the four schedule modules and the demo defaults, 787 pass; `tsc --noEmit` clean.
+- Windows: `cargo check --target x86_64-pc-windows-gnu` passes (one old warning, `ci_watch.rs:424`).
+- Headless Linux: CI passed for `9ab53ba8b`. **Not run for the fix of 8:** the Mac ran out of memory for the Linux VM. The fix has no platform code, and CI runs this check when it is pushed.
+- lpm Link needs no change: both apps read a missing last or next run safely, and they have no week board or Recently finished list.
+
+## Open
+
+- **fish as the login shell.** Automations may never start: `captured_shell_line` wraps the command in `( … )` and `exitcode::recorded_shell_line` uses `code=$?`, and a comment in `action_exec.rs` calls the first a syntax error in fish. No test covers it and no fish was available, so it is not confirmed.
+- A manual run of a job with no check says "Found work" in its toast.
+- A job in a repository's `.lpm.yml` is noticed on the next once-a-minute look, not at once: only the files in `~/.lpm` are watched (read in the code).
+
+## Blocked by the no-commit rule
+
+- The CI failed event needs a pushed commit. Its `ci_watch` unit tests pass; it was not tried live.
 
 # Feature QA, round 2 (2026-12-21): Review, Git & files
 
