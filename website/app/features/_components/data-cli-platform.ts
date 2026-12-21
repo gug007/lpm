@@ -143,7 +143,7 @@ export const PLATFORM_AREA: FeatureArea = {
     },
     {
       title: "Backup and transfer",
-      body: "Export your projects and settings and import them on another computer with the same operating system, and back up the key that encrypts your notes.",
+      body: "Export your projects, templates and settings and import them on another computer with the same operating system, and back up the key that encrypts your notes.",
     },
     {
       title: "Searchable settings",

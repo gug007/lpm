@@ -1,4 +1,5 @@
 import { dictationShortcutField } from "../../dictation/shortcutTarget";
+import { actionTakes } from "../../hooks/useActionShortcuts";
 import { useDictateShortcut } from "../../hooks/useDictateShortcut";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import { DICTATION_AVAILABLE, useVoiceDictation } from "../../hooks/useVoiceDictation";
@@ -15,8 +16,8 @@ export function DictationShortcut() {
 
   useKeyboardShortcut(
     shortcut ? [shortcut] : [],
-    (event) => {
-      if (event.repeat) return;
+    (event, matched) => {
+      if (event.repeat || actionTakes(matched)) return;
       if (ACTIVE_PHASES.has(useDictationStore.getState().phase)) {
         void toggle();
         return;

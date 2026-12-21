@@ -112,11 +112,17 @@ const RESERVED_SHARED = [
   "cmd+shift+k",
   "cmd+shift+e",
   "cmd+shift+j",
+  "cmd+shift+o",
+  "cmd+shift+f",
   "cmd+p",
   "cmd+=",
   "cmd++",
   "cmd+-",
   "cmd+0",
+  // agentArchive.ts — the agent on screen
+  "cmd+shift+a",
+  // miniViewChord.ts — the tab in a mini view
+  "cmd+alt+k",
   // useChatFolds.ts — every fold in the chat shut
   "cmd+alt+x",
   // useFilesChords.ts — path chords and the Markdown preview flip in the
@@ -150,8 +156,11 @@ const RESERVED_SHARED = [
   "cmd+o",
   // Modal submit (CommitModal / PRModal / FeedbackModal)
   "cmd+enter",
-  // TerminalComposer.tsx — send the prompt later
+  // TerminalComposer.tsx — send the prompt later, when the agent is done, or
+  // without scrolling the chat
   "alt+enter",
+  "alt+shift+enter",
+  "cmd+shift+enter",
   // App.tsx — Cmd+1..9 select project by index
   ...Array.from({ length: 9 }, (_, i) => `cmd+${i + 1}`),
 ];
@@ -231,31 +240,44 @@ function fromCanonical(id: string): KeyboardShortcut {
 const physicalIdOf = (id: string) => shortcutIdentity(fromCanonical(id), false);
 const RESERVED_PC_PHYSICAL = new Set([...RESERVED_PC].map(physicalIdOf));
 
+/** Combos the user gave to something, each with the name of what holds it. */
+export type HeldCombos = ReadonlyMap<string, string>;
+
+function holderOf(s: KeyboardShortcut, held: HeldCombos | undefined, mac: boolean): string | undefined {
+  if (mac) return held?.get(canonicalShortcut(s));
+  const id = shortcutIdentity(s, false);
+  return [...(held ?? [])].find(([combo]) => physicalIdOf(combo) === id)?.[1];
+}
+
 // Configurable hotkey combos aren't in the reserved sets;
-// callers that must block them (the action wizard) pass them via `extra`.
+// callers that must block them (the action wizard) pass them via `held`.
 // `allowed` frees some of lpm's own macOS combos, as PANE_MAY_TAKE does.
 export function isReservedShortcut(
   s: KeyboardShortcut,
-  extra?: ReadonlySet<string>,
+  held?: HeldCombos,
   mac: boolean = isMac,
   allowed?: ReadonlySet<string>,
 ): boolean {
-  if (!mac) {
-    const id = shortcutIdentity(s, false);
-    return RESERVED_PC_PHYSICAL.has(id) || [...(extra ?? [])].some((e) => physicalIdOf(e) === id);
-  }
+  if (holderOf(s, held, mac) !== undefined) return true;
+  if (!mac) return RESERVED_PC_PHYSICAL.has(shortcutIdentity(s, false));
   const id = canonicalShortcut(s);
-  return (reservedShortcuts(mac).has(id) && !allowed?.has(id)) || (extra?.has(id) ?? false);
+  return reservedShortcuts(mac).has(id) && !allowed?.has(id);
 }
 
 // Why a shortcut can't be bound, in the user's own key names; null when free.
 export function reservedShortcutMessage(
   s: KeyboardShortcut,
-  extra?: ReadonlySet<string>,
+  held?: HeldCombos,
   mac: boolean = isMac,
   allowed?: ReadonlySet<string>,
 ): string | null {
   if (isSystemShortcut(s, mac)) return `${formatShortcut(s, mac)} is reserved by the system`;
-  if (isReservedShortcut(s, extra, mac, allowed)) return `${formatShortcut(s, mac)} is reserved by lpm`;
+  const holder = holderOf(s, held, mac);
+  if (holder !== undefined) return shortcutTakenMessage(s, holder, mac);
+  if (isReservedShortcut(s, undefined, mac, allowed)) return `${formatShortcut(s, mac)} is reserved by lpm`;
   return null;
+}
+
+export function shortcutTakenMessage(s: KeyboardShortcut, holder: string, mac: boolean = isMac): string {
+  return `${formatShortcut(s, mac)} is already used by “${holder}”`;
 }

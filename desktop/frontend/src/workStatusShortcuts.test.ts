@@ -55,10 +55,12 @@ describe("removeWorkStatusShortcut", () => {
 });
 
 describe("workStatusShortcutCombos", () => {
-  it("lists every combo but the one being recorded", () => {
-    const map = { done: "cmd+alt+3", blocked: "cmd+alt+2" };
-    expect(workStatusShortcutCombos(map)).toEqual(new Set(["cmd+alt+3", "cmd+alt+2"]));
-    expect(workStatusShortcutCombos(map, "done")).toEqual(new Set(["cmd+alt+2"]));
-    expect(workStatusShortcutCombos(undefined)).toEqual(new Set());
+  it("lists every combo with its status's name, but the one being recorded", () => {
+    const map = { done: "cmd+alt+3", "custom:Review": "cmd+alt+2" };
+    expect(workStatusShortcutCombos(map)).toEqual(
+      new Map([["cmd+alt+3", "Done status"], ["cmd+alt+2", "Review status"]]),
+    );
+    expect(workStatusShortcutCombos(map, "done")).toEqual(new Map([["cmd+alt+2", "Review status"]]));
+    expect(workStatusShortcutCombos(undefined)).toEqual(new Map());
   });
 });

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useEventListener } from "./useEventListener";
+import type { HeldCombos } from "../shortcutParse";
 import { captureShortcut, type CaptureResult } from "../shortcutRecord";
 
 interface Options {
-  reserved?: ReadonlySet<string>;
+  reserved?: HeldCombos;
   allowed?: ReadonlySet<string>;
   // Reads a key press while recording; lpm's own shortcuts by default.
   capture?: (event: KeyboardEvent) => CaptureResult;

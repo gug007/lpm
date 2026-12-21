@@ -60,6 +60,13 @@ describe("matchesShortcut on macOS", () => {
     expect(matchesShortcut(optionR, { key: "e", meta: true, alt: true }, true)).toBe(false);
   });
 
+  it("never takes a ⌘⌥ letter for the ⌘ one", () => {
+    const closeAll = { key: "∑", code: "KeyW", metaKey: true, altKey: true, ctrlKey: false, shiftKey: false };
+    expect(matchesShortcut(closeAll, { key: "w", meta: true }, true)).toBe(false);
+    expect(matchesShortcut({ ...closeAll, key: "w" }, { key: "w", meta: true }, true)).toBe(false);
+    expect(matchesShortcut({ ...closeAll, key: "w", altKey: false }, { key: "w", meta: true }, true)).toBe(true);
+  });
+
   it("still matches a chord saved with the ⌥ character", () => {
     expect(matchesShortcut(optionR, { key: "®", meta: true, alt: true }, true)).toBe(true);
   });

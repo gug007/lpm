@@ -7,6 +7,8 @@ vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../platform", async (orig) => ({ ...(await orig<typeof import("../platform")>()), isMac: true }));
 
 import { findPane, makePaneLeaf, makeTerminal, type PaneNode } from "../paneTree";
+import type { ActionInfo } from "../types";
+import { useActionShortcuts } from "./useActionShortcuts";
 import { usePaneNavKeys } from "./usePaneNavKeys";
 
 const tree: PaneNode = {
@@ -67,6 +69,22 @@ function press(key: string, mods: Partial<KeyboardEventInit> = { metaKey: true, 
 }
 
 describe("usePaneNavKeys", () => {
+  it("leaves the keys to an action of the project that runs on them", () => {
+    const run = vi.fn();
+    function Actions() {
+      useActionShortcuts([{ name: "lint", cmd: "npm run lint", shortcut: "cmd+alt+arrowright" } as ActionInfo], run, true);
+      return null;
+    }
+    act(() => root.render(<><Probe /><Actions /></>));
+    press("ArrowRight");
+    expect(run).toHaveBeenCalledOnce();
+    expect(focusAdjacentPaneItem).not.toHaveBeenCalled();
+
+    act(() => root.render(<Probe />));
+    press("ArrowRight");
+    expect(focusAdjacentPaneItem).toHaveBeenCalledOnce();
+  });
+
   it("moves the focus to the next pane and into what it shows", () => {
     act(() => root.render(<Probe />));
     press("ArrowDown");

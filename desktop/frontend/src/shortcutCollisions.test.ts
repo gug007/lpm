@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { BUILTIN_SHORTCUT_GROUPS } from "./builtinShortcuts";
 import { hotkeyDefs } from "./hotkeys";
-import { toPhysical } from "./keys";
+import { chordLabel, toPhysical } from "./keys";
 import {
   isSystemShortcut,
   parseShortcut,
@@ -63,20 +64,38 @@ describe("built-in chords on Linux and Windows", () => {
   });
 });
 
+describe("the fixed shortcuts Settings lists", () => {
+  // Keys that aren't chords: they only work inside the field that has them.
+  const FIELD_KEYS = new Set(["newline", "agent-mode", "recall", "back-to-terminal"]);
+  const plain = (label: string) =>
+    label.replace("⌃", "⌘").replace("−", "-").replace("↵", "↩").replace("⌥⇧", "⇧⌥").replace("⌘⇧⌥", "⌘⌥⇧");
+
+  it("are all kept from a recorded shortcut", () => {
+    const reserved = new Set([...reservedShortcuts()].map((raw) => plain(chordLabel(parseCanonical(raw)!))));
+    for (const s of BUILTIN_SHORTCUT_GROUPS.flatMap((g) => g.shortcuts)) {
+      if (FIELD_KEYS.has(s.id)) continue;
+      for (const keys of s.keys.split(/ – | {2}/)) {
+        expect(reserved.has(plain(keys)), `${s.label}: ${keys}`).toBe(true);
+      }
+    }
+  });
+});
+
 describe("built-in chords on macOS", () => {
-  it("keep the reserved set exactly as before", () => {
-    const before = [
+  it("reserve exactly these", () => {
+    const reserved = [
       "cmd+b", "cmd+t", "cmd+y", "cmd+shift+b", "cmd+k", "cmd+shift+y", "cmd+w", "cmd+d", "cmd+shift+d", "cmd+f", "cmd+i",
-      "cmd+shift+r", "cmd+shift+m", "cmd+shift+k", "cmd+shift+e", "cmd+shift+j", "cmd+p",
+      "cmd+shift+r", "cmd+shift+m", "cmd+shift+k", "cmd+shift+e", "cmd+shift+j", "cmd+shift+o", "cmd+shift+f",
+      "cmd+shift+a", "cmd+alt+k", "cmd+p",
       "cmd+=", "cmd++", "cmd+-", "cmd+0", "cmd+shift+v", "cmd+alt+r",
       "cmd+alt+c", "cmd+alt+shift+c", "cmd+alt+x", "cmd+alt+arrowup", "cmd+alt+arrowdown",
       "cmd+e", "cmd+shift+n", "cmd+s", "cmd+shift+l", "cmd+shift+s",
       "cmd+shift+p", "cmd+,", "cmd+/", "cmd+c", "cmd+v", "cmd+x", "cmd+a", "cmd+z",
       "cmd+shift+z", "cmd+q", "cmd+m", "cmd+h", "cmd+o",
-      "cmd+enter", "alt+enter",
+      "cmd+enter", "cmd+shift+enter", "alt+enter", "alt+shift+enter",
       ...Array.from({ length: 9 }, (_, i) => `cmd+${i + 1}`),
     ];
-    expect(new Set(reservedShortcuts(true))).toEqual(new Set(before));
+    expect(new Set(reservedShortcuts(true))).toEqual(new Set(reserved));
   });
 
   it("keep every chord on ⌘ as authored", () => {

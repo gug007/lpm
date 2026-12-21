@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { actionTakes } from "./useActionShortcuts";
 import { useKeyboardShortcut, type KeyboardShortcut } from "./useKeyboardShortcut";
 import { canonicalShortcut, parseShortcut } from "../shortcutParse";
 import { resolveHotkey, type HotkeyId } from "../hotkeys";
@@ -79,7 +80,7 @@ export function usePaneNavKeys({
     (event, matched) => {
       const move = moveByCanonical.get(canonicalShortcut(matched));
       const pane = getFocusedPane();
-      if (!move || !pane) return;
+      if (!move || !pane || actionTakes(matched)) return;
       if (move.kind === "tab") {
         focusAdjacentPaneItem(pane.id, move.dir, services.map((s) => s.name));
         return;

@@ -20,6 +20,9 @@ import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
 import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
 import { onFocusMainTerminal } from "../windowFocus";
 import { revealTerminal } from "../revealTerminal";
+import { useAccountsStore } from "../store/accounts";
+import { useClaudePoolStore } from "../store/claudePool";
+import { useCodexAccountsStore } from "../store/codexAccounts";
 import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
 import type { SpawnTask } from "../types";
@@ -140,12 +143,19 @@ export function useAmbientAppEvents(
       },
     );
 
-    // A paired Mac changed some of this machine's settings on disk.
-    const cancelPeerSettings = EventsOn("peer-settings-changed", () => {
-      void useSettingsStore
+    const reloadSettings = () =>
+      useSettingsStore
         .getState()
         .hydrate()
         .then(() => applySettingsOutsideStore(getSettings()));
+    // A paired Mac changed some of this machine's settings on disk.
+    const cancelPeerSettings = EventsOn("peer-settings-changed", () => void reloadSettings());
+    // An imported file brought settings and Claude and Codex accounts.
+    const cancelImported = EventsOn("config-imported", () => {
+      void reloadSettings();
+      void useAccountsStore.getState().hydrate();
+      void useClaudePoolStore.getState().hydrate();
+      void useCodexAccountsStore.getState().load(null);
     });
 
     return () => {
@@ -155,6 +165,7 @@ export function useAmbientAppEvents(
       if (typeof cancelFollowPaused === "function") cancelFollowPaused();
       if (typeof cancelFollowReplaced === "function") cancelFollowReplaced();
       if (typeof cancelPeerSettings === "function") cancelPeerSettings();
+      if (typeof cancelImported === "function") cancelImported();
     };
   }, []);
 }

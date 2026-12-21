@@ -3297,3 +3297,177 @@ in the VM's `~/.lpm/fwd`, and my scratch files. The VM was started by me and is 
 `lima` and `cargo` locks are released. Kept: the twelve clips in `~/Movies/lpm-qa/fq2-projects`, the
 six video folders in `~/Movies/explaincast`, and this report. Nothing is committed: every change
 above is in the working tree on `d0e870d8d`.
+
+# Feature QA, round 2 (2026-12-21): Privacy, platform & updates
+
+Tested on `8e2bb2ff8` in this duplicate: debug builds on two data folders of their own (instances "a" and
+"b"), seeded sample projects only, and the frontend from this duplicate's Vite. For pings, crash reports and
+updates I used a build of the same code pointed at stubs on 127.0.0.1, so nothing left the Mac. That build also
+takes its file choices from a text file, so the clips don't show the Mac's folders; the real file windows were
+used separately. 14 features tested, 9 issues found and fixed, all uncommitted. Clips are in
+`~/Movies/lpm-qa/fq2-platform/`, videos in `~/Movies/explaincast/`.
+
+## Features (14)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| Free and open source | MIT `LICENSE`, public source and releases, no account asked for anywhere | Passed |
+| No tracking in the apps | The ping holds version, system, chip, kind, week, month and first-day flags, cohort, age and first steps: no ID, and the user agent is just `lpm`. Switched off: no ping, no file. Crash reports: sent only while on, with sample paths, a token and a project name taken out. No other outside connection while idle. No analytics in the CLI or lpm Link (Android has Firebase for push only) | Passed |
+| Signed and notarized | `/Applications/lpm.app`, read only: Developer ID, hardened runtime, accepted by Gatekeeper as notarized, ticket stapled. The release workflow builds Apple Silicon and Intel | Passed |
+| Built-in updates | Against the stub: Stable and Beta offer their own version, back to Stable, the notice in the sidebar, download progress, Cancel. An update without a valid signature is refused with a clear message, leaves no files, and the app isn't replaced | Passed. A real install: see Not testable |
+| WSL projects on Windows | Read `wsl*.rs` (paths, quoting, login shell, Git), its unit tests, the Windows cross-check build | Passed by review, see Not testable |
+| The shell your terminals open in | The list shows what is installed (zsh, bash, csh, dash, ksh, sh, tcsh, pwsh). The Settings choice, a project's own `terminal: { shell }`, and a missing shell, each checked by the process that really runs | Passed |
+| Clean uninstall | Read `uninstall.rs`, its unit tests | Passed by review, see Not testable |
+| Backup and transfer | Export and import with the real file windows and in the sandbox, with and without overwrite, Cancel at each step, a damaged file (a clear message, nothing changed). The notes key: backed up on one instance, refused with a wrong password, restored on the other, same key on both | Fixed 5, 6, 7 and 9; the rest passed |
+| Searchable settings | All 155 search results opened one by one: each lands on its setting, or on the switch that shows it | Fixed 4; the rest passed |
+| Rebindable shortcuts | Record, reset, refused keys, the pane rows, a project's own shortcuts, ⌥ added to built-in keys | Fixed 1, 2, 3 and 8; the rest passed |
+| Zoom any viewer | Review, Memory and Automations with ⌘+, ⌘− and ⌘0: each keeps its own level and the terminals don't change. File viewer by unit tests | Passed |
+| Close without quitting | The window's own close button: the app, a shell and a service (still answering) go on, and the window comes back. Dock menu by reading the code | Passed |
+| Crash recovery | The recovery screen, Try again, Send report (offered only while reports are off). After the app was killed, its shells and services were still there and were picked up again | Passed. Copy diagnostics not pressed: it writes the real clipboard |
+| Support and feedback | Read the code, unit tests: the agent works in its own copy of lpm's source, and posting needs a yes | Passed by review, see Not testable |
+
+Round 1's fixes still hold. `adb49f4a9` (its follow-up) is right: on macOS only the two pane rows may take ⌘⌥↑ and
+⌘⌥↓, other rows refuse them, and Linux and Windows make no exception.
+
+## Issues
+
+### 1. lpm let you pick a shortcut it already uses (fixed)
+
+- Symptom: a shortcut recorded in Settings could be one of lpm's own fixed ones, so one press did two things.
+- Steps: Settings > Shortcuts > Rename project, press ⌘⇧F. It was saved. In a project, ⌘⇧F opened the file
+  search and the Rename window. The same for ⌘⇧O (Skills), ⌘⇧A (Archive), ⌘⌥K (mini view), ⌥⇧↩ and ⌘⇧↩.
+- Cause: the list of reserved keys is kept by hand and had missed six that were added since.
+- Fix: `src/shortcutParse.ts` has all six. `src/shortcutCollisions.test.ts` now compares the list with the fixed
+  shortcuts the Settings page shows, so a new one can't be missed.
+- Clips: `01-taken-shortcuts-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-01-taken-shortcuts/fq2-platform-01-taken-shortcuts.mp4`
+
+### 2. ⌘⌥W closed a tab, ⌘⌥T opened one (fixed)
+
+- Symptom: holding ⌥ with a ⌘ shortcut still ran it, so ⌘⌥W closed the terminal tab in front.
+- Steps: two terminal tabs, press ⌘⌥T, then ⌘⌥W.
+- Cause: `050707999` stopped comparing ⌥ for letter keys, because ⌥ changes the letter a key types.
+- Fix: `src/hooks/useKeyboardShortcut.ts` matches a letter shortcut without ⌥ only when ⌥ isn't held. Linux and
+  Windows, where Ctrl+Shift stands for ⌘, are as before.
+- Clips: `02-option-closes-tab-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-02-option-closes-tab/fq2-platform-02-option-closes-tab.mp4`
+
+### 3. "Reserved by lpm" for keys that are your own shortcut (fixed, left open in round 1)
+
+- Symptom: recording ⌘N on Rename project said "⌘N is reserved by lpm", though it's the shortcut of Duplicate
+  project, which you can change.
+- Steps: Settings > Shortcuts > Rename project, press ⌘N.
+- Cause: lpm's fixed keys and your own shortcuts were checked as one list, with one message.
+- Fix: your own shortcuts now carry their names, and the message says "⌘N is already used by “Duplicate
+  project”". `src/shortcutParse.ts`, `shortcutRecord.ts`, `hotkeys.ts`, `workStatus.ts`, `workStatusShortcuts.ts`,
+  `hooks/useShortcutCapture.ts`, `components/ui/ShortcutRecorder.tsx`, `components/project-detail/ActionWizard.tsx`.
+- Clips: `03-own-shortcut-message-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-03-own-shortcut-message/fq2-platform-03-own-shortcut-message.mp4`
+
+### 4. A setting found by search wasn't on the page it opened (fixed, left open in round 1)
+
+- Symptom: some settings only show while another switch is on. Search found them, but clicking the result opened a
+  page without the setting, and nothing said why.
+- Steps: Settings, search "battery level", click Stop at battery level with Keep awake on battery off.
+- Cause: the search looked for the setting's row on the page and gave up when it wasn't there.
+- Fix: it now lights up the setting that shows the hidden one. `src/components/settings/revealSettingsRow.ts`,
+  `src/settings-registry.ts` (which setting belongs to which; "Allow control" was missing from it),
+  `src/components/connections/ThisMachineCard.tsx`. A test checks that every such link is on the same page.
+- Clips: `04-search-hidden-setting-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-04-search-hidden-setting/fq2-platform-04-search-hidden-setting.mp4`
+
+### 5. Cancelling the key restore said "Vault key imported" (fixed)
+
+- Symptom: pressing Cancel in the file window said the notes key was imported. Nothing was, and someone could delete
+  their only backup.
+- Steps: Settings > Backup & transfer > Restore your key, type a password, Restore, then Cancel.
+- Cause: `vault_import_key` gave the same answer for a restored key and for no file picked.
+- Fix: `src-tauri/src/notes_cmds.rs` says whether a key was restored; `src/components/settings/BackupPane.tsx`
+  shows the message only then. Checked that a real restore still says so.
+- Clips: `05-restore-key-cancel-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-05-restore-key-cancel/fq2-platform-05-restore-key-cancel.mp4`
+
+### 6. Imported settings did nothing until a restart (fixed)
+
+- Symptom: after "Import complete" the theme, the font size, double-click to start and the accounts stayed the old
+  ones until lpm was restarted. Nothing was lost: the file on disk had the new values.
+- Steps: import a file that has the light theme into an app in dark.
+- Cause: the import saved the files but told the open app only about its projects.
+- Fix: `src-tauri/src/transfer.rs` and `commands_real.rs` send the same signals as saving in Settings, and
+  `src/hooks/useAppEvents.ts` reads the settings and accounts again.
+- Clips: `06-import-settings-ignored-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-06-import-settings/fq2-platform-06-import-settings.mp4`
+
+### 7. The export left out your templates (fixed)
+
+- Symptom: a project that takes buttons from a template lost them on the other computer, with no word about it.
+- Steps: storefront uses the template "database", which has Seed database. Export, import on another data folder:
+  the button is gone.
+- Cause: `templates/` wasn't in the exported file.
+- Fix: `src-tauri/src/transfer.rs` puts it in and brings it back under the same overwrite rule as projects, shown
+  as "database (template)" in the report. Texts in `BackupPane.tsx`, `src/settings-registry.ts` and the features page
+  (`website/app/features/_components/data-cli-platform.ts`) say so. Older files still import.
+- Clips: `07-export-drops-templates-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-07-export-templates/fq2-platform-07-export-templates.mp4`
+
+### 8. One press ran a project's button and also changed the tab (fixed)
+
+- Symptom: when a project's button has the same keys as Next tab, one press ran the button and moved you to
+  another tab.
+- Steps: give Lint `shortcut: cmd+shift+u`, record ⌘⇧U on Next tab, press it in the project.
+- Cause: lpm's shortcuts give way to the project's button on the same keys, but those for tabs, panes and dictation
+  didn't ask.
+- Fix: they do now. `src/hooks/usePaneNavKeys.ts`, `src/components/dictation/DictationShortcut.tsx`.
+- Clips: `08-shortcut-runs-both-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-08-shortcut-runs-both/fq2-platform-08-shortcut-runs-both.mp4`
+
+### 9. The import asked you to install `source` and `export` (fixed)
+
+- Symptom: the report listed "Missing tools: export, source … Install them", which nobody can do.
+- Steps: import a project with `cmd: source .env && node src/api.js`.
+- Cause: the first word of each command was looked up as a program, the shell's own words too.
+- Fix: `src-tauri/src/transfer.rs` leaves out the shell's words and commands that start with shell syntax. In such a
+  line only the first word was ever checked, so `node` after `source .env &&` still isn't.
+- Clips: `09-import-missing-tools-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq2-platform-09-import-missing-tools/fq2-platform-09-import-missing-tools.mp4`
+
+Paths that start with `src/` or `src-tauri/` are in `desktop/frontend/`.
+
+## Checks
+
+- `npx tsc --noEmit`: clean in `desktop/frontend` and `website`.
+- Vitest: settings, shortcuts, dictation, demo, project detail and connections, 106 files, 812 tests: passed. New
+  tests for every frontend fix, two new files (`BackupPane.test.tsx`, `revealSettingsRow.test.ts`).
+- `cargo test --lib transfer::`: 12 passed, 2 of them new. The area's Rust tests (uninstall, WSL, shells, crash
+  reports, ping, updates, support, notes key, transfer, settings, CLI and skill install): 278 passed, 4 ignored.
+- Windows cross-check `cargo check --target x86_64-pc-windows-gnu`: passed.
+- Headless Linux `cargo check --all-targets --no-default-features --features headless` in Lima: passed.
+- No `cli/` change, so no version bump. lpm Link has none of the changed screens.
+
+## Open, for you to decide
+
+- A terminal shell that isn't installed falls back to the login shell without a message. The config guide says so,
+  so I left it. A note under the setting would help someone who removed that shell.
+- Mirror between connected computers looks to have the problem of issue 6. By reading the code, `peersync.rs`
+  (`apply_global_in`) writes the incoming `settings.json` and nothing tells the open app, so the new settings would
+  wait for a restart. I didn't run it: it needs two paired Macs and belongs to Connections. The `config-imported`
+  signal from issue 6 could be sent there too.
+- Still possible in the missing tools list: a function your shell profile defines, such as `nvm`.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needed a commit or a push. The only step near it is Support and feedback's last one, below.
+
+## Not testable here, and why
+
+- WSL and Windows: there is no Windows machine here.
+- A real update install, and Remove app: both change the real app, the Dock, the Trash or the real CLI link.
+- Support and feedback to the end: it starts a real agent and opens a pull request or an issue.
+- Copy diagnostics: it writes the Mac's real clipboard. The Dock menu: a system menu, not opened.
+
+## Cleanup
+
+Both test apps, the servers and the stub are stopped. Their data, the frozen copies, the build output (this
+duplicate's `src-tauri/target` and `cli/target` too), the sample projects, their caches and settings are deleted. The
+source copy in the Lima VM is deleted and the VM is stopped again. All locks are released. The clips, the videos
+and this report stay.

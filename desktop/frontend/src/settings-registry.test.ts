@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSearchEntries,
   matchSettings,
+  ROWS,
   visibleNavGroups,
   type SettingsSearchEntry,
 } from "./settings-registry";
@@ -36,6 +37,20 @@ describe("buildSearchEntries", () => {
         "sound.done",
       ]),
     );
+  });
+});
+
+describe("a row's parent", () => {
+  it("is another row of the same page, with no way round in a circle", () => {
+    const rows: Record<string, { tab: string; parent?: string }> = ROWS;
+    for (const [id, row] of Object.entries(rows)) {
+      const seen = new Set([id]);
+      for (let at = row.parent; at; at = rows[at].parent) {
+        expect(rows[at]?.tab, `${id} → ${at}`).toBe(row.tab);
+        expect(seen.has(at), `${id} comes back to ${at}`).toBe(false);
+        seen.add(at);
+      }
+    }
   });
 });
 

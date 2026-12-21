@@ -1,5 +1,5 @@
 import { Pencil } from "lucide-react";
-import { parseShortcut, formatShortcut } from "../../shortcutParse";
+import { parseShortcut, formatShortcut, type HeldCombos } from "../../shortcutParse";
 import { useShortcutCapture } from "../../hooks/useShortcutCapture";
 import type { CaptureResult } from "../../shortcutRecord";
 import { SHORTCUT_BOX } from "../settings/shortcutBox";
@@ -8,7 +8,7 @@ import { ShortcutKeys } from "../settings/ShortcutKeys";
 interface ShortcutRecorderProps {
   value: string;
   onChange: (next: string) => void;
-  reserved?: ReadonlySet<string>;
+  reserved?: HeldCombos;
   allowed?: ReadonlySet<string>;
   // Reads a key press while recording; lpm's own shortcuts by default.
   capture?: (event: KeyboardEvent) => CaptureResult;
