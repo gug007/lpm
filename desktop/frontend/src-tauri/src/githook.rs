@@ -170,9 +170,10 @@ fn rewritten(cwd: &str, files: &[String]) -> Vec<String> {
     let args = crate::git::path_args(&["diff", "--name-only", "-z"], &paths);
     crate::git::git_out(cwd, &args)
         .map(|out| {
+            let place = crate::gitpaths::Place::of(cwd);
             out.split('\0')
                 .filter(|p| !p.is_empty())
-                .map(str::to_string)
+                .map(|p| place.from_top(p))
                 .collect()
         })
         .unwrap_or_default()

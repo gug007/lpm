@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Why a tab's queued prompts aren't going out, when it isn't the turn they wait
-/// for: the Mac holds them while the agent asks, and after a turn that failed.
-func queueHold(_ agent: AgentState?, label: String) -> String? {
+/// for: the Mac holds them while the agent asks, after a turn that failed, and
+/// once the agent has quit (`gone`), until it is started again.
+func queueHold(_ agent: AgentState?, gone: Bool = false, label: String) -> String? {
+    if gone { return "Waiting for \(label) to start" }
     switch agent {
     case .error: return "Paused · \(label) hit a problem · Send now sends it anyway"
     case .needsYou: return "Waiting for your answer in \(label)"
@@ -21,9 +23,14 @@ struct QueuedPromptsView: View {
     let project: String
     let onEdit: (QueuedPrompt) -> Void
 
+    private var agentGone: Bool {
+        prompts.first?.agent.isEmpty == false
+            && model.terminals[project]?.first { $0.id == terminal }?.agentRunning == false
+    }
+
     var body: some View {
         if !prompts.isEmpty {
-            let hold = queueHold(model.agentRow(terminal: terminal, project: project)?.state, label: label)
+            let hold = queueHold(model.agentRow(terminal: terminal, project: project)?.state, gone: agentGone, label: label)
             VStack(alignment: .leading, spacing: 6) {
                 Text(hold.map { "\(prompts.count) queued · \($0)" } ?? "\(prompts.count) queued for when \(label) is done")
                     .font(.caption)

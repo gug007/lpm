@@ -7,7 +7,9 @@ import {
   IsTerminalRemote,
 } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
-import { disposeInteractivePaneSession } from "../../components/InteractivePane";
+import { disposeInteractivePaneSession, interactiveSessions } from "../../components/InteractivePane";
+import { carryOutput } from "../../components/terminal/carriedOutput";
+import { onTerminalExit } from "../../components/terminal/terminalExit";
 import { isPendingClose } from "../../pendingClose";
 import { isPeerName } from "../../peer/markers";
 import {
@@ -32,18 +34,17 @@ import { IS_MIRROR_WINDOW } from "../../mirror";
 // producing no output at all passes at the window cap.
 function probeTerminalAlive(id: string): Promise<boolean> {
   return new Promise((resolve) => {
-    let offExit: unknown;
     let offOutput: unknown;
     let graceTimer: ReturnType<typeof setTimeout> | null = null;
     const done = (alive: boolean) => {
       clearTimeout(windowTimer);
       if (graceTimer) clearTimeout(graceTimer);
-      if (typeof offExit === "function") offExit();
+      offExit();
       if (typeof offOutput === "function") offOutput();
       resolve(alive);
     };
     const windowTimer = setTimeout(() => done(true), RECONNECT_PROBE_WINDOW_MS);
-    offExit = EventsOn(`pty-exit-${id}`, () => done(false));
+    const offExit = onTerminalExit(id, () => done(false));
     offOutput = EventsOn(`pty-output-${id}`, () => {
       if (graceTimer) return;
       graceTimer = setTimeout(
@@ -74,10 +75,9 @@ export function useSshReconnect({
   scheduleCmdInject,
 }: UseSshReconnectProps) {
   // Remote (SSH) terminals whose transport dropped are auto-respawned. We cache
-  // each live terminal's remote-ness while it's alive (the backend forgets the
-  // session the instant it exits) and track in-flight reconnect attempts so they
-  // can be cancelled on close/unmount.
-  const remoteCacheRef = useRef<Map<string, boolean>>(new Map());
+  // each terminal's remote-ness and track in-flight reconnect attempts so they can
+  // be cancelled on close/unmount.
+  const remoteCacheRef = useRef<Map<string, Promise<boolean>>>(new Map());
   const reconnectStateRef = useRef<
     Map<
       string,
@@ -162,6 +162,8 @@ export function useSshReconnect({
         return;
       }
 
+      const old = interactiveSessions.get(oldId);
+      if (old) carryOutput(newId, old);
       applyTree(swapTerminal(treeRef.current!, after.id, oldId, newId));
       // The tab is the same one the user was watching, so a finish it was already
       // showing moves across with it — a dropped connection is no answer to that.
@@ -170,7 +172,7 @@ export function useSshReconnect({
       // Defer until React commits the swap: the pane still mounted on oldId
       // must unmount before its session is destroyed.
       setTimeout(() => disposeInteractivePaneSession(oldId), 0);
-      remoteCacheRef.current.set(newId, true);
+      remoteCacheRef.current.set(newId, Promise.resolve(true));
       remoteCacheRef.current.delete(oldId);
       reconnectStateRef.current.delete(oldId);
 
@@ -184,10 +186,10 @@ export function useSshReconnect({
   // code. A clean remote `exit` returns the shell's own code, so only 255
   // qualifies; user-closed or local terminals keep the dead-pane behavior.
   const handlePtyExit = useCallback(
-    (id: string, code: number) => {
+    async (id: string, code: number) => {
       const decision = {
         exitCode: code,
-        isRemote: remoteCacheRef.current.get(id) ?? false,
+        isRemote: (await remoteCacheRef.current.get(id)) ?? false,
         stillInTree:
           !!treeRef.current &&
           collectTerminals(treeRef.current).some(
@@ -231,18 +233,17 @@ export function useSshReconnect({
     }
     for (const id of liveTerminalIds) {
       if (!remoteCacheRef.current.has(id)) {
-        IsTerminalRemote(id)
-          .then((remote) => remoteCacheRef.current.set(id, !!remote))
-          .catch(() => {});
+        remoteCacheRef.current.set(
+          id,
+          IsTerminalRemote(id).catch(() => false),
+        );
       }
     }
     const unsubs = liveTerminalIds.map((id) =>
-      EventsOn(`pty-exit-${id}`, (code: number) => handlePtyExit(id, code)),
+      onTerminalExit(id, (code) => void handlePtyExit(id, code)),
     );
     return () => {
-      unsubs.forEach((off) => {
-        if (typeof off === "function") off();
-      });
+      unsubs.forEach((off) => off());
     };
   }, [liveIdsKey, handlePtyExit, cancelReconnect]);
 

@@ -38,7 +38,7 @@ export function PrReviewThreadItem({
 
   const openFile = () => {
     onClose();
-    void openRepoFile(projectPath, thread.path, { line: thread.line ?? 0 });
+    void openRepoFile(projectPath, thread.path, { line: thread.line ?? 0, fromTop: true });
   };
 
   const send = () => {

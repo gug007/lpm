@@ -11,6 +11,7 @@
 use crate::git::{git_command, git_out, path_args};
 use crate::gitconflict::nul_separated;
 use crate::gitdiscards::staged_renames;
+use crate::gitpaths::Place;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -28,8 +29,13 @@ impl Removals {
             cwd,
             &["diff", "--cached", "--name-only", "-z", "--diff-filter=D"],
         );
+        let place = Place::of(cwd);
         Self {
-            kept: deleted.into_iter().filter(|p| on_disk(cwd, p)).collect(),
+            kept: deleted
+                .iter()
+                .map(|p| place.from_top(p))
+                .filter(|p| on_disk(cwd, p))
+                .collect(),
             renames: staged_renames(cwd),
         }
     }

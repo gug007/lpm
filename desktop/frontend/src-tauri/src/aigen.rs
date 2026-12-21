@@ -318,8 +318,10 @@ fn parse_frontmatter(content: &str) -> (String, String, bool) {
     (description, argument_hint, user_invocable)
 }
 
-fn glob_md(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let pattern = dir.join("**/*.md");
+/// Every `.md` under `dir`, whose own path may hold characters a glob reads as
+/// a pattern, such as the brackets in `checkout [v2]`.
+pub(crate) fn glob_md(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let pattern = std::path::Path::new(&glob::Pattern::escape(&dir.to_string_lossy())).join("**/*.md");
     match glob::glob(&pattern.to_string_lossy()) {
         Ok(paths) => paths.filter_map(|p| p.ok()).collect(),
         Err(_) => Vec::new(),
@@ -1582,7 +1584,7 @@ pub(crate) fn ropts(
 /// often only new files, which `git diff HEAD` leaves out. New files stop once
 /// there is more than a branch name's prompt takes.
 fn uncommitted_diff(cwd: &str) -> String {
-    let mut diff = crate::git::git_out(cwd, &["diff", "HEAD"]).unwrap_or_default();
+    let mut diff = crate::githeaddiff::diff_head(cwd, &[], &[]).unwrap_or_default();
     for file in crate::git::git_changed_files(cwd.to_string()) {
         if diff.len() > MAX_BRANCH_DIFF {
             break;

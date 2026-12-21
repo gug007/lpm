@@ -69,3 +69,17 @@ it("offers a new sign-in on every account", async () => {
 it("leaves out the ones a computer on an older lpm couldn't confirm", async () => {
   expect(await signIns({})).toEqual(["Sign in again to work", "Sign in again to copy", "Sign in"]);
 });
+
+it("says where the projects of a removed account go", async () => {
+  await signIns({ usage: { work: ["shop", "docs"] } });
+  const click = (label: string) =>
+    act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!
+        .click(),
+    );
+  await click("More for work");
+  await click("Remove…");
+  expect(document.body.textContent).toContain("Used by shop, docs.");
+  expect(document.body.textContent).toContain("Projects that always use it will use your main Claude login instead.");
+});

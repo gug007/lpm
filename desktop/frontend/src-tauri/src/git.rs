@@ -1,6 +1,8 @@
 // Git subsystem — port of desktop/git.go + desktop/watcher.go. All commands are
 // synchronous `git`/`gh` subprocess wrappers; the watcher uses the `notify`
 // crate. Struct JSON field names must match what the frontend deserializes.
+use crate::githeaddiff::{diff_head, PLAIN};
+use crate::gitpaths::{blob, Place};
 use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -114,11 +116,21 @@ fn branch_exists(cwd: &str, ref_: &str) -> bool {
     git_out(cwd, &["show-ref", "--verify", "--quiet", ref_]).is_ok()
 }
 
+/// A branch's name as a revision. A tag of the same name would win, so the
+/// branch is then spelled out.
+fn branch_rev(cwd: &str, name: &str) -> String {
+    let named = |kind: &str| branch_exists(cwd, &format!("refs/{kind}/{name}"));
+    if named("tags") && named("heads") {
+        return format!("heads/{name}");
+    }
+    name.to_string()
+}
+
 /// Resolve a branch name to a usable ref: local head as-is, else origin/<name>,
 /// else first other remote/<name>, else unchanged.
 fn resolve_branch_ref(cwd: &str, name: &str) -> String {
     if branch_exists(cwd, &format!("refs/heads/{name}")) {
-        return name.to_string();
+        return branch_rev(cwd, name);
     }
     let heads = format!("refs/heads/{name}");
     let remotes = format!("refs/remotes/*/{name}");
@@ -278,13 +290,17 @@ fn parse_status_header(header: &str, st: &mut GitStatus, cwd: &str) {
         return;
     }
     if let Some(rest) = header.strip_prefix("No commits yet on ") {
-        st.branch = rest.to_string();
+        // A clone of an empty repository tracks a branch that isn't there yet:
+        // `main...origin/main [gone]`.
+        st.branch = rest.split("...").next().unwrap_or(rest).to_string();
         return;
     }
     if let Some(i) = header.find("...") {
+        let tail = &header[i + 3..];
         st.branch = header[..i].to_string();
-        st.has_upstream = true;
-        let (a, b) = parse_ahead_behind(&header[i + 3..]);
+        // Git keeps naming an upstream that has been deleted on the remote.
+        st.has_upstream = !tail.ends_with(" [gone]");
+        let (a, b) = parse_ahead_behind(tail);
         st.ahead = a;
         st.behind = b;
         return;
@@ -358,7 +374,7 @@ fn fill_has_remote(st: &mut GitStatus, cwd: &str) {
 }
 
 /// Where `cwd` sits inside its repository (`apps/web/`, empty at the top
-/// level). Porcelain paths and `HEAD:` blobs are repo-root-relative, so a
+/// level). Git's own listings and `HEAD:` blobs are named from there, so a
 /// cwd-relative path needs this prefix to be looked up in either.
 #[tauri::command(async)]
 pub fn git_show_prefix(cwd: String) -> Result<String, String> {
@@ -419,7 +435,7 @@ pub fn git_changed_files(cwd: String) -> Vec<ChangedFile> {
         }
         i += 1;
     }
-    files
+    Place::of(&cwd).listed(files)
 }
 
 /// Parse a single `git status --porcelain -z --branch --untracked-files=all`
@@ -519,7 +535,7 @@ pub fn git_status_and_files(cwd: &str) -> (GitStatus, Vec<ChangedFile>) {
     };
     let (mut st, files) = parse_status_and_files(&raw, cwd);
     fill_has_remote(&mut st, cwd);
-    (st, files)
+    (st, Place::of(cwd).listed(files))
 }
 
 /// Which of `paths` git tracks. `-z` keeps names as they are: otherwise git
@@ -534,7 +550,8 @@ fn tracked_files(cwd: &str, paths: &[&str]) -> Result<HashSet<String>, String> {
 
 /// An untracked file's diff, all of it added.
 pub(crate) fn new_file_diff(cwd: &str, path: &str) -> String {
-    git_raw(cwd, &["diff", "--no-index", "--", "/dev/null", path])
+    let verb = [&["diff", "--no-index"], &PLAIN[..]].concat();
+    git_raw(cwd, &[&verb[..], &["--", "/dev/null", path]].concat())
 }
 
 #[tauri::command(async)]
@@ -543,7 +560,7 @@ pub fn git_diff(cwd: String, files: Vec<String>) -> Result<String, String> {
         return Err("no files".into());
     }
     let paths: Vec<&str> = files.iter().map(String::as_str).collect();
-    let tracked = git_out(&cwd, &path_args(&["diff", "HEAD"], &paths)).unwrap_or_default();
+    let tracked = diff_head(&cwd, &[], &paths).unwrap_or_default();
     let tracked_set = tracked_files(&cwd, &paths).unwrap_or_default();
 
     let mut out = String::new();
@@ -734,10 +751,11 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
         .collect();
     let mut matched: HashMap<String, String> = HashMap::new();
     if !tracked_paths.is_empty() {
-        let batch = git_out(cwd, &path_args(&["diff", "HEAD"], &tracked_paths)).unwrap_or_default();
+        let batch = diff_head(cwd, &[], &tracked_paths).unwrap_or_default();
+        let place = Place::of(cwd);
         for (p, chunk) in split_diff_by_file(&batch) {
             if !p.is_empty() {
-                matched.insert(p, chunk);
+                matched.insert(place.from_top(&p), chunk);
             }
         }
     }
@@ -749,7 +767,7 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
                 match matched.remove(p) {
                     Some(d) => d,
                     // Ambiguous header or no changes: cheap per-file fallback.
-                    None => git_out(cwd, &path_args(&["diff", "HEAD"], &[p])).unwrap_or_default(),
+                    None => diff_head(cwd, &[], &[p]).unwrap_or_default(),
                 }
             } else {
                 new_file_diff(cwd, p)
@@ -766,7 +784,8 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
 #[tauri::command(async)]
 pub fn git_diff_branch(cwd: String, base: String) -> Result<String, String> {
     let base = resolve_base(&cwd, &base)?;
-    git_out(&cwd, &["diff", &format!("{base}...HEAD")])
+    let range = format!("{base}...HEAD");
+    git_out(&cwd, &[&["diff"], &PLAIN[..], &[&range]].concat())
 }
 
 #[derive(Serialize)]
@@ -797,13 +816,13 @@ pub fn git_file_diff(
     let work = std::path::Path::new(&cwd).join(&path);
     let mod_bytes = std::fs::read(&work).unwrap_or_default();
 
-    let mut orig_bytes = git_bytes(&cwd, &["show", &format!("HEAD:{path}")]);
+    let mut orig_bytes = git_bytes(&cwd, &["show", &blob("HEAD", &path)]);
     // Only a renamed file needs the rename probe.
     // A missing status (legacy caller) keeps the old always-probe behavior.
     let probe = matches!(status.as_deref(), Some("renamed") | None);
     if probe && orig_bytes.is_empty() && work.exists() {
         if let Some(src) = crate::gitdiscards::rename_sources(&cwd, &[&path]).first() {
-            orig_bytes = git_bytes(&cwd, &["show", &format!("HEAD:{src}")]);
+            orig_bytes = git_bytes(&cwd, &["show", &blob("HEAD", src)]);
         }
     }
 
@@ -875,12 +894,14 @@ pub fn git_diffs_range(cwd: &str, range: &str, paths: &[String]) -> Vec<BatchDif
     if paths.is_empty() {
         return Vec::new();
     }
-    let args = ["diff", "--no-color", range];
+    let args = [&["diff"], &PLAIN[..], &[range]].concat();
     let names: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let place = Place::of(cwd);
     let mut matched: HashMap<String, String> =
         split_diff_by_file(&git_out(cwd, &path_args(&args, &names)).unwrap_or_default())
             .into_iter()
             .filter(|(p, _)| !p.is_empty())
+            .map(|(p, chunk)| (place.from_top(&p), chunk))
             .collect();
     paths
         .iter()
@@ -914,7 +935,7 @@ pub fn git_changed_files_ref(cwd: String, base: String) -> Result<Vec<ChangedFil
             &format!("{base}...HEAD"),
         ],
     );
-    Ok(parse_name_status_z(&raw, false))
+    Ok(Place::of(&cwd).listed(parse_name_status_z(&raw, false)))
 }
 
 pub(crate) fn changed_files_between(
@@ -923,30 +944,30 @@ pub(crate) fn changed_files_between(
     to: &str,
 ) -> Result<Vec<ChangedFile>, String> {
     let raw = git_out(cwd, &["diff", "--name-status", "-z", "-M", from, to])?;
-    Ok(parse_name_status_z(&raw, false))
+    Ok(Place::of(cwd).listed(parse_name_status_z(&raw, false)))
 }
 
 /// Files staged in the index (`git diff --cached`), for a read-only staged review.
 #[tauri::command(async)]
 pub fn git_changed_files_staged(cwd: String) -> Vec<ChangedFile> {
     let raw = git_raw(&cwd, &["diff", "--cached", "--name-status", "-z", "-M"]);
-    parse_name_status_z(&raw, true)
+    Place::of(&cwd).listed(parse_name_status_z(&raw, true))
 }
 
 /// `base:path` vs `HEAD:path` blobs, for a read-only branch review of one file.
 #[tauri::command(async)]
 pub fn git_file_diff_ref(cwd: String, path: String, base: String) -> Result<FileDiff, String> {
     let base = resolve_base(&cwd, &base)?;
-    let orig = git_bytes(&cwd, &["show", &format!("{base}:{path}")]);
-    let modi = git_bytes(&cwd, &["show", &format!("HEAD:{path}")]);
+    let orig = git_bytes(&cwd, &["show", &blob(&base, &path)]);
+    let modi = git_bytes(&cwd, &["show", &blob("HEAD", &path)]);
     Ok(file_diff_from_blobs(orig, modi))
 }
 
 /// `HEAD:path` vs index (`:path`) blobs, for a read-only staged review of one file.
 #[tauri::command(async)]
 pub fn git_file_diff_staged(cwd: String, path: String) -> Result<FileDiff, String> {
-    let orig = git_bytes(&cwd, &["show", &format!("HEAD:{path}")]);
-    let modi = git_bytes(&cwd, &["show", &format!(":{path}")]);
+    let orig = git_bytes(&cwd, &["show", &blob("HEAD", &path)]);
+    let modi = git_bytes(&cwd, &["show", &blob("", &path)]);
     Ok(file_diff_from_blobs(orig, modi))
 }
 
@@ -1050,21 +1071,21 @@ pub fn git_file_diffs(
             Some((from, to)) => {
                 let was = f.old_path.as_ref().unwrap_or(path);
                 (
-                    cat_file_blob(&mut stdin, &mut stdout, &format!("{from}:{was}")),
-                    cat_file_blob(&mut stdin, &mut stdout, &format!("{to}:{path}")),
+                    cat_file_blob(&mut stdin, &mut stdout, &blob(from, was)),
+                    cat_file_blob(&mut stdin, &mut stdout, &blob(to, path)),
                 )
             }
             None => {
                 let work = std::path::Path::new(&cwd).join(path);
                 let modi = std::fs::read(&work).unwrap_or_default();
-                let mut orig = cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{path}"));
+                let mut orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", path));
                 // A rename's original lives under its old path; probe only when the
                 // new path has no HEAD blob but a working file exists, once a batch.
                 if f.status.as_deref() == Some("renamed") && orig.is_empty() && work.exists() {
                     let renames = renames
                         .get_or_insert_with(|| crate::gitdiscards::staged_renames(&cwd));
                     if let Some((src, _)) = renames.iter().find(|(_, new)| new == path) {
-                        orig = cat_file_blob(&mut stdin, &mut stdout, &format!("HEAD:{src}"));
+                        orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", src));
                     }
                 }
                 (orig, modi)
@@ -1136,7 +1157,8 @@ fn for_each_ref_branches(cwd: &str, pattern: &str, count: i64) -> Vec<(String, i
         "for-each-ref",
         "--sort=-committerdate",
         pattern,
-        "--format=%(refname:short)%00%(committerdate:unix)",
+        // Not `:short`, which writes `heads/v2` for a branch named like a tag.
+        "--format=%(refname:lstrip=2)%00%(committerdate:unix)",
     ];
     if !cnt.is_empty() {
         args.push(&cnt);
@@ -1303,9 +1325,10 @@ pub fn rename_branch(cwd: String, old_name: String, new_name: String) -> Result<
 
 fn compute_default_branch(cwd: &str) -> String {
     if let Ok(out) = git_out(cwd, &["symbolic-ref", "refs/remotes/origin/HEAD"]) {
-        if let Some(seg) = out.rsplit('/').next() {
-            if !seg.is_empty() {
-                return seg.to_string();
+        // Everything after the remote: a branch name can hold slashes itself.
+        if let Some(name) = out.strip_prefix("refs/remotes/origin/") {
+            if !name.is_empty() {
+                return name.to_string();
             }
         }
     }
@@ -1353,7 +1376,8 @@ pub fn git_commit_count(cwd: String, from: String, to: String) -> i64 {
     if from.is_empty() || to.is_empty() {
         return 0;
     }
-    git_out(&cwd, &["rev-list", "--count", &format!("{from}..{to}")])
+    let range = format!("{}..{}", branch_rev(&cwd, &from), branch_rev(&cwd, &to));
+    git_out(&cwd, &["rev-list", "--count", &range])
         .ok()
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(0)
@@ -1386,7 +1410,8 @@ pub(crate) fn commit_files(
     // A mixed reset drops MERGE_HEAD, and the commit would then lose the merged
     // branch as a parent. Git refuses a partial commit mid-merge anyway.
     if !crate::gitresolve::merging(cwd) {
-        let _ = git_out(cwd, &["reset", "HEAD"]); // clear stage; ignore (initial commit)
+        // Without naming HEAD, which a first commit doesn't have yet.
+        let _ = git_out(cwd, &["reset"]);
     }
     let committed = removals
         .add(cwd, files)
@@ -1423,18 +1448,8 @@ pub fn git_fetch_all(cwd: String, flags: Vec<String>) -> Result<(), String> {
 /// prompt (which would otherwise wedge the caller's in-flight guard).
 #[tauri::command(async)]
 pub fn git_prune_remotes(cwd: String) -> Result<(), String> {
-    git_out_env(
-        &cwd,
-        &["fetch", "--all", "--prune"],
-        &[
-            ("GIT_TERMINAL_PROMPT", "0"),
-            (
-                "GIT_SSH_COMMAND",
-                "ssh -o BatchMode=yes -o ConnectTimeout=10",
-            ),
-        ],
-    )
-    .map(|_| ())
+    let fetch = crate::gitorigin::quiet_git_command(&cwd, &["fetch", "--all", "--prune"]);
+    command_out(fetch, "git").map(|_| ())
 }
 
 #[tauri::command(async)]
@@ -1443,7 +1458,8 @@ pub fn git_merge(cwd: String, branch: String) -> Result<(), String> {
     if branch.is_empty() {
         return Err("branch name required".into());
     }
-    git_out(&cwd, &["merge", "--no-edit", branch]).map(|_| crate::gitmoved::announce(&cwd))
+    let source = branch_rev(&cwd, branch);
+    git_out(&cwd, &["merge", "--no-edit", &source]).map(|_| crate::gitmoved::announce(&cwd))
 }
 
 #[tauri::command(async)]
@@ -1571,29 +1587,33 @@ pub(crate) fn should_ignore(root: &str, full: &str) -> bool {
     if rel.is_empty() || rel == "." {
         return true;
     }
-    let segs: Vec<&str> = rel.split('/').collect();
-    if segs[0] == ".git" {
-        if segs.len() == 2 {
-            return !GIT_FILE_ALLOW.contains(&segs[1]);
-        }
-        if segs.len() >= 3 && segs[1] == "refs" && (segs[2] == "heads" || segs[2] == "remotes") {
-            return false; // local branch commits + remote-tracking ref changes (e.g. prune)
-        }
-        return true;
+    if let Some(entry) = rel.strip_prefix(".git/") {
+        return !git_entry_matters(entry);
     }
-    segs.iter()
-        .any(|s| crate::config::IGNORED_WATCH_DIRS.contains(s))
+    rel == ".git"
+        || rel
+            .split('/')
+            .any(|s| crate::config::IGNORED_WATCH_DIRS.contains(&s))
+}
+
+/// Whether a change to `entry`, a path inside a Git folder, is worth a refresh:
+/// a marker, a local branch's commits, or a remote-tracking ref (a prune).
+pub(crate) fn git_entry_matters(entry: &str) -> bool {
+    GIT_FILE_ALLOW.contains(&entry)
+        || entry.starts_with("refs/heads/")
+        || entry.starts_with("refs/remotes/")
+        || matches!(entry, "refs/heads" | "refs/remotes")
 }
 
 /// `full` below `root` as a '/'-separated relative path, or None outside it.
 #[cfg(not(windows))]
-fn relative_to<'a>(root: &str, full: &'a str) -> Option<Cow<'a, str>> {
+pub(crate) fn relative_to<'a>(root: &str, full: &'a str) -> Option<Cow<'a, str>> {
     full.strip_prefix(root)
         .map(|r| Cow::Borrowed(r.trim_start_matches('/')))
 }
 
 #[cfg(windows)]
-fn relative_to<'a>(root: &str, full: &'a str) -> Option<Cow<'a, str>> {
+pub(crate) fn relative_to<'a>(root: &str, full: &'a str) -> Option<Cow<'a, str>> {
     let rel = std::path::Path::new(full).strip_prefix(root).ok()?;
     let parts: Vec<_> = rel
         .components()
@@ -1676,18 +1696,8 @@ impl Drop for ActiveWatch {
     }
 }
 
-/// The path a project's changes are reported under. A remote project's `path`
-/// is a directory on the SSH host: it can't be canonicalized locally, so it
-/// stays verbatim.
-pub(crate) fn watch_path(path: String) -> String {
-    if path.is_empty() || crate::sshexec::remote_project_for_path(&path).is_some() {
-        path
-    } else {
-        watch_root(path)
-    }
-}
-
-/// Watch `path`, as `watch_path` gives it, emitting `git-changed` for it.
+/// Watch `path`, emitting `git-changed` for it under that very path: the page
+/// knows the project by it, even when it is a link to a folder elsewhere.
 pub(crate) fn spawn_watch(app: AppHandle, path: &str) -> Result<ActiveWatch, String> {
     use notify::{RecursiveMode, Watcher};
 
@@ -1703,7 +1713,10 @@ pub(crate) fn spawn_watch(app: AppHandle, path: &str) -> Result<ActiveWatch, Str
 
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = std::sync::mpsc::channel::<Change>();
-    let root = path.clone();
+    let root = watch_root(path.clone());
+    let watched = root.clone();
+    let outside = crate::gitoutside::OutsideGit::of(&root);
+    let git = outside.clone();
 
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         if let Ok(ev) = res {
@@ -1712,6 +1725,10 @@ pub(crate) fn spawn_watch(app: AppHandle, path: &str) -> Result<ActiveWatch, Str
             }
             for p in &ev.paths {
                 let full = p.to_string_lossy();
+                if git.as_ref().is_some_and(|g| g.moved(&full)) {
+                    let _ = tx.send(Change::Unknown);
+                    continue;
+                }
                 if should_ignore(&root, &full) {
                     continue;
                 }
@@ -1732,8 +1749,11 @@ pub(crate) fn spawn_watch(app: AppHandle, path: &str) -> Result<ActiveWatch, Str
     })
     .map_err(|e| e.to_string())?;
     watcher
-        .watch(std::path::Path::new(&path), RecursiveMode::Recursive)
+        .watch(std::path::Path::new(&watched), RecursiveMode::Recursive)
         .map_err(|e| e.to_string())?;
+    if let Some(git) = outside {
+        git.watch(&mut watcher);
+    }
 
     let emit_path = path.clone();
     let emit_stop = stop.clone();
@@ -1834,6 +1854,10 @@ fn spawn_remote_poll(
         }
     });
 }
+
+#[cfg(test)]
+#[path = "git_branch_names_tests.rs"]
+mod branch_names_tests;
 
 #[cfg(test)]
 mod tests {

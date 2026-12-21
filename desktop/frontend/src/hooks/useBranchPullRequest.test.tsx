@@ -96,6 +96,38 @@ describe("useBranchPullRequest", () => {
     expect(out()).toBe("none");
   });
 
+  it("asks for a new branch at once while the old one's lookup is still out", async () => {
+    const answers: ((pr: PullRequestInfo | null) => void)[] = [];
+    mocks.lookup.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    render("main");
+    render("feat");
+    expect(mocks.lookup).toHaveBeenCalledTimes(2);
+    answers[1](PR);
+    await flush();
+    expect(out()).toBe("#9");
+    answers[0](null);
+    await flush();
+    expect(out()).toBe("#9");
+    expect(useBranchPr.getState().entries["/p"].branch).toBe("feat");
+  });
+
+  it("keeps a new branch's PR once the lookup its checkout set off comes due", async () => {
+    mocks.lookup.mockResolvedValue(null);
+    render("main");
+    await flush();
+    mocks.lookup.mockResolvedValue(PR);
+    gitChanged(null);
+    render("feat");
+    await flush();
+    expect(out()).toBe("#9");
+    await act(async () => {
+      vi.advanceTimersByTime(GIT_CHANGE_DELAY_MS);
+    });
+    expect(mocks.lookup).toHaveBeenCalledTimes(3);
+    expect(out()).toBe("#9");
+    expect(useBranchPr.getState().entries["/p"].branch).toBe("feat");
+  });
+
   it("skips the lookup for a detached or unknown branch", async () => {
     render("");
     await flush();

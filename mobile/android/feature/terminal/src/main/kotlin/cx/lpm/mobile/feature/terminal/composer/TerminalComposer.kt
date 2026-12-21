@@ -144,7 +144,8 @@ internal fun TerminalComposer(
             state.queue.prompts,
             state.queue.label,
             callbacks.queued,
-            state.queue.agent
+            state.queue.agent,
+            state.queue.agentGone
         )
         ComposerTabStrip(
             items = composer.tabStripItems,

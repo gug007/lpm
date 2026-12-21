@@ -126,10 +126,20 @@ describe("buildBoard", () => {
   });
 
   it("treats an unanchored interval as unscheduled rather than dropping it", () => {
+    const schedule: JobSchedule = { mode: "interval", everySecs: 86400 };
     const board = build([
-      job({ id: "drifting", schedule: { mode: "interval", everySecs: 86400 } }),
+      job({ id: "drifting", schedule }),
+      job({ id: "never-ran", schedule, lastRunAt: null, nextFireAt: null }),
     ]);
-    expect(board.unscheduled.map((j) => j.id)).toEqual(["drifting"]);
+    expect(board.unscheduled.map((j) => j.id)).toEqual(["drifting", "never-ran"]);
+  });
+
+  it("puts a cron job on the grid", () => {
+    const board = build([job({ id: "cron", schedule: { mode: "cron", cron: "0 9 * * 1-5" } })]);
+    expect(board.unscheduled).toEqual([]);
+    const bands = board.rows.filter((r) => r.kind === "band");
+    expect(bands).toHaveLength(1);
+    expect(bands[0].cells.map((c) => c.items.length)).toEqual([1, 1, 1, 1, 1, 0, 0]);
   });
 });
 
@@ -161,6 +171,16 @@ describe("agendaAhead", () => {
     expect(rows.map((r) => r.at)).toEqual([at(1, 10), at(1, 16)]);
   });
 
+  it("includes cron jobs", () => {
+    const rows = agendaAhead(
+      [job({ id: "cron", schedule: { mode: "cron", cron: "0 9 * * *" } })],
+      at(1, 8),
+      24,
+      keyOf,
+    );
+    expect(rows.map((r) => r.at)).toEqual([at(1, 9)]);
+  });
+
   it("leaves paused jobs out — they are not going to fire", () => {
     const rows = agendaAhead(
       [job({ id: "off", schedule: daily(10), enabled: false })],
@@ -178,6 +198,7 @@ describe("recentRuns", () => {
       [
         job({ id: "old", lastRunAt: at(0, 9), lastResult: "done" }),
         job({ id: "never" }),
+        job({ id: "never-ran", lastRunAt: null }),
         job({ id: "new", lastRunAt: at(1, 9), lastResult: "failed", unread: 3 }),
       ],
       keyOf,

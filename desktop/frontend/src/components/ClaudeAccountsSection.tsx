@@ -216,8 +216,9 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
             {confirmDelete && (usage[confirmDelete.id]?.length ?? 0) > 0 ? (
               <>
                 Used by{" "}
-                <span className="font-medium text-[var(--text-primary)]">{usage[confirmDelete.id].join(", ")}</span>{" "}
-                — they will use your other accounts instead.
+                <span className="font-medium text-[var(--text-primary)]">{usage[confirmDelete.id].join(", ")}</span>.
+                Projects that always use it will use your main Claude login instead. Projects with a list of accounts
+                keep the others.
               </>
             ) : (
               <>Projects assigned to it will use your main Claude login instead.</>

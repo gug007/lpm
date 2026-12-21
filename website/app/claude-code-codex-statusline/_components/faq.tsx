@@ -61,7 +61,7 @@ const FAQS = [
   {
     question: "Does the Claude Code statusline work on Windows and Linux?",
     answer:
-      "Yes. The Claude Code statusline reads its session data with jq, which macOS 15 and later include; on older macOS, install it with brew install jq. On Windows, install it first (winget install jqlang.jq); until you do, the line shows that hint instead. On Linux, the .deb and .rpm packages bring jq along; with the AppImage, install jq yourself. The Codex status line needs nothing extra.",
+      "Yes. The Claude Code statusline reads its session data with jq, which macOS 15 and later include; on older macOS, install it with brew install jq. On Windows, install it first (winget install jqlang.jq). On Linux, the .deb and .rpm packages bring jq along; with the AppImage, install jq yourself. Until jq is there, the line tells you to install it. The Codex status line needs nothing extra.",
   },
   {
     question: "Does the statusline use extra AI tokens?",

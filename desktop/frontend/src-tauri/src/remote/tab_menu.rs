@@ -3,7 +3,8 @@
 //! another agent, giving a tab back its
 //! conversation title, closing every other tab, and a close that waits for the
 //! tab's agent to finish. Which of these a tab offers, and whether one waits to
-//! close, is the desktop's call, reported with each tab and passed on to the phone.
+//! close, is the desktop's call, reported with each tab and passed on to the phone
+//! along with whether the tab's agent has quit.
 use serde_json::{json, Map, Value};
 
 /// The phone may send `forkTerminal`, `forkTerminalCopy`, `titleTerminal` and
@@ -28,6 +29,7 @@ pub(super) struct TabCaps {
     continue_in: bool,
     title: bool,
     closes_when_done: bool,
+    agent_ended: bool,
 }
 
 impl TabCaps {
@@ -40,6 +42,7 @@ impl TabCaps {
             continue_in: flag("canContinueIn"),
             title: flag("canTitle"),
             closes_when_done: flag("closesWhenDone"),
+            agent_ended: flag("agentEnded"),
         }
     }
 
@@ -50,6 +53,7 @@ impl TabCaps {
         terminal.insert("canContinueIn".into(), json!(self.continue_in));
         terminal.insert("canTitle".into(), json!(self.title));
         terminal.insert("closesWhenDone".into(), json!(self.closes_when_done));
+        terminal.insert("agentEnded".into(), json!(self.agent_ended));
     }
 }
 
@@ -103,9 +107,13 @@ mod tests {
         assert_eq!(terminal["canContinueIn"], json!(false));
         assert_eq!(terminal["canTitle"], json!(true));
         assert_eq!(terminal["closesWhenDone"], json!(false));
+        assert_eq!(terminal["agentEnded"], json!(false));
 
         TabCaps::from_value(&json!({ "closesWhenDone": true })).write(&mut terminal);
         assert_eq!(terminal["closesWhenDone"], json!(true));
+
+        TabCaps::from_value(&json!({ "agentEnded": true })).write(&mut terminal);
+        assert_eq!(terminal["agentEnded"], json!(true));
     }
 
     #[test]

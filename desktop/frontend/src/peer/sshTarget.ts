@@ -5,20 +5,51 @@ export interface SshTarget {
   key: string;
 }
 
-// What people type for a server is `user@host`, sometimes with a port. Accept
-// that, rather than asking for three fields — it's the string they already have
-// in their shell history.
-//
-// Deliberately NOT accepting `ssh://…` or a trailing path: this names a machine
-// to connect to, and quietly ignoring the extra parts of something that looks
-// like a URL would hide a typo rather than surface it.
-export function parseSshTarget(input: string): SshTarget | null {
-  const trimmed = input.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
+export const SSH_TARGET_HINT =
+  "Use user@server, -p for a port, -i for a key, or a name from ~/.ssh/config.";
 
-  const at = trimmed.lastIndexOf("@");
-  const user = at === -1 ? "" : trimmed.slice(0, at);
-  let host = at === -1 ? trimmed : trimmed.slice(at + 1);
+// What people have for a server is the ssh command in their shell history, so
+// take it as it stands: `user@host`, `user@host:port`, or the whole command with
+// its port, login and key.
+//
+// Deliberately NOT accepting `ssh://…`, a trailing path or any other option: this
+// names a machine to connect to, and quietly ignoring the extra parts would hide a
+// typo, or connect without the jump host someone asked for.
+export function parseSshTarget(input: string): SshTarget | null {
+  const words = input.trim().split(/\s+/);
+  if (words.length > 1 && words[0] === "ssh") words.shift();
+
+  const options: Record<string, string> = {};
+  let destination = "";
+  for (let i = 0; i < words.length; i++) {
+    const option = /^-([pli])(.*)$/.exec(words[i]);
+    if (option) {
+      const value = option[2] || words[++i];
+      if (!value) return null;
+      options[option[1]] = value;
+    } else if (destination || words[i].startsWith("-")) {
+      return null;
+    } else {
+      destination = words[i];
+    }
+  }
+
+  const target = parseDestination(destination);
+  if (!target) return null;
+  if (options.p !== undefined) {
+    const port = parsePort(options.p);
+    if (!port) return null;
+    target.port = port;
+  }
+  return { ...target, user: target.user || (options.l ?? ""), key: options.i ?? "" };
+}
+
+function parseDestination(destination: string): Omit<SshTarget, "key"> | null {
+  if (destination.includes("/")) return null;
+
+  const at = destination.lastIndexOf("@");
+  const user = at === -1 ? "" : destination.slice(0, at);
+  let host = at === -1 ? destination : destination.slice(at + 1);
   if (at !== -1 && !user) return null;
 
   let port = 0;
@@ -26,12 +57,22 @@ export function parseSshTarget(input: string): SshTarget | null {
   // so anything else colon-bearing is left alone for ssh to interpret.
   const colon = host.lastIndexOf(":");
   if (colon > 0 && /^\d+$/.test(host.slice(colon + 1))) {
-    const parsed = Number(host.slice(colon + 1));
-    if (parsed < 1 || parsed > 65535) return null;
+    const parsed = parsePort(host.slice(colon + 1));
+    if (!parsed) return null;
     port = parsed;
     host = host.slice(0, colon);
   }
-  if (!host || host.includes("/")) return null;
+  if (!host) return null;
 
-  return { host, user, port, key: "" };
+  return { host, user, port };
+}
+
+function parsePort(text: string): number | null {
+  const port = Number(text);
+  return /^\d+$/.test(text) && port >= 1 && port <= 65535 ? port : null;
+}
+
+/** Who the server knows this login as, for "Password for …". */
+export function sshAccount({ user, host }: SshTarget): string {
+  return user ? `${user}@${host}` : host;
 }

@@ -38,7 +38,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
     question:
       "Does lpm Duplicate copy uncommitted changes, .env files and node_modules?",
     answer:
-      "Yes, by default. A copy starts as the project on disk, so uncommitted edits, untracked files, ignored files such as .env, and installed node_modules all come along. Folders named like build output or caches, such as .next, dist, build, out and target, are left behind at any depth, even if Git tracks them. Committed work only resets tracked changes and removes untracked files, but keeps ignored ones. Reinstall dependencies leaves node_modules behind and runs a fresh install in Node projects. Pull latest changes, on by default, tries to fast-forward the copy's branch.",
+      "Yes, by default. A copy starts as the project on disk, so uncommitted edits, untracked files, ignored files such as .env, and installed node_modules all come along. Folders named like build output or caches, such as .next, dist, build, out and target, are left behind at any depth, unless Git tracks files in them or a dist, build, out or target folder holds new files Git doesn't ignore. Committed work only resets tracked changes and removes untracked files, but keeps ignored ones. Reinstall dependencies leaves node_modules behind and runs a fresh install in Node projects. Pull latest changes, on by default, tries to fast-forward the copy's branch, and lpm says why when it can't.",
   },
   {
     question: "How much disk space does a project copy use?",

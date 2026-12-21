@@ -147,6 +147,7 @@ pub fn start(app: AppHandle) {
             }
             if projects {
                 let _ = app.emit("projects-changed", ());
+                crate::jobs::anchor::configs_changed();
             }
             if d.templates {
                 let _ = app.emit("templates-changed", ());

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties, type Ref } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "../../notifications/toast";
 import {
   AddPortForward,
@@ -7,14 +8,16 @@ import {
   RemovePortForward,
 } from "../../../bridge/commands";
 import type { main } from "../../../bridge/models";
-import { useOutsideClick } from "../../hooks/useOutsideClick";
 import { openPortInLpm } from "../../portLinks";
+import { useOverlay } from "../../store/overlay";
 import { openPortsView } from "../ports/portsActions";
 import { PlusIcon, XIcon } from "../icons";
 import { forwardPortAndOpen } from "./forwardPort";
 import { LocalPortField } from "./LocalPortField";
 
 interface PortsPopoverProps {
+  panelRef?: Ref<HTMLDivElement>;
+  style?: CSSProperties;
   projectName: string;
   forwards: main.PortForward[];
   suggestions: number[];
@@ -28,8 +31,15 @@ type EditTarget =
   | { kind: "forward"; localPort: number; remotePort: number }
   | { kind: "suggestion"; remotePort: number };
 
-export function PortsPopover({ projectName, forwards, suggestions, onClose }: PortsPopoverProps) {
-  const ref = useOutsideClick<HTMLDivElement>(onClose);
+export function PortsPopover({
+  panelRef,
+  style,
+  projectName,
+  forwards,
+  suggestions,
+  onClose,
+}: PortsPopoverProps) {
+  useOverlay();
   const [remoteInput, setRemoteInput] = useState("");
   const [localInput, setLocalInput] = useState("");
   const [adding, setAdding] = useState(false);
@@ -107,10 +117,19 @@ export function PortsPopover({ projectName, forwards, suggestions, onClose }: Po
     }
     try {
       await RemovePortForward(projectName, oldLocalPort);
+    } catch (err) {
+      toast.error(`Remap :${remotePort}: ${err}`);
+      return;
+    }
+    try {
       const pf = await AddPortForward(projectName, remotePort, newLocal);
       toast.success(`Remapped :${remotePort} → localhost:${pf.localPort}`);
     } catch (err) {
-      toast.error(`Remap :${remotePort}: ${err}`);
+      const kept = await AddPortForward(projectName, remotePort, oldLocalPort).then(
+        () => ` Still on localhost:${oldLocalPort}.`,
+        () => "",
+      );
+      toast.error(`Remap :${remotePort}: ${err}.${kept}`);
     }
   };
 
@@ -135,12 +154,12 @@ export function PortsPopover({ projectName, forwards, suggestions, onClose }: Po
 
   const showEmptyState = forwards.length === 0 && suggestions.length === 0;
 
-  return (
+  return createPortal(
     <div
-      ref={ref}
+      ref={panelRef}
       data-row-menu="off"
-      className="absolute right-0 top-full z-50 mt-1.5 w-[28rem] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
-      style={{ "--app-draggable": "no-drag" } as React.CSSProperties}
+      className="z-50 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
+      style={{ ...style, "--app-draggable": "no-drag" } as CSSProperties}
     >
       <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-2">
         <span className="text-xs font-medium text-[var(--text-primary)]">Forwarded ports</span>
@@ -291,6 +310,7 @@ export function PortsPopover({ projectName, forwards, suggestions, onClose }: Po
         All ports
         <span aria-hidden>→</span>
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -7,9 +7,10 @@ package cx.lpm.mobile.core.model
  */
 object MachineNoun {
     const val UNKNOWN = "computer"
+    const val PC = "PC"
 
     fun of(platform: String?): String = when (platform) {
-        "windows" -> "PC"
+        "windows" -> PC
         "linux" -> "Linux host"
         else -> "Mac"
     }

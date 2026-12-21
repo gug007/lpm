@@ -3,13 +3,15 @@ import { useAppStore } from "../store/app";
 import { deliverPromptDraft } from "../store/composerDrafts";
 import { deleteMessage, saveDraft } from "../store/messageHistory";
 import {
-  rememberEditedTime,
+  isWhenDone,
+  rememberEditedTiming,
   removePrompt,
   schedulePrompt,
   sendPromptNow,
   useSendLater,
   type NewScheduledPrompt,
   type ScheduledPrompt,
+  type SendLaterHold,
 } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
 import { keepAsDraft } from "./closeout";
@@ -172,26 +174,38 @@ async function toDrafts(item: ScheduledPrompt): Promise<void> {
   }
 }
 
-// Send now skips the wait for the agent to finish, but never types into a
-// question, which would take the prompt as its answer: that wait is the user's
-// to end, so they are shown the question.
+// The waits Send now can't skip, which are the user's to end: a question would
+// take the prompt as its answer, and a shell would run it as a command.
+const NEEDS_YOU: Partial<Record<SendLaterHold, { title: (label: string) => string; description: string }>> = {
+  asking: {
+    title: (label) => `${label} is waiting for your answer`,
+    description: "Answer it, and the prompt goes in right after.",
+  },
+  starting: {
+    title: (label) => `${label} isn't running`,
+    description: "Start it again in its tab, and the prompt goes in once it's ready.",
+  },
+};
+
+// Send now skips the wait for the agent to finish. A wait it can't skip is said,
+// and shown in its tab.
 export function sendScheduledNow(item: ScheduledPrompt): void {
   sendPromptNow(item.id).catch((err) => toast.error(`Couldn't send it: ${String(err)}`));
-  if (useSendLater.getState().holds[item.id] !== "asking") return;
-  toast(`${item.terminalLabel || "The agent"} is waiting for your answer`, {
-    description: "Answer it, and the prompt goes in right after.",
-  });
+  const hold = useSendLater.getState().holds[item.id];
+  const wait = hold && NEEDS_YOU[hold];
+  if (!wait) return;
+  toast(wait.title(item.terminalLabel || "The agent"), { description: wait.description });
   const target = liveTarget(item);
   if (target) useAppStore.getState().focusProjectTerminal(item.projectName, target.id);
 }
 
-// Take a prompt off the schedule into the input to change it. The time is kept,
-// so Send later opens on it again.
+// Take a prompt off the schedule into the input to change it. Its time and
+// repeat are kept, so Send later opens on them again.
 export async function editScheduled(item: ScheduledPrompt): Promise<void> {
   if (!canPutBack(item)) return toDrafts(item);
   const removed = await removePrompt(item.id).catch(() => null);
   if (!removed) return;
-  rememberEditedTime(removed.historyKey, removed.dueAt);
+  rememberEditedTiming(removed.historyKey, { dueAt: removed.dueAt, repeatMs: removed.repeatMs });
   putBack(removed);
 }
 
@@ -203,16 +217,13 @@ export async function cancelScheduled(item: ScheduledPrompt): Promise<void> {
     action: {
       label: "Undo",
       onClick: () => {
-        void schedulePrompt({
-          projectName: removed.projectName,
-          historyKey: removed.historyKey,
-          terminalLabel: removed.terminalLabel,
-          agent: removed.agent,
-          text: removed.text,
-          images: removed.images,
-          dueAt: Math.max(removed.dueAt, Date.now() + 60_000),
-          kind: removed.kind,
-        });
+        const { projectName, historyKey, terminalLabel, agent, text, images, kind, repeatMs, after } = removed;
+        const dueAt = isWhenDone(removed) ? Date.now() : Math.max(removed.dueAt, Date.now() + 60_000);
+        void scheduleWithUndo(
+          { projectName, historyKey, terminalLabel, agent, text, images, dueAt, kind, repeatMs, after },
+          null,
+          "Couldn't put it back",
+        );
       },
     },
   });

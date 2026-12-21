@@ -1283,7 +1283,8 @@ struct TerminalComposer: View {
     }
 
     private func pickPath(_ path: String) {
-        replaceMention(with: "@\(path) ")
+        let windows = model.activeRecord?.platform == "windows"
+        replaceMention(with: "@\(mentionPath(path, agent: terminalCli, windows: windows)) ")
     }
     private func pickBranch(_ branch: String) {
         replaceMention(with: "@\(branch) ")
