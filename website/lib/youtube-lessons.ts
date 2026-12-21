@@ -354,7 +354,7 @@ const LESSONS = {
   },
   "lpm-full-tutorial": {
     id: "DN3ofCAi9uk",
-    name: "One message, six Claude Code agents: the full lpm tutorial",
+    name: "lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel",
     description:
       "One message to Claude Code starts six jobs at once, each in its own copy of your project. See how to follow every agent on one screen, compare the results side by side, and carry on from your phone.",
     uploadDate: "2026-12-20T09:00:00+00:00",
