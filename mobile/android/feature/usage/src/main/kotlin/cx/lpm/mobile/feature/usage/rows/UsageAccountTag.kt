@@ -14,7 +14,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.ui.usagePalette
 
-/** The desktop sidebar's "in use" / "pool" tag beside a Claude account's name. */
+/** The desktop sidebar's "in use" / "pool" tag beside an account's name. */
 @Composable
 internal fun UsageAccountTag(mark: UsageAccountMark, modifier: Modifier = Modifier) {
     when (mark) {

@@ -56,7 +56,7 @@ enum ConversationLimit {
         var read: [(account: ClaudeAccountInfo, worst: Double)] = []
         var unread: [ClaudeAccountInfo] = []
         for account in accounts where account.id != current && account.signedIn {
-            let entry = snapshot?.entries["claude:\(account.id)"]
+            let entry = snapshot?.entries[limitsKey("claude", account: account.id)]
             let used = [entry?.fiveHour, entry?.weekly].compactMap { window -> Double? in
                 guard let window, window.usedPercent.isFinite,
                       !(window.resetsAt > 0 && Double(window.resetsAt) * 1000 <= now) else { return nil }

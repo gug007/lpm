@@ -319,7 +319,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Feature → Android module | iOS files | Lines |
 |---|---|---|
 | Core shell, model, wire, client → `:app`, `:core:model`, `:core:protocol`, `:core:data` | LpmMobileApp, AppModel(+…), LpmProtocol, LpmClient, Views, HomeTab(s), HomePlace, HomeSheets, HomeSidebarRows, SessionAlerts, GenerationTimeout, ThisDevice | 7,983 |
-| Demo Mode → `:core:demo` | DemoServer, DemoWorld, DemoProjects, DemoTerminals, DemoGit, DemoGitAuto, DemoJobs, DemoConfig, DemoMemory, DemoNotes(+Fixtures), DemoStats, DemoLimits, DemoClaudeAccounts, DemoAutoPull, DemoServiceLogs, DemoUploads | 5,883 |
+| Demo Mode → `:core:demo` | DemoServer, DemoWorld, DemoProjects, DemoTerminals, DemoGit, DemoGitAuto, DemoJobs, DemoConfig, DemoMemory, DemoNotes(+Fixtures), DemoStats, DemoLimits, DemoClaudeAccounts, DemoCodexAccounts, DemoAutoPull, DemoServiceLogs, DemoUploads | 5,883 |
 | Pairing → `:feature:pairing` | PairingView, EnterCodeView, QRScannerView, ApprovalPairingSheet, NearbyMacsView, AwayFromHomeCard, PairedSummarySheet, IdentityCheckSheet, Keychain | 1,461 |
 | Connection / discovery → `:core:data`, `:feature:connection` | MacDiscovery, HostProbe, NetworkWatcher, LinkStore, AppModel+Link, ConnectionIssue, ConnectionSheet(s), ConnectionStatusBar, EditEndpointView, AddressKind, ProjectSnapshots | 2,312 |
 | Machines, lpm updates → `:feature:mac`, `:feature:projects` (machine sections, visits), `:core:data` (MachineImporter) | MacRecord, MacStore, MacSwitcherMenu, MacTitle, ManageMacsView, MacUnpair, MacUpdate*, MachineHeader/Importer/Section, MachineVisitScreen, AppModel+Visit, RemoteMachine, PairDirectlyMenuItems | 1,947 |
@@ -337,7 +337,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | To-dos → `:feature:todos`, `:core:data` (`TodosStore`), `:core:model` (`Todo`), `:core:demo` | TodoTypes, TodosStore, TodosScreen, TodoRowView, TodoSheet, DemoTodos | 843 |
 | Files / preview → `:feature:files`, `:core:web` | FileFetch, FilePreviewContent, FilePreviewKind, FilePreviewPlatformViews, FilePreviewSheet, MarkdownWebView, MarkdownImageLoader, MarkdownLink | 854 |
 | Usage / stats, Usage and Token activity widgets → `:feature:usage` | Usage*, StatsFormat, StatsScreen, TokenActivityFeed, Shared/TokenActivityStore, Shared/UsageNumbers, Shared/UsageWindows, Shared/UsageWidgetStore, Widgets/TokenActivityWidget, Widgets/TokenActivityView, Widgets/UsageWidget, Widgets/UsageWidgetView | 3,090 |
-| Claude accounts → `:feature:claudeaccount` | ClaudeAccountConsent, ClaudeAccountMenu, ClaudeAccountModel, ClaudeInUse, AppModel+ClaudeAccount | 493 |
+| Claude and Codex accounts → `:feature:claudeaccount`, `:core:data` (`ClaudeAccountsStore`, `CodexAccountsStore`) | ClaudeAccountConsent, ClaudeAccountMenu, ClaudeAccountModel, ClaudeInUse, AppModel+ClaudeAccount, CodexAccountMenu, CodexAccountModel, AppModel+CodexAccount | 664 |
 | Agent tabs while the Mac is away → `:core:data` (`AgentTabSnapshots`, `LastAnswers`, `AgentTabsStore`), `:core:web`, `:feature:terminal`, `:feature:projects`, `:core:push` | AgentTabSnapshots, AppModel+AgentTabs, TerminalScreenKeeper, SavedAgentTabsSection, SavedAnswerView, Shared/AgentAnswerStore | 360 |
 | Speech (read aloud) → `:feature:speech` | SpeechBar, SpeechClip, SpeechPrefs, SpeechSettingsView, SpeechStore, SpeechText | 1,171 |
 | Catch up → `:feature:speech` (`catchup/`), `:feature:projects` (`replies/CatchUpButton`) | CatchUpStore, CatchUpItem, CatchUpTake, SpeechRun, CatchUpButton, CatchUpSheet, CatchUpHeading, CatchUpText, CatchUpControls, CatchUpReply, CatchUpNext, BackgroundHold | 935 |
@@ -431,7 +431,7 @@ inbound path, after `ready` from serverId `demo-mac` / "Demo Mac". The seed:
 projects `storefront` (running; web, api running, worker stopped; Terminal 1 + a
 scripted Claude session), `api-gateway`, `mobile-app`, folder "Client Work" (`blog`,
 `design-system`); git changes on `storefront`; jobs "Nightly tests" and "Weekly
-dependency check"; notes, memory, history, Claude accounts, usage and stats.
+dependency check"; notes, memory, history, Claude and Codex accounts, usage and stats.
 
 Port the server and seed as-is so the same flows see the same data. Seed dates are
 relative to now, so a few numbers shift between runs.

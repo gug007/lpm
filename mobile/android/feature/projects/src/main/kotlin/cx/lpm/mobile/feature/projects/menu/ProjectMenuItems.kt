@@ -60,13 +60,14 @@ class ProjectMenuActions(
     val terminalSettings: () -> Unit = {},
     val git: GitMenuActions = GitMenuActions(),
     val ci: @Composable ColumnScope.() -> Unit = {},
-    val claudeAccount: @Composable ColumnScope.() -> Unit = {}
+    val claudeAccount: @Composable ColumnScope.() -> Unit = {},
+    val codexAccount: @Composable ColumnScope.() -> Unit = {}
 )
 
 /**
  * The project's "More" menu: View over an agent's tab, its chat's Mode, Mark as Read or
  * Unread, Find in Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
- * Account, Status, its profiles, then Rename, Configure and Terminal Settings.
+ * Account, Codex Account, Status, its profiles, then Rename, Configure and Terminal Settings.
  */
 @Composable
 fun ColumnScope.ProjectMenuItems(
@@ -201,6 +202,7 @@ fun ColumnScope.ProjectMenuItems(
             }
         )
         actions.claudeAccount(this)
+        actions.codexAccount(this)
     }
     if (project.canHaveWorkStatus) {
         WorkStatusSubmenu(project.workStatus, state.statusChoices, actions.pickStatus)

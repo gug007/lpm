@@ -78,8 +78,8 @@ extension DemoServer {
                     "weekly": limitWindow(used: 11, resetsIn: 4 * daySeconds + 10 * hourSeconds, now: now),
                     "updatedAt": nowMs - 240_000,
                 ],
-                // No accountId: the Mac omits it for Codex, so the phone's
-                // optional decode gets exercised here too.
+                // No accountId: the Mac omits it for Codex's main login, so the
+                // phone's optional decode gets exercised here too.
                 "codex": [
                     "provider": "codex",
                     "label": "pro",
@@ -87,6 +87,14 @@ extension DemoServer {
                     "weekly": limitWindow(used: advanced ? 98 : 96,
                                           resetsIn: 2 * daySeconds + 10 * hourSeconds, now: now),
                     "updatedAt": advanced ? nowMs : nowMs - 90_000,
+                ],
+                "codex:team": [
+                    "provider": "codex",
+                    "accountId": "team",
+                    "label": "business",
+                    "fiveHour": limitWindow(used: 8, resetsIn: hourSeconds + 1_200, now: now),
+                    "weekly": limitWindow(used: 23, resetsIn: 5 * daySeconds, now: now),
+                    "updatedAt": nowMs - 240_000,
                 ],
             ],
             "claudeEnabled": true,

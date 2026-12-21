@@ -2,7 +2,7 @@ import { useCallback, type RefObject } from "react";
 import { toast } from "../../notifications/toast";
 import { MovePaneStatus, TerminalExists, TerminalTabOp } from "../../../bridge/commands";
 import { agentRelaunchCmd } from "../../agentRelaunch";
-import { claudeResumeSessionId } from "../../agentSession";
+import { accountSessionId } from "../../agentSession";
 import { isPeerName } from "../../peer/markers";
 import { tabOpRefusal } from "../../peer/tabOpRefusal";
 import { type PaneNode } from "../../paneTree";
@@ -40,9 +40,9 @@ export function useTerminalRestart({
       const tab = terminalTabOf(treeRef.current, oldId)?.tab;
       if (!tab) return;
       const cmd = tab.resumeCmd ?? tab.startCmd;
-      // A Claude conversation comes back on the account holding it, which may
-      // not be the one the project's new sessions use.
-      const sessionId = claudeResumeSessionId(cmd);
+      // A conversation comes back on the account holding it, which may not be
+      // the one the project's new sessions use.
+      const sessionId = accountSessionId(cmd);
       let newId: string | null;
       try {
         newId = await replaceTabTerminal({ treeRef, applyTree }, oldId, () =>

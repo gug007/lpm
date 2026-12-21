@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ClaudeLoginStatus } from "../claudeLoginStatus";
+import type { AccountLoginStatus } from "../accountLoginStatus";
 
 const stopTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("../../bridge/commands", () => ({ StopTerminal: stopTerminal }));
@@ -20,11 +20,11 @@ vi.mock("./InteractivePane", () => ({
   },
 }));
 
-import { ClaudeLoginModal } from "./ClaudeLoginModal";
+import { AccountLoginModal } from "./AccountLoginModal";
 
-const WAITING: ClaudeLoginStatus = { signedIn: false, email: "", planLabel: "" };
-const SIGNED_IN: ClaudeLoginStatus = { signedIn: true, email: "ada@example.com", planLabel: "Max 20x" };
-const SAME_AS_MAIN: ClaudeLoginStatus = { ...SIGNED_IN, sameAsName: "Main login" };
+const WAITING: AccountLoginStatus = { signedIn: false, email: "", planLabel: "" };
+const SIGNED_IN: AccountLoginStatus = { signedIn: true, email: "ada@example.com", planLabel: "Max 20x" };
+const SAME_AS_MAIN: AccountLoginStatus = { ...SIGNED_IN, sameAsName: "Main login" };
 const account = { id: "work", label: "Work" };
 
 let container: HTMLDivElement;
@@ -44,14 +44,15 @@ afterEach(() => {
 });
 
 function render(
-  status: ClaudeLoginStatus,
+  status: AccountLoginStatus,
   refresh = vi.fn(() => Promise.resolve()),
   onClose = vi.fn(),
   startLogin: (id: string) => Promise<string> = () => new Promise(() => {}),
 ) {
   act(() =>
     root.render(
-      <ClaudeLoginModal
+      <AccountLoginModal
+        tool="claude"
         account={account}
         startLogin={startLogin}
         status={status}
@@ -73,7 +74,7 @@ function pressEscape() {
   });
 }
 
-describe("ClaudeLoginModal", () => {
+describe("AccountLoginModal", () => {
   it("waits for the browser, reading the account every two seconds", () => {
     const { refresh } = render(WAITING);
     expect(document.body.textContent).toContain("Waiting for the browser…");

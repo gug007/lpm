@@ -351,6 +351,9 @@ export interface ProjectInfo {
   // The project's own ordered account list ("default" is the main login);
   // empty on a copy that uses the main accounts instead of its parent's.
   claudeAccounts?: string[];
+  // The project's own Codex account: absent when unset, "" for the main login,
+  // otherwise a CodexAccount id.
+  codexAccount?: string;
   // The project's own auto pull choice; absent follows its parent, then Settings.
   autoPull?: boolean;
   // How far apart each copy's ports sit, when its original gives copies their
@@ -1015,3 +1018,6 @@ export interface ClaudeAccount {
   id: string;
   label: string;
 }
+
+// The same for Codex, referenced by a project's codexAccount.
+export type CodexAccount = ClaudeAccount;

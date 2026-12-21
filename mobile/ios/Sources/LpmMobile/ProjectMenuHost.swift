@@ -223,7 +223,10 @@ struct ProjectMenuHost: ViewModifier {
             .onAppear {
                 isVisible = true
                 model.git.load(project.name)
-                if !project.isRemote { model.loadClaudeAccounts() }
+                if !project.isRemote {
+                    model.loadClaudeAccounts()
+                    model.loadCodexAccounts()
+                }
             }
             .onDisappear { isVisible = false }
             .modifier(GitChecksFollower(project: project.name))

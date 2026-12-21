@@ -33,6 +33,7 @@ mod plugin;
 mod sh;
 
 pub use claude::*;
+pub use codex::{forget_codex_account, install_codex_hooks};
 
 const MARKER: &str = "# lpm-hook";
 

@@ -792,6 +792,15 @@ export const ROWS = {
     description: "Every Claude login lpm knows here. Sign in, sign in again, rename or remove each one",
     keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "claude", "ai & integrations"],
   },
+  "ai.codexAccounts": {
+    kind: "row",
+    tab: "accounts",
+    id: "ai.codexAccounts",
+    reach: "any",
+    label: "Codex accounts",
+    description: "Every Codex login lpm knows here. Pick the one a project uses in its menu, under More",
+    keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "codex", "chatgpt", "openai"],
+  },
   "ai.askOrgAccount": {
     kind: "row",
     tab: "accounts",

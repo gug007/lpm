@@ -30,7 +30,7 @@ import cx.lpm.mobile.feature.usage.R
 /**
  * The USAGE section of the projects list (no [project]) or of a project's screen,
  * wired to its ViewModel. While it's on screen it keeps the meters, today's spend and
- * the Claude accounts fresh; "Details" opens the Usage screen.
+ * the accounts fresh; "Details" opens the Usage screen.
  */
 @Composable
 fun UsageRowsRoute(

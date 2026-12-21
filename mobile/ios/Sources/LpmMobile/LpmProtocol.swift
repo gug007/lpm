@@ -443,6 +443,11 @@ enum Wire {
         if !confirm.isEmpty { o["confirm"] = confirm }
         return json(o)
     }
+    static func codexAccounts() -> String { json(["t": "codexAccounts"]) }
+    /// Set a project's Codex account; nil follows its parent.
+    static func setCodexAccount(project: String, account: String?) -> String {
+        json(["t": "setCodexAccount", "project": project, "account": account ?? NSNull()])
+    }
     static func sidebarCreateFolder(name: String) -> String {
         json(["t": "sidebarCreateFolder", "name": name])
     }
@@ -1186,6 +1191,8 @@ enum Wire {
         case claudeAccounts(ClaudeAccounts?)
         // A setClaudeAccount reply, settled the same way as setWorkStatus.
         case setClaudeAccount(project: String, error: String?)
+        case codexAccounts(CodexAccounts?)
+        case setCodexAccount(project: String, error: String?)
         // A sidebar folder mutation reply (create/rename/delete/move). On success it
         // carries the updated sidebar so the phone re-renders in place; `error` is
         // the failure to surface.
@@ -1691,6 +1698,12 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .setClaudeAccount(project: obj["project"] as? String ?? "",
                                          error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the Claude account."))
+            case "codexAccounts":
+                return .codexAccounts((obj["ok"] as? Bool ?? false) ? CodexAccounts(obj) : nil)
+            case "setCodexAccount":
+                let ok = obj["ok"] as? Bool ?? false
+                return .setCodexAccount(project: obj["project"] as? String ?? "",
+                                        error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the Codex account."))
             case "sidebarCreateFolder", "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject",
                  "sidebarPin":
                 let ok = obj["ok"] as? Bool ?? false
@@ -2561,22 +2574,25 @@ struct Project: Identifiable {
     let worktreeBranch: String?
     // The status a person set on this project, distinct from statusEntries
     // (what the agent is doing). Absent when none is set.
-    let workStatus: WorkStatus?
+    private(set) var workStatus: WorkStatus?
     // The project's own auto pull choice; nil follows its parent or the Mac's
     // setting (see autoPullEnabled).
-    let autoPull: Bool?
+    private(set) var autoPull: Bool?
     // How far apart each copy's ports sit, on the original and on every copy of
     // it; nil while the copies share the original's ports.
-    let copyPorts: Int?
+    private(set) var copyPorts: Int?
     // On a copy with its own ports: how far its ports moved.
-    let portOffset: Int?
+    private(set) var portOffset: Int?
     // The project's own Claude account keys; neither set follows its parent or
     // the main accounts.
-    let claude: ClaudeOwnChoice
-    let statusEntries: [StatusEntry]
+    private(set) var claude: ClaudeOwnChoice
+    // The project's own Codex account: "" is the main login, nil follows its
+    // parent or the main login.
+    private(set) var codexAccount: String?
+    private(set) var statusEntries: [StatusEntry]
     // Finished agents already opened, kept until archived. Empty from a Mac
     // without "agentArchive".
-    let seenEntries: [StatusEntry]
+    private(set) var seenEntries: [StatusEntry]
     let services: [Service]      // currently running
     let allServices: [Service]   // every configured service
     let profiles: [Profile]
@@ -2610,6 +2626,7 @@ struct Project: Identifiable {
         copyPorts = o["copyPorts"] as? Int
         portOffset = o["portOffset"] as? Int
         claude = ClaudeOwnChoice(o)
+        codexAccount = o["codexAccount"] as? String
         statusEntries = (o["statusEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
         seenEntries = (o["seenEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
         services = (o["services"] as? [[String: Any]] ?? []).map(Service.init)
@@ -2622,45 +2639,22 @@ struct Project: Identifiable {
         configError = (o["configError"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    private init(name: String, label: String, about: String, running: Bool, isRemote: Bool, parentName: String,
-                 worktree: Bool, worktreeBranch: String?, workStatus: WorkStatus?, autoPull: Bool?,
-                 copyPorts: Int?, portOffset: Int?, claude: ClaudeOwnChoice, statusEntries: [StatusEntry], seenEntries: [StatusEntry], services: [Service],
-                 allServices: [Service], profiles: [Profile], activeProfile: String, actions: [Action],
-                 actionErrors: [String], zones: [Zone], configError: String?) {
-        self.name = name; self.label = label; self.about = about; self.running = running; self.isRemote = isRemote
-        self.parentName = parentName; self.worktree = worktree; self.worktreeBranch = worktreeBranch
-        self.workStatus = workStatus
-        self.autoPull = autoPull; self.claude = claude
-        self.copyPorts = copyPorts; self.portOffset = portOffset
-        self.statusEntries = statusEntries; self.seenEntries = seenEntries
-        self.services = services; self.allServices = allServices
-        self.profiles = profiles; self.activeProfile = activeProfile; self.actions = actions
-        self.actionErrors = actionErrors; self.zones = zones
-        self.configError = configError
-    }
-
     /// A copy with fresh status — used by the status-changed push, which must not
     /// erase the project's services/actions (a partial dict rebuild would).
     func withStatus(_ entries: [StatusEntry], seen: [StatusEntry]) -> Project {
-        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
-                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
-                statusEntries: entries, seenEntries: seen, services: services, allServices: allServices,
-                profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
-                configError: configError)
+        var copy = self
+        copy.statusEntries = entries
+        copy.seenEntries = seen
+        return copy
     }
 
     /// A copy wearing a status the phone has asked for but the Mac hasn't
     /// confirmed yet, so the row changes under the thumb rather than after the
     /// round trip. The projects push replaces it with what was written.
     func withWorkStatus(_ status: WorkStatus?) -> Project {
-        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: status, autoPull: autoPull,
-                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
-                statusEntries: statusEntries, seenEntries: seenEntries, services: services,
-                allServices: allServices, profiles: profiles,
-                activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
-                configError: configError)
+        var copy = self
+        copy.workStatus = status
+        return copy
     }
 
     /// A copy wearing the About the phone just saved, until the projects push
@@ -2674,34 +2668,34 @@ struct Project: Identifiable {
     /// A copy wearing the auto pull choice the phone just made, until the
     /// projects push brings back what the Mac wrote.
     func withAutoPull(_ value: Bool?) -> Project {
-        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: value,
-                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
-                statusEntries: statusEntries, seenEntries: seenEntries, services: services,
-                allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
-                configError: configError)
+        var copy = self
+        copy.autoPull = value
+        return copy
     }
 
     /// A copy wearing the Claude account keys the phone just chose, until the
     /// projects push brings back what the Mac wrote.
     func withClaude(_ own: ClaudeOwnChoice) -> Project {
-        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
-                copyPorts: copyPorts, portOffset: portOffset, claude: own,
-                statusEntries: statusEntries, seenEntries: seenEntries, services: services,
-                allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
-                configError: configError)
+        var copy = self
+        copy.claude = own
+        return copy
+    }
+
+    /// A copy wearing the Codex account the phone just chose, until the projects
+    /// push brings back what the Mac wrote.
+    func withCodexAccount(_ account: String?) -> Project {
+        var copy = self
+        copy.codexAccount = account
+        return copy
     }
 
     /// A copy wearing the copies' ports the phone just chose, until the projects
     /// push brings back what the Mac wrote.
     func withCopyPorts(_ step: Int?) -> Project {
-        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
-                copyPorts: step, portOffset: step == nil ? nil : portOffset, claude: claude,
-                statusEntries: statusEntries, seenEntries: seenEntries, services: services,
-                allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
-                configError: configError)
+        var copy = self
+        copy.copyPorts = step
+        if step == nil { copy.portOffset = nil }
+        return copy
     }
 }
 
@@ -2987,6 +2981,8 @@ struct TerminalInfo: Identifiable, Hashable {
     // the account the tab runs as.
     let canSwitchAccount: Bool
     let claudeAccount: String?
+    // A Codex tab: the account it runs as. Nil from an older Mac.
+    let codexAccount: String?
     // While the tab moves to another account: that account's name, and the
     // terminal the tab ran before, which a screen showing it follows here.
     let switchingTo: String?
@@ -3015,6 +3011,7 @@ struct TerminalInfo: Identifiable, Hashable {
         closesWhenDone = o["closesWhenDone"] as? Bool ?? false
         canSwitchAccount = o["canSwitchAccount"] as? Bool ?? false
         claudeAccount = o["claudeAccount"] as? String
+        codexAccount = o["codexAccount"] as? String
         switchingTo = o["switchingTo"] as? String
         switchedFrom = o["switchedFrom"] as? String
         limitStop = LimitStop(o["limitStop"] as? [String: Any])

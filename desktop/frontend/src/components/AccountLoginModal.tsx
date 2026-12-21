@@ -2,39 +2,44 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
 import { Modal } from "./ui/Modal";
 import { InteractivePane } from "./InteractivePane";
-import { ClaudeLoginStatusStrip } from "./ClaudeLoginStatusStrip";
-import { BTN_SECONDARY } from "./ui/buttons";
+import { AccountLoginStatusStrip } from "./AccountLoginStatusStrip";
+import { BTN_PRIMARY, BTN_SECONDARY } from "./ui/buttons";
 import { StopTerminal } from "../../bridge/commands";
-import { signedInAlone, type ClaudeLoginStatus } from "../claudeLoginStatus";
-import { useClaudeLoginLink } from "../hooks/useClaudeLoginLink";
-import type { ClaudeAccount } from "../types";
+import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
+import { signedInAlone, type AccountLoginStatus } from "../accountLoginStatus";
+import { useAccountLoginLink } from "../hooks/useAccountLoginLink";
 
 const POLL_MS = 2000;
 
-const BTN_PRIMARY =
-  "rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85";
-
-interface ClaudeLoginModalProps {
-  account: ClaudeAccount;
+interface AccountLoginModalProps {
+  tool: AccountTool;
+  account: { id: string; label: string };
   // Starts the login terminal on the account's machine; a paired machine's is
   // attached here.
   startLogin: (id: string) => Promise<string>;
   // The account's sign-in as the accounts list last read it.
-  status: ClaudeLoginStatus;
+  status: AccountLoginStatus;
   // Reads the accounts again: while waiting, once signed in, and once the
   // terminal is gone.
   refresh: () => Promise<void>;
   onClose: () => void;
 }
 
-// Hosts a live login terminal signing Claude in under the account's isolated
-// config dir. Mounted only while signing in (parent renders it conditionally), so
+// Hosts a live login terminal signing Claude or Codex in under the account's
+// own folder. Mounted only while signing in (parent renders it conditionally), so
 // the PTY's lifetime is the mount's: started on mount (and again on Sign in
 // again), killed on unmount, with statuses refreshed afterwards to reflect a
-// completed login. A login another profile also holds is not done: the modal
+// completed login. A login another account also holds is not done: the modal
 // keeps waiting for a different account. Nor is the login the account already
-// had when signing in again: that takes a new one, or `claude` finishing well.
-export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose }: ClaudeLoginModalProps) {
+// had when signing in again: that takes a new one, or the CLI finishing well.
+export function AccountLoginModal({
+  tool,
+  account,
+  startLogin,
+  status,
+  refresh,
+  onClose,
+}: AccountLoginModalProps) {
   const [terminalId, setTerminalId] = useState<string | null>(null);
   const idRef = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -46,7 +51,7 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
   const done = signedInAlone(status) && replaced;
   // A sign-in that gave up changes nothing more until it's started again.
   const failed = exitCode !== null && exitCode !== 0;
-  const link = useClaudeLoginLink(exitCode === null ? terminalId : null);
+  const link = useAccountLoginLink(exitCode === null ? terminalId : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,14 +121,15 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
             Sign in — {account.label}
           </h3>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Finish in your browser. If it asks for a code, paste it below.
+            {ACCOUNT_TOOLS[tool].signIn}
           </p>
         </div>
         <button onClick={onClose} className={done ? BTN_PRIMARY : BTN_SECONDARY}>
           {done ? "Done" : "Cancel"}
         </button>
       </div>
-      <ClaudeLoginStatusStrip
+      <AccountLoginStatusStrip
+        tool={tool}
         status={status}
         done={done}
         ended={exitCode !== null}

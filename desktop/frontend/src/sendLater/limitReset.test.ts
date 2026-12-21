@@ -17,7 +17,19 @@ describe("limitsEntryFor", () => {
     const work = claude({ accountId: "work" });
     const other = claude({ accountId: "home" });
     expect(limitsEntryFor({ "claude:work": work, "claude:home": other }, "claude", "work")).toBe(work);
-    expect(limitsEntryFor({ codex: other }, "codex", "work")).toBe(other);
+  });
+
+  it("keeps each Codex account's reading to itself", () => {
+    const main: ProviderLimits = { provider: "codex", updatedAt: NOW };
+    const team: ProviderLimits = { provider: "codex", accountId: "team", updatedAt: NOW };
+    const limits = { codex: main, "codex:team": team };
+    expect(limitsEntryFor(limits, "codex", "default")).toBe(main);
+    expect(limitsEntryFor(limits, "codex", "team")).toBe(team);
+    expect(limitsEntryFor({ codex: main }, "codex", "team")).toBeUndefined();
+  });
+
+  it("has nothing for an account that hasn't reported", () => {
+    const other = claude({ accountId: "home" });
     expect(limitsEntryFor({ "claude:home": other }, "claude", "work")).toBeUndefined();
   });
 });

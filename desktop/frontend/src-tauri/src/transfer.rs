@@ -109,6 +109,11 @@ fn build_archive(path: &Path) -> Result<(), String> {
         tw.append_path_with_name(&accounts, "accounts.json")
             .map_err(|e| e.to_string())?;
     }
+    let codex_accounts = crate::codex_accounts::registry_path();
+    if codex_accounts.is_file() {
+        tw.append_path_with_name(&codex_accounts, crate::codex_accounts::REGISTRY)
+            .map_err(|e| e.to_string())?;
+    }
     if let Some(data) = sanitized_settings()? {
         let mut h = tar::Header::new_gnu();
         h.set_mode(0o644);
@@ -481,6 +486,7 @@ fn apply_import(tmp: &Path, overwrite: bool, report: &mut ImportReport) -> Resul
     if accounts_src.is_file() {
         merge_accounts_file(&accounts_src)?;
     }
+    crate::codex_accounts::import(&tmp.join(crate::codex_accounts::REGISTRY))?;
 
     // Exported dirs (zdotdir): copy when absent or overwriting (replacing the tree).
     for dir in export_global_dirs() {

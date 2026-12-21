@@ -67,6 +67,7 @@ class DemoServer(
         registerGitAutoHandlers()
         registerAutoPullHandlers()
         registerClaudeAccountHandlers()
+        registerCodexAccountHandlers()
         registerStatsHandlers()
         registerRecapHandlers()
         registerJobsHandlers()

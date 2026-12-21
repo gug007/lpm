@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
 import {
   modalErrorInputClass,
   modalErrorTextClass,
@@ -9,19 +10,21 @@ import { Modal } from "./ui/Modal";
 
 const SUGGESTIONS = ["Work", "Personal", "Client"];
 
-interface ClaudeAddAccountModalProps {
+interface AddAccountModalProps {
+  tool: AccountTool;
   // Names already in use, so a new account can't be mistaken for one of them.
   takenNames: string[];
   onClose: () => void;
   onAdd: (label: string) => Promise<void>;
 }
 
-/** Names a new Claude account; signing in to it comes right after. */
-export function ClaudeAddAccountModal({ takenNames, onClose, onAdd }: ClaudeAddAccountModalProps) {
-  const [name, setName] = useState("");
+/** Names a new Claude or Codex account; signing in to it comes right after. */
+export function AddAccountModal({ tool, takenNames, onClose, onAdd }: AddAccountModalProps) {
+  const { name } = ACCOUNT_TOOLS[tool];
+  const [label, setLabel] = useState("");
   const [saving, setSaving] = useState(false);
-  const isTaken = (label: string) => takenNames.some((n) => n.toLowerCase() === label.toLowerCase());
-  const trimmed = name.trim();
+  const isTaken = (other: string) => takenNames.some((n) => n.toLowerCase() === other.toLowerCase());
+  const trimmed = label.trim();
   const taken = isTaken(trimmed);
   const canAdd = trimmed.length > 0 && !taken && !saving;
   const suggestions = SUGGESTIONS.filter((s) => !isTaken(s));
@@ -49,20 +52,20 @@ export function ClaudeAddAccountModal({ takenNames, onClose, onAdd }: ClaudeAddA
           void submit();
         }}
       >
-        <h3 className="text-base font-semibold text-[var(--text-primary)]">Add a Claude account</h3>
+        <h3 className="text-base font-semibold text-[var(--text-primary)]">Add a {name} account</h3>
         <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
-          Give it a name you'll recognize. You'll sign in to Claude next, in a terminal.
+          Give it a name you'll recognize. You'll sign in to {name} next, in a terminal.
         </p>
-        <label htmlFor="claude-account-name" className="mt-4 block text-[11px] font-medium text-[var(--text-secondary)]">
+        <label htmlFor="new-account-name" className="mt-4 block text-[11px] font-medium text-[var(--text-secondary)]">
           Name
         </label>
         <input
-          id="claude-account-name"
+          id="new-account-name"
           autoFocus
           {...modalInputDefaults}
-          value={name}
+          value={label}
           placeholder="e.g. Work"
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setLabel(e.target.value)}
           className={`mt-1.5 ${modalInputClass} ${taken ? modalErrorInputClass : ""}`}
         />
         {taken ? (
@@ -74,7 +77,7 @@ export function ClaudeAddAccountModal({ takenNames, onClose, onAdd }: ClaudeAddA
                 <button
                   key={suggestion}
                   type="button"
-                  onClick={() => setName(suggestion)}
+                  onClick={() => setLabel(suggestion)}
                   className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
                   {suggestion}

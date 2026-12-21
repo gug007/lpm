@@ -558,6 +558,7 @@ describe("isLocalOnlyCommand", () => {
   // A paired machine's project runs on that machine's login, not this Mac's.
   it("asks a paired machine which account its project uses", () => {
     expect(isLocalOnlyCommand("claude_limits_account")).toBe(false);
+    expect(isLocalOnlyCommand("codex_limits_account")).toBe(false);
   });
 
   it("keeps terminal control ownership local even for a peer-prefixed id", () => {

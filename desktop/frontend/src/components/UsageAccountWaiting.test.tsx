@@ -21,7 +21,7 @@ afterEach(() => {
 
 function text(signedIn: boolean, projects: string[]): string {
   act(() => {
-    root.render(<UsageAccountWaiting name="Work" signedIn={signedIn} projects={projects} />);
+    root.render(<UsageAccountWaiting tool="claude" name="Work" signedIn={signedIn} projects={projects} />);
   });
   return container.textContent ?? "";
 }

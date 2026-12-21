@@ -11,6 +11,7 @@ import {
   SparkleIcon,
 } from "./icons";
 import { ClaudeAccountSubmenu, type ClaudeOwnChoice } from "./ClaudeAccountSubmenu";
+import { CodexAccountSubmenu } from "./CodexAccountSubmenu";
 import { BetaBadge } from "./ui/BetaBadge";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -36,6 +37,11 @@ export interface ProjectMoreSubmenuProps {
   onPickClaudeAccount: (choice: ClaudeAccountChoice) => void;
   onChooseClaudeAccounts: () => void;
   onManageClaudeAccounts: () => void;
+  // The same for Codex: an account id, "" for the main login, or undefined when
+  // the project sets none, which picking null brings back.
+  codexAccount?: string;
+  parentCodexAccount?: string;
+  onPickCodexAccount: (account: string | null) => void;
   onEditConfig: () => void;
   onOpenNotes: () => void;
   onOpenAI: () => void;
@@ -64,6 +70,9 @@ export function ProjectMoreSubmenu({
   onPickClaudeAccount,
   onChooseClaudeAccounts,
   onManageClaudeAccounts,
+  codexAccount,
+  parentCodexAccount,
+  onPickCodexAccount,
   onEditConfig,
   onOpenNotes,
   onOpenAI,
@@ -110,6 +119,17 @@ export function ProjectMoreSubmenu({
           parent={parentClaudeChoice}
           onPick={onPickClaudeAccount}
           onChooseList={onChooseClaudeAccounts}
+          onManage={onManageClaudeAccounts}
+          onClose={onClose}
+        />
+      )}
+      {!sshRemote && (
+        <CodexAccountSubmenu
+          projectName={projectName}
+          own={codexAccount}
+          isCopy={isDuplicate}
+          parent={parentCodexAccount}
+          onPick={onPickCodexAccount}
           onManage={onManageClaudeAccounts}
           onClose={onClose}
         />

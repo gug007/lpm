@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useAccountsStore } from "../../store/accounts";
+import { useCodexAccountsOn } from "../../hooks/useCodexAccountsOf";
 import { ClaudeAccountsSection } from "../ClaudeAccountsSection";
+import { CodexAccountsSection } from "../CodexAccountsSection";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 import { UsageLimitsSection } from "./UsageLimitsSection";
 import { useClaudeAccountsSource } from "./useClaudeAccountsSource";
@@ -12,6 +14,7 @@ export function AccountsPane() {
   const { machine } = useSettingsTarget();
   const host = machine.kind === "peer" ? machine.slug : null;
   const accounts = useClaudeAccountsSource(host);
+  const codex = useCodexAccountsOn(host);
   const refreshAccountStatuses = useAccountsStore((s) => s.refreshStatuses);
 
   useEffect(() => {
@@ -21,6 +24,7 @@ export function AccountsPane() {
   return (
     <>
       {shows("ai.accounts") && accounts && <ClaudeAccountsSection source={accounts} />}
+      {shows("ai.codexAccounts") && codex && <CodexAccountsSection key={host} host={host} machine={codex} />}
       <UsageLimitsSection />
     </>
   );

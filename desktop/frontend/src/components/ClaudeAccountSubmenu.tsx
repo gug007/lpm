@@ -4,7 +4,7 @@ import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../peer/markers";
 import { MAIN_POOL, poolForProjectKey } from "../store/claudePool";
 import type { ClaudeAccountChoice, ProjectInfo } from "../types";
-import { ClaudeAccountMenuRow } from "./ClaudeAccountMenuRow";
+import { AccountMenuRow } from "./AccountMenuRow";
 import { CornerUpLeftIcon, RefreshIcon, SettingsIcon, UserIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -54,7 +54,7 @@ export function ClaudeAccountSubmenu({
   onClose,
 }: ClaudeAccountSubmenuProps) {
   const machine = useClaudeAccountsOf(projectName);
-  const usageOf = useAccountUsage(peerSlugOf(projectName));
+  const usageOf = useAccountUsage(peerSlugOf(projectName), "claude");
   if (!machine || machine.accounts.length === 0) return null;
   const { accounts, statuses, pool } = machine;
 
@@ -106,7 +106,8 @@ export function ClaudeAccountSubmenu({
         <div className="px-3 pb-0.5 pt-1 text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
           Always use one account
         </div>
-        <ClaudeAccountMenuRow
+        <AccountMenuRow
+          tool="claude"
           label="Main login only"
           signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
           usage={usageOf(MAIN_LOGIN)}
@@ -115,7 +116,8 @@ export function ClaudeAccountSubmenu({
           onClick={then(() => onPick({ kind: "pin", id: "" }))}
         />
         {accounts.map((a) => (
-          <ClaudeAccountMenuRow
+          <AccountMenuRow
+            tool="claude"
             key={a.id}
             label={a.label}
             signedIn={statuses[a.id]?.signedIn !== false}

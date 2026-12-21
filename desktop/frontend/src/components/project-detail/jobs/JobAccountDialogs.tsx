@@ -1,7 +1,7 @@
 import { toast } from "../../../notifications/toast";
 import type { ClaudeAccount } from "../../../types";
-import { ClaudeAddAccountModal } from "../../ClaudeAddAccountModal";
-import { ClaudeLoginModal } from "../../ClaudeLoginModal";
+import { AddAccountModal } from "../../AddAccountModal";
+import { AccountLoginModal } from "../../AccountLoginModal";
 import { useClaudeAccountsSource } from "../../settings/useClaudeAccountsSource";
 import { accountLabel } from "../../../claudePoolText";
 import { sameLoginOf } from "../../../store/accounts";
@@ -26,7 +26,8 @@ export function JobAccountDialogs({
 
   if (dialog.kind === "add") {
     return (
-      <ClaudeAddAccountModal
+      <AddAccountModal
+        tool="claude"
         takenNames={["Main login", ...source.accounts.map((a) => a.label)]}
         onClose={onClose}
         onAdd={async (label) => {
@@ -44,7 +45,8 @@ export function JobAccountDialogs({
   const pooled = source.pool?.accounts.find((a) => a.id === account.id);
   const sameAs = sameLoginOf(account.id, source.statuses);
   return (
-    <ClaudeLoginModal
+    <AccountLoginModal
+      tool="claude"
       account={account}
       startLogin={source.startLogin}
       status={{

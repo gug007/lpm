@@ -3,7 +3,7 @@ import { useAccountUsage } from "../../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../../peer/markers";
 import { useTerminalClaudeAccount } from "../../store/terminalClaudeAccounts";
-import { ClaudeAccountMenuRow } from "../ClaudeAccountMenuRow";
+import { AccountMenuRow } from "../AccountMenuRow";
 
 interface TabClaudeAccountListProps {
   projectName: string;
@@ -19,7 +19,7 @@ interface TabClaudeAccountListProps {
 export function TabClaudeAccountList({ projectName, terminalId, working, onPick, onClose }: TabClaudeAccountListProps) {
   const machine = useClaudeAccountsOf(projectName);
   const current = useTerminalClaudeAccount(terminalId);
-  const usageOf = useAccountUsage(peerSlugOf(projectName));
+  const usageOf = useAccountUsage(peerSlugOf(projectName), "claude");
   if (!machine) return null;
   const { accounts, statuses, pool } = machine;
   const label = (id: string) => accountLabel(id, pool, accounts);
@@ -38,7 +38,8 @@ export function TabClaudeAccountList({ projectName, terminalId, working, onPick,
         const isCurrent = id === current;
         const sameAs = statuses[id]?.sameAs;
         return (
-          <ClaudeAccountMenuRow
+          <AccountMenuRow
+            tool="claude"
             key={id}
             label={label(id)}
             signedIn={signedIn}

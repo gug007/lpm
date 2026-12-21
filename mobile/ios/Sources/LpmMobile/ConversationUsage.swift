@@ -66,14 +66,21 @@ struct ConversationMeter: Equatable {
     let usage: ConversationUsage
     /// "claude" or "codex": OpenCode says no window.
     let provider: String
+    /// The Codex account the conversation's tab runs as, when the Mac says.
+    var codexAccount: String?
 
     /// The agent as the card names it.
     var agent: String { providerMeta(provider).short }
 
-    /// How much of the plan's week the agent's account has used, from the freshest
-    /// reading of `snapshot` for it.
+    /// How much of the plan's week the agent's account has used: a Codex tab's own
+    /// account, else the freshest reading of `snapshot` for the agent.
     func weeklyUsed(_ snapshot: LimitsSnapshot?) -> Double? {
-        let reading = snapshot.flatMap { latestEntry($0.entries.values, provider: provider) }
+        let reading = snapshot.flatMap { snapshot in
+            if provider == "codex", let codexAccount {
+                return snapshot.entries[limitsKey(provider, account: codexAccount)]
+            }
+            return latestEntry(snapshot.entries.values, provider: provider)
+        }
         guard let used = reading?.weekly?.usedPercent, used.isFinite else { return nil }
         return used
     }

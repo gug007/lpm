@@ -47,6 +47,9 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "set_claude_pool",
   "accept_claude_pool_pick",
   "resume_claude_pool",
+  "codex_accounts",
+  "save_codex_accounts",
+  "remove_codex_account",
   "vault_export_key",
   "vault_import_key",
   "get_platform",
@@ -151,6 +154,7 @@ export const START_TERMINAL_CMDS = new Set<string>([
   "start_terminal_for_restore",
   "start_terminal_for_config",
   "start_claude_login",
+  "start_codex_login",
 ]);
 
 // Global events forwarded from a host and re-emitted locally. Their payloads

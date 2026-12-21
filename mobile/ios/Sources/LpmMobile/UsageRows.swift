@@ -2,10 +2,10 @@ import SwiftUI
 
 /// One line of the usage rows under the projects list and a project's screen —
 /// the port of the desktop sidebar's `usageRows` (sidebarUsage.ts): one line per
-/// agent CLI, or per Claude account once more than one is in play, with when its
+/// agent CLI, or per account of it once more than one is in play, with when its
 /// window comes back over a bar of how much of it is gone.
 struct UsageRow: Identifiable {
-    /// The account for a Claude row ("claude:<id>"), the tool otherwise.
+    /// Its account's key in the snapshot, or the tool while it has reported nothing.
     let id: String
     let provider: String
     let label: String
@@ -43,6 +43,12 @@ struct UsageRow: Identifiable {
         id.hasPrefix("claude:") ? String(id.dropFirst("claude:".count)) : nil
     }
 
+    /// The same for a Codex account.
+    var codexAccount: String? {
+        if id == "codex" { return codexMainLogin }
+        return id.hasPrefix("codex:") ? String(id.dropFirst("codex:".count)) : nil
+    }
+
     /// "1.2M spent today · 3 sessions", or nil when nothing was spent.
     var spentLine: String? {
         guard tokens > 0 else { return nil }
@@ -72,14 +78,14 @@ private struct UsageIdentity {
     var data: ProviderLimits?
 }
 
-/// One row per agent CLI — or per Claude account, once more than one is in play —
+/// One row per agent CLI — or per account of it, once more than one is in play —
 /// in a fixed order so rows never swap places under a finger. A tool appears once
 /// it has a usage window or has spent something today.
 ///
 /// `now` is the phone's clock, against which the tools' own `resetsAt` stamps are
 /// judged; `macNow` is the Mac's, for the `updatedAt` it stamped.
 func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [ClaudeAccountInfo],
-               now: Double, macNow: Double) -> [UsageRow] {
+               codexAccounts: [CodexAccountInfo] = [], now: Double, macNow: Double) -> [UsageRow] {
     let entries = snapshot.map { Array($0.entries.values) } ?? []
 
     struct Candidate {
@@ -93,7 +99,8 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
 
     var candidates: [Candidate] = []
     for provider in usageTools {
-        let identities = identitiesFor(provider, entries: entries, accounts: accounts)
+        let identities = identitiesFor(provider, entries: entries,
+                                       accounts: provider == "claude" ? accounts : codexAccounts)
         let split = identities.count > 1
         // The day's spend is counted per tool, not per account, so it only stands
         // in for a tool that shows a single row.
@@ -150,21 +157,15 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
     }
 }
 
+/// One identity per account of a tool the person has: every account that
+/// reported, plus the ones added on the Mac that have not run yet. Two accounts
+/// mean two rows — they burn down separately.
 private func identitiesFor(_ provider: String, entries: [ProviderLimits],
-                           accounts: [ClaudeAccountInfo]) -> [UsageIdentity] {
-    if provider == "claude" { return claudeIdentities(entries, accounts: accounts) }
-    let latest = latestEntry(entries, provider: provider)
-    return [UsageIdentity(id: provider, name: providerMeta(provider).short, data: latest)]
-}
-
-/// One identity per Claude account the person has: every account that reported,
-/// plus the ones added on the Mac that have not run yet. Two accounts mean two
-/// rows — they burn down separately.
-private func claudeIdentities(_ entries: [ProviderLimits], accounts: [ClaudeAccountInfo]) -> [UsageIdentity] {
+                           accounts: [any UsageAccount]) -> [UsageIdentity] {
     let registered = accounts.filter { $0.id != claudeMainLogin }
     let known = Set(registered.map(\.id))
     var reported: [String: ProviderLimits] = [:]
-    for entry in entries where entry.provider == "claude" {
+    for entry in entries where entry.provider == provider {
         let id = entry.accountId.flatMap { $0.isEmpty ? nil : $0 } ?? claudeMainLogin
         // An account no longer on the Mac can never report again; its last
         // reading would linger as a row named by a raw id.
@@ -173,15 +174,15 @@ private func claudeIdentities(_ entries: [ProviderLimits], accounts: [ClaudeAcco
         reported[id] = entry
     }
     if reported.isEmpty {
-        return [UsageIdentity(id: "claude", name: providerMeta("claude").short)]
+        return [UsageIdentity(id: provider, name: providerMeta(provider).short)]
     }
     var ids = registered.map(\.id)
     if reported[claudeMainLogin] != nil { ids.append(claudeMainLogin) }
     return ids.map { id in
         let account = registered.first { $0.id == id }
         return UsageIdentity(
-            id: "claude:\(id)",
-            name: id == claudeMainLogin ? providerMeta("claude").short : account?.name ?? id,
+            id: limitsKey(provider, account: id),
+            name: id == claudeMainLogin ? providerMeta(provider).short : account?.name ?? id,
             subtitle: account.flatMap { $0.email.isEmpty ? nil : $0.email },
             data: reported[id]
         )

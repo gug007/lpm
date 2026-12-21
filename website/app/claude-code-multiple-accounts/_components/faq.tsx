@@ -102,7 +102,7 @@ const FAQS: QA[] = [
   {
     question: "Does this work for Codex or other coding agents?",
     answer:
-      "Pinning is Claude Code only. Codex runs in lpm terminals right alongside your pinned projects, but on its own single login, with no per-project account.",
+      "Codex, yes. Add your other ChatGPT logins in the Codex section of the same settings, then choose one per project under More › Codex account. Only Claude accounts can take turns automatically. Other agents run in lpm terminals on their own single login.",
   },
   {
     question: "Any limitations I should know about?",

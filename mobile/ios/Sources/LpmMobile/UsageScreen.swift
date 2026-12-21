@@ -76,23 +76,7 @@ struct UsageScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        ForEach(claude, id: \.key) { card in
-            if let sameAsTitle = card.sameAsTitle {
-                UsageSameLoginCardView(title: card.title, email: card.email, sameAsTitle: sameAsTitle)
-            } else {
-                UsageProviderCardView(
-                    data: card.data,
-                    now: now,
-                    macNow: macNow,
-                    title: card.title,
-                    subtitle: card.subtitle,
-                    reminder: { window, win in
-                        model.usage.reminder(limit: card.key, window: window, win: win, name: card.title, now: now)
-                    },
-                    reader: model.usage.reader(for: card.account)
-                )
-            }
-        }
+        ForEach(claude, id: \.key) { card($0, now: now, macNow: macNow) }
 
         if claude.isEmpty {
             if snapshot.claudeEnabled {
@@ -112,12 +96,9 @@ struct UsageScreen: View {
             }
         }
 
-        if let codex = latestEntry(snapshot.entries.values, provider: "codex") {
-            UsageProviderCardView(data: codex, now: now, macNow: macNow, title: "Codex",
-                                  reminder: { window, win in
-                                      model.usage.reminder(limit: "codex", window: window, win: win, name: "Codex", now: now)
-                                  })
-        } else {
+        let codex = codexCards(snapshot, accounts: model.codexAccounts)
+        ForEach(codex, id: \.key) { card($0, now: now, macNow: macNow) }
+        if codex.isEmpty {
             UsageEmptyPanel(
                 provider: "codex",
                 name: "Codex",
@@ -131,6 +112,26 @@ struct UsageScreen: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private func card(_ card: UsageCard, now: Double, macNow: Double) -> some View {
+        if let sameAsTitle = card.sameAsTitle {
+            UsageSameLoginCardView(title: card.title, email: card.email, sameAsTitle: sameAsTitle,
+                                   provider: card.data.provider)
+        } else {
+            UsageProviderCardView(
+                data: card.data,
+                now: now,
+                macNow: macNow,
+                title: card.title,
+                subtitle: card.subtitle,
+                reminder: { window, win in
+                    model.usage.reminder(limit: card.key, window: window, win: win, name: card.title, now: now)
+                },
+                reader: card.data.provider == "claude" ? model.usage.reader(for: card.account) : nil
+            )
+        }
     }
 }
 

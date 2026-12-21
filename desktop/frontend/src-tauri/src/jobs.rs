@@ -3,6 +3,7 @@
 // run a command / action / agent prompt in the copy. The scheduler is a plain
 // wall-clock thread modelled on updates::start_auto_check so it survives sleep,
 // and the pipeline runs on worker threads so one slow job never stalls the tick.
+use crate::agent_env::AgentEnv;
 use crate::config;
 use crate::jobcal::{self, AtValue, DateRule, DaysValue, IntervalLimits, ParsedDays, DAY_NAMES};
 use crate::notifychannels::NotificationEvent;
@@ -1730,18 +1731,13 @@ enum Dispatch {
 
 /// The same interactive-login-shell wrapper actions use, run headless with all
 /// streams detached and its own session (so an app launched from a terminal
-/// doesn't stop the shell with SIGTTIN), on the project's Claude account.
-fn shell_command(
-    cwd: &str,
-    cmd: &str,
-    env: &[(String, String)],
-    claude: &config::ClaudeEnv,
-) -> Command {
+/// doesn't stop the shell with SIGTTIN), on the project's accounts.
+fn shell_command(cwd: &str, cmd: &str, env: &[(String, String)], accounts: &AgentEnv) -> Command {
     let mut c = crate::shellpath::login_line(Path::new(cwd), cmd);
     for (k, v) in env {
         c.env(k, v);
     }
-    claude.apply(&mut c);
+    accounts.apply(&mut c);
     c.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -1759,10 +1755,10 @@ fn captured_command(
     cwd: &str,
     line: &str,
     env: &[(String, String)],
-    claude: &config::ClaudeEnv,
+    accounts: &AgentEnv,
     agent: bool,
 ) -> Command {
-    let mut c = shell_command(cwd, line, env, claude);
+    let mut c = shell_command(cwd, line, env, accounts);
     if agent {
         crate::shellpath::verbatim_args(&mut c, line);
     }
@@ -1950,7 +1946,7 @@ fn run_check(
     timeout: Duration,
     key: Option<&str>,
     env: &[(String, String)],
-    claude: &config::ClaudeEnv,
+    accounts: &AgentEnv,
 ) -> Result<CheckOutcome, String> {
     // Jobs check concurrently, so the file has to be unique per call — a shared
     // one would hand a job another job's output.
@@ -1963,7 +1959,7 @@ fn run_check(
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::remove_file(&log_path);
-    let mut child = shell_command(root, &captured_shell_line(check, &log_path), env, claude)
+    let mut child = shell_command(root, &captured_shell_line(check, &log_path), env, accounts)
         .spawn()
         .map_err(|e| e.to_string())?;
     if let Some(k) = key {
@@ -2691,16 +2687,21 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
     let crate::claude_pool::Spawn {
         env: claude,
         account,
+        ..
     } = crate::claude_pool::job_spawn_env(
         target,
         resumed.as_deref().map(|sid| (root, sid)),
         own_account.as_deref(),
     );
+    let codex_session = resumed
+        .as_deref()
+        .filter(|_| agent.as_deref() == Some("codex"));
+    let accounts = AgentEnv::new(claude, target, codex_session);
     let log_path = logs.join(format!("{}-{}.log", key.replace('/', "_"), now_secs()));
     let cmdline = capture_cmdline(agent.as_deref(), &cmdline, &log_path);
     let is_agent = agent.is_some();
     let line = captured_shell_line(&cmdline, &log_path);
-    match captured_command(root, &line, &env, &claude, is_agent).spawn() {
+    match captured_command(root, &line, &env, &accounts, is_agent).spawn() {
         Ok(mut child) => {
             let started = now_secs();
             active_runs()
@@ -2748,7 +2749,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                             &root2,
                             &captured_shell_line(&fb, &log2),
                             &env2,
-                            &claude,
+                            &accounts,
                             is_agent,
                         )
                         .spawn()
@@ -2775,7 +2776,8 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     }
                 }
                 if result == ERROR && agent.as_deref() == Some("claude") {
-                    output = signin::explain(output, &last_log, account.as_deref(), &claude);
+                    output =
+                        signin::explain(output, &last_log, account.as_deref(), &accounts.claude);
                 }
                 active_runs().lock().unwrap().remove(&key2);
                 if ended_quietly(&app2, &key2, quiet, manual, result, output.as_deref()) {
@@ -2787,7 +2789,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                 // waiting to be resumed with an answer hasn't finished its work.
                 let (verified, verify_output) = match &verify {
                     Some(cmd) if result == COMPLETED && !ask::resumes(&live_asks(&key2)) => {
-                        match run_check(&root2, cmd, VERIFY_TIMEOUT, None, &env2, &claude) {
+                        match run_check(&root2, cmd, VERIFY_TIMEOUT, None, &env2, &accounts) {
                             Ok(v) => (Some(v.work), v.output),
                             Err(e) => (
                                 Some(false),
@@ -3046,13 +3048,14 @@ fn pipeline_body(
     if !job.check.is_empty() {
         // The check runs before any copy exists, so it always looks at the
         // project itself.
+        let claude = crate::claude_pool::job_spawn_env(project, None, job.claude_account()).env;
         match run_check(
             &root,
             &job.check,
             CHECK_TIMEOUT,
             Some(key),
             &context(&root, None),
-            &crate::claude_pool::job_spawn_env(project, None, job.claude_account()).env,
+            &AgentEnv::new(claude, project, None),
         ) {
             Ok(check) if check.work => {}
             Ok(check) => {
@@ -4449,7 +4452,8 @@ pub fn test_job_check(project: String, check: String) -> Result<Value, String> {
         _ => return Err("This project has no local folder to run the check in.".into()),
     };
     let claude = crate::claude_pool::spawn_env(&project, None, false).env;
-    let outcome = run_check(&root, check, Duration::from_secs(60), None, &[], &claude)?;
+    let accounts = AgentEnv::new(claude, &project, None);
+    let outcome = run_check(&root, check, Duration::from_secs(60), None, &[], &accounts)?;
     Ok(json!({ "work": outcome.work, "output": outcome.output }))
 }
 
@@ -6154,7 +6158,7 @@ mod tests {
             Duration::from_secs(30),
             None,
             &env,
-            &config::ClaudeEnv::Inherit,
+            &AgentEnv::default(),
         )
         .unwrap();
         assert!(found.work);
@@ -6168,7 +6172,7 @@ mod tests {
             Duration::from_secs(30),
             None,
             &env,
-            &config::ClaudeEnv::Inherit,
+            &AgentEnv::default(),
         )
         .unwrap();
         assert!(!quiet.work);
@@ -6181,7 +6185,7 @@ mod tests {
             Duration::from_secs(30),
             None,
             &env,
-            &config::ClaudeEnv::Inherit,
+            &AgentEnv::default(),
         )
         .unwrap();
         assert_eq!(
@@ -6240,7 +6244,7 @@ mod tests {
             Duration::from_secs(1),
             None,
             &[],
-            &config::ClaudeEnv::Inherit,
+            &AgentEnv::default(),
         );
         assert!(res.is_err(), "a check that outlives its timeout must error");
         assert!(
@@ -6252,7 +6256,7 @@ mod tests {
     #[test]
     fn wait_or_kill_times_out() {
         let root = std::env::temp_dir().to_string_lossy().into_owned();
-        let mut child = shell_command(&root, "sleep 30", &[], &config::ClaudeEnv::Inherit)
+        let mut child = shell_command(&root, "sleep 30", &[], &AgentEnv::default())
             .spawn()
             .unwrap();
         let start = std::time::Instant::now();
@@ -6278,9 +6282,12 @@ mod tests {
                 .and_then(|(_, v)| v)
                 .map(|v| v.to_string_lossy().into_owned())
         };
-        let account = config::ClaudeEnv::Dir("/acct".into());
-        let agent = captured_command("/tmp", line, &env, &account, true);
-        let plain = captured_command("/tmp", line, &env, &account, false);
+        let accounts = AgentEnv {
+            claude: config::ClaudeEnv::Dir("/acct".into()),
+            ..Default::default()
+        };
+        let agent = captured_command("/tmp", line, &env, &accounts, true);
+        let plain = captured_command("/tmp", line, &env, &accounts, false);
         assert_eq!(excl(&plain), None);
         if cfg!(windows) {
             assert_eq!(excl(&agent).as_deref(), Some("/review"));
@@ -6299,7 +6306,7 @@ mod tests {
     fn wait_or_kill_honors_stop_request() {
         let key = "test-cancel/job";
         let root = std::env::temp_dir().to_string_lossy().into_owned();
-        let mut child = shell_command(&root, "sleep 30", &[], &config::ClaudeEnv::Inherit)
+        let mut child = shell_command(&root, "sleep 30", &[], &AgentEnv::default())
             .spawn()
             .unwrap();
         canceled_keys().lock().unwrap().insert(key.to_string());

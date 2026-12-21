@@ -14,6 +14,7 @@
 // tree mid-flight.
 // stderr is merged into stdout via dup2(1,2) so lines interleave in write order,
 // matching Go's single os.Pipe (Windows hands both handles one pipe instead).
+use crate::agent_env::AgentEnv;
 use crate::rt::AppHandle;
 use crate::{config, ports, proctree};
 use serde::Serialize;
@@ -186,10 +187,10 @@ pub(crate) struct ActionPlan {
     /// Run the command through the user's interactive login shell (local actions),
     /// vs. plain `/bin/sh -c` (remote actions, where cmd_str is an ssh line).
     pub(crate) login_shell: bool,
-    /// Claude account env decision for local actions (Inherit for remote). An
-    /// explicit CLAUDE_CONFIG_DIR in the action's own env is inlined into cmd_str
-    /// and still wins over this process env.
-    pub(crate) claude_env: config::ClaudeEnv,
+    /// The accounts a local action runs as (none for remote). An explicit
+    /// CLAUDE_CONFIG_DIR or CODEX_HOME in the action's own env is inlined into
+    /// cmd_str and still wins over this process env.
+    pub(crate) accounts: AgentEnv,
     /// Ran after the action's process exits (e.g. push a sync-mode mirror).
     pub(crate) on_exit: Option<Box<dyn FnOnce() + Send>>,
 }
@@ -251,7 +252,7 @@ fn resolve_action_command(
                 cwd,
                 ports: a.ports,
                 login_shell: false,
-                claude_env: config::ClaudeEnv::Inherit,
+                accounts: AgentEnv::default(),
                 on_exit: Some(Box::new(move || {
                     crate::sshsync::push_after_action(&app2, &project2)
                 })),
@@ -262,7 +263,7 @@ fn resolve_action_command(
             cwd: info.root, // local cwd for the ssh client
             ports: a.ports,
             login_shell: false,
-            claude_env: config::ClaudeEnv::Inherit,
+            accounts: AgentEnv::default(),
             on_exit: None,
         })
     } else {
@@ -271,7 +272,11 @@ fn resolve_action_command(
             cwd: config::resolve_cwd(&info.root, &a.cwd),
             ports: a.ports,
             login_shell: true,
-            claude_env: crate::claude_pool::spawn_env(project, None, switching).env,
+            accounts: AgentEnv::new(
+                crate::claude_pool::spawn_env(project, None, switching).env,
+                project,
+                None,
+            ),
             on_exit: None,
         })
     }
@@ -343,7 +348,7 @@ pub(crate) fn action_command(plan: &ActionPlan) -> Command {
         crate::shellpath::sh_script(&plan.cmd_str)
     };
     cmd.current_dir(&plan.cwd);
-    plan.claude_env.apply(&mut cmd);
+    plan.accounts.apply(&mut cmd);
     cmd
 }
 
@@ -637,7 +642,7 @@ mod command_tests {
             cwd: cwd.into(),
             ports: Vec::new(),
             login_shell,
-            claude_env: config::ClaudeEnv::Inherit,
+            accounts: AgentEnv::default(),
             on_exit: None,
         }
     }

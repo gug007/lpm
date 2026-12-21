@@ -36,24 +36,28 @@ class UsageViewModelTest {
     private val UsageUiState.loaded get() = body as UsageBody.Loaded
 
     @Test
-    fun `a card per Claude account, named as on the Mac, and one for Codex`() =
-        runTest(main.dispatcher) {
-            val t = demoSession()
-            val vm = opened(t)
-            t.settle()
-            val body = vm.uiState.value.loaded
-            assertTrue(body.claudeEnabled)
-            assertEquals(listOf("Claude", "Work"), body.claude.map { it.title })
-            assertEquals(
-                listOf("you@example.com", "you@work.example"),
-                body.claude.map {
-                    it.subtitle
-                }
-            )
-            assertEquals("pro", body.codex?.label)
-            assertNull(body.refreshError)
-            assertFalse(body.dimmed)
-        }
+    fun `a card per account of each tool, named as on the Mac`() = runTest(main.dispatcher) {
+        val t = demoSession()
+        val vm = opened(t)
+        t.settle()
+        val body = vm.uiState.value.loaded
+        assertTrue(body.claudeEnabled)
+        assertEquals(listOf("Claude", "Work"), body.claude.map { it.title })
+        assertEquals(
+            listOf("you@example.com", "you@work.example"),
+            body.claude.map {
+                it.subtitle
+            }
+        )
+        assertEquals(listOf("Codex", "Team"), body.codex.map { it.title })
+        assertEquals(listOf("pro", "business"), body.codex.map { it.data.label })
+        assertEquals(
+            listOf("you@example.com", "you@work.example"),
+            body.codex.map { it.subtitle }
+        )
+        assertNull(body.refreshError)
+        assertFalse(body.dimmed)
+    }
 
     @Test
     fun `the clock moves every 30 seconds, on both sides`() = runTest(main.dispatcher) {

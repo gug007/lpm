@@ -99,7 +99,32 @@ fn codex_payload<'a>(record: &'a Value, payload_type: &str) -> Option<&'a Value>
     (payload.get("type").and_then(Value::as_str) == Some(payload_type)).then_some(payload)
 }
 
+/// Whether the login folder `home` holds the conversation. Codex compresses the
+/// old ones, which no longer have a rollout to read but can still be resumed.
+pub(crate) fn codex_holds(home: &Path, session_id: &str) -> bool {
+    holds_in(home, session_id, rollout_days(home))
+}
+
+/// The same for a conversation `home` didn't hold a while ago: a new one lands in
+/// the newest day's folder, or the one before when the day has just turned.
+pub(crate) fn codex_holds_lately(home: &Path, session_id: &str) -> bool {
+    holds_in(home, session_id, rollout_days(home).take(2))
+}
+
+fn holds_in(home: &Path, session_id: &str, days: impl Iterator<Item = PathBuf>) -> bool {
+    let names = [
+        format!("-{session_id}.jsonl"),
+        format!("-{session_id}.jsonl.zst"),
+    ];
+    recorded_rollout(home, session_id).is_some() || rollout_ending(days, &names).is_some()
+}
+
 pub(crate) fn codex_rollout_path(home: &Path, session_id: &str) -> Option<PathBuf> {
+    recorded_rollout(home, session_id)
+        .or_else(|| rollout_ending(rollout_days(home), &[format!("-{session_id}.jsonl")]))
+}
+
+fn recorded_rollout(home: &Path, session_id: &str) -> Option<PathBuf> {
     for database in codex_state_databases(home) {
         let Ok(Some(recorded)) = codex_rollout_from_database(home, &database, session_id) else {
             continue;
@@ -109,7 +134,7 @@ pub(crate) fn codex_rollout_path(home: &Path, session_id: &str) -> Option<PathBu
             return Some(path);
         }
     }
-    codex_rollout_by_filename(home, session_id)
+    None
 }
 
 fn codex_rollout_from_database(
@@ -139,26 +164,23 @@ fn codex_rollout_from_database(
 
 /// Rollouts live at `sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`. The
 /// tree holds every session ever run, so the walk goes newest day first and
-/// stops at the match rather than collecting the tree.
-fn codex_rollout_by_filename(home: &Path, session_id: &str) -> Option<PathBuf> {
-    let suffix = format!("-{session_id}.jsonl");
-    for year in newest_first(&home.join("sessions")) {
-        for month in newest_first(&year) {
-            for day in newest_first(&month) {
-                let Ok(entries) = std::fs::read_dir(&day) else {
-                    continue;
-                };
-                for entry in entries.flatten() {
-                    let name = entry.file_name();
-                    let name = name.to_string_lossy();
-                    if name.starts_with("rollout-") && name.ends_with(suffix.as_str()) {
-                        return Some(entry.path());
-                    }
-                }
-            }
-        }
-    }
-    None
+/// reads only as far as it is followed.
+fn rollout_days(home: &Path) -> impl Iterator<Item = PathBuf> {
+    newest_first(&home.join("sessions"))
+        .into_iter()
+        .flat_map(|year| newest_first(&year))
+        .flat_map(|month| newest_first(&month))
+}
+
+fn rollout_ending(mut days: impl Iterator<Item = PathBuf>, suffixes: &[String]) -> Option<PathBuf> {
+    days.find_map(|day| {
+        std::fs::read_dir(day).ok()?.flatten().find_map(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            (name.starts_with("rollout-") && suffixes.iter().any(|s| name.ends_with(s.as_str())))
+                .then(|| entry.path())
+        })
+    })
 }
 
 fn newest_first(dir: &Path) -> Vec<PathBuf> {

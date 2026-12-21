@@ -1,6 +1,8 @@
+import type { AccountTool } from "../accountTools";
 import type { AgentLimitsMap, LimitWindow, ProviderLimits } from "../hooks/useAgentLimits";
+import { limitsKey } from "../sidebarUsage";
 
-export type LimitAgent = "claude" | "codex";
+export type LimitAgent = AccountTool;
 
 // Whose usage limit a prompt can wait out. A terminal over SSH gets no "limit
 // resets" pick: its agent's readings are the server's, out of reach. One on a
@@ -26,19 +28,16 @@ function live(win: LimitWindow | undefined, now: number): LimitWindow | undefine
   return win && win.resetsAt > 0 && win.resetsAt * 1000 > now ? win : undefined;
 }
 
-// The readings for the account this terminal's agent runs as. Codex keeps one
-// reading per Mac; Claude one per login.
+// The readings for the account this terminal's agent runs as ("default" is the
+// main login).
 export function limitsEntryFor(
   limits: AgentLimitsMap,
   agent: LimitAgent,
-  claudeAccount: string,
+  account: string,
 ): ProviderLimits | undefined {
-  if (agent === "codex") return limits.codex;
   return (
-    limits[`claude:${claudeAccount}`] ??
-    Object.values(limits).find(
-      (v) => v.provider === "claude" && (v.accountId || "default") === claudeAccount,
-    )
+    limits[limitsKey(agent, account)] ??
+    Object.values(limits).find((v) => v.provider === agent && (v.accountId || "default") === account)
   );
 }
 

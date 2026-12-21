@@ -4,6 +4,7 @@
 // it. Each run keeps its pid under its run id so the card can stop it: a dev
 // server started this way would otherwise run on with nothing showing it.
 use crate::actions::{self, ActionDone, ActionOutput, ActionPlan};
+use crate::agent_env::AgentEnv;
 use crate::rt::AppHandle;
 use crate::{config, proctree};
 use std::collections::{BTreeMap, HashMap};
@@ -26,7 +27,7 @@ fn command_plan(project_name: &str, cmd: &str) -> Result<ActionPlan, String> {
             cwd: info.root,
             ports: Vec::new(),
             login_shell: false,
-            claude_env: config::ClaudeEnv::Inherit,
+            accounts: AgentEnv::default(),
             on_exit: None,
         });
     }
@@ -35,7 +36,11 @@ fn command_plan(project_name: &str, cmd: &str) -> Result<ActionPlan, String> {
         cwd: info.root,
         ports: Vec::new(),
         login_shell: true,
-        claude_env: crate::claude_pool::spawn_env(project_name, None, true).env,
+        accounts: AgentEnv::new(
+            crate::claude_pool::spawn_env(project_name, None, true).env,
+            project_name,
+            None,
+        ),
         on_exit: None,
     })
 }

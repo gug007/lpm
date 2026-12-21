@@ -1051,6 +1051,27 @@ pub(crate) fn claude_keys(name: &str) -> Option<ClaudeKeys> {
     })
 }
 
+/// One project file's own Codex account, for `codex_choice`. None when the file
+/// can't be read or parsed.
+pub(crate) struct CodexKeys {
+    pub account: Option<String>,
+    pub parent: String,
+    pub remote: bool,
+}
+
+pub(crate) fn codex_keys(name: &str) -> Option<CodexKeys> {
+    let y = parse_project_yaml(name).ok()?;
+    Some(CodexKeys {
+        remote: y.ssh.as_ref().map(|s| s.is_remote()).unwrap_or(false),
+        account: y.codex_account.as_ref().and_then(text_value),
+        parent: y.parent_name,
+    })
+}
+
+fn text_value(v: &serde_norway::Value) -> Option<String> {
+    v.as_str().map(|s| s.trim().to_string())
+}
+
 pub(crate) fn is_global_project(name: &str) -> bool {
     name == RESERVED_PROJECT_NAME
 }
@@ -1383,6 +1404,9 @@ struct ProjectYaml {
     /// that isn't a list drops only the account list, never the project.
     #[serde(rename = "claudeAccounts", default)]
     claude_accounts: Option<serde_norway::Value>,
+    /// Untyped like `claudeAccounts`.
+    #[serde(rename = "codexAccount", default)]
+    codex_account: Option<serde_norway::Value>,
     /// Untyped like `claudeAccounts`: a hand-edited non-boolean drops only the
     /// choice, never the project.
     #[serde(rename = "autoPull", default)]
@@ -2947,6 +2971,9 @@ fn to_project_info(
     }
     if let Some(list) = yaml.claude_accounts.take() {
         info["claudeAccounts"] = json!(crate::claude_choice::account_list(&list));
+    }
+    if let Some(account) = yaml.codex_account.as_ref().and_then(text_value) {
+        info["codexAccount"] = json!(account);
     }
     if let Some(auto_pull) = yaml
         .auto_pull

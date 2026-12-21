@@ -31,6 +31,9 @@ data class Project(
     // The project's own Claude account keys; neither set follows its parent or
     // the main accounts.
     val claude: ClaudeOwnChoice,
+    // The project's own Codex account: "" is the main login, null follows its parent or
+    // the main login.
+    val codexAccount: String? = null,
     val statusEntries: List<StatusEntry>,
     // Finished agents already opened, kept until archived. Empty from a Mac
     // without "agentArchive".
@@ -81,6 +84,8 @@ data class Project(
 
     fun withClaude(own: ClaudeOwnChoice): Project = copy(claude = own)
 
+    fun withCodexAccount(account: String?): Project = copy(codexAccount = account)
+
     /** A copy wearing the copies' ports the phone just chose, until the projects push. */
     fun withCopyPorts(step: Int?): Project =
         copy(copyPorts = step, portOffset = if (step == null) null else portOffset)
@@ -100,6 +105,7 @@ data class Project(
             copyPorts = o.int("copyPorts"),
             portOffset = o.int("portOffset"),
             claude = ClaudeOwnChoice.parse(o),
+            codexAccount = o.string("codexAccount"),
             statusEntries = o.list("statusEntries", StatusEntry::parse),
             seenEntries = o.list("seenEntries", StatusEntry::parse),
             services = o.list("services", Service::parse),

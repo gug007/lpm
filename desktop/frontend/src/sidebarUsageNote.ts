@@ -29,3 +29,9 @@ export function accountNote(
   if (inUse?.standby.includes(id)) return { mark: "standby", text: `${project} can switch to this account` };
   return undefined;
 }
+
+/** The same for a Codex account: `inUse` is the one the project's new sessions
+ *  use, null for a project that runs Codex elsewhere. */
+export function codexAccountNote(id: string, inUse: string | null, project: string): AccountNote | undefined {
+  return id === inUse ? { mark: "current", text: `New Codex sessions in ${project} use this account` } : undefined;
+}

@@ -23,10 +23,10 @@ data class LimitWindow(val usedPercent: Double, val resetsAt: Long) {
 }
 
 /**
- * One tool's latest reading. `accountId` is Claude-only (its per-account config
- * directory, usually "default"); `label` is the Codex plan or the Claude model
- * display name. `updatedAt` is unix millis. `noFiveHour` marks a plan with a weekly
- * window and no 5-hour one, whose 5-hour meter is left out.
+ * One tool's latest reading. `accountId` names the account it is for (usually
+ * "default"; the Mac leaves it out for Codex's main login); `label` is the Codex plan or
+ * the Claude model display name. `updatedAt` is unix millis. `noFiveHour` marks a plan
+ * with a weekly window and no 5-hour one, whose 5-hour meter is left out.
  */
 data class ProviderLimits(
     val provider: String,
@@ -51,9 +51,10 @@ data class ProviderLimits(
 }
 
 /**
- * The whole snapshot: entries keyed "codex" or "claude:<accountId>", plus whether
- * Claude reporting is switched on for this Mac. Without the flag an empty map is
- * ambiguous — a Mac with Claude reporting off never reports Claude windows at all.
+ * The whole snapshot: entries keyed "claude:<accountId>", "codex" for Codex's main login
+ * or "codex:<accountId>", plus whether Claude reporting is switched on for this Mac.
+ * Without the flag an empty map is ambiguous — a Mac with Claude reporting off never
+ * reports Claude windows at all.
  */
 data class LimitsSnapshot(
     val entries: Map<String, ProviderLimits>,

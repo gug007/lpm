@@ -1,13 +1,10 @@
-import { ChevronRight } from "lucide-react";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
-import { peerSlugOf } from "../../peer/markers";
-import { openClaudeAccountSettings } from "../../store/claudeAccountPin";
 import type { ConfigForm } from "../../visualConfigYaml";
+import { accountOptions, INHERIT_OPTION } from "./accountOptions";
 import { ConfigField } from "./ConfigField";
 import { ConfigSelect } from "./ConfigSelect";
-import { TEXT_ACTION } from "../ui/buttons";
+import { ManageAccountsLink } from "./ManageAccountsLink";
 
-const INHERIT_OPTION = "__inherit__";
 const MAIN_OPTION = "__main__";
 const LIST_OPTION = "__list__";
 
@@ -54,10 +51,7 @@ export function ClaudeAccountField({
             { value: MAIN_OPTION, label: accounts.length === 0 ? "Main account" : "Main accounts" },
             ...(form.claudeAccounts?.length ? [{ value: LIST_OPTION, label: "Own list (set in the project menu)" }] : []),
             { value: "", label: "Main login only" },
-            ...accounts.map((a) => {
-              const email = machine?.statuses[a.id]?.email;
-              return { value: a.id, label: email ? `${a.label} — ${email}` : a.label };
-            }),
+            ...accountOptions(machine),
             ...(unlisted && form.claudeAccount
               ? [
                   {
@@ -69,14 +63,7 @@ export function ClaudeAccountField({
           ]}
         />
       </ConfigField>
-      <button
-        type="button"
-        onClick={() => openClaudeAccountSettings(peerSlugOf(projectName))}
-        className={`-ml-1.5 mt-1 ${TEXT_ACTION}`}
-      >
-        Manage accounts
-        <ChevronRight size={12} strokeWidth={2} className="-mr-0.5" />
-      </button>
+      <ManageAccountsLink projectName={projectName} />
     </div>
   );
 }

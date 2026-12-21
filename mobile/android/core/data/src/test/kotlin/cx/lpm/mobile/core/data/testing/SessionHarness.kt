@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.client.ClientEnvironment
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.LpmClientFactory
 import cx.lpm.mobile.core.data.client.NoTailnet
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
@@ -139,6 +140,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::WeeklyRecapStore),
             SessionStore.Factory(::StartCheckStore),
             SessionStore.Factory(::ClaudeAccountsStore),
+            SessionStore.Factory(::CodexAccountsStore),
             SessionStore.Factory(::ActionsStore),
             SessionStore.Factory(::ActionPopupStore),
             SessionStore.Factory(::MachineImporter),

@@ -58,6 +58,7 @@ pub(super) struct Terminal {
     pub(super) project: String,
     pub(super) ssh: Option<config::SshSettings>,
     pub(super) claude_account: Option<String>,
+    pub(super) codex_account: Option<String>,
     pub(super) cols: u16,
     pub(super) rows: u16,
     pub(super) shown: bool,
@@ -80,6 +81,7 @@ pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -
         },
         project_name: RwLock::new(t.project),
         claude_account: t.claude_account,
+        codex_account: t.codex_account,
         writer: Mutex::new(io.writer),
         master: Mutex::new(Some(io.master)),
         child: Mutex::new(io.child),
@@ -154,6 +156,7 @@ pub(crate) fn adopt_hosted(
         project: meta.project,
         ssh,
         claude_account: meta.claude_account,
+        codex_account: meta.codex_account,
         cols: info.cols,
         rows: info.rows,
         shown: false,
@@ -232,6 +235,7 @@ pub(super) fn host_meta(sess: &PtySession) -> crate::termhosted::Meta {
         project: sess.project(),
         remote: sess.remote,
         claude_account: sess.claude_account.clone(),
+        codex_account: sess.codex_account.clone(),
     }
 }
 

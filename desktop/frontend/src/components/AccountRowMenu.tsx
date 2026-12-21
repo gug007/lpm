@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { Ellipsis } from "lucide-react";
+import { copyToClipboard } from "../copyToClipboard";
+import { toast } from "../notifications/toast";
+import type { ClaudeAccount } from "../types";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
-interface ClaudeAccountMenuProps {
-  label: string;
+interface AccountRowMenuProps {
+  account: ClaudeAccount;
   onRename: () => void;
-  onCopyId: () => void;
   onRemove: () => void;
 }
 
-/** The ⋯ menu on an added Claude account. */
-export function ClaudeAccountMenu({ label, onRename, onCopyId, onRemove }: ClaudeAccountMenuProps) {
+async function copyId(id: string) {
+  if (await copyToClipboard(id)) toast.success("Account id copied");
+}
+
+/** The ⋯ menu on an added account. */
+export function AccountRowMenu({ account, onRename, onRemove }: AccountRowMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const pick = (fn: () => void) => () => {
@@ -24,7 +30,7 @@ export function ClaudeAccountMenu({ label, onRename, onCopyId, onRemove }: Claud
     <>
       <button
         type="button"
-        aria-label={`More for ${label}`}
+        aria-label={`More for ${account.label}`}
         aria-haspopup="menu"
         aria-expanded={anchor !== null}
         // The menu closes itself on an outside mousedown; let this click do it instead.
@@ -39,7 +45,7 @@ export function ClaudeAccountMenu({ label, onRename, onCopyId, onRemove }: Claud
       {anchor && (
         <ContextMenuShell anchor={anchor} align="end" onClose={close}>
           <ContextMenuItem label="Rename" onClick={pick(onRename)} />
-          <ContextMenuItem label="Copy account id" onClick={pick(onCopyId)} />
+          <ContextMenuItem label="Copy account id" onClick={pick(() => void copyId(account.id))} />
           <ContextMenuSeparator />
           <ContextMenuItem label="Remove…" destructive onClick={pick(onRemove)} />
         </ContextMenuShell>

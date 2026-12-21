@@ -44,18 +44,28 @@ export function AccountsGuide() {
   return (
     <Section
       title="Accounts and usage limits"
-      description="Claude Code keeps one login per computer. lpm keeps a separate login for each Claude account, so every project uses the one you choose and you never log out."
+      description="Claude Code and Codex each keep one login per computer. lpm keeps a separate login for each account you add, so every project uses the one you choose and you never log out."
     >
       <GuideLesson lesson="multiple-accounts" />
 
       <DocsHeading id="add">Add an account and give it a project</DocsHeading>
       <InstallStepsList steps={ADD} />
 
+      <DocsHeading id="codex">Codex accounts</DocsHeading>
+      <p className={P}>
+        Codex works the same way. Under Accounts &amp; usage, add an account in
+        the Codex section and sign in with that ChatGPT login, then pick it for
+        a project under More &rsaquo; Codex account. Each account keeps its own
+        login and its own conversations, and a conversation you resume goes back
+        to the account it began on. Settings, prompts and skills stay shared.
+        Codex accounts don&rsquo;t take turns on their own.
+      </p>
+
       <DocsHeading id="limits">Watch the limits</DocsHeading>
       <p className={P}>
         The sidebar shows a meter for each account: how much of its 5-hour and
         weekly windows is used, and when each resets. Claude meters need a
-        one-click opt-in and a subscription login. Codex has meters of its own.
+        one-click opt-in and a subscription login. Codex meters need no setup.
         Stats adds token totals and an estimated cost at list prices.
       </p>
 

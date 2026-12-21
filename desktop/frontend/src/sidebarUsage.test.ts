@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tokensToday, usageRows } from "./sidebarUsage";
+import { accountUsage, tokensToday, usageRows } from "./sidebarUsage";
 import type { AgentLimitsMap } from "./hooks/useAgentLimits";
 import type { AgentUsageStats, TokenUsage, UsageBreakdown } from "./types";
 
@@ -309,7 +309,7 @@ describe("usageRows with several Claude accounts", () => {
   };
 
   it("gives every account its own row instead of the newest reading winning", () => {
-    const rows = usageRows(twoAccounts, null, NOW, { accounts });
+    const rows = usageRows(twoAccounts, null, NOW, { accounts: { claude: accounts } });
     expect(rows.map((r) => r.label)).toEqual(["Work", "Home"]);
     expect(rows.map((r) => r.percent)).toEqual([91, 12]);
     expect(rows.map((r) => r.id)).toEqual(["claude:acc-work", "claude:acc-home"]);
@@ -318,7 +318,7 @@ describe("usageRows with several Claude accounts", () => {
 
   it("keeps a row for an account that has not run yet", () => {
     const oneReported = { "claude:acc-work": twoAccounts["claude:acc-work"] };
-    const rows = usageRows(oneReported, null, NOW, { accounts });
+    const rows = usageRows(oneReported, null, NOW, { accounts: { claude: accounts } });
     expect(rows.map((r) => r.label)).toEqual(["Work", "Home"]);
     expect(rows[1].detail).toBe("—");
     expect(rows[1].percentText).toBe("");
@@ -327,7 +327,7 @@ describe("usageRows with several Claude accounts", () => {
   });
 
   it("carries the account's email for the hover card", () => {
-    const [work, home] = usageRows(twoAccounts, null, NOW, { accounts });
+    const [work, home] = usageRows(twoAccounts, null, NOW, { accounts: { claude: accounts } });
     expect(work.subtitle).toBe("work@example.com");
     expect(home.subtitle).toBeUndefined();
   });
@@ -342,7 +342,7 @@ describe("usageRows with several Claude accounts", () => {
         updatedAt: NOW,
       },
     };
-    expect(usageRows(withRemoved, null, NOW, { accounts }).map((r) => r.id)).toEqual([
+    expect(usageRows(withRemoved, null, NOW, { accounts: { claude: accounts } }).map((r) => r.id)).toEqual([
       "claude:acc-work",
       "claude:acc-home",
     ]);
@@ -360,7 +360,7 @@ describe("usageRows with several Claude accounts", () => {
         updatedAt: NOW,
       },
     };
-    expect(usageRows(withDefault, null, NOW, { accounts }).map((r) => r.label)).toEqual([
+    expect(usageRows(withDefault, null, NOW, { accounts: { claude: accounts } }).map((r) => r.label)).toEqual([
       "Work",
       "Home",
       "Claude",
@@ -369,18 +369,36 @@ describe("usageRows with several Claude accounts", () => {
 
   it("keeps the tool's name when only one account is in play", () => {
     const single = { "claude:acc-work": twoAccounts["claude:acc-work"] };
-    const [row] = usageRows(single, null, NOW, { accounts: [accounts[0]] });
+    const [row] = usageRows(single, null, NOW, { accounts: { claude: [accounts[0]] } });
     expect(row.label).toBe("Claude");
   });
 
   it("does not credit one account with the whole tool's spend", () => {
-    const rows = usageRows(twoAccounts, stats([["claude", 2_000_000, 4]]), NOW, { accounts });
+    const rows = usageRows(twoAccounts, stats([["claude", 2_000_000, 4]]), NOW, { accounts: { claude: accounts } });
     expect(rows.map((r) => r.tokens)).toEqual([0, 0]);
     expect(rows.map((r) => r.sessions)).toEqual([0, 0]);
   });
 
+  it("splits Codex by account the same way, without mixing the two tools up", () => {
+    const window = (usedPercent: number) => ({ usedPercent, resetsAt: IN_TWO_HOURS });
+    const limits: AgentLimitsMap = {
+      "claude:default": { provider: "claude", accountId: "default", weekly: window(5), updatedAt: NOW },
+      codex: { provider: "codex", weekly: window(40), updatedAt: NOW },
+      "codex:work": { provider: "codex", accountId: "work", weekly: window(70), updatedAt: NOW },
+      "codex:removed": { provider: "codex", accountId: "removed", weekly: window(99), updatedAt: NOW },
+    };
+    const rows = usageRows(limits, null, NOW, { accounts: { codex: [{ id: "work", label: "Work" }] } });
+    expect(rows.map((r) => [r.id, r.label, r.percent])).toEqual([
+      ["claude:default", "Claude", 5],
+      ["codex:work", "Work", 70],
+      ["codex", "Codex", 40],
+    ]);
+    expect(accountUsage(limits, "work", NOW, "weekly", "codex")?.percentText).toBe("70%");
+    expect(accountUsage(limits, "work", NOW, "weekly", "claude")).toBeNull();
+  });
+
   it("stays a single row until a Claude window has been reported", () => {
-    const rows = usageRows({}, stats([["claude", 2_000_000]]), NOW, { accounts });
+    const rows = usageRows({}, stats([["claude", 2_000_000]]), NOW, { accounts: { claude: accounts } });
     expect(rows).toHaveLength(1);
     expect(rows[0].label).toBe("Claude");
     expect(rows[0].detail).toBe("2.0M today");

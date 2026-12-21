@@ -58,6 +58,9 @@ class DemoUsageTest {
         assertEquals((BASE_MS + 500) / 1000 + 3 * 3600, main.sub("fiveHour").long("resetsAt"))
         assertEquals(BASE_MS + 500 - 90_000, main.long("updatedAt"))
         assertFalse(first.sub("limits").sub("codex").containsKey("accountId"))
+        val team = first.sub("limits").sub("codex:team")
+        assertEquals("team", team.string("accountId"))
+        assertEquals(23L, team.sub("weekly").long("usedPercent"))
 
         val changed = frames[1].frame
         assertFalse(changed.containsKey("ok"))
@@ -108,6 +111,40 @@ class DemoUsageTest {
         assertEquals(
             "mobile-app" to "work",
             pools[1].string("project") to pools[1].string("current")
+        )
+    }
+
+    @Test
+    fun codexAccountsAreTheMainLoginAndTeam() = runTest {
+        val demo = DemoHarness(this)
+        val accounts = demo.exchange(0.2, "codexAccounts").single("codexAccounts")
+            .dictList("accounts")
+
+        assertEquals(listOf("default", "team"), accounts.map { it.string("id") })
+        assertEquals(listOf(null, "Team"), accounts.map { it.string("label") })
+        assertEquals(listOf("Pro", "Business"), accounts.map { it.string("plan") })
+    }
+
+    @Test
+    fun aProjectsCodexAccountIsKeptAsItsYamlWould() = runTest {
+        val demo = DemoHarness(this)
+        demo.exchange(3.0, "duplicate", "name" to "storefront", "count" to 1)
+        fun choice(project: String, account: String?): Any? {
+            demo.request("setCodexAccount", "project" to project, "account" to account)
+            val listed = demo.request("projects").single("projects").dictList("projects")
+                .single { it.string("name") == project }
+            return if ("codexAccount" in listed) listed["codexAccount"] else "absent"
+        }
+
+        assertEquals("team", choice("storefront", "team"))
+        // With no parent to say otherwise, the main login takes no key.
+        assertEquals("absent", choice("storefront", ""))
+        assertEquals("", choice("storefront-2", ""))
+        assertEquals("absent", choice("storefront-2", null))
+        assertEquals(
+            false,
+            demo.request("setCodexAccount", "project" to "nope", "account" to "team")
+                .single("setCodexAccount").bool("ok")
         )
     }
 }

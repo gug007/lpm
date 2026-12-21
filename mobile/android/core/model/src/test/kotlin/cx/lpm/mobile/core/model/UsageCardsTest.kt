@@ -18,8 +18,11 @@ class UsageCardsTest {
                           "weekly": {"usedPercent": 41.2, "resetsAt": 500}},
           "claude:default": {"provider": "claude", "accountId": "default", "updatedAt": 3},
           "claude:zed": {"provider": "claude", "accountId": "zed", "updatedAt": 1},
-          "codex": {"provider": "codex", "updatedAt": 5},
-          "codex:old": {"provider": "codex", "label": "stale", "updatedAt": 4}}}
+          "codex": {"provider": "codex", "updatedAt": 5,
+                    "weekly": {"usedPercent": 96, "resetsAt": 500}},
+          "codex:team": {"provider": "codex", "accountId": "team", "updatedAt": 4,
+                         "fiveHour": {"usedPercent": 8, "resetsAt": 2000}},
+          "codex:gone": {"provider": "codex", "accountId": "gone", "updatedAt": 6}}}
         """
     )
 
@@ -66,10 +69,33 @@ class UsageCardsTest {
         assertEquals(emptyList<UsageCard>(), claudeCards(off, accounts))
     }
 
+    private val codex = listOf(
+        CodexAccountInfo("default", null, true, "you@example.com"),
+        CodexAccountInfo("team", "Team", true, "you@work.example")
+    )
+
     @Test
-    fun `the freshest codex reading wins`() {
-        assertEquals(5L, codexEntry(readings)?.updatedAt)
-        assertNull(codexEntry(snapshot("""{"limits": {}}""")))
+    fun `a codex card per account, without one removed on the Mac`() {
+        val cards = codexCards(readings, CodexAccounts(codex))
+        assertEquals(listOf("codex", "codex:team"), cards.map { it.key })
+        assertEquals(listOf("Codex", "Team"), cards.map { it.title })
+        assertEquals(listOf("you@example.com", "you@work.example"), cards.map { it.subtitle })
+        assertEquals(emptyList<UsageCard>(), codexCards(snapshot("""{"limits": {}}"""), null))
+    }
+
+    @Test
+    fun `codex cards go by their ids until the accounts arrive`() {
+        val cards = codexCards(readings, null)
+        assertEquals(listOf("Codex", "gone", "team"), cards.map { it.title })
+        assertEquals(listOf(null, null, null), cards.map { it.subtitle })
+    }
+
+    @Test
+    fun `a codex account signed in as an earlier one says so`() {
+        val shared = listOf(codex[0], codex[1].copy(sameAs = "default"))
+        val (main, team) = codexCards(readings, CodexAccounts(shared))
+        assertEquals("you@example.com · also on Team", main.subtitle)
+        assertEquals("Codex", team.sameAsTitle)
     }
 
     @Test
@@ -79,5 +105,8 @@ class UsageCardsTest {
         assertNull(claudeUsageLine(readings, "work", now = 3_000_000.0))
         assertNull(claudeUsageLine(readings, "default", now = 0.0))
         assertNull(claudeUsageLine(null, "work", now = 0.0))
+        assertEquals("7d 96%", codexUsageLine(readings, "default", now = 0.0))
+        assertEquals("5h 8%", codexUsageLine(readings, "team", now = 0.0))
+        assertNull(codexUsageLine(readings, "side", now = 0.0))
     }
 }

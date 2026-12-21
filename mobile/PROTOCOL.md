@@ -213,7 +213,8 @@ desktop's weekly recap card (`weeklyRecap`); `"recapMonth"` — `weeklyRecap` wi
 `period: "month"`; `"agentArchive"` — seen agents
 (`seenEntries`, `seen`, `seenAgentsShown`) and `archiveStatus`, `markStatusSeen` and
 `markStatusUnread` (see [Seen and archived agents](#seen-and-archived-agents)); `"finishPaused"` —
-`finishPaused`, Mark as finished on a paused agent; `"limitReminders"` —
+`finishPaused`, Mark as finished on a paused agent; `"codexAccounts"` —
+`codexAccounts` and `setCodexAccount`; `"limitReminders"` —
 `limitReminders`, `setLimitReminder` and `clearLimitReminder` (see
 [Limit reminders](#limit-reminders)); `"tellWhen"` — `tellWhen`, `tellWhenCancel` and
 `tellWhenList`, the `terminalRun`, `tellWhens` and `tellWhenDone` frames, and the
@@ -502,6 +503,8 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "claudeAccounts" }` | `{ "t": "claudeAccounts", "ok": true, "accounts": [ClaudeAccount…], "askOrgAccount": bool, "switching": ClaudeSwitching }` — what the desktop's project menu › Claude account submenu reads: every Claude login the Mac knows, the main login (`id: "default"`) first and then each account added in Settings › Accounts & usage › Claude, plus where automatic switching stands (see ClaudeAccount and ClaudeSwitching below). `askOrgAccount` is the Mac's setting (Settings › Accounts & usage › Claude › Ask before using an organization's account; on when absent, from an older Mac): while it's on, the phone asks before `setClaudeAccount` pins, or `switchTerminalAccount` moves a tab to, a signed-in account whose `plan` isn't max or pro, unless it is in `switching.allowed` or the project's new sessions use it already. The Mac doesn't check this itself. The phone shows its Claude Account menu only once an account beyond the main login exists, and never for an SSH project, whose agents run under the far host's login. Reading it opens every project file and each account's login, so the reply arrives on the out-queue. Usage per account comes from `limits` (keys `claude:<id>`) |
 | `{ "t": "readUsage", "account": "<id>" }` | `{ "t": "readUsage", "ok": true, "account": "<id>" }` / `{ "t": "readUsage", "ok": false, "account": "<id>", "error": "…" }` — a Usage card's **Read it now**: Claude reports an account's plan usage only inside a reply, so the Mac asks the account (`id` from `claudeAccounts`, `"default"` for the main login) for the smallest reply there is and records the windows it reports. The new reading arrives as `limits-changed`; the reply only says whether it worked, and `error` is a sentence for the card ("This account isn't signed in.", "Claude couldn't answer: …"). Takes a few seconds, so it answers on the out-queue. A second read of the same account while one runs fails with "Already reading this account." Only when `features` has `"readUsage"` |
 | `{ "t": "setClaudeAccount", "project": "<name>", "choice": { "kind": "parent" } \| { "kind": "main" } \| { "kind": "pin", "id": "<id>" } \| { "kind": "list", "ids": ["<id>"…] }, "confirm"?: ["<id>"…] }` | `{ "t": "setClaudeAccount", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets which login new Claude sessions in the project use, reusing the desktop's `set_claude_account_choice`, which writes `claudeAccount` and `claudeAccounts` in the project's own YAML together: `parent` removes both so a copy follows its parent again; `main` removes both on an original and writes `claudeAccounts: []` on a copy; `pin` writes `claudeAccount` (`""` is the main login only); `list` writes 1 to `maxMembers` ids, in order, to take turns on. Sessions already running keep their login. `confirm` names accounts the person just confirmed are theirs alone, recorded (with consent to the current notice) before the choice is written, as the desktop's confirmation dialog does; the phone asks before a list gains a signed-in account whose `confirmed` is false. Emits the desktop's `projects-changed`. Out-queue |
+| `{ "t": "codexAccounts" }` | `{ "t": "codexAccounts", "ok": true, "accounts": [CodexAccount…] }` — what the desktop's project menu › Codex account submenu reads: every Codex login the Mac knows, the main login (`id: "default"`) first and then each account added in Settings › Accounts & usage › Codex. The phone shows its Codex Account menu only once an account beyond the main login exists, and never for an SSH project, whose agents run under the far host's login. Reading it opens each account's login, so the reply arrives on the out-queue. Usage per account comes from `limits` (`codex` for the main login, `codex:<id>` for an added one). Only when `features` has `"codexAccounts"` |
+| `{ "t": "setCodexAccount", "project": "<name>", "account": "<id>"\|""\|null }` | `{ "t": "setCodexAccount", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets which login new Codex sessions in the project use, reusing the desktop's `set_codex_account`, which writes `codexAccount` in the project's own YAML: an account's id, `""` for the main login, or `null` to remove the key so a copy follows its parent again. On a project with no parent `""` removes the key too. Sessions already running keep their login, and a resumed conversation goes back to the account it began on. Emits the desktop's `projects-changed`. Out-queue |
 | `{ "t": "sidebarCreateFolder", "name": "<folder>" }` | `{ "t": "sidebarCreateFolder", "ok": true, "order": […], "groups": [ProjectFolder…] }` / `{ "ok": false, "error": "…" }` — creates an empty sidebar folder and appends it to the top-level order. The reply carries the **updated** sidebar (same shape as `sidebar`) so the requesting phone re-renders; the desktop learns of the change via the emitted `projects-changed` (as the duplicate flow's group write does). See the sidebar folder ops note below |
 | `{ "t": "sidebarRenameFolder", "name": "<folder>", "newName": "<new>" }` | `{ "t": "sidebarRenameFolder", "ok": true, "order": […], "groups": [ProjectFolder…] }` / `{ "ok": false, "error": "…" }` — renames the folder matched by `name` (exact, then case-insensitive) |
 | `{ "t": "sidebarDeleteFolder", "name": "<folder>" }` | `{ "t": "sidebarDeleteFolder", "ok": true, "order": […], "groups": [ProjectFolder…] }` / `{ "ok": false, "error": "…" }` — deletes the folder; its member projects spill back into the top-level order at the folder's former slot (they are **not** removed) |
@@ -2003,7 +2006,7 @@ One reminder per limit and window; setting one again replaces it. Only when
 | Request | Reply |
 |---|---|
 | `{ "t": "limitReminders" }` | `{ "t": "limitReminders", "ok": true, "reminders": [LimitReminder…] }` |
-| `{ "t": "setLimitReminder", "limit": "claude:<account>"\|"codex", "window": "fiveHour"\|"weekly", "resetsAt": <unix SECONDS>, "name": "<what the row is called>" }` | the same frame with the new list, or `"ok": false, "error": "…"` and the unchanged list — a window that has already reset, or an unknown window. `limit` is the key of the `limits` map; `resetsAt` is the window's `resetsAt` as the `limits` frame gave it; `name` is the title the banner and notification show. |
+| `{ "t": "setLimitReminder", "limit": "claude:<account>"\|"codex"\|"codex:<account>", "window": "fiveHour"\|"weekly", "resetsAt": <unix SECONDS>, "name": "<what the row is called>" }` | the same frame with the new list, or `"ok": false, "error": "…"` and the unchanged list — a window that has already reset, or an unknown window. `limit` is the key of the `limits` map; `resetsAt` is the window's `resetsAt` as the `limits` frame gave it; `name` is the title the banner and notification show. |
 | `{ "t": "clearLimitReminder", "limit": "…", "window": "…" }` | the same frame with the new list (clearing one that isn't set is not an error) |
 
 **LimitReminder**: `{ "limit": "claude:work", "window": "fiveHour", "resetsAt": 1793300000, "name": "Work" }`.
@@ -3159,6 +3162,9 @@ claudeAccount?: string    // the one Claude account new sessions always use; "" 
 claudeAccounts?: [string] // the project's own ordered list to take turns on. [] on a duplicate means the main
                           // accounts rather than its parent's choice. Neither key: an original uses the main
                           // accounts, a duplicate follows its parent's keys
+codexAccount?: string     // the Codex account new sessions use; "" is the main login, and so is an account that
+                          // was removed. Present only when the project's YAML sets it. Absent: a duplicate
+                          // follows its parent's key, anything else uses the main login
 workStatus?: { state: "in_progress"|"blocked"|"done"|"custom", label?: string, emoji?: string, note?: string, since: unix MILLIS }
                           // a status the person set on the project ("what I want done with it"), unlike
                           // statusEntries, which is what the agent is doing. A custom one carries its own label
@@ -3221,6 +3227,17 @@ confirmed: bool     // confirmed as the person's own; needed before it takes tur
 sameAs?: string     // the earlier account (main login first) signed in as the same Claude account, after a
                     // /login inside this one picked it: its usage shows on that account's card, and a menu row
                     // says "Same login as <that account>". OMITTED otherwise
+```
+
+**CodexAccount** (from `codexAccounts`):
+```
+id: string          // "default" is the main login; any other id is an account added on the Mac
+label?: string      // the name given on the Mac; absent for the main login, which the phone calls "Main login"
+signedIn: bool
+email: string       // "" when unknown, or for an API key
+plan: string        // "Plus", "Pro", "Business", "API key", … for display; "" when unknown
+sameAs?: string     // the earlier account (main login first) signed in as the same ChatGPT account and workspace:
+                    // its usage shows on that account's card. OMITTED otherwise
 ```
 
 **ClaudeSwitching** (from `claudeAccounts`):
@@ -3476,16 +3493,17 @@ No project is named. Empty (no agent time) shows no card.
 **UsageBreakdown**: `{ key, label, sessions, tokens: TokenUsage, provider?, fast?, longContext? }`. `provider` is set on `models` rows only; `fast: true` marks a model row that ran in fast mode (priced at the model's fast multiplier) and `longContext: true` one billed at the model's long-context rates (Claude Haiku 5.5 requests whose prompt, cache reads and writes included, passes 100K tokens: every bucket at 5×); each is omitted otherwise, so one model can appear more than once.
 Cost is **estimated on the phone** from `models` using per-model list prices with cache reads, 5-minute and 1-hour cache writes priced separately, matching the desktop. Each day is priced the same way from `daily[].models`, which the phone reads for its Token activity widget: while a list with usage rows is on screen and the widget is on the Home Screen, it asks for `{ days: 30, machine: "all" }` at most every 15 minutes per Mac. No cost field is sent.
 
-**AgentLimits** (the `limits` reply) — a map keyed `"codex"` or `"claude:<accountId>"`:
+**AgentLimits** (the `limits` reply) — a map keyed `"claude:<accountId>"`, `"codex"` for Codex's main login, or `"codex:<accountId>"` for a Codex account added on the Mac:
 ```
 provider:  "claude" | "codex"
-accountId: string?          // Claude only (its config-dir account, often "default"); OMITTED for Codex
+accountId: string?          // the account it is for: Claude's config-dir account, often "default", or an added
+                            // Codex account; OMITTED for Codex's main login
 label:     string?          // Codex plan ("pro"), Claude model display name — OMITTED when unknown
 fiveHour:  { usedPercent: 0..100, resetsAt: unix SECONDS } ?   // OMITTED, never null
 weekly:    { usedPercent: 0..100, resetsAt: unix SECONDS } ?   // OMITTED, never null
 updatedAt: unix MILLIS      // NOT seconds — the units differ inside one object
 noFiveHour: true?           // the plan has a weekly window and no 5-hour one — OMITTED when false
-identity:  string?          // Claude only: the account the reading was taken as. Opaque; a client ignores it
+identity:  string?          // the account the reading was taken as. Opaque; a client ignores it
 ```
 Invariants: `usedPercent` is not clamped, so values above 100 occur — clamp only a
 progress bar, never the number or the verdict. `resetsAt: 0` means unknown. A window
@@ -3590,7 +3608,7 @@ title: string
 preview: string       // the opening prompt; "" when it would only restate the title
 updatedAt: unix MILLIS   // last activity; 0 when unknown
 gitBranch?: string    // the branch it ran on
-account?: string      // the Claude account it resumes on, by name; absent for the main login
+account?: string      // the Claude or Codex account it resumes on, by name; absent for the main login
 openIn?: string       // the live tab already holding it (a Terminal id): for Claude and
                       // Codex the tab's live conversation; for the others, the one
                       // the tab was resumed into
@@ -3635,6 +3653,7 @@ canTitle: bool   // … and Use conversation title (a renamed agent tab with a c
 closesWhenDone: bool // waits for its agent to finish, then closes by itself (absent = false); `keepTerminal` takes it back
 canSwitchAccount: bool // … and Claude account (a Claude tab on this Mac, not over SSH)
 claudeAccount?: string // with canSwitchAccount: the account the tab runs as ("default" is the main login)
+codexAccount?: string  // a Codex tab, not over ssh: the Codex account it runs as ("default" is the main login)
 switchingTo?: string   // while the tab moves to another account: that account's name
 switchedFrom?: string  // … and the terminal id the tab ran before, which a phone showing it follows here
 limitStop?: LimitStop  // a Claude tab whose turn stopped at a usage limit, while that still holds

@@ -2,7 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { needsAllowing } from "../claudeOrgAccount";
 import { MAIN_LOGIN, accountLabel, skipChip } from "../claudePoolText";
 import { MAIN_POOL, pendingSuggestion, poolForProjectKey, type ClaudePool } from "../store/claudePool";
-import { ClaudeAccountListRow, type AccountChip } from "./ClaudeAccountListRow";
+import { AccountListRow, type AccountChip } from "./AccountListRow";
 import { ClaudeSortableAccountRow } from "./ClaudeSortableAccountRow";
 import { SettingsRow } from "./SettingsRow";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
@@ -11,7 +11,7 @@ import { SortableList } from "./ui/SortableList";
 import { Toggle } from "./ui/Toggle";
 
 export type ClaudeAccountSummary = Pick<
-  ComponentProps<typeof ClaudeAccountListRow>,
+  ComponentProps<typeof AccountListRow>,
   "label" | "signedIn" | "planLabel" | "detail"
 >;
 
@@ -156,7 +156,7 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
           <div>
             <div className={HEADING}>Not taking turns</div>
             {others.map((id) => (
-              <ClaudeAccountListRow
+              <AccountListRow
                 key={id}
                 {...summary(id)}
                 chips={[]}

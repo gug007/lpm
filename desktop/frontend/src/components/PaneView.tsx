@@ -28,6 +28,7 @@ import { RenameModal } from "./RenameModal";
 import { EmojiMark } from "./EmojiMark";
 import { TabContextMenu } from "./terminal/TabContextMenu";
 import { TabClaudeAccountRow } from "./terminal/TabClaudeAccountRow";
+import { TabCodexAccountRow } from "./terminal/TabCodexAccountRow";
 import { tabPopup } from "../popup/tabPopup";
 import { AppTabView } from "../popup/AppTabView";
 import { findActionByPath } from "../actionTree";
@@ -44,7 +45,7 @@ import { ConversationViewToggle } from "./conversation/ConversationViewToggle";
 import { conversationSessionOf, useAgentTabView } from "../conversation/agentTabView";
 import type { ForkMark } from "../conversation/forkMarks";
 import { useClaudeSwitches } from "../store/claudeSwitches";
-import { isClaudeTab } from "../claudeTab";
+import { isClaudeTab, isCodexTab } from "../claudeTab";
 import { useHasClaudeAccounts } from "../hooks/useHasClaudeAccounts";
 import { ServiceTabContextMenu } from "./terminal/ServiceTabContextMenu";
 import { ServiceExitBar } from "./terminal/ServiceExitBar";
@@ -795,6 +796,8 @@ function PaneViewImpl(props: PaneViewProps) {
                     account={
                       switchAccount && isClaudeTab(t) ? (
                         <TabClaudeAccountRow projectName={projectName} terminalId={t.id} />
+                      ) : isCodexTab(t) ? (
+                        <TabCodexAccountRow projectName={projectName} terminalId={t.id} />
                       ) : undefined
                     }
                     popup={t.kind === "app" ? undefined : tabPopup(newTabProject, t.actionName)}

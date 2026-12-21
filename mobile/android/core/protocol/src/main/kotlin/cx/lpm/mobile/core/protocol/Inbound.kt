@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.model.BackgroundRunSummary
 import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.ClaudeAccounts as ClaudeAccountsReply
+import cx.lpm.mobile.core.model.CodexAccounts as CodexAccountsReply
 import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.ComposerAction
@@ -282,6 +283,8 @@ sealed interface Inbound {
     data class SetAutoPull(val project: String, val error: String?) : Inbound
     data class ClaudeAccounts(val accounts: ClaudeAccountsReply?) : Inbound
     data class SetClaudeAccount(val project: String, val error: String?) : Inbound
+    data class CodexAccounts(val accounts: CodexAccountsReply?) : Inbound
+    data class SetCodexAccount(val project: String, val error: String?) : Inbound
 
     // A folder create/rename/delete/move or pin reply, carrying the updated sidebar on success.
     data class SidebarMutation(

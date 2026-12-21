@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="claudeaccount_title">Claude Account</string>
+    <string name="codexaccount_title">Codex Account</string>
     <string name="claudeaccount_selected">selected</string>
     <string name="claudeaccount_same_as_parent">Same as parent</string>
     <string name="claudeaccount_main_accounts">Main accounts</string>

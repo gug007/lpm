@@ -123,12 +123,15 @@ pub struct Spawn {
     /// The account the session runs as, as usage is filed (`default` for the
     /// main login); None for remote projects.
     pub account: Option<String>,
+    /// Claude has the conversation the session continues, and `account` holds it.
+    pub resumes: bool,
 }
 
 fn inherit() -> Spawn {
     Spawn {
         env: ClaudeEnv::Inherit,
         account: Some(config::ambient_limits_account()),
+        resumes: false,
     }
 }
 
@@ -136,6 +139,7 @@ fn on(id: &str) -> Spawn {
     Spawn {
         env: env_for(id),
         account: Some(id.to_string()),
+        resumes: false,
     }
 }
 
@@ -218,6 +222,7 @@ fn resumed(resume: Option<(&str, &str)>) -> Option<Spawn> {
     Some(Spawn {
         env: dir.kind.env(),
         account: Some(dir.id),
+        resumes: true,
     })
 }
 
@@ -227,6 +232,7 @@ fn pinned(id: &str) -> Spawn {
     Spawn {
         env: config::claude_env_for_account(Some(id)),
         account: Some(known_id.unwrap_or_else(|| MAIN_LOGIN.into())),
+        resumes: false,
     }
 }
 
@@ -262,6 +268,7 @@ pub fn spawn_env(project: &str, resume: Option<(&str, &str)>, switching: bool) -
         return Spawn {
             env: ClaudeEnv::Inherit,
             account: None,
+            resumes: false,
         };
     }
     if let Some(spawn) = resumed(resume) {
@@ -350,27 +357,8 @@ pub fn log_out(id: &str) {
         return;
     };
     let mut cmd = crate::shellpath::cli_command("claude", &["auth".into(), "logout".into()]);
-    cmd.env(config::CLAUDE_CONFIG_DIR_ENV, &dir)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    let Ok(mut child) = cmd.spawn() else {
-        return;
-    };
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
-    loop {
-        match child.try_wait() {
-            Ok(None) if std::time::Instant::now() < deadline => {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            Ok(None) | Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return;
-            }
-            Ok(Some(_)) => return,
-        }
-    }
+    cmd.env(config::CLAUDE_CONFIG_DIR_ENV, &dir);
+    crate::osproc::succeeds_within(cmd, std::time::Duration::from_secs(15));
 }
 
 // ---- shared state ------------------------------------------------------------

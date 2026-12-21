@@ -5,9 +5,7 @@
 //! only while it holds fewer than were asked for.
 use crate::agent_last_answer_codex::{codex_answers, codex_rollout_path};
 use crate::agent_last_answer_opencode::opencode_answers;
-use crate::agent_session_titles::{
-    codex_home, parse_provider, validate_project_name, AgentProvider,
-};
+use crate::agent_session_titles::{parse_provider, validate_project_name, AgentProvider};
 use crate::agent_usage::timestamp_millis;
 use crate::config;
 use serde::Serialize;
@@ -96,7 +94,7 @@ fn locate(project_name: &str, provider: &str, session_id: &str) -> Result<Answer
             Answers::Claude(crate::claude_dirs::transcript_for(&project, session_id))
         }
         AgentProvider::Codex => Answers::Codex {
-            home: codex_home(),
+            home: crate::codex_accounts::home_of_session(session_id),
             session_id: session_id.to_string(),
         },
         AgentProvider::OpenCode => Answers::OpenCode(

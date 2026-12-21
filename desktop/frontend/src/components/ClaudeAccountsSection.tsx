@@ -1,31 +1,29 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { copyToClipboard } from "../copyToClipboard";
+import { useEffect, useState } from "react";
 import { toast } from "../notifications/toast";
 import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
 import { useAccountUsage } from "../hooks/useAccountUsage";
 import { rowProps } from "../settings-registry";
 import type { ClaudeAccount } from "../types";
-import { ClaudeAccountListRow } from "./ClaudeAccountListRow";
-import { ClaudeAccountMenu } from "./ClaudeAccountMenu";
+import { AccountDetail } from "./AccountDetail";
+import { AccountListRow } from "./AccountListRow";
+import { AccountRowMenu } from "./AccountRowMenu";
 import { ClaudeAccountsSetupGuide } from "./ClaudeAccountsSetupGuide";
-import { ClaudeAddAccountModal } from "./ClaudeAddAccountModal";
-import { ClaudeLoginModal } from "./ClaudeLoginModal";
+import { AddAccountModal } from "./AddAccountModal";
+import { AccountLoginModal } from "./AccountLoginModal";
 import { ClaudeOrgAskRow } from "./ClaudeOrgAskRow";
 import { ClaudeOtherMachinesNote } from "./ClaudeOtherMachinesNote";
-import { ClaudeSameLoginNotice } from "./ClaudeSameLoginNotice";
+import { SameLoginNotice } from "./SameLoginNotice";
 import { ClaudeSwitchingControls } from "./ClaudeSwitchingControls";
 import { ClaudeTurnOrder, type ClaudeAccountSummary } from "./ClaudeTurnOrder";
 import { PlusIcon } from "./icons";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
-import { BTN_SECONDARY, BTN_SECONDARY_SM } from "./ui/buttons";
+import { ShellProfileNote } from "./ShellProfileNote";
+import { BTN_SECONDARY, BTN_SECONDARY_SM, BTN_SIGN_IN } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useRowReach } from "./settings/settingsTarget";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { sameLoginOf, sharedLogins } from "../store/accounts";
-
-const BTN_SIGN_IN =
-  "rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-[11px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85";
 
 /** Settings › Accounts & usage › Claude: every account lpm knows on the machine
  *  Settings shows, adding, renaming or removing them, and whether and in what
@@ -33,7 +31,7 @@ const BTN_SIGN_IN =
 export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource }) {
   const shows = useRowReach();
   const { accounts, statuses, usage, pool } = source;
-  const usageOf = useAccountUsage(source.host);
+  const usageOf = useAccountUsage(source.host, "claude");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -71,24 +69,14 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
     return other && nameOf(other);
   };
 
-  const copyId = async (id: string) => {
-    if (await copyToClipboard(id)) toast.success("Account id copied");
-  };
-
-  const detailFor = (id: string): ReactNode => {
-    if (!signedInOf(id)) return "Not signed in";
-    const email = poolAccount(id)?.email || statuses[id]?.email || "Signed in";
-    const projects = usage[id] ?? [];
-    if (projects.length === 0) return email;
-    return (
-      <>
-        {email} ·{" "}
-        <span title={`Used by ${projects.join(", ")}`}>
-          {projects.length} project{projects.length === 1 ? "" : "s"}
-        </span>
-      </>
-    );
-  };
+  const detailFor = (id: string, sharedWith?: string) => (
+    <AccountDetail
+      signedIn={signedInOf(id)}
+      email={poolAccount(id)?.email || statuses[id]?.email}
+      projects={usage[id]}
+      sameAsName={sharedWith}
+    />
+  );
 
   const summary = (id: string): ClaudeAccountSummary => ({
     label: nameOf(id),
@@ -102,12 +90,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
     const sameAs = statuses[id]?.sameAs;
     return {
       ...summary(id),
-      detail: (
-        <>
-          {detailFor(id)}
-          {sameAs && <span className="text-[var(--accent-amber-text)]"> · same login as {nameOf(sameAs)}</span>}
-        </>
-      ),
+      detail: detailFor(id, sameAs && nameOf(sameAs)),
       usage: signedInOf(id) ? usageOf(id) : null,
       rename:
         extra && renaming === id
@@ -120,10 +103,9 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
             }
           : undefined,
       menu: extra ? (
-        <ClaudeAccountMenu
-          label={extra.label}
+        <AccountRowMenu
+          account={extra}
           onRename={() => setRenaming(id)}
-          onCopyId={() => void copyId(id)}
           onRemove={() => setConfirmDelete(extra)}
         />
       ) : undefined,
@@ -153,11 +135,11 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         <ClaudeAccountsSetupGuide accounts={accounts} statuses={statuses} usage={usage} pool={pool} />
         <SettingsRow {...rowProps("ai.accounts")}>{null}</SettingsRow>
         {sharedLogins(logins, statuses).map((ids) => (
-          <ClaudeSameLoginNotice key={ids[0]} names={ids.map(nameOf)} />
+          <SameLoginNotice key={ids[0]} tool="claude" names={ids.map(nameOf)} />
         ))}
         <div>
           {logins.map((id) => (
-            <ClaudeAccountListRow
+            <AccountListRow
               key={id}
               {...accountProps(id)}
               chips={[]}
@@ -193,15 +175,10 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         )}
       </SettingsSection>
       {configDirSet && (
-        <div className="mt-3 flex items-start gap-2 px-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
-          <span className="mt-px shrink-0 rounded border border-[var(--border)] px-1.5 py-px font-medium uppercase tracking-wide">
-            Note
-          </span>
-          <p>
-            Remove a manually set <code className="text-[var(--text-secondary)]">CLAUDE_CONFIG_DIR</code> from your
-            shell profile. Login shells re-source it and override project accounts.
-          </p>
-        </div>
+        <ShellProfileNote>
+          Remove a manually set <code className="text-[var(--text-secondary)]">CLAUDE_CONFIG_DIR</code> from your shell
+          profile. Login shells re-source it and override project accounts.
+        </ShellProfileNote>
       )}
 
       <ConfirmDialog
@@ -237,7 +214,8 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
       />
 
       {adding && (
-        <ClaudeAddAccountModal
+        <AddAccountModal
+          tool="claude"
           takenNames={["Main login", ...accounts.map((a) => a.label)]}
           onClose={() => setAdding(false)}
           onAdd={async (label) => {
@@ -253,7 +231,8 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
       )}
 
       {loginAccount && (
-        <ClaudeLoginModal
+        <AccountLoginModal
+          tool="claude"
           account={loginAccount}
           startLogin={source.startLogin}
           status={{

@@ -9,7 +9,6 @@
 //! so a page is bounded at every step: enumerating candidates costs a directory
 //! stat or one indexed query, and only the newest `limit` of them are opened.
 //! What "opening" means is each store's own problem; see their modules.
-use crate::agent_session_titles::codex_home;
 use crate::agent_sessions_claude as claude;
 use crate::agent_sessions_codex as codex;
 use crate::agent_sessions_cursor as cursor;
@@ -40,8 +39,8 @@ pub(crate) struct AgentSessionSummary {
     /// Last write, in epoch milliseconds.
     pub updated_at: i64,
     pub git_branch: Option<String>,
-    /// The Claude account whose config dir holds the conversation, which is
-    /// where resuming it runs (`default` for the main login).
+    /// The Claude or Codex account whose folder holds the conversation, which
+    /// is where resuming it runs (`default` for the main login).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
 }
@@ -80,15 +79,7 @@ pub fn list_agent_sessions(
         );
         scan_page(&candidates, needle, limit, claude::summary)
     };
-    // Codex stops at the page size with no way to tell a full page from an
-    // exhausted store.
-    let codex = || {
-        let rows = codex::summaries(&codex_home(), root, needle, limit);
-        StorePage {
-            more: rows.len() >= limit,
-            rows,
-        }
-    };
+    let codex = || codex::page(&crate::codex_accounts::homes(), root, needle, limit);
     let gemini = || gemini::page(crate::agentdirs::gemini_dir(), root, needle, limit);
     let opencode = || opencode::page(crate::agentdirs::opencode_data_dir(), root, needle, limit);
     let cursor = || cursor::page(crate::agentdirs::cursor_dir(), root, needle, limit);

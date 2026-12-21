@@ -27,6 +27,8 @@ data class TerminalInfo(
     // account the tab runs as.
     val canSwitchAccount: Boolean = false,
     val claudeAccount: String? = null,
+    // A Codex tab: the account it runs as. Null from an older Mac.
+    val codexAccount: String? = null,
     // While the tab moves to another account: that account's name, and the terminal
     // the tab ran before, which a screen showing it follows here.
     val switchingTo: String? = null,
@@ -60,6 +62,7 @@ data class TerminalInfo(
             closesWhenDone = o.bool("closesWhenDone") ?: false,
             canSwitchAccount = o.bool("canSwitchAccount") ?: false,
             claudeAccount = o.string("claudeAccount"),
+            codexAccount = o.string("codexAccount"),
             switchingTo = o.string("switchingTo"),
             switchedFrom = o.string("switchedFrom"),
             limitStop = LimitStop.parse(o.obj("limitStop")),
