@@ -97,6 +97,8 @@ fun AgentAskMcpForm(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         header()
+        val folded = ask.read.dialog?.folded ?: 0
+        if (folded > 0) AgentAskFolded(folded)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 form.message,

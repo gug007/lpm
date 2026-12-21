@@ -30,6 +30,7 @@ struct ConversationAskMcpForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            if let folded = read.dialog?.folded, folded > 0 { ConversationAskFolded(rows: folded) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(form.message)
                     .font(.subheadline.weight(.semibold))

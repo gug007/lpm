@@ -6176,6 +6176,7 @@ fn send_alert_pushes(
     client: &reqwest::blocking::Client,
     relay: &str,
     hub: &RemoteHub,
+    app: &AppHandle,
     server_id: &str,
     project: &str,
     project_label: &str,
@@ -6193,7 +6194,7 @@ fn send_alert_pushes(
             if answer::reads_dialog(&job.actions) {
                 let choices = answer::offers_choices(&job.actions);
                 let agent = crate::agentkind::AgentKind::of_key(&job.key).map(|k| k.name());
-                let read = dialog::for_alert(hub, &job.terminal_id, choices, agent);
+                let read = dialog::for_alert(hub, app, &job.terminal_id, choices, agent);
                 job.actions = answer::with_dialog(job.actions, read.as_ref());
                 if let Some(read) = read {
                     detail["dialog"] = read;
@@ -6280,6 +6281,7 @@ fn spawn_deferred_codex_pushes(
             client,
             &relay,
             &hub,
+            &app,
             &server_id,
             &project,
             &project_label,
@@ -6445,7 +6447,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
         return;
     }
 
-    let (hub, project) = (hub.clone(), project.to_string());
+    let (hub, app, project) = (hub.clone(), app.clone(), project.to_string());
     std::thread::spawn(move || {
         let Some(client) = relay_client() else {
             return;
@@ -6455,6 +6457,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
             client,
             &relay,
             &hub,
+            &app,
             &server_id,
             &project,
             &project_label,

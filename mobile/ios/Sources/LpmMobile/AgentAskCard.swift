@@ -53,6 +53,8 @@ struct AgentAskCard: View {
     private var error: String? { store.errors[read.terminalId] }
     private var busy: Bool { picking != nil || answered }
     private var acting: Bool { store.acting.contains(read.terminalId) }
+    /// The boxes on their way to the Mac: the rest of the question stays live meanwhile.
+    private var ticks: AgentAskTicks? { store.ticks[read.terminalId] }
     private var inConversation: Bool { header != nil }
     /// The form's tabs, note and keys work here: in a conversation, on a Mac that reads them.
     private var formOn: Bool { inConversation && store.formAvailable }
@@ -73,11 +75,13 @@ struct AgentAskCard: View {
                 ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
                     .disabled(busy || acting)
             }
+            if dialog.folded > 0 { ConversationAskFolded(rows: dialog.folded) }
             let heading = title ?? dialog.question
             if !heading.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(heading)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(clampDetails ? 12 : nil)
                         .fixedSize(horizontal: false, vertical: true)
                     if let counts {
                         DiffStat(added: counts.added, removed: counts.removed)
@@ -149,7 +153,7 @@ struct AgentAskCard: View {
                     .disabled(busy || acting)
             }
             // A question asked before the agent starts has no wait to be reminded of.
-            if !answered, error == nil, !read.key.isEmpty {
+            if !answered || ticks != nil, error == nil, !read.key.isEmpty {
                 AgentRemindLater(read: read, question: title ?? dialog.question)
             }
             if let error {
@@ -157,7 +161,7 @@ struct AgentAskCard: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if answered {
+            } else if answered, ticks == nil {
                 Label("Sent", systemImage: "checkmark")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -238,7 +242,10 @@ struct AgentAskCard: View {
     private func optionButton(_ option: AgentDialogOption, inBox: String?) -> some View {
         let words = inConversation ? ConversationAsk.optionText(option) : (label: option.label, recommended: false)
         let meaning = self.meaning(option)
-        let option = Self.marking(option, inBox: inBox)
+        let option = marking(option, inBox: inBox)
+        let submits = option.key == AgentDialogOption.submitKey
+        let follows = ticks?.open == true && (option.boxed || submits)
+        let sending = !option.toggles && (picking == option.key || (submits && ticks?.submits == true))
         // The answer Enter would pick carries the card's amber, or in a pick-many
         // question the ticked ones, as the desktop's card rings them.
         let on = inConversation && (option.boxed ? option.checked == true : option.selected)
@@ -276,7 +283,7 @@ struct AgentAskCard: View {
                     }
                 }
                 Spacer(minLength: 4)
-                if picking == option.key {
+                if sending {
                     ProgressView().controlSize(.small)
                 } else if let checked = option.checked, !option.typed {
                     Image(systemName: checked ? "checkmark.square.fill" : "square")
@@ -286,7 +293,7 @@ struct AgentAskCard: View {
                     Image(systemName: typedSymbol(option))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                } else if inConversation && option.selected && option.key != Self.submitKey {
+                } else if inConversation && option.selected && !submits {
                     Image(systemName: "arrow.turn.down.left")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -307,9 +314,9 @@ struct AgentAskCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(busy || acting)
-        .opacity(busy && picking != option.key ? 0.5 : 1)
-        .accessibilityLabel(option.key == Self.submitKey ? words.label : "Option \(option.key): \(words.label)")
+        .disabled((busy || acting) && !follows)
+        .opacity(busy && !sending && ticks?.open != true ? 0.5 : 1)
+        .accessibilityLabel(submits ? words.label : "Option \(option.key): \(words.label)")
         .accessibilityValue([option.boxed ? (option.checked == true ? "Ticked" : "Not ticked") : "",
                              words.recommended ? "Recommended" : "",
                              inConversation && option.chosen ? "Your answer" : "",
@@ -319,22 +326,19 @@ struct AgentAskCard: View {
     }
 
     /// The text box the message box writes for stands as the one picked, outside a
-    /// pick-many question.
-    private static func marking(_ option: AgentDialogOption, inBox: String?) -> AgentDialogOption {
-        guard let inBox, option.checked == nil else { return option }
+    /// pick-many question, and a box shows the tick on its way to the Mac.
+    private func marking(_ option: AgentDialogOption, inBox: String?) -> AgentDialogOption {
         var marked = option
-        marked.selected = option.key == inBox
+        if let ticks { marked.checked = ticks.shown(option) }
+        if let inBox, option.checked == nil { marked.selected = option.key == inBox }
         return marked
     }
-
-    /// The key a pick-many question's `submit` types: Tab, shown as ⇥.
-    private static let submitKey = "\t"
 
     /// The number that picks an option: in the sidebar's amber, or in a conversation
     /// plain unless `on`, as the desktop card draws it.
     @ViewBuilder
     private func keyCap(_ key: String, on: Bool) -> some View {
-        let key = key == Self.submitKey ? "⇥" : key
+        let key = key == AgentDialogOption.submitKey ? "⇥" : key
         if inConversation {
             Text(key)
                 .font(.caption.weight(.semibold))

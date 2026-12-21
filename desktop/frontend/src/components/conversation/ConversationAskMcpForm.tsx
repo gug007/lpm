@@ -16,7 +16,16 @@ const INPUT =
 // work on, and then takes its words, its pick from a list or its yes or no.
 // Words typed go to the terminal when ↵ sets them, or before whatever is done
 // next; Accept sends the form, Decline turns it down.
-export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: (action: McpFormAction) => void }) {
+// `busy` while an accepted one is on its way.
+export function ConversationAskMcpForm({
+  form,
+  busy = false,
+  onAct,
+}: {
+  form: McpForm;
+  busy?: boolean;
+  onAct: (action: McpFormAction) => void;
+}) {
   const [draft, setDraft] = useState<{ label: string; text: string } | null>(null);
   const current = form.fields.find((field) => field.current);
   const typed = draft && current?.kind === "text" && draft.label === current.label ? draft.text : null;
@@ -127,10 +136,10 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
         )}
       </div>
       <div className={`flex flex-wrap gap-1.5 ${PINNED}`}>
-        <button type="button" className={MAIN} onClick={() => act({ kind: "accept" })}>
-          Accept
+        <button type="button" className={MAIN} disabled={busy} onClick={() => act({ kind: "accept" })}>
+          {busy ? "Sending…" : "Accept"}
         </button>
-        <button type="button" className={OTHER} onClick={() => act({ kind: "decline" })}>
+        <button type="button" className={OTHER} disabled={busy} onClick={() => act({ kind: "decline" })}>
           Decline
         </button>
       </div>

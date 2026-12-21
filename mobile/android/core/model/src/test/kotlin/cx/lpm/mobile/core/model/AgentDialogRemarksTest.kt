@@ -29,5 +29,16 @@ class AgentDialogRemarksTest {
                         {"key": "2", "label": "No", "typed": false}]}"""
         )
         assertEquals(emptyList<String>(), dialog.remarks)
+        assertEquals(0, dialog.folded)
+    }
+
+    @Test
+    fun `reads how much of its start is cut off`() {
+        val dialog = parse(
+            """{"id": "0123456789abcdef", "question": "33. The receipt page", "details": [], "folded": 6,
+            "options": [{"key": "1", "label": "Payment", "typed": false, "selected": true},
+                        {"key": "2", "label": "Cart", "typed": false}]}"""
+        )
+        assertEquals(6, dialog.folded)
     }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { sameDialog } from "../agentDialog";
 import { readAgentDialog, useAgentDialog, writeAgentDialog } from "../agentDialogScreen";
+import { stillAnswers } from "../agentDialogTicks";
 import { asWritten, forgetOwnAnswers, noteOwnAnswer } from "../conversation/ownAnswer";
 import { toast } from "../notifications/toast";
 import { clearAskAnswer, dropAskAnswer, settleAskAnswer, useAskAnswer } from "../store/askAnswer";
@@ -18,7 +18,9 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
   const dialog = useAgentDialog(target ? terminalId : null);
 
   useEffect(() => {
-    if (target && !sameDialog(dialog ?? readAgentDialog(terminalId), target.dialog)) clearAskAnswer(terminalId);
+    if (!target) return;
+    const now = dialog ?? readAgentDialog(terminalId);
+    if (!now || !stillAnswers(now, target.dialog, target.option)) clearAskAnswer(terminalId);
   }, [target, dialog, terminalId]);
   useEffect(
     () => () => {

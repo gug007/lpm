@@ -99,11 +99,6 @@ impl Grid {
         self.track_faint = true;
     }
 
-    /// The screen's rows as drawn, faint cells and all, on a grid that tracks them.
-    pub fn drawn_rows(&self) -> Vec<String> {
-        self.screen.iter().map(|row| row.text_with(false)).collect()
-    }
-
     /// The text on screen row `row` left of its first highlighted cell, or None
     /// when none is.
     pub fn unlit_before(&self, row: usize) -> Option<String> {
@@ -116,7 +111,9 @@ impl Grid {
         let Some(row) = self.screen.get(row) else {
             return String::new();
         };
+        let own = self.own_cols();
         let mut cols = row.lit.clone();
+        cols.retain(|col| *col < own);
         cols.sort_unstable();
         cols.dedup();
         cols.into_iter()

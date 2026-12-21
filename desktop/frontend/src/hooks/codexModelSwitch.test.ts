@@ -17,6 +17,7 @@ vi.mock("../components/InteractivePane", () => ({
   hasInteractivePaneSession: () => true,
   isInteractivePaneSessionDead: () => false,
 }));
+vi.mock("../components/terminal/unfoldDialog", () => ({ unfoldDialog: async () => false }));
 
 import { applyCodex } from "./codexModelSwitch";
 

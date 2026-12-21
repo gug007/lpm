@@ -114,6 +114,27 @@ fn tail_on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
     .unwrap_or_default()
 }
 
+/// An agent soon draws a cut-off dialog again in a terminal that grew for it.
+const REDRAW_WAIT: Duration = Duration::from_millis(600);
+
+/// Makes room for the top of what `terminal` asks, where its screen is too short
+/// for it, and waits for the agent to draw it whole: an answer names the dialog it
+/// was given to, and the whole one is another.
+fn unfold(hub: &RemoteHub, app: &AppHandle, terminal: &str) {
+    let folded = || {
+        hub.on_screen(terminal, |grid| agent_dialog::folded_rows(&grid.drawn_rows()))
+            .unwrap_or(0)
+    };
+    let cut = folded();
+    if cut == 0 || !super::chat_size::unfold(app, terminal, cut) {
+        return;
+    }
+    let until = Instant::now() + REDRAW_WAIT;
+    while folded() > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(40));
+    }
+}
+
 fn dialog_json(dialog: &AgentDialog) -> Value {
     let mut out = json!(dialog);
     out["id"] = json!(agent_dialog::fingerprint(dialog));
@@ -132,6 +153,7 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     if let Some(entry) = waiting(app, project, terminal) {
         out["key"] = json!(entry.key);
         out["ts"] = json!(entry.timestamp);
+        unfold(hub, app, terminal);
         if let Some(dialog) = on_screen(hub, terminal) {
             out["dialog"] = dialog_json(&dialog);
             // A phone that predates MCP forms reads none of it: it shows the screen.
@@ -168,6 +190,11 @@ pub(super) fn still_shown(
     check(&dialog, shown, option)
 }
 
+/// Whether picking `option` on `terminal` now drops the answers already given.
+pub(super) fn drops_answers(hub: &RemoteHub, terminal: &str, option: &str) -> bool {
+    on_screen(hub, terminal).is_some_and(|dialog| agent_dialog::drops_answers(&dialog, option))
+}
+
 /// The writes that do `action` on the form `terminal` shows, while it still
 /// shows the dialog a phone was shown (`shown`, its id).
 pub(super) fn form_still_shown(
@@ -186,7 +213,7 @@ fn check_form(
     shown: &str,
     action: &FormAction,
 ) -> Result<Vec<String>, String> {
-    if agent_dialog::fingerprint(dialog) != shown {
+    if !agent_dialog::still_answers(dialog, shown, None) {
         return Err("The question changed. Check it again before answering.".into());
     }
     let note = matches!(action, FormAction::Note { .. });
@@ -260,7 +287,7 @@ fn check_input(
     text: &str,
     approve: bool,
 ) -> Result<Vec<String>, String> {
-    if agent_dialog::fingerprint(dialog) != shown {
+    if !agent_dialog::still_answers(dialog, shown, Some(option)) {
         return Err("The question changed. Check it again before answering.".into());
     }
     let found = dialog
@@ -288,12 +315,14 @@ const ALERT_READ: Duration = Duration::from_millis(1500);
 /// and then a tap can only open the tab.
 pub(super) fn for_alert(
     hub: &RemoteHub,
+    app: &AppHandle,
     terminal: &str,
     choices: bool,
     agent: Option<&str>,
 ) -> Option<Value> {
     let deadline = Instant::now() + ALERT_READ;
     loop {
+        unfold(hub, app, terminal);
         if let Some(dialog) = on_screen(hub, terminal) {
             return if choices {
                 choices_json(&dialog)
@@ -428,7 +457,7 @@ fn check_always(dialog: &AgentDialog, shown: &str, option: &str) -> Result<Strin
 }
 
 fn check(dialog: &AgentDialog, shown: &str, option: &str) -> Result<String, String> {
-    if agent_dialog::fingerprint(dialog) != shown {
+    if !agent_dialog::still_answers(dialog, shown, Some(option)) {
         return Err("The question changed. Check it again before answering.".into());
     }
     dialog

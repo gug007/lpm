@@ -55,10 +55,11 @@ export function withInputs(
   const open = !amend && below.slice(0, 4).some((row) => OPEN_HINT.test(row));
   const yes = options.findIndex((option) => !refuses(option));
   return options.map((option, i) => {
-    if (CHAT.test(option.label)) return { ...option, typed: true, chat: true };
     const next = options[i + 1];
-    const placeholder = PLACEHOLDER.test(option.label) || ((amend || open) && AMENDED_NO.test(option.label));
+    if (CHAT.test(option.label) && !(ask && next)) return { ...option, typed: true, chat: true };
     const own = next ? ruled[i + 1] && CHAT.test(next.label) : ask;
+    // Under the "Ask" tabs a box is drawn last: "Type something" above it is an answer.
+    const placeholder = (PLACEHOLDER.test(option.label) && (own || !ask)) || ((amend || open) && AMENDED_NO.test(option.label));
     const approves = plan && i === options.length - 1;
     if (!placeholder && !own && !approves) {
       const amends = amend && (i === yes || refuses(option));

@@ -22,7 +22,8 @@ const REPORT_HINT = /\s{2,}ctrl\+\S+(?: \S)? to report\b.*$/i;
 // Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
 const COUNT_HINT = /\s{3,}\d+ of \d+\s*$/;
 const LISTED = /^(?:[-*•]|\d{1,2}[.)])\s/;
-export const MAX_BODY_LINES = 24;
+// How far up a dialog goes that has nothing drawn over it.
+const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
 // A row this close to the screen's width was wrapped by the CLI itself, so the
 // indented row under it carries on the same label rather than describing it.
@@ -45,22 +46,36 @@ export function carriesOn(above: number, text: string, cols: number): boolean {
   return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
 }
 
-/** The rows above the options that say what is being asked, top first, up to
- *  where the dialog starts: a full-width rule, the transcript's last entry, or
- *  the "Ask" tabs, over which Claude only says where its plan goes.
- *  Blank rows and rules come back as "", so paragraphs stay apart. */
-export function readBody(lines: string[], first: number): string[] {
-  const body: string[] = [];
+/** The row over the dialog whose options start at `first`: the full-width rule
+ *  or the "Ask" tabs Claude draws over one, over which it only says where its
+ *  plan goes, however long the dialog is. Without either, the transcript's last
+ *  entry, or as far up as such a dialog reaches. -1 when `folded`: a dialog with
+ *  its top folded away takes the whole screen. */
+function rowOver(lines: string[], first: number, folded: boolean): number {
   let filled = 0;
-  for (let i = first - 1; i >= 0 && filled < MAX_BODY_LINES; i--) {
+  let reach = -1;
+  for (let i = first - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (SOLID_RULE.test(line) || ASK_TABS.test(line)) return i;
+    if (TRANSCRIPT_LINE.test(line)) return Math.max(i, reach);
+    const says = !isBlank(line) && !ANY_RULE.test(line) && !TIP.test(line) && !FORM_TABS.test(line);
+    if (says && ++filled === MAX_BODY_LINES) reach = i - 1;
+  }
+  return folded ? -1 : reach;
+}
+
+/** The rows above the options that say what is being asked, top first, up to
+ *  where the dialog starts. Blank rows and rules come back as "", so paragraphs
+ *  stay apart. */
+export function readBody(lines: string[], first: number, folded = false): string[] {
+  const over = rowOver(lines, first, folded);
+  const body: string[] = [];
+  for (let i = first - 1; i >= Math.max(over, 0); i--) {
     const line = lines[i];
     if (FORM_TABS.test(line)) body.splice(0, wrappedTabs(lines, i));
-    if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line) || ASK_TABS.test(line)) break;
+    if (i === over) break;
     if (isBlank(line) || ANY_RULE.test(line)) body.unshift("");
-    else if (!TIP.test(line) && !FORM_TABS.test(line)) {
-      body.unshift(line.trimEnd());
-      filled++;
-    }
+    else if (!TIP.test(line) && !FORM_TABS.test(line)) body.unshift(line.trimEnd());
   }
   return body;
 }
@@ -72,9 +87,9 @@ export function readBody(lines: string[], first: number): string[] {
 export function readRemarks(lines: string[], first: number, cols: number): string[] {
   const rows: string[] = [];
   let ruled = false;
-  for (let i = first - 1; i >= 0 && first - i <= MAX_BODY_LINES; i--) {
+  const over = rowOver(lines, first, false);
+  for (let i = first - 1; i > over; i--) {
     const line = lines[i];
-    if (SOLID_RULE.test(line) || TRANSCRIPT_LINE.test(line) || ASK_TABS.test(line)) break;
     if (ANY_RULE.test(line)) {
       ruled = true;
       break;

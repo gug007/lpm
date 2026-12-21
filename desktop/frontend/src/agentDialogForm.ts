@@ -28,6 +28,7 @@ const REVIEW_ANSWER = /^\s*→\s+(.*)$/;
 // "Color:  Red", under the "Ask" tabs.
 const ASK_REVIEW = /^\s*(\S.*?):\s{2,}(\S.*)$/;
 const REVIEW_TITLE = "Review your answers";
+const CANCEL = /^cancel$/i;
 const PREVIEW_ROW = /\s│(.*)│\s*$/;
 
 const RIGHT = "\x1b[C";
@@ -77,6 +78,12 @@ export function withCurrentTab(tabs: AgentDialogTab[], lit: string, before = "")
   if (!same.length) return tabs;
   const at = same[Math.min(before.split(label).length - 1, same.length - 1)];
   return tabs.map((tab, i) => ({ ...tab, current: i === at }));
+}
+
+/** Whether picking `option` on a form's last step drops its answers instead of
+ *  sending them. */
+export function cancelsForm(tabs: AgentDialogTab[] | undefined, option: { label: string }): boolean {
+  return !!tabs?.[tabs.length - 1]?.current && CANCEL.test(option.label);
 }
 
 /** The question on screen's tab, or -1 when the form shows none current. */
