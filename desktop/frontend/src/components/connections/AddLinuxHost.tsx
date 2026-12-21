@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parseSshTarget } from "../../peer/sshTarget";
+import { parseSshTarget, sshAccount, SSH_TARGET_HINT } from "../../peer/sshTarget";
 import { useServerSetup } from "../../peer/useServerSetup";
 import { Row } from "./GroupedList";
 import { AddRow } from "./AddRow";
@@ -22,6 +22,7 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
 
   const target = parseSshTarget(value);
   const host = target?.host ?? "the server";
+  const unreadable = !target && value.trim() !== "";
 
   // The host names itself during pairing, the same way a pasted invite does,
   // rather than being pinned to the address typed here.
@@ -43,7 +44,11 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
       <AddRow
         title="Add a Linux host"
         action="Add host…"
-        description="Type what you'd type after ssh — lpm installs and pairs itself there."
+        description={
+          open && unreadable
+            ? SSH_TARGET_HINT
+            : "Type what you'd type after ssh — lpm installs and pairs itself there."
+        }
         expanded={open}
         onClick={() => setOpen((v) => !v)}
       />
@@ -90,13 +95,13 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
               </div>
             </Row>
           )}
-          {setup.need && (
+          {setup.need && target && (
             <Row>
               <div className="min-w-0 flex-1">
                 <ServerSetupQuestion
                   need={setup.need}
                   host={host}
-                  account={value.trim()}
+                  account={sshAccount(target)}
                   onAnswer={(answers) => void setup.answer(answers).then(done)}
                   onCancel={setup.cancel}
                 />

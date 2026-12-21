@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.usage
 
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.usage.StatsStore
 import cx.lpm.mobile.core.data.usage.UsageStore
@@ -15,7 +16,8 @@ val UsageStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::UsageStore),
     SessionStore.Factory(::StatsStore),
     SessionStore.Factory(::WeeklyRecapStore),
-    SessionStore.Factory(::ClaudeAccountsStore)
+    SessionStore.Factory(::ClaudeAccountsStore),
+    SessionStore.Factory(::CodexAccountsStore)
 )
 
 /** A session in Demo Mode with the sample Mac's first answers in. */

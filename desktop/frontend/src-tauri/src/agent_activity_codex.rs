@@ -1,7 +1,7 @@
 //! Codex's rollouts as beats of agent work. Each rollout is one thread: a
 //! subagent's runs beside its parent's, as agents working at once.
 use crate::agent_activity::{Beat, BeatKind};
-use crate::agent_usage::{collect_jsonl_files, parse_files_parallel, ProjectMatcher};
+use crate::agent_usage::{parse_files_parallel, ProjectMatcher};
 use chrono::DateTime;
 use serde::de::IgnoredAny;
 use serde::Deserialize;
@@ -197,12 +197,7 @@ fn unprompt_replay(beats: &mut [Beat]) {
 }
 
 pub(crate) fn collect_codex_beats(matcher: &ProjectMatcher, since: i64) -> Vec<Beat> {
-    let root = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".codex")
-        .join("sessions");
-    let mut files = Vec::new();
-    collect_jsonl_files(&root, Some(since), &mut files);
+    let files = crate::agent_usage_codex::codex_rollouts(Some(since));
     parse_files_parallel(files, |path| parse_codex_beats(path, matcher))
 }
 

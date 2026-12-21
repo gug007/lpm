@@ -50,6 +50,39 @@ struct Runtime {
     next_at: Option<Instant>,
     errors: u32,
     running: bool,
+    /// Woken while a run was under way. That run may have read the other Mac's
+    /// state before whatever moved, so it can't stand for it.
+    woken_mid_run: bool,
+}
+
+impl Runtime {
+    fn wake(&mut self) {
+        self.next_at = None;
+        self.errors = 0;
+        self.woken_mid_run = self.running;
+    }
+
+    fn finish(&mut self, outcome: &Outcome, cadence: Duration, now: Instant) {
+        self.running = false;
+        let wait = match outcome {
+            Outcome::Unchanged | Outcome::Synced => {
+                self.errors = 0;
+                Some(cadence)
+            }
+            Outcome::Retry => {
+                self.errors = self.errors.saturating_add(1);
+                Some(backoff(self.errors))
+            }
+            // A pause is recorded on the follow itself and nothing runs again
+            // until the user resumes, so there is no next instant to set.
+            Outcome::Paused(_) => {
+                self.errors = 0;
+                None
+            }
+        };
+        let woken = std::mem::take(&mut self.woken_mid_run);
+        self.next_at = wait.filter(|_| !woken).map(|w| now + w);
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -135,10 +168,7 @@ impl Engine {
     /// peer reconnected and its backoff should not outlive the outage.
     pub fn nudge(&self) {
         let mut inner = self.core.inner.lock().unwrap();
-        for rt in inner.runtimes.values_mut() {
-            rt.next_at = None;
-            rt.errors = 0;
-        }
+        inner.runtimes.values_mut().for_each(Runtime::wake);
         // A reconnected Mac remembers nothing about what we follow, so whatever we
         // believed it was watching is void.
         inner.watched.clear();
@@ -159,9 +189,7 @@ impl Engine {
         }
         let mut inner = self.core.inner.lock().unwrap();
         for project in projects {
-            let rt = inner.runtimes.entry(project).or_default();
-            rt.next_at = None;
-            rt.errors = 0;
+            inner.runtimes.entry(project).or_default().wake();
         }
         inner.woken = true;
         self.core.cv.notify_all();
@@ -359,23 +387,7 @@ impl Engine {
         {
             let mut inner = self.core.inner.lock().unwrap();
             if let Some(rt) = inner.runtimes.get_mut(project) {
-                rt.running = false;
-                match outcome {
-                    Outcome::Unchanged | Outcome::Synced => {
-                        rt.errors = 0;
-                        rt.next_at = Some(now + cadence);
-                    }
-                    Outcome::Retry => {
-                        rt.errors = rt.errors.saturating_add(1);
-                        rt.next_at = Some(now + backoff(rt.errors));
-                    }
-                    // A pause is recorded on the follow itself and nothing runs again
-                    // until the user resumes, so there is no next instant to set.
-                    Outcome::Paused(_) => {
-                        rt.errors = 0;
-                        rt.next_at = None;
-                    }
-                }
+                rt.finish(outcome, cadence, now);
             }
             inner.woken = true;
             self.core.cv.notify_all();
@@ -489,9 +501,7 @@ pub fn follow_resume(app: AppHandle, project: String) -> Result<(), String> {
     let e = engine(&app);
     {
         let mut inner = e.core.inner.lock().unwrap();
-        let rt = inner.runtimes.entry(project).or_default();
-        rt.errors = 0;
-        rt.next_at = None;
+        inner.runtimes.entry(project).or_default().wake();
         inner.woken = true;
     }
     e.core.cv.notify_all();
@@ -560,6 +570,36 @@ mod tests {
         assert!(!is_due(Some(now + POLL), now));
         assert!(is_due(Some(now), now));
         assert!(is_due(Some(now - POLL), now));
+    }
+
+    /// Two quick saves over there: the second is announced while the first is still
+    /// landing, and has to be asked about when that run ends, not a heartbeat later.
+    #[test]
+    fn a_change_announced_mid_run_is_asked_about_as_soon_as_the_run_ends() {
+        let now = Instant::now();
+        let mut rt = Runtime {
+            running: true,
+            ..Runtime::default()
+        };
+        rt.wake();
+        rt.finish(&Outcome::Synced, HEARTBEAT, now);
+        assert!(!rt.running);
+        assert!(is_due(rt.next_at, now));
+
+        rt.running = true;
+        rt.finish(&Outcome::Unchanged, HEARTBEAT, now);
+        assert_eq!(rt.next_at, Some(now + HEARTBEAT));
+    }
+
+    #[test]
+    fn a_change_announced_between_runs_starts_one_and_leaves_no_second() {
+        let now = Instant::now();
+        let mut rt = Runtime::default();
+        rt.wake();
+        assert!(is_due(rt.next_at, now));
+        rt.running = true;
+        rt.finish(&Outcome::Synced, HEARTBEAT, now);
+        assert_eq!(rt.next_at, Some(now + HEARTBEAT));
     }
 
     #[test]

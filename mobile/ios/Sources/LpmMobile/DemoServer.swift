@@ -50,6 +50,7 @@ final class DemoServer {
         registerPrReviewHandlers()
         registerAutoPullHandlers()
         registerClaudeAccountHandlers()
+        registerCodexAccountHandlers()
         registerStatsHandlers()
         registerRecapHandlers()
         registerJobsHandlers()

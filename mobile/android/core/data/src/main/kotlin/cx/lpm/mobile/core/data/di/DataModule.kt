@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.data.client.NoTailnet
 import cx.lpm.mobile.core.data.client.OkHttpTransport
 import cx.lpm.mobile.core.data.client.SocketTransport
 import cx.lpm.mobile.core.data.client.TailnetRouter
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
@@ -362,6 +363,11 @@ object DataModule {
     @IntoSet
     fun claudeAccountsStoreFactory(): SessionStore.Factory =
         SessionStore.Factory(::ClaudeAccountsStore)
+
+    @Provides
+    @IntoSet
+    fun codexAccountsStoreFactory(): SessionStore.Factory =
+        SessionStore.Factory(::CodexAccountsStore)
 
     @Provides
     @IntoSet

@@ -243,7 +243,7 @@ export interface Seed {
   jobs: unknown[];
   // `job_history` by job id.
   jobHistory?: Record<string, unknown[]>;
-  usage: { limits: unknown; accountsStatus?: unknown; accountUsage: unknown };
+  usage: { limits: unknown; accountsStatus?: unknown; accountUsage: unknown; codexAccounts?: unknown };
   // `omit` leaves projects out of the breakdowns, as a tour leaves them out of the sidebar.
   stats: (days: number, omit?: readonly string[]) => unknown;
   // The recap of the week or month starting `week`, as `weekly_recap` returns it.

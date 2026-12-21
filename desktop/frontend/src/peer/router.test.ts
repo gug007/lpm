@@ -232,6 +232,14 @@ describe("translatePeerEventPayload", () => {
     });
   });
 
+  it("marks the project whose copy on a paired computer couldn't pull", () => {
+    expect(GLOBAL_PEER_EVENTS.has("copy-pull-failed")).toBe(true);
+    expect(translatePeerEventPayload("copy-pull-failed", A, { project: "app", message: "why" })).toEqual({
+      project: prefixName(A, "app"),
+      message: "why",
+    });
+  });
+
   it("prefixes the project root for git-changed and keeps files", () => {
     const out = translatePeerEventPayload("git-changed", A, {
       path: "/Users/dev/app",
@@ -558,6 +566,7 @@ describe("isLocalOnlyCommand", () => {
   // A paired machine's project runs on that machine's login, not this Mac's.
   it("asks a paired machine which account its project uses", () => {
     expect(isLocalOnlyCommand("claude_limits_account")).toBe(false);
+    expect(isLocalOnlyCommand("codex_limits_account")).toBe(false);
   });
 
   it("keeps terminal control ownership local even for a peer-prefixed id", () => {

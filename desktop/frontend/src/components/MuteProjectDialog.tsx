@@ -49,11 +49,14 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
   const [value, setValue] = useState(() =>
     isMuted(policy, Date.now()) ? policy.mutedUntil! : snapTime(buildScale(Date.now()), Date.now() + HOUR),
   );
+  // The earliest moment when the time was picked: one that was far enough ahead
+  // then ("5m") stays good while the dialog is open.
+  const [floor, setFloor] = useState(earliest);
   const [preview, setPreview] = useState<number | null>(null);
   const [panel, setPanel] = useState<"line" | "date">(() => (value > buildScale(Date.now()).end ? "date" : "line"));
   const rootRef = useRef<HTMLDivElement>(null);
   const shown = preview ?? value;
-  const ready = value >= earliest;
+  const ready = value >= floor && value > now;
 
   const focusLine = () => rootRef.current?.querySelector<HTMLElement>("[role=slider]")?.focus();
   useEffect(() => {
@@ -61,7 +64,7 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
   }, [panel]);
 
   const mute = (until: number) => {
-    if (until < Date.now() + MIN_DELAY) return;
+    if (until < floor || until <= Date.now()) return;
     muteProject(request, until);
     onClose();
   };
@@ -75,8 +78,13 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
   const monday = mondayMorning(now);
   const lengths = DURATIONS.map((ms) => ({ ms, at: now + ms, on: Math.abs(value - (now + ms)) < MINUTE }));
 
-  const move = (at: number) => {
+  const choose = (at: number) => {
     setValue(at);
+    setFloor(earliest);
+  };
+
+  const move = (at: number) => {
+    choose(at);
     if (at > scale.end) setPanel("date");
   };
 
@@ -123,7 +131,7 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
             value={Math.min(value, scale.end)}
             lastUsedAt={null}
             flags={flags}
-            onChange={setValue}
+            onChange={choose}
             onPreview={setPreview}
             onPickFlag={(flag) => mute(flag.t)}
             onCommit={() => mute(value)}
@@ -132,10 +140,10 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
         ) : (
           <SendLaterDatePanel
             value={value}
-            onChange={setValue}
+            onChange={choose}
             onBack={() => {
               setPanel("line");
-              if (value > scale.end) setValue(snapTime(scale, scale.end));
+              if (value > scale.end) choose(snapTime(scale, scale.end));
             }}
             onCommit={() => mute(value)}
           />

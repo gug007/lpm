@@ -16,6 +16,7 @@ fn meta(project: &str) -> Meta {
         project: project.into(),
         remote: false,
         claude_account: None,
+        codex_account: None,
     }
 }
 

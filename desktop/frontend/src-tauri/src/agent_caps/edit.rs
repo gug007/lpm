@@ -129,8 +129,8 @@ fn frontmatter_close(lines: &[&str]) -> Option<usize> {
         .map(|i| i + 1)
 }
 
-/// The lines the description entry occupies. A block scalar carries its
-/// indented and blank continuation lines with it; anything else is one line.
+/// The lines the description entry occupies: its own, and the indented ones a
+/// block scalar or a value wrapped over several lines runs on into.
 fn description_span(head: &[&str]) -> Option<(usize, usize)> {
     let start = head
         .iter()
@@ -140,16 +140,22 @@ fn description_span(head: &[&str]) -> Option<(usize, usize)> {
         .split_once(':')
         .map(|(_, v)| v.trim())
         .unwrap_or_default();
+    let block = value.starts_with(['>', '|']);
+    let quoted = value.starts_with(['"', '\'']);
     let mut end = start + 1;
-    if value.starts_with('>') || value.starts_with('|') {
-        while end < head.len() {
-            let line = head[end].trim_end_matches('\r');
-            if line.trim().is_empty() || line.starts_with([' ', '\t']) {
-                end += 1;
-            } else {
-                break;
+    for (at, line) in head.iter().enumerate().skip(start + 1) {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() {
+            if block {
+                end = at + 1;
             }
+            continue;
         }
+        let comment = !block && !quoted && line.trim_start().starts_with('#');
+        if comment || !line.starts_with([' ', '\t']) {
+            break;
+        }
+        end = at + 1;
     }
     Some((start, end))
 }
@@ -439,6 +445,29 @@ mod tests {
         assert_eq!(
             rewrite(doc, "deploy", "Ship it", false, None),
             "---\nname: \"deploy\"\ndescription: \"Ship it\"\nallowed-tools: Bash\n---\n\nBody.\n"
+        );
+    }
+
+    #[test]
+    fn a_wrapped_description_goes_with_the_lines_it_runs_on_into() {
+        let tail = "allowed-tools: Read\n---\n\nbody\n";
+        for wrapped in [
+            "description: Fill the database. Use when the user needs\n  test data.\n",
+            "description:\n  Fill the database. Use when the user needs\n  test data.\n",
+            "description: \"Fill the database.\n\n  Use when: # tests need data.\"\n",
+            "description: 'Fill the database.\n  # test data.'\n",
+        ] {
+            let before = format!("---\nname: seed\n{wrapped}{tail}");
+            assert_eq!(
+                rewrite(&before, "seed", "New.", false, None),
+                format!("---\nname: seed\ndescription: \"New.\"\n{tail}"),
+                "{wrapped}"
+            );
+        }
+        let kept = format!("---\nname: seed\ndescription: Old.\n\n  # a note\n{tail}");
+        assert_eq!(
+            rewrite(&kept, "seed", "New.", false, None),
+            kept.replace("Old.", "\"New.\"")
         );
     }
 

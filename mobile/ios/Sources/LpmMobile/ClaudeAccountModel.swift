@@ -193,11 +193,15 @@ enum ClaudeAccountChoice: Equatable {
     }
 }
 
+func claudeUsageLine(_ snapshot: LimitsSnapshot?, account: String, now: Double) -> String? {
+    usageLine(snapshot?.entries[limitsKey("claude", account: account)], now: now)
+}
+
 /// An account's 5-hour and weekly use as one line ("5h 72% · 7d 41%"), the
 /// desktop menu's meters in words. Windows that have already turned over are
 /// left out. Nil when there is no current reading.
-func claudeUsageLine(_ snapshot: LimitsSnapshot?, account: String, now: Double) -> String? {
-    guard let data = snapshot?.entries["claude:\(account)"] else { return nil }
+func usageLine(_ data: ProviderLimits?, now: Double) -> String? {
+    guard let data else { return nil }
     let parts = [("5h", data.fiveHour), ("7d", data.weekly)].compactMap { label, win -> String? in
         guard let win, win.usedPercent.isFinite else { return nil }
         if win.resetsAt > 0 && Double(win.resetsAt) * 1000 <= now { return nil }

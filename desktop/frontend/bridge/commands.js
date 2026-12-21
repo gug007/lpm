@@ -55,6 +55,9 @@ export function ClearLimitReminder(limit, window) {
 export function ClaudeLimitsAccount(project) {
   return invoke("claude_limits_account", { project });
 }
+export function CodexLimitsAccount(project) {
+  return invoke("codex_limits_account", { project });
+}
 export function AgentSessionTitle(projectName, provider, sessionId) {
   return invoke("agent_session_title", { projectName, provider, sessionId });
 }
@@ -945,6 +948,9 @@ export function AdoptTerminal(id) {
 export function ShowTerminal(id) {
   return invoke("show_terminal", { id });
 }
+export function TerminalEnding(id) {
+  return invoke("terminal_ending", { id });
+}
 export function UnclaimedTerminals(project) {
   return invoke("unclaimed_terminals", { project });
 }
@@ -1092,6 +1098,18 @@ export function ClaudeAccountUsage() {
 }
 export function StartClaudeLogin(accountId) {
   return invoke("start_claude_login", { accountId });
+}
+export function CodexAccounts() {
+  return invoke("codex_accounts");
+}
+export function SaveCodexAccounts(accounts) {
+  return invoke("save_codex_accounts", { accounts });
+}
+export function RemoveCodexAccount(id) {
+  return invoke("remove_codex_account", { id });
+}
+export function StartCodexLogin(accountId) {
+  return invoke("start_codex_login", { accountId });
 }
 export function MessageHistoryQuery(input) {
   return invoke("message_history_query", { input });
@@ -1606,6 +1624,9 @@ export function SetWorkStatus(name, status) {
 export function SetClaudeAccount(name, account) {
   return invoke("set_claude_account", { name, account });
 }
+export function SetCodexAccount(name, account) {
+  return invoke("set_codex_account", { name, account });
+}
 export function SetAutoPull(name, value) {
   return invoke("set_auto_pull", { name, value });
 }
@@ -1626,6 +1647,9 @@ export function ResumeClaudePool() {
 }
 export function TerminalClaudeAccount(id) {
   return invoke("terminal_claude_account", { id });
+}
+export function TerminalCodexAccount(id) {
+  return invoke("terminal_codex_account", { id });
 }
 export function MoveClaudeTabToAccount(projectName, terminalId, sessionId, account) {
   return invoke("move_claude_tab_to_account", { projectName, terminalId, sessionId, account });

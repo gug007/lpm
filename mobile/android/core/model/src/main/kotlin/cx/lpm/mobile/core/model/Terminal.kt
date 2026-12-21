@@ -16,6 +16,8 @@ data class TerminalInfo(
     // The AI CLI this terminal runs (e.g. "claude"), as detected by the desktop;
     // empty for a plain shell or an older server.
     val cli: String,
+    // That agent quit or crashed, and the tab is back at its shell.
+    val agentEnded: Boolean = false,
     // What the desktop's tab menu offers for this tab; false from an older server.
     val canFork: Boolean = false,
     val canForkCopy: Boolean = false,
@@ -27,6 +29,8 @@ data class TerminalInfo(
     // account the tab runs as.
     val canSwitchAccount: Boolean = false,
     val claudeAccount: String? = null,
+    // A Codex tab: the account it runs as. Null from an older Mac.
+    val codexAccount: String? = null,
     // While the tab moves to another account: that account's name, and the terminal
     // the tab ran before, which a screen showing it follows here.
     val switchingTo: String? = null,
@@ -42,6 +46,8 @@ data class TerminalInfo(
     /** The tab's name as its row shows it, led by the tab's emoji. */
     val title: String get() = if (emoji.isEmpty()) label else "$emoji $label"
 
+    val agentRunning: Boolean get() = cli.isNotEmpty() && !agentEnded
+
     companion object {
         fun parse(o: JsonObject): TerminalInfo = TerminalInfo(
             id = o.string("id").orEmpty(),
@@ -53,6 +59,7 @@ data class TerminalInfo(
             pinned = o.bool("pinned") ?: false,
             emoji = o.string("emoji").orEmpty(),
             cli = o.string("cli").orEmpty(),
+            agentEnded = o.bool("agentEnded") ?: false,
             canFork = o.bool("canFork") ?: false,
             canForkCopy = o.bool("canForkCopy") ?: false,
             canContinueIn = o.bool("canContinueIn") ?: false,
@@ -60,6 +67,7 @@ data class TerminalInfo(
             closesWhenDone = o.bool("closesWhenDone") ?: false,
             canSwitchAccount = o.bool("canSwitchAccount") ?: false,
             claudeAccount = o.string("claudeAccount"),
+            codexAccount = o.string("codexAccount"),
             switchingTo = o.string("switchingTo"),
             switchedFrom = o.string("switchedFrom"),
             limitStop = LimitStop.parse(o.obj("limitStop")),

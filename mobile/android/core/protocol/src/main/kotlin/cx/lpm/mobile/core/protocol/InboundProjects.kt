@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
@@ -126,6 +127,15 @@ internal val projectParsers = parsers {
         Inbound.SetClaudeAccount(
             project = o.str("project"),
             error = o.failure("Couldn't change the Claude account.")
+        )
+    }
+    put("codexAccounts") { o ->
+        Inbound.CodexAccounts(if (o.ok) CodexAccounts.parse(o) else null)
+    }
+    put("setCodexAccount") { o ->
+        Inbound.SetCodexAccount(
+            project = o.str("project"),
+            error = o.failure("Couldn't change the Codex account.")
         )
     }
     for (t in listOf(

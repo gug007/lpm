@@ -92,6 +92,7 @@ import { retainPeerSession } from "../peer/retainedSessions";
 import { useHostFollows } from "../peer/useHostFollows";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useCommandsOpen } from "../store/commandsOpen";
+import { tellPhoneOfDraft } from "../store/restoredDrafts";
 import { useToolkitOpen } from "../store/toolkitOpen";
 import { useTodosOpen } from "../store/todosOpen";
 import { blockingDialogOpen } from "./ui/blockingDialog";
@@ -600,6 +601,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       })),
     );
   }, [projectName, allTerminals, terminalTabs, sessionsReachable]);
+
+  useEffect(() => {
+    if (IS_MIRROR_WINDOW) return;
+    for (const t of allTerminals) tellPhoneOfDraft(t.id, t.historyKey);
+  }, [allTerminals]);
 
   // Withdrawing the list is its own effect, so a change to what the submit below
   // closes over can never take the project out of every picker as a side effect.

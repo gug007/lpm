@@ -3,7 +3,6 @@
 //! said until then is read from there. That one can be a fork too.
 use crate::agent_conversation::str_of;
 use crate::agent_last_answer_codex::codex_rollout_path;
-use crate::agent_session_titles::codex_home;
 use serde::Deserialize;
 use serde_json::Value;
 use std::fs::File;
@@ -63,7 +62,9 @@ fn home_of(rollout: &Path) -> PathBuf {
                 .is_some_and(|name| name == "sessions" || name == "archived_sessions")
         })
         .and_then(Path::parent)
-        .map_or_else(codex_home, Path::to_path_buf)
+        .map(Path::to_path_buf)
+        .or_else(|| crate::agentdirs::codex_home().map(Path::to_path_buf))
+        .unwrap_or_default()
 }
 
 /// How much of `rollout` comes before record `until`.

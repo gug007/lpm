@@ -46,7 +46,8 @@ fun ItemRow(item: WatchItem, now: Long, modifier: Modifier = Modifier) {
                 color = item.kind.color,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 waitedText(item.date, now),

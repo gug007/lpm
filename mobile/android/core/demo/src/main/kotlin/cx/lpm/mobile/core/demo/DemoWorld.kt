@@ -69,6 +69,8 @@ internal class DemoWorld(val clock: Clock) {
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = null,
         var claudeAccounts: List<String>? = null,
+        // … and its Codex account.
+        var codexAccount: String? = null,
         var services: List<Svc> = emptyList(),
         var profiles: List<Profile> = emptyList(),
         var activeProfile: String = "",
@@ -89,6 +91,7 @@ internal class DemoWorld(val clock: Clock) {
 
     var projects = mutableListOf<Project>()
     val claude = ClaudeDemo()
+    val codex = CodexDemo()
 
     data class TerminalRun(
         val run: String,

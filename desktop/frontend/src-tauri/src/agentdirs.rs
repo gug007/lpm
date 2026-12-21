@@ -31,11 +31,21 @@ pub(crate) fn profile_claude_config_dir() -> Option<&'static str> {
         .as_deref()
 }
 
-/// `$CODEX_HOME`, else `~/.codex`.
+/// What the login profile exports as `CODEX_HOME`.
+pub(crate) fn profile_codex_home() -> Option<&'static str> {
+    static VALUE: OnceLock<Option<String>> = OnceLock::new();
+    VALUE
+        .get_or_init(|| crate::sys::capture_login_env(crate::codex_accounts::CODEX_HOME_ENV))
+        .as_deref()
+}
+
+/// `$CODEX_HOME`, else `~/.codex`: the main login's folder. The folders of the
+/// accounts added in Settings are in codex_accounts.rs.
 pub fn codex_home() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        exported("CODEX_HOME").or_else(|| dirs::home_dir().map(|home| home.join(".codex")))
+        or_own_env(profile_codex_home(), crate::codex_accounts::CODEX_HOME_ENV)
+            .or_else(|| dirs::home_dir().map(|home| home.join(".codex")))
     })
     .as_deref()
 }

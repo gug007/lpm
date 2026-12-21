@@ -5,6 +5,7 @@ export interface TerminalUsage {
   usage: ConversationUsage;
   provider: "claude" | "codex";
   projectName: string;
+  terminalId: string;
 }
 
 // How full each agent tab's session is, as its Conversation view last read it,

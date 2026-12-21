@@ -98,8 +98,8 @@ private fun DemoServer.limitsPayload(t: String, ok: Boolean?, advanced: Boolean 
                 ),
                 "updatedAt" to nowMs - 240_000
             ),
-            // No accountId: the Mac omits it for Codex, so the phone's optional decode
-            // gets exercised here too.
+            // No accountId: the Mac omits it for Codex's main login, so the phone's
+            // optional decode gets exercised here too.
             "codex" to mapOf(
                 "provider" to "codex",
                 "label" to "pro",
@@ -110,6 +110,14 @@ private fun DemoServer.limitsPayload(t: String, ok: Boolean?, advanced: Boolean 
                     now = now
                 ),
                 "updatedAt" to if (advanced) nowMs else nowMs - 90_000
+            ),
+            "codex:team" to mapOf(
+                "provider" to "codex",
+                "accountId" to "team",
+                "label" to "business",
+                "fiveHour" to limitWindow(used = 8.0, resetsIn = HOUR_SECONDS + 1_200, now = now),
+                "weekly" to limitWindow(used = 23.0, resetsIn = 5 * DAY_SECONDS, now = now),
+                "updatedAt" to nowMs - 240_000
             )
         ),
         "claudeEnabled" to true,

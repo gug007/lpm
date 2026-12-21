@@ -15,7 +15,9 @@ extension AppModel {
     /// How full a conversation's context window is, once a frame has said.
     func conversationMeter(_ source: AnswerSource) -> ConversationMeter? {
         conversations.list(source.terminal).usage.map {
-            ConversationMeter(usage: $0, provider: conversationProvider(source))
+            ConversationMeter(
+                usage: $0, provider: conversationProvider(source),
+                codexAccount: terminals[source.project]?.first { $0.id == source.terminal }?.codexAccount)
         }
     }
 

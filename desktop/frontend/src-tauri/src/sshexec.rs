@@ -6,9 +6,7 @@
 // and porcelain `-z` output survive unmangled.
 use crate::config::{self, SshSettings};
 use crate::osproc;
-use std::collections::HashMap;
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
 
 /// The SSH project (if any) whose frontend-visible root equals `path`. A match
 /// means the git/file command must run on that host. Empty path never matches.
@@ -82,9 +80,10 @@ pub fn remote_command(
     args: &[&str],
     envs: &[(&str, &str)],
 ) -> Command {
-    let resolved = resolve_program(ssh, program);
+    let resolved = crate::sshprogram::resolve(ssh, program);
     let args = guarded_args(program, args);
     let script = build_remote_exec(dir, &resolved, &args, envs);
+    crate::sshjoin::wait_behind_panes(ssh);
     let mut cmd = osproc::command("ssh");
     cmd.args(config::ssh_exec_args(ssh));
     cmd.arg(script);
@@ -98,13 +97,14 @@ pub(crate) fn guarded_args<'a>(program: &str, args: &[&'a str]) -> Vec<&'a str> 
 
 /// Where `program` is on the host's login PATH, or None when it has none.
 pub fn remote_program(ssh: &SshSettings, program: &str) -> Option<String> {
-    Some(resolve_program(ssh, program)).filter(|path| path.contains('/'))
+    Some(crate::sshprogram::resolve(ssh, program)).filter(|path| path.contains('/'))
 }
 
 /// Run `script` in the host's login bash (so its PATH and exports apply) with
 /// only the script's own output on stdout. Whatever the login profile prints, a
 /// banner or a `fortune`, goes to stderr instead of into the answer being read.
 pub fn remote_login_script(ssh: &SshSettings, script: &str) -> Command {
+    crate::sshjoin::wait_behind_panes(ssh);
     let mut cmd = osproc::command("ssh");
     cmd.args(config::ssh_exec_args(ssh));
     cmd.arg(login_script(script));
@@ -134,39 +134,8 @@ fn build_remote_exec(dir: &str, program: &str, args: &[&str], envs: &[(&str, &st
     parts.join(" && ")
 }
 
-fn host_key(ssh: &SshSettings) -> String {
+pub(crate) fn host_key(ssh: &SshSettings) -> String {
     format!("{}@{}:{}", ssh.user, ssh.host, ssh.port)
-}
-
-fn program_cache() -> &'static Mutex<HashMap<(String, String), String>> {
-    static CACHE: OnceLock<Mutex<HashMap<(String, String), String>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn resolve_program(ssh: &SshSettings, program: &str) -> String {
-    let key = (host_key(ssh), program.to_string());
-    if let Some(found) = program_cache().lock().unwrap().get(&key) {
-        return found.clone();
-    }
-    let resolved = lookup_program(ssh, program).unwrap_or_else(|| program.to_string());
-    program_cache()
-        .lock()
-        .unwrap()
-        .insert(key, resolved.clone());
-    resolved
-}
-
-/// Resolve `program` against the remote login PATH via `bash -lc 'command -v …'`.
-/// None when the host is unreachable or the program is not found; the caller then
-/// falls back to the bare name.
-fn lookup_program(ssh: &SshSettings, program: &str) -> Option<String> {
-    let out = remote_login_script(ssh, &format!("command -v {}", config::shell_quote(program)))
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    last_path_line(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// The answer to a `bash -lc` query that prints an absolute path last. A login

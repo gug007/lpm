@@ -259,6 +259,8 @@ final class LpmClient: NSObject {
     var onClaudeAccounts: ((_ accounts: ClaudeAccounts?) -> Void)?
     // A Claude account choice write settled (error nil on success).
     var onSetClaudeAccount: ((_ project: String, _ error: String?) -> Void)?
+    var onCodexAccounts: ((_ accounts: CodexAccounts?) -> Void)?
+    var onSetCodexAccount: ((_ project: String, _ error: String?) -> Void)?
     var onGitCreateBranch: ((_ project: String, _ error: String?) -> Void)?
     var onGitAuto: ((_ project: String, _ run: GitAutoRun?, _ error: String?) -> Void)?
     var onGitAutoSwitchBase: ((_ project: String, _ base: String, _ error: String?, _ pullError: String?) -> Void)?
@@ -396,6 +398,7 @@ final class LpmClient: NSObject {
     static let recapMonthFeature = "recapMonth"
     static let limitRemindersFeature = "limitReminders"
     static let readUsageFeature = "readUsage"
+    static let codexAccountsFeature = "codexAccounts"
     static let generateApprovalFeature = "generateApproval"
     static let signinApprovalFeature = "signinApproval"
     static let signinStopFeature = "signinStop"
@@ -723,7 +726,7 @@ final class LpmClient: NSObject {
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
-                             Self.limitRemindersFeature, Self.readUsageFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
+                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
@@ -1354,6 +1357,10 @@ final class LpmClient: NSObject {
     /// Set a project's Claude account, first confirming `confirm` as the person's own.
     func setClaudeAccount(project: String, choice: ClaudeAccountChoice, confirm: [String]) {
         send(Wire.setClaudeAccount(project: project, choice: choice, confirm: confirm))
+    }
+    func requestCodexAccounts() { send(Wire.codexAccounts()) }
+    func setCodexAccount(project: String, account: String?) {
+        send(Wire.setCodexAccount(project: project, account: account))
     }
     func sidebarCreateFolder(name: String) { send(Wire.sidebarCreateFolder(name: name)) }
     func sidebarRenameFolder(name: String, newName: String) {
@@ -2067,6 +2074,8 @@ final class LpmClient: NSObject {
             case .setAutoPull(let proj, let error): self.onSetAutoPull?(proj, error)
             case .claudeAccounts(let accounts): self.onClaudeAccounts?(accounts)
             case .setClaudeAccount(let proj, let error): self.onSetClaudeAccount?(proj, error)
+            case .codexAccounts(let accounts): self.onCodexAccounts?(accounts)
+            case .setCodexAccount(let proj, let error): self.onSetCodexAccount?(proj, error)
             case .sidebarMutation(let order, let groups, let pins, let error):
                 self.onSidebarMutation?(order, groups, pins, error)
             case .fileChunk(let chunk): self.onFileChunk?(chunk)

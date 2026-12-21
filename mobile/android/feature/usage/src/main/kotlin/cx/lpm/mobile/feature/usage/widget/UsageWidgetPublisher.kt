@@ -5,13 +5,16 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsState
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
+import cx.lpm.mobile.core.model.CODEX_MAIN_LOGIN
+import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.inUse
-import cx.lpm.mobile.feature.usage.rows.usageAccountMark
+import cx.lpm.mobile.feature.usage.rows.UsageAccountMarks
 import cx.lpm.mobile.feature.usage.rows.usageRows
 import java.time.Clock
 import javax.inject.Inject
@@ -46,8 +49,11 @@ class UsageWidgetPublisher @Inject constructor(
             combine(
                 session.state,
                 session.store<UsageStore>().state,
-                session.store<ClaudeAccountsStore>().state
-            ) { state, usage, accounts -> liveUsageMac(state, usage, accounts, clock.millis()) }
+                session.store<ClaudeAccountsStore>().state,
+                session.store<CodexAccountsStore>().state
+            ) { state, usage, accounts, codex ->
+                liveUsageMac(state, usage, accounts, codex, clock.millis())
+            }
                 .distinctUntilChanged()
                 .collectLatest { mac ->
                     live = mac
@@ -87,6 +93,7 @@ internal fun liveUsageMac(
     state: SessionState,
     usage: UsageState,
     accounts: ClaudeAccountsState,
+    codex: CodexAccounts?,
     now: Long
 ): UsageWidgetMac? {
     if (!state.isReady || state.demoMode || usage.snapshot == null) return null
@@ -96,11 +103,10 @@ internal fun liveUsageMac(
         usage.today,
         accounts.accounts?.accounts.orEmpty(),
         now.toDouble(),
-        usage.macMillis(now)
+        usage.macMillis(now),
+        codex?.accounts.orEmpty()
     )
-    val inUse = accounts.accounts?.inUse(null, null)
-    // As on the projects list, a lone account needs no tag to tell it apart.
-    val tagged = rows.count { it.account != null } >= 2
+    val marks = UsageAccountMarks(rows, accounts.accounts?.inUse(null, null), CODEX_MAIN_LOGIN)
     return UsageWidgetMac(
         id = record.widgetId,
         rows = rows.map { row ->
@@ -108,7 +114,7 @@ internal fun liveUsageMac(
                 id = row.id,
                 provider = row.provider,
                 label = row.label,
-                mark = if (tagged) usageAccountMark(row, inUse) else null,
+                mark = marks.of(row),
                 weekly = row.data?.weekly?.let(UsageWidgetWindow::of),
                 fiveHour = row.data?.fiveHour?.let(UsageWidgetWindow::of),
                 tokens = row.tokens,

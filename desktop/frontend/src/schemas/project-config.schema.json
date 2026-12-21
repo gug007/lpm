@@ -90,6 +90,10 @@
       "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
       "description": "Up to three Claude account ids, in order, for new sessions in this project to take turns on: each starts on the first account under 90% of its 5-hour and weekly limits. \"default\" is the main login. Ignored when claudeAccount is set. An empty list in a duplicate means the main accounts instead of the parent's choice. Has no effect on SSH projects."
     },
+    "codexAccount": {
+      "type": "string",
+      "description": "Id of the Codex account (Settings → Accounts & usage) whose login this project's new Codex sessions use, via CODEX_HOME. \"\" is the main login. Omit it to follow the parent project (for a duplicate or worktree), then the main login. A resumed conversation goes back to the account it began on. Has no effect on SSH projects — the remote host has its own Codex login."
+    },
     "work_status": {
       "type": "object",
       "description": "The project's status badge. Written by the app's status menu; leave it to the app.",

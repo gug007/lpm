@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.usage.rows
 
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
@@ -48,14 +49,15 @@ class UsageRowsViewModelTest {
             val state = shown(t).uiState.value
             assertEquals(listOf("Codex", "Claude"), state.rows.labels)
             assertEquals(
-                listOf("Work", "Personal", "Client", "Old laptop"),
+                listOf("Work", "Personal", "Client", "Old laptop", "Team"),
                 state.folded.labels
             )
             assertTrue(state.row("Codex").row.nearLimit)
             assertEquals(UsageAccountMark.Standby, state.row("Work").mark)
             assertEquals(UsageAccountMark.Current, state.row("Claude").mark)
             assertNull(state.row("Personal").mark)
-            assertNull(state.row("Codex").mark)
+            assertEquals(UsageAccountMark.Current, state.row("Codex").mark)
+            assertNull(state.row("Team").mark)
             assertEquals("4d 10h", state.row("Work").row.detail)
             assertEquals("11%", state.row("Work").row.percentText)
             assertNull(state.inUse?.project)
@@ -105,6 +107,21 @@ class UsageRowsViewModelTest {
             projects.state.value.project("storefront")?.claude
         )
     }
+
+    @Test
+    fun `a project's own Codex account is the one in use on its screen`() =
+        runTest(main.dispatcher) {
+            val t = demoSession()
+            val vm = shown(t, project = "storefront")
+            assertEquals(UsageAccountMark.Current, vm.uiState.value.row("Codex").mark)
+
+            t.store<CodexAccountsStore>().setCodexAccount("storefront", "team")
+            t.settle()
+            val state = vm.uiState.value
+            assertEquals(UsageAccountMark.Current, state.row("Team").mark)
+            assertNull(state.row("Codex").mark)
+            assertEquals(listOf("Codex", "Claude", "Team"), state.rows.labels)
+        }
 
     @Test
     fun `switching to an organization's account waits for a yes`() = runTest(main.dispatcher) {

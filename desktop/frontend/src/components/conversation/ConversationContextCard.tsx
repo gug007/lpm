@@ -1,9 +1,12 @@
 import { providerMeta } from "../../agentStatus";
+import { MAIN_LOGIN } from "../../claudePoolText";
 import { formatCost } from "../../jobsFormat";
 import { contextLow, contextTokens } from "../../conversation/contextMeter";
-import { pickProvider, useAgentLimits } from "../../hooks/useAgentLimits";
+import { newestClaudeLimits, useAgentLimits } from "../../hooks/useAgentLimits";
 import { peerSlugOf } from "../../peer/markers";
+import { limitsEntryFor } from "../../sendLater/limitReset";
 import type { TerminalUsage } from "../../store/conversationUsage";
+import { useTerminalCodexAccount } from "../../store/terminalCodexAccounts";
 
 const ROW = "flex items-baseline justify-between gap-4";
 
@@ -11,9 +14,12 @@ const ROW = "flex items-baseline justify-between gap-4";
 // used, what the session has cost where the agent says, and how far into its
 // plan's week the account is.
 export function ConversationContextCard({ read }: { read: TerminalUsage }) {
-  const { usage, provider, projectName } = read;
+  const { usage, provider, projectName, terminalId } = read;
   const { limits } = useAgentLimits(peerSlugOf(projectName));
-  const weekly = pickProvider(limits, provider)?.weekly;
+  const codexAccount = useTerminalCodexAccount(provider === "codex" ? terminalId : null) ?? MAIN_LOGIN;
+  const entry =
+    provider === "codex" ? limitsEntryFor(limits, provider, codexAccount) : newestClaudeLimits(limits);
+  const weekly = entry?.weekly;
   const name = providerMeta(provider).short;
   const low = contextLow(usage);
   return (

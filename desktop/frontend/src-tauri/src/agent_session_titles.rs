@@ -12,7 +12,6 @@ use std::time::{Duration, Instant, SystemTime};
 const MAX_TITLE_CHARS: usize = 200;
 const TRANSCRIPT_CACHE_MAX: usize = 512;
 const CODEX_DB_SCAN_TTL: Duration = Duration::from_secs(60);
-const CODEX_HOME_ENV: &str = "CODEX_HOME";
 const GLOBAL_PROJECT_NAME: &str = "__global__";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +50,10 @@ pub fn agent_session_title(
             let transcript = crate::claude_dirs::transcript_for(&project, &session_id);
             cached_claude_transcript_title(&transcript).map_err(|e| e.to_string())
         }
-        AgentProvider::Codex => Ok(codex_session_title(&codex_home(), &session_id)),
+        AgentProvider::Codex => Ok(codex_session_title(
+            &crate::codex_accounts::home_of_session(&session_id),
+            &session_id,
+        )),
         AgentProvider::OpenCode => Ok(crate::agent_sessions_opencode::title(
             crate::agentdirs::opencode_data_dir(),
             &session_id,
@@ -202,12 +204,6 @@ fn claude_transcript_title(path: &Path, mut scan: TranscriptScan) -> io::Result<
     }
 
     Ok(scan)
-}
-
-pub(crate) fn codex_home() -> PathBuf {
-    std::env::var_os(CODEX_HOME_ENV)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".codex"))
 }
 
 fn codex_session_title(home: &Path, session_id: &str) -> Option<String> {

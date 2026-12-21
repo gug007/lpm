@@ -43,9 +43,8 @@ fun ItemLabel(item: WatchItem, modifier: Modifier = Modifier, textAlign: TextAli
     Text(
         buildAnnotatedString {
             appendInlineContent(ICON)
-            append(
-                if (item.from.isEmpty()) item.title else "${item.from.uppercase()} · ${item.title}"
-            )
+            if (item.from.isNotEmpty()) append("${item.from.uppercase()}\u00A0· ")
+            append(item.title)
         },
         modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
         color = item.kind.color,

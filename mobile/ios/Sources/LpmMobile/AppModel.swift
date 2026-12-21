@@ -304,6 +304,8 @@ final class AppModel {
     var keepFinishedAgents = false
     // The Mac's Claude accounts and switching state, for the Claude Account menu.
     var claudeAccounts: ClaudeAccounts?
+    // The Mac's Codex accounts; nil from one too old to have them.
+    var codexAccounts: CodexAccounts?
     // terminal id -> current owner. Absent = nobody/unknown (this phone may show
     // it). A terminal is rendered live in exactly one surface; when the desktop
     // (or another phone) owns it, this phone shows a "take control" placeholder.
@@ -1524,6 +1526,7 @@ final class AppModel {
         seenAgentsShown = 3
         keepFinishedAgents = false
         claudeAccounts = nil
+        codexAccounts = nil
         controlOwner = [:]
         endedTerminals = [:]
         actionError = nil
@@ -2912,6 +2915,7 @@ final class AppModel {
         wireAutoPull(c)
         wireAgentArchive(c)
         wireClaudeAccounts(c)
+        wireCodexAccounts(c)
         wireAnswers(c)
         wireConversations(c)
         wireAgentLaunch(c)

@@ -466,6 +466,16 @@ Signing in runs `claude /login` in a terminal on the host: the client sends
 `machine` is what routes a command that takes no project), and attaches the
 terminal it answers with like any host terminal.
 
+Codex accounts work the same way, on their own commands. `codex_accounts {}` →
+`{ accounts: [{ id, label }], statuses: [{ id, label?, signedIn, email, plan, sameAs? }],
+usage: { <id>: [project] }, profileHome }`; `save_codex_accounts { accounts }` and
+`remove_codex_account { id }` change the list (removing one deletes its folder,
+conversations included), and `set_codex_account { name, account }` picks a project's.
+Signing in is `start_codex_login { accountId, device: true, machine: "peer-<slug>-" }`:
+`codex login --device-auth` on the host, since Codex's browser sign-in only answers a
+browser on its own computer. A host too old for these refuses `codex_accounts`, and the
+client then shows no Codex accounts for it.
+
 ## Port tunnel
 
 `portTunnel` feature (`porttunnel.rs`). The client opens a host project's web
@@ -934,8 +944,8 @@ Mirrors the portable subset of `~/.lpm` between two paired Macs: projects (prese
 on both — intersection only), synced global files + dirs (union — created when
 one-sided), templates referenced by a matched project, and global lpm skills and
 project skills kept out of Git (union, at `v:2` only). Machine-local parts
-(project `root`/`ssh`/`claudeAccount`/`claudeAccounts`/`parent_name`, settings.json window/geometry
-keys) are stripped from the compared **portable digest** and preserved locally on
+(project `root`/`ssh`/`claudeAccount`/`claudeAccounts`/`codexAccount`/`parent_name`, settings.json
+window/geometry keys) are stripped from the compared **portable digest** and preserved locally on
 apply, so two Macs that differ only in local paths compare as in sync. The client
 drives every sync; the host answers. Each side that receives changes first copies
 what a sync can overwrite (projects, templates, the synced global files and dirs) to

@@ -76,9 +76,11 @@ import {
 } from "../store/composerDrafts";
 import { setComposerWriting } from "../store/composerWriting";
 import { recallRing, stepRecall } from "./composerRecall";
+import { fillPickedSpot, markPickedSpot } from "./composerPickedSpot";
+import { unsentRemainder } from "./composerRemainder";
 import { recordMessage } from "../store/messageHistory";
 import { runChatCommand } from "../conversation/chatCommands";
-import { buildTerminalPayload } from "../composerPayload";
+import { buildTerminalPayload, toastUploadFailed } from "../composerPayload";
 import { captureGitMention } from "../mentionGitCapture";
 import { blockBreak, insertBlockAtCaret } from "./composerQuote";
 import { sendToTerminal } from "../store/terminalTargets";
@@ -628,7 +630,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // Prompt ids whose send is mid-flight (image upload). Guards send() against
   // re-entry so a second Enter on the same tab can't double-deliver it, while
   // still letting a different prepared prompt be sent in the meantime.
-  const sending = useRef<Set<string>>(new Set());
+  // Each keeps the text it is sending, to tell apart what is typed meanwhile.
+  const sending = useRef<Map<string, string>>(new Map());
   // Read by the show effect (keyed on `shown`) so it doesn't re-run on focus
   // changes — clicking a pane's terminal must not steal focus into its input.
   const focusedRef = useRef(focused);
@@ -1334,10 +1337,22 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // tab always stays and is only cleared, so a send never pulls a prepared input
   // out from under the user. Clearing the active prompt empties the live editor
   // (syncState mirrors it back into the tab); an inactive one clears its snapshot.
+  // What was typed into it while its images uploaded was never sent, and stays.
   const finishSend = (sentId: string, editor: HTMLDivElement) => {
     const idx = tabs.current.findIndex((t) => t.id === sentId);
     const autoClose = getSettings().autoCloseComposerOnSend !== false;
-    if (idx !== -1 && autoClose && tabs.current.length > 1) {
+    const sent = sending.current.get(sentId);
+    const field = sentId === activeId.current ? serializeEditor(editor) : (tabs.current[idx]?.text ?? "");
+    const rest = sent === undefined ? "" : unsentRemainder(sent, field);
+    if (idx !== -1 && rest) {
+      if (sentId === activeId.current) {
+        histIdx.current = -1;
+        histStash.current = null;
+        applyHistoryEntry(editor, { text: rest, images: Object.fromEntries(imagePaths.current) });
+      } else {
+        Object.assign(tabs.current[idx], { text: rest, histIdx: -1, stash: null });
+      }
+    } else if (idx !== -1 && autoClose && tabs.current.length > 1) {
       removeTabAt(idx, sentId === activeId.current);
     } else if (idx !== -1) {
       if (sentId === activeId.current) {
@@ -1399,7 +1414,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // `stay`: the chat isn't scrolled down to it.
   const submitHere = async (text: string, images: Record<string, string>, sentId?: string, stay = false): Promise<boolean> => {
     if (launch) return launch.start(text, images);
-    const payload = await buildPayloadForHere(text, images);
+    const payload = await buildPayloadForHere(text, images).catch(toastUploadFailed);
+    if (payload === null) return false;
     if (!(stay ? sendWithoutScrolling(() => onSubmit(payload)) : onSubmit(payload))) return false;
     if (sentId !== undefined && takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
     agentStop.sent({ text, images });
@@ -1424,7 +1440,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // Re-entry guard scoped to this prompt: block a second Enter on the same tab
     // mid-upload, while a different prepared prompt can still be sent.
     if (sending.current.has(sentId)) return false;
-    sending.current.add(sentId);
+    sending.current.set(sentId, serializeEditor(editor));
     try {
       if (!(await submitHere(text, images, sentId, stay))) return false;
       noteSlashSent(text);
@@ -1449,7 +1465,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const editor = editorRef.current;
     const sentId = activeId.current;
     if (!editor || sending.current.has(sentId)) return;
-    sending.current.add(sentId);
+    sending.current.set(sentId, serializeEditor(editor));
     try {
       if (!(await askAnswer.send(text, images, approve))) return;
       settleSent(sentId, editor, text, images);
@@ -1544,7 +1560,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const draftId = activeId.current;
     if (sending.current.has(draftId)) return;
     const images = Object.fromEntries(imagePaths.current);
-    sending.current.add(draftId);
+    sending.current.set(draftId, value);
     try {
       // Only clear the field once the prompt is safely kept, so a failed write
       // never discards it.
@@ -1621,8 +1637,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     agent: agentName,
     readPrompt,
     claim: (id) => {
-      if (sending.current.has(id)) return false;
-      sending.current.add(id);
+      if (sending.current.has(id) || !editorRef.current) return false;
+      sending.current.set(id, serializeEditor(editorRef.current));
       return true;
     },
     release: (id) => sending.current.delete(id),
@@ -1699,7 +1715,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       toast.error(`Images can't be sent to a tab on ${MACHINE.anotherMachine}.`);
       return;
     }
-    sending.current.add(sentId);
+    sending.current.set(sentId, serializeEditor(editor));
     setSendingAway(true);
     try {
       if (row.launch) {
@@ -2168,18 +2184,21 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // Capture the service's current pane output (an async grab) and inject it.
   const insertServiceLog = async (editor: HTMLDivElement, item: MentionItem) => {
+    const spot = pickedSpot(editor);
     const body = await serviceLogBody(projectName, item.paneIndex ?? 0, MENTION_LOG_LINES).catch(() => "");
     if (!editor.isConnected) return;
     injectLog(
       editor,
       item.label,
       body ? serviceChip(item.label, body, { paneIndex: item.paneIndex, lines: MENTION_LOG_LINES }) : null,
+      spot,
     );
   };
 
   // Read the diff, commit, review thread or issue and drop it where
   // the "@<frag>" was; on failure the fragment goes and a toast says why.
   const insertGitMention = async (editor: HTMLDivElement, item: MentionItem) => {
+    const spot = pickedSpot(editor);
     let text = "";
     try {
       text = await captureGitMention(item, cwd);
@@ -2188,21 +2207,25 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     if (!editor.isConnected) return;
     rememberAsChip(gitChip(text));
-    injectCaptured(editor, text);
+    injectCaptured(editor, text, spot);
   };
 
   // Drop captured output into the draft where the "@<frag>" was, as a labeled
   // fenced block — point-in-time, whatever the source shows now, not a live tail.
   // On an empty capture the typed "@<frag>" is removed and a toast explains why,
   // so nothing dangles. Shared by the service- and terminal-log mentions.
-  const injectLog = (editor: HTMLDivElement, label: string, chip: Captured | null) => {
+  const injectLog = (editor: HTMLDivElement, label: string, chip: Captured | null, spot = pickedSpot(editor)) => {
     if (chip) rememberAsChip(chip);
     else toast.error(`No logs for ${label}`);
-    injectCaptured(editor, chip?.text ?? "");
+    injectCaptured(editor, chip?.text ?? "", spot);
   };
 
-  const injectCaptured = (editor: HTMLDivElement, text: string) => {
-    if (replaceMentionFragmentWith(editor, text)) afterMentionEdit(editor);
+  // The picked "@<frag>" and the prompt it is in, which may not be the one in
+  // the field by the time what it stands for has loaded.
+  const pickedSpot = (editor: HTMLDivElement) => ({ prompt: activeId.current, at: markPickedSpot(editor) });
+
+  const injectCaptured = (editor: HTMLDivElement, text: string, { prompt, at } = pickedSpot(editor)) => {
+    if (prompt === activeId.current && at && fillPickedSpot(editor, at, text)) afterMentionEdit(editor);
     editor.focus();
   };
 

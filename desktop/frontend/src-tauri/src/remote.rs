@@ -252,6 +252,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_history::FEATURE,
     reminders::FEATURE,
     crate::remote_claude::READ_USAGE_FEATURE,
+    crate::remote_codex::FEATURE,
     generate::FEATURE,
     signin::FEATURE,
     signin::STOP_FEATURE,
@@ -5100,6 +5101,7 @@ fn handle_msg(
         "claudeAccounts" | "setClaudeAccount" | "readUsage" => {
             crate::remote_claude::handle(app, out, t, &v)
         }
+        "codexAccounts" | "setCodexAccount" => crate::remote_codex::handle(app, out, t, &v),
         "gitChecks" | "gitChecksRerun" | "gitCommitChecks" | "gitMergePr" => {
             crate::remote_ci::handle(out, t, &v)
         }
@@ -6099,7 +6101,7 @@ fn is_codex_waiting(key: &str, value: &str) -> bool {
         && crate::agentkind::AgentKind::of_key(key) == Some(crate::agentkind::AgentKind::Codex)
 }
 
-/// Pure: whether `~/.codex/config.toml` content routes approvals to an auto
+/// Pure: whether Codex's `config.toml` content routes approvals to an auto
 /// reviewer rather than the user. Deliberately over-inclusive — the key is
 /// matched in any section, since the only cost of a false positive is push
 /// latency on an approval the user really does have to answer.
@@ -6118,11 +6120,10 @@ fn approvals_auto_reviewed(content: &str) -> bool {
 }
 
 fn codex_auto_review_enabled() -> bool {
-    let path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".codex")
-        .join("config.toml");
-    std::fs::read_to_string(path)
+    let Some(home) = crate::agentdirs::codex_home() else {
+        return false;
+    };
+    std::fs::read_to_string(home.join("config.toml"))
         .map(|c| approvals_auto_reviewed(&c))
         .unwrap_or(false)
 }
@@ -7015,6 +7016,11 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
                     .cloned()
                     .unwrap_or_default()
                     .write(m, t.claude_account.as_deref());
+                if clis.get(&t.id).is_some_and(|cli| cli == "codex") {
+                    if let Some(account) = &t.codex_account {
+                        m.insert("codexAccount".into(), json!(account));
+                    }
+                }
                 if let Some(key) = tab_keys.get(&t.id) {
                     m.insert("tabKey".into(), json!(key));
                 }

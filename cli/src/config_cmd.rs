@@ -715,6 +715,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
             "ssh",
             "claudeAccount",
             "claudeAccounts",
+            "codexAccount",
             "work_status",
             "terminal",
             "services",
@@ -751,7 +752,8 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
     }
     validate_bool_field(root, "autoPull", "config", &mut report);
     validate_extends(root, &mut report);
-    project_fields::validate_claude_account(root, &mut report);
+    project_fields::validate_account(root, "claudeAccount", &mut report);
+    project_fields::validate_account(root, "codexAccount", &mut report);
     project_fields::validate_claude_accounts(root, &mut report);
     project_fields::validate_work_status(root, &mut report);
     project_fields::validate_worktree_files(root, &mut report);
@@ -2144,26 +2146,24 @@ mod tests {
     }
 
     #[test]
-    fn validator_checks_the_claude_account() {
+    fn validator_checks_the_claude_and_codex_account() {
         let (_dir, ctx) = context();
-        for good in ["claudeAccount: work_2", "claudeAccount: ''"] {
-            let report = project_report(&ctx, &format!("root: /tmp\n{good}\n"));
-            assert!(report.errors.is_empty(), "{good}: {:?}", report.errors);
-        }
-        for bad in [
-            "claudeAccount: 3",
-            "claudeAccount: a/b",
-            "claudeAccount: [x]",
-        ] {
-            let report = project_report(&ctx, &format!("root: /tmp\n{bad}\n"));
-            assert!(
-                report
-                    .errors
-                    .iter()
-                    .any(|e| e.starts_with("config.claudeAccount:")),
-                "{bad}: {:?}",
-                report.errors
-            );
+        for key in ["claudeAccount", "codexAccount"] {
+            for good in ["work_2", "''"] {
+                let report = project_report(&ctx, &format!("root: /tmp\n{key}: {good}\n"));
+                assert!(report.errors.is_empty(), "{key}: {good}: {:?}", report.errors);
+            }
+            for bad in ["3", "a/b", "[x]"] {
+                let report = project_report(&ctx, &format!("root: /tmp\n{key}: {bad}\n"));
+                assert!(
+                    report
+                        .errors
+                        .iter()
+                        .any(|e| e.starts_with(&format!("config.{key}:"))),
+                    "{key}: {bad}: {:?}",
+                    report.errors
+                );
+            }
         }
     }
 

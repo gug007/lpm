@@ -40,17 +40,14 @@ export function useJobRemoval<T extends JobInfo>(
     }
   };
 
-  // Whether the job on the removal block has a run alive anywhere — a global
-  // job rows under every project, and a copy can't be deleted under a live
-  // run (the backend refuses too; this keeps the dialog honest up front).
+  // Whether a job has a run alive anywhere — a global job rows under every
+  // project, and a copy can't be deleted under a live run (the backend refuses
+  // too; this keeps the dialog honest up front).
+  const isRunning = (project: string, id: string) =>
+    rows.some((r) => r.id === id && r.running === true && rowProjectOf(r) === project);
   const running = removing
-    ? rows.some(
-        (r) =>
-          r.id === removing.job.id &&
-          r.running === true &&
-          rowProjectOf(r) === rowProjectOf(removing.job),
-      )
+    ? isRunning(rowProjectOf(removing.job), removing.job.id)
     : false;
 
-  return { removing, setRemoving, running, remove };
+  return { removing, setRemoving, running, isRunning, remove };
 }

@@ -31,16 +31,15 @@ pub(super) fn claude(home: &Path, out: &mut Vec<Seen>) {
 }
 
 pub(super) fn codex(out: &mut Vec<Seen>) {
-    let Some(home) = crate::agentdirs::codex_home() else {
-        return;
-    };
-    for (cwd, used_at) in crate::agent_sessions_codex::recent_cwds(home) {
-        out.push(Seen {
-            path: PathBuf::from(cwd),
-            app: "codex",
-            label: "Codex".into(),
-            used_at: Some(used_at).filter(|t| *t > 0),
-        });
+    for home in crate::codex_accounts::homes() {
+        for (cwd, used_at) in crate::agent_sessions_codex::recent_cwds(&home.dir) {
+            out.push(Seen {
+                path: PathBuf::from(cwd),
+                app: "codex",
+                label: "Codex".into(),
+                used_at: Some(used_at).filter(|t| *t > 0),
+            });
+        }
     }
 }
 

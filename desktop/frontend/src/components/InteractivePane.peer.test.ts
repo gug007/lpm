@@ -27,6 +27,7 @@ vi.mock("../../bridge/commands", () => ({
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
+  EventsOnReady: vi.fn(() => Promise.resolve(() => {})),
   EventsEmit: vi.fn(),
 }));
 

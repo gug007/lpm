@@ -3,17 +3,18 @@ package cx.lpm.mobile.feature.usage.usage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitWindow
-import cx.lpm.mobile.core.model.ProviderLimits
 import cx.lpm.mobile.core.model.UsageCard
 import cx.lpm.mobile.core.model.claudeCards
-import cx.lpm.mobile.core.model.codexEntry
+import cx.lpm.mobile.core.model.codexCards
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.feature.usage.ui.clockTicks
 import dagger.assisted.Assisted
@@ -41,7 +42,8 @@ sealed interface UsageBody {
         /** One card per Claude account that reported, empty while Claude reporting is off. */
         val claude: List<UsageCard>,
         val claudeEnabled: Boolean,
-        val codex: ProviderLimits?,
+        /** One card per Codex account that reported. */
+        val codex: List<UsageCard>,
         /** A refresh failed with these cards still on screen. */
         val refreshError: String?,
         /** A reload in flight dims the cards rather than blanking them. */
@@ -87,21 +89,23 @@ class UsageViewModel @AssistedInject constructor(
     private fun screenState(s: MacSession): Flow<UsageUiState> = combine(
         s.store<UsageStore>().state,
         s.store<ClaudeAccountsStore>().state,
+        s.store<CodexAccountsStore>().state,
         clockTicks(clock)
-    ) { usage, accounts, now -> uiState(usage, accounts.accounts, now) }
+    ) { usage, accounts, codex, now -> uiState(usage, accounts.accounts, codex, now) }
 
-    private fun uiState(s: UsageState, accounts: ClaudeAccounts?, now: Long): UsageUiState {
+    private fun uiState(
+        s: UsageState,
+        accounts: ClaudeAccounts?,
+        codex: CodexAccounts?,
+        now: Long
+    ): UsageUiState {
         val snapshot = s.snapshot
         val error = s.error
         val body = when {
             snapshot != null -> UsageBody.Loaded(
-                claude = if (snapshot.claudeEnabled) {
-                    claudeCards(snapshot, accounts?.accounts.orEmpty())
-                } else {
-                    emptyList()
-                },
+                claude = claudeCards(snapshot, accounts?.accounts.orEmpty()),
                 claudeEnabled = snapshot.claudeEnabled,
-                codex = codexEntry(snapshot),
+                codex = codexCards(snapshot, codex),
                 refreshError = error,
                 dimmed = s.loading,
                 note = s.note

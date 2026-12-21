@@ -3,14 +3,18 @@ package cx.lpm.mobile.feature.usage.rows
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
+import cx.lpm.mobile.core.model.CODEX_MAIN_LOGIN
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
+import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.ClaudeInUse
+import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.inUse
 import cx.lpm.mobile.feature.usage.ui.clockTicks
@@ -31,33 +35,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 /** Which list the usage rows sit under: the projects list, or a project's screen. */
 data class UsageRowsKey(val session: SessionKey = SessionKey.Live, val project: String? = null)
-
-@Serializable
-enum class UsageAccountMark {
-    /** New sessions use this account. */
-    @SerialName("current")
-    Current,
-
-    /** The rest of the pool, which switching can move to. */
-    @SerialName("standby")
-    Standby
-}
-
-/** The row's tag: whether new sessions use its account, or it's in the pool they can switch to. */
-internal fun usageAccountMark(row: UsageRow, inUse: ClaudeInUse?): UsageAccountMark? {
-    val account = row.account ?: return null
-    inUse ?: return null
-    return when (account) {
-        inUse.current -> UsageAccountMark.Current
-        in inUse.standby -> UsageAccountMark.Standby
-        else -> null
-    }
-}
 
 data class UsageRowItem(val row: UsageRow, val mark: UsageAccountMark?)
 
@@ -81,6 +61,8 @@ data class UsageRowsUiState(
     val shown: Boolean = false
 )
 
+private data class ToolAccounts(val claude: ClaudeAccounts?, val codex: CodexAccounts?)
+
 /**
  * The usage rows (iOS `UsageRowsSection`): on the projects list the tags speak for
  * the main accounts, since nothing is selected; on a project's screen they speak for
@@ -100,14 +82,19 @@ class UsageRowsViewModel @AssistedInject constructor(
 
     private fun rowsState(s: MacSession): Flow<UsageRowsUiState> = combine(
         s.store<UsageStore>().state,
-        s.store<ClaudeAccountsStore>().state,
+        combine(
+            s.store<ClaudeAccountsStore>().state,
+            s.store<CodexAccountsStore>().state
+        ) { claude, codex -> ToolAccounts(claude.accounts, codex) },
         s.store<ProjectsStore>().state,
         s.store<TerminalsStore>().state,
         clockTicks(clock)
-    ) { usage, accountsState, projects, terminals, now ->
-        val accounts = accountsState.accounts
+    ) { usage, (accounts, codex), projects, terminals, now ->
         val project = key.project?.let(projects::project)
-        val inUse = accounts?.inUse(project, project?.let(projects::parentProject))
+        val parent = project?.let(projects::parentProject)
+        val inUse = accounts?.inUse(project, parent)
+        val codexInUse =
+            if (project == null) CODEX_MAIN_LOGIN else codex?.inUse(project, parent)
         val macNow = usage.macMillis(now)
         val rows =
             usageRows(
@@ -115,16 +102,14 @@ class UsageRowsViewModel @AssistedInject constructor(
                 usage.today,
                 accounts?.accounts.orEmpty(),
                 now.toDouble(),
-                macNow
+                macNow,
+                codex?.accounts.orEmpty()
             )
-        // As on the desktop, a lone account needs no tag to tell it apart.
-        val tagged = rows.count { it.account != null } >= 2
-        val item = { row: UsageRow ->
-            UsageRowItem(row, if (tagged) usageAccountMark(row, inUse) else null)
-        }
+        val marks = UsageAccountMarks(rows, inUse, codexInUse)
+        val item = { row: UsageRow -> UsageRowItem(row, marks.of(row)) }
         // An SSH project's agents use no account of this Mac's: the main one stands in.
         val current = (inUse ?: accounts?.inUse(null, null))?.current ?: CLAUDE_MAIN_LOGIN
-        val fold = foldUsageRows(rows, current)
+        val fold = foldUsageRows(rows, current, codexInUse ?: CODEX_MAIN_LOGIN)
         UsageRowsUiState(
             rows = fold.shown.map(item),
             folded = fold.folded.map(item),
@@ -137,7 +122,7 @@ class UsageRowsViewModel @AssistedInject constructor(
     }
 
     /**
-     * Reads the meters, today's spend and the Claude accounts the rows need while they
+     * Reads the meters, today's spend and the accounts the rows need while they
      * are on screen, again whenever the link comes back, and refreshes the spend every
      * three minutes as the desktop does. Runs until cancelled.
      */

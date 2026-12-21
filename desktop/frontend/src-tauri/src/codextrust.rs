@@ -117,6 +117,50 @@ pub fn trust_lpm_hooks(
     changed.then(|| doc.to_string())
 }
 
+/// `config` with everything recorded for the hooks file at `from` recorded for
+/// the one at `to` as well: the same file, linked into another account's folder,
+/// whose hooks Codex would otherwise ask to review again. None when it already is.
+pub fn mirror_state(config: &str, from: &Path, to: &Path) -> Option<String> {
+    let mut doc: DocumentMut = config.parse().ok()?;
+    let from = format!("{}:", from.display());
+    let state = doc.get_mut("hooks")?.get_mut("state")?.as_table_mut()?;
+    let recorded: Vec<(String, Item)> = state
+        .iter()
+        .filter_map(|(key, entry)| {
+            let place = key.strip_prefix(&from)?;
+            Some((format!("{}:{place}", to.display()), entry.clone()))
+        })
+        .collect();
+    let mut changed = false;
+    for (key, entry) in recorded {
+        let same = |have: &Item| {
+            ["trusted_hash", "enabled"]
+                .iter()
+                .all(|f| plain(have.get(f)) == plain(entry.get(f)))
+        };
+        if !state.get(&key).is_some_and(same) {
+            state.insert(&key, entry);
+            changed = true;
+        }
+    }
+    changed.then(|| doc.to_string())
+}
+
+fn plain(item: Option<&Item>) -> Option<String> {
+    item.map(|i| i.to_string().trim().to_string())
+}
+
+/// `config` with nothing recorded for the hooks file at `hooks_path`, once the
+/// account it was linked for is gone. None when there was nothing.
+pub fn forget_state(config: &str, hooks_path: &Path) -> Option<String> {
+    let mut doc: DocumentMut = config.parse().ok()?;
+    let prefix = format!("{}:", hooks_path.display());
+    let state = doc.get_mut("hooks")?.get_mut("state")?.as_table_mut()?;
+    let before = state.len();
+    state.retain(|key, _| !key.starts_with(&prefix));
+    (state.len() != before).then(|| doc.to_string())
+}
+
 /// Record `hash` as the trusted hash of `[hooks.state."<key>"]`. None if the
 /// config shapes `hooks`/`state` as something other than tables.
 fn set_trusted(doc: &mut DocumentMut, key: &str, hash: &str) -> Option<bool> {
@@ -210,5 +254,38 @@ mod tests {
             trust_lpm_hooks("[broken", path, &hooks("y # lpm-hook"), MARKER),
             None
         );
+    }
+
+    #[test]
+    fn an_accounts_link_to_the_hooks_is_trusted_like_the_file_itself() {
+        let main = Path::new("/home/u/.codex/hooks.json");
+        let work = Path::new("/home/u/.lpm/codex-accounts/work/hooks.json");
+        let own = "[hooks.state.\"/home/u/.codex/hooks.json:stop:0:0\"]\ntrusted_hash = \"sha256:mine\"\n";
+        let config = trust_lpm_hooks(own, main, &hooks("y # lpm-hook"), MARKER).unwrap();
+        let shared = mirror_state(&config, main, work).unwrap();
+        let state = |text: &str, key: &str| {
+            let doc: DocumentMut = text.parse().unwrap();
+            let entry = doc["hooks"]["state"].get(key)?;
+            entry["trusted_hash"].as_str().map(str::to_string)
+        };
+        for place in ["stop:0:0", "stop:1:0", "interrupt:0:0"] {
+            let ours = state(&shared, &format!("{}:{place}", main.display()));
+            assert!(ours.is_some(), "{place}: {shared}");
+            assert_eq!(state(&shared, &format!("{}:{place}", work.display())), ours);
+        }
+        assert_eq!(mirror_state(&shared, main, work), None, "idempotent");
+
+        let gone = forget_state(&shared, work).unwrap();
+        assert!(!gone.contains("codex-accounts"), "{gone}");
+        assert!(state(&gone, &format!("{}:stop:0:0", main.display())).is_some());
+        assert_eq!(forget_state(&gone, work), None);
+    }
+
+    #[test]
+    fn a_config_without_trusted_hooks_has_nothing_to_share() {
+        let (main, work) = (Path::new("/a/hooks.json"), Path::new("/b/hooks.json"));
+        assert_eq!(mirror_state("model = \"m\"\n", main, work), None);
+        assert_eq!(forget_state("model = \"m\"\n", work), None);
+        assert_eq!(mirror_state("not toml [", main, work), None);
     }
 }

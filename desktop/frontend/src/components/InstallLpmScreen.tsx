@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { PeerState } from "../../bridge/commands";
-import { parseSshTarget, type SshTarget } from "../peer/sshTarget";
+import {
+  parseSshTarget,
+  sshAccount,
+  SSH_TARGET_HINT,
+  type SshTarget,
+} from "../peer/sshTarget";
 import type { PeerStateShape } from "../peer/usePeerState";
 import { useServerSetup } from "../peer/useServerSetup";
 import { useAppStore } from "../store/app";
@@ -57,7 +62,9 @@ export function InstallLpmScreen() {
         />
         {!setup.steps && (
           <span className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-            What you'd type after ssh. lpm installs and pairs itself there.
+            {target || !value.trim()
+              ? "What you'd type after ssh. lpm installs and pairs itself there."
+              : SSH_TARGET_HINT}
           </span>
         )}
       </label>
@@ -76,7 +83,7 @@ export function InstallLpmScreen() {
         <ServerSetupQuestion
           need={setup.need}
           host={host}
-          account={value.trim()}
+          account={sshAccount(target)}
           onAnswer={(answers) => void setup.answer(answers).then((slug) => finish(slug, target))}
           onCancel={setup.cancel}
         />

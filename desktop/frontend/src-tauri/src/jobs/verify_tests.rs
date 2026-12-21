@@ -3,7 +3,7 @@ use std::time::Instant;
 
 fn check(key: &str, cmd: &str) -> Verdict {
     let root = std::env::temp_dir().to_string_lossy().into_owned();
-    run(key, &root, cmd, &[], &config::ClaudeEnv::Inherit)
+    run(key, &root, cmd, &[], &AgentEnv::default())
 }
 
 #[test]

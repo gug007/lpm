@@ -342,6 +342,17 @@ pub(crate) fn remove_partial(dest: &Path) {
 }
 
 pub(crate) fn map_clone_error(msg: &str) -> String {
+    match known_failure(msg) {
+        Some(friendly) => friendly.to_string(),
+        None => format!(
+            "clone failed: {}",
+            msg.chars().take(2048).collect::<String>()
+        ),
+    }
+}
+
+/// What the user is told about the ways reaching a remote usually fails.
+pub(crate) fn known_failure(msg: &str) -> Option<&'static str> {
     let m = msg.to_lowercase();
     let friendly = if m.contains("could not resolve host") || m.contains("couldn't resolve") {
         "Network error: could not reach the repository host."
@@ -366,12 +377,9 @@ pub(crate) fn map_clone_error(msg: &str) -> String {
     } else if m.contains("ssl certificate") || m.contains("certificate verify failed") {
         "TLS certificate error connecting to the repository."
     } else {
-        return format!(
-            "clone failed: {}",
-            msg.chars().take(2048).collect::<String>()
-        );
+        return None;
     };
-    friendly.to_string()
+    Some(friendly)
 }
 
 #[cfg(test)]

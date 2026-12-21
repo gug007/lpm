@@ -245,6 +245,14 @@ class InboundProjectsTest {
                 """{ "t": "setClaudeAccount", "project": "api", "ok": false, "error": "Not signed in" }"""
             )
         )
+        assertEquals(
+            Inbound.SetCodexAccount("api", null),
+            Inbound.parse("""{ "t": "setCodexAccount", "project": "api", "ok": true }""")
+        )
+        assertEquals(
+            Inbound.SetCodexAccount("api", "Couldn't change the Codex account."),
+            Inbound.parse("""{ "t": "setCodexAccount", "project": "api", "ok": false }""")
+        )
     }
 
     @Test
@@ -257,6 +265,20 @@ class InboundProjectsTest {
         assertNull(ok.accounts.switching.paused)
         assertNull(
             decode<Inbound.ClaudeAccounts>("""{ "t": "claudeAccounts", "accounts": [] }""").accounts
+        )
+    }
+
+    @Test
+    fun codexAccounts() {
+        val ok = decode<Inbound.CodexAccounts>(
+            """{ "t": "codexAccounts", "ok": true, "accounts": [
+                 { "id": "default", "signedIn": true, "email": "you@example.com", "plan": "Plus" },
+                 { "id": "a1", "label": "Work", "signedIn": true, "email": "", "sameAs": "default" }] }"""
+        ).accounts!!
+        assertEquals(listOf("Main login", "Work"), ok.accounts.map { ok.label(it.id) })
+        assertEquals("default", ok.accounts[1].sameAs)
+        assertNull(
+            decode<Inbound.CodexAccounts>("""{ "t": "codexAccounts", "accounts": [] }""").accounts
         )
     }
 

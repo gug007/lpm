@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitWindow
 import cx.lpm.mobile.core.model.USAGE_GENERIC_ERROR
+import cx.lpm.mobile.core.model.UsageCard
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.ui.ErrorCard
@@ -54,8 +55,8 @@ fun UsageRoute(
 
 /**
  * How much of each AI coding tool's plan the Mac has used in the current 5-hour and
- * weekly windows, as the desktop Usage page shows it: a card per Claude account and
- * one for Codex, or a dashed panel for a tool with nothing to show yet.
+ * weekly windows, as the desktop Usage page shows it: a card per account of each tool, or
+ * a dashed panel for a tool with nothing to show yet.
  */
 @Composable
 fun UsageScreen(
@@ -136,6 +137,25 @@ private fun UsageCards(
             null
         }
     }
+    val showCard = @Composable { card: UsageCard ->
+        key(card.key) {
+            val sameAsTitle = card.sameAsTitle
+            val provider = card.data.provider
+            if (sameAsTitle != null) {
+                UsageSameLoginCard(card.title, card.email, sameAsTitle, provider)
+            } else {
+                UsageProviderCard(
+                    card.data,
+                    now,
+                    macNow,
+                    card.title,
+                    subtitle = card.subtitle,
+                    reminder = reminderFor(card.key, card.title),
+                    reader = if (provider == "claude") readerFor(card.account) else null
+                )
+            }
+        }
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         body.note?.let {
             Text(
@@ -145,24 +165,7 @@ private fun UsageCards(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        body.claude.forEach { card ->
-            key(card.key) {
-                val sameAsTitle = card.sameAsTitle
-                if (sameAsTitle != null) {
-                    UsageSameLoginCard(card.title, card.email, sameAsTitle)
-                } else {
-                    UsageProviderCard(
-                        card.data,
-                        now,
-                        macNow,
-                        card.title,
-                        subtitle = card.subtitle,
-                        reminder = reminderFor(card.key, card.title),
-                        reader = readerFor(card.account)
-                    )
-                }
-            }
-        }
+        body.claude.forEach { showCard(it) }
         if (body.claude.isEmpty()) {
             UsageEmptyPanel(
                 provider = "claude",
@@ -177,17 +180,8 @@ private fun UsageCards(
                 )
             )
         }
-        val codex = body.codex
-        if (codex != null) {
-            val codexName = stringResource(R.string.usage_codex)
-            UsageProviderCard(
-                codex,
-                now,
-                macNow,
-                codexName,
-                reminder = reminderFor("codex", codexName)
-            )
-        } else {
+        body.codex.forEach { showCard(it) }
+        if (body.codex.isEmpty()) {
             UsageEmptyPanel(
                 provider = "codex",
                 name = stringResource(R.string.usage_codex),

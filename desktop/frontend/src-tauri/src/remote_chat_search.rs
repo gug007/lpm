@@ -21,7 +21,7 @@ pub fn chat_search(out: &SyncSender<String>, v: &Value, open: HashMap<String, St
         let mut reply = match run("phone", &project, &query, None) {
             Ok(found) => {
                 let saved = saved_tabs(&project);
-                let labels = crate::remote_claude::labels();
+                let labels = crate::remote_agents::account_labels();
                 json!({
                     "ok": true,
                     "chats": chats(&found.hits, &saved, &open, &labels),

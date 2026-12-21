@@ -12,7 +12,7 @@ import { setBrowserStartUrl } from "../../browserStartUrls";
 import { logDiagnostic } from "../../diagnostics";
 import { terminalStartFailed } from "./terminalStartFailed";
 import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
-import { claudeResumeSessionId, resumableSessionOf } from "../../agentSession";
+import { accountSessionId, codexSourceSessionId, resumableSessionOf } from "../../agentSession";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
 import { startComposerDraft } from "../../store/composerDrafts";
 import { useTerminalCommands } from "../../store/terminalCommands";
@@ -273,7 +273,7 @@ export function useTabCreation({
 
       // Ad-hoc command terminals (e.g. action-as-terminal invocations) are
       // ephemeral — the command is typed once but not persisted.
-      const sessionId = claudeResumeSessionId(cmd);
+      const sessionId = accountSessionId(cmd);
       const tab = { label, emoji: opts?.emoji, color: opts?.color, actionName: opts?.actionName };
       let id: string;
       try {
@@ -324,7 +324,7 @@ export function useTabCreation({
     async (entry: PersistedHistoryEntry, background = false) => {
       if (IS_MIRROR_WINDOW) return forward("resumeFromHistory", entry, background);
       let id: string;
-      const sessionId = claudeResumeSessionId(entry.resumeCmd);
+      const sessionId = accountSessionId(entry.resumeCmd);
       try {
         id = entry.actionName
           ? await StartTerminalForRestore(projectName, entry.actionName, sessionId)
@@ -375,6 +375,7 @@ export function useTabCreation({
       // The fork starts on the account this project's new sessions use, so
       // the conversation it branches from has to be there first.
       const source = claudeSessionIdOf(tab.resumeCmd);
+      const codexSource = codexSourceSessionId(tab.resumeCmd);
       try {
         if (source) {
           const forkId = at ? crypto.randomUUID() : undefined;
@@ -383,8 +384,8 @@ export function useTabCreation({
           else if (at) toast.info(FORKED_WHOLE);
         }
         id = tab.actionName
-          ? await StartTerminalForRestore(projectName, tab.actionName)
-          : await StartTerminal(projectName);
+          ? await StartTerminalForRestore(projectName, tab.actionName, codexSource)
+          : await StartTerminal(projectName, codexSource);
       } catch (err) {
         toast.error(`Couldn't fork the session: ${String(err)}`);
         return;

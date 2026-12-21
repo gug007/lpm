@@ -563,7 +563,7 @@ pub fn compute_plan(local: &DigestMap, remote: &DigestMap) -> Vec<SyncItem> {
 
 /// Revision-aware (configSync2) plan. `bases` is the base agreed with this peer per
 /// item key. Each differing unit resolves to a fast-forward (one side moved off the
-/// base), a conflict (both moved — higher revision wins, backups cover the loser),
+/// base), a conflict (both moved — the newer change wins, backups cover the loser),
 /// or, when no base exists yet (first sync / Phase-1 upgrade), `resolve_no_base`:
 /// the mtime direction, except that a project scaffold always yields to a real
 /// config and any other differing project is flagged a conflict. Deletions of
@@ -798,10 +798,14 @@ fn decide_both(
             } else if replaces_config(local_moved, l, r) {
                 item(kind, name, "toLocal", l.mtime, r.mtime, true, r.deleted)
             } else if local_moved && remote_moved {
-                // Conflict: the higher (revision, device, content) wins. Both Macs
-                // compare the same pair, so each picks the same winner and only the
-                // direction (push vs pull) differs.
-                let local_wins = (l.rev, l.device.as_str(), lc) > (r.rev, r.device.as_str(), rc);
+                // Conflict: the newer change wins. A deletion keeps no time, so against
+                // one the revision decides, as it does a tie. Both Macs compare the same
+                // pair, so each picks the same winner and only the direction (push vs
+                // pull) differs.
+                let timed = !l.deleted && !r.deleted;
+                let rank = |s: &SideInfo| (if timed { s.mtime } else { 0 }, s.rev);
+                let local_wins =
+                    (rank(l), l.device.as_str(), lc) > (rank(r), r.device.as_str(), rc);
                 if local_wins {
                     item(kind, name, "toRemote", l.mtime, r.mtime, true, l.deleted)
                 } else {
@@ -999,7 +1003,7 @@ pub fn read_item(kind: &str, name: &str) -> Result<WireItem, String> {
     let path = read_path(kind, name)?;
     let mut bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     if kind == "project" {
-        bytes = without_account_list(bytes);
+        bytes = without_accounts(bytes);
     }
     let mtime = mtime_millis(&path);
     let secret = (kind == "global" && name == crate::telegramlink::FILE)
@@ -1024,18 +1028,19 @@ pub fn read_item(kind: &str, name: &str) -> Result<WireItem, String> {
     })
 }
 
-/// A project's own Claude account list names accounts on this Mac only. The
-/// receiver keeps its own anyway, and an older build that doesn't know the key
-/// as machine-local would store this Mac's list and never match digests again,
-/// so it is not sent.
-fn without_account_list(bytes: Vec<u8>) -> Vec<u8> {
+/// A project's own Claude account list and Codex account name accounts on this
+/// Mac only. The receiver keeps its own anyway, and an older build that doesn't
+/// know the keys as machine-local would store this Mac's and never match
+/// digests again, so they are not sent.
+fn without_accounts(bytes: Vec<u8>) -> Vec<u8> {
     let Ok(mut y) = serde_norway::from_slice::<serde_norway::Value>(&bytes) else {
         return bytes;
     };
-    let removed = y
-        .as_mapping_mut()
-        .and_then(|m| m.remove(serde_norway::Value::String("claudeAccounts".into())))
-        .is_some();
+    let removed = y.as_mapping_mut().is_some_and(|m| {
+        ["claudeAccounts", "codexAccount"]
+            .map(|key| m.remove(serde_norway::Value::String(key.into())).is_some())
+            .contains(&true)
+    });
     match removed.then(|| serde_norway::to_string(&y)).transpose() {
         Ok(Some(out)) => out.into_bytes(),
         _ => bytes,
@@ -1371,17 +1376,14 @@ mod tests {
     }
 
     #[test]
-    fn the_account_list_is_neither_compared_nor_sent() {
-        let own = "name: web\nroot: /x\nclaudeAccounts: [work, default]\nservices:\n  api:\n    cmd: run\n";
+    fn the_accounts_are_neither_compared_nor_sent() {
+        let own = "name: web\nroot: /x\nclaudeAccounts: [work, default]\ncodexAccount: work\nservices:\n  api:\n    cmd: run\n";
         let none = "name: web\nroot: /x\nservices:\n  api:\n    cmd: run\n";
         assert_eq!(digest(own), digest(none));
-        let sent = String::from_utf8(without_account_list(own.as_bytes().to_vec())).unwrap();
-        assert!(!sent.contains("claudeAccounts"));
+        let sent = String::from_utf8(without_accounts(own.as_bytes().to_vec())).unwrap();
+        assert!(!sent.contains("claudeAccounts") && !sent.contains("codexAccount"));
         assert_eq!(digest(&sent), digest(none));
-        assert_eq!(
-            without_account_list(none.as_bytes().to_vec()),
-            none.as_bytes()
-        );
+        assert_eq!(without_accounts(none.as_bytes().to_vec()), none.as_bytes());
     }
 
     #[test]
@@ -1821,6 +1823,25 @@ mod tests {
         let it = plan.iter().find(|i| i.name == "web").unwrap();
         assert!(it.conflict);
         assert_eq!(it.direction, "toRemote"); // local (rev 6) wins -> pushed
+    }
+
+    #[test]
+    fn v2_conflict_newer_change_wins_over_revision_and_device() {
+        let at = |mtime, item: ItemDigest| ItemDigest { mtime, ..item };
+        let older = at(100, idv("OLD", 9, "dz"));
+        let newer = at(200, idv("NEW", 2, "da"));
+        let b = bases(&[("global/global.yml", live_base(1, "O"))]);
+        for (local, remote, direction) in
+            [(&older, &newer, "toLocal"), (&newer, &older, "toRemote")]
+        {
+            let mut l = DigestMap::default();
+            let mut r = DigestMap::default();
+            l.globals.insert("global.yml".into(), local.clone());
+            r.globals.insert("global.yml".into(), remote.clone());
+            let plan = compute_plan_v2(&l, &r, &b);
+            assert!(plan[0].conflict);
+            assert_eq!(plan[0].direction, direction);
+        }
     }
 
     #[test]

@@ -183,6 +183,19 @@ describe("splitFrontmatter", () => {
     ]);
   });
 
+  it("reads a value wrapped over several lines to its end", () => {
+    const { fields } = splitFrontmatter(
+      "---\nname: seed\ndescription: Fill the database. Use when the user needs\n  test data.\nnote: \"One\n\n  # two\"\nusage:\n  first\n  second\n  # a comment\ntools:\n  - Read\n---\nbody",
+    );
+    expect(fields).toEqual([
+      { key: "name", value: "seed" },
+      { key: "description", value: "Fill the database. Use when the user needs test data." },
+      { key: "note", value: "One # two" },
+      { key: "usage", value: "first second" },
+      { key: "tools", value: "" },
+    ]);
+  });
+
   it("leaves nested YAML out of the chip table rather than flattening it", () => {
     const { fields } = splitFrontmatter(
       "---\nname: deploy\nmetadata:\n  owner: platform\n---\nbody",

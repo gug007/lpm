@@ -11,8 +11,11 @@ import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.composerPrompts
 import cx.lpm.mobile.core.model.FileWriteResult
+import cx.lpm.mobile.core.model.MachineNoun
+import cx.lpm.mobile.core.model.mentionPath
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.web.MarkdownFileReader
 import cx.lpm.mobile.feature.files.di.PreviewDispatcher
@@ -71,6 +74,10 @@ class FilePreviewViewModel @AssistedInject constructor(
     private val git = session?.store<GitStore>()
     private val extras = session?.store<GitExtrasStore>()
     private val prompts = key.promptTerminal?.let { session?.composerPrompts() }
+    private val terminals: TerminalsStore? = session?.store()
+    private val onPc = (session?.link?.views ?: flowOf(null))
+        .map { it?.noun == MachineNoun.PC }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val fetches: FileFetches? = session?.store()
     private val files: ProjectFilesStore? = session?.store()
     private val projects: ProjectsStore? = session?.store()
@@ -184,8 +191,11 @@ class FilePreviewViewModel @AssistedInject constructor(
     /** `@path[:line] ` at the end of the prompt of the terminal the file was opened from. */
     fun mention() {
         val terminal = key.promptTerminal ?: return
+        val agent = terminals?.state?.value?.terminals?.get(key.project)
+            ?.firstOrNull { it.id == terminal }?.cli.orEmpty()
+        val path = mentionPath(uiState.value.projectPath, agent, windows = onPc.value)
         val line = current.value.line.let { if (it > 0) ":$it" else "" }
-        prompts?.append(terminal, "@${uiState.value.projectPath}$line ")
+        prompts?.append(terminal, "@$path$line ")
     }
 
     /** Saves [content] over the file, only while it still hashes to [base] on the Mac. */

@@ -1,6 +1,6 @@
 ---
 name: lpm-cli
-version: 1.26.5
+version: 1.26.6
 description: "Operate lpm projects with the `lpm` CLI: start or stop projects or services, see logs and agent status, run actions, manage automations, to-dos and lpm `/name` skills, duplicate projects, create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps sign-ins. Use for lpm runtime state, automations, to-dos, skills, images, audio, websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
@@ -146,12 +146,12 @@ In My Chrome mode (`lpm browser` says "use your Chrome"), the same address reach
 
 ### Duplicate modes
 
-- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it.
+- `lpm duplicate` makes a standalone APFS copy. The app's duplicate setting decides whether uncommitted changes are copied; `--include-uncommitted` and `--exclude-uncommitted` override it. It pulls the latest commits first unless `--no-pull` is given; when it can't, the copy stays on the original's commit and stderr says why (`warning` in `--json`).
 - `lpm worktree` makes a linked Git checkout with its own branch and shared repository data. The source must be a local Git repository, its lpm root must equal the repository root, and it must have at least one commit.
 - A worktree starts at the source's current `HEAD` on an lpm-created `lpm/<copy-name>` branch. It does not include uncommitted changes.
 - `lpm worktree --issue 431` starts from an open GitHub issue (`gh` signed in) or GitLab issue (`glab`): the branch is named from it, such as `431-retry-failed-webhooks`, and a pull request lpm opens from that branch gets `Closes #431`. With `--run` or `--command`, the issue and its comments are the agent's prompt unless `--prompt` is given.
 - Git leaves ignored files out, so a worktree brings the ones the source project's `worktreeFiles` names (by default its `.env`-style local files); edit that key with `lpm-config` when the user wants a different set.
-- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly.
+- Remove worktrees with `lpm remove`; do not move, trash, or delete their folders directly. A worktree made from a duplicate keeps its branch and commits in that duplicate's folder, so `lpm remove` refuses the duplicate until the worktree is removed.
 - If a standalone duplicate reports that the source is a linked Git checkout, retry with `lpm worktree`.
 
 ### Fan-out (parallel agents)

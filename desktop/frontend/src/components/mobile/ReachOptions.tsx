@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Coffee, Hash, ShieldCheck, Smartphone } from "lucide-react";
 import { Toggle } from "../ui/Toggle";
 import { WayInRow } from "./WayInRow";
@@ -23,7 +23,8 @@ export function ReachOptions({
   open = false,
 }: {
   port: number;
-  onPort: (port: number) => void;
+  /** A promise settles once the change is in or refused, and the field shows the port that holds. */
+  onPort: (port: number) => void | Promise<void>;
   keepAwake?: boolean;
   keepAwakeStatus?: KeepAwakeStatus;
   onKeepAwake?: (on: boolean) => void;
@@ -39,12 +40,15 @@ export function ReachOptions({
   const words = useMachineWords();
   const [draft, setDraft] = useState(String(port));
   useEffect(() => setDraft(String(port)), [port]);
+  const portRef = useRef(port);
+  portRef.current = port;
   const supported = !!onKeepAwake && keepAwakeStatus !== "unsupported";
   const awake = keepAwakeStatus === "awake";
 
   const commit = () => {
     const next = Number(draft);
-    if (Number.isInteger(next) && next >= 1024 && next <= 65535 && next !== port) onPort(next);
+    if (Number.isInteger(next) && next >= 1024 && next <= 65535 && next !== port)
+      void onPort(next)?.then(() => setDraft(String(portRef.current)));
     else setDraft(String(port));
   };
 

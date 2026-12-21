@@ -23,8 +23,8 @@ import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.ui.groupedCard
 
 /**
- * A Claude account signed in as the same Claude account as an earlier one, which
- * happens when `/login` inside it picks that account: its usage is that account's,
+ * An account signed in as the same Claude or ChatGPT account as an earlier one, which
+ * happens when signing in inside it picks that account: its usage is that account's,
  * shown on the earlier card (iOS `UsageSameLoginCardView`, the desktop's
  * `UsageSameLoginCard`). Signing it in again happens on the Mac.
  */
@@ -33,6 +33,7 @@ internal fun UsageSameLoginCard(
     title: String,
     email: String?,
     sameAsTitle: String,
+    provider: String,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
@@ -47,7 +48,7 @@ internal fun UsageSameLoginCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StatusDot(providerMeta("claude").tint, Modifier.alpha(0.5f))
+            StatusDot(providerMeta(provider).tint, Modifier.alpha(0.5f))
             Text(
                 title,
                 style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold)
@@ -64,7 +65,14 @@ internal fun UsageSameLoginCard(
         }
         CardDivider()
         Text(
-            stringResource(R.string.usage_same_login, sameAsTitle),
+            stringResource(
+                if (provider == "codex") {
+                    R.string.usage_same_login_codex
+                } else {
+                    R.string.usage_same_login
+                },
+                sameAsTitle
+            ),
             style = LpmTheme.typography.footnote,
             color = colors.orange
         )

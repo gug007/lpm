@@ -32,6 +32,14 @@ export const SAMPLE_ACCOUNTS_STATUS = {
   statuses: [{ id: "default", signedIn: true, email: "you@example.com" }],
 };
 
+// `codex_accounts`: the main login alone, as Settings lists it.
+export const SAMPLE_CODEX_ACCOUNTS = {
+  accounts: [],
+  statuses: [{ id: "default", signedIn: true, email: "you@example.com", plan: "Pro" }],
+  usage: {},
+  profileHome: false,
+};
+
 // `claude_account_usage`: no project is pinned to an account.
 export const SAMPLE_ACCOUNT_USAGE = { usage: {} };
 

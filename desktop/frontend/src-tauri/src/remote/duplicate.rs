@@ -8,7 +8,7 @@
 //! A copy can take minutes, its setup script more, so this runs off the read loop:
 //! a phone whose pings go unanswered hangs up.
 use super::group_copies_into_folder;
-use crate::projects_crud::{self, CopyMarks};
+use crate::projects_crud::{self, Copied, CopyMarks};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -24,7 +24,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
 
 fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
     let name = text(v, "name");
-    let (created, err) = make(app, out, v, name);
+    let (created, behind, err) = make(app, out, v, name);
     if created.is_empty() {
         let error = err.unwrap_or_else(|| "Couldn't duplicate the project.".into());
         return json!({ "t": "duplicate", "ok": false, "error": error });
@@ -35,40 +35,45 @@ fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
         let _ = app.emit("projects-changed", ());
         let _ = app.emit("sidebar-changed", ());
     }
-    let mut warning = crate::copy_scripts::setup_held_note(name);
+    let mut warnings: Vec<String> = crate::copy_scripts::setup_held_note(name)
+        .into_iter()
+        .chain(crate::copy_pull::summary(&behind))
+        .collect();
     if let Some(task) = task(v) {
         if app.get_window("main").is_some() {
             for copy in &created {
                 let _ = app.emit("remote-run-task", json!({ "project": copy, "task": task }));
             }
         } else {
-            warning = Some(format!(
+            warnings.push(format!(
                 "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
             ));
         }
     }
     if let Some(e) = err {
-        warning = Some(format!("Stopped after {} — {}", created.len(), e));
+        warnings.push(format!("Stopped after {} — {}", created.len(), e));
     }
     let mut reply = json!({ "t": "duplicate", "ok": true, "name": created[0], "names": created });
-    if let Some(w) = warning {
-        reply["warning"] = json!(w);
+    if !warnings.is_empty() {
+        reply["warning"] = json!(warnings.join("\n"));
     }
     reply
 }
 
-/// The copies made, up to the first that failed, and why that one did.
+/// The copies made, up to the first that failed, those of them Pull latest left
+/// behind with the reason, and why that first one failed.
 fn make(
     app: &AppHandle,
     out: &SyncSender<String>,
     v: &Value,
     name: &str,
-) -> (Vec<String>, Option<String>) {
+) -> (Vec<String>, Vec<(String, String)>, Option<String>) {
     let flag = |key: &str| v.get(key).and_then(Value::as_bool).unwrap_or(false);
     let (labels, abouts) = (strings(v, "labels"), strings(v, "abouts"));
     let total = v.get("count").and_then(Value::as_u64).unwrap_or(1);
     let total = total.clamp(1, 50) as usize;
     let mut created: Vec<String> = Vec::new();
+    let mut behind: Vec<(String, String)> = Vec::new();
     for i in 0..total {
         let marks = CopyMarks {
             label: labels.get(i).map(String::as_str),
@@ -77,6 +82,7 @@ fn make(
         let reinstall_deps = flag("reinstallDeps");
         let made = if flag("worktree") {
             projects_crud::duplicate_worktree_one(app, name, marks, reinstall_deps, None, None)
+                .map(|name| Copied { name, behind: None })
         } else {
             projects_crud::duplicate_one(
                 app,
@@ -88,15 +94,16 @@ fn make(
                 None,
             )
         };
-        let copy = match made {
+        let Copied { name: copy, behind: why } = match made {
             Ok(copy) => copy,
-            Err(e) => return (created, Some(e.said())),
+            Err(e) => return (created, behind, Some(e.said())),
         };
         created.push(copy.clone());
+        behind.extend(why.map(|why| (copy.clone(), why)));
         let progress = json!({ "t": "duplicateProgress", "done": created.len(), "total": total, "name": copy });
         let _ = out.try_send(progress.to_string());
     }
-    (created, None)
+    (created, behind, None)
 }
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {

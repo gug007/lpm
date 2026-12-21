@@ -185,6 +185,10 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.SetClaudeAccount -> onSetClaudeAccount?.invoke(frame.project, frame.error)
 
+        is Inbound.CodexAccounts -> onCodexAccounts?.invoke(frame.accounts)
+
+        is Inbound.SetCodexAccount -> onSetCodexAccount?.invoke(frame.project, frame.error)
+
         is Inbound.SidebarMutation -> onSidebarMutation?.invoke(
             frame.order,
             frame.groups,

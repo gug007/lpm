@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.client.requestLimits
 import cx.lpm.mobile.core.data.client.requestReadUsage
 import cx.lpm.mobile.core.data.client.requestStats
 import cx.lpm.mobile.core.data.client.setLimitReminder
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -80,6 +81,7 @@ class UsageStore(private val session: MacSession) : SessionStore {
     private var extrasAskedAt: Long? = null
 
     private val accounts: ClaudeAccountsStore get() = session.store()
+    private val codexAccounts: CodexAccountsStore get() = session.store()
 
     override fun wire(client: LpmClient) {
         client.onLimits = { snapshot, error -> apply(snapshot, error) }
@@ -150,6 +152,7 @@ class UsageStore(private val session: MacSession) : SessionStore {
         if (due || accounts.state.value.accounts == null) {
             session.client?.requestClaudeAccounts()
         }
+        if (due || codexAccounts.state.value == null) codexAccounts.load()
     }
 
     fun applyToday(stats: AgentStats) = mutable.update { it.copy(today = stats) }
@@ -164,6 +167,7 @@ class UsageStore(private val session: MacSession) : SessionStore {
         load()
         if (remindersSupported) session.client?.requestLimitReminders()
         if (accounts.state.value.accounts == null) session.client?.requestClaudeAccounts()
+        if (codexAccounts.state.value == null) codexAccounts.load()
     }
 
     fun screenDidClose() {

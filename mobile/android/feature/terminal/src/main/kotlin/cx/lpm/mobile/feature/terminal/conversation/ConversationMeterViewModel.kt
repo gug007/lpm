@@ -62,11 +62,11 @@ class ConversationMeterViewModel @AssistedInject constructor(
                 usage.state,
                 launch.state
             ) { conversations, terminals, limits, agents ->
-                val cli = terminals.terminals[target.project]
-                    ?.firstOrNull { it.id == target.terminal }?.cli
-                val provider = cli?.takeIf { it == "codex" || it == "opencode" } ?: "claude"
+                val tab = terminals.terminals[target.project]
+                    ?.firstOrNull { it.id == target.terminal }
+                val provider = tab?.cli?.takeIf { it == "codex" || it == "opencode" } ?: "claude"
                 val meter = conversations.lists[target.terminal]?.usage
-                    ?.let { ConversationMeter(it, provider) }
+                    ?.let { ConversationMeter(it, provider, tab?.codexAccount) }
                 ConversationMeterState(
                     provider = provider,
                     meter = meter,
