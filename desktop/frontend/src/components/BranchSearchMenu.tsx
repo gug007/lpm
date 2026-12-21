@@ -115,7 +115,7 @@ export function BranchSearchMenu({
   };
 
   const submitRename = async (b: main.Branch) => {
-    const newName = renameValue.trim();
+    const newName = renameValue.trim().replace(/\s+/g, "-");
     if (!newName || newName === b.name) {
       endRename();
       return;

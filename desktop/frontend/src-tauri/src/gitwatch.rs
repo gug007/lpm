@@ -2,7 +2,7 @@
 // paired Mac, keeps its own watch, so one viewer's review pane never takes the
 // live refresh away from another's. Viewers of the same project share one
 // watcher, and a paired Mac's watches end with its connection.
-use crate::git::{spawn_watch, watch_path, ActiveWatch};
+use crate::git::{spawn_watch, ActiveWatch};
 use crate::rt::AppHandle;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -83,7 +83,6 @@ impl Watches {
 
 impl WatchState {
     fn watch(&self, app: &AppHandle, owner: &str, path: String) -> Result<(), String> {
-        let path = watch_path(path);
         self.inner
             .lock()
             .unwrap()
@@ -91,7 +90,6 @@ impl WatchState {
     }
 
     fn unwatch(&self, owner: &str, path: Option<String>) {
-        let path = path.map(watch_path);
         self.inner.lock().unwrap().unset(owner, path.as_deref());
     }
 
