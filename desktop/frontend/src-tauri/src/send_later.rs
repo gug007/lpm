@@ -19,7 +19,7 @@ use tauri::{Emitter, Manager, State};
 
 pub const CHANGED_EVENT: &str = "send-later-changed";
 
-const GONE: &str = "That prompt is no longer scheduled.";
+pub(crate) const GONE: &str = "That prompt is no longer scheduled.";
 const NOT_SENDER: &str =
     "Another copy of lpm that is open is sending scheduled prompts. Schedule it from that one.";
 

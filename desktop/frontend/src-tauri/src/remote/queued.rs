@@ -94,6 +94,25 @@ pub(crate) fn hold(app: &AppHandle, prompt: NewPrompt) -> Result<ScheduledPrompt
     send_later::send_later_add(app.clone(), app.state::<Arc<SendLaterStore>>(), prompt)
 }
 
+/// Sends a held prompt now, as the tray's "Send now" does (`lpm send --now`),
+/// and says where it went: it is already held, so it goes in either way.
+pub(crate) fn send_now(app: &AppHandle, item: &ScheduledPrompt) -> &'static str {
+    went(send_later::send_later_send_now(
+        app.clone(),
+        app.state::<Arc<SendLaterStore>>(),
+        item.id.clone(),
+    ))
+}
+
+/// A prompt no longer in the tray has already gone in; one Send now couldn't
+/// mark still waits there for the agent to be free.
+fn went(now: Result<(), String>) -> &'static str {
+    match now {
+        Err(error) if error != send_later::GONE => "queued",
+        _ => "sent",
+    }
+}
+
 /// The reply to every verb: the whole list, and the error when it was refused.
 /// A prompt that couldn't be queued comes back with its tab, to go back in
 /// that tab's input.
@@ -145,6 +164,13 @@ pub(super) fn install(hub: &RemoteHub, app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_held_prompt_goes_in_now_or_still_waits() {
+        assert_eq!(super::went(Ok(())), "sent");
+        assert_eq!(super::went(Err(super::send_later::GONE.into())), "sent");
+        assert_eq!(super::went(Err("couldn't save".into())), "queued");
+    }
+
     use super::*;
 
     fn prompt(id: &str, kind: &str, created_at: i64) -> ScheduledPrompt {
