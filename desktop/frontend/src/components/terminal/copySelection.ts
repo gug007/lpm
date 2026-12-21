@@ -276,7 +276,7 @@ function onTerminalChordMods(e: KeyboardEvent, mac: boolean, macIgnoresShift = f
   return e.metaKey && !e.ctrlKey && (macIgnoresShift || !e.shiftKey);
 }
 
-function isLetterChord(e: KeyboardEvent, letter: string): boolean {
+export function isLetterChord(e: KeyboardEvent, letter: string): boolean {
   const key = e.key.toLowerCase();
   if (key === letter) return true;
   // Non-Latin layouts (e.g. Russian "с") keep ⌘C on the physical C key but
