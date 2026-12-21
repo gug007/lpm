@@ -2046,11 +2046,10 @@ under `desktop/frontend/src-tauri/src/`, the others under `desktop/frontend/src/
 - No `cli/` and no `mobile/` file changed, so no CLI version bump. The phone has none of the changed screens.
 - Each video was checked for cues that missed and for a picture that froze while the Mac was busy.
 
-## Left in the test VM
+## The test VM
 
-Removing lpm from the test host was refused by the safety check, so these stay in `lpm-linux`, with the service stopped and disabled:
-`/opt/lpm`, `/opt/fq-node` (its Node), `/etc/lpm`, `/etc/systemd/system/lpm.service` and `lpm.service.d`, `/usr/local/bin/lpm`,
-the user `dev` with `/home/dev`, and `/etc/sudoers.d/fq-dev`. All of it was made for this test.
+The test lpm host, its Node, its service and the user `dev` were removed from `lpm-linux` by hand after the tests, with the owner's OK.
+Nothing of this round is left there.
 
 ## Open issues (not changed)
 
@@ -2089,6 +2088,6 @@ the user `dev` with `/home/dev`, and `/etc/sudoers.d/fq-dev`. All of it was made
 - A finished Reinstall lpm there: signed releases start with 0.7.98 and the newest published one is 0.7.96, so lpm refused it ("That lpm
   release isn't signed…") and left the host as it was. Published hosts are also Intel only, and the VM is ARM.
 - A finished Remove lpm from this host: the dialog and its choices were checked, but the click that uninstalls was refused by the
-  safety check on removals, so it was not made. lpm is still installed in the test VM.
+  safety check on removals, so it was not made. The test install was later removed by hand, which doesn't test the dialog.
 - Windows as either side: only compiled, not run. That includes the cleared screen of fix 3 in a Windows terminal.
 - Your real editor and your real Macs: stand-ins and test instances only.
