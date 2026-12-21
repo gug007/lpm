@@ -6,7 +6,7 @@ function sameDay(a: Date, b: Date): boolean {
 
 // The next run as the automations list shows it, beside the on/off switch:
 // "Tomorrow 09:00", "Friday 17:00", "Oct 30 09:00".
-export function nextRunLabel(nextFireAt: number | undefined, now: Date = new Date()): string {
+export function nextRunLabel(nextFireAt: number | null | undefined, now: Date = new Date()): string {
   if (!nextFireAt) return "";
   const at = new Date(nextFireAt * 1000);
   if (at.getTime() <= now.getTime()) return "In a moment";

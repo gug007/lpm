@@ -325,6 +325,41 @@ describe("jobOccurrences", () => {
     expect(occurrences.every((o) => o.state === "paused")).toBe(true);
   });
 
+  it("shows no run for a job that never ran", () => {
+    const { occurrences } = jobOccurrences(
+      job({ schedule: daily, lastRunAt: null }),
+      { from: 0, to: at(7, 0) },
+      now,
+      "k",
+    );
+    expect(occurrences.some((o) => o.state === "ran")).toBe(false);
+    expect(expandSchedule({ mode: "interval", everySecs: 86400 }, WEEK, { lastRunAt: null }).slots)
+      .toEqual([]);
+  });
+
+  it("claims no missed or early run for days drawn at random", () => {
+    const picked: JobSchedule = {
+      mode: "calendar",
+      atMinutes: 600,
+      days: ["mon", "tue", "wed", "thu", "fri"],
+      pickDays: 2,
+    };
+    const { occurrences } = jobOccurrences(
+      job({
+        schedule: picked,
+        recentRuns: [{ at: at(1, 10, 2), result: "completed" }],
+        nextFireAt: at(4, 10),
+      }),
+      WEEK,
+      now,
+      "k",
+    );
+    expect(occurrences.map((o) => [o.at, o.state])).toEqual([
+      [at(1, 10, 2), "ran"],
+      [at(4, 10), "due"],
+    ]);
+  });
+
   it("keys every slot uniquely so the grid can render a list", () => {
     const { occurrences } = jobOccurrences(job({ schedule: daily }), WEEK, now, "proj/j");
     const keys = occurrences.map((o) => o.key);

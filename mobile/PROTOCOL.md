@@ -691,7 +691,7 @@ the desktop Merge dialog's conflicts panel above the files:
 
 **MergeState** = `{ "merging": bool, "source": "<what is being merged in>"|"", "files":
 [{ "path", "conflicts": N, "firstLine": N, "resolved": bool, "unmarked"? }…], "resolving"?: { "line":
-"<what the AI is doing>" } }`. `path` is relative to the repository, as in `files`;
+"<what the AI is doing>" } }`. `path` is relative to the project's folder, as in `files`;
 `conflicts` counts the `<<<<<<<` lines left in it and `firstLine` is the first one's
 1-based line (0 when none is left); `resolved` means staged with no markers left.
 `unmarked` says why a file git put no markers in is in conflict: `"oursDeleted"`,

@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::git::{git_out, name_status_entries_z, status_label};
 use crate::git_mentions::is_commit_hash;
 use crate::gitlines::numstat_entries_z;
+use crate::gitpaths::Place;
 
 const MAX_PAGE: usize = 1000;
 // How far back unpushed commits are looked for: a branch further ahead of
@@ -183,14 +184,15 @@ pub fn git_commit_files(cwd: String, hash: String) -> Result<Vec<CommitFile>, St
     let names = diff_tree(&cwd, &hash, &["--name-status", "-z"], &[])?;
     let counts = diff_tree(&cwd, &hash, &["--numstat", "-z"], &[])?;
     let lines = numstat_entries_z(&counts);
+    let place = Place::of(&cwd);
     Ok(name_status_entries_z(&names)
         .into_iter()
         .enumerate()
         .map(|(i, (code, old_path, path))| {
             let (added, removed, _) = lines.get(i).copied().unwrap_or_default();
             CommitFile {
-                path: path.to_string(),
-                old_path: old_path.map(str::to_string),
+                path: place.from_top(path),
+                old_path: old_path.map(|p| place.from_top(p)),
                 status: status_label(code).to_string(),
                 added,
                 removed,

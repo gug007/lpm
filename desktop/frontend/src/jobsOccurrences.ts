@@ -46,6 +46,11 @@ export interface RawSlot {
   count: number;
 }
 
+interface ScheduleAnchors {
+  nextFireAt?: number | null;
+  lastRunAt?: number | null;
+}
+
 export interface ExpandResult {
   slots: RawSlot[];
   truncated: boolean;
@@ -146,7 +151,7 @@ function expandLimitedInterval(
 function expandInterval(
   schedule: Extract<JobSchedule, { mode: "interval" }>,
   window: Window,
-  anchors: { nextFireAt?: number; lastRunAt?: number },
+  anchors: ScheduleAnchors,
 ): ExpandResult {
   const step = Math.max(60, Math.round(schedule.everySecs));
 
@@ -162,7 +167,7 @@ function expandInterval(
   // supplies one for every enabled job, and a paused job keeps its last run.
   const anchor =
     anchors.nextFireAt ??
-    (anchors.lastRunAt !== undefined ? anchors.lastRunAt + step : undefined);
+    (anchors.lastRunAt != null ? anchors.lastRunAt + step : undefined);
   if (anchor === undefined) return { slots: [], truncated: false };
 
   const first = anchor - Math.ceil((anchor - window.from) / step) * step;
@@ -177,7 +182,7 @@ function expandInterval(
 export function expandSchedule(
   schedule: JobSchedule | undefined,
   window: Window,
-  anchors: { nextFireAt?: number; lastRunAt?: number } = {},
+  anchors: ScheduleAnchors = {},
 ): ExpandResult {
   if (!schedule || schedule.mode === "manual" || schedule.mode === "event" || window.to <= window.from) {
     return { slots: [], truncated: false };
@@ -191,6 +196,18 @@ export function expandSchedule(
 // How far from a scheduled slot a recorded run still counts as that slot. A
 // run starts when the scheduler gets to it, which is never exactly on the mark.
 const RUN_MATCH_SECS = 30 * 60;
+
+// Whether a run could have started, or will, in a slot of a job that uses some
+// of its days at random. The days are drawn where the job runs, so one gone by
+// without a run wasn't drawn as far as this side can tell, and none comes
+// before the next run.
+function mayBeDrawn(occ: JobOccurrence, now: number): boolean {
+  const { schedule, nextFireAt } = occ.job;
+  if (schedule?.mode !== "calendar" || !schedule.pickDays) return true;
+  if (occ.state === "ran" || occ.state === "running") return true;
+  const end = occ.untilAt ?? occ.at;
+  return end >= now && (nextFireAt == null || end >= nextFireAt);
+}
 
 function slotState(
   slot: RawSlot,
@@ -234,7 +251,7 @@ export function jobOccurrences(
   // its runs gives only the last one.
   const runs =
     job.recentRuns ??
-    (job.lastRunAt !== undefined ? [{ at: job.lastRunAt, result: job.lastResult }] : []);
+    (job.lastRunAt != null ? [{ at: job.lastRunAt, result: job.lastResult }] : []);
   for (const run of runs) {
     if (run.at < window.from || run.at > window.to) continue;
     const hit = nearestSlot(occurrences, run.at);
@@ -276,8 +293,9 @@ export function jobOccurrences(
     }
   }
 
-  occurrences.sort((a, b) => a.at - b.at);
-  return { occurrences, truncated };
+  const drawn = occurrences.filter((occ) => mayBeDrawn(occ, now));
+  drawn.sort((a, b) => a.at - b.at);
+  return { occurrences: drawn, truncated };
 }
 
 function nearestSlot(

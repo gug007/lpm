@@ -4,6 +4,7 @@
 //! against its old path, an untracked file as wholly added, a binary file as
 //! nothing.
 use crate::git::ChangedFile;
+use crate::gitpaths::Place;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -82,27 +83,24 @@ fn tracked_counts(cwd: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u
     if tracked.is_empty() {
         return HashMap::new();
     }
-    let out = crate::git::git_command(
-        cwd,
-        &["--no-optional-locks", "diff", "HEAD", "--numstat", "-M", "-z"],
-        &[],
-    )
-    .output();
-    match out {
-        Ok(o) if o.status.success() => parse_numstat(&String::from_utf8_lossy(&o.stdout), tracked),
-        _ => HashMap::new(),
-    }
+    crate::githeaddiff::diff_head(cwd, &["--numstat", "-M", "-z"], &[])
+        .map(|out| parse_numstat(&out, &Place::of(cwd), tracked))
+        .unwrap_or_default()
 }
 
 /// Each listed path's `git diff --numstat -z` counts; a binary file's are nothing.
-fn parse_numstat(raw: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u64)> {
+fn parse_numstat(
+    raw: &str,
+    place: &Place,
+    tracked: &HashSet<&str>,
+) -> HashMap<String, (u64, u64)> {
     numstat_entries_z(raw)
         .into_iter()
-        .filter(|(_, _, path)| tracked.contains(path))
         .map(|(added, removed, path)| {
             let count = (added.unwrap_or(0), removed.unwrap_or(0));
-            (path.to_string(), count)
+            (place.from_top(path), count)
         })
+        .filter(|(path, _)| tracked.contains(path.as_str()))
         .collect()
 }
 
@@ -159,7 +157,7 @@ mod tests {
     fn numstat_counts_listed_paths_only() {
         let raw = "3\t1\tsrc/a.rs\0-\t-\tlogo.png\010\t0\tnew name.txt\00\t7\told.txt\0";
         let tracked: HashSet<&str> = ["src/a.rs", "logo.png", "new name.txt"].into();
-        let counts = parse_numstat(raw, &tracked);
+        let counts = parse_numstat(raw, &Place::of(""), &tracked);
         assert_eq!(counts.len(), 3);
         assert_eq!(counts["src/a.rs"], (3, 1));
         assert_eq!(counts["logo.png"], (0, 0));
@@ -170,7 +168,7 @@ mod tests {
     fn a_rename_counts_its_own_changes_under_its_new_path() {
         let raw = "1\t0\t\0test.sh\0tools/run tests.sh\02\t2\tsrc/a.rs\0";
         let tracked: HashSet<&str> = ["tools/run tests.sh", "src/a.rs"].into();
-        let counts = parse_numstat(raw, &tracked);
+        let counts = parse_numstat(raw, &Place::of(""), &tracked);
         assert_eq!(counts["tools/run tests.sh"], (1, 0));
         assert_eq!(counts["src/a.rs"], (2, 2));
         assert!(!counts.contains_key("test.sh"));
@@ -178,7 +176,7 @@ mod tests {
 
     #[test]
     fn numstat_of_nothing_is_empty() {
-        assert!(parse_numstat("", &["a"].into()).is_empty());
+        assert!(parse_numstat("", &Place::of(""), &["a"].into()).is_empty());
     }
 
     #[test]

@@ -154,6 +154,13 @@ fn scope(target: &Target, projects: &[String]) -> Value {
     }
 }
 
+/// Whether the app did it: `stop_job` finds no run to stop in an idle one. An
+/// app that doesn't say is believed.
+fn acted(reply: Value) -> Result<bool, RunError> {
+    let idle = reply.get("running").and_then(Value::as_bool) == Some(false);
+    ensure_ok(reply).map(|()| !idle)
+}
+
 /// Sends `verb` for each project, reporting the ones it reached before failing
 /// on the ones it didn't.
 pub(crate) fn mutate(
@@ -168,13 +175,19 @@ pub(crate) fn mutate(
     let mut done = Vec::new();
     let mut failed = Vec::new();
     for project in &projects {
-        match request_value(ctx, &verb_line(verb, project, &target.job_id, rest))
-            .and_then(ensure_ok)
-        {
-            Ok(()) => done.push(project.clone()),
+        match request_value(ctx, &verb_line(verb, project, &target.job_id, rest)).and_then(acted) {
+            Ok(true) => done.push(project.clone()),
+            Ok(false) => {}
             Err(error) if projects.len() == 1 => return Err(error),
             Err(error) => failed.push(format!("{project}: {}", error.message())),
         }
+    }
+    if done.is_empty() && failed.is_empty() {
+        return Err(RunError::NotFound(format!(
+            "automation {} isn't running {}",
+            target.job_id,
+            place(&projects)
+        )));
     }
     if !done.is_empty() {
         if as_json {
