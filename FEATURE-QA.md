@@ -2051,4 +2051,148 @@ More than three runs at once, quiet jobs, "only when there's work", reply to a r
 
 # Feature QA, round 2 (2026-12-21): Accounts, skills & memory
 
-In progress.
+Build: `9ab53ba8b` on macOS, a debug build with its own data folder, a sandboxed home folder, sample projects and a stand-in `claude`. No real account, `~/.claude`, `~/.codex` or Keychain entry was used. The fixes are in pull request #217, except two later changes that are uncommitted: the attachment order in `notes_store.rs` (issue 5) and this finished section.
+
+## Results per feature (6)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Multiple Claude Code accounts | Add two accounts with a stand-in sign-in, refuse a duplicate name, email and plan shown, always use one account from the project menu, a session really runs in that account's folder, remove an account | Works; issue 7 |
+| Status line designer | Apply a preset over an existing line, the prior line is kept for "My status line", going back to it restores the original command and padding exactly, the script it writes, output with US and German settings, output without jq | Works; issues 2 and 3 |
+| Agent setup inspector | Skills, commands, subagents, instructions, plugins, scanned places, a project folder with brackets in its name, a plugin turned on by the project | Works; issues 4 and 10 |
+| Write agent skills | Create with accents, emoji, capitals and punctuation in the name, quotes, colons and backslashes in the description, edit, delete to the Trash | Works; issue 1 |
+| Shared session memory | A copy shares its original's sessions, create, rename, edit, delete, files named by an agent | Works; issue 9 |
+| Encrypted project notes | The file has no readable header, survives a relaunch, opens with the right key only, create, list, search, edit, attachments, a missing key | Works; issues 5, 6 and 8 |
+
+## Issues (10 found, 10 fixed)
+
+Clips are in `~/Movies/lpm-qa/fq2-agent-setup/` as `NN-<name>-before.mp4` and `-after.mp4`. Videos are in `~/Movies/explaincast/fq2-agent-setup-NN-<name>/`.
+
+### 1. Editing a skill whose description wraps loses part of it (fixed)
+
+- **Symptom:** the edit form shows only the first line of the description, and saving leaves the old second line in the file, stuck to the new text.
+- **Repro:** give a `SKILL.md` a `description:` that carries on in an indented second line. Agent setup › the skill › Edit, type a new description, Save, open Source.
+- **Cause:** `description_span` replaced one line unless the value was a `>` or `|` block, and the frontend read one line too. YAML lets plain and quoted values run on into indented lines.
+- **Fix:** `agent_caps/edit.rs` takes the indented lines with the entry; `toolkit.ts` (`flowScalar`) and `toolkitSkill.ts` read them.
+- **Checks:** new tests in `edit.rs`, `toolkit.test.ts`, `toolkitSkill.test.ts`.
+- **Clips and video:** `01-wrapped-description-*`, `fq2-agent-setup-01-wrapped-description`.
+
+### 2. The session cost vanishes where numbers take a comma (fixed)
+
+- **Symptom:** with a German, French or similar locale, the status line has no cost.
+- **Repro:** apply a preset with the cost, then run Claude Code with `LANG=de_DE.UTF-8`.
+- **Cause:** `printf '%.2f' 0.42` rejects the point when the locale's decimal sign is a comma.
+- **Fix:** `claude_statusline/script.rs` formats the cost with `LC_ALL=C`. At start lpm now also rewrites an active custom line's script, as it did for presets (`claude_statusline/mod.rs`), so lines already in use get the fix. That refresh was only seen in its unit test: the test rig's recording mode skips the start-up chores, so the live check picked the design again in Settings.
+- **Checks:** new tests for three locales and for the refresh.
+- **Clips and video:** `02-status-line-comma-*`, `fq2-agent-setup-02-status-line-comma`.
+
+### 3. Without jq the status line is empty on macOS and Linux (fixed)
+
+- **Symptom:** nothing shows under the prompt, and nothing says why. Round 1 left this open.
+- **Repro:** apply a preset, then run Claude Code with no `jq` on PATH.
+- **Cause:** only the Windows script checked for jq.
+- **Fix:** every script checks, and names the way to install it on that system (`claude_statusline/script.rs`). The website's FAQ answer says so too (`website/app/claude-code-codex-statusline/_components/faq.tsx`).
+- **Checks:** the Windows-only test now runs everywhere.
+- **Clips and video:** `03-status-line-no-jq-*`, `fq2-agent-setup-03-status-line-no-jq`.
+
+### 4. Commands and subagents are missing when the project folder has brackets (fixed)
+
+- **Symptom:** in a folder such as `checkout [v2]`, Agent setup lists no commands or subagents.
+- **Repro:** put a project with `.claude/commands/ship.md` in such a folder and open Agent setup.
+- **Cause:** the folder's path went into a glob pattern unescaped, and `[v2]` means "v or 2" there. The composer's slash-command list had the same bug.
+- **Fix:** `aigen.rs` (`glob_md`) escapes the folder; `agent_caps/scan.rs` uses it.
+- **Checks:** new test in `scan.rs`.
+- **Clips and video:** `04-bracket-folder-*`, `fq2-agent-setup-04-bracket-folder`.
+
+### 5. A note can't hold two files with the same contents (fixed)
+
+- **Symptom:** Send fails with "UNIQUE constraint failed: attachments.message_id, attachments.hash" and the note isn't saved.
+- **Repro:** attach two files with different names and the same contents to a note, Send.
+- **Cause:** the attachments table was keyed by note and content hash.
+- **Fix:** `notes_store.rs` keys it by name as well, rebuilds older databases in one transaction the first time they open, keeps the same file picked twice once, and lists a note's files in the order they were attached (they came back in another order after reopening). `NoteRow.tsx` and, on the iPhone, `NotesTypes.swift` and `NotesMessageRow.swift` tell the files apart by name.
+- **Checks:** new tests for sending, for the order, for deleting and for an older database. The order was checked in the app after reopening. The iPhone change was only checked for syntax.
+- **Clips and video:** `05-same-file-twice-*`, `fq2-agent-setup-05-same-file-twice`.
+
+### 6. Notes search misses a note added after the same search (fixed)
+
+- **Symptom:** search a word with no match, add a note with that word, search again within 30 seconds: still "No notes match".
+- **Cause:** results were cached for 30 seconds and nothing refreshed them.
+- **Fix:** `NotesView.tsx` always searches again, and renaming or deleting a chat refreshes the results on screen.
+- **Checks:** new `NotesView.test.tsx`.
+- **Clips and video:** `06-notes-search-stale-*`, `fq2-agent-setup-06-notes-search-stale`.
+
+### 7. After removing an account, its projects say the wrong thing (fixed)
+
+- **Symptom:** the question before removing says its projects "will use your other accounts", but a project that always uses it goes back to the main login. Afterwards that project's Claude account menu has nothing selected. Round 1 left this open.
+- **Repro:** set a project to always use an account, remove the account in Settings › Accounts & usage, open the project's Claude account menu.
+- **Cause:** the project keeps the removed account's id. Sessions fall back to the main login, but the dialog and the menu didn't know.
+- **Fix:** `ClaudeAccountsSection.tsx` says where each project goes; `ClaudeAccountSubmenu.tsx` shows "Removed account, uses main login", the name lpm Link already uses.
+- **Checks:** new tests for both.
+- **Clips and video:** `07-removed-account-*`, `fq2-agent-setup-07-removed-account`.
+
+### 8. A missing notes key is silently replaced (fixed)
+
+- **Symptom:** with notes on disk and no key, lpm makes a new key. Notes then fail with "file is not a database" over a page that looks empty, and restoring a key backup is refused because there is a key now. Round 1 left this open.
+- **Repro:** with some notes saved, remove the key (`vault-key` in a separate data folder), restart lpm, open Notes.
+- **Cause:** `vault::key()` made a key whenever it found none.
+- **Fix:** `vault.rs` makes none while notes are on disk, and the error says how to go on; `notes/NotesUnavailable.tsx` shows it in place of the empty page. Saved sign-ins keep their own key as before.
+- **Checks:** new tests in `vault.rs` and `NotesView.test.tsx`. In the app, on the final code: the message shows, no new key is made, the notes file stays byte-identical, and the notes open again once the key is back. The key file was put back by hand; Restore itself opens a native file picker and wasn't clicked.
+- **Clips and video:** `08-missing-notes-key-*`, `fq2-agent-setup-08-missing-notes-key`.
+
+### 9. A memory session with capitals or underscores can't be changed (fixed)
+
+- **Symptom:** lpm lists `Auth_Refactor.md`, but rename, save and delete all answer "A session name may only use lowercase letters, numbers and dashes."
+- **Repro:** save such a file in `~/.lpm/memory/<project>/`, open Memory, rename it or edit it.
+- **Cause:** the rule for new names was applied to files already there.
+- **Fix:** `session_memory_files.rs` accepts the name of a file that exists in the folder. New names stay strict, and no name can point outside the folder. Changing only the capitals works too. lpm Link uses the same functions.
+- **Checks:** three new tests.
+- **Clips and video:** `09-memory-names-*`, `fq2-agent-setup-09-memory-names`.
+
+### 10. A plugin turned on by the project is shown as never loading (fixed)
+
+- **Symptom:** a plugin enabled in the project's `.claude/settings.json` is listed under Disabled, and its skills say they never load.
+- **Repro:** install a plugin for one project, enable it there only, open Agent setup.
+- **Cause:** only `~/.claude/settings.json` was read, and always the first install.
+- **Fix:** `agent_caps/plugins.rs` reads the project's local and shared settings first, then the user's, and picks the install made for the project.
+- **Checks:** two new tests.
+- **Clips and video:** `10-project-plugin-*`, `fq2-agent-setup-10-project-plugin`.
+
+## Checks run
+
+- Rust, on the final code: `cargo test --lib` for `agent_caps`, `claude_statusline`, `notes`, `vault`, `session_memory`, `aigen`, `remote_memory` and `skills`: 359 passed, 0 failed, 4 ignored (run by hand only).
+- Frontend: `npx vitest run` on the changed files' tests and `demo/defaults`: 108 passed in 6 files. `npx tsc --noEmit`: clean.
+- Windows, on the final code: `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu` passes.
+- The status line's cost, run by hand in sh, bash, dash and zsh with US, German, French and Russian settings: 0.42 every time.
+- In the app: all ten fixes repeated with the steps of their before clips. Issue 8 ran on the final code, the others on the committed code, which differs only in the attachment order.
+- Videos: all ten pass explaincast's checks with no FAIL and no WARN, and every contact sheet was looked at.
+- **Not run: the iOS build and tests.** The simulator lock was held by another area. The two changed Swift files parse.
+- **Not run: the headless Linux check.** There wasn't enough free memory for the VM once the fixes were final. None of the changed Rust is specific to one platform, apart from the wording of the jq hint.
+- Pull request #217's desktop and Linux host checks hadn't run on 2026-12-21. The pull request conflicts with `main` in this file only (both sides add a section at the end; keep both), which is the likely reason.
+
+## Open issues (not fixed; your call)
+
+- **Memory save conflict drops what you typed.** If an agent changes a session while you edit it, Save reloads the file and your text is gone. It looks deliberate on the desktop, iPhone and Android. I'd keep the draft and offer it back. Editing a skill does the same.
+- **Saving a note's attachment replaces a file of the same name** in the folder you pick, without asking (`write_attachment` in `notes_cmds.rs`). Read in the code, not reproduced: the folder picker needs real clicks.
+- **A half-written note is lost when you switch projects.** Drafts aren't kept anywhere, and keeping them raises the question of encrypting them.
+- **A key replaced by an earlier version stays replaced.** Restore still refuses when a key exists, so someone already hit by issue 8 has to remove the new key by hand first.
+- **Notes with no saved text count as notes for issue 8's check.** Opening Notes once is enough, since that creates the file.
+
+### Smaller notes
+
+- Accents are dropped rather than converted in skill names and session names ("Über Café" becomes `ber-caf`).
+- A session title with no Latin letters leaves Create disabled without a reason.
+- A memory file that isn't UTF-8 isn't listed; one over 1 MB opens as a placeholder that can't be saved.
+- Notes search doesn't look at attachment names.
+- The status line's path item shortens `~` for a sibling such as `/Users/ada2` when the home folder is `/Users/ada`.
+- Agent setup doesn't list `CLAUDE.local.md`, `.claude/CLAUDE.md` or instructions in parent folders.
+- An attachment added while a note is being sent is dropped.
+
+## Blocked by the no-commit rule
+
+Nothing in this area.
+
+## Not testable here
+
+- A real Claude sign-in, real plan limits and switching on them: the test uses no real account. The limits shown come from sample data.
+- The real Keychain: a test build keeps its key in a file. The missing-key check is the same code for both.
+- Native file dialogs (key backup and restore, saving an attachment) and real mouse and keyboard input: computer use wasn't available in this session.

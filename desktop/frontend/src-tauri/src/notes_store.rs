@@ -605,7 +605,8 @@ fn load_attachments(conn: &Connection, msgs: &mut [Message]) -> Result<(), Strin
     let ids: Vec<rusqlite::types::Value> = msgs.iter().map(|m| m.id.clone().into()).collect();
     let placeholders = vec!["?"; ids.len()].join(",");
     let sql = format!(
-        "SELECT message_id, hash, name, size, mime_type FROM attachments WHERE message_id IN ({placeholders})"
+        "SELECT message_id, hash, name, size, mime_type FROM attachments \
+         WHERE message_id IN ({placeholders}) ORDER BY rowid"
     );
     let mut stmt = conn
         .prepare(&sql)
@@ -861,18 +862,12 @@ mod tests {
         let files = [file("staging.txt"), file("production.txt"), file("staging.txt")];
         let m = s.add_message(&c.id, "", &files).unwrap();
         let names = |m: &Message| {
-            let mut names: Vec<String> = m
-                .attachments
-                .iter()
-                .flatten()
-                .map(|a| a.name.clone())
-                .collect();
-            names.sort();
-            names
+            let files = m.attachments.iter().flatten();
+            files.map(|a| a.name.clone()).collect::<Vec<_>>()
         };
-        assert_eq!(names(&m), ["production.txt", "staging.txt"]);
+        assert_eq!(names(&m), ["staging.txt", "production.txt"]);
         let read = s.list_messages(&c.id, 10, "").unwrap();
-        assert_eq!(names(&read[0]), ["production.txt", "staging.txt"]);
+        assert_eq!(names(&read[0]), ["staging.txt", "production.txt"]);
         assert_eq!(s.delete_message(&m.id).unwrap(), ["h"]);
     }
 
