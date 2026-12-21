@@ -129,6 +129,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
     topic: "agents",
     title: "Fix an lpm bug with your own agent",
   },
+  "lpm-full-tutorial": { topic: "get-started", title: "The full lpm tutorial" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };
