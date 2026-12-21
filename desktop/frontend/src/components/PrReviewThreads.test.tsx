@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   reply: vi.fn(),
   resolve: vi.fn(),
   viewer: vi.fn(),
+  prefix: vi.fn(async () => ""),
 }));
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => mocks.open(url) }));
 vi.mock("../../bridge/commands", async (original) => ({
@@ -21,6 +22,7 @@ vi.mock("../../bridge/commands", async (original) => ({
   PullRequestMergeOffer: mocks.offer,
   PullRequestMergeWatch: mocks.watch,
   PullRequestThreads: mocks.threads,
+  GitShowPrefix: mocks.prefix,
   ReplyToReviewThread: mocks.reply,
   ResolveReviewThread: mocks.resolve,
 }));
@@ -117,8 +119,15 @@ describe("the PR card's review comments", () => {
     expect(thread("maria").textContent).toContain("src/lib/billing.ts:15");
     expect(thread("maria").textContent).toContain("Good catch");
     expect(thread("sam").textContent).toContain("On lines that have changed since");
-    act(() => buttonByText("src/lib/billing.ts:15")!.click());
+    await act(async () => buttonByText("src/lib/billing.ts:15")!.click());
     expect(mocks.viewer).toHaveBeenCalledWith(expect.objectContaining({ absPath: "/p/src/lib/billing.ts", line: 15 }));
+  });
+
+  it("opens the file of a project that sits in a subfolder of its repository", async () => {
+    mocks.prefix.mockResolvedValueOnce("p/");
+    await openCard(THREADS);
+    await act(async () => buttonByText("src/lib/billing.ts:15")!.click());
+    expect(mocks.viewer).toHaveBeenLastCalledWith(expect.objectContaining({ absPath: "/src/lib/billing.ts" }));
   });
 
   it("replies on GitHub and reads the thread again", async () => {

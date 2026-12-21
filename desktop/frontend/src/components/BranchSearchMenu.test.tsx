@@ -129,6 +129,16 @@ describe("BranchSearchMenu", () => {
     expect(rename?.value).toBe("feat-login");
   });
 
+  it("turns the spaces of a new name into dashes, as creating a branch does", async () => {
+    const { input, onRename } = render();
+    press(input, "ArrowDown");
+    press(input, "r", { metaKey: true });
+    const rename = container.querySelectorAll("input")[1];
+    type(rename, " Fix  the login ");
+    await act(async () => press(rename, "Enter"));
+    expect(onRename).toHaveBeenCalledWith(BRANCHES[1], "Fix-the-login");
+  });
+
   it("opens the highlighted branch and its pull request on GitHub", () => {
     mocks.web = indexBranchWeb(
       {

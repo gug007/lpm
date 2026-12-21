@@ -2126,3 +2126,230 @@ Round 1's fixes were checked again in the app and hold: jobs too frequent to cha
 ## Blocked by the no-commit rule
 
 - The CI failed event needs a pushed commit. Its `ci_watch` unit tests pass; it was not tried live.
+
+# Feature QA, round 2 (2026-12-21): Review, Git & files
+
+Tested on main at `9bee79398` with a debug build on its own data folder, sample repositories with a
+local bare `origin`, stand-ins for `gh`, `glab` and the agent CLIs, and a second test instance paired
+as another Mac. 13 issues found and fixed. Clips are in `~/Movies/lpm-qa/fq2-git/`,
+videos in `~/Movies/explaincast/`.
+
+## Features (20)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| Review every change | Added, edited, deleted, renamed, binary, Unicode, 60,000-line, latin1, UTF-16, CRLF, empty and permission-only files, symlinks, a submodule, names with quotes, brackets and a leading dash; split and unified; editing and the save conflict; the same on a paired Mac | Fixed 9; the rest passed |
+| AI commit messages | Message from the ticked files, the instructions menu, a failing agent, a repository with no commits | Fixed 2; the rest passed. Auto Commit: see Blocked |
+| Auto Create PR | Menu entry and its states | Not pressed, see Blocked |
+| Commit dialog | List, counts, folders, inline diffs, discard and undo, secrets check, up to Commit | Fixed 2, 9 and 13; the rest passed |
+| Pull request dialog | Base branch, commits, title and description by AI, up to Create PR | Fixed 3; the rest passed |
+| PR status in the footer | Failing, approved, conflicting, running, draft and merged pull requests, switching branches | Fixed 10; the rest passed |
+| CI checks in the footer | Checks of a pull request and of the last pushed commit, the Fix with entries, Re-run failed jobs | Passed |
+| CI alerts | Unit tests; a real alert needs a push | Passed as far as tested, see Blocked |
+| Keep fixing until green | The switch and its place above Fix with; the rounds by unit tests | Passed as far as tested, see Blocked |
+| GitHub and GitLab | Both through stand-ins: PR and MR lookup, checks, a GitLab pipeline on the default branch | Passed |
+| Merge pull requests | The card in every state, methods, Merge when checks pass, up to Merge | Passed, see Blocked |
+| Branch switcher | Search, checkout, create, rename, delete, duplicate names, a branch named like a tag, deleted remote branches | Fixed 4, 6 and 11; the rest passed |
+| Merge with AI conflict help | A real four-file conflict: Use theirs, Open at the marker, Resolve with AI, Mark resolved, Abort; Continue merge up to the click | Passed |
+| Sync, publish, pull, push | Pull (3 commits, fast-forward), fetch, offline errors, Publish and Push up to the click | Fixed 1 and 5; the rest passed |
+| Your rules for AI git text | Project rules saved, shown and sent with the prompt | Passed |
+| Git from the sidebar | The project's right-click menu | Passed |
+| Files tab | Tree colors, ⌘⇧E, ⌘P by name and by path, search inside files, edit and ⌘S, a file changed elsewhere; the same on a paired Mac | Passed |
+| Markdown, image, and video preview | Tables, task lists, HTML, Mermaid, footnotes, images with spaces, zoom, MP4 | Fixed 12; the rest passed |
+| Open at the exact line | The command each editor gets, by unit tests and reading; the merge view's Open went to the marker | Passed. No real editor was opened, since it would have been the user's own |
+| Always current | Edits, commits and switches from a terminal in a plain project, a worktree, a linked folder, a subfolder project and a paired Mac | Fixed 7 and 8; the rest passed |
+
+## Issues fixed
+
+### 1. An empty repository shows a broken branch name
+- **Symptom:** the footer shows `main...o…ain [gone]` instead of `main`.
+- **Repro:** clone an empty repository, open it in lpm, look at the branch button.
+- **Cause:** `parse_status_header` took all of Git's `No commits yet on main...origin/main [gone]` as
+  the name.
+- **Fix:** stop at the dots, as for any other branch (`git.rs`).
+- **Clips:** `01-empty-repo-branch-name-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-01-empty-repo-branch-name/fq2-git-01-empty-repo-branch-name.mp4`
+
+### 2. A first commit has no diffs, counts or AI message
+- **Symptom:** before the first commit, a staged file has no line count, opens as "No changes", and
+  Generate with AI fails with "no diff to summarize". A staged file you untick would still go into the
+  commit.
+- **Repro:** in a repository with no commits, `git add` a file, open Commit, open the file, untick the
+  others, Generate with AI.
+- **Cause:** everything ran `git diff HEAD`, and there is no HEAD yet. Clearing the stage ran
+  `git reset HEAD`, which fails for the same reason.
+- **Fix:** `githeaddiff.rs` compares with an empty tree until there is a commit; the dialog, the
+  counts, the sidebar and the AI all use it (`git.rs`, `gitlines.rs`, `aigen.rs`, `rowstats.rs`). The
+  stage is cleared with a plain `git reset`.
+- **Clips:** `02-first-commit-staged-files-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-02-first-commit-staged-files/fq2-git-02-first-commit-staged-files.mp4`
+
+### 3. The PR dialog cuts a default branch that has a slash
+- **Symptom:** with a default branch `release/16.x`, the dialog aims at `16.x` and says "No commits
+  ahead of 16.x to include."
+- **Repro:** a repository whose `origin/HEAD` is `origin/release/16.x`, a branch ahead of it, Create PR.
+- **Cause:** `compute_default_branch` kept only what follows the last slash.
+- **Fix:** take off `refs/remotes/origin/` and keep the rest (`git.rs`).
+- **Clips:** `03-default-branch-with-slash-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-03-default-branch-with-slash/fq2-git-03-default-branch-with-slash.mp4`
+
+### 4. A branch named like a tag can't be checked out
+- **Symptom:** a branch `v2` beside a tag `v2` is listed as `heads/v2`; picking it leaves the project
+  on a bare commit instead of the branch.
+- **Repro:** a branch and a tag with one name, pick the branch in the switcher.
+- **Cause:** `%(refname:short)` writes `heads/v2` when the name is ambiguous, and Git reads that as a
+  commit. Merging and counting commits by the bare name would have used the tag.
+- **Fix:** list branches by `%(refname:lstrip=2)` (`git.rs`, `branch_links.rs`, `pr_worktree.rs`) and
+  spell the branch out where a revision is needed (`branch_rev`).
+- **Clips:** `04-branch-and-tag-same-name-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-04-branch-and-tag-same-name/fq2-git-04-branch-and-tag-same-name.mp4`
+
+### 5. No Publish button after the remote branch is deleted
+- **Symptom:** a branch whose remote copy was deleted shows no Publish button and no hint that the
+  commits are only on this computer.
+- **Repro:** publish a branch, delete it on the remote, `git fetch --prune`, look at the footer.
+- **Cause:** Git keeps naming the old upstream, with `[gone]` after it. lpm read any upstream as one
+  that exists.
+- **Fix:** `[gone]` counts as no upstream (`git.rs`). When the branch's pull request was merged, the
+  button stays hidden (`BranchSwitcher.tsx`).
+- **Clips:** `05-upstream-deleted-no-publish-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-05-upstream-deleted-no-publish/fq2-git-05-upstream-deleted-no-publish.mp4`
+
+### 6. Deleted remote branches stay listed when a repository has its own SSH command
+- **Symptom:** with `core.sshCommand` set (a work key, for example), a branch deleted on the remote
+  never leaves the switcher.
+- **Repro:** set `core.sshCommand`, delete a branch on the remote, open the switcher and wait.
+- **Cause:** the background prune set `GIT_SSH_COMMAND`, which overrides the repository's own command.
+  The connection failed and nothing said so.
+- **Fix:** use `gitorigin::quiet_git_command`, which leaves a repository's own command alone (`git.rs`).
+- **Clips:** `06-deleted-branch-lingers-own-ssh-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-06-deleted-branch-lingers-own-ssh/fq2-git-06-deleted-branch-lingers-own-ssh.mp4`
+
+### 7. A worktree's footer misses a branch switch
+- **Symptom:** switch branches in a worktree, or in a project that is a subfolder of its repository,
+  and the footer keeps the old name.
+- **Repro:** open a linked worktree, `git switch -C fix-login` in its terminal, watch the branch button.
+- **Cause:** only the project's folder was watched, but its HEAD and index are in the main
+  repository's Git folder.
+- **Fix:** `gitoutside.rs` finds a Git folder outside the project and watches it as well, for the
+  window, the phone and automatic labels (`git.rs`, `remote.rs`, `label_watch.rs`). It uses the same
+  file events, no polling.
+- **Clips:** `07-worktree-branch-switch-unnoticed-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-07-worktree-branch-switch-unnoticed/fq2-git-07-worktree-branch-switch-unnoticed.mp4`
+
+### 8. A project opened through a link never refreshes
+- **Symptom:** when the project's folder is a symlink, edits don't change the Commit count, Review or
+  the file list.
+- **Repro:** open a symlink to a repository as a project, add a line to a file in its terminal.
+- **Cause:** the change was announced under the real folder's name, and the window knows the project by
+  the link.
+- **Fix:** announce it under the name the project was opened with (`git.rs`, `gitwatch.rs`).
+- **Clips:** `08-symlinked-project-never-refreshes-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-08-symlinked-project-never-refreshes/fq2-git-08-symlinked-project-never-refreshes.mp4`
+
+### 9. Review shows whole files as deleted in a project that is a subfolder of its repository
+- **Symptom:** two added lines show as a deleted file. The phone's diffs, conflict
+  files and secrets findings use the same lists; they weren't reproduced separately.
+- **Repro:** open `docs/` of a repository as a project, edit a file in it, ⌘⇧R.
+- **Cause:** Git names changed files from the top of the repository, and lpm looked them up from the
+  project's folder.
+- **Fix:** `gitpaths.rs` turns Git's names into the project's in every listing, and contents are read
+  as `HEAD:./path` (`git.rs`, `gitstage.rs`, `gitdiscards.rs`, `gitconflict.rs`, `gitresolve.rs`,
+  `git_history.rs`, `githook.rs`, `gitsecrets.rs`, `gitlines.rs`, `useFileViewerFile.ts`). Opening a
+  file from a PR review comment finds it too (`PrReviewThreadItem.tsx`). `mobile/PROTOCOL.md` says how
+  paths are named; the phone needs no change.
+- **Clips:** `09-nested-project-diff-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-09-nested-project-diff/fq2-git-09-nested-project-diff.mp4`
+
+### 10. The PR button is missing after a branch switch
+- **Symptom:** switch a project to a branch with a pull request while another project is open, then open
+  it. The footer has no PR button, 14 seconds later still none.
+- **Repro:** as above; `git -C <project> switch <branch>` from another project's terminal.
+- **Cause:** `useBranchPullRequest` allows one lookup at a time. The one for the old branch was
+  running, so the one for the new branch was dropped, and the old answer was kept.
+- **Fix:** a new branch is looked up at once, and a late answer about another branch is ignored
+  (`useBranchPullRequest.ts`). The check that runs five seconds after a Git change
+  also kept the old branch, so its answer could hide the new branch's button or put it beside the
+  old branch. It now uses the branch you're on when it runs.
+- **Clips:** `10-pr-pill-missing-after-switch-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-10-pr-pill-missing-after-switch/fq2-git-10-pr-pill-missing-after-switch.mp4`
+
+### 11. Renaming a branch to a name with spaces shows Git's error
+- **Symptom:** "fatal: 'cart quantity updates' is not a valid branch name". Round 1 listed it as open.
+- **Repro:** rename a branch in the switcher to a name with spaces.
+- **Cause:** creating a branch turns spaces into dashes; renaming sent them as typed.
+- **Fix:** renaming does the same and keeps capitals (`BranchSearchMenu.tsx`).
+- **Clips:** `11-rename-branch-with-spaces-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-11-rename-branch-with-spaces/fq2-git-11-rename-branch-with-spaces.mp4`
+
+### 12. Contents links do nothing in the Markdown preview
+- **Symptom:** a click on `[Shipping](#shipping)` leaves the page where it is.
+- **Repro:** open a Markdown file with a contents list in the Files tab, click an entry.
+- **Cause:** the preview's headings had no ids, so the links had no target.
+- **Fix:** `markdownAnchor.ts` finds a heading by the id GitHub would give it, repeated headings and
+  footnotes included (`FilesMarkdownPreview.tsx`). lpm Link already did this.
+- **Clips:** `12-markdown-contents-links-dead-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-12-markdown-contents-links-dead/fq2-git-12-markdown-contents-links-dead.mp4`
+
+### 13. A Git diff setting breaks the Commit dialog and blinds its secrets check
+- **Symptom:** with `diff.external` or `color.ui=always` in the Git config, the dialog shows raw tool
+  output, and the check for passwords and keys before a commit finds nothing.
+- **Repro:** `git config diff.external difft`, open Commit, open a file. For the check: a file with a
+  GitHub token.
+- **Cause:** lpm read `git diff` as the user's settings shape it.
+- **Fix:** every diff lpm reads asks for Git's plain form (`githeaddiff::PLAIN`). The setting still
+  applies in terminals.
+- **Clips:** `13-diff-tool-setting-breaks-commit-dialog-before.mp4`, `-after.mp4`. **Video:**
+  `~/Movies/explaincast/fq2-git-13-diff-tool-setting-breaks-commit-dialog/fq2-git-13-diff-tool-setting-breaks-commit-dialog.mp4`
+
+## Checks
+
+- All of these ran on the fixes merged with GitHub's main at `9ab53ba8b`.
+- Frontend: `npx vitest run` over the whole app, 8,873 tests passed. Three files that load the code
+  editor timed out while the Mac was busy, and pass on their own. `npx tsc --noEmit`: no errors.
+- Rust on the Mac: the Git tests, 624 passed; their neighbours (remote, watch, peer, CI, files), 1,041
+  passed; what else changed on main (jobs, socket, config watch), 239 passed.
+- Linux, in the `lpm-linux` VM: the headless check passes. Of the whole `cargo test --lib`, 5,024 passed
+  and one failed, `a_held_back_service_opens_idle_and_runs_when_told`. With `SHELL` unset, as
+  in that run, it failed three times out of four; with it set, as on CI, it passed five out of five.
+  This round didn't change that code.
+- Windows: `cargo check --lib --tests --target x86_64-pc-windows-gnu` passes. The tests can't be run on
+  a Mac. Reading them for Windows turned up one that would have failed there,
+  `a_worktree_follows_its_own_head_and_the_shared_branches`; `gitoutside.rs` now resolves `..` in the
+  shared Git folder's path itself.
+- In the app, all 13 fixes were repeated on the fixed build. On a paired computer, 7, 9 and 10 were
+  repeated too. The secrets check was run in the app with `diff.external` set, and found the key.
+- Videos: all 13 pass their checks with no warnings. None has a frozen picture where it shows the fix.
+
+## Open issues and notes (not fixed)
+
+- Discard in a repository with no commits fails with a raw Git error. Nothing is lost.
+- A link to a heading in another file (`api.md#errors`) opens the file at the top. Front matter shows as
+  a heading.
+- A subfolder project isn't told about edits elsewhere in its repository, though its Commit count
+  includes them; it catches up at the next refresh.
+- `gitwatchhost.rs` (following a computer) doesn't watch a worktree's outside Git folder. Found by
+  reading, not reproduced.
+- An older lpm on a paired computer still sends names from the top of the repository, so issue 9 needs
+  the fix on that computer.
+- `agent_handoff.rs` has no line counts before a first commit.
+- Still open from round 1: "Pull with autostash" doesn't say that it rebases; discarding an untracked
+  folder leaves empty folders; a permission-only change has an empty diff with no note; undoing a
+  discarded staged rename; the CI menu shows the commit ID in capitals.
+- For the user to decide, unchanged since round 1: renames in inline and phone diffs, zoom keys in the
+  docked viewer, what cancelling a Keep fixing run does.
+
+## Blocked by the no-commit rule
+
+Tested up to the last click, never pressed: Commit, Commit and Push, Auto Commit, Auto Commit and Push,
+Auto Create PR, Publish, Push, Create PR, Merge, Merge when checks pass and Continue merge. So these
+weren't seen working here: a first commit without its unticked staged files (issue 2), Publish on a
+branch that was deleted (issue 5), a CI alert after a push, and Keep fixing's rounds.
+
+## Not testable here
+
+- Opening a file in Cursor, VS Code, Windsurf, Zed, Sublime Text or WebStorm: it would have opened the
+  user's own editor.
+- Real GitHub and GitLab: only stand-ins for `gh` and `glab`, by the rules of this round.
+- For about a minute at its first launch, the test instance had the production push relay in its
+  settings. No phone was paired and no alert was sent. It was set to a local address after that.

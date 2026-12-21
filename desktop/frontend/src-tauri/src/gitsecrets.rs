@@ -7,8 +7,12 @@ pub fn git_scan_secrets(cwd: String, files: Vec<String>) -> Result<Vec<SecretFin
     if files.is_empty() {
         return Ok(Vec::new());
     }
-    let diff = crate::git::git_diff(cwd, files)?;
-    Ok(scan_diff(&diff))
+    let place = crate::gitpaths::Place::of(&cwd);
+    let mut found = scan_diff(&crate::git::git_diff(cwd, files)?);
+    for f in &mut found {
+        f.path = place.from_top(&f.path);
+    }
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -76,5 +80,21 @@ mod tests {
             ]
         );
         assert!(found.iter().all(|f| !f.masked.contains(&key[4..30])));
+    }
+
+    #[test]
+    fn finds_a_key_whatever_the_users_own_diff_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let key = format!("ghp_{}", "a1B2".repeat(9));
+        git(root, &["init", "-q"]);
+        git(root, &["config", "color.ui", "always"]);
+        git(root, &["config", "diff.external", "false"]);
+        std::fs::write(root.join("new.ts"), format!("const k = \"{key}\";\n")).unwrap();
+        git(root, &["add", "."]);
+        let cwd = root.to_string_lossy().to_string();
+        let found = git_scan_secrets(cwd, vec!["new.ts".to_string()]).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].path.as_str(), found[0].line), ("new.ts", 1));
     }
 }

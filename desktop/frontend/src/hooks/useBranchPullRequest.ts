@@ -36,16 +36,21 @@ export function useBranchPullRequest(projectPath: string, branch: string, active
   const known = entry && entry.branch === branch ? entry : undefined;
   const checkedAtRef = useRef(0);
   checkedAtRef.current = known?.checkedAt ?? 0;
-  const inFlight = useRef(false);
+  const asking = useRef<{ branch: string } | null>(null);
   const delayed = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const lookup = useCallback(async () => {
-    if (!projectPath || !branch || inFlight.current) return;
-    inFlight.current = true;
+    // A lookup under way for the branch just left says nothing about this one.
+    if (!projectPath || !branch || asking.current?.branch === branch) return;
+    const ask = { branch };
+    asking.current = ask;
     const { pr, commit } = await fetchBranchCi(projectPath);
-    inFlight.current = false;
+    if (asking.current !== ask) return;
+    asking.current = null;
     setEntry(projectPath, { branch, pr, commit, checkedAt: Date.now() });
   }, [projectPath, branch, setEntry]);
+  const latestLookup = useRef(lookup);
+  latestLookup.current = lookup;
 
   const pending = (known?.pr && checksSummary(known.pr)?.verdict === "pending") || running(known?.commit?.checks);
   const pollMs = pending ? CHECKS_POLL_MS : POLL_MS;
@@ -76,10 +81,11 @@ export function useBranchPullRequest(projectPath: string, branch: string, active
       if (delayed.current) clearTimeout(delayed.current);
       delayed.current = setTimeout(() => {
         delayed.current = null;
-        void lookup();
+        // A checkout is one of these changes, and by now its branch is the one shown.
+        void latestLookup.current();
       }, GIT_CHANGE_DELAY_MS);
     },
-    [lookup],
+    [],
   );
   useGitChanged(projectPath, onGitChanged, active);
 

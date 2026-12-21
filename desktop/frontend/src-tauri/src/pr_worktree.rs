@@ -154,7 +154,7 @@ pub(crate) fn is_forks(cwd: &str, branch: &str) -> bool {
 fn local_branches(cwd: &str) -> Vec<String> {
     git_out(
         cwd,
-        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+        &["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"],
     )
     .unwrap_or_default()
     .lines()
