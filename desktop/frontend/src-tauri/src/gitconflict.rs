@@ -1,17 +1,22 @@
 //! Local changes colliding with incoming ones: files git left unmerged, commits
 //! that would carry their conflict markers, and pulls that stopped or landed
 //! with conflicts, told in words instead of git's raw stderr.
-use crate::git::{git_command, git_out};
+use crate::git::{git_command, git_out, path_args};
+use crate::gitpaths::Place;
 
 /// Porcelain XY codes git uses for an unmerged path (DD AU UD UA DU AA UU).
 pub(crate) fn is_unmerged(x: u8, y: u8) -> bool {
     x == b'U' || y == b'U' || (x == b'A' && y == b'A') || (x == b'D' && y == b'D')
 }
 
-/// Repo-root-relative paths git still holds as unmerged.
+/// The paths git still holds as unmerged.
 pub(crate) fn unmerged_files(cwd: &str) -> Vec<String> {
     match git_command(cwd, &["diff", "--name-only", "-z", "--diff-filter=U"], &[]).output() {
-        Ok(o) if o.status.success() => nul_separated(&o.stdout),
+        Ok(o) if o.status.success() => {
+            let place = Place::of(cwd);
+            let paths = nul_separated(&o.stdout);
+            paths.iter().map(|p| place.from_top(p)).collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -38,20 +43,9 @@ fn unresolved(cwd: &str, files: &[String]) -> Vec<String> {
     if picked.is_empty() {
         return Vec::new();
     }
-    let specs: Vec<String> = picked.iter().map(|f| format!(":(top){f}")).collect();
-    let mut args = vec![
-        "grep",
-        "-l",
-        "-z",
-        "-I",
-        "--full-name",
-        "-E",
-        "-e",
-        MARKER_LINE,
-        "--",
-    ];
-    args.extend(specs.iter().map(String::as_str));
-    match git_command(cwd, &args, &[]).output() {
+    let names: Vec<&str> = picked.iter().map(|f| f.as_str()).collect();
+    let verb = ["grep", "-l", "-z", "-I", "-E", "-e", MARKER_LINE];
+    match git_command(cwd, &path_args(&verb, &names), &[]).output() {
         Ok(o) if o.status.success() => nul_separated(&o.stdout),
         Ok(o) if o.status.code() == Some(1) => Vec::new(),
         _ => picked.into_iter().cloned().collect(),

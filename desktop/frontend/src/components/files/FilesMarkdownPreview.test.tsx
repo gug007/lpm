@@ -85,6 +85,17 @@ describe("FilesMarkdownPreview", () => {
     expect(onOpenFile).toHaveBeenCalledTimes(1);
   });
 
+  it("scrolls to the heading a link on the page names", () => {
+    const onOpenFile = render("[Refunds](#refund-rules)\n\n## Setup\n\n## Refund rules");
+    const seen: (string | null)[] = [];
+    for (const h of container.querySelectorAll("h2")) {
+      h.scrollIntoView = () => seen.push(h.textContent);
+    }
+    act(() => container.querySelector("a")?.click());
+    expect(seen).toEqual(["Refund rules"]);
+    expect(onOpenFile).not.toHaveBeenCalled();
+  });
+
   it("reads a relative image from disk beside the file", async () => {
     render("![shot](img/a.png)");
     expect(mocks.readFile).toHaveBeenCalledWith("/proj/docs/img/a.png", expect.any(Number));

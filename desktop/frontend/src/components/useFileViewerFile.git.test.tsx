@@ -3,8 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const git = vi.hoisted(() => ({ prefix: vi.fn(), changes: vi.fn() }));
-vi.mock("../../bridge/commands", () => ({ GitShowPrefix: git.prefix }));
+const git = vi.hoisted(() => ({ changes: vi.fn() }));
 vi.mock("./files/useChangedFiles", () => ({
   useChangedFiles: (_root: string, active: boolean) => git.changes(active),
 }));
@@ -28,7 +27,6 @@ const open = (absPath: string, onHost = true) =>
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  git.prefix.mockReset().mockReturnValue(new Promise(() => {}));
   git.changes.mockReset().mockReturnValue({ status: "loading", files: [] });
   root = createRoot(document.createElement("div"));
 });
@@ -39,14 +37,12 @@ describe("an SSH project's host file", () => {
   it("outside the project shows without asking git about it", async () => {
     await open("/var/log/api.log");
     expect(viewer.loading).toBe(false);
-    expect(git.prefix).not.toHaveBeenCalled();
     expect(git.changes).toHaveBeenLastCalledWith(false);
   });
 
   it("in the project waits for git, whose diff it may open on", async () => {
     await open("~/api/src/a.ts");
     expect(viewer.loading).toBe(true);
-    expect(git.prefix).toHaveBeenCalledWith("~/api");
     expect(git.changes).toHaveBeenLastCalledWith(true);
   });
 });

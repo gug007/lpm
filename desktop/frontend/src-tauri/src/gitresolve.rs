@@ -3,6 +3,7 @@
 //! committing the merge once nothing is left.
 use crate::git::{git_command, git_out};
 use crate::gitconflict::name_files;
+use crate::gitpaths::Place;
 use crate::gitresolve_run::{self, Resolving};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -50,7 +51,7 @@ pub struct MergeState {
 const OPEN_MARKER: &str = "^<{7}( |$)";
 
 fn spec(path: &str) -> String {
-    format!(":(top,literal){path}")
+    format!(":(literal){path}")
 }
 
 /// The one file an action is about; git takes an empty path for the whole repository.
@@ -77,7 +78,11 @@ pub fn git_merge_state(cwd: String) -> MergeState {
         String::new()
     };
     let unmerged = unmerged_stages(&cwd);
-    let mut paths = conflicts_in_msg(&msg);
+    let place = Place::of(&cwd);
+    let mut paths: Vec<String> = conflicts_in_msg(&msg)
+        .iter()
+        .map(|p| place.from_top(p))
+        .collect();
     for (path, _) in &unmerged {
         if !paths.contains(path) {
             paths.push(path.clone());
@@ -223,7 +228,7 @@ pub(crate) fn source_in_msg(msg: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// The line of every `<<<<<<<` marker in each of `paths` (repo-root relative).
+/// The line of every `<<<<<<<` marker in each of `paths`.
 fn marker_lines(cwd: &str, paths: &[String]) -> HashMap<String, Vec<u32>> {
     if paths.is_empty() {
         return HashMap::new();
@@ -234,7 +239,6 @@ fn marker_lines(cwd: &str, paths: &[String]) -> HashMap<String, Vec<u32>> {
         "-n",
         "-z",
         "-I",
-        "--full-name",
         "-E",
         "-e",
         OPEN_MARKER,
@@ -251,9 +255,9 @@ fn marker_lines(cwd: &str, paths: &[String]) -> HashMap<String, Vec<u32>> {
 /// A conflicted path's base, ours and theirs objects, those git holds.
 type Stages = [Option<String>; 3];
 
-/// Every path git still holds as unmerged, repo-root relative, with its stages.
+/// Every path git still holds as unmerged, with its stages.
 fn unmerged_stages(cwd: &str) -> Vec<(String, Stages)> {
-    let args = ["ls-files", "-u", "-z", "--full-name", "--", ":/"];
+    let args = ["ls-files", "-u", "-z", "--", ":/"];
     parse_stages(&git_out(cwd, &args).unwrap_or_default())
 }
 

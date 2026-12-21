@@ -1582,7 +1582,7 @@ pub(crate) fn ropts(
 /// often only new files, which `git diff HEAD` leaves out. New files stop once
 /// there is more than a branch name's prompt takes.
 fn uncommitted_diff(cwd: &str) -> String {
-    let mut diff = crate::git::git_out(cwd, &["diff", "HEAD"]).unwrap_or_default();
+    let mut diff = crate::githeaddiff::diff_head(cwd, &[], &[]).unwrap_or_default();
     for file in crate::git::git_changed_files(cwd.to_string()) {
         if diff.len() > MAX_BRANCH_DIFF {
             break;

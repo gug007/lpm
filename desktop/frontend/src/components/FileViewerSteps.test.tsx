@@ -16,7 +16,6 @@ vi.mock("../../bridge/commands", () => ({
   }),
   NotesReadFileAsInput: vi.fn(() => Promise.resolve({ mimeType: "image/png", data: "iVBORw0KGgo=" })),
   ReadProjectFile: vi.fn(() => Promise.resolve({ content: "", binary: false, tooLarge: false, size: 0, writable: true })),
-  GitShowPrefix: vi.fn(() => Promise.resolve("")),
   GitChangedFiles: vi.fn(() => Promise.resolve([])),
   GitFileDiff: vi.fn(() => Promise.resolve({ original: "", modified: "", binary: false, tooLarge: false })),
   GitDiff: vi.fn(() => Promise.resolve("")),

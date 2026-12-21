@@ -55,7 +55,7 @@ pub fn branch_links(cwd: String) -> BranchLinks {
         &cwd,
         &[
             "for-each-ref",
-            "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track)",
+            "--format=%(refname:lstrip=2)%00%(upstream:lstrip=2)%00%(upstream:track)",
             "refs/heads",
         ],
     )
@@ -64,7 +64,7 @@ pub fn branch_links(cwd: String) -> BranchLinks {
         &cwd,
         &[
             "for-each-ref",
-            "--format=%(refname:short)",
+            "--format=%(refname:lstrip=2)",
             "refs/remotes/origin",
         ],
     )
