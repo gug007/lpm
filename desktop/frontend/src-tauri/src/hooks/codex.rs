@@ -80,9 +80,47 @@ fn install_remote_codex_hooks(ssh: &dyn crate::remoteshell::RemoteShell) -> bool
     }
 }
 
-fn install_codex_hooks() {
-    if let Some(dir) = crate::agentdirs::codex_home() {
-        install_codex_hooks_at(dir);
+pub fn install_codex_hooks() {
+    let Some(dir) = crate::agentdirs::codex_home() else {
+        return;
+    };
+    install_codex_hooks_at(dir);
+    for account in crate::codex_accounts::registered() {
+        let own = crate::codex_accounts::account_dir(&account.id);
+        if let Some(linked) = hooks_path_in_account(&own) {
+            edit_config(dir, |config| {
+                crate::codextrust::mirror_state(config, &dir.join("hooks.json"), &linked)
+            });
+        }
+    }
+}
+
+/// Takes what was recorded about the hooks of the account folder at `own` out of
+/// the shared config. Called while the folder is still there.
+pub fn forget_codex_account(own: &Path) {
+    if let (Some(dir), Some(linked)) = (crate::agentdirs::codex_home(), hooks_path_in_account(own))
+    {
+        edit_config(dir, |config| {
+            crate::codextrust::forget_state(config, &linked)
+        });
+    }
+}
+
+/// The hooks file of an account's folder as Codex names it: it resolves the
+/// `CODEX_HOME` it is given, and not the default folder.
+fn hooks_path_in_account(own: &Path) -> Option<PathBuf> {
+    Some(dunce::canonicalize(own).ok()?.join("hooks.json"))
+}
+
+fn edit_config(codex_dir: &Path, edit: impl FnOnce(&str) -> Option<String>) {
+    let path = codex_dir.join("config.toml");
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    if let Some(new) = edit(&content) {
+        let _ = crate::fsatomic::write(
+            &path,
+            new.as_bytes(),
+            crate::fsatomic::Mode::Preserve(0o644),
+        );
     }
 }
 
@@ -100,20 +138,14 @@ fn install_codex_hooks_at(codex_dir: &Path) {
         }
         hooks = out;
     }
-    let config_path = codex_dir.join("config.toml");
-    let content = std::fs::read_to_string(&config_path).unwrap_or_default();
-    if let Some(new) = merge_codex_config(
-        &content,
-        &hooks_path,
-        &hooks,
-        crate::codexfeature::local_key(),
-    ) {
-        let _ = crate::fsatomic::write(
-            &config_path,
-            new.as_bytes(),
-            crate::fsatomic::Mode::Preserve(0o644),
-        );
-    }
+    edit_config(codex_dir, |config| {
+        merge_codex_config(
+            config,
+            &hooks_path,
+            &hooks,
+            crate::codexfeature::local_key(),
+        )
+    });
 }
 
 /// Pure: config.toml with the hooks feature on and lpm's hooks in `hooks` (the

@@ -72,6 +72,7 @@ final class UsageStore {
         if due || model?.claudeAccounts == nil {
             client?.requestClaudeAccounts()
         }
+        if due || model?.codexAccounts == nil { model?.loadCodexAccounts() }
         model?.tokenActivity.refreshIfDue()
     }
 
@@ -124,6 +125,7 @@ final class UsageStore {
         load()
         if remindersSupported { client?.requestLimitReminders() }
         if model?.claudeAccounts == nil { client?.requestClaudeAccounts() }
+        if model?.codexAccounts == nil { model?.loadCodexAccounts() }
     }
     func screenDidClose() { active = false }
 

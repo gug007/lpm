@@ -446,6 +446,9 @@ class LpmClient internal constructor(
         // `readUsage`: a fresh usage reading of one Claude account.
         const val READ_USAGE_FEATURE = "readUsage"
 
+        // `codexAccounts` and `setCodexAccount`.
+        const val CODEX_ACCOUNTS_FEATURE = "codexAccounts"
+
         // `generateRequests` and `answerGenerate`, and the `generateRequests` push.
         const val GENERATE_APPROVAL_FEATURE = "generateApproval"
 

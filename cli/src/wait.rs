@@ -26,17 +26,29 @@ struct WaitService {
 }
 
 impl WaitService {
-    /// `alive`: whether the project's session exists, and `ended` the services
-    /// whose command has ended in it, both asked once per tick.
-    fn satisfied(&self, session: &str, alive: bool, ended: &HashSet<String>) -> bool {
-        if ended.contains(&self.name) {
+    fn satisfied(&self, session: &str, state: &SessionState) -> bool {
+        if state.ended.contains(&self.name) {
             return false;
         }
         match &self.ready {
-            Some(check) => alive && ready::passes(&check.probe, session, &self.name, &self.cmd),
-            None => service_status(self.port, alive).running,
+            Some(check) => {
+                state.alive && ready::passes(&check.probe, session, &self.name, &self.cmd)
+            }
+            None => {
+                let started = sessions::started(state.started.as_ref(), &self.name);
+                service_status(self.port, state.alive, started).running
+            }
         }
     }
+}
+
+/// A project's session as one poll tick finds it.
+struct SessionState {
+    alive: bool,
+    /// The services whose command has ended in it.
+    ended: HashSet<String>,
+    /// The services it started, when its panes say.
+    started: Option<HashSet<String>>,
 }
 
 /// What the poll loop watches. Built once, then probed each tick.
@@ -72,21 +84,23 @@ impl Target {
         match self {
             Target::Port(p) => port_listening(*p).unwrap_or(false),
             Target::Service { session, service } => {
-                let (alive, ended) = session_state(session);
-                service.satisfied(session, alive, &ended)
+                service.satisfied(session, &session_state(session))
             }
             Target::Ready { session, services } => {
-                let (alive, ended) = session_state(session);
-                alive && services.iter().all(|s| s.satisfied(session, true, &ended))
+                let state = session_state(session);
+                state.alive && services.iter().all(|s| s.satisfied(session, &state))
             }
         }
     }
 }
 
-/// Whether the session exists, and which services' commands have ended in it.
-fn session_state(session: &str) -> (bool, HashSet<String>) {
+fn session_state(session: &str) -> SessionState {
     let panes = sessions::list_panes_brief(session);
-    (!panes.is_empty(), sessions::ended_services(&panes))
+    SessionState {
+        alive: !panes.is_empty(),
+        ended: sessions::ended_services(&panes),
+        started: sessions::started_services(&panes),
+    }
 }
 
 /// Decide what to wait on from the flags + the resolved project. Pure: takes
@@ -260,10 +274,26 @@ mod tests {
     #[test]
     fn a_service_whose_command_ended_is_never_ready() {
         let worker = svc("worker", 0, None);
-        let none = HashSet::new();
-        assert!(worker.satisfied("sess", true, &none));
-        let ended = HashSet::from(["worker".to_string()]);
-        assert!(!worker.satisfied("sess", true, &ended));
-        assert!(svc("web", 0, None).satisfied("sess", true, &ended));
+        let state = |ended: &[&str], started: Option<&[&str]>| SessionState {
+            alive: true,
+            ended: ended.iter().map(|s| s.to_string()).collect(),
+            started: started.map(|names| names.iter().map(|s| s.to_string()).collect()),
+        };
+        assert!(worker.satisfied("sess", &state(&[], None)));
+        let ended = state(&["worker"], None);
+        assert!(!worker.satisfied("sess", &ended));
+        assert!(svc("web", 0, None).satisfied("sess", &ended));
+    }
+
+    #[test]
+    fn a_portless_service_the_session_left_out_is_never_ready() {
+        let worker = svc("worker", 0, None);
+        let state = |started: &[&str]| SessionState {
+            alive: true,
+            ended: HashSet::new(),
+            started: Some(started.iter().map(|s| s.to_string()).collect()),
+        };
+        assert!(!worker.satisfied("sess", &state(&["api"])));
+        assert!(worker.satisfied("sess", &state(&["api", "worker"])));
     }
 }

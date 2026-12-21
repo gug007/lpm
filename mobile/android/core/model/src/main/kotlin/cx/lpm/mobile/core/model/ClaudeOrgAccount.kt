@@ -13,8 +13,5 @@ fun ClaudeAccounts.asksFirst(id: String, project: Project?, parent: Project?): B
 }
 
 /** What a row says under an account's name. */
-fun ClaudeAccounts.detail(account: ClaudeAccountInfo, usage: String?): String? {
-    if (!account.signedIn) return "Not signed in"
-    val sameLogin = account.sameAs?.let { "Same login as ${label(it)}" }
-    return listOfNotNull(sameLogin, usage).joinToString(" · ").ifEmpty { null }
-}
+fun ClaudeAccounts.detail(account: ClaudeAccountInfo, usage: String?): String? =
+    account.detail(usage, ::label)

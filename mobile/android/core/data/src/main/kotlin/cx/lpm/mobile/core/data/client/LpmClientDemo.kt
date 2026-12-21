@@ -62,6 +62,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.AGENT_ARCHIVE_FEATURE)
                 add(LpmClient.LIMIT_REMINDERS_FEATURE)
                 add(LpmClient.READ_USAGE_FEATURE)
+                add(LpmClient.CODEX_ACCOUNTS_FEATURE)
                 add(LpmClient.PROJECT_PINS_FEATURE)
                 add(LpmClient.GIT_HISTORY_FEATURE)
                 add(LpmClient.KEEP_AWAKE_FEATURE)

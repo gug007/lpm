@@ -1,3 +1,4 @@
+import type { AccountTool } from "./accountTools";
 import { providerMeta } from "./agentStatus";
 import { formatTokenCount } from "./agentUsageFormat";
 import {
@@ -23,7 +24,7 @@ export const DEFAULT_USAGE_WINDOW: UsageWindowChoice = "weekly";
  *  pinned to one of the accounts in ~/.lpm/accounts.json. */
 const DEFAULT_ACCOUNT = "default";
 
-/** A Claude account as the user named it, so a per-account row reads as "Work"
+/** An account as the user named it, so a per-account row reads as "Work"
  *  rather than as the id its config dir is named after. */
 export interface UsageAccount {
   id: string;
@@ -38,8 +39,12 @@ export interface UsageLane {
 }
 
 export interface UsageRow {
-  /** Row identity — the account for a Claude row, the tool otherwise. Rows are
-   *  keyed and hovered by this, so it is unique within a render. */
+  /** The account the row is about, once its tool has reported one. */
+  account?: string;
+  /** One of several rows of its tool, each about one account. */
+  split: boolean;
+  /** Row identity — its account's `limitsKey`, or the tool while it has reported
+   *  nothing. Rows are keyed and hovered by this, so it is unique within a render. */
   id: string;
   provider: string;
   label: string;
@@ -80,9 +85,10 @@ export interface UsageRow {
   stale: boolean;
 }
 
-/** One thing a row can be about: a tool, or one Claude account of it. */
+/** One thing a row can be about: a tool, or one account of it. */
 interface Identity {
   id: string;
+  account?: string;
   name: string;
   subtitle?: string;
   data?: ProviderLimits;
@@ -92,16 +98,14 @@ function entriesFor(map: AgentLimitsMap, provider: string): ProviderLimits[] {
   return Object.values(map ?? {}).filter((entry) => entry?.provider === provider);
 }
 
-function latest(entries: ProviderLimits[]): ProviderLimits | undefined {
-  let best: ProviderLimits | undefined;
-  for (const entry of entries) {
-    if (!best || entry.updatedAt > best.updatedAt) best = entry;
-  }
-  return best;
+/** Where an account's reading is filed. Codex's main login goes by the tool
+ *  alone. */
+export function limitsKey(provider: string, account: string): string {
+  return provider === "codex" && account === DEFAULT_ACCOUNT ? provider : `${provider}:${account}`;
 }
 
-/** Claude reports one snapshot per account (stored as `claude:<account>`), so
- *  anything landing on the same account is the same row — newest reading wins. */
+/** A tool reports one snapshot per account (see `limitsKey`), so anything landing
+ *  on the same account is the same row — newest reading wins. */
 function byAccount(entries: ProviderLimits[]): Map<string, ProviderLimits> {
   const out = new Map<string, ProviderLimits>();
   for (const entry of entries) {
@@ -112,23 +116,24 @@ function byAccount(entries: ProviderLimits[]): Map<string, ProviderLimits> {
   return out;
 }
 
-/** One identity per Claude account the user has: every account that reported,
- *  plus the ones they added that have not run yet. Two accounts mean two rows —
- *  they burn down separately, and a single row would just show whichever
- *  reported last. */
-function claudeIdentities(map: AgentLimitsMap, accounts: UsageAccount[]): Identity[] {
+/** One identity per account of a tool the user has: every account that
+ *  reported, plus the ones they added that have not run yet. Two accounts mean
+ *  two rows — they burn down separately, and a single row would just show
+ *  whichever reported last. */
+function identitiesFor(map: AgentLimitsMap, provider: string, accounts: UsageAccount[]): Identity[] {
+  const tool = providerMeta(provider).short;
   const registered = new Map(accounts.map((account) => [account.id, account]));
   // An account that is no longer registered can never report again (its pinned
   // projects fall back to the main login), so its last reading would linger as
   // a row named by a raw id until the window resets.
   const reported = new Map(
-    [...byAccount(entriesFor(map, "claude"))].filter(
+    [...byAccount(entriesFor(map, provider))].filter(
       ([id]) => id === DEFAULT_ACCOUNT || registered.has(id),
     ),
   );
   // With nothing reported there are no windows to split between accounts, so the
   // tool keeps the single row that falls back to the day's spend.
-  if (reported.size === 0) return [{ id: "claude", name: providerMeta("claude").short }];
+  if (reported.size === 0) return [{ id: provider, name: tool }];
 
   // Registered accounts in the order the user added them, then the main login.
   const ids = [
@@ -139,19 +144,13 @@ function claudeIdentities(map: AgentLimitsMap, accounts: UsageAccount[]): Identi
   return ids.map((id) => {
     const account = registered.get(id);
     return {
-      id: `claude:${id}`,
-      name: id === DEFAULT_ACCOUNT ? providerMeta("claude").short : account?.label || id,
+      id: limitsKey(provider, id),
+      account: id,
+      name: id === DEFAULT_ACCOUNT ? tool : account?.label || id,
       subtitle: account?.email,
       data: reported.get(id),
     };
   });
-}
-
-function identitiesFor(map: AgentLimitsMap, provider: string, accounts: UsageAccount[]): Identity[] {
-  if (provider === "claude") return claudeIdentities(map, accounts);
-  return [
-    { id: provider, name: providerMeta(provider).short, data: latest(entriesFor(map, provider)) },
-  ];
 }
 
 /** Past its reset a reading describes a window that no longer exists; the full
@@ -238,11 +237,11 @@ function spend(stats: AgentUsageStats | null | undefined, provider: string) {
 export interface UsageRowOptions {
   tools?: string[];
   window?: UsageWindowChoice;
-  /** The user's Claude accounts, for naming per-account rows. */
-  accounts?: UsageAccount[];
+  /** The user's accounts of each tool, for naming per-account rows. */
+  accounts?: Partial<Record<string, UsageAccount[]>>;
 }
 
-/** One row per agent CLI — or per Claude account, once more than one is in play
+/** One row per agent CLI — or per account of it, once more than one is in play
  *  — in a fixed order so rows never swap places under the pointer. A tool
  *  appears once it has a usage window or has spent something today; tools that
  *  have done neither stay out of the sidebar entirely. */
@@ -254,11 +253,11 @@ export function usageRows(
 ): UsageRow[] {
   const tools = options.tools ?? USAGE_TOOLS;
   const choice = options.window ?? DEFAULT_USAGE_WINDOW;
-  const accounts = options.accounts ?? [];
+  const accounts = options.accounts ?? {};
 
   const candidates = USAGE_TOOLS.filter((provider) => tools.includes(provider))
     .flatMap((provider) => {
-      const identities = identitiesFor(limits, provider, accounts);
+      const identities = identitiesFor(limits, provider, accounts[provider] ?? []);
       const split = identities.length > 1;
       // The day's spend is counted per tool, not per account, so it can only
       // stand in for a tool that shows a single row.
@@ -267,6 +266,7 @@ export function usageRows(
         provider,
         split,
         id: identity.id,
+        account: identity.account,
         // A tool's only row is named after the tool; account rows carry the name
         // the user gave the account, which is the only thing telling them apart.
         label: split ? identity.name : providerMeta(provider).short,
@@ -304,6 +304,8 @@ export function usageRows(
     return {
       ...view,
       id: row.id,
+      account: row.account,
+      split: row.split,
       provider: row.provider,
       label: row.label,
       subtitle: row.subtitle,
@@ -335,7 +337,7 @@ export function accountMeters(limits: AgentLimitsMap, accountId: string, now: nu
   );
 }
 
-/** One Claude account's limits as its sidebar row shows them: one window's
+/** One account's limits as its sidebar row shows them: one window's
  *  numbers, over a lane for each. */
 export interface AccountUsage extends WindowView {
   /** Both windows in words, since the thin lane carries no number. */
@@ -343,15 +345,16 @@ export interface AccountUsage extends WindowView {
   stale: boolean;
 }
 
-/** The usage of one Claude account (`default` is the main login) for a menu or
- *  a list, or null until it has reported a window that still counts. */
+/** The usage of one account of `provider` (`default` is the main login) for a
+ *  menu or a list, or null until it has reported a window that still counts. */
 export function accountUsage(
   limits: AgentLimitsMap,
   accountId: string,
   now: number,
-  choice: UsageWindowChoice = DEFAULT_USAGE_WINDOW,
+  choice: UsageWindowChoice,
+  provider: AccountTool,
 ): AccountUsage | null {
-  const data = byAccount(entriesFor(limits, "claude")).get(accountId);
+  const data = byAccount(entriesFor(limits, provider)).get(accountId);
   const main = pickWindow(data, choice, now);
   if (!data || !main.win) return null;
   const used = [main, main.other].flatMap((w) =>

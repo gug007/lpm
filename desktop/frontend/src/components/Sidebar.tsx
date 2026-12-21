@@ -23,6 +23,7 @@ import { useTabShares } from "../store/tabShares";
 import { pickClaudeAccount } from "../store/claudeAccountPick";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
 import { useClaudePoolStore } from "../store/claudePool";
+import { pickCodexAccount } from "../store/codexAccountPick";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useAgentsByProject } from "../hooks/useAgentsByProject";
 import { EventsOn } from "../../bridge/runtime";
@@ -2009,6 +2010,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onPickClaudeAccount={(choice) => void pickClaudeAccount(contextMenu.name, choice)}
             onChooseClaudeAccounts={() => useClaudePoolStore.getState().openListDialog(contextMenu.name)}
             onManageClaudeAccounts={() => openClaudeAccountSettings(peerSlugOf(contextMenu.name))}
+            codexAccount={contextProject?.codexAccount}
+            parentCodexAccount={projects.find((p) => p.name === contextProject?.parentName)?.codexAccount}
+            onPickCodexAccount={(account) => void pickCodexAccount(contextMenu.name, account)}
             onEditConfig={() => onOpenProjectView(contextMenu.name, "config")}
             onOpenNotes={() => onOpenProjectView(contextMenu.name, "notes")}
             onOpenAI={() => onOpenProjectView(contextMenu.name, "ai")}

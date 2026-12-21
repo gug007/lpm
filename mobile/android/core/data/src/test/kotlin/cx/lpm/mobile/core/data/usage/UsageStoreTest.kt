@@ -137,6 +137,28 @@ class UsageStoreTest {
         }
 
     @Test
+    fun `the Codex accounts are read with the Claude ones, from a Mac that has them`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf("codexAccounts"))
+        link = socket
+        val usage: UsageStore = h.session.store()
+        usage.rowsDidAppear()
+        settle(10_000)
+        usage.refreshExtras()
+        assertEquals(2, socket.sentOf("codexAccounts").size)
+
+        socket.receive("""{"t":"codexAccounts","ok":true,"accounts":[]}""")
+        settle()
+        usage.refreshExtras()
+        usage.screenDidOpen()
+        assertEquals(2, socket.sentOf("codexAccounts").size)
+
+        settle(20_000)
+        usage.refreshExtras()
+        assertEquals(3, socket.sentOf("codexAccounts").size)
+    }
+
+    @Test
     fun `a push refreshes today's spend only while rows are showing`() = runTest {
         val (_, socket, usage) = ready()
         usage.rowsDidAppear()

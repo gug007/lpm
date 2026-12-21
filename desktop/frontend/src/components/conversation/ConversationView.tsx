@@ -111,8 +111,8 @@ export function ConversationView({
   useHandedBack(terminalId, list.items, projectName, session);
   const meter = useMemo<TerminalUsage | undefined>(() => {
     const metered = provider === "claude" || provider === "codex" ? provider : null;
-    return list.usage && metered ? { usage: list.usage, provider: metered, projectName } : undefined;
-  }, [list.usage, provider, projectName]);
+    return list.usage && metered ? { usage: list.usage, provider: metered, projectName, terminalId } : undefined;
+  }, [list.usage, provider, projectName, terminalId]);
   useEffect(() => setConversationUsage(seenKey, meter ?? null), [seenKey, meter]);
   useEffect(() => () => setConversationUsage(seenKey, null), [seenKey]);
   const [seenAtOpen] = useState(() => seenEntry(seenKey));

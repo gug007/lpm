@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.usage.rows
 
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
+import cx.lpm.mobile.core.model.CodexAccountInfo
 import cx.lpm.mobile.core.model.LimitWindow
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.ProviderLimits
@@ -84,6 +85,30 @@ class UsageRowFoldTest {
         shown = listOf("claude:default", "codex", "claude:work"),
         folded = emptyList()
     )
+
+    @Test
+    fun `each Codex account is a row, and the project's is in use`() {
+        val entries = mapOf(
+            "codex" to reading("codex", null, 40.0),
+            "codex:team" to reading("codex", "team", 70.0),
+            "codex:gone" to reading("codex", "gone", 5.0)
+        )
+        val codex = listOf(
+            CodexAccountInfo("default", null, true, ""),
+            CodexAccountInfo("team", "Team", true, "dev@example.com"),
+            CodexAccountInfo("side", "Side", true, "")
+        )
+        val snapshot = LimitsSnapshot(entries, true, null)
+        val rows = usageRows(snapshot, null, emptyList(), now, now, codex)
+        assertEquals(listOf("codex:team", "codex:side", "codex"), rows.map { it.id })
+        assertEquals(listOf("Team", "Side", "Codex"), rows.map { it.label })
+        assertEquals(listOf("team", "side", "default"), rows.map { it.codexAccount })
+        assertEquals(listOf(null, null, null), rows.map { it.account })
+
+        val fold = foldUsageRows(rows, current = "default", codexCurrent = "team")
+        assertEquals(listOf("codex:team"), fold.shown.map { it.id })
+        assertEquals(listOf("codex:side", "codex"), fold.folded.map { it.id })
+    }
 
     @Test
     fun `nothing folds with no row to show`() = check(

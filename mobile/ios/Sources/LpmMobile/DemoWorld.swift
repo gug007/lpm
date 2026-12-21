@@ -63,6 +63,8 @@ struct DemoWorld {
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = nil
         var claudeAccounts: [String]? = nil
+        // … and its Codex account.
+        var codexAccount: String? = nil
         var services: [Svc] = []
         var profiles: [Profile] = []
         var activeProfile: String = ""
@@ -78,6 +80,7 @@ struct DemoWorld {
 
     var projects: [Project] = []
     var claude = ClaudeDemo()
+    var codex = CodexDemo()
 
     struct TerminalRun {
         var run: String
@@ -857,6 +860,7 @@ extension DemoWorld {
         if let autoPull = p.autoPull { d["autoPull"] = autoPull }
         if let account = p.claudeAccount { d["claudeAccount"] = account }
         if let accounts = p.claudeAccounts { d["claudeAccounts"] = accounts }
+        if let account = p.codexAccount { d["codexAccount"] = account }
         if let shift = portShift(p) {
             d["copyPorts"] = shift.step
             if shift.offset > 0 { d["portOffset"] = shift.offset }

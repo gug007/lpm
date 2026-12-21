@@ -14,6 +14,8 @@ export interface ClaudeAccountStatus {
   /** The earlier profile signed in as the same Claude account, after a
    *  `/login` inside this one swapped its login. */
   sameAs?: string;
+  /** "Plus", "Pro"… for a Codex login, which says its plan along with who it is. */
+  plan?: string;
 }
 
 // The other profile signed in as the same Claude account as `id`: the earlier
@@ -48,6 +50,7 @@ export function normalizeStatuses(raw: unknown): Record<string, ClaudeAccountSta
       signedIn: Boolean(s.signedIn),
       email: typeof s.email === "string" ? s.email : "",
       ...(typeof s.sameAs === "string" && s.sameAs ? { sameAs: s.sameAs } : {}),
+      ...(typeof s.plan === "string" && s.plan ? { plan: s.plan } : {}),
     };
   }
   return out;

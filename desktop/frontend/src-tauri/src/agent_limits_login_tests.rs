@@ -50,7 +50,7 @@ fn readings_of_a_login_the_profile_no_longer_holds_are_found() {
     );
     let now = |_: &str| Some("main:o".to_string());
     assert_eq!(
-        switched_keys(&snapshot, now),
+        switched_keys(&snapshot, now, |_| None),
         vec!["claude:second".to_string()]
     );
 }

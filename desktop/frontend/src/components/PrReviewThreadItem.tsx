@@ -1,11 +1,10 @@
 import { useState, type KeyboardEvent } from "react";
 import { LoaderCircle } from "lucide-react";
-import { GitShowPrefix, ReplyToReviewThread, ResolveReviewThread } from "../../bridge/commands";
+import { ReplyToReviewThread, ResolveReviewThread } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
-import { joinAbs, normalizePath } from "../path";
 import { isMac } from "../platform";
 import { relativeTime } from "../relativeTime";
-import { openFileViewer } from "../store/fileViewer";
+import { openRepoFile } from "../repoFileOpen";
 import type { ReviewThread } from "../types";
 
 const ACTION =
@@ -37,18 +36,9 @@ export function PrReviewThreadItem({
   const [first, ...replies] = thread.comments;
   const place = thread.line ? `${thread.path}:${thread.line}` : thread.path;
 
-  // GitHub names a file from the top of the repository, which the project's
-  // folder may sit below.
-  const openFile = async () => {
+  const openFile = () => {
     onClose();
-    const prefix = String((await GitShowPrefix(projectPath).catch(() => "")) ?? "");
-    const toTop = "../".repeat(prefix.split("/").length - 1);
-    openFileViewer({
-      absPath: normalizePath(joinAbs(projectPath, toTop + thread.path)),
-      line: thread.line ?? 0,
-      col: thread.line ? 1 : 0,
-      projectRoot: projectPath,
-    });
+    void openRepoFile(projectPath, thread.path, { line: thread.line ?? 0, fromTop: true });
   };
 
   const send = () => {

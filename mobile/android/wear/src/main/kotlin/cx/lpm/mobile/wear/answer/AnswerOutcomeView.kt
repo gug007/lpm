@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +22,10 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import cx.lpm.mobile.wear.R
 import cx.lpm.mobile.wear.data.AnswerOutcome
+import cx.lpm.mobile.wear.ui.RoundList
+import cx.lpm.mobile.wear.ui.TITLE_WIDTH
 import cx.lpm.mobile.wear.ui.WearColors
+import cx.lpm.mobile.wear.ui.edgeScaled
 import kotlinx.coroutines.delay
 
 /**
@@ -38,47 +39,77 @@ fun AnswerOutcomeView(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sent = outcome == AnswerOutcome.Sent
+    if (outcome is AnswerOutcome.NotSent) {
+        NotSentView(outcome.reason, onDone, modifier)
+    } else {
+        SentView(to, onDone, modifier)
+    }
+}
+
+@Composable
+private fun SentView(to: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val done by rememberUpdatedState(onDone)
-    LaunchedEffect(sent) {
-        if (!sent) return@LaunchedEffect
+    LaunchedEffect(Unit) {
         delay(1_000)
         done()
     }
     Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+        modifier.fillMaxSize().padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
         Icon(
-            painterResource(if (sent) R.drawable.ic_check_circle_fill else R.drawable.ic_warning),
+            painterResource(R.drawable.ic_check_circle_fill),
             contentDescription = null,
             modifier = Modifier.size(44.dp),
-            tint = if (sent) WearColors.green else WearColors.orange
+            tint = WearColors.green
         )
-        Text(
-            when {
-                !sent -> stringResource(R.string.wear_not_sent)
-                to.isEmpty() -> stringResource(R.string.wear_sent)
-                else -> stringResource(R.string.wear_sent_to, to)
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
+        OutcomeTitle(
+            if (to.isEmpty()) {
+                stringResource(R.string.wear_sent)
+            } else {
+                stringResource(R.string.wear_sent_to, to)
+            }
         )
-        if (outcome is AnswerOutcome.NotSent) {
+    }
+}
+
+@Composable
+private fun NotSentView(reason: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    RoundList(modifier) {
+        item {
+            Icon(
+                painterResource(R.drawable.ic_warning),
+                contentDescription = null,
+                modifier = Modifier.edgeScaled(this, TITLE_WIDTH).size(44.dp),
+                tint = WearColors.orange
+            )
+        }
+        item { OutcomeTitle(stringResource(R.string.wear_not_sent), Modifier.edgeScaled(this)) }
+        item {
             Text(
-                outcome.reason,
+                reason,
+                modifier = Modifier.edgeScaled(this),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
-            FilledTonalButton(onClick = onDone) {
+        }
+        item {
+            FilledTonalButton(onClick = onDone, modifier = Modifier.edgeScaled(this)) {
                 Text(stringResource(R.string.wear_back_to_list))
             }
         }
     }
+}
+
+@Composable
+private fun OutcomeTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center
+    )
 }

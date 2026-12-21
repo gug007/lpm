@@ -42,10 +42,7 @@ extension ClaudeAccounts {
 
     /// What a row says under an account's name.
     func detail(_ account: ClaudeAccountInfo, usage: String?) -> String? {
-        guard account.signedIn else { return "Not signed in" }
-        let sameLogin = account.sameAs.map { "Same login as \(label($0))" }
-        let parts = [sameLogin, usage].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        account.detail(usage: usage, label: label)
     }
 }
 

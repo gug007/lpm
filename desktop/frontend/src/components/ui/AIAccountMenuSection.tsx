@@ -2,7 +2,7 @@ import { accountLabel, MAIN_LOGIN } from "../../claudePoolText";
 import { useAccountUsage } from "../../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../../peer/markers";
-import { ClaudeAccountMenuRow } from "../ClaudeAccountMenuRow";
+import { AccountMenuRow } from "../AccountMenuRow";
 import { ContextMenuItem } from "./ContextMenuItem";
 
 export interface AIAccountChoice {
@@ -20,7 +20,7 @@ export interface AIAccountChoice {
  *  its usage. Only where account switching is on. */
 export function AIAccountMenuSection({ projectName, selected, onSelect, onClose }: AIAccountChoice) {
   const machine = useClaudeAccountsOf(projectName);
-  const usageOf = useAccountUsage(peerSlugOf(projectName));
+  const usageOf = useAccountUsage(peerSlugOf(projectName), "claude");
   if (!machine?.pool?.active || machine.accounts.length === 0) return null;
   const ids = [MAIN_LOGIN, ...machine.accounts.map((a) => a.id)];
   const label = (id: string) => accountLabel(id, machine.pool, machine.accounts);
@@ -38,7 +38,8 @@ export function AIAccountMenuSection({ projectName, selected, onSelect, onClose 
       {ids.map((id) => {
         const signedIn = machine.statuses[id]?.signedIn !== false;
         return (
-          <ClaudeAccountMenuRow
+          <AccountMenuRow
+            tool="claude"
             key={id}
             label={label(id)}
             signedIn={signedIn}

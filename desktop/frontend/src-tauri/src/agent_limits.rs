@@ -1,9 +1,8 @@
 // Live usage-limit meters for the installed AI coding CLIs.
 //
 // Two providers feed one store:
-//   - Codex writes a rate-limit snapshot into its session rollout JSONL on every
-//     model turn; a notify watcher on ~/.codex/sessions re-parses the newest file
-//     on change (no setup required).
+//   - Codex writes its limits into its own session files, which
+//     agent_limits_codex.rs watches for each login.
 //   - Claude Code forwards its statusline JSON (which carries rate_limits for
 //     Pro/Max logins) into the status socket, tagged with an account id. The
 //     forwarder is consent-gated (claude_statusline/), so this only populates once enabled.
@@ -17,15 +16,11 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{sync_channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State};
 
-const CODEX_TAIL_BYTES: u64 = 1 << 20; // read at most the last 1 MiB of a rollout
-const WATCH_SETTLE: Duration = Duration::from_millis(500);
 const SESSION_MARK_TTL_SECS: i64 = 24 * 3600;
 
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
@@ -42,7 +37,8 @@ pub struct LimitWindow {
 }
 
 /// One provider's latest limits. `provider` is "claude" or "codex"; `account_id`
-/// is set for Claude (per CLAUDE_CONFIG_DIR account) and absent for Codex.
+/// is set for Claude (per CLAUDE_CONFIG_DIR account) and for a Codex account
+/// added in Settings, and absent for Codex's main login.
 /// `updated_at` is unix millis, used by the UI to dim stale meters.
 /// `no_limits` marks a Claude account whose replies carry no plan windows at
 /// all (API-billed logins), so the UI can say so instead of waiting forever.
@@ -66,8 +62,8 @@ pub struct ProviderLimits {
     pub no_limits: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_five_hour: bool,
-    /// The Claude account (`accountUuid:organizationUuid`) the profile was
-    /// signed in as when this reading was taken. `/login` inside a profile
+    /// The account (Claude's `accountUuid:organizationUuid`, Codex's
+    /// `user:workspace`) the profile was signed in as when this reading was taken. `/login` inside a profile
     /// changes that account, and the old readings are someone else's then
     /// (agent_limits_login.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -187,8 +183,8 @@ struct SessionMark {
 
 #[derive(Default)]
 pub struct AgentLimitsStore {
-    // store key -> limits. Key is "codex" or "claude:<account>" so a Claude
-    // account and Codex never collide.
+    // store key -> limits. Key is "claude:<account>", "codex", or
+    // "codex:<account>", so no two logins collide.
     entries: RwLock<HashMap<String, ProviderLimits>>,
     // Claude session id -> its previous report.
     sessions: Mutex<HashMap<String, SessionMark>>,
@@ -216,7 +212,7 @@ impl AgentLimitsStore {
         }
         let mut m = self.entries.write().unwrap();
         let blank = ProviderLimits::default();
-        // A reading of another Claude account has nothing to merge with.
+        // A reading of another account has nothing to merge with.
         let prev = m
             .get(key)
             .filter(|p| {
@@ -380,7 +376,7 @@ pub fn claude_limits_account(project: String) -> String {
 
 pub const CHANGED_EVENT: &str = "agent-limits-changed";
 
-fn emit_snapshot(app: &AppHandle, store: &AgentLimitsStore) {
+pub(crate) fn emit_snapshot(app: &AppHandle, store: &AgentLimitsStore) {
     let _ = app.emit(CHANGED_EVENT, store.snapshot());
 }
 
@@ -400,212 +396,13 @@ pub(crate) fn fold_shared(app: &AppHandle, readings: Vec<(String, ProviderLimits
     }
 }
 
-// ---- Codex ------------------------------------------------------------------
-
-fn codex_sessions_dir() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".codex")
-        .join("sessions")
-}
-
-/// One rate-limit window from Codex's `primary`/`secondary` object. Accepts both
-/// `resets_at` (epoch seconds) and the older `resets_in_seconds` (relative), and
-/// tolerates missing fields. `now` is injected so parsing stays testable.
-fn parse_codex_window(v: &Value, now: i64) -> Option<(i64, LimitWindow)> {
-    let obj = v.as_object()?;
-    let used_percent = obj.get("used_percent").and_then(Value::as_f64)?;
-    let window_minutes = obj.get("window_minutes").and_then(Value::as_i64)?;
-    let resets_at = match obj.get("resets_at").and_then(Value::as_i64) {
-        Some(ts) => ts,
-        None => match obj.get("resets_in_seconds").and_then(Value::as_i64) {
-            Some(secs) => now + secs,
-            None => 0,
-        },
-    };
-    Some((
-        window_minutes,
-        LimitWindow {
-            used_percent,
-            resets_at,
-            ..Default::default()
-        },
-    ))
-}
-
-/// Map a window's `window_minutes` onto the 5-hour / weekly slots. 300 min = 5h,
-/// 10080 min = weekly; anything else is ignored. Codex may report either window
-/// in `primary` (the active one), so slotting is by duration, not position.
-fn slot_codex_window(limits: &mut ProviderLimits, minutes: i64, window: LimitWindow) {
-    match minutes {
-        300 => limits.five_hour = Some(window),
-        10080 => limits.weekly = Some(window),
-        _ => {}
-    }
-}
-
-/// Parse a single rollout JSONL line into Codex limits, or None when the line is
-/// not a token_count event, has null/absent rate_limits, or yields no usable
-/// window. `now`/`updated_at` are injected for testability.
-fn parse_codex_line(line: &str, now: i64, updated_at: i64) -> Option<ProviderLimits> {
-    let v: Value = serde_json::from_str(line).ok()?;
-    let rl = v.get("payload")?.get("rate_limits")?;
-    if rl.is_null() {
-        return None;
-    }
-    let mut limits = ProviderLimits {
-        provider: "codex".into(),
-        updated_at,
-        ..Default::default()
-    };
-    if let Some(w) = rl.get("primary").and_then(|p| parse_codex_window(p, now)) {
-        slot_codex_window(&mut limits, w.0, w.1);
-    }
-    if let Some(w) = rl.get("secondary").and_then(|s| parse_codex_window(s, now)) {
-        slot_codex_window(&mut limits, w.0, w.1);
-    }
-    if limits.five_hour.is_none() && limits.weekly.is_none() {
-        return None;
-    }
-    // Every line carries each window the plan has, so a weekly one alone means
-    // the plan has no 5-hour window.
-    limits.no_five_hour = limits.five_hour.is_none();
-    limits.label = rl
-        .get("plan_type")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
-    Some(limits)
-}
-
-/// Last usable limits from a rollout file, reading only its tail (rollouts grow
-/// unbounded, and the freshest rate_limits line is always near the end).
-fn parse_codex_file(path: &Path, now: i64, updated_at: i64) -> Option<ProviderLimits> {
-    let text = read_tail(path, CODEX_TAIL_BYTES)?;
-    text.lines()
-        .rev()
-        .find_map(|line| parse_codex_line(line, now, updated_at))
-}
-
-/// Read at most the last `max_bytes` of a file as UTF-8 (lossy), dropping a
-/// leading partial line so callers only see whole lines.
-fn read_tail(path: &Path, max_bytes: u64) -> Option<String> {
-    let mut f = std::fs::File::open(path).ok()?;
-    let len = f.metadata().ok()?.len();
-    let start = len.saturating_sub(max_bytes);
-    f.seek(SeekFrom::Start(start)).ok()?;
-    let mut buf = Vec::new();
-    f.read_to_end(&mut buf).ok()?;
-    let mut text = String::from_utf8_lossy(&buf).into_owned();
-    if start > 0 {
-        if let Some(nl) = text.find('\n') {
-            text.drain(..=nl);
-        }
-    }
-    Some(text)
-}
-
-/// Most-recently-modified `rollout-*.jsonl` under the sessions tree, walking the
-/// YYYY/MM/DD layout without a walkdir dependency.
-fn newest_rollout(dir: &Path) -> Option<PathBuf> {
-    let mut best: Option<(SystemTime, PathBuf)> = None;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for entry in rd.flatten() {
-            let path = entry.path();
-            let Ok(ft) = entry.file_type() else { continue };
-            if ft.is_dir() {
-                stack.push(path);
-                continue;
-            }
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if !(name.starts_with("rollout-") && name.ends_with(".jsonl")) {
-                continue;
-            }
-            let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
-                continue;
-            };
-            if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
-                best = Some((modified, path));
-            }
-        }
-    }
-    best.map(|(_, p)| p)
-}
-
-/// Re-scan the newest rollout and update the store, emitting on a real change.
-fn refresh_codex(app: &AppHandle, store: &AgentLimitsStore) {
-    let Some(path) = newest_rollout(&codex_sessions_dir()) else {
-        return;
-    };
-    let now = now_secs();
-    let Some(limits) = parse_codex_file(&path, now, now_millis()) else {
-        return;
-    };
-    if store.set("codex", limits, now, false) {
-        emit_snapshot(app, store);
-    }
-}
-
-/// Initial scan + a recursive notify watcher on ~/.codex/sessions. Non-fatal on
-/// failure (logged), matching configwatch::start. Coalesces event bursts. All
-/// filesystem work runs off the UI thread.
+/// Initial scan of the saved Claude readings, then the Codex watchers, which
+/// read their own.
 pub fn start(app: AppHandle) {
     let store = app.state::<Arc<AgentLimitsStore>>().inner().clone();
     load_persisted(&store);
     emit_snapshot(&app, &store);
-
-    let dir = codex_sessions_dir();
-    if !dir.exists() {
-        // No Codex yet: still do the one-shot scan in case the dir appears later
-        // is out of scope; nothing to watch, so return quietly.
-        let (a, s) = (app.clone(), store.clone());
-        std::thread::spawn(move || refresh_codex(&a, &s));
-        return;
-    }
-    let (tx, rx) = sync_channel::<()>(1);
-    let mut watcher =
-        match notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            // refresh_codex read_dir's every directory in this watched tree and
-            // opens the newest rollout — all opens, all of which would land back
-            // here and refresh again.
-            if res.is_ok_and(|ev| !crate::watchfilter::is_read_only(&ev)) {
-                let _ = tx.try_send(());
-            }
-        }) {
-            Ok(w) => w,
-            Err(e) => {
-                eprintln!("warning: failed to start codex limits watcher: {e}");
-                return;
-            }
-        };
-    use notify::{RecursiveMode, Watcher};
-    if let Err(e) = watcher.watch(&dir, RecursiveMode::Recursive) {
-        eprintln!("warning: codex limits watcher could not watch sessions: {e}");
-        return;
-    }
-    std::thread::spawn(move || {
-        let _watcher = watcher;
-        refresh_codex(&app, &store); // initial snapshot, off the UI thread
-        loop {
-            if rx.recv().is_err() {
-                return;
-            }
-            // Drain the burst that a single turn's write triggers.
-            loop {
-                match rx.recv_timeout(WATCH_SETTLE) {
-                    Ok(()) => {}
-                    Err(RecvTimeoutError::Timeout) => break,
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
-            }
-            refresh_codex(&app, &store);
-        }
-    });
+    crate::agent_limits_codex::start(app);
 }
 
 // ---- Claude -----------------------------------------------------------------
@@ -773,7 +570,6 @@ pub(crate) fn record_claude(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     #[test]
     fn claude_readings_round_trip_and_drop_reset_windows() {
@@ -826,108 +622,6 @@ mod tests {
         assert_eq!(l.label.as_deref(), Some("max"));
         assert_eq!(l.updated_at, 7);
         assert!(load_claude_at(&dir.path().join("missing.json"), 100).is_empty());
-    }
-
-    #[test]
-    fn codex_maps_windows_by_duration_not_position() {
-        // primary is the WEEKLY window (10080) with secondary null — the real
-        // shape observed on disk; must still slot into `weekly`, not `five_hour`.
-        let line = r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":24.0,"window_minutes":10080,"resets_at":1785088782},"secondary":null,"plan_type":"plus"}}}"#;
-        let l = parse_codex_line(line, 1_000, 5).unwrap();
-        assert!(l.five_hour.is_none());
-        assert!(
-            l.no_five_hour,
-            "a weekly window alone: the plan has no 5-hour one"
-        );
-        let weekly = l.weekly.unwrap();
-        assert_eq!(weekly.used_percent, 24.0);
-        assert_eq!(weekly.resets_at, 1785088782);
-        assert_eq!(l.label.as_deref(), Some("plus"));
-        assert_eq!(l.updated_at, 5);
-    }
-
-    #[test]
-    fn codex_both_windows() {
-        let line = r#"{"payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":3.0,"window_minutes":300,"resets_at":100},"secondary":{"used_percent":2.0,"window_minutes":10080,"resets_at":200},"plan_type":"plus"}}}"#;
-        let l = parse_codex_line(line, 0, 0).unwrap();
-        assert!(!l.no_five_hour);
-        assert_eq!(l.five_hour.unwrap().used_percent, 3.0);
-        assert_eq!(l.weekly.unwrap().used_percent, 2.0);
-    }
-
-    #[test]
-    fn codex_resets_in_seconds_becomes_absolute() {
-        let line = r#"{"payload":{"rate_limits":{"primary":{"used_percent":1.0,"window_minutes":300,"resets_in_seconds":60}}}}"#;
-        let l = parse_codex_line(line, 1_000, 0).unwrap();
-        assert_eq!(l.five_hour.unwrap().resets_at, 1_060);
-    }
-
-    #[test]
-    fn codex_null_and_absent_rate_limits_are_none() {
-        assert!(parse_codex_line(r#"{"payload":{"rate_limits":null}}"#, 0, 0).is_none());
-        assert!(parse_codex_line(r#"{"payload":{"type":"token_count"}}"#, 0, 0).is_none());
-        assert!(parse_codex_line("not json", 0, 0).is_none());
-    }
-
-    #[test]
-    fn codex_no_known_window_is_none() {
-        // A window whose duration matches neither slot yields nothing usable.
-        let line = r#"{"payload":{"rate_limits":{"primary":{"used_percent":5.0,"window_minutes":42,"resets_at":1}}}}"#;
-        assert!(parse_codex_line(line, 0, 0).is_none());
-    }
-
-    #[test]
-    fn codex_file_takes_last_valid_line() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("rollout-x.jsonl");
-        let mut f = std::fs::File::create(&path).unwrap();
-        writeln!(f, r#"{{"payload":{{"rate_limits":{{"primary":{{"used_percent":10.0,"window_minutes":300,"resets_at":1}}}}}}}}"#).unwrap();
-        writeln!(f, r#"{{"payload":{{"rate_limits":null}}}}"#).unwrap();
-        writeln!(f, r#"{{"payload":{{"rate_limits":{{"primary":{{"used_percent":55.0,"window_minutes":300,"resets_at":2}}}}}}}}"#).unwrap();
-        writeln!(f, r#"{{"payload":{{"type":"other"}}}}"#).unwrap();
-        let l = parse_codex_file(&path, 0, 0).unwrap();
-        assert_eq!(l.five_hour.unwrap().used_percent, 55.0);
-    }
-
-    fn backdate(path: &Path, secs: i64) {
-        let t = UNIX_EPOCH + Duration::from_secs(secs as u64);
-        let times = std::fs::FileTimes::new().set_accessed(t).set_modified(t);
-        std::fs::File::options()
-            .write(true)
-            .open(path)
-            .unwrap()
-            .set_times(times)
-            .unwrap();
-    }
-
-    #[test]
-    fn newest_rollout_picks_latest_mtime() {
-        let dir = tempfile::tempdir().unwrap();
-        let day = dir.path().join("2026").join("07").join("20");
-        std::fs::create_dir_all(&day).unwrap();
-        let old = day.join("rollout-old.jsonl");
-        let new = day.join("rollout-new.jsonl");
-        std::fs::write(&old, "a").unwrap();
-        std::fs::write(&new, "b").unwrap();
-        // Deterministically make `old` older than `new`.
-        backdate(&old, 1_000_000_000);
-        backdate(&new, 2_000_000_000);
-        // A non-rollout file is ignored even when newest.
-        let notes = day.join("notes.txt");
-        std::fs::write(&notes, "x").unwrap();
-        backdate(&notes, 3_000_000_000);
-        assert_eq!(newest_rollout(dir.path()).unwrap(), new);
-    }
-
-    #[test]
-    fn read_tail_drops_partial_leading_line() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("f");
-        std::fs::write(&path, "aaaa\nbbbb\ncccc\n").unwrap();
-        // Small cap so start > 0 and the first (partial) line is dropped.
-        let tail = read_tail(&path, 9).unwrap();
-        assert!(!tail.contains("aaaa"));
-        assert!(tail.contains("cccc"));
     }
 
     #[test]

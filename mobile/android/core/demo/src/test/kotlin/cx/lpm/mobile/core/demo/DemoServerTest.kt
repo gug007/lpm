@@ -155,6 +155,7 @@ class DemoServerTest {
         "gitGenPr",
         "gitCreatePr", "gitWatch", "gitUnwatch", "gitAuto", "gitAutoState", "gitAutoCancel",
         "gitAutoSwitchBase", "setAutoPull", "gitAutoPullUndo", "claudeAccounts", "setClaudeAccount",
+        "codexAccounts", "setCodexAccount",
         "ttsSpeak", "stats", "historyQuery", "historySaveDraft", "historyToggleFavorite",
         "historySetFolder", "historyDelete", "historyFolders", "historyCreateFolder",
         "historyDeleteFolder", "jobs", "jobHistory", "markJobSeen", "markAllJobsSeen",

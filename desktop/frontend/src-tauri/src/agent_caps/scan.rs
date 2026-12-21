@@ -194,11 +194,7 @@ fn markdown_files(
     owner: &str,
     out: &mut AgentCapabilities,
 ) {
-    let pattern = dir.join("**/*.md");
-    let Ok(paths) = glob::glob(&pattern.to_string_lossy()) else {
-        return;
-    };
-    for path in paths.filter_map(Result::ok) {
+    for path in crate::aigen::glob_md(dir) {
         let name = if kind == KIND_COMMAND {
             crate::agent_command_files::command_name(dir, &path)
         } else {
@@ -299,7 +295,7 @@ pub(super) fn claude(
     // commands and subagents with it. Reporting them as loading is the exact
     // failure this pane exists to catch — and it would put their descriptions
     // in the token estimate too.
-    for (plugin, install_path, enabled) in plugins::installed_plugins(home) {
+    for (plugin, install_path, enabled) in plugins::installed_plugins(home, root) {
         let first = out.items.len();
         skills_in(
             "claude",
@@ -367,6 +363,19 @@ mod tests {
 
     fn manual(content: &str) -> bool {
         super::describe_content(content).1
+    }
+
+    #[test]
+    fn a_folder_with_brackets_in_its_name_is_read_like_any_other() {
+        let tmp = tempdir().unwrap();
+        let dir = tmp.path().join("checkout [v2]/.claude/commands");
+        std::fs::create_dir_all(dir.join("git")).unwrap();
+        std::fs::write(dir.join("ship.md"), "Ship it").unwrap();
+        std::fs::write(dir.join("git/sync.md"), "Sync it").unwrap();
+        let mut out = AgentCapabilities::default();
+        super::markdown_files("claude", super::KIND_COMMAND, "project", &dir, "", &mut out);
+        let names: Vec<&str> = out.items.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["git:sync", "ship"]);
     }
 
     /// Builds a one-skill root and reports what the scan makes of it.

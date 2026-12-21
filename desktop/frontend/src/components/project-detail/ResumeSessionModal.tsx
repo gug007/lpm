@@ -21,6 +21,7 @@ import {
 import type { PersistedHistoryEntry } from "../../terminals";
 import { isImeComposing } from "../../imeComposing";
 import { providerMeta } from "../../agentStatus";
+import { useCodexAccountsOf } from "../../hooks/useCodexAccountsOf";
 
 interface ResumeSessionModalProps {
   projectName: string;
@@ -60,6 +61,7 @@ export function ResumeSessionModal({
   onRestoreHidden,
   onClose,
 }: ResumeSessionModalProps) {
+  const codexAccounts = useCodexAccountsOf(projectName)?.accounts;
   const [searchInput, setSearchInput] = useState("");
   // Both halves of the round trip in one state: a search that also reset the
   // limit separately fired a full-limit scan whose result was thrown away.
@@ -343,6 +345,7 @@ export function ResumeSessionModal({
                     <ResumeSessionRow
                       key={row.key}
                       row={row}
+                      codexAccounts={codexAccounts}
                       active={row.key === activeKey}
                       domId={resumeRowDomId(row.key)}
                       onHover={handleHover}

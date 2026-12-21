@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   agentSessionRefOf,
   buildClaudeResumeCmd,
+  accountSessionId,
   claudeResumeSessionId,
+  codexSourceSessionId,
   resumableSessionRefOf,
 } from "./agentSession";
 
@@ -57,6 +59,28 @@ describe("buildClaudeResumeCmd", () => {
     expect(buildClaudeResumeCmd(undefined, "actual-id")).toBe(
       "claude --resume actual-id",
     );
+  });
+});
+
+describe("accountSessionId", () => {
+  const sid = "11111111-2222-3333-4444-555555555555";
+
+  it("names the conversation a Claude or Codex command carries on", () => {
+    expect(accountSessionId(`claude --resume ${sid}`)).toBe(sid);
+    expect(accountSessionId(`codex resume ${sid}`)).toBe(sid);
+  });
+
+  it("starts a Codex fork where the original is, and a Claude one anywhere", () => {
+    expect(accountSessionId(`FOO=1 codex fork ${sid}`)).toBe(sid);
+    expect(accountSessionId(`claude --resume ${sid} --fork-session`)).toBeUndefined();
+  });
+
+  it("names none for a new conversation", () => {
+    expect(codexSourceSessionId("codex")).toBeUndefined();
+    expect(codexSourceSessionId("codex resume --last")).toBeUndefined();
+    expect(codexSourceSessionId(`claude --resume ${sid}`)).toBeUndefined();
+    expect(accountSessionId("npm run dev")).toBeUndefined();
+    expect(accountSessionId(undefined)).toBeUndefined();
   });
 });
 

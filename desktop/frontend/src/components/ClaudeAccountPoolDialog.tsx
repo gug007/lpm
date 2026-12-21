@@ -26,7 +26,7 @@ export function ClaudeAccountPoolDialog() {
   const consentOpen = useClaudePoolStore((s) => s.consentFor !== null);
   const machine = useClaudeAccountsOf(project);
   const projects = useAppStore((s) => s.projects);
-  const usageOf = useAccountUsage(project && peerSlugOf(project));
+  const usageOf = useAccountUsage(project && peerSlugOf(project), "claude");
   const [ticked, setTicked] = useState<string[]>([]);
 
   const info = projects.find((p) => p.name === project);

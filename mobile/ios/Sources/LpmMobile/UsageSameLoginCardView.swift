@@ -8,12 +8,13 @@ struct UsageSameLoginCardView: View {
     let title: String
     let email: String?
     let sameAsTitle: String
+    let provider: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(providerMeta("claude").color)
+                    .fill(providerMeta(provider).color)
                     .frame(width: 8, height: 8)
                     .opacity(0.5)
                 Text(title)
@@ -27,7 +28,7 @@ struct UsageSameLoginCardView: View {
                 Spacer(minLength: 0)
             }
             Divider().padding(.vertical, 12)
-            Text("Signed in as the same Claude account as \(sameAsTitle), so its usage shows on that card.")
+            Text("Signed in as the same \(provider == "codex" ? "ChatGPT" : "Claude") account as \(sameAsTitle), so its usage shows on that card.")
                 .font(.footnote)
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)

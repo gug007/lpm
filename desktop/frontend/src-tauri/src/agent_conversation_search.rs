@@ -5,7 +5,6 @@
 //! text holds the words, and gives up as soon as a newer search starts.
 use crate::agent_conversation_opencode_search as opencode;
 use crate::agent_last_answer_codex::codex_rollout_path;
-use crate::agent_session_titles::codex_home;
 use crate::agent_sessions::{content_text, AgentSessionSummary};
 use crate::agent_sessions_claude as claude;
 use crate::agent_sessions_codex as codex;
@@ -124,10 +123,11 @@ fn transcripts(root: &str) -> Vec<Transcript> {
             })
         })
         .collect();
-    let home = codex_home();
-    for summary in codex::summaries(&home, root, "", SESSION_CAP) {
-        if let Some(path) = codex_rollout_path(&home, &summary.session_id) {
-            all.push(Transcript { summary, path });
+    for home in crate::codex_accounts::homes() {
+        for summary in codex::of_home(&home, root, "", SESSION_CAP) {
+            if let Some(path) = codex_rollout_path(&home.dir, &summary.session_id) {
+                all.push(Transcript { summary, path });
+            }
         }
     }
     let data = crate::agentdirs::opencode_data_dir();

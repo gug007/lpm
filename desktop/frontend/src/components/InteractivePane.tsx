@@ -27,7 +27,9 @@ import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { replayKeptTerminal } from "./terminal/keptReplay";
-import { handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
+import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
+import { selectionCopyKey } from "./terminal/selectionCopyKey";
+import { numpadEnterAsEnter } from "./terminal/numpadEnter";
 import { handleMacLineEdit, terminalYieldsToApp } from "./terminal/terminalKeys";
 import { readBackendImage, readPasteContent } from "./terminal/clipboardRead";
 import { isLinux, isMac, isWindows } from "../platform";
@@ -81,11 +83,10 @@ import {
   type MirrorSize,
 } from "../mirror";
 import {
+  adoptControlOwner,
   amControlOwner,
   onControlChange,
-  applyControlOwner,
   isOwnedByDetachedWindow,
-  type ControlOwner,
 } from "../store/terminalControl";
 import { useControlRevealResync } from "../hooks/terminals/useControlRevealResync";
 import {
@@ -714,10 +715,14 @@ function createInteractiveSession(
     return true;
   };
 
+  const handleSelectionCopyKey = selectionCopyKey(term, () => copyTerminalSelection(term, serialize));
+
   // Intercept Cmd+key combos before kitty keyboard protocol encodes them.
   // Without this, Cmd+V/C/etc. are sent as CSI u sequences instead of
   // triggering paste/copy/other OS-level shortcuts.
   term.attachCustomKeyEventHandler((e) => {
+    numpadEnterAsEnter(e);
+    if (handleSelectionCopyKey(e)) return false;
     if (handleCopyShortcut(e, term, serialize)) return false;
     if (handleSelectAllShortcut(e, term)) return false;
     if (
@@ -1367,9 +1372,8 @@ function claimIfActive(session: InteractiveSession, terminalId: string): void {
   if (openedByOtherMacJustNow(terminalId)) return;
   const peer = isPeerName(terminalId);
   if (!peer && amControlOwner(terminalId)) return;
-  TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
-    .then((owner: ControlOwner) => {
-      applyControlOwner(terminalId, owner);
+  adoptControlOwner(terminalId, TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label))
+    .then(() => {
       if (peer) session.reassertSize?.();
     })
     .catch(() => {});
@@ -1730,10 +1734,7 @@ export function InteractivePane({
       document.hasFocus() && !openedByOtherMacJustNow(terminalId)
         ? TerminalClaimControl(terminalId, REALM.kind, REALM.id, REALM.label)
         : TerminalPresentControl(terminalId, REALM.kind, REALM.id, REALM.label);
-    // A deferring present isn't broadcast, so learn the owner from the return.
-    call.then((owner: ControlOwner) => applyControlOwner(terminalId, owner)).catch(
-      () => {},
-    );
+    adoptControlOwner(terminalId, call).catch(() => {});
     return () => {
       if (session) session.presenting = false;
       TerminalUnpresentControl(terminalId, REALM.kind, REALM.id).catch(() => {});

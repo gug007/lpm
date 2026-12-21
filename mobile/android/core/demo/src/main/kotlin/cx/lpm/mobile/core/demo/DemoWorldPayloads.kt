@@ -78,6 +78,7 @@ internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
     p.autoPull?.let { d["autoPull"] = it }
     p.claudeAccount?.let { d["claudeAccount"] = it }
     p.claudeAccounts?.let { d["claudeAccounts"] = it }
+    p.codexAccount?.let { d["codexAccount"] = it }
     portShift(p)?.let { shift ->
         d["copyPorts"] = shift.step
         if (shift.offset > 0) d["portOffset"] = shift.offset

@@ -2,6 +2,8 @@
 export const BTN_PRIMARY_TONE =
   "bg-[var(--text-primary)] text-[var(--bg-primary)] transition-opacity hover:opacity-85";
 export const BTN_PRIMARY = `rounded-md ${BTN_PRIMARY_TONE} px-3 py-1.5 text-xs font-medium disabled:cursor-default disabled:opacity-40`;
+// A row's one thing to do: Sign in.
+export const BTN_SIGN_IN = `rounded-md ${BTN_PRIMARY_TONE} px-3 py-1.5 text-[11px] font-medium`;
 export const BTN_SECONDARY =
   "rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] disabled:opacity-50";
 // A borderless secondary button for a dialog's footer: Cancel or Not now.

@@ -9,7 +9,7 @@ data class UsageCard(
     val data: ProviderLimits,
     val title: String,
     val subtitle: String?,
-    /** The Claude account the card reads ("default" for the main login). */
+    /** The account the card reads ("default" for the main login). */
     val account: String = CLAUDE_MAIN_LOGIN,
     /** The earlier account this one shares a login with, which speaks for it. */
     val sameAsTitle: String? = null,
@@ -18,9 +18,15 @@ data class UsageCard(
     val id: String get() = key
 }
 
-/** A Claude account's card title: its name on the Mac, or its id. */
-fun claudeTitle(id: String, accounts: List<ClaudeAccountInfo>): String =
-    if (id == CLAUDE_MAIN_LOGIN) "Claude" else accounts.firstOrNull { it.id == id }?.name ?: id
+/**
+ * An account's card title: its name on the Mac, or its id; the tool's own name for the
+ * main login.
+ */
+private fun usageTitle(id: String, tool: String, accounts: List<UsageAccount>): String = when {
+    id != CLAUDE_MAIN_LOGIN -> accounts.firstOrNull { it.id == id }?.name ?: id
+    tool == "codex" -> "Codex"
+    else -> "Claude"
+}
 
 /**
  * The Claude cards, one per account, ordered by title then key so the list does not
@@ -29,16 +35,35 @@ fun claudeTitle(id: String, accounts: List<ClaudeAccountInfo>): String =
  * desktop, an account is titled by the name it was given on the Mac (its id until the
  * accounts arrive) over its signed-in email, or over its id when no email is known.
  */
-fun claudeCards(snapshot: LimitsSnapshot, accounts: List<ClaudeAccountInfo>): List<UsageCard> {
-    if (!snapshot.claudeEnabled) return emptyList()
+fun claudeCards(snapshot: LimitsSnapshot, accounts: List<ClaudeAccountInfo>): List<UsageCard> =
+    if (snapshot.claudeEnabled) usageCards(snapshot, "claude", accounts) else emptyList()
+
+/**
+ * The Codex cards, likewise. An account that was removed on the Mac is left out once the
+ * accounts have arrived.
+ */
+fun codexCards(snapshot: LimitsSnapshot, accounts: CodexAccounts?): List<UsageCard> {
+    val known = accounts?.accounts.orEmpty()
+    return usageCards(snapshot, "codex", known).filter { card ->
+        accounts == null || card.account == CODEX_MAIN_LOGIN ||
+            known.any { it.id == card.account }
+    }
+}
+
+private fun usageCards(
+    snapshot: LimitsSnapshot,
+    tool: String,
+    accounts: List<UsageAccount>
+): List<UsageCard> {
     val collator = Collator.getInstance()
     return snapshot.entries
-        .filter { it.value.provider == "claude" }
+        .filter { it.value.provider == tool }
         .map { (key, data) ->
             val id = data.accountId?.ifEmpty { null } ?: CLAUDE_MAIN_LOGIN
             val account = accounts.firstOrNull { it.id == id }
             val email = account?.email?.ifEmpty { null }
-            val also = accounts.filter { it.sameAs == id }.map { claudeTitle(it.id, accounts) }
+            val also = accounts.filter { it.sameAs == id }
+                .map { usageTitle(it.id, tool, accounts) }
             val withAlso = { text: String? ->
                 if (also.isEmpty()) {
                     text
@@ -46,12 +71,12 @@ fun claudeCards(snapshot: LimitsSnapshot, accounts: List<ClaudeAccountInfo>): Li
                     listOfNotNull(text, "also on ${also.joinToString(", ")}").joinToString(" · ")
                 }
             }
-            val sameAsTitle = account?.sameAs?.let { claudeTitle(it, accounts) }
+            val sameAsTitle = account?.sameAs?.let { usageTitle(it, tool, accounts) }
             val named = id != CLAUDE_MAIN_LOGIN && account?.name != null
             UsageCard(
                 key,
                 data,
-                title = claudeTitle(id, accounts),
+                title = usageTitle(id, tool, accounts),
                 subtitle = withAlso(email ?: if (named) id else null),
                 account = id,
                 sameAsTitle = sameAsTitle,
@@ -64,20 +89,19 @@ fun claudeCards(snapshot: LimitsSnapshot, accounts: List<ClaudeAccountInfo>): Li
         }
 }
 
-/**
- * Codex reports a single entry per Mac; take the freshest one anyway so a stray
- * duplicate key can never pin the card to an older reading.
- */
-fun codexEntry(snapshot: LimitsSnapshot): ProviderLimits? =
-    snapshot.entries.values.filter { it.provider == "codex" }.maxByOrNull { it.updatedAt }
+fun claudeUsageLine(snapshot: LimitsSnapshot?, account: String, now: Double): String? =
+    usageLine(snapshot?.entries?.get(limitsKey("claude", account)), now)
+
+fun codexUsageLine(snapshot: LimitsSnapshot?, account: String, now: Double): String? =
+    usageLine(snapshot?.entries?.get(limitsKey("codex", account)), now)
 
 /**
  * An account's 5-hour and weekly use as one line ("5h 72% · 7d 41%"), the desktop
  * menu's meters in words. Windows that have already turned over are left out. Null
  * when there is no current reading. `now` is unix millis.
  */
-fun claudeUsageLine(snapshot: LimitsSnapshot?, account: String, now: Double): String? {
-    val data = snapshot?.entries?.get("claude:$account") ?: return null
+private fun usageLine(data: ProviderLimits?, now: Double): String? {
+    data ?: return null
     val parts = listOf("5h" to data.fiveHour, "7d" to data.weekly).mapNotNull { (label, win) ->
         if (win == null || !win.usedPercent.isFinite()) return@mapNotNull null
         if (win.resetsAt > 0 && win.resetsAt * 1000.0 <= now) return@mapNotNull null

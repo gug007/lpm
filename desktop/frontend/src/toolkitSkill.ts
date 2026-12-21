@@ -2,7 +2,7 @@
 // it may go, and which copy the agent will actually use once it is there.
 
 import type { AgentCapability, CapabilityRoot } from "./toolkit";
-import { CLI_LABELS, blockScalar, shortPath, splitFrontmatter, unquote } from "./toolkit";
+import { CLI_LABELS, blockScalar, flowScalar, shortPath, splitFrontmatter } from "./toolkit";
 import { joinPath } from "./path";
 
 export const SKILL_NAME_MAX = 64;
@@ -120,7 +120,7 @@ export function skillDescription(content: string): string {
   const at = lines.findIndex((line) => /^description\s*:/.test(line));
   if (at < 0) return "";
   const value = lines[at].slice(lines[at].indexOf(":") + 1).trim();
-  if (!/^[>|]/.test(value)) return unquote(value);
+  if (!/^[>|]/.test(value)) return flowScalar(value, lines, at + 1);
   return blockScalar(lines, at + 1).join("\n").replace(/\n+$/, "");
 }
 

@@ -191,6 +191,7 @@
 {"at": 2150, "frame": {"t": "weeklyRecap", "week": "this", "period": "month", "fresh": true}}
 {"at": 2200, "frame": {"t": "limits"}}
 {"at": 2300, "frame": {"t": "claudeAccounts"}}
+{"at": 2300, "frame": {"t": "codexAccounts"}}
 {"at": 2300, "frame": {"t": "historyQuery"}}
 {"at": 2300, "frame": {"t": "historyQuery", "project": "storefront", "search": "Checkout"}}
 {"at": 2300, "frame": {"t": "historyFolders"}}
@@ -690,6 +691,10 @@
 {"at": 68500, "frame": {"t": "setClaudeAccount", "project": "blog", "choice": {"kind": "pin", "id": "work"}}}
 {"at": 68500, "frame": {"t": "setClaudeAccount", "project": "blog", "choice": {"kind": "bogus"}}}
 {"at": 68800, "frame": {"t": "claudeAccounts"}}
+{"at": 68900, "frame": {"t": "setCodexAccount", "project": "blog", "account": "team"}}
+{"at": 68900, "frame": {"t": "setCodexAccount", "project": "mobile-app", "account": ""}}
+{"at": 68900, "frame": {"t": "setCodexAccount", "project": "storefront-2", "account": ""}}
+{"at": 68900, "frame": {"t": "setCodexAccount", "project": "nope", "account": "team"}}
 {"at": 69000, "frame": {"t": "gitCommit", "project": "storefront", "files": ["README.md"]}}
 {"at": 69000, "frame": {"t": "gitPush", "project": "storefront"}}
 {"at": 69000, "frame": {"t": "gitPull", "project": "storefront"}}
@@ -715,6 +720,7 @@
 {"at": 71400, "frame": {"t": "serviceBody", "project": "feature-x", "key": "web"}}
 {"at": 71500, "frame": {"t": "projects"}}
 {"at": 71600, "frame": {"t": "duplicate", "name": "feature-x", "count": 1, "labels": ["ports copy"]}}
+{"at": 72500, "frame": {"t": "setCodexAccount", "project": "storefront-2", "account": null}}
 {"at": 73000, "frame": {"t": "projects"}}
 {"at": 73000, "frame": {"t": "limits"}}
 {"at": 73100, "frame": {"t": "setCopyPorts", "project": "storefront", "step": null}}

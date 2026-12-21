@@ -16,8 +16,16 @@ const save = async (content: string) => {
   onDisk = content;
 };
 
+let fileChanged: () => void = () => {};
+const watch = (onChange: () => void) => {
+  fileChanged = onChange;
+  return () => {
+    fileChanged = () => {};
+  };
+};
+
 function Harness({ draftKey }: { draftKey?: string }) {
-  editor = useYamlEditor(load, save, undefined, draftKey);
+  editor = useYamlEditor(load, save, undefined, draftKey, undefined, watch);
   return null;
 }
 
@@ -74,5 +82,36 @@ describe("useYamlEditor drafts", () => {
     act(() => editor.setContent("name: lost\n"));
     await open();
     expect(editor.content).toBe("name: app\n");
+  });
+
+  it("shows a change made elsewhere while the editor is open with nothing unsaved", async () => {
+    await open("config:watched");
+    onDisk = "name: theirs\n";
+    await act(async () => fileChanged());
+    expect(editor.content).toBe("name: theirs\n");
+    expect(editor.dirty).toBe(false);
+  });
+
+  it("keeps unsaved text when the file changes elsewhere, and discards to the changed file", async () => {
+    await open("config:typing");
+    act(() => editor.setContent("name: mine\n"));
+    onDisk = "name: theirs\n";
+    await act(async () => fileChanged());
+    expect(editor.content).toBe("name: mine\n");
+    expect(editor.dirty).toBe(true);
+    act(() => editor.discard());
+    expect(editor.content).toBe("name: theirs\n");
+    expect(editor.dirty).toBe(false);
+  });
+
+  it("stays on its own save when that save is what changed the file", async () => {
+    await open("config:own-save");
+    act(() => editor.setContent("name: saved\n"));
+    await act(async () => {
+      await editor.handleSave();
+      fileChanged();
+    });
+    expect(editor.content).toBe("name: saved\n");
+    expect(editor.dirty).toBe(false);
   });
 });

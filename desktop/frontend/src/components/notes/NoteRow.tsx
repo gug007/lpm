@@ -82,7 +82,7 @@ export const NoteRow = memo(function NoteRow({
         {message.attachments && message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {message.attachments.map((att: notes.Attachment) => (
-              <NoteAttachment key={att.hash} projectName={projectName} attachment={att} />
+              <NoteAttachment key={`${att.hash}/${att.name}`} projectName={projectName} attachment={att} />
             ))}
           </div>
         )}

@@ -234,6 +234,7 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?, empty: Boo
         p.autoPull = null
         p.claudeAccount = null
         p.claudeAccounts = null
+        p.codexAccount = null
         world.projects.add(p)
         demoCreateTerminals(project = name, copyOf = copyOf)
         demoCloneGitState(from = copyOf, to = name)

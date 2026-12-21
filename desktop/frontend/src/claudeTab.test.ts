@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isClaudeTab } from "./claudeTab";
+import { isClaudeTab, isCodexTab } from "./claudeTab";
 import { makeTerminal } from "./paneTree";
 
 describe("isClaudeTab", () => {
@@ -17,5 +17,13 @@ describe("isClaudeTab", () => {
   it("drops a tab whose agent was quit", () => {
     const ended = { ...makeTerminal("t", "Claude", { resumeCmd: "claude --resume abc" }), agentEnded: true };
     expect(isClaudeTab(ended)).toBe(false);
+  });
+});
+
+describe("isCodexTab", () => {
+  it("knows a Codex tab the same way", () => {
+    expect(isCodexTab(makeTerminal("t", "Codex", { startCmd: "codex" }))).toBe(true);
+    expect(isCodexTab(makeTerminal("t", "Codex", { resumeCmd: "codex resume abc" }))).toBe(true);
+    expect(isCodexTab(makeTerminal("t", "Claude", { startCmd: "claude" }))).toBe(false);
   });
 });

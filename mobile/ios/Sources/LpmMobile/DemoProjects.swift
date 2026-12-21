@@ -684,6 +684,7 @@ extension DemoServer {
             p.autoPull = nil
             p.claudeAccount = nil
             p.claudeAccounts = nil
+            p.codexAccount = nil
             world.projects.append(p)
             demoCreateTerminals(project: name, copyOf: copyOf)
             demoCloneGitState(from: copyOf, to: name)

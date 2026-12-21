@@ -57,6 +57,37 @@ final class UsageRowFoldTests: XCTestCase {
         XCTAssertEqual(folded, [])
     }
 
+    func testEachCodexAccountIsARowAndTheProjectsOneIsInUse() {
+        func reading(_ account: String?, _ percent: Double) -> [String: Any] {
+            var entry: [String: Any] = ["provider": "codex", "updatedAt": Int(now),
+                                        "weekly": ["usedPercent": percent, "resetsAt": Int(now / 1000) + 86_400]]
+            entry["accountId"] = account
+            return entry
+        }
+        let limits = ["codex": reading(nil, 40), "codex:team": reading("team", 70), "codex:gone": reading("gone", 5)]
+        let accounts = CodexAccounts(["accounts": [
+            ["id": "default", "signedIn": true],
+            ["id": "team", "label": "Team", "signedIn": true, "email": "dev@example.com"],
+            ["id": "side", "label": "Side", "signedIn": true],
+        ]])
+        let rows = usageRows(LimitsSnapshot(["limits": limits]), today: nil, accounts: [],
+                             codexAccounts: accounts.accounts, now: now, macNow: now)
+        XCTAssertEqual(rows.map(\.id), ["codex:team", "codex:side", "codex"])
+        XCTAssertEqual(rows.map(\.label), ["Team", "Side", "Codex"])
+        XCTAssertEqual(foldUsageRows(rows, current: "default", codexCurrent: "team").shown.map(\.id), ["codex:team"])
+        XCTAssertEqual(codexCards(LimitsSnapshot(["limits": limits]), accounts: accounts).map(\.title), ["Codex", "Team"])
+    }
+
+    func testAProjectsCodexAccountFollowsItsParent() {
+        let accounts = CodexAccounts(["accounts": [["id": "default"], ["id": "team", "label": "Team"]]])
+        let parent = Project(["name": "api", "codexAccount": "team"])
+        XCTAssertEqual(accounts.inUse(parent, parent: nil), "team")
+        XCTAssertEqual(accounts.inUse(Project(["name": "api-1", "parentName": "api"]), parent: parent), "team")
+        XCTAssertEqual(accounts.inUse(Project(["name": "api-1", "parentName": "api", "codexAccount": ""]), parent: parent), "default")
+        XCTAssertEqual(accounts.inUse(Project(["name": "web", "codexAccount": "gone"]), parent: nil), "default")
+        XCTAssertNil(accounts.inUse(Project(["name": "ssh", "isRemote": true]), parent: nil))
+    }
+
     func testNothingFoldsWithNoRowToShow() {
         let (shown, folded) = fold(rows(["work": 11]), current: "default")
         XCTAssertEqual(shown, ["claude:work", "claude:personal", "claude:client", "claude:laptop"])

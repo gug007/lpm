@@ -1,0 +1,59 @@
+# Which login new Codex sessions in a project use, from the project menu: the main login
+# until Team is picked, which the usage rows then tag as the one in use.
+appId: cx.lpm.mobile
+name: 244-codex-account
+tags: [demo, projects, usage]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Codex Account"
+    timeout: 5000
+- runFlow: subflows/scroll-project-menu.yaml
+# iOS reads a row as one "Title, subtitle" element, Android as two, hence the
+# "(Title, )?subtitle" patterns. Under load iOS can drop a tap on a menu that's still
+# settling; tap again if so.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Codex Account"
+      - extendedWaitUntil:
+          visible: "Main login.*"
+          timeout: 5000
+# The choice in effect wears the checkmark (named "selected").
+- assertVisible:
+    text: "selected"
+    above: "Team.*"
+- assertVisible: "(Team, )?5h .*"
+# storefront is no copy, so it has no parent to follow.
+- assertNotVisible: "Same as parent.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-codex-account
+- tapOn: "Team.*"
+- scrollUntilVisible:
+    element: "Team, in use"
+    direction: DOWN
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Codex Account"
+    timeout: 5000
+- runFlow: subflows/scroll-project-menu.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Codex Account"
+      - extendedWaitUntil:
+          visible: "Main login.*"
+          timeout: 5000
+# The checkmark moved to Team.
+- assertVisible:
+    text: "selected"
+    below: "Main login.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-team-in-use

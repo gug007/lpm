@@ -2,9 +2,9 @@ import type { ComponentProps, KeyboardEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
-import { ClaudeAccountListRow } from "./ClaudeAccountListRow";
+import { AccountListRow } from "./AccountListRow";
 
-type RowProps = Omit<ComponentProps<typeof ClaudeAccountListRow>, "handle" | "indent">;
+type RowProps = Omit<ComponentProps<typeof AccountListRow>, "handle" | "indent">;
 
 interface ClaudeSortableAccountRowProps extends RowProps {
   id: string;
@@ -32,7 +32,7 @@ export function ClaudeSortableAccountRow({ id, onMove, disabled = false, ...row 
       className={`relative bg-[var(--bg-secondary)] ${isDragging ? "z-10 shadow-lg" : ""}`}
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
-      <ClaudeAccountListRow
+      <AccountListRow
         {...row}
         handle={
           <button

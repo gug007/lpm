@@ -27,7 +27,7 @@ export function JobAccountMenu({
   onChange: (value: string | null) => void;
   onAdd: () => void;
 }) {
-  const usageOf = useAccountUsage(host);
+  const usageOf = useAccountUsage(host, "claude");
   const { source, defaultName, fallback, inUse, label, signedIn } = account;
   const chip = inUse === null ? "Each project's account" : label(inUse);
   const detail = (id: string) => (signedIn(id) ? undefined : "Not signed in");

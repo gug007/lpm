@@ -10,6 +10,7 @@ export const usageCommands: CommandMap = {
   weekly_recap: ({ week, period }) => seedData().recap(String(week), period === "month" ? "month" : "week"),
   agent_limits: () => seedData().usage.limits,
   claude_accounts_status: () => seedData().usage.accountsStatus ?? { statuses: [] },
+  codex_accounts: () => seedData().usage.codexAccounts ?? { accounts: [], statuses: [], usage: {}, profileHome: false },
   claude_account_usage: () => seedData().usage.accountUsage,
   // "Read it now": the account answers at once, and its reading is fresh.
   claude_read_usage: ({ account }) => {

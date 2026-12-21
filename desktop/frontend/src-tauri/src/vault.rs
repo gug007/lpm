@@ -79,6 +79,8 @@ pub enum VaultError {
     EmptyPassphrase,
     KeyConflict,
     NotFound,
+    /// Notes are here, but the key they were locked with isn't.
+    NotesLocked,
     Other(String),
 }
 
@@ -121,6 +123,10 @@ impl std::fmt::Display for VaultError {
             VaultError::NotFound => write!(f, "vault: keychain item not found"),
             #[cfg(not(target_os = "macos"))]
             VaultError::NotFound => write!(f, "vault: no vault key stored on this machine"),
+            VaultError::NotesLocked => write!(
+                f,
+                "Your notes are locked and their key is missing. Restore the key in Settings › Backup & transfer. If you have no backup of it, move the ~/.lpm/notes folder away to start new notes."
+            ),
             VaultError::Other(s) => write!(f, "{s}"),
         }
     }
@@ -134,9 +140,26 @@ impl From<VaultError> for String {
     }
 }
 
-/// The shared key, created on first use. Get-or-create, mirroring vault.Key().
+/// The shared key, created on first use — unless notes are already here, locked
+/// with a key that is gone. A new one couldn't open them, and `import_key` would
+/// then refuse the backup that can.
 pub fn key() -> Result<[u8; KEY_LEN], VaultError> {
-    key_of(&NOTES)
+    match fetch_stored_key(&NOTES) {
+        Err(VaultError::NotFound) if has_notes(&crate::config::lpm_dir().join("notes")) => {
+            Err(VaultError::NotesLocked)
+        }
+        Err(VaultError::NotFound) => create_key(&NOTES),
+        stored => stored,
+    }
+}
+
+/// Whether any project's encrypted notes are under `dir`.
+fn has_notes(dir: &std::path::Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|projects| {
+        projects
+            .flatten()
+            .any(|p| std::fs::metadata(p.path().join("notes.db")).is_ok_and(|m| m.len() > 0))
+    })
 }
 
 /// `item`'s key, created on first use.
@@ -363,6 +386,20 @@ mod tests {
             unwrap_key("wrong pass", json.as_bytes()).unwrap_err(),
             VaultError::WrongPassphrase
         ));
+    }
+
+    #[test]
+    fn only_notes_with_something_in_them_hold_back_a_new_key() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("notes");
+        assert!(!has_notes(&dir));
+        std::fs::create_dir_all(dir.join("web")).unwrap();
+        std::fs::write(dir.join(".DS_Store"), "x").unwrap();
+        assert!(!has_notes(&dir));
+        std::fs::write(dir.join("web/notes.db"), "").unwrap();
+        assert!(!has_notes(&dir));
+        std::fs::write(dir.join("web/notes.db"), "locked").unwrap();
+        assert!(has_notes(&dir));
     }
 
     // Argon2id KEK must equal Go's golang.org/x/crypto/argon2.IDKey for the same

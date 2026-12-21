@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => mocks.open(url) }));
 vi.mock("../../bridge/commands", async (original) => ({
   ...(await original<typeof import("../../bridge/commands")>()),
+  LocatePath: () => Promise.resolve({ kind: "file", path: "", rel: "", leadsOut: false }),
   PullRequestMergeOffer: mocks.offer,
   PullRequestMergeWatch: mocks.watch,
   PullRequestThreads: mocks.threads,

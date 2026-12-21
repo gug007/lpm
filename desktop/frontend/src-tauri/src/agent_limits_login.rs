@@ -1,10 +1,11 @@
-// Which Claude account a usage reading belongs to. A profile is a folder that
+// Which account a usage reading belongs to. A profile is a folder that
 // holds one Claude login, but `/login` inside it swaps that login for another,
 // and two profiles can end up holding the same account. Readings are taken
 // under the login a profile holds at the time, so after a swap its old ones are
 // another account's, and a reply on either of two same-login profiles is news
 // for both: they share one plan.
 use crate::agent_limits::AgentLimitsStore;
+use crate::agent_limits_codex as codex;
 use std::collections::HashMap;
 
 /// The Claude account `id` is signed in as now, or None when it isn't.
@@ -33,19 +34,24 @@ pub fn other_profiles_like(id: &str, identity: Option<&str>) -> Vec<String> {
 /// Drops the readings of an account their profile no longer holds; true when
 /// any were dropped.
 pub fn drop_switched(store: &AgentLimitsStore) -> bool {
-    let stale = switched_keys(&store.snapshot(), identity_of);
+    let stale = switched_keys(&store.snapshot(), identity_of, codex::identity_of);
     store.remove(&stale)
 }
 
 fn switched_keys(
     snapshot: &HashMap<String, crate::agent_limits::ProviderLimits>,
-    current: impl Fn(&str) -> Option<String>,
+    claude: impl Fn(&str) -> Option<String>,
+    codex: impl Fn(&str) -> Option<String>,
 ) -> Vec<String> {
     snapshot
         .iter()
         .filter_map(|(key, reading)| {
-            let id = key.strip_prefix("claude:")?;
-            switched(reading.identity.as_deref(), current(id).as_deref()).then(|| key.clone())
+            let taken_as = reading.identity.as_deref()?;
+            let current = match key.strip_prefix("claude:") {
+                Some(id) => claude(id),
+                None => codex(codex::id_of(key)?),
+            };
+            switched(Some(taken_as), current.as_deref()).then(|| key.clone())
         })
         .collect()
 }

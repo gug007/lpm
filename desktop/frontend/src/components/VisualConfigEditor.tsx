@@ -12,6 +12,7 @@ import {
   type ProfileEntry,
 } from "../visualConfigYaml";
 import { ClaudeAccountField } from "./config-form/ClaudeAccountField";
+import { CodexAccountField } from "./config-form/CodexAccountField";
 import { RootDirectoryField } from "./config-form/RootDirectoryField";
 import { ConfigDisplaySelect } from "./config-form/ConfigDisplaySelect";
 import { ConfigEnvEditor } from "./config-form/ConfigEnvEditor";
@@ -125,6 +126,7 @@ export function VisualConfigEditor({
         </ConfigField>
         <RootDirectoryField value={form.root} onChange={(root) => update({ root })} browsable={withAccount} />
         {withAccount && <ClaudeAccountField projectName={projectName} form={form} onChange={update} />}
+        {withAccount && <CodexAccountField projectName={projectName} form={form} onChange={update} />}
       </div>
 
       {form.services.length > 0 && (

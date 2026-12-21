@@ -11,7 +11,7 @@ import { MOBILE_APP } from "./mobile-app";
 import { SAAS_APP } from "./saas-app";
 import { sampleRecap } from "./recap";
 import { sampleStats } from "./stats";
-import { SAMPLE_ACCOUNT_USAGE, SAMPLE_ACCOUNTS_STATUS, sampleLimits } from "./usage";
+import { SAMPLE_ACCOUNT_USAGE, SAMPLE_ACCOUNTS_STATUS, SAMPLE_CODEX_ACCOUNTS, sampleLimits } from "./usage";
 
 export { isBinary } from "./generate";
 
@@ -30,6 +30,7 @@ export const SAMPLE: Seed = {
   usage: {
     limits: sampleLimits(),
     accountsStatus: SAMPLE_ACCOUNTS_STATUS,
+    codexAccounts: SAMPLE_CODEX_ACCOUNTS,
     accountUsage: SAMPLE_ACCOUNT_USAGE,
   },
   stats: sampleStats,

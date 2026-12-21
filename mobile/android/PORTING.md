@@ -117,7 +117,10 @@ a commit's line under its subject (hash ·
   watch to have a screen lock and be unlocked, where iOS checks wrist detection (the demo
   Mac's needs neither); the
   watch's input screen (voice, handwriting or keyboard) takes written answers and Talk
-  sentences where iOS dictates into a text field; Wear OS has no Double Tap, so a
+  sentences where iOS dictates into a text field; its screen is round, so a list's rows
+  shrink toward the top and bottom to stay inside the circle (`RoundList`, `edgeScaled`: a
+  row cut by the curve fails Google Play's review), its text is centered, and each
+  suggested answer is a row of its own where iOS wraps them; Wear OS has no Double Tap, so a
   prompt's Allow isn't the watch's primary action; and a bridged notification carries
   every button with its suggestions through a `WearableExtender` where iOS draws its own
   long look; Android has no Handoff, so an open tab isn't offered to another device the
@@ -319,7 +322,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Feature → Android module | iOS files | Lines |
 |---|---|---|
 | Core shell, model, wire, client → `:app`, `:core:model`, `:core:protocol`, `:core:data` | LpmMobileApp, AppModel(+…), LpmProtocol, LpmClient, Views, HomeTab(s), HomePlace, HomeSheets, HomeSidebarRows, SessionAlerts, GenerationTimeout, ThisDevice | 7,983 |
-| Demo Mode → `:core:demo` | DemoServer, DemoWorld, DemoProjects, DemoTerminals, DemoGit, DemoGitAuto, DemoJobs, DemoConfig, DemoMemory, DemoNotes(+Fixtures), DemoStats, DemoLimits, DemoClaudeAccounts, DemoAutoPull, DemoServiceLogs, DemoUploads | 5,883 |
+| Demo Mode → `:core:demo` | DemoServer, DemoWorld, DemoProjects, DemoTerminals, DemoGit, DemoGitAuto, DemoJobs, DemoConfig, DemoMemory, DemoNotes(+Fixtures), DemoStats, DemoLimits, DemoClaudeAccounts, DemoCodexAccounts, DemoAutoPull, DemoServiceLogs, DemoUploads | 5,883 |
 | Pairing → `:feature:pairing` | PairingView, EnterCodeView, QRScannerView, ApprovalPairingSheet, NearbyMacsView, AwayFromHomeCard, PairedSummarySheet, IdentityCheckSheet, Keychain | 1,461 |
 | Connection / discovery → `:core:data`, `:feature:connection` | MacDiscovery, HostProbe, NetworkWatcher, LinkStore, AppModel+Link, ConnectionIssue, ConnectionSheet(s), ConnectionStatusBar, EditEndpointView, AddressKind, ProjectSnapshots | 2,312 |
 | Machines, lpm updates → `:feature:mac`, `:feature:projects` (machine sections, visits), `:core:data` (MachineImporter) | MacRecord, MacStore, MacSwitcherMenu, MacTitle, ManageMacsView, MacUnpair, MacUpdate*, MachineHeader/Importer/Section, MachineVisitScreen, AppModel+Visit, RemoteMachine, PairDirectlyMenuItems | 1,947 |
@@ -337,7 +340,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | To-dos → `:feature:todos`, `:core:data` (`TodosStore`), `:core:model` (`Todo`), `:core:demo` | TodoTypes, TodosStore, TodosScreen, TodoRowView, TodoSheet, DemoTodos | 843 |
 | Files / preview → `:feature:files`, `:core:web` | FileFetch, FilePreviewContent, FilePreviewKind, FilePreviewPlatformViews, FilePreviewSheet, MarkdownWebView, MarkdownImageLoader, MarkdownLink | 854 |
 | Usage / stats, Usage and Token activity widgets → `:feature:usage` | Usage*, StatsFormat, StatsScreen, TokenActivityFeed, Shared/TokenActivityStore, Shared/UsageNumbers, Shared/UsageWindows, Shared/UsageWidgetStore, Widgets/TokenActivityWidget, Widgets/TokenActivityView, Widgets/UsageWidget, Widgets/UsageWidgetView | 3,090 |
-| Claude accounts → `:feature:claudeaccount` | ClaudeAccountConsent, ClaudeAccountMenu, ClaudeAccountModel, ClaudeInUse, AppModel+ClaudeAccount | 493 |
+| Claude and Codex accounts → `:feature:claudeaccount`, `:core:data` (`ClaudeAccountsStore`, `CodexAccountsStore`) | ClaudeAccountConsent, ClaudeAccountMenu, ClaudeAccountModel, ClaudeInUse, AppModel+ClaudeAccount, CodexAccountMenu, CodexAccountModel, AppModel+CodexAccount | 664 |
 | Agent tabs while the Mac is away → `:core:data` (`AgentTabSnapshots`, `LastAnswers`, `AgentTabsStore`), `:core:web`, `:feature:terminal`, `:feature:projects`, `:core:push` | AgentTabSnapshots, AppModel+AgentTabs, TerminalScreenKeeper, SavedAgentTabsSection, SavedAnswerView, Shared/AgentAnswerStore | 360 |
 | Speech (read aloud) → `:feature:speech` | SpeechBar, SpeechClip, SpeechPrefs, SpeechSettingsView, SpeechStore, SpeechText | 1,171 |
 | Catch up → `:feature:speech` (`catchup/`), `:feature:projects` (`replies/CatchUpButton`) | CatchUpStore, CatchUpItem, CatchUpTake, SpeechRun, CatchUpButton, CatchUpSheet, CatchUpHeading, CatchUpText, CatchUpControls, CatchUpReply, CatchUpNext, BackgroundHold | 935 |
@@ -431,7 +434,7 @@ inbound path, after `ready` from serverId `demo-mac` / "Demo Mac". The seed:
 projects `storefront` (running; web, api running, worker stopped; Terminal 1 + a
 scripted Claude session), `api-gateway`, `mobile-app`, folder "Client Work" (`blog`,
 `design-system`); git changes on `storefront`; jobs "Nightly tests" and "Weekly
-dependency check"; notes, memory, history, Claude accounts, usage and stats.
+dependency check"; notes, memory, history, Claude and Codex accounts, usage and stats.
 
 Port the server and seed as-is so the same flows see the same data. Seed dates are
 relative to now, so a few numbers shift between runs.
@@ -514,7 +517,8 @@ Needs an account:
   adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
   `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist. The
   reviewer instructions (App content → Sign in details) have to say to start the demo on
-  the phone first.
+  the phone first. The review also wants the store description to name every surface the
+  watch app has: Wear OS, the tile and the complication.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
   It refuses to run without the upload key or `google-services.json`; `assembleRelease`
   (CI) still builds unsigned. Bump `versionCode` for every upload; `versionName` follows

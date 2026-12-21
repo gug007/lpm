@@ -52,6 +52,7 @@ mod agent_conversation_usage;
 mod agent_conversation_whole;
 mod agent_conversation_workflow;
 mod agent_dialog;
+mod agent_env;
 mod agent_handoff;
 mod agent_handoff_doc;
 mod agent_last_answer;
@@ -59,6 +60,7 @@ mod agent_last_answer_codex;
 mod agent_last_answer_opencode;
 mod agent_launch_modes;
 mod agent_limits;
+mod agent_limits_codex;
 mod agent_limits_login;
 mod agent_limits_share;
 mod agent_models;
@@ -155,6 +157,9 @@ mod cloneprogress;
 mod clonerun;
 mod cmd_inputs;
 mod cmdmarks;
+mod codex_accounts;
+mod codex_choice;
+mod codex_login;
 mod codex_statusline;
 mod codex_turn;
 mod codexfeature;
@@ -420,6 +425,7 @@ mod popup_view;
 mod portforward;
 mod portforwardstore;
 mod portowners;
+mod portpolicy;
 mod ports;
 mod portsall;
 mod portsprobe;
@@ -477,6 +483,7 @@ mod remote_answers;
 mod remote_chat_search;
 mod remote_ci;
 mod remote_claude;
+mod remote_codex;
 mod remote_files;
 mod remote_git_auto;
 mod remote_history;
@@ -504,6 +511,7 @@ mod review_threads;
 mod rowstats;
 mod rt;
 mod run_after;
+mod runcancel;
 mod runfolder;
 mod runguard;
 mod runguard_starts;
@@ -742,6 +750,8 @@ use clipboard::*;
 use clonerun::cancel_clone;
 use codex_statusline::*;
 use command_run::*;
+use codex_accounts::*;
+use codex_choice::*;
 use commands_real::*;
 use config_cmds::*;
 use control::*;
@@ -1077,6 +1087,9 @@ const TAB_IDENTITY_VARS: [&str; 5] = [
 pub fn forget_inherited_tab() {
     for var in TAB_IDENTITY_VARS {
         std::env::remove_var(var);
+    }
+    if codex_accounts::inherited() {
+        std::env::remove_var(codex_accounts::CODEX_HOME_ENV);
     }
 }
 
