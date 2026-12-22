@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
-/** A project's notebook (iOS `NotesScreen`): its chats, newest activity first, and search. */
+/** A project's notebook (iOS `NotesScreen`): its chats, pinned then newest first, and search. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = NotesViewModel.Factory::class)
 class NotesViewModel @AssistedInject constructor(
@@ -43,7 +43,8 @@ class NotesViewModel @AssistedInject constructor(
 
     private fun listState(s: MacSession) = s.store<NotesStore>().let { notes ->
         combine(notes.state, notes.search.state, search) { state, found, query ->
-            notesUiState(key.project, query, state, found, NotesClock(clock.instant(), clock.zone))
+            val now = NotesClock(clock.instant(), clock.zone)
+            notesUiState(key.project, query, state, found, now, canPin = notes.canPinChats)
         }
     }
 
@@ -83,6 +84,10 @@ class NotesViewModel @AssistedInject constructor(
 
     fun rename(chat: NoteChat, title: String) {
         store?.renameChat(key.project, chat.id, title)
+    }
+
+    fun setPinned(chat: NoteChat, pinned: Boolean) {
+        store?.setChatPinned(key.project, chat.id, pinned)
     }
 
     fun delete(chat: NoteChat) {

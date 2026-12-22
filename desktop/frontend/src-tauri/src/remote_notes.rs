@@ -13,7 +13,7 @@
 use crate::notes_cmds::{
     notes_add_message, notes_create_chat, notes_delete_chat, notes_delete_message,
     notes_edit_message, notes_list_chats, notes_list_messages, notes_read_attachment,
-    notes_rename_chat, notes_search, NotesAttachmentInput, NotesState,
+    notes_rename_chat, notes_search, notes_set_chat_pinned, NotesAttachmentInput, NotesState,
 };
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -31,6 +31,9 @@ use tauri::Manager;
 /// Anything larger stays a Mac-only attachment — the phone still lists it, it
 /// just can't move the bytes.
 const MAX_WS_ATTACHMENT_BYTES: usize = 8 * 1024 * 1024;
+
+/// The phone may send `notesPinChat`, and chats carry `pinned`.
+pub(crate) const PIN_FEATURE: &str = "notesPin";
 
 fn too_large_to_send() -> String {
     format!("That file is too large to send from your phone. Add it from your {MACHINE} instead.")
@@ -95,6 +98,7 @@ fn run(app: &AppHandle, verb: &str, v: &Value) -> Value {
             chat_id(),
             string_at(v, "title"),
         )),
+        "notesPinChat" => pin_chat(state, project, chat_id(), v),
         "notesDeleteChat" => plain(notes_delete_chat(state, project, chat_id())),
         "notesMessages" => wrap(
             "messages",
@@ -145,6 +149,20 @@ fn add_message(
         "message",
         notes_add_message(state, project, chat_id, text, attachments),
     )
+}
+
+fn pin_chat(
+    state: tauri::State<'_, NotesState>,
+    project: String,
+    chat_id: String,
+    v: &Value,
+) -> Value {
+    let Some(pinned) = v.get("pinned").and_then(Value::as_bool) else {
+        return err("notes: pinned is missing".into());
+    };
+    let mut reply = plain(notes_set_chat_pinned(state, project, chat_id, pinned));
+    reply["pinned"] = json!(pinned);
+    reply
 }
 
 fn attachment(state: tauri::State<'_, NotesState>, project: String, hash: String) -> Value {

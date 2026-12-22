@@ -92,6 +92,25 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `a pinned chat leads the list until it is unpinned`() = runTest {
+        val t = demoSession()
+        val vm = notebook(t)
+        t.settle()
+        assertTrue(vm.uiState.value.canPin)
+        val general = vm.uiState.value.chats.last().chat
+        vm.setPinned(general, true)
+        t.settle()
+        var chats = vm.uiState.value.chats
+        assertEquals(listOf("General", "Checkout redesign", "Ideas"), chats.map { it.title })
+        assertTrue(chats.first().chat.pinned)
+
+        vm.setPinned(chats.first().chat, false)
+        t.settle()
+        chats = vm.uiState.value.chats
+        assertEquals(listOf("Checkout redesign", "Ideas", "General"), chats.map { it.title })
+    }
+
+    @Test
     fun `a failed rename shows in the banner until dismissed`() = runTest {
         val t = demoSession()
         val vm = notebook(t)

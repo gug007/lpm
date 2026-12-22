@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.model.MemorySession
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.model.NoteSearchHit
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
 
@@ -54,6 +55,14 @@ internal val memoryNotesParsers = parsers {
             o.str("project"),
             o.str("chatId"),
             o.failure("Couldn't rename the chat.")
+        )
+    }
+    put("notesPinChat") { o ->
+        Inbound.NotesPinChat(
+            project = o.str("project"),
+            chatId = o.str("chatId"),
+            pinned = o.bool("pinned") ?: false,
+            error = o.failure("Couldn't pin the chat.")
         )
     }
     put("notesDeleteChat") { o ->

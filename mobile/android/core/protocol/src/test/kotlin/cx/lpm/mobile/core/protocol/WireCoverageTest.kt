@@ -37,7 +37,7 @@ class WireCoverageTest {
         "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService", "saveProfile",
         "deleteProfile", "saveAction", "deleteAction", "reqIdString", "hexFrame", "label", "memory",
         "memorySession", "memorySave", "memoryDelete", "slugify", "notesChats", "notesCreateChat",
-        "notesRenameChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
+        "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment",
         "restartService", "stopService", "stopRestarting",
         "restartTerminal", "agentOptions", "agentSessions",
@@ -71,7 +71,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(260, iosBuilders.toSet().size)
+        assertEquals(261, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

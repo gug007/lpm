@@ -19,6 +19,7 @@ import {
   NotesReadFileAsInput,
   NotesRenameChat,
   NotesSearch,
+  NotesSetChatPinned,
 } from "../../bridge/commands";
 import { registerFileDropHandler } from "../fileDrop";
 import { main, notes } from "../../bridge/models";
@@ -36,6 +37,7 @@ import { NotesDaySeparator } from "./notes/NotesDaySeparator";
 import { NotesSearchBar } from "./notes/NotesSearchBar";
 import { NotesSearchResults } from "./notes/NotesSearchResults";
 import { NotesUnavailable } from "./notes/NotesUnavailable";
+import { bumpChat, pinChat, sortChats } from "./notes/chatOrder";
 import { buildDayGroups } from "./notes/notesFormat";
 import { buildHighlighter } from "./notes/notesHighlight";
 
@@ -399,16 +401,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
           return { ...prev, pages: [[msg, ...(first ?? [])], ...rest] };
         },
       );
-      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => {
-        if (!prev) return prev;
-        const idx = prev.findIndex((c) => c.id === msg.chatId);
-        if (idx < 0) return prev;
-        const updated = notes.Chat.createFrom({
-          ...prev[idx],
-          updatedAt: msg.ts,
-        });
-        return [updated, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
-      });
+      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => prev && bumpChat(prev, msg.chatId, msg.ts));
       pinToBottomRef.current = true;
     },
     onError: (err) => toast.error(`Send: ${err}`),
@@ -437,13 +430,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
         };
       });
       // Mirror the store's chat recency bump so the sidebar re-sorts.
-      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => {
-        if (!prev) return prev;
-        const idx = prev.findIndex((c) => c.id === chatID);
-        if (idx < 0) return prev;
-        const updated = notes.Chat.createFrom({ ...prev[idx], updatedAt: ts });
-        return [updated, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
-      });
+      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => prev && bumpChat(prev, chatID, ts));
     },
     onError: (err) => toast.error(`Edit: ${err}`),
   });
@@ -468,10 +455,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
   const createChatMutation = useMutation({
     mutationFn: async (title: string) => NotesCreateChat(projectName, title),
     onSuccess: (chat) => {
-      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => [
-        chat,
-        ...(prev ?? []),
-      ]);
+      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => sortChats([chat, ...(prev ?? [])]));
       setActiveChatID(chat.id);
     },
     onError: (err) => toast.error(`New chat: ${err}`),
@@ -504,6 +488,17 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
       refreshSearch();
     },
     onError: (err) => toast.error(`Rename: ${err}`),
+  });
+
+  const pinChatMutation = useMutation({
+    mutationFn: async (input: { id: string; pinned: boolean }) => {
+      await NotesSetChatPinned(projectName, input.id, input.pinned);
+      return input;
+    },
+    onSuccess: ({ id, pinned }) => {
+      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => prev && pinChat(prev, id, pinned));
+    },
+    onError: (err) => toast.error(`Pin: ${err}`),
   });
 
   const deleteChatMutation = useMutation({
@@ -644,6 +639,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
               onCreate={createChat}
               onSearch={openSearch}
               onRename={(id, title) => renameChatMutation.mutate({ id, title })}
+              onPin={(id, pinned) => pinChatMutation.mutate({ id, pinned })}
               onDelete={(id) => deleteChatMutation.mutate(id)}
               onCollapse={() => setSidebarCollapsed(true)}
               canDelete={chats.length > 1}

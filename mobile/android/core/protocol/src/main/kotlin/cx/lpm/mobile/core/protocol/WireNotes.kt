@@ -20,6 +20,13 @@ sealed interface WireNotes {
             put("title", title)
         }
 
+    fun notesPinChat(project: String, chatId: String, pinned: Boolean): String =
+        frame("notesPinChat") {
+            put("project", project)
+            put("chatId", chatId)
+            put("pinned", pinned)
+        }
+
     fun notesDeleteChat(project: String, chatId: String): String = frame("notesDeleteChat") {
         put("project", project)
         put("chatId", chatId)

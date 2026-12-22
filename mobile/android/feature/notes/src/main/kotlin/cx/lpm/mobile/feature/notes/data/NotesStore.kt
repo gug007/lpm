@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.client.notesCreateChat
 import cx.lpm.mobile.core.data.client.notesDeleteChat
 import cx.lpm.mobile.core.data.client.notesDeleteMessage
 import cx.lpm.mobile.core.data.client.notesEditMessage
+import cx.lpm.mobile.core.data.client.notesPinChat
 import cx.lpm.mobile.core.data.client.notesRenameChat
 import cx.lpm.mobile.core.data.client.requestNotesChats
 import cx.lpm.mobile.core.data.client.requestNotesMessages
@@ -62,6 +63,7 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         client.onNotesChats = ::applyChats
         client.onNotesCreateChat = ::finishCreateChat
         client.onNotesRenameChat = ::finishRenameChat
+        client.onNotesPinChat = ::finishPinChat
         client.onNotesDeleteChat = ::finishDeleteChat
         client.onNotesMessages = ::applyMessages
         client.onNotesAddMessage = ::finishAddNote
@@ -166,6 +168,17 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         val key = notesKey(project, chatId)
         mutateChat("renameChat", key, project, "Renaming the chat timed out. Try again.") {
             it.notesRenameChat(project, chatId, trimmed)
+        }
+    }
+
+    /** An older Mac never answers `notesPinChat`, so the action isn't offered there. */
+    val canPinChats: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.NOTES_PIN_FEATURE) == true
+
+    fun setChatPinned(project: String, chatId: String, pinned: Boolean) {
+        val key = notesKey(project, chatId)
+        mutateChat("pinChat", key, project, pinTimedOut(pinned)) {
+            it.notesPinChat(project, chatId, pinned)
         }
     }
 
@@ -277,6 +290,11 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         cancel("renameChat", key)
         mutable.update { it.chatMutationFinished(key, project, error) }
         if (error == null) loadChats(project)
+    }
+
+    private fun finishPinChat(project: String, chatId: String, pinned: Boolean, error: String?) {
+        cancel("pinChat", notesKey(project, chatId))
+        mutable.update { it.withChatPinned(project, chatId, pinned, error) }
     }
 
     private fun finishDeleteChat(project: String, chatId: String, error: String?) {

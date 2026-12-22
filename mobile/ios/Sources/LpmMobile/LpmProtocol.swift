@@ -1392,6 +1392,7 @@ enum Wire {
         case notesChats(project: String, chats: [NoteChat], error: String?)
         case notesCreateChat(project: String, chat: NoteChat?, error: String?)
         case notesRenameChat(project: String, chatId: String, error: String?)
+        case notesPinChat(project: String, chatId: String, pinned: Bool, error: String?)
         case notesDeleteChat(project: String, chatId: String, error: String?)
         case notesMessages(project: String, chatId: String, beforeId: String,
                            messages: [NoteMessage], error: String?)
@@ -2195,6 +2196,12 @@ enum Wire {
                 return .notesRenameChat(project: obj["project"] as? String ?? "",
                                         chatId: obj["chatId"] as? String ?? "",
                                         error: ok ? nil : (obj["error"] as? String ?? "Couldn't rename the chat."))
+            case "notesPinChat":
+                let ok = obj["ok"] as? Bool ?? false
+                return .notesPinChat(project: obj["project"] as? String ?? "",
+                                     chatId: obj["chatId"] as? String ?? "",
+                                     pinned: obj["pinned"] as? Bool ?? false,
+                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't pin the chat."))
             case "notesDeleteChat":
                 let ok = obj["ok"] as? Bool ?? false
                 return .notesDeleteChat(project: obj["project"] as? String ?? "",

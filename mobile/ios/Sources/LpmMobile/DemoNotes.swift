@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// Demo handlers for the Notes notebook: chats, paged notes, posting, editing,
-/// deleting, search, and attachment bytes. Everything is mutable fixture state,
+/// Demo handlers for the Notes notebook: chats, pinning, paged notes, posting,
+/// editing, deleting, search, and attachment bytes. Everything is mutable fixture state,
 /// so a note written in Demo Mode is there when the chat is reopened, and the
 /// seeded thread is long enough that paging and a short final page both happen.
 ///
@@ -52,6 +52,25 @@ extension DemoServer {
                     return reply
                 }
                 if !title.isEmpty { self.world.noteChats[project]?[index].title = title }
+                reply["ok"] = true
+                return reply
+            }
+        }
+
+        register("notesPinChat") { [weak self] o in
+            guard let self, let project = o["project"] as? String,
+                  let chatId = o["chatId"] as? String else { return }
+            let pinned = o["pinned"] as? Bool ?? false
+            self.pushAfter(0.35) { [weak self] in
+                guard let self else { return nil }
+                var reply: [String: Any] = ["t": "notesPinChat", "project": project,
+                                            "chatId": chatId, "pinned": pinned]
+                guard let index = self.chatIndex(project, chatId: chatId) else {
+                    reply["ok"] = false
+                    reply["error"] = "That chat is no longer on your Mac."
+                    return reply
+                }
+                self.world.noteChats[project]?[index].pinned = pinned
                 reply["ok"] = true
                 return reply
             }
@@ -188,7 +207,9 @@ extension DemoServer {
     }
 
     private func sortedChats(_ project: String) -> [DemoWorld.NoteChatRec] {
-        (world.noteChats[project] ?? []).sorted { $0.updatedAt > $1.updatedAt }
+        (world.noteChats[project] ?? []).sorted {
+            $0.pinned == $1.pinned ? $0.updatedAt > $1.updatedAt : $0.pinned
+        }
     }
 
     private func chatIndex(_ project: String, chatId: String) -> Int? {
@@ -267,7 +288,7 @@ extension DemoServer {
 
     private func noteChatDict(_ chat: DemoWorld.NoteChatRec) -> [String: Any] {
         ["id": chat.id, "title": chat.title,
-         "createdAt": chat.createdAt, "updatedAt": chat.updatedAt]
+         "createdAt": chat.createdAt, "updatedAt": chat.updatedAt, "pinned": chat.pinned]
     }
 
     private func noteDict(_ note: DemoWorld.NoteRec) -> [String: Any] {

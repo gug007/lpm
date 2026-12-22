@@ -8,21 +8,35 @@ const notes = vi.hoisted(() => ({
   list: vi.fn(),
   search: vi.fn(),
   rename: vi.fn(),
+  pin: vi.fn(),
 }));
 
 vi.mock("../../bridge/commands", () => ({
   NotesListChats: notes.list,
   NotesSearch: notes.search,
   NotesRenameChat: notes.rename,
+  NotesSetChatPinned: notes.pin,
   NotesListMessages: () => Promise.resolve([]),
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../fileDrop", () => ({ registerFileDropHandler: () => () => {} }));
 vi.mock("./ChatList", () => ({
-  ChatList: ({ onSearch, onRename }: { onSearch: () => void; onRename: (id: string, title: string) => void }) => (
+  ChatList: ({
+    chats,
+    onSearch,
+    onRename,
+    onPin,
+  }: {
+    chats: { id: string }[];
+    onSearch: () => void;
+    onRename: (id: string, title: string) => void;
+    onPin: (id: string, pinned: boolean) => void;
+  }) => (
     <>
+      <output>{chats.map((c) => c.id).join(",")}</output>
       <button onClick={onSearch}>search</button>
       <button onClick={() => onRename("a", "Ops")}>rename</button>
+      <button onClick={() => onPin("b", true)}>pin</button>
     </>
   ),
 }));
@@ -43,6 +57,7 @@ beforeEach(() => {
     { id: "b", title: "Other", createdAt: "", updatedAt: "" },
   ]);
   notes.rename.mockResolvedValue(undefined);
+  notes.pin.mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -108,6 +123,14 @@ it("refreshes open results when a chat beside them is renamed", async () => {
   notes.search.mockResolvedValue([{ ...hit("The card is in the vault"), chatTitle: "Ops" }]);
   await click("rename");
   expect(host.querySelector("li")?.textContent).toContain("Ops");
+});
+
+it("moves a pinned chat to the top of the list", async () => {
+  await open();
+  expect(host.querySelector("output")?.textContent).toBe("a,b");
+  await click("pin");
+  expect(notes.pin).toHaveBeenCalledWith("web", "b", true);
+  expect(host.querySelector("output")?.textContent).toBe("b,a");
 });
 
 it("says why notes that can't be opened are missing", async () => {

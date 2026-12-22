@@ -130,6 +130,9 @@ fun LpmClient.notesCreateChat(project: String, title: String) =
 fun LpmClient.notesRenameChat(project: String, chatId: String, title: String) =
     send(Wire.notesRenameChat(project, chatId, title))
 
+fun LpmClient.notesPinChat(project: String, chatId: String, pinned: Boolean) =
+    send(Wire.notesPinChat(project, chatId, pinned))
+
 fun LpmClient.notesDeleteChat(project: String, chatId: String) =
     send(Wire.notesDeleteChat(project, chatId))
 

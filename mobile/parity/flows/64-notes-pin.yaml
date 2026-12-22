@@ -1,0 +1,52 @@
+# Pinning a chat: swiped from the left it goes to the top of the list under a pin mark,
+# and unpinned it goes back among the others by its last note.
+appId: cx.lpm.mobile
+name: 64-notes-pin
+tags: [demo, notes]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Notes"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Notes"
+      - extendedWaitUntil:
+          visible: "Checkout redesign"
+          timeout: 5000
+- assertNotVisible: "Pinned"
+# A full swipe pins at once on iOS; on Android the swipe opens onto the button.
+- swipe:
+    from: "General"
+    direction: RIGHT
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Pin to top"
+- extendedWaitUntil:
+    visible: "Pinned"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-pinned
+- swipe:
+    from: "General"
+    direction: RIGHT
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Unpin"
+- extendedWaitUntil:
+    notVisible: "Pinned"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-unpinned

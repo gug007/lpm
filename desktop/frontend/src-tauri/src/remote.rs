@@ -293,6 +293,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
     crate::startcheck::PHONE_FEATURE,
+    crate::remote_notes::PIN_FEATURE,
 ];
 
 /// `PHONE_FEATURES`, and what depends on this machine as well as this build.
@@ -5088,9 +5089,11 @@ fn handle_msg(
         "gitAuto" | "gitAutoState" | "gitAutoCancel" | "gitAutoSwitchBase" => {
             crate::remote_git_auto::handle(app, out, t, &v)
         }
-        "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesDeleteChat"
-        | "notesMessages" | "notesAddMessage" | "notesEditMessage" | "notesDeleteMessage"
-        | "notesSearch" | "notesAttachment" => crate::remote_notes::handle(app, out, t, &v),
+        "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesPinChat"
+        | "notesDeleteChat" | "notesMessages" | "notesAddMessage" | "notesEditMessage"
+        | "notesDeleteMessage" | "notesSearch" | "notesAttachment" => {
+            crate::remote_notes::handle(app, out, t, &v)
+        }
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"
         | "updateUnschedule" => crate::remote_update::handle(app, out, t, &v),
         "power" | "lockScreen" | "sleepNow" | "sleepWhenIdle" => power::handle(app, out, t, &v),

@@ -438,6 +438,7 @@ export function NotesRenameChat(...args: any[]): Promise<any>;
 export function NotesSaveAttachment(...args: any[]): Promise<any>;
 export function NotesSaveAttachmentData(...args: any[]): Promise<any>;
 export function NotesSearch(...args: any[]): Promise<any>;
+export function NotesSetChatPinned(...args: any[]): Promise<any>;
 export function OpenFileInEditor(...args: any[]): Promise<any>;
 export function OpenIn(...args: any[]): Promise<any>;
 export function OpenPathInDefaultApp(...args: any[]): Promise<any>;

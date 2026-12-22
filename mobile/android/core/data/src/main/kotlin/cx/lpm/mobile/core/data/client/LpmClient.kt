@@ -467,6 +467,9 @@ class LpmClient internal constructor(
         // `pins` on every sidebar reply, and `sidebarPin`.
         const val PROJECT_PINS_FEATURE = "projectPins"
 
+        // `pinned` on a note chat, and `notesPinChat`.
+        const val NOTES_PIN_FEATURE = "notesPin"
+
         // `gitHistory`, `gitCommitFiles` and `gitCommitPatch`.
         const val GIT_HISTORY_FEATURE = "gitHistory"
 

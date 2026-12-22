@@ -5,14 +5,34 @@ import kotlinx.serialization.json.JsonObject
 // Notes wire types. Every timestamp here is unix MILLISECONDS — session memory's
 // `updatedAt` is seconds.
 
-/** One notebook chat. `updatedAt` orders the list (most recent first). */
-data class NoteChat(val id: String, val title: String, val createdAt: Long, val updatedAt: Long) {
+/**
+ * One notebook chat. Pinned chats lead the list; `updatedAt` orders each group (most
+ * recent first). A Mac that doesn't pin chats sends no `pinned`.
+ */
+data class NoteChat(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val pinned: Boolean = false
+) {
     companion object {
         fun parse(o: JsonObject): NoteChat = NoteChat(
             id = o.string("id").orEmpty(),
             title = o.string("title").orEmpty(),
             createdAt = o.long("createdAt") ?: 0,
-            updatedAt = o.long("updatedAt") ?: 0
+            updatedAt = o.long("updatedAt") ?: 0,
+            pinned = o.bool("pinned") ?: false
+        )
+
+        /**
+         * The Mac's list order: pinned chats first, each group most recently updated
+         * first, ids breaking a tie as its query does.
+         */
+        fun ordered(chats: List<NoteChat>): List<NoteChat> = chats.sortedWith(
+            compareByDescending<NoteChat> { it.pinned }
+                .thenByDescending { it.updatedAt }
+                .thenBy { it.id }
         )
     }
 }

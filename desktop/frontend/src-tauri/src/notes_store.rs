@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod pins;
+
 pub const DEFAULT_CHAT_TITLE: &str = "General";
 
 /// Mirrors Go's sql.ErrNoRows string; some frontend flows match on it.
@@ -47,6 +49,7 @@ pub struct Chat {
     pub title: String,
     pub created_at: i64,
     pub updated_at: i64,
+    pub pinned: bool,
 }
 
 #[derive(Serialize, Debug)]
@@ -153,6 +156,7 @@ impl Store {
         .map_err(|e| format!("notes: migrate: {e}"))?;
         drop(conn);
         self.ensure_chat_id_column()?;
+        self.ensure_chat_pinned_column()?;
         self.ensure_attachment_name_key()?;
         self.backfill_default_chat()
     }
@@ -263,6 +267,7 @@ impl Store {
             title: title.to_string(),
             created_at: now,
             updated_at: now,
+            pinned: false,
         };
         let conn = self.conn.lock().unwrap();
         conn.execute(
@@ -277,7 +282,8 @@ impl Store {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn
             .prepare(
-                "SELECT id, title, created_ts, updated_ts FROM chats ORDER BY updated_ts DESC, id",
+                "SELECT id, title, created_ts, updated_ts, pinned FROM chats \
+                 ORDER BY pinned DESC, updated_ts DESC, id",
             )
             .map_err(|e| format!("notes: list chats: {e}"))?;
         let rows = stmt
@@ -287,6 +293,7 @@ impl Store {
                     title: r.get(1)?,
                     created_at: r.get(2)?,
                     updated_at: r.get(3)?,
+                    pinned: r.get(4)?,
                 })
             })
             .map_err(|e| format!("notes: list chats: {e}"))?;

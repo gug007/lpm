@@ -39,6 +39,31 @@ class DemoNotesMemoryTest {
     }
 
     @Test
+    fun aPinnedChatLeadsTheNotebookUntilUnpinned() = runTest {
+        val demo = DemoHarness(this)
+        fun chats() = demo.exchange(0.4, "notesChats", "project" to "storefront")
+            .single("notesChats").dictList("chats")
+        fun pin(chatId: String, pinned: Boolean) = demo.exchange(
+            0.35,
+            "notesPinChat",
+            "project" to "storefront",
+            "chatId" to chatId,
+            "pinned" to pinned
+        ).single("notesPinChat")
+
+        assertEquals(listOf(false, false, false), chats().map { it.bool("pinned") })
+        val reply = pin("chat-65", true)
+        assertEquals(true, reply.bool("ok"))
+        assertEquals(true, reply.bool("pinned"))
+        assertEquals(listOf("chat-65", "chat-1", "chat-56"), chats().map { it.string("id") })
+        assertEquals(listOf(true, false, false), chats().map { it.bool("pinned") })
+
+        assertEquals(false, pin("chat-65", false).bool("pinned"))
+        assertEquals(listOf("chat-1", "chat-56", "chat-65"), chats().map { it.string("id") })
+        assertEquals("That chat is no longer on your Mac.", pin("nope", true).string("error"))
+    }
+
+    @Test
     fun notesPageNewestFirstWithAShortLastPage() = runTest {
         val demo = DemoHarness(this)
         val page = demo.page()

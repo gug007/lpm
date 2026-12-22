@@ -121,6 +121,26 @@ class InboundMemoryNotesTest {
             Inbound.parse("""{ "t": "notesDeleteChat", "project": "p", "chatId": "c-1" }""")
         )
         assertEquals(
+            listOf(NoteChat("c-3", "Keys", 1, 2, pinned = true), NoteChat("c-4", "Todo", 1, 1)),
+            decode<Inbound.NotesChats>(
+                """{ "t": "notesChats", "project": "p", "ok": true, "chats": [
+                     { "id": "c-3", "title": "Keys", "createdAt": 1, "updatedAt": 2,
+                       "pinned": true },
+                     { "id": "c-4", "title": "Todo", "createdAt": 1, "updatedAt": 1 }] }"""
+            ).chats
+        )
+        assertEquals(
+            Inbound.NotesPinChat("p", "c-1", pinned = true, error = null),
+            Inbound.parse(
+                """{ "t": "notesPinChat", "project": "p", "chatId": "c-1", "pinned": true,
+                     "ok": true }"""
+            )
+        )
+        assertEquals(
+            Inbound.NotesPinChat("p", "c-1", pinned = false, error = "Couldn't pin the chat."),
+            Inbound.parse("""{ "t": "notesPinChat", "project": "p", "chatId": "c-1" }""")
+        )
+        assertEquals(
             "Couldn't rename the chat.",
             decode<Inbound.NotesRenameChat>("""{ "t": "notesRenameChat" }""").error
         )

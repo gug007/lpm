@@ -64,6 +64,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.READ_USAGE_FEATURE)
                 add(LpmClient.CODEX_ACCOUNTS_FEATURE)
                 add(LpmClient.PROJECT_PINS_FEATURE)
+                add(LpmClient.NOTES_PIN_FEATURE)
                 add(LpmClient.GIT_HISTORY_FEATURE)
                 add(LpmClient.KEEP_AWAKE_FEATURE)
                 add(LpmClient.POWER_FEATURE)

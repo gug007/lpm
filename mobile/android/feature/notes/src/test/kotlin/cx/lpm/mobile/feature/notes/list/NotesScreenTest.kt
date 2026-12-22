@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.notes.list
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -46,6 +47,7 @@ class NotesScreenTest {
                     open = { events += "open ${it.id}" },
                     openHit = { events += "hit ${it.chatId}" },
                     rename = { events += "rename ${it.id}" },
+                    pin = { events += "pin ${it.id}" },
                     delete = { events += "delete ${it.id}" },
                     dismissError = { events += "dismiss" }
                 )
@@ -64,6 +66,22 @@ class NotesScreenTest {
         customAction("Rename")
         customAction("Delete")
         assertEquals(listOf("open c1", "new", "rename c1", "delete c1"), events)
+    }
+
+    @Test
+    fun aMacThatPinsChatsOffersPinAndMarksThePinnedOnes() {
+        val pinned = NoteChatRowUi(NoteChat("c0", "Keys", 1, 1, pinned = true), "1w ago", false)
+        show(NotesUiState(project = "p", chats = listOf(pinned, checkout), canPin = true))
+        compose.onNodeWithContentDescription("Pinned").assertExists()
+        customAction("Unpin")
+        compose.onAllNodes(hasCustomAction("Pin to top"))[0].assertExists()
+        assertEquals(listOf("pin c0"), events)
+    }
+
+    @Test
+    fun anOlderMacOffersNoPin() {
+        show(NotesUiState(project = "p", chats = listOf(checkout)))
+        compose.onAllNodes(hasCustomAction("Pin to top")).assertCountEquals(0)
     }
 
     @Test

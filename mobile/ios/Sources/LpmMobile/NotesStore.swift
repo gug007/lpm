@@ -24,12 +24,13 @@ final class NotesStore {
 
     static let pageSize = 50
 
-    // Chats per project, most recently updated first, with their load state.
+    // Chats per project, pinned first and then most recently updated first, with
+    // their load state.
     var chats: [String: [NoteChat]] = [:]
     var chatsLoaded: Set<String> = []
     var chatsLoading: Set<String> = []
     var chatsError: [String: String] = [:]
-    // Chat create/rename/delete in flight (keyed by project for a create, by
+    // Chat create/rename/pin/delete in flight (keyed by project for a create, by
     // key(project, chatId) otherwise) and their failures, keyed by project.
     var chatMutating: Set<String> = []
     var chatError: [String: String] = [:]
@@ -262,7 +263,7 @@ final class NotesStore {
         clearTimeout("createChat", project)
         chatMutating.remove(project)
         guard let chat else { chatError[project] = error ?? "Couldn't create the chat."; return }
-        chats[project, default: []].insert(chat, at: 0)
+        chats[project] = NoteChat.ordered(chatList(project) + [chat])
         createdChatId[project] = chat.id
     }
 
@@ -322,11 +323,7 @@ final class NotesStore {
             sending.remove(k)
         }
         if messages[k] != nil { messages[k]?.insert(message, at: 0) }
-        // The chats list is ordered by last activity, so this chat is now first.
-        if let i = chats[project]?.firstIndex(where: { $0.id == chatId }), i > 0 {
-            let chat = chats[project]!.remove(at: i)
-            chats[project]?.insert(chat, at: 0)
-        }
+        touchChat(project, chatId: chatId, at: message.ts)
     }
 
     func finishEditNote(_ project: String, id: String, error: String?) {
@@ -397,10 +394,10 @@ final class NotesStore {
         return "No answer from \(model.link.macLabel) yet. It may be waiting on a prompt on its screen, such as Keychain access."
     }
 
-    private func armTimeout(_ op: String, _ key: String, seconds: Double, _ fire: @escaping () -> Void) {
+    func armTimeout(_ op: String, _ key: String, seconds: Double, _ fire: @escaping () -> Void) {
         timeout.arm(op + "\u{0}" + key, seconds: seconds, fire)
     }
-    private func clearTimeout(_ op: String, _ key: String) {
+    func clearTimeout(_ op: String, _ key: String) {
         timeout.cancel(op + "\u{0}" + key)
     }
 }

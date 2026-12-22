@@ -82,6 +82,7 @@ fun NotesRoute(
             open = { open(it.id, it.title) },
             openHit = { open(it.chatId, it.chatTitle) },
             rename = { prompt = NotesPrompt.Rename(it) },
+            pin = { viewModel.setPinned(it, !it.pinned) },
             delete = { prompt = NotesPrompt.Delete(it) },
             dismissError = viewModel::dismissError
         )

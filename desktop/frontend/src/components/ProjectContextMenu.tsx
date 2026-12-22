@@ -1,4 +1,4 @@
-import { ClipboardIcon, CopyIcon, DetachIcon, DownloadIcon, HardDriveIcon, PencilIcon, TrashIcon, WorktreeIcon } from "./icons";
+import { ClipboardIcon, CopyIcon, DetachIcon, DownloadIcon, HardDriveIcon, MessageIcon, PencilIcon, TrashIcon, WorktreeIcon } from "./icons";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { ProjectArchiveMenuItems } from "./ProjectArchiveMenuItems";
 import { Archive, Images, Info, Link2, Pin, PinOff } from "lucide-react";
@@ -23,6 +23,7 @@ import { WorkStatusSubmenu } from "./WorkStatusSubmenu";
 import { ProjectNotifySubmenu } from "./ProjectNotifySubmenu";
 import { MACHINE } from "../machineWords";
 import { copyLink, projectLink } from "../openLinks";
+import { chordLabel } from "../keys";
 
 // The sync controls a row only has while a copy of it is synced here. The remote
 // project's row and the copy's own row both get them, since either is a way to
@@ -77,6 +78,7 @@ interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
   onArchive?: () => void;
   onRename: () => void;
   onEditAbout: () => void;
+  onOpenNotes: () => void;
   onOpenGallery: () => void;
   renameShortcut?: string;
   duplicateShortcut?: string;
@@ -132,6 +134,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
     onArchive,
     onRename,
     onEditAbout,
+    onOpenNotes,
     onOpenGallery,
     renameShortcut,
     duplicateShortcut,
@@ -294,6 +297,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
         onClick={close(onRename)}
       />
       <ContextMenuItem label="About…" icon={<Info size={14} />} onClick={close(onEditAbout)} />
+      <ContextMenuItem label="Notes" icon={<MessageIcon />} shortcut={chordLabel({ key: "n", meta: true, shift: true })} onClick={close(onOpenNotes)} />
       {!sshRemote && <ContextMenuItem label="Gallery" icon={<Images size={14} />} onClick={close(onOpenGallery)} />}
       <ContextMenuItem
         label={pinned ? "Unpin" : "Pin to top"}

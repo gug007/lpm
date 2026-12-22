@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, MessagesSquare, PanelLeft, Plus } from "lucide-react";
+import { Check, ChevronDown, MessagesSquare, PanelLeft, Pin, Plus } from "lucide-react";
 import type { notes } from "../../../bridge/models";
 import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
 import { useDismissOnEscape } from "../../hooks/useDismissOnEscape";
@@ -76,6 +76,7 @@ export function NotesChatSwitcher({ chats, activeId, onSelect, onCreate, onShowL
                   onClick={pick(() => onSelect(c.id))}
                   className={ROW}
                 >
+                  {c.pinned && <Pin size={12} aria-label="Pinned" className="shrink-0 text-[var(--text-muted)]" />}
                   <span className="min-w-0 flex-1 truncate">{c.title}</span>
                   {c.id === activeId && <Check size={14} strokeWidth={2} className="shrink-0 text-[var(--text-primary)]" />}
                 </button>

@@ -7,10 +7,10 @@ struct NoteChatRoute: Hashable {
     let title: String
 }
 
-/// The Notes screen: a project's notebook as a list of chats, newest activity
-/// first, plus project-wide search. Pushed from the project menu, so it only sets
-/// an inline title and leans on the wrapping NavigationStack; a row (or a search
-/// hit) pushes that chat's thread.
+/// The Notes screen: a project's notebook as a list of chats, pinned ones and
+/// then newest activity first, plus project-wide search. Pushed from the project
+/// menu, so it only sets an inline title and leans on the wrapping
+/// NavigationStack; a row (or a search hit) pushes that chat's thread.
 struct NotesScreen: View {
     @Environment(AppModel.self) private var model
 
@@ -97,9 +97,17 @@ struct NotesScreen: View {
         let busy = notes.chatMutating.contains(notes.key(project, chat.id))
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(chat.title.isEmpty ? "Untitled" : chat.title)
-                    .font(.system(size: 16, weight: .medium))
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(chat.title.isEmpty ? "Untitled" : chat.title)
+                        .font(.system(size: 16, weight: .medium))
+                        .lineLimit(1)
+                    if chat.pinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Pinned")
+                    }
+                }
                 Text(Self.relativeTime(chat.updatedAt))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -110,6 +118,16 @@ struct NotesScreen: View {
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onTapGesture { route = NoteChatRoute(id: chat.id, title: chat.title) }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if notes.canPinChats {
+                Button {
+                    notes.setChatPinned(project, chatId: chat.id, pinned: !chat.pinned)
+                } label: {
+                    Label(chat.pinned ? "Unpin" : "Pin to top", systemImage: chat.pinned ? "pin.slash" : "pin")
+                }
+                .tint(.orange)
+            }
+        }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { deleting = chat } label: {
                 Label("Delete", systemImage: "trash")
@@ -172,7 +190,7 @@ struct NotesScreen: View {
         }
     }
 
-    /// Chat create/rename/delete failures land here rather than in an alert: the
+    /// Chat create/rename/pin/delete failures land here rather than in an alert: the
     /// reply can arrive while the alert that started it is still dismissing, and a
     /// presentation raised in that window is swallowed.
     @ViewBuilder private var errorBanner: some View {

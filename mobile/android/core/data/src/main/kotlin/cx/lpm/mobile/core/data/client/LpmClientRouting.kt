@@ -508,6 +508,9 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is Inbound.NotesRenameChat ->
             onNotesRenameChat?.invoke(frame.project, frame.chatId, frame.error)
 
+        is Inbound.NotesPinChat ->
+            onNotesPinChat?.invoke(frame.project, frame.chatId, frame.pinned, frame.error)
+
         is Inbound.NotesDeleteChat ->
             onNotesDeleteChat?.invoke(frame.project, frame.chatId, frame.error)
 

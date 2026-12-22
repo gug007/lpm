@@ -455,6 +455,7 @@ struct DemoWorld {
         var title: String
         var createdAt: Int   // unix millis
         var updatedAt: Int   // unix millis
+        var pinned = false
     }
 
     var noteChats: [String: [NoteChatRec]] = [:]   // project -> chats

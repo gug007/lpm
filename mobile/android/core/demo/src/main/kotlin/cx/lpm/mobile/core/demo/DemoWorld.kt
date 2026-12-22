@@ -499,7 +499,8 @@ internal class DemoWorld(val clock: Clock) {
         // unix millis
         var createdAt: Long,
         // unix millis
-        var updatedAt: Long
+        var updatedAt: Long,
+        var pinned: Boolean = false
     )
 
     val noteChats = mutableMapOf<String, MutableList<NoteChatRec>>() // project -> chats

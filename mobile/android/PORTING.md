@@ -62,7 +62,8 @@ side by side (see `mobile/parity/README.md`).
   finished agent under a project archives on a full swipe
   (`SwipeToDismissBox`), where iOS can also stop halfway on an Archive button; a reply in
   Messages swipes open onto its Mark as Read or Mark as Unread button (`SwipeActionsBox`),
-  where a full swipe on iOS also marks it; Android has
+  where a full swipe on iOS also marks it, and a note chat opens the same way onto Pin to
+  top or Unpin, where a full swipe on iOS also pins it; Android has
   no Focus filters, so the Quiet hours footer ends after its first sentence, and quiet
   notifications go to a "Quiet hours" channel without sound or heads-up where iOS delivers
   them passively; the app lock checks with the phone's screen lock (fingerprint, face or
