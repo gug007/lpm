@@ -21,10 +21,15 @@ tags: [demo, notes]
           visible: "Checkout redesign"
           timeout: 5000
 - assertNotVisible: "Pinned"
+# A full swipe pins at once on iOS; on Android the swipe opens onto the button.
 - swipe:
     from: "General"
     direction: RIGHT
-- tapOn: "Pin to top"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Pin to top"
 - extendedWaitUntil:
     visible: "Pinned"
     timeout: 5000
@@ -34,7 +39,11 @@ tags: [demo, notes]
 - swipe:
     from: "General"
     direction: RIGHT
-- tapOn: "Unpin"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Unpin"
 - extendedWaitUntil:
     notVisible: "Pinned"
     timeout: 5000
