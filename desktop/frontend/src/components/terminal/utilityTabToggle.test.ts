@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { ALL_SERVICES, type PaneLeaf, type TerminalInstance } from "../../paneTree";
-import { resolveUtilityTabAction, type UtilityReturn } from "./utilityTabToggle";
+import { resolveUtilityTabAction, utilityKindOf, type UtilityReturn } from "./utilityTabToggle";
 
 function tab(id: string, kind?: TerminalInstance["kind"]): TerminalInstance {
   return { id, label: id, ...(kind ? { kind } : {}) };
@@ -10,6 +10,15 @@ function tab(id: string, kind?: TerminalInstance["kind"]): TerminalInstance {
 function pane(tabs: TerminalInstance[], activeTabIdx: number, activeServiceName?: string): PaneLeaf {
   return { kind: "leaf", id: "pane1", tabs, activeTabIdx, ...(activeServiceName ? { activeServiceName } : {}) };
 }
+
+describe("utilityKindOf", () => {
+  it("names a utility tab's kind and nothing for a terminal, a browser or no tab", () => {
+    expect(utilityKindOf(tab("n", "notes"))).toBe("notes");
+    expect(utilityKindOf(tab("t"))).toBeNull();
+    expect(utilityKindOf(tab("b", "browser"))).toBeNull();
+    expect(utilityKindOf(null)).toBeNull();
+  });
+});
 
 describe("resolveUtilityTabAction", () => {
   it("opens and remembers the tab it was pressed from", () => {

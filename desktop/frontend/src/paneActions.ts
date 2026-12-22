@@ -4,7 +4,7 @@
 
 // Canonical order, used by both places, so moving an item out and back leaves
 // the header exactly as it was.
-export const PANE_ACTION_IDS = ["review", "pulls", "files", "toolkit", "commands", "automations", "todos", "browser", "resume", "undoTurn"] as const;
+export const PANE_ACTION_IDS = ["review", "pulls", "files", "toolkit", "commands", "automations", "todos", "notes", "browser", "resume", "undoTurn"] as const;
 
 export type PaneActionId = (typeof PANE_ACTION_IDS)[number];
 

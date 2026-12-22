@@ -4,7 +4,6 @@ import { ActionsDnd } from "./ActionsDnd";
 import { type ActionGroup, applyMove, groupOf, headerWrapKey, listOf, zoneOfButton } from "./actionsDndLayout";
 import { ActionDragOverlay } from "./ActionDragOverlay";
 import { ConfigEditor } from "./ConfigEditor";
-import { NotesView } from "./NotesView";
 import { ProjectAIInstructions } from "./ProjectAIInstructions";
 import { SitesPage } from "./sites/SitesPage";
 import { GalleryPage } from "./gallery/GalleryPage";
@@ -416,11 +415,14 @@ export function ProjectDetail({
     detailViewConsumed.current = pendingDetailView.nonce;
     const view = pendingDetailView.view;
     clearPendingDetailView();
-    // Memory and Automations are tabs of the terminal pane, so it comes back
-    // from whichever view covered it.
+    // Memory, Notes and Automations are tabs of the terminal pane, so it comes
+    // back from whichever view covered it.
     if (view === "memory") {
       switchDetailView("terminal");
       terminalRef.current?.openMemory();
+    } else if (view === "notes") {
+      switchDetailView("terminal");
+      void terminalRef.current?.openNotesTab();
     } else if (view === "automations") {
       switchDetailView("terminal");
       void terminalRef.current?.openAutomationsTab();
@@ -1005,11 +1007,6 @@ export function ProjectDetail({
                 draft={configDraft}
                 onDraftTaken={() => setConfigDraft(undefined)}
               />
-            </div>
-          )}
-          {detailView === "notes" && (
-            <div className="mt-1.5 -mx-6 -mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
-              <NotesView projectName={project.name} visible={visible && detailView === "notes"} back={subpageBack} />
             </div>
           )}
           {detailView === "ai" && (

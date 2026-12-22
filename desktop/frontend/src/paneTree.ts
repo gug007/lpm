@@ -90,7 +90,7 @@ export interface TerminalInstance {
   // the agent's conversation title, which the fork shares, takes over the label.
   forkOf?: TabFork;
   // Absent == terminal; the other kinds render in-pane views without a PTY.
-  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls" | "pull" | "app";
+  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "notes" | "pulls" | "pull" | "app";
   // The pull request a "pull" tab shows the changes of.
   pull?: PullTabSeed;
 }
@@ -298,6 +298,10 @@ export function makeCommands(id: string, label = "Skills"): TerminalInstance {
 
 export function makeTodos(id: string, label = "To-dos"): TerminalInstance {
   return { id, label, kind: "todos" };
+}
+
+export function makeNotes(id: string, label = "Notes"): TerminalInstance {
+  return { id, label, kind: "notes" };
 }
 
 export function makePulls(id: string, label = "Pull requests"): TerminalInstance {

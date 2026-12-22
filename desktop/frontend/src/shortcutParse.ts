@@ -109,6 +109,7 @@ const RESERVED_SHARED = [
   "cmd+i",
   "cmd+shift+r",
   "cmd+shift+m",
+  "cmd+shift+n",
   "cmd+shift+k",
   "cmd+shift+e",
   "cmd+shift+j",
@@ -131,9 +132,8 @@ const RESERVED_SHARED = [
   "cmd+alt+r",
   "cmd+alt+c",
   "cmd+alt+shift+c",
-  // useDetailView.ts (Cmd+E / Cmd+Shift+N) + useYamlEditor (Cmd+S)
+  // useDetailView.ts (Cmd+E) + useYamlEditor (Cmd+S)
   "cmd+e",
-  "cmd+shift+n",
   "cmd+s",
   // useTTSHotkeys.ts — read selection / stop / pause reading
   "cmd+shift+l",

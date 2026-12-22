@@ -38,7 +38,7 @@ export function ChatList({
     : null;
 
   return (
-    <div className="-ml-2 flex w-52 shrink-0 flex-col border-r border-[var(--border)] pr-2">
+    <div className="-ml-2 flex w-52 shrink-0 flex-col border-r border-[var(--border)] pr-2 @max-[36rem]/notes:hidden">
       <div className="flex items-center justify-between px-2 pb-2 pt-3">
         <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
           Chats

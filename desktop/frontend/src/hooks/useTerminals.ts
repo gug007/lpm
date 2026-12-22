@@ -164,6 +164,7 @@ export function useTerminals(
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addNotesToPane,
     addPullsToPane,
     addPullToPane,
   } = useTabCreation({
@@ -237,6 +238,10 @@ export function useTerminals(
   const openTodosTab = useCallback(
     () => openUtilityTab("todos", addTodosToPane),
     [openUtilityTab, addTodosToPane],
+  );
+  const openNotesTab = useCallback(
+    () => openUtilityTab("notes", addNotesToPane),
+    [openUtilityTab, addNotesToPane],
   );
   const openBrowserTab = useOpenBrowserTab(
     projectName,
@@ -358,6 +363,7 @@ export function useTerminals(
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addNotesToPane,
     addPullsToPane,
     addPullToPane,
     closeTerminalById,
@@ -452,11 +458,13 @@ export function useTerminals(
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addNotesToPane,
     addPullsToPane,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
     openTodosTab,
+    openNotesTab,
     openBrowserTab,
     openAppTab,
     openPullTab,

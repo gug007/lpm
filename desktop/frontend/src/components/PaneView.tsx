@@ -1,5 +1,6 @@
 import { CommandsTab } from "./commands/CommandsTab";
 import { ProjectTodosTab } from "./todos/ProjectTodosTab";
+import { NotesView } from "./NotesView";
 import { ProjectPullsTab } from "./pulls/ProjectPullsTab";
 import { PullChangesTab } from "./pulls/PullChangesTab";
 import { reviewsWaiting } from "../pulls";
@@ -73,11 +74,11 @@ import { PaneToolbar } from "./terminal/PaneToolbar";
 import { usePaneToolbar } from "../hooks/usePaneToolbar";
 import { UndoTurnPicker } from "../undoTurn/UndoTurnPicker";
 import type { PaneActionId } from "../paneActions";
-import type { UtilityTabKind } from "./terminal/utilityTabToggle";
+import { utilityKindOf, type UtilityTabKind } from "./terminal/utilityTabToggle";
 import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { XIcon, GlobeIcon, TerminalIcon, ZapIcon, BrainIcon, LayersIcon, FolderIcon, SourceControlIcon, ClockIcon } from "./icons";
-import { AppWindow, Columns2, FileDiff, GitPullRequest, ListChecks, SquareSlash } from "lucide-react";
+import { AppWindow, Columns2, FileDiff, GitPullRequest, ListChecks, MessageSquare, SquareSlash } from "lucide-react";
 import { Tooltip } from "./ui/Tooltip";
 import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
@@ -199,6 +200,7 @@ function TabIcon({ tab }: { tab: TerminalInstance }) {
   if (tab.kind === "automations") return <ClockIcon size={14} />;
   if (tab.kind === "commands") return <SquareSlash size={14} strokeWidth={1.75} />;
   if (tab.kind === "todos") return <ListChecks size={14} strokeWidth={1.75} />;
+  if (tab.kind === "notes") return <MessageSquare size={14} strokeWidth={1.75} />;
   if (tab.kind === "pulls") return <GitPullRequest size={14} strokeWidth={1.75} />;
   if (tab.kind === "pull") return <FileDiff size={14} strokeWidth={1.75} />;
   if (tab.kind === "app" && !tab.emoji) return <AppWindow size={14} strokeWidth={1.75} />;
@@ -280,7 +282,8 @@ export interface PaneViewProps {
   onAddAutomations?: (paneId: string) => void;
   onAddCommands: (paneId: string) => void;
   onAddTodos: (paneId: string) => void;
-  // Absent outside a project.
+  // Both absent outside a project.
+  onAddNotes?: (paneId: string) => void;
   onAddPulls?: (paneId: string) => void;
   // Shows one pull request's changes in a tab of their own.
   onReadPull: (pull: PullTabSeed, paneId: string) => void;
@@ -401,6 +404,7 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddAutomations,
     onAddCommands,
     onAddTodos,
+    onAddNotes,
     onAddPulls,
     onReadPull,
     onResumeSession,
@@ -483,23 +487,14 @@ function PaneViewImpl(props: PaneViewProps) {
       ? -1
       : Math.min(pane.activeTabIdx, pane.tabs.length - 1);
   const activeTerm = terminalIdx >= 0 ? pane.tabs[terminalIdx] : null;
-  const activeUtilityTab: UtilityTabKind | null =
-    activeServiceName === null &&
-    (activeTerm?.kind === "memory" ||
-      activeTerm?.kind === "toolkit" ||
-      activeTerm?.kind === "files" ||
-      activeTerm?.kind === "automations" ||
-      activeTerm?.kind === "commands" ||
-      activeTerm?.kind === "todos" ||
-      activeTerm?.kind === "pulls")
-      ? activeTerm.kind
-      : null;
+  const activeUtilityTab = activeServiceName === null ? utilityKindOf(activeTerm) : null;
   // Memory and Automations are pages, not a terminal: none of the
   // terminal's tools in their header.
   const pagePanel =
     activeUtilityTab === "memory" ||
     activeUtilityTab === "automations" ||
     activeUtilityTab === "todos" ||
+    activeUtilityTab === "notes" ||
     (activeServiceName === null && activeTerm?.kind === "app");
   // From the menu an action opens its tab; from a toolbar button it toggles,
   // so the button both shows and dismisses the tab.
@@ -518,6 +513,8 @@ function PaneViewImpl(props: PaneViewProps) {
           return fromToolbar ? onToggleUtility(pane.id, "commands") : onAddCommands(pane.id);
         case "todos":
           return fromToolbar ? onToggleUtility(pane.id, "todos") : onAddTodos(pane.id);
+        case "notes":
+          return fromToolbar ? onToggleUtility(pane.id, "notes") : onAddNotes?.(pane.id);
         case "pulls":
           return fromToolbar ? onToggleUtility(pane.id, "pulls") : onAddPulls?.(pane.id);
         case "browser":
@@ -528,7 +525,7 @@ function PaneViewImpl(props: PaneViewProps) {
           return activeTerm && setUndoTurns(activeTerm.id);
       }
     },
-    [pane.id, activeTerm, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddPulls, onAddBrowser, onResumeSession],
+    [pane.id, activeTerm, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddNotes, onAddPulls, onAddBrowser, onResumeSession],
   );
   const composerTab =
     activeServiceName === null && activeTerm && isTerminalTab(activeTerm)
@@ -557,6 +554,7 @@ function PaneViewImpl(props: PaneViewProps) {
   const pullsToReview = usePulls((s) => reviewsWaiting(s.projects[projectName]?.list));
   const paneActions = usePaneToolbar({
     pulls: !!onAddPulls,
+    notes: !!onAddNotes,
     resume: !!onResumeSession,
     automations: !!onAddAutomations,
     undoTurn: composerAgent !== null && !showsConversation,
@@ -1091,6 +1089,10 @@ function PaneViewImpl(props: PaneViewProps) {
               ) : t.kind === "todos" ? (
                 <ErrorBoundary resetKey={t.id} scope="todos">
                   <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} />
+                </ErrorBoundary>
+              ) : t.kind === "notes" ? (
+                <ErrorBoundary resetKey={t.id} scope="notes">
+                  <NotesView projectName={projectName} visible={visible && isActive} />
                 </ErrorBoundary>
               ) : t.kind === "pulls" ? (
                 <ErrorBoundary resetKey={t.id} scope="pulls">

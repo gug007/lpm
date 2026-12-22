@@ -8,10 +8,10 @@ import {
 } from "../paneActions";
 import { useSettingsStore } from "../store/settings";
 
-// Actions a pane can lack: no Pull requests outside a project, no Resume without a session history to open, no
+// Actions a pane can lack: no Pull requests or Notes outside a project, no Resume without a session history to open, no
 // Automations outside a local project, no Undo last turn without an agent in
 // front, or with its chat open, where each turn has its own.
-type OptionalPaneActions = Record<"pulls" | "resume" | "automations" | "undoTurn", boolean>;
+type OptionalPaneActions = Record<"pulls" | "notes" | "resume" | "automations" | "undoTurn", boolean>;
 
 // The split of pane actions between the header's toolbar and its menu, and the
 // moves between them, persisted in settings and shared by every pane.
@@ -32,7 +32,7 @@ export function usePaneToolbar(optional: OptionalPaneActions) {
   const reset = useCallback(() => void update({ paneToolbar: undefined }), [update]);
 
   const available = (id: PaneActionId) =>
-    id === "pulls" || id === "resume" || id === "automations" || id === "undoTurn" ? optional[id] : true;
+    id === "pulls" || id === "notes" || id === "resume" || id === "automations" || id === "undoTurn" ? optional[id] : true;
   return {
     toolbar: onToolbar.filter(available),
     menu: paneMenuActions(onToolbar).filter(available),

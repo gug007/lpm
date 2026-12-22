@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getProjectTerminals, saveProjectTerminals } from "../terminals";
 import { useKeyboardShortcut } from "./useKeyboardShortcut";
 
-export type DetailView = "terminal" | "config" | "notes" | "ai" | "gallery" | "sites";
+export type DetailView = "terminal" | "config" | "ai" | "gallery" | "sites";
 
 export interface UseDetailViewOptions {
   projectName: string;
@@ -41,12 +41,6 @@ export function useDetailView({
   useKeyboardShortcut(
     { key: "e", meta: true, shift: false },
     () => switchDetailView(detailView === "config" ? "terminal" : "config"),
-    keysActive,
-  );
-
-  useKeyboardShortcut(
-    { key: "n", meta: true, shift: true },
-    () => switchDetailView(detailView === "notes" ? "terminal" : "notes"),
     keysActive,
   );
 
