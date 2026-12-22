@@ -181,8 +181,15 @@ export async function replaceAction(projectName: string, key: string, patch: Act
   await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
     const match = findActionSection(doc, key);
     if (!match) return false;
+    const raw = match.node.get(key, true);
+    if (!hasActionBody(raw)) return false;
+
+    // Compact `name: cmd-string` form needs to be promoted to a mapping
+    // before fields can be patched onto it.
+    if (!YAML.isMap(raw)) match.node.set(key, doc.createNode(actionEntryToPayload(raw)));
     const entry = match.node.get(key, true);
-    if (!YAML.isMap(entry) || !hasActionBody(entry)) return false;
+    if (!YAML.isMap(entry)) return false;
+
     for (const [k, v] of Object.entries(patch.set)) entry.set(k, v);
     for (const k of patch.remove) entry.delete(k);
     return true;
