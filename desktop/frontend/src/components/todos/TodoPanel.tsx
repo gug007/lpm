@@ -111,6 +111,7 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
           }}
           placeholder="What the agent should do"
           aiCwd={root}
+          titled
         />
       </div>
       <p className="-mt-1.5 text-[11.5px] text-[var(--text-muted)]">

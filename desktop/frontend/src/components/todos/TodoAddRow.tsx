@@ -92,6 +92,7 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
       onSubmit={() => void save()}
       placeholder={placeholder}
       aiCwd={root}
+      titled
       tokenMenu={tokenMenu}
       footer={
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">

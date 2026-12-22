@@ -2,6 +2,7 @@ import { TransformText } from "../bridge/commands";
 import { isCanceledError, type AIGenerationRunner } from "./hooks/useAIGeneration";
 import { retryOnAccountOrToast } from "./aiLimitToast";
 import { toast } from "./notifications/toast";
+import { keepTitle, TITLE_NOTE } from "./composerTitle";
 import type { ComposerAction } from "./store/composerActions";
 import { getSettings } from "./store/settings";
 import { aiEffectiveEffort, aiEffectiveFast, type AICLI } from "./types";
@@ -95,6 +96,7 @@ interface ActionRewrite {
   count: number;
   onText: (text: string) => void;
   onVariants: (list: string[]) => void;
+  titled?: boolean;
   // A retry after a Claude limit, on this account.
   account?: string;
 }
@@ -102,7 +104,9 @@ interface ActionRewrite {
 // Runs a composer action over `value`: one rewrite goes to `onText`, several to
 // `onVariants`. An empty answer or a failure reads as a toast; a stop is silent.
 export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
-  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, account } = rewrite;
+  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, account } = rewrite;
+  const instruction = titled ? action.instruction + TITLE_NOTE : action.instruction;
+  const kept = (text: string) => (titled ? keepTitle(value, text) : text);
   if (account) gen.onAccount(account);
   try {
     const params = resolveTransformParams(ai);
@@ -115,19 +119,19 @@ export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
           params.model,
           params.effort,
           params.fast,
-          action.instruction,
+          instruction,
           value,
           genId,
         ),
       );
       const text = typeof out === "string" ? out.trim() : "";
-      if (text) onText(text);
+      if (text) onText(kept(text));
       else toast.error("AI returned an empty response");
     } else {
       const list = await gen.runAll(count, (genIds) =>
-        generateVariants(projectName, cwd, params, action.instruction, value, count, genIds),
+        generateVariants(projectName, cwd, params, instruction, value, count, genIds),
       );
-      if (list.length > 0) onVariants(list);
+      if (list.length > 0) onVariants(list.map(kept));
       else toast.error("AI returned an empty response");
     }
   } catch (err) {

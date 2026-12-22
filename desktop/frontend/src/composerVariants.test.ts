@@ -4,8 +4,13 @@ const transformText = vi.fn();
 vi.mock("../bridge/commands", () => ({
   TransformText: (...args: unknown[]) => transformText(...args),
 }));
+vi.mock("./store/settings", () => ({ getSettings: () => ({}) }));
 
-import { clampVariantCount, generateVariants, MAX_VARIANTS, type TransformParams } from "./composerVariants";
+import type { AIGenerationRunner } from "./hooks/useAIGeneration";
+import type { AIPicker } from "./hooks/useAIPicker";
+import { TITLE_NOTE } from "./composerTitle";
+import { clampVariantCount, generateVariants, MAX_VARIANTS, rewriteWithAction, type TransformParams } from "./composerVariants";
+import type { ComposerAction } from "./store/composerActions";
 
 const params: TransformParams = { cli: "claude", model: "", effort: "", fast: false };
 
@@ -78,5 +83,45 @@ describe("generateVariants", () => {
     transformText.mockResolvedValue("x");
     await generateVariants(null, ".", params, "Improve", "hello", 99);
     expect(transformText).toHaveBeenCalledTimes(MAX_VARIANTS);
+  });
+});
+
+describe("rewriteWithAction on a titled value", () => {
+  beforeEach(() => transformText.mockReset());
+
+  const gen: AIGenerationRunner = {
+    run: (fn) => fn("g1"),
+    runAll: (count, fn) => fn(Array.from({ length: count }, (_, i) => `g${i}`)),
+    cancel: () => {},
+    onAccount: () => {},
+  };
+  const ai = { selectedCLI: "claude", selectedModel: "", selectedEffort: "", selectedFast: false } as AIPicker;
+  const action: ComposerAction = { id: "improve", icon: "sparkles", label: "Improve prompt", instruction: "Improve", enabled: true };
+  const value = "Stripe webhook retries\nretry 3 times";
+  const run = async (count: number, titled: boolean) => {
+    const onText = vi.fn();
+    const onVariants = vi.fn();
+    await rewriteWithAction({ gen, projectName: null, cwd: ".", ai, action, value, count, onText, onVariants, titled });
+    return { onText, onVariants };
+  };
+
+  it("asks for the title to be kept and puts it back when it was not", async () => {
+    transformText.mockResolvedValue("Update the webhook handler to retry.");
+    const { onText } = await run(1, true);
+    expect(transformText.mock.calls[0][6]).toBe(`Improve${TITLE_NOTE}`);
+    expect(onText).toHaveBeenCalledWith("Stripe webhook retries\nUpdate the webhook handler to retry.");
+  });
+
+  it("keeps the title in every variant", async () => {
+    transformText.mockResolvedValueOnce("Stripe webhook retries\n\nRetry with backoff.").mockResolvedValueOnce("Add retries.");
+    const { onVariants } = await run(2, true);
+    expect(onVariants).toHaveBeenCalledWith(["Stripe webhook retries\n\nRetry with backoff.", "Stripe webhook retries\nAdd retries."]);
+  });
+
+  it("leaves any other prompt to the rewrite", async () => {
+    transformText.mockResolvedValue("Update the webhook handler to retry.");
+    const { onText } = await run(1, false);
+    expect(transformText.mock.calls[0][6]).toBe("Improve");
+    expect(onText).toHaveBeenCalledWith("Update the webhook handler to retry.");
   });
 });
