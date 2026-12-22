@@ -1,3 +1,5 @@
+import { commandWords } from "./commandWords";
+
 // Build the `codex resume <sessionId>` command for a Codex tab once its real
 // session id arrives from the SessionStart hook. Leading `KEY=value` env
 // assignments and the program token from the original startCmd are preserved so
@@ -10,7 +12,7 @@ export function buildCodexResumeCmd(
   startCmd: string | undefined,
   sessionId: string,
 ): string {
-  const tokens = (startCmd ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens = commandWords(startCmd);
   const env: string[] = [];
   let i = 0;
   while (i < tokens.length && ENV_ASSIGNMENT.test(tokens[i])) {

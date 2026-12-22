@@ -7,6 +7,7 @@
 // arrives later through the SessionStart hook -> `agent-session` event, the
 // same after-the-fact upgrade a normal Codex launch uses.
 import { buildClaudeResumeCmd } from "./agentSession";
+import { commandWords } from "./commandWords";
 import { commandName } from "./path";
 
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -20,7 +21,7 @@ export interface ForkLaunch {
 }
 
 function parse(resumeCmd: string | undefined) {
-  const tokens = (resumeCmd ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens = commandWords(resumeCmd);
   const progIdx = tokens.findIndex((t) => !ENV_ASSIGNMENT.test(t));
   if (progIdx === -1) return null;
   const prog = commandName(tokens[progIdx]);
