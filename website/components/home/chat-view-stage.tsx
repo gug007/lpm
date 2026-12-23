@@ -32,7 +32,7 @@ export function ChatViewStage({ frame, ripple, instant }: Props) {
   const tag = { opacity: frame.tags ? 1 : 0, transition: instant ? "none" : "opacity 0.4s" };
   return (
     <div
-      className="relative h-[22rem] [--cv-lift:90px] [perspective:2400px] sm:h-[25rem] lg:h-[30rem] lg:[--cv-lift:150px]"
+      className="relative h-[26rem] [--cv-lift:90px] [perspective:2400px] lg:h-[30rem] lg:[--cv-lift:150px]"
       style={{ opacity: frame.fade ? 0 : 1, transition: "opacity 0.4s" }}
     >
       <div
@@ -44,7 +44,6 @@ export function ChatViewStage({ frame, ripple, instant }: Props) {
       >
         <div className="absolute inset-0">
           <ChatViewTerminal
-            draft={frame.termDraft}
             turn1={frame.turn1}
             turn2={frame.turn2}
             busy={frame.busy}
@@ -68,7 +67,7 @@ export function ChatViewStage({ frame, ripple, instant }: Props) {
             busy={frame.busy}
             focus={frame.focus}
           />
-          <span className={`${TAG} top-12`} style={tag}>
+          <span className={`${TAG} top-14`} style={tag}>
             Chat
           </span>
         </div>

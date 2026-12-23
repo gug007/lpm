@@ -13,19 +13,20 @@ export default function Hero() {
           Claude Code &amp; Codex · copy and paste
         </p>
         <h1 className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 bg-clip-text text-[2.25rem] font-extrabold leading-[1.06] tracking-tight text-transparent sm:text-5xl md:text-[clamp(2.75rem,6.2vh,3.75rem)] dark:from-white dark:via-gray-100 dark:to-gray-400">
-          Copy text from Claude Code and Codex, and paste it clean.
+          How to copy from the Claude Code terminal and Codex CLI.
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-[17px] dark:text-gray-400">
-          Text you copy out of the terminal brings a line break at every wrapped line, the indent under ⏺, and
-          commands cut in two. lpm shows the same session as a chat, with Copy under every reply, on every code block
-          and on every command the agent ran.
+          Type <code className="font-mono text-[0.92em] font-semibold text-gray-900 dark:text-gray-100">/copy</code> and
+          the last answer is on your clipboard, with no broken lines. In Codex,{" "}
+          <kbd className="font-mono text-[0.92em] font-semibold text-gray-900 dark:text-gray-100">Ctrl+O</kbd> does it in
+          one key. For anything else in the session, lpm shows it as a chat with Copy under every reply.
         </p>
         <div className="mt-[clamp(1.25rem,3vh,1.75rem)] flex flex-col items-center gap-3">
           <HeroDownload source="copy-text-hero" />
           <div className="flex flex-wrap items-center justify-center gap-x-2">
-            <a href="#paste-test" className={LINK}>
+            <a href="#copy-command" className={LINK}>
               <ArrowDown className="h-4 w-4" aria-hidden />
-              Try the paste test
+              How /copy works
             </a>
             <a href="#ways" className={LINK}>
               <ListChecks className="h-4 w-4" aria-hidden />

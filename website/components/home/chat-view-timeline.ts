@@ -5,7 +5,6 @@ export type ChatLayer = "away" | "lifted" | "down";
 
 export type Frame = {
   step: number;
-  termDraft: string;
   chatDraft: string;
   // How far each turn has got: -1 not asked, 0 the prompt, then one per step
   // and the reply.
@@ -26,11 +25,13 @@ export type Frame = {
   fade: boolean;
 };
 
+const FIRST_TURN = CHAT_TURNS[0];
+
+// The first run is already on screen, so the window never opens empty.
 const START: Frame = {
   step: 0,
-  termDraft: "",
   chatDraft: "",
-  turn1: -1,
+  turn1: FIRST_TURN.steps.length + 1,
   turn2: -1,
   busy: false,
   tilt: false,
@@ -46,10 +47,12 @@ const START: Frame = {
 };
 
 const TYPE_MS = 36;
+// Long enough to read the finished run before the pointer comes in.
+const READ_MS = 3000;
 const FADE_MS = 450;
 
-// The story, one event per change: a prompt typed and sent in the terminal,
-// the pointer clicking Chat, the chat lifting off the terminal as a second
+// The story, one event per change: a finished run in the terminal, the pointer
+// clicking Chat, the chat lifting off the terminal as a second
 // layer of the same session and settling over it, then a second prompt typed
 // and sent from the chat.
 function build() {
@@ -63,27 +66,24 @@ function build() {
     times.push(t);
     frames.push({ ...frames[frames.length - 1], snap: false, ...patch });
   };
-  const type = (key: "termDraft" | "chatDraft", text: string, wait: number) => {
+  const type = (text: string, wait: number) => {
     for (let i = 1; i <= text.length; i += 1) {
-      at(i === 1 ? wait : TYPE_MS, { [key]: text.slice(0, i) });
+      at(i === 1 ? wait : TYPE_MS, { chatDraft: text.slice(0, i) });
     }
   };
   // A turn's steps finish one by one, then its reply lands.
-  const answer = (key: "turn1" | "turn2", steps: number) => {
+  const answer = (steps: number) => {
     for (let i = 1; i <= steps + 1; i += 1) {
-      at(i === 1 ? 900 : 650, { [key]: i, busy: i <= steps });
+      at(i === 1 ? 900 : 650, { turn2: i, busy: i <= steps });
     }
   };
   const mark = () => starts.push(frames.length - 1);
   const still = () => stills.push(frames.length - 1);
   const click = () => frames.length;
 
-  type("termDraft", CHAT_TURNS[0].prompt, 700);
-  at(500, { termDraft: "", turn1: 0, busy: true });
-  answer("turn1", CHAT_TURNS[0].steps.length);
   still();
 
-  at(800, { step: 1, pointerOn: true });
+  at(READ_MS, { step: 1, pointerOn: true });
   mark();
   at(250, { pointer: "chat" });
   at(950, { tip: true });
@@ -99,9 +99,9 @@ function build() {
   at(1300, { step: 3, pointer: "composer", pointerOn: true });
   mark();
   at(950, { click: click(), focus: true });
-  type("chatDraft", CHAT_TURNS[1].prompt, 350);
+  type(CHAT_TURNS[1].prompt, 350);
   at(500, { chatDraft: "", turn2: 0, busy: true, focus: false, pointerOn: false });
-  answer("turn2", CHAT_TURNS[1].steps.length);
+  answer(CHAT_TURNS[1].steps.length);
   still();
   at(3200, { fade: true });
 

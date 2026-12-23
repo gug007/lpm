@@ -1,6 +1,12 @@
 import { AtSign, BellRing, Bot, MessageSquareText, Radio, Slash } from "lucide-react";
 import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
-import { AI_AGENTS_PATH, PROJECT_SIDEBAR_PATH, VOICETOTEXT_URL, lessonPath } from "@/lib/links";
+import {
+  AI_AGENTS_PATH,
+  COPY_TEXT_PATH,
+  PROJECT_SIDEBAR_PATH,
+  VOICETOTEXT_URL,
+  lessonPath,
+} from "@/lib/links";
 import type { FeatureArea } from "./feature-types";
 
 export const AGENTS_AREA: FeatureArea = {
@@ -70,6 +76,8 @@ export const AGENTS_AREA: FeatureArea = {
     {
       title: "Smart copy, clickable paths",
       body: "Copying rejoins wrapped lines and strips the margins agents draw. File paths, including path:line:col, open at that line, and URLs open in your browser.",
+      href: COPY_TEXT_PATH,
+      linkLabel: "Copying from Claude Code and Codex",
     },
     {
       title: "Clipboard from terminal apps",

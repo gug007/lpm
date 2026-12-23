@@ -7,24 +7,26 @@ export type Mode = "lpm" | "paste";
 
 export type Tone = "sees" | "locked" | "never" | "unused";
 
+export type Status = { tone: Tone; label: string };
+
 export type Holder = {
   name: string;
   note: string;
   art: ReactNode;
   tile: string;
-  status: Record<Mode, { tone: Tone; label: string }>;
+  status: Record<Mode, Status>;
 };
 
-const ICON = "h-6 w-6";
+const ICON = "h-5 w-5";
 
 export const HOLDERS: Holder[] = [
   {
     name: "Your AI agent",
     note: "Claude Code or Codex",
     art: (
-      <span className="flex items-center gap-1">
-        <AgentMark agent="claude" className="h-5 w-5" />
-        <AgentMark agent="codex" className="h-5 w-5" />
+      <span className="flex items-center gap-0.5">
+        <AgentMark agent="claude" className="h-4 w-4" />
+        <AgentMark agent="codex" className="h-4 w-4" />
       </span>
     ),
     tile: "bg-[#D97757]/10 dark:bg-[#D97757]/15",
@@ -56,7 +58,7 @@ export const HOLDERS: Holder[] = [
   {
     name: "lpm",
     note: "On your computer",
-    art: <Image src="/icon.png" alt="" width={36} height={36} className="h-9 w-9" />,
+    art: <Image src="/icon.png" alt="" width={26} height={26} className="h-6.5 w-6.5" />,
     tile: "bg-gray-700",
     status: {
       lpm: { tone: "locked", label: "Keeps it locked" },
@@ -75,16 +77,10 @@ export const HOLDERS: Holder[] = [
   },
 ];
 
-export const MODES: { mode: Mode; label: string }[] = [
-  { mode: "lpm", label: "With lpm" },
-  { mode: "paste", label: "Pasted in the chat" },
+export const MODES: { mode: Mode; label: string; count: string }[] = [
+  { mode: "lpm", label: "With lpm", count: "text-green-700 dark:text-green-400" },
+  { mode: "paste", label: "Pasted in the chat", count: "text-orange-700 dark:text-orange-400" },
 ];
-
-export const FOOTNOTES: Record<Mode, string> = {
-  lpm: "lpm keeps the password locked on your computer and types it into the website itself. Your agent only hears “signed in”.",
-  paste:
-    "Pasted into the chat, a password is read by the agent, sent to the model with every turn, and saved in the session file.",
-};
 
 export function holds(tone: Tone): boolean {
   return tone === "sees" || tone === "locked";

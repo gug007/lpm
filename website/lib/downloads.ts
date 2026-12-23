@@ -144,11 +144,30 @@ export function osRequirements(os: DesktopOs): string {
   return `${OS_NAMES[os]} ${OS_REQUIREMENTS[os]}`;
 }
 
+export type OlderBuild = { version: string; href: string };
+
 export type ReleaseSummary = {
   version: string;
   publishedAt: string | null;
   sizes: Partial<Record<DownloadPlatform, number>>;
+  // Builds the latest release doesn't have (its job is still running, or
+  // failed), each from the newest release that does.
+  older: Partial<Record<DownloadPlatform, OlderBuild>>;
 };
+
+export function downloadHref(
+  entry: DownloadEntry,
+  release: ReleaseSummary | null,
+): string {
+  return release?.older[entry.platform]?.href ?? entry.href;
+}
+
+export function downloadVersion(
+  entry: DownloadEntry,
+  release: ReleaseSummary | null,
+): string | undefined {
+  return release?.older[entry.platform]?.version ?? release?.version;
+}
 
 export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -162,10 +181,11 @@ export function downloadDetails(
   lead: string = entry.choiceLabel,
 ): string {
   const size = release?.sizes[entry.platform];
+  const version = downloadVersion(entry, release);
   return [
     lead,
     size !== undefined && formatSize(size),
-    release && `v${release.version}`,
+    version && `v${version}`,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -50,7 +50,8 @@ export type FooterLink = { href: string; label: string };
 export type FooterGroup = {
   heading: string;
   links: FooterLink[];
-  withLessons?: boolean;
+  // The footer opens this group with the pages that compare lpm with another app.
+  withComparisons?: boolean;
   // Guide pages, as opposed to the site's own pages; /llms.txt lists them.
   guides?: boolean;
 };
@@ -60,6 +61,9 @@ export const COMPARE_LABELS: Record<VsSlug, string> = {
   cmux: "cmux",
   conductor: "Conductor",
   iterm2: "iTerm2",
+  warp: "Warp",
+  ghostty: "Ghostty",
+  "t3-code": "T3 Code",
 };
 
 export const FOOTER_GROUPS: FooterGroup[] = [
@@ -95,31 +99,27 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     links: [
       { href: AI_AGENTS_PATH, label: "Claude Code & Codex" },
       { href: CHAT_VIEW_PATH, label: "Claude Code & Codex terminal UI" },
-      { href: COPY_TEXT_PATH, label: "Copy text from Claude Code" },
       { href: WEBSITE_LOGIN_PATH, label: "Let agents log in to websites" },
       { href: PARALLEL_PATH, label: "Run Claude Code in parallel" },
-      { href: CONDUCTOR_ALTERNATIVES_PATH, label: "Conductor alternatives" },
       { href: AUTOMATIONS_PATH, label: "Schedule Claude Code tasks" },
       { href: WATCH_PATH, label: "AI agents on Apple Watch" },
       { href: CONNECT_AGENTS_PATH, label: "Connect AI agents" },
-      { href: CLAUDE_ACCOUNTS_PATH, label: "Multiple Claude accounts" },
-      { href: SKILLS_PATH, label: "Agent skills" },
-      { href: TOKEN_USAGE_PATH, label: "Token usage & limits" },
-      { href: LIMIT_CALCULATOR_PATH, label: "Claude Code limit calculator" },
-      { href: STATUSLINE_PATH, label: "Statusline customization" },
-      { href: STATUSLINE_GENERATOR_PATH, label: "Claude Code statusline generator" },
       { href: LINUX_HOST_PATH, label: "Claude Code on a remote server" },
       { href: MAC_MINI_PATH, label: "Claude Code & Codex on a Mac mini" },
     ],
   },
   {
-    heading: "Git worktrees",
+    heading: "Claude Code tools",
     guides: true,
     links: [
-      { href: WORKTREE_ALTERNATIVE_PATH, label: "Git worktree alternative" },
-      { href: WORKTREE_AGENTS_PATH, label: "Worktrees for AI agents" },
+      { href: STATUSLINE_PATH, label: "Statusline customization" },
+      { href: STATUSLINE_GENERATOR_PATH, label: "Claude Code statusline generator" },
+      { href: TOKEN_USAGE_PATH, label: "Token usage & limits" },
+      { href: LIMIT_CALCULATOR_PATH, label: "Claude Code limit calculator" },
+      { href: CLAUDE_ACCOUNTS_PATH, label: "Multiple Claude accounts" },
+      { href: COPY_TEXT_PATH, label: "Copy text from Claude Code" },
+      { href: SKILLS_PATH, label: "Agent skills" },
     ],
-    withLessons: true,
   },
   {
     heading: "lpm",
@@ -136,6 +136,16 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: CODE_SIGNING_PATH, label: "Code signing policy" },
       { href: PRIVACY_PATH, label: "Privacy" },
       { href: TERMS_PATH, label: "Terms" },
+    ],
+  },
+  {
+    heading: "Compare and worktrees",
+    guides: true,
+    withComparisons: true,
+    links: [
+      { href: CONDUCTOR_ALTERNATIVES_PATH, label: "Conductor alternatives" },
+      { href: WORKTREE_ALTERNATIVE_PATH, label: "Git worktree alternative" },
+      { href: WORKTREE_AGENTS_PATH, label: "Worktrees for AI agents" },
     ],
   },
 ];

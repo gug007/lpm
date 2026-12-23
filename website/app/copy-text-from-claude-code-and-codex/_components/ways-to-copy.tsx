@@ -56,7 +56,7 @@ const WAYS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: History,
     title: "Any reply, not just the last",
-    body: "Scroll back to what it said an hour ago and copy that. The CLIs' own /copy takes the newest reply.",
+    body: "Scroll back to what it said an hour ago and copy that. With /copy you'd count back from the newest reply to reach it.",
   },
 ];
 

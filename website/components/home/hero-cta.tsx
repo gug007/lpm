@@ -17,6 +17,7 @@ import { HeroTrustLine } from "./hero-trust-line";
 import { formatLength, OVERVIEW_LESSON } from "./lesson-data";
 import { NoDownloadCard } from "./no-download-card";
 import { SendLinkCta } from "./send-link-cta";
+import { TourFrame } from "./tour-frame";
 import { TourVideoDialog } from "./tour-video-dialog";
 
 // The homepage keeps the demo frame in the first viewport, so this row reserves
@@ -51,9 +52,9 @@ function TourLink() {
           event.preventDefault();
           setPlaying(true);
         }}
-        className={`hidden md:inline-flex ${SECONDARY}`}
+        className={`group hidden pl-2 md:inline-flex ${SECONDARY}`}
       >
-        <Play className="h-3.5 w-3.5" aria-hidden />
+        <TourFrame />
         Watch the 3-minute tour
         <span className="font-mono text-[13px] tabular-nums opacity-70">
           {formatLength(OVERVIEW_LESSON.seconds)}

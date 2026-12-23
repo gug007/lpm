@@ -44,7 +44,7 @@ export function FooterGroup({
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex cursor-pointer items-center gap-1.5 font-normal tabular-nums tracking-normal after:absolute after:inset-0 sm:hidden"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-normal tabular-nums text-gray-500 after:absolute after:inset-0 sm:hidden dark:text-gray-400"
         >
           {links.length}
           <ChevronDown

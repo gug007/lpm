@@ -6,6 +6,7 @@ import {
   DOWNLOAD_OS_ORDER,
   DOWNLOADS_BY_OS,
   downloadDetails,
+  downloadHref,
   formatReleaseDate,
   formatSize,
   isBetaOs,
@@ -91,16 +92,14 @@ export function DownloadSplitButton({
             </p>
             {DOWNLOADS_BY_OS[os].map((entry) => {
               const size = release?.sizes[entry.platform];
+              const older = release?.older[entry.platform];
+              const href = downloadHref(entry, release);
               return (
                 <a
                   key={entry.platform}
-                  href={entry.href}
+                  href={href}
                   onClick={() =>
-                    trackDownload({
-                      source,
-                      platform: entry.platform,
-                      href: entry.href,
-                    })
+                    trackDownload({ source, platform: entry.platform, href })
                   }
                   className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:bg-white/[0.06]"
                 >
@@ -119,6 +118,7 @@ export function DownloadSplitButton({
                     </span>
                     <span className="block text-[12px] text-gray-500 dark:text-gray-400">
                       {entry.choiceDescription}
+                      {older && ` · v${older.version}`}
                     </span>
                   </span>
                   {size !== undefined && (

@@ -46,7 +46,7 @@ export function WatchReplica({
               >
                 <div
                   className={`flex flex-col px-2.5 pt-2.5 transition-transform duration-500 ${
-                    expanded ? "-translate-y-[2.6rem]" : "translate-y-0"
+                    expanded ? "-translate-y-[2.4rem]" : "translate-y-0"
                   }`}
                 >
                   <span className="flex items-center justify-between">
@@ -73,7 +73,7 @@ export function WatchReplica({
                   {push.actions?.slice(0, 2).map((action) => (
                     <span
                       key={action}
-                      className="mt-1.5 rounded-full bg-[#2c2c2e] py-1 text-center text-[8px] font-medium text-white"
+                      className="mt-1.5 text-balance rounded-full bg-[#2c2c2e] px-2 py-1 text-center text-[8px] font-medium leading-tight text-white"
                     >
                       {action}
                     </span>

@@ -29,7 +29,7 @@ export function ChatView() {
   const loop = useChatViewLoop(figure);
 
   return (
-    <section className="py-16 sm:py-20">
+    <section className="py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           eyebrow="Chat view"
@@ -40,8 +40,7 @@ export function ChatView() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-center lg:gap-x-14">
           <figure ref={figure} className="m-0 min-w-0 lg:col-start-2 lg:row-start-1">
             <figcaption className="sr-only">
-              A prompt is typed and sent to Claude Code in a terminal. The pointer clicks Chat, and the chat
-              lifts off the terminal as a second layer of the same session, then settles over it. A second
+              A finished Claude Code run in a terminal. The pointer clicks Chat, and the chat lifts off the terminal as a second layer of the same session, then settles over it. A second
               prompt is sent from the chat and answered there.
             </figcaption>
             <div aria-hidden="true">

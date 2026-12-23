@@ -179,7 +179,7 @@ const structuredData = faqJsonLd(
 
 export function HomeFaq() {
   return (
-    <section className="py-16 sm:py-20">
+    <section className="py-12 sm:py-14">
       <div className="max-w-5xl mx-auto px-6">
         <SectionHeader
           eyebrow="FAQ"
@@ -190,27 +190,25 @@ export function HomeFaq() {
           {FAQS.map(({ question, short, answer }) => (
             <li
               key={question}
-              className="group/qa border-t border-gray-200 py-5 dark:border-gray-800"
+              className="border-t border-gray-200 pb-5 dark:border-gray-800"
             >
-              <h3 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-                {question}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-gray-600 group-has-[details[open]]/qa:hidden dark:text-gray-400">
-                {short}
-              </p>
-              <details className="group">
-                <summary className="-ml-1 mt-1 inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded px-1 text-[13px] font-medium text-gray-700 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white [&::-webkit-details-marker]:hidden">
-                  <span className="group-open:hidden">Full answer</span>
-                  <span className="hidden group-open:inline">Show less</span>
+              <details className="group peer">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-4 rounded pb-1.5 pt-5 [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+                    {question}
+                  </h3>
                   <ChevronDown
-                    className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
+                    className="mr-0.5 mt-0.5 h-[18px] w-[18px] shrink-0 text-gray-500 transition duration-200 group-open:rotate-180 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
                     aria-hidden
                   />
                 </summary>
-                <div className="-mt-1 mb-1 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                <div className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
                   {answer}
                 </div>
               </details>
+              <p className="text-sm leading-relaxed text-gray-600 peer-open:hidden dark:text-gray-400">
+                {short}
+              </p>
             </li>
           ))}
         </ul>

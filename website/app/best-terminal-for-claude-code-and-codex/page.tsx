@@ -3,9 +3,9 @@ import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
-  AUTOMATIONS_PATH,
   CLAUDE_ACCOUNTS_PATH,
   CONNECT_AGENTS_PATH,
+  COPY_TEXT_PATH,
   PARALLEL_PATH,
   SKILLS_PATH,
   TOKEN_USAGE_PATH,
@@ -120,10 +120,10 @@ export default function BestTerminalForClaudeCodeAndCodexPage() {
               "Give Claude Code and Codex a CLI to start services, read logs, and wait for a server before running tests.",
           },
           {
-            href: AUTOMATIONS_PATH,
-            title: "Schedule Claude Code tasks",
+            href: COPY_TEXT_PATH,
+            title: "Copy text from Claude Code & Codex",
             description:
-              "Run a Claude Code or Codex prompt on a schedule and read the answer when you are back.",
+              "Why pasted answers come out broken, and how to copy one with its paragraphs and tables intact.",
           },
           {
             href: SKILLS_PATH,

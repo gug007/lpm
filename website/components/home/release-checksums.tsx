@@ -64,6 +64,7 @@ export function ReleaseChecksums({
                 className="font-semibold text-gray-800 hover:text-black dark:text-gray-200 dark:hover:text-white transition-colors"
               >
                 {asset.label} ({asset.architecture})
+                {asset.tag !== release.tag && ` · ${asset.tag}`}
               </TrackedAssetLink>
               <span className="text-[11px]">{formatSize(asset.size)}</span>
             </dt>

@@ -1,52 +1,45 @@
-"use client";
+import { HOLDERS, MODES, holds } from "./who-sees-password-data";
+import { WhoSeesPasswordRow } from "./who-sees-password-row";
 
-import { useState } from "react";
-import { WhoSeesPasswordCard } from "./who-sees-password-card";
-import { FOOTNOTES, HOLDERS, MODES, holds, type Mode } from "./who-sees-password-data";
-
+// Both answers side by side: the point is the comparison, so neither one waits
+// behind a switch.
 export function WhoSeesPasswordBoard() {
-  const [mode, setMode] = useState<Mode>("lpm");
-  const count = HOLDERS.filter((h) => holds(h.status[mode].tone)).length;
   return (
-    <div className="flex flex-col items-center gap-7">
-      <div
-        role="group"
-        aria-label="Where the password comes from"
-        className="grid grid-cols-2 gap-0.5 rounded-full bg-gray-100 p-[3px] ring-1 ring-inset ring-gray-200 dark:bg-gray-800/60 dark:ring-white/10"
-      >
-        {MODES.map((m) => (
-          <button
-            key={m.mode}
-            type="button"
-            aria-pressed={mode === m.mode}
-            onClick={() => setMode(m.mode)}
-            className="min-h-11 cursor-pointer rounded-full px-4 text-[14px] font-semibold text-gray-600 transition-colors aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-[0_0_0_1px_rgba(229,231,235,1),0_1px_3px_rgba(0,0,0,0.12)] motion-reduce:transition-none sm:px-6 dark:text-gray-300 dark:aria-pressed:bg-[#2e2e2e] dark:aria-pressed:text-white dark:aria-pressed:shadow-[0_0_0_1px_rgba(255,255,255,0.1)]"
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <p aria-live="polite" className="flex items-baseline gap-3">
-        <span
-          className={`text-6xl font-extrabold leading-none tracking-tight tabular-nums ${mode === "lpm" ? "text-green-700 dark:text-green-400" : "text-orange-700 dark:text-orange-400"}`}
-        >
-          {count}
-        </span>
-        <span className="text-base text-gray-700 sm:text-[17px] dark:text-gray-300">
-          places your password ends up
-        </span>
-      </p>
-
-      <ul className="grid w-full gap-2.5 lg:grid-cols-5 lg:gap-3.5">
-        {HOLDERS.map((holder) => (
-          <WhoSeesPasswordCard key={holder.name} holder={holder} mode={mode} />
-        ))}
-      </ul>
-
-      <p className="max-w-2xl text-pretty text-center text-[15px] leading-relaxed text-gray-600 dark:text-gray-400">
-        {FOOTNOTES[mode]}
-      </p>
+    <div className="overflow-hidden rounded-[20px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.02]">
+      <table className="w-full table-fixed border-collapse text-left">
+        <thead>
+          <tr className="bg-gray-50 dark:bg-white/[0.03]">
+            <th
+              scope="col"
+              className="w-[36%] py-4 align-bottom sm:align-middle pl-4 pr-1 text-[13px] font-semibold leading-snug text-gray-900 sm:py-5 sm:pl-7 sm:pr-4 sm:text-[15px] dark:text-white"
+            >
+              Who gets your password
+            </th>
+            {MODES.map(({ mode, label, count }) => (
+              <th key={mode} scope="col" className="px-1.5 py-4 align-top font-normal sm:px-4 sm:py-5 sm:align-middle">
+                <span className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:items-center sm:gap-3 sm:text-left">
+                  <span
+                    className={`text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${count}`}
+                  >
+                    {HOLDERS.filter((h) => holds(h.status[mode].tone)).length}
+                  </span>
+                  <span className="text-[13px] leading-snug text-gray-600 sm:text-sm dark:text-gray-400">
+                    <span className="block font-semibold text-gray-900 sm:text-[15px] dark:text-white">
+                      {label}
+                    </span>
+                    places it ends up
+                  </span>
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {HOLDERS.map((holder) => (
+            <WhoSeesPasswordRow key={holder.name} holder={holder} />
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

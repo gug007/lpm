@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { TerminalLine } from "@/components/terminal-line";
 import type { PileWindow } from "./before-after-data";
 
@@ -12,19 +13,23 @@ const LIGHTS = "h-[0.7em] w-[0.7em] shrink-0 rounded-full bg-[#4a4a4a]";
 // The seam between two overlapping dark windows comes from the ring, not from
 // the page behind them, so the pile reads as separate windows in either theme.
 const FRAME =
-  "absolute overflow-hidden rounded-[0.6em] bg-[#1a1a1a] ring-1 ring-white/10 shadow-[0_1px_0_0_rgba(0,0,0,0.3),0_10px_24px_-10px_rgba(0,0,0,0.35)] dark:ring-white/[0.16] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.8),0_10px_24px_-10px_rgba(0,0,0,0.85)]";
+  "absolute top-(--y) left-(--x) md:top-(--tall-y) md:left-(--tall-x) overflow-hidden rounded-[0.6em] bg-[#1a1a1a] ring-1 ring-white/10 shadow-[0_1px_0_0_rgba(0,0,0,0.3),0_10px_24px_-10px_rgba(0,0,0,0.35)] dark:ring-white/[0.16] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.8),0_10px_24px_-10px_rgba(0,0,0,0.85)]";
 
 export function PileWindowCard({ win }: { win: PileWindow }) {
   return (
     <div
       className={FRAME}
-      style={{
-        left: `${win.x}em`,
-        top: `${win.y}em`,
-        width: `${win.w}em`,
-        height: `${win.h}em`,
-        rotate: `${win.r}deg`,
-      }}
+      style={
+        {
+          "--x": `${win.x}em`,
+          "--y": `${win.y}em`,
+          "--tall-x": `${win.tall.x}em`,
+          "--tall-y": `${win.tall.y}em`,
+          width: `${win.w}em`,
+          height: `${win.h}em`,
+          rotate: `${win.r}deg`,
+        } as CSSProperties
+      }
     >
       <div className="flex h-[2.6em] shrink-0 items-center gap-[0.55em] border-b border-[#2e2e2e] bg-[#252526] px-[0.8em]">
         <span className={LIGHTS} />

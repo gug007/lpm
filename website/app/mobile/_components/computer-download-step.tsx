@@ -5,7 +5,8 @@ import { DownloadLink } from "@/components/download-link";
 import { OsIcon } from "@/components/home/os-icon";
 import { SendLinkButton } from "@/components/home/send-link-button";
 import { trackDownload } from "@/lib/analytics";
-import { OS_NAMES } from "@/lib/downloads";
+import { useRelease } from "@/components/release-context";
+import { downloadHref, OS_NAMES } from "@/lib/downloads";
 import { primaryDownload, usePlatform } from "@/lib/use-platform";
 
 const LINK =
@@ -16,6 +17,7 @@ const LINK =
 // and gets the other builds.
 export default function ComputerDownloadStep() {
   const platform = usePlatform();
+  const { release } = useRelease();
   if (platform === "ipad" || platform === "unsupported") {
     return <SendLinkButton align="start" />;
   }
@@ -29,15 +31,16 @@ export default function ComputerDownloadStep() {
   }
 
   const entry = primaryDownload(platform);
+  const href = downloadHref(entry, release);
   return (
     <div className="flex flex-col items-start gap-1">
       <a
-        href={entry.href}
+        href={href}
         onClick={() =>
           trackDownload({
             source: "mobile-hero",
             platform: entry.platform,
-            href: entry.href,
+            href,
           })
         }
         className="inline-flex items-center gap-2 rounded-full bg-gray-900 px-4 py-2.5 text-[14px] font-medium text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"

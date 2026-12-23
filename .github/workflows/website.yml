@@ -1,0 +1,37 @@
+name: Website
+
+# Fails when website/lib/sitemap-dates.json is behind the pages it dates, so
+# search engines keep getting the real date of each page's last change.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website.yml"
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sitemap-dates:
+    runs-on: ubuntu-latest
+    steps:
+      # The dates come from the whole history, not just the last commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: node website/scripts/generate-sitemap-dates.mjs --check

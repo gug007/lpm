@@ -58,7 +58,7 @@ export function PairedDevices({ companionLink = true, flush = false }: Props) {
   return (
     <section
       data-pd-paused={paused || undefined}
-      className={`${flush ? "pb-16 sm:pb-20" : "py-16 sm:py-20"} overflow-x-clip`}
+      className={`${flush ? "pb-16 sm:pb-20" : "py-12 sm:py-14"} overflow-x-clip`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader

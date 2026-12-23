@@ -6,7 +6,7 @@ const CARDS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Battery,
     title: "No bundled Electron runtime",
-    body: "Hyper and Tabby package Electron with their apps. lpm uses the webview already provided by macOS, so its download does not include a separate Chromium runtime.",
+    body: "Some terminals carry a whole browser inside the app. lpm uses the webview already provided by macOS, so there's no second one to download or keep in memory.",
   },
   {
     icon: MonitorCog,

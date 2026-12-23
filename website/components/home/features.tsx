@@ -2,24 +2,20 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
 import { FEATURES_PATH } from "@/lib/links";
-import { FEATURE_INDEX, FEATURE_INDEX_FACTS } from "./feature-index-data";
-import { FeatureIndexGroup } from "./feature-index-group";
+import { FeatureExplorer } from "./feature-explorer";
+import { FEATURE_INDEX_FACTS } from "./feature-index-data";
 
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-20 py-16 sm:py-20">
+    <section id="features" className="scroll-mt-20 py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           className="mb-10 sm:mb-12"
           eyebrow="Everything in the box"
           title="From the first dev server to an open pull request"
-          description="All of it is free, with no paid tier and no account. Pick a feature to see how it works."
+          description="All of it is free, with no paid tier and no account. Pick a feature to see it in the app."
         />
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
-          {FEATURE_INDEX.map((group) => (
-            <FeatureIndexGroup key={group.id} group={group} />
-          ))}
-        </div>
+        <FeatureExplorer />
         <div className="mt-10 flex flex-col items-center gap-6">
           <ul className="flex max-w-xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-gray-500 lg:max-w-none dark:text-gray-400">
             {FEATURE_INDEX_FACTS.map((fact) => (

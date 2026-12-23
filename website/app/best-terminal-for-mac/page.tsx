@@ -13,14 +13,13 @@ import {
 } from "@/lib/links";
 import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
 import Benefits from "./_components/benefits";
-import Comparison from "./_components/comparison";
 import Cta from "./_components/cta";
 import Faq from "./_components/faq";
 import Features from "./_components/features";
 import Hero from "./_components/hero";
-import Landscape from "./_components/landscape";
-import QuickPicks from "./_components/quick-picks";
 import TerminalBasics from "./_components/terminal-basics";
+import TerminalReviews from "./_components/terminal-reviews";
+import TerminalTable from "./_components/terminal-table";
 import WhyMac from "./_components/why-mac";
 import Workflows from "./_components/workflows";
 import { MAC_TERMINAL_DEMO } from "./_components/demo-tour";
@@ -85,10 +84,11 @@ export default function BestTerminalForMacPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <QuickPicks />
+      <TerminalTable />
+      <TerminalReviews />
       <ComparisonBasis
-        reviewed="December 18, 2026"
-        reviewedIso="2026-12-18"
+        reviewed="December 23, 2026"
+        reviewedIso="2026-12-23"
         sources={[
           { href: "https://ghostty.org/docs/about", label: "Ghostty" },
           {
@@ -121,8 +121,6 @@ export default function BestTerminalForMacPage() {
       <TerminalBasics />
       <Benefits />
       <Workflows />
-      <Comparison />
-      <Landscape />
       <Faq />
       <RelatedPages
         links={[

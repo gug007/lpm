@@ -3,6 +3,7 @@ import { RelatedPages } from "@/components/related-pages";
 import { docsPath } from "@/lib/docs-pages";
 import {
   FEATURES_PATH,
+  LINUX_TERMINAL_DEVELOPERS_PATH,
   MAC_TERMINAL_DEVELOPERS_PATH,
   PARALLEL_PATH,
   PORT_IN_USE_PATH,
@@ -112,6 +113,12 @@ export default function PortInUsePage() {
             title: "A terminal for Windows developers",
             description:
               "The same projects and services on Windows 11, with Git Bash as the shell.",
+          },
+          {
+            href: LINUX_TERMINAL_DEVELOPERS_PATH,
+            title: "A terminal for Linux developers",
+            description:
+              "Start a project's servers together on 64-bit Linux, each with its port on its own tab.",
           },
           {
             href: FEATURES_PATH,

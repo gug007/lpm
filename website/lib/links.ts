@@ -63,7 +63,15 @@ export const PLAY_STORE_URL =
 export const STORE_LINK_PATH = "/link";
 export const STORE_LINK_URL = `${SITE_URL}${STORE_LINK_PATH}`;
 export const VS_BASE_PATH = "/vs";
-export const VS_SLUGS = ["tmux", "cmux", "conductor", "iterm2"] as const;
+export const VS_SLUGS = [
+  "tmux",
+  "cmux",
+  "conductor",
+  "iterm2",
+  "warp",
+  "ghostty",
+  "t3-code",
+] as const;
 // Cards on the hub with no page of their own there.
 export const VS_HUB_ONLY = [
   "foreman",

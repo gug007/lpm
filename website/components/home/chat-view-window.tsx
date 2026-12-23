@@ -7,7 +7,7 @@ type Props = {
 };
 
 const cell = (on: boolean) =>
-  `flex h-5 w-6 items-center justify-center rounded-[5px] ${on ? "bg-[#404040] text-white" : ""}`;
+  `flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 ${on ? "bg-[#404040] text-white" : ""}`;
 
 // The pointer aims at the switch by its distance from the window's top right
 // corner, so the header's height and right padding are part of that aim.
@@ -20,17 +20,19 @@ export function ChatViewWindow({ view, children }: Props) {
       }`}
     >
       <div
-        className={`flex h-[34px] shrink-0 items-center justify-between gap-2 border-b pl-3.5 pr-2 text-xs font-medium text-[#a3a3a3] ${
+        className={`flex h-[42px] shrink-0 items-center justify-between gap-2 border-b pl-3.5 pr-2 text-xs font-medium text-[#a3a3a3] ${
           terminal ? "border-[#262626] bg-[#1c1c1c]" : "border-[#2a2a2a] bg-[#1f1f1f]"
         }`}
       >
         <span className="truncate">storefront · Claude Code</span>
-        <span className="flex gap-0.5 rounded-[7px] bg-[#262626] p-0.5">
+        <span className="flex shrink-0 gap-0.5 rounded-[9px] bg-[#262626] p-0.5">
           <span className={cell(terminal)}>
-            <SquareTerminal size={12} aria-hidden="true" />
+            <SquareTerminal size={13} aria-hidden="true" />
+            Terminal
           </span>
           <span className={cell(!terminal)}>
-            <MessageSquare size={12} aria-hidden="true" />
+            <MessageSquare size={13} aria-hidden="true" />
+            Chat
           </span>
         </span>
       </div>

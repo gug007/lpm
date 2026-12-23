@@ -8,6 +8,7 @@ import {
   docsPath,
   findDocsPage,
   markdownPathOf,
+  type DocsPage,
 } from "@/lib/docs-pages";
 import { DOCS_PATH } from "@/lib/links";
 import {
@@ -15,6 +16,9 @@ import {
   jsonLdString,
   webPageJsonLd,
 } from "@/lib/structured-data";
+
+const docsTitle = ({ searchTitle }: DocsPage): string =>
+  `${searchTitle} — lpm docs`;
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -27,7 +31,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = findDocsPage((await params).slug);
   if (!page) return {};
-  const title = `${page.title} — lpm docs`;
+  const title = docsTitle(page);
   const path = docsPath(page.slug);
   return {
     title: { absolute: title },
@@ -60,7 +64,7 @@ export default async function DocsArticlePage({ params }: Props) {
   const path = docsPath(page.slug);
   const structuredData = [
     webPageJsonLd({
-      title: `${page.title} — lpm docs`,
+      title: docsTitle(page),
       description: page.description,
       path,
     }),

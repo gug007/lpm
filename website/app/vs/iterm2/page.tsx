@@ -16,7 +16,6 @@ import {
   PROJECT_SIDEBAR_PATH,
   REPO_URL,
   VS_BASE_PATH,
-  WORKTREE_AGENTS_PATH,
   vsPath,
 } from "@/lib/links";
 import { checkedLabel } from "@/lib/rival-facts";
@@ -291,10 +290,10 @@ export default function LpmVsIterm2Page() {
               "The other Mac terminal built around coding agents, compared row by row.",
           },
           {
-            href: WORKTREE_AGENTS_PATH,
-            title: "Git worktrees for AI agents",
+            href: vsPath("ghostty"),
+            title: "lpm vs Ghostty",
             description:
-              "How many checkouts you can run at once, and what each one quietly leaves behind.",
+              "The newer, simpler Mac terminal many iTerm2 users try next.",
           },
           {
             href: DOCS_PATH,

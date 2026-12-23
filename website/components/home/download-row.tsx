@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown } from "lucide-react";
+import { useRelease } from "@/components/release-context";
 import { formatSize, type DownloadEntry } from "@/lib/downloads";
 import { DownloadLink } from "./download-link";
 
@@ -12,6 +13,7 @@ type RowProps = {
 
 export function DownloadRow({ entry, size, recommended }: RowProps) {
   const sizeLabel = size === undefined ? null : formatSize(size);
+  const older = useRelease().release?.older[entry.platform];
   return (
     <div
       className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-gray-100 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_5rem_auto] sm:px-5 dark:border-white/[0.05] ${
@@ -33,6 +35,7 @@ export function DownloadRow({ entry, size, recommended }: RowProps) {
         </p>
         <p className="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">
           {entry.choiceDescription}
+          {older && ` · v${older.version}`}
           {sizeLabel && <span className="sm:hidden"> · {sizeLabel}</span>}
         </p>
       </div>

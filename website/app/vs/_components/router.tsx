@@ -60,6 +60,23 @@ const GROUPS: Group[] = [
           </>
         ),
       },
+      {
+        id: "ghostty",
+        name: "Ghostty",
+        what: "A fast, native terminal for macOS and Linux that needs almost no setup.",
+        switchIf:
+          "you're on Windows, or most of what you type is the same few start commands.",
+        stayIf:
+          "a quick, good-looking terminal is all you're after. lpm can use its font and colors.",
+      },
+      {
+        id: "warp",
+        name: "Warp",
+        what: "A terminal for all three systems with a text editor at the prompt, output in blocks, and its own AI agent.",
+        switchIf:
+          "you already pay for Claude Code or Codex and want servers started for you, not a second agent.",
+        stayIf: "you like its blocks and use its agent every day.",
+      },
     ],
   },
   {
@@ -199,7 +216,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    prompt: "You run parallel agents in Conductor",
+    prompt: "You run your agents in an app that isn't a terminal",
     cards: [
       {
         id: "conductor",
@@ -209,6 +226,14 @@ const GROUPS: Group[] = [
           "you are on Windows or Linux, or you want each checkout to come up with its services, plus local automations and a free phone app.",
         stayIf:
           "you rely on its cloud workspaces or teammates prompting in one workspace.",
+      },
+      {
+        id: "t3-code",
+        name: "T3 Code",
+        what: "A free chat app for Claude Code, Codex and other agents, on the desktop, in a browser and on a phone.",
+        switchIf:
+          "you miss the agent's own terminal, or your project has several servers to start.",
+        stayIf: "you prefer one chat window that looks the same for every agent.",
       },
     ],
   },

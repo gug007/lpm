@@ -101,6 +101,18 @@ const structuredData = [
         "Terminal tabs and profiles against starting the whole project at once.",
     },
     {
+      name: "lpm vs Ghostty",
+      path: vsPath("ghostty"),
+      description:
+        "What to use on Windows, where Ghostty doesn't run, and what lpm adds beside it.",
+    },
+    {
+      name: "lpm vs Warp",
+      path: vsPath("warp"),
+      description:
+        "Free alternatives to Warp, and a project that starts without a tab config.",
+    },
+    {
       name: "lpm vs tmux",
       path: vsPath("tmux"),
       description:
@@ -117,6 +129,12 @@ const structuredData = [
       path: vsPath("conductor"),
       description:
         "A workspace per agent on a Mac, against a checkout per agent with its services, on any desktop.",
+    },
+    {
+      name: "lpm vs T3 Code",
+      path: vsPath("t3-code"),
+      description:
+        "Agents in chat threads, against the agent's own terminal with a chat view.",
     },
   ]),
 ];
@@ -145,7 +163,7 @@ export default function ComparisonsHubPage() {
           <strong className="font-semibold text-gray-900 dark:text-gray-100">
             Terminal emulators
           </strong>{" "}
-          (iTerm2, cmux) give you panes and leave the wiring to you.{" "}
+          (iTerm2, Ghostty, Warp, cmux) give you panes and leave the wiring to you.{" "}
           <strong className="font-semibold text-gray-900 dark:text-gray-100">
             Multiplexers
           </strong>{" "}
@@ -166,7 +184,7 @@ export default function ComparisonsHubPage() {
           <strong className="font-semibold text-gray-900 dark:text-gray-100">
             Agent workspace apps
           </strong>{" "}
-          (Conductor) give each coding agent a branch and checkout of its own,
+          (Conductor, T3 Code) give each coding agent a branch and checkout of its own,
           and run whatever script you hand them;{" "}
           <a
             href="#agent-workspaces"
@@ -224,7 +242,7 @@ export default function ComparisonsHubPage() {
             href: BEST_TERMINAL_MAC_PATH,
             title: "Best terminal for Mac",
             description:
-              "Where lpm's own terminal lands next to iTerm2, Terminal.app, Hyper and Warp.",
+              "Eight free terminals in one table, from Ghostty and iTerm2 to the one Apple ships.",
           },
           {
             href: SSH_TERMINAL_MAC_PATH,

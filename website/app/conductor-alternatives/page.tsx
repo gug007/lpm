@@ -144,10 +144,10 @@ export default function ConductorAlternativesPage() {
               "Services, agents and worktrees on Windows 11, in beta.",
           },
           {
-            href: VS_BASE_PATH,
-            title: "Every comparison",
+            href: vsPath("t3-code"),
+            title: "lpm vs T3 Code",
             description:
-              "tmux, cmux, iTerm2, Docker Compose and the other agent workspaces next to lpm.",
+              "The free chat app from the list above, compared with lpm row by row.",
           },
         ]}
       />

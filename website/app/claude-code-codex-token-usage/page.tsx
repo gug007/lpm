@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
-  AUTOMATIONS_PATH,
   CLAUDE_ACCOUNTS_PATH,
   MOBILE_PATH,
   PARALLEL_PATH,
+  STATUSLINE_GENERATOR_PATH,
   STATUSLINE_PATH,
   TOKEN_USAGE_PATH,
 } from "@/lib/links";
@@ -138,10 +138,10 @@ export default function ClaudeCodeCodexTokenUsagePage() {
               "Pin work and personal Claude accounts to separate projects, each with its own limits card.",
           },
           {
-            href: AUTOMATIONS_PATH,
-            title: "Schedule Claude Code tasks",
+            href: STATUSLINE_GENERATOR_PATH,
+            title: "Claude Code statusline generator",
             description:
-              "Run Claude Code and Codex prompts on a schedule and read each run's answer when it finishes.",
+              "Pick what to show, copy the script, and see your limits under every Claude Code session.",
           },
           {
             href: PARALLEL_PATH,

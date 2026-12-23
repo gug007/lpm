@@ -190,7 +190,7 @@ export const PANE_FACTS = {
 } satisfies RivalFacts;
 
 export const T3_CODE_FACTS = {
-  checked: "2026-12-18",
+  checked: "2026-12-23",
   sources: [
     { href: "https://t3.codes/", label: "T3 Code's homepage" },
     {
@@ -201,12 +201,90 @@ export const T3_CODE_FACTS = {
       href: "https://github.com/pingdotgg/t3code/blob/main/docs/user/t3-json.md",
       label: "its t3.json reference",
     },
+    {
+      href: "https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md",
+      label: "its threads guide",
+    },
+    {
+      href: "https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md",
+      label: "its install guide",
+    },
+    {
+      href: "https://github.com/pingdotgg/t3code/blob/main/docs/user/mobile-notifications.md",
+      label: "its mobile notifications page",
+    },
   ],
+  latestRelease: "0.1.17 on December 19, 2026",
   platforms: "macOS, Windows, Linux",
   price: "$0",
   phoneApp: "iPhone and Android",
   devServers: "actions you list in t3.json",
   license: "MIT",
+} satisfies RivalFacts;
+
+export const WARP_FACTS = {
+  checked: "2026-12-23",
+  sources: [
+    { href: "https://www.warp.dev/pricing", label: "Warp's pricing page" },
+    {
+      href: "https://docs.warp.dev/getting-started/quickstart/installation-and-setup/",
+      label: "its install guide",
+    },
+    {
+      href: "https://docs.warp.dev/terminal/windows/tab-configs/",
+      label: "its Tab Configs docs",
+    },
+    {
+      href: "https://docs.warp.dev/agents/cli-agents/overview/",
+      label: "its coding agent docs",
+    },
+    {
+      href: "https://docs.warp.dev/agents/cli-agents/remote-control/",
+      label: "its Remote Control docs",
+    },
+    {
+      href: "https://docs.warp.dev/code/git-worktrees/",
+      label: "its Git worktree docs",
+    },
+    {
+      href: "https://github.com/warpdotdev/warp",
+      label: "the Warp repository",
+    },
+  ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0 for the terminal, AI plans from $20 a month",
+  cheapestPlan: "$20 a month",
+  license: "AGPL-3.0, with its interface crates under MIT",
+} satisfies RivalFacts;
+
+export const GHOSTTY_FACTS = {
+  checked: "2026-12-23",
+  sources: [
+    {
+      href: "https://ghostty.org/docs/features",
+      label: "Ghostty's feature list",
+    },
+    {
+      href: "https://ghostty.org/docs/install/binary",
+      label: "its install page",
+    },
+    {
+      href: "https://ghostty.org/docs/install/release-notes/1-4-0",
+      label: "the 1.4.0 release notes",
+    },
+    {
+      href: "https://ghostty.org/docs/config/reference",
+      label: "its configuration reference",
+    },
+    {
+      href: "https://github.com/ghostty-org/ghostty",
+      label: "the Ghostty repository",
+    },
+  ],
+  platforms: "macOS, Linux",
+  price: "$0",
+  license: "MIT",
+  latestRelease: "1.4.0 on October 27, 2026",
 } satisfies RivalFacts;
 
 export const PASEO_FACTS = {

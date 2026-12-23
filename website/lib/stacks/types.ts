@@ -1,3 +1,5 @@
+import type { StackProblem } from "./problems";
+
 export const STACK_GROUPS = [
   "JavaScript and TypeScript",
   "Python",
@@ -38,4 +40,4 @@ export type Detected = {
   yaml: string;
 };
 
-export type Stack = StackCopy & Detected;
+export type Stack = StackCopy & Detected & { problems: StackProblem[] };

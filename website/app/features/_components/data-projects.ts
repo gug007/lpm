@@ -1,5 +1,11 @@
 import { MousePointerClick, Play, ScanSearch } from "lucide-react";
-import { DOCS_PATH, PROJECT_SIDEBAR_PATH, lessonPath } from "@/lib/links";
+import {
+  DOCS_PATH,
+  PORT_IN_USE_PATH,
+  PROJECT_SIDEBAR_PATH,
+  STACKS_PATH,
+  lessonPath,
+} from "@/lib/links";
 import type { FeatureArea } from "./feature-types";
 
 export const PROJECTS_AREA: FeatureArea = {
@@ -13,6 +19,8 @@ export const PROJECTS_AREA: FeatureArea = {
       title: "Automatic service detection",
       body: "Add a folder or clone a repo and lpm reads its files to set up start commands, working folders, and ports. It knows Node, Python, Ruby, PHP, Phoenix, Spring Boot, .NET, Go, Rust, Flutter, Hugo, Docker Compose, Procfiles, and Make or just tasks, monorepo workspaces included.",
       note: "Rule-based and offline. Runs when you add or clone a local project.",
+      href: STACKS_PATH,
+      linkLabel: "Every stack lpm detects",
     },
     {
       icon: Play,
@@ -59,6 +67,8 @@ export const PROJECTS_AREA: FeatureArea = {
       title: "Port conflicts, explained",
       body: "When a port is taken, lpm names the holder, whether another lpm project or a process and its PID, and can stop it and start yours in one click.",
       note: "lpm checks ports. It doesn't assign or isolate them.",
+      href: PORT_IN_USE_PATH,
+      linkLabel: "How to free a busy port",
     },
     {
       title: "Open in the browser",
