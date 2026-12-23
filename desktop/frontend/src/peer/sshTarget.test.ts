@@ -28,6 +28,30 @@ describe("parseSshTarget", () => {
     });
   });
 
+  it("keeps an IPv6 address whole", () => {
+    expect(parseSshTarget("root@fd7a:115c:a1e0::1")).toEqual({
+      host: "fd7a:115c:a1e0::1",
+      user: "root",
+      port: 0,
+      key: "",
+    });
+    expect(parseSshTarget("2001:db8::a:22")).toMatchObject({ host: "2001:db8::a:22", port: 0 });
+    expect(parseSshTarget("ssh -p 2222 root@fd7a:115c:a1e0::1")).toMatchObject({
+      host: "fd7a:115c:a1e0::1",
+      port: 2222,
+    });
+  });
+
+  // ssh reads brackets as part of the name, so they can't stay on the host.
+  it("takes an IPv6 address in brackets, with or without a port", () => {
+    expect(parseSshTarget("root@[fd7a:115c:a1e0::1]")).toMatchObject({ host: "fd7a:115c:a1e0::1", port: 0 });
+    expect(parseSshTarget("root@[fd7a:115c:a1e0::1]:2222")).toMatchObject({
+      host: "fd7a:115c:a1e0::1",
+      port: 2222,
+    });
+    expect(parseSshTarget("root@[fd7a:115c:a1e0::1]:0")).toBeNull();
+  });
+
   // Port 0 means "unset" downstream, so a real port has to be in range or the
   // whole input is a typo worth rejecting.
   it("rejects a port that isn't one", () => {
