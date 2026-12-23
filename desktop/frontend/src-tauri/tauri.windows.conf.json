@@ -13,6 +13,11 @@
     "category": "DeveloperTool",
     "shortDescription": "Switch between projects and terminals in seconds",
     "longDescription": "Start, stop, duplicate and switch between your dev projects with a single click, with a built-in terminal for running AI coding agents like Claude Code and Codex alongside your services.",
+    "resources": {
+      "binaries/conpty/conpty.dll": "conpty/conpty.dll",
+      "binaries/conpty/OpenConsole.exe": "conpty/OpenConsole.exe",
+      "binaries/conpty/LICENSE.txt": "conpty/LICENSE.txt"
+    },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
       "nsis": {

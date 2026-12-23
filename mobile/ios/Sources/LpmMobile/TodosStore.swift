@@ -24,6 +24,10 @@ final class TodosStore {
     /// Whether a to-do sent to a tab's agent from the phone can show Running on that tab.
     var runsInTabs: Bool { client?.hostFeatures.contains(LpmClient.todoRunInTabFeature) == true }
 
+    /// Whether the Mac can put a to-do in a tab that's open; an older one would
+    /// take the tab for one the phone had already sent it to.
+    var sendsToOpenTabs: Bool { client?.hostFeatures.contains(LpmClient.todoRunOpenTabFeature) == true }
+
     var openCount: Int { TodoListing.openCount(items) }
 
     func noteReady(features: Set<String>) {
@@ -95,6 +99,14 @@ final class TodosStore {
     func run(_ todo: TodoItem, agent: String, tab: String) {
         error = nil
         client?.todoRun(id: todo.id, agent: agent, tab: tab)
+        Haptics.success()
+    }
+
+    /// To the open tab `tab`: it waits in that tab's prompt box on the Mac, or
+    /// with `send` goes to the tab's agent at once.
+    func run(_ todo: TodoItem, openTab tab: String, send: Bool) {
+        error = nil
+        client?.todoRun(id: todo.id, openTab: tab, send: send)
         Haptics.success()
     }
 

@@ -16,7 +16,7 @@ pub(crate) struct Io {
 /// `command` in a pty of its own: one the app runs itself, or the terminal
 /// host runs for it.
 pub(crate) fn open_pty(command: CommandBuilder, cols: u16, rows: u16) -> Result<Io, String> {
-    let pair = native_pty_system()
+    let pair = crate::conptyhost::pty_system()
         .openpty(crate::termproto::pty_size(cols, rows))
         .map_err(|e| e.to_string())?;
     let child = pair

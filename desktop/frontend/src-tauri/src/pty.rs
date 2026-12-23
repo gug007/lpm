@@ -9,7 +9,7 @@
 // flush) mirroring pty.go's two goroutines, and commands are sync fns.
 use crate::config;
 use crate::rt::AppHandle;
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};

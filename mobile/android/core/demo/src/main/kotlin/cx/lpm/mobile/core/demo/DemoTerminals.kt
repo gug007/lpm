@@ -33,7 +33,7 @@ internal fun DemoServer.registerTerminalsHandlers() {
             "owner" to demoOwner
         )
         world.composerDrafts[id]?.takeIf { it.text.isNotEmpty() }?.let { draft ->
-            reply["draft"] = mapOf("text" to draft.text, "rev" to draft.rev)
+            reply["draft"] = draft.wire
         }
         push(reply)
         pushTerminalRun(id)
@@ -187,22 +187,9 @@ private fun DemoServer.registerComposerHandlers() {
     register("composerDraft") { o ->
         val id = o.string("id") ?: return@register
         val text = o.string("text") ?: ""
-        world.composerDraftRev += 1
-        val rev = world.composerDraftRev
-        if (text.isEmpty()) {
-            world.composerDrafts.remove(id)
-        } else {
-            world.composerDrafts[id] = DemoWorld.ComposerDraft(text = text, rev = rev)
-        }
-        push(
-            mapOf(
-                "t" to "composerDraft",
-                "id" to id,
-                "text" to text,
-                "rev" to rev,
-                "origin" to DemoServer.DEVICE_ID
-            )
-        )
+        val held = world.composerDrafts[id]?.todo
+        mirrorDraft(id, text, DemoServer.DEVICE_ID, held.takeIf { text.isNotBlank() })
+        if (text.isBlank() && held != null) letTodoGo(held, id)
     }
     register("transform") { o ->
         val reqId = o["reqId"] ?: ""
@@ -267,6 +254,14 @@ private fun DemoServer.registerComposerHandlers() {
             )
         )
     }
+}
+
+/** What a tab's prompt box holds, changed on [origin] and mirrored to every device. */
+internal fun DemoServer.mirrorDraft(id: String, text: String, origin: String, todo: String?) {
+    world.composerDraftRev += 1
+    val draft = DemoWorld.ComposerDraft(text, world.composerDraftRev, todo)
+    if (text.isEmpty()) world.composerDrafts.remove(id) else world.composerDrafts[id] = draft
+    push(draft.wire + mapOf("t" to "composerDraft", "id" to id, "origin" to origin))
 }
 
 private val composerActions = listOf(

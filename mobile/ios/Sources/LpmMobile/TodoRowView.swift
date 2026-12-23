@@ -110,7 +110,7 @@ struct TodoRowView: View {
         case .review: "\(agentLabel(todo.agent)) finished"
         case .running: "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
         case .done: todoAge(todo.doneAt)
-        case .todo: todoAge(todo.createdAt)
+        case .todo: todo.waitingTab == nil ? todoAge(todo.createdAt) : "Waiting in a tab"
         }
     }
 }

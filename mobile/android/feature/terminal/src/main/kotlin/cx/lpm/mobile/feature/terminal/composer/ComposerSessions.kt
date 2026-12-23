@@ -98,8 +98,8 @@ class ComposerSessions(
         client.onTransformDone = { reqId, ok ->
             transformRoutes.remove(reqId)?.let { stores[it]?.finishTransform(reqId, ok) }
         }
-        client.onComposerDraft = { id, text, rev, origin, isSeed ->
-            stores[id]?.applyRemoteDraft(text, rev, origin, isSeed)
+        client.onComposerDraft = { id, text, rev, origin, isSeed, todo ->
+            stores[id]?.applyRemoteDraft(text, rev, origin, isSeed, todo)
         }
     }
 

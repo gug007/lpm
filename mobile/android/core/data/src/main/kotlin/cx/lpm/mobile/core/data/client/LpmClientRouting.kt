@@ -389,7 +389,14 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
         is Inbound.TransformDone -> onTransformDone?.invoke(frame.reqId, frame.ok)
 
         is Inbound.ComposerDraft ->
-            onComposerDraft?.invoke(frame.id, frame.text, frame.rev, frame.origin, false)
+            onComposerDraft?.invoke(
+                frame.id,
+                frame.text,
+                frame.rev,
+                frame.origin,
+                false,
+                frame.todo
+            )
 
         is Inbound.Services ->
             onServices?.invoke(frame.project, frame.running, frame.services, frame.error)

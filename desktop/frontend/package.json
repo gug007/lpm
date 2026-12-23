@@ -12,6 +12,7 @@
     "build:phone-diagram": "vite build --config vite.phone-diagram.config.ts",
     "build:cli": "node ../../scripts/build-cli.mjs",
     "build:tailnet": "node ../../scripts/build-tailnet.mjs",
+    "build:conpty": "node ../../scripts/stage-conpty.mjs",
     "build:all": "node ../../scripts/build-all.mjs",
     "check:cache": "node ../../scripts/check-build-cache.mjs",
     "preview": "vite preview",

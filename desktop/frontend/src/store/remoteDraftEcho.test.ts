@@ -10,6 +10,13 @@ describe("RemoteDraftEcho", () => {
     expect(echo.sends("from the phone, edited")).toBe(true);
   });
 
+  it("sends the phone's own words once they are no longer the to-do they were", () => {
+    const echo = new RemoteDraftEcho();
+    echo.applied("Fix the basket", "todo-1");
+    expect(echo.sends("Fix the basket", "todo-1")).toBe(false);
+    expect(echo.sends("Fix the basket")).toBe(true);
+  });
+
   it("sends an emptied draft after the phone emptied its own", () => {
     const echo = new RemoteDraftEcho();
     echo.applied("");

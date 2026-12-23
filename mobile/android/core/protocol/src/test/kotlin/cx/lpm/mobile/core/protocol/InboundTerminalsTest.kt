@@ -32,7 +32,7 @@ class InboundTerminalsTest {
         val f = decode<Inbound.Seed>(
             """{ "t": "seed", "id": "storefront-1", "cols": 100, "rows": 30, "data": "${'$'} ls\r\n", "off": 5000000000,
                  "reset": false, "owner": { "kind": "mobile", "id": "d-1", "label": "My iPhone" },
-                 "draft": { "text": "fix the bug", "rev": 7 } }"""
+                 "draft": { "text": "fix the bug", "rev": 7, "todo": "a" } }"""
         )
         assertEquals("\$ ls\r\n", f.data)
         assertEquals(5_000_000_000L, f.off)
@@ -40,12 +40,13 @@ class InboundTerminalsTest {
         assertEquals(ControlOwner("mobile", "d-1", "My iPhone"), f.owner)
         assertEquals("fix the bug", f.draftText)
         assertEquals(7, f.draftRev)
+        assertEquals("a", f.draftTodo)
     }
 
     @Test
     fun seedFromAnOlderMac() {
         assertEquals(
-            Inbound.Seed("t-1", 80, 24, "", null, null, 0, null, true),
+            Inbound.Seed("t-1", 80, 24, "", null, null, 0, null, null, true),
             Inbound.parse("""{ "t": "seed", "id": "t-1", "owner": null }""")
         )
     }

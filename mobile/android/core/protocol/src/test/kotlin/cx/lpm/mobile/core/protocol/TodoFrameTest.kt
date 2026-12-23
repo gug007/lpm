@@ -53,6 +53,14 @@ class TodoFrameTest {
     }
 
     @Test
+    fun namesTheOpenTabATodoGoesTo() {
+        assertEquals(
+            """{"t":"todoRun","id":"a","where":"tab","tab":"shop-2","send":false}""",
+            Wire.todoRunOpenTab("a", "shop-2", send = false)
+        )
+    }
+
+    @Test
     fun namesADayOnlyWhenItsGiven() {
         assertEquals(
             """{"t":"todoAdd","project":"web","text":"x"}""",

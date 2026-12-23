@@ -207,6 +207,7 @@ mod windows {
         let complete = |p: &Path| fs::metadata(p).is_ok_and(|m| m.len() == meta.len());
         if complete(&target) {
             copy_sibling_dlls(exe, dir);
+            crate::conptyhost::copy_for(exe, &target);
             return Some(target);
         }
         fs::create_dir_all(dir).ok()?;
@@ -224,6 +225,7 @@ mod windows {
             return None;
         }
         copy_sibling_dlls(exe, dir);
+        crate::conptyhost::copy_for(exe, &target);
         prune(dir, &name);
         Some(target)
     }
@@ -275,6 +277,7 @@ mod windows {
                 let _ = fs::remove_file(entry.path());
             }
         }
+        crate::conptyhost::prune(dir, prefix());
     }
 
     /// Where the daemon's stdout and stderr go: it prints nothing in normal
@@ -441,6 +444,24 @@ mod tests {
             std::fs::read(bin.join("WebView2Loader.dll")).unwrap(),
             b"loader"
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_copy_gets_a_console_host_of_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("lpm.exe");
+        std::fs::write(&exe, b"exe").unwrap();
+        let installed = dir.path().join("conpty");
+        std::fs::create_dir_all(&installed).unwrap();
+        std::fs::write(installed.join("conpty.dll"), b"library").unwrap();
+        std::fs::write(installed.join("OpenConsole.exe"), b"host").unwrap();
+        let bin = dir.path().join("bin");
+        let copy = windows::copy_into(&exe, &bin).expect("a copy");
+        let own = copy.with_extension("conpty");
+        assert_eq!(std::fs::read(own.join("conpty.dll")).unwrap(), b"library");
+        assert_eq!(std::fs::read(own.join("OpenConsole.exe")).unwrap(), b"host");
+        assert!(!bin.join("conpty.dll").exists());
     }
 
     #[test]

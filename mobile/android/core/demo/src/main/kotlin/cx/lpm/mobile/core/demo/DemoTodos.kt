@@ -217,9 +217,25 @@ internal fun DemoServer.registerTodoHandlers() {
             )
         }
         val now = nowMillis()
+        val want = o.string("tab").orEmpty()
+        if (o.string("where") == "tab") {
+            val tab = world.terminals[todo.project]
+                ?.firstOrNull { it.id == want && it.cli.isNotEmpty() }
+                ?: return@register pushTodos(
+                    "No agent tab called \"$want\" is open in ${todo.project}."
+                )
+            todo.tab = "${todo.project}|${tab.id}"
+            if (o.bool("send") != true) {
+                todo.updatedAt = now
+                mirrorDraft(tab.id, todo.text, "mac", todo.id)
+                return@register changedTodos()
+            }
+            todo.agent = tab.cli
+        } else {
+            todo.agent = o.string("agent") ?: "claude"
+            if (want.isNotEmpty()) todo.tab = "${todo.project}|$want"
+        }
         todo.status = "running"
-        todo.agent = o.string("agent") ?: "claude"
-        o.string("tab")?.takeIf { it.isNotEmpty() }?.let { todo.tab = "${todo.project}|$it" }
         todo.runAt = now
         todo.updatedAt = now
         todo.nextOn = ""
@@ -233,6 +249,15 @@ internal fun DemoServer.registerTodoHandlers() {
             changedTodos()
         }
     }
+}
+
+/** A prompt that was a to-do was cleared unsent, so it waits in no tab. */
+internal fun DemoServer.letTodoGo(id: String, tab: String) {
+    val todo = world.todos.firstOrNull { it.id == id && it.status == "todo" } ?: return
+    if (!todo.tab.endsWith("|$tab")) return
+    todo.tab = ""
+    todo.updatedAt = nowMillis()
+    changedTodos()
 }
 
 private fun DemoServer.changedTodos() {

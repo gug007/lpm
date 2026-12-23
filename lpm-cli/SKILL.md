@@ -95,6 +95,7 @@ The app's To-dos page keeps work written down to hand an agent later, per projec
 - `lpm todo move <id> --first | --last | --before ID | --after ID` — its place among the waiting ones. One with a day has no place until that day.
 - `lpm todo done <id>…` / `reopen <id>…` / `rm <id>…` — `rm` can't be undone; delete one only when the user asks.
 - `lpm todo run <id> [--agent claude] [--duplicate | --worktree]` — start an agent on it in a new tab, waiting until it has started. It edits code and costs money; run one only when the user asks.
+- `lpm todo run <id> --tab NAME [--send]` — hand it to an agent tab that's already open in its project, by the tab's name as the tab strip shows it, or its id. When several tabs share the name it is refused with their ids. It waits unsent in that tab's prompt box, for the user to read and press Return; `--send` sends it to the tab's agent now.
 
 Inside an automation run, only listing and `show` work.
 

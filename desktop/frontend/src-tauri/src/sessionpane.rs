@@ -10,7 +10,7 @@
 use crate::sessionproto::PaneSpec;
 use crate::termgrid::{Grid, HISTORY_LIMIT};
 use crate::termvt::Parser;
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -82,7 +82,7 @@ pub struct Pane {
 impl Pane {
     /// Open a pane and type its command into it.
     pub fn open(id: String, spec: &PaneSpec) -> Result<Arc<Pane>, String> {
-        let pair = native_pty_system()
+        let pair = crate::conptyhost::pty_system()
             .openpty(PtySize {
                 rows: ROWS,
                 cols: COLS,

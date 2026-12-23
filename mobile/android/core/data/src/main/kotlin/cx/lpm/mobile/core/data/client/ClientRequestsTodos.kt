@@ -22,3 +22,6 @@ fun LpmClient.todoRun(id: String, agent: String, place: String) =
 
 fun LpmClient.todoRunInTab(id: String, agent: String, tab: String) =
     send(Wire.todoRunInTab(id, agent, tab))
+
+fun LpmClient.todoRunOpenTab(id: String, tab: String, send: Boolean) =
+    send(Wire.todoRunOpenTab(id, tab, send))

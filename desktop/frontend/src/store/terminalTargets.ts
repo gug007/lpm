@@ -63,6 +63,11 @@ export function terminalTarget(terminalId: string): TerminalTargetInfo | null {
   return null;
 }
 
+/** The tabs a prompt can go to an agent in: those with one still running. */
+export function agentTargets(targets: readonly TerminalTargetInfo[] | undefined): TerminalTargetInfo[] {
+  return (targets ?? []).filter((t) => !!t.agent && !t.ended);
+}
+
 function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean {
   return (
     a.length === b.length &&

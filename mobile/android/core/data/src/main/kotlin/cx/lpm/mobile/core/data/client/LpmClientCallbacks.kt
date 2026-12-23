@@ -424,9 +424,17 @@ abstract class LpmClientCallbacks {
     )? = null
     var onTransformDone: ((reqId: String, ok: Boolean) -> Unit)? = null
 
-    // A composer draft mirrored from the Mac; `isSeed` marks one carried by a `seed`.
+    // A composer draft mirrored from the Mac; `isSeed` marks one carried by a `seed`, and
+    // `todo` is the to-do the prompt is, if it is one.
     var onComposerDraft: (
-        (id: String, text: String, rev: Int, origin: String, isSeed: Boolean) -> Unit
+        (
+            id: String,
+            text: String,
+            rev: Int,
+            origin: String,
+            isSeed: Boolean,
+            todo: String?
+        ) -> Unit
     )? = null
     var onServices: (
         (project: String, running: Boolean, services: List<ServiceInfo>, error: String?) -> Unit

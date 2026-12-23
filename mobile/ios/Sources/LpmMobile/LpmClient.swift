@@ -223,8 +223,10 @@ final class LpmClient: NSObject {
     var onTransformVariant: ((_ reqId: String, _ idx: Int, _ text: String?, _ error: String?) -> Void)?
     var onTransformDone: ((_ reqId: String, _ ok: Bool) -> Void)?
     // A composer draft mirrored from the Mac. `isSeed` marks a draft carried by a
-    // `seed` (restored on open/reconnect) so the store fills only an empty input.
-    var onComposerDraft: ((_ id: String, _ text: String, _ rev: Int, _ origin: String, _ isSeed: Bool) -> Void)?
+    // `seed` (restored on open/reconnect) so the store fills only an empty input;
+    // `todo` is the to-do the prompt is, if it is one.
+    var onComposerDraft: ((_ id: String, _ text: String, _ rev: Int, _ origin: String, _ isSeed: Bool,
+                           _ todo: String?) -> Void)?
     var onServices: ((_ project: String, _ running: Bool, _ services: [ServiceInfo], _ error: String?) -> Void)?
     var onServiceLogs: ((_ project: String, _ paneIndex: Int, _ text: String?, _ error: String?) -> Void)?
     // A polled background-action snapshot (`snapshot` nil once reaped on the Mac),
@@ -474,6 +476,9 @@ final class LpmClient: NSObject {
     static let todosNextOnFeature = "todosNextOn"
     // `tab` on `todoRun`: a to-do the phone sent to that tab's agent itself.
     static let todoRunInTabFeature = "todoRunInTab"
+    // `where: "tab"` on `todoRun`: the Mac puts a to-do in an open tab's prompt
+    // box, or sends it to the tab's agent.
+    static let todoRunOpenTabFeature = "todoRunOpenTab"
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
@@ -743,7 +748,7 @@ final class LpmClient: NSObject {
                              Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
-                             Self.todoRunInTabFeature,
+                             Self.todoRunInTabFeature, Self.todoRunOpenTabFeature,
                              Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.copyScriptsFeature, Self.undoTurnFeature,
                              Self.mcpServersFeature, Self.startCheckFeature, Self.tabShareFeature],
@@ -1628,6 +1633,9 @@ final class LpmClient: NSObject {
     func queuedRemove(id: String) { send(Wire.queuedRemove(id: id)) }
     func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
     func todoRun(id: String, agent: String, tab: String) { send(Wire.todoRun(id: id, agent: agent, tab: tab)) }
+    func todoRun(id: String, openTab: String, send now: Bool) {
+        send(Wire.todoRun(id: id, openTab: openTab, send: now))
+    }
     func requestGitCommitFiles(project: String, hash: String) {
         send(Wire.gitCommitFiles(project: project, hash: hash))
     }
@@ -2042,13 +2050,13 @@ final class LpmClient: NSObject {
             case .jobSaved(let id, let error): self.onJobSaved?(id, error)
             case .jobDeleted(let id, let error): self.onJobDeleted?(id, error)
             case .jobsChanged: self.onJobsChanged?()
-            case .seed(let id, let c, let r, let d, let owner, let draftText, let draftRev, let off, let reset):
+            case .seed(let id, let c, let r, let d, let owner, let draftText, let draftRev, let draftTodo, let off, let reset):
                 self.streamOffset[id] = off
                 self.awaitingSeed.remove(id)
                 self.onControl?(id, owner)
                 self.onSeed?(id, c, r, d, reset)
                 if let draftText {
-                    self.onComposerDraft?(id, draftText, draftRev, "mac", true)
+                    self.onComposerDraft?(id, draftText, draftRev, "mac", true, draftTodo)
                 }
             case .control(let id, let owner): self.onControl?(id, owner)
             case .output(let id, let d, let off): self.deliverOutput(id, d, off)
@@ -2203,8 +2211,8 @@ final class LpmClient: NSObject {
             case .transformVariant(let reqId, let idx, let text, let error):
                 self.onTransformVariant?(reqId, idx, text, error)
             case .transformDone(let reqId, let ok): self.onTransformDone?(reqId, ok)
-            case .composerDraft(let id, let text, let rev, let origin):
-                self.onComposerDraft?(id, text, rev, origin, false)
+            case .composerDraft(let id, let text, let rev, let origin, let todo):
+                self.onComposerDraft?(id, text, rev, origin, false, todo)
             case .services(let proj, let running, let services, let error):
                 self.onServices?(proj, running, services, error)
             case .serviceLogs(let proj, let pane, let text, let error):

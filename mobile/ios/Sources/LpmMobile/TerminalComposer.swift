@@ -1116,7 +1116,7 @@ struct TerminalComposer: View {
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String, _ way: SendWay = .now) {
-        guard dispatch(body, way) else { return }
+        guard dispatch(body, way, todo: store.activeTab.todo) else { return }
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -1138,11 +1138,12 @@ struct TerminalComposer: View {
     }
 
     /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
-    private func dispatch(_ body: String, _ way: SendWay = .now) -> Bool {
+    /// `todo` is the to-do the prompt is, which runs once it's sent.
+    private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil) -> Bool {
         if way == .whenDone {
             model.queued.queue(project: project, terminal: termId, text: body)
         } else {
-            switch sendNow(body, stay: way == .staying) {
+            switch sendNow(body, stay: way == .staying, todo: todo) {
             case .sent:
                 store.noteSent(body, label: label)
             case .held:
@@ -1152,7 +1153,7 @@ struct TerminalComposer: View {
                     toast = ComposerToast(text: notSentWarning)
                     return false
                 }
-                store.queue(body)
+                store.queue(body, todo: todo)
             }
         }
         Haptics.tap()
@@ -1175,7 +1176,7 @@ struct TerminalComposer: View {
     /// Types a prompt into the terminal. While the agent waits on a question this
     /// message box knows of, it's held instead: pasted there, Enter would pick the
     /// highlighted answer.
-    private func sendNow(_ text: String, stay: Bool = false) -> SendNow {
+    private func sendNow(_ text: String, stay: Bool = false, todo: String? = nil) -> SendNow {
         if let onSend {
             onSend(text)
             return .sent
@@ -1194,7 +1195,7 @@ struct TerminalComposer: View {
             return .held
         }
         let text = forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
-        return model.submit(termId, text, stay: stay) ? .sent : .offline
+        return model.submit(termId, text, stay: stay, todo: todo) ? .sent : .offline
     }
 
     /// /rewind or /status sent while the tab shows its chat, which answers it there.

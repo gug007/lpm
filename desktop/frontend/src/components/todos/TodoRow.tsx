@@ -3,7 +3,7 @@ import { GripVertical, Pencil } from "lucide-react";
 import { relativeTime } from "../../relativeTime";
 import { openTodoTab, setTodoStatus } from "../../todoRun";
 import { todoDay } from "../../todoDay";
-import { todoHasTab, type Todo } from "../../todos";
+import { todoHasTab, waitingTab, type Todo } from "../../todos";
 import { TodoDayMark } from "./TodoDayMark";
 import { TodoMark } from "./TodoMark";
 import { TodoRunButton } from "./TodoRunButton";
@@ -33,6 +33,7 @@ function meta(todo: Todo): { text: string; tone: string } {
   if (todo.status === "review") return { text: `${shortAgent(todo.agent)} finished`, tone: "text-[var(--accent-blue)]" };
   if (todo.status === "running") return { text: `${shortAgent(todo.agent)} · ${ago(todo.runAt)}`, tone: "text-[var(--text-secondary)]" };
   if (todo.status === "done") return { text: ago(todo.doneAt), tone: "text-[var(--text-muted)]" };
+  if (waitingTab(todo)) return { text: "Waiting in a tab", tone: "text-[var(--text-secondary)]" };
   return { text: ago(todo.createdAt), tone: "text-[var(--text-muted)]" };
 }
 

@@ -158,6 +158,35 @@ class ComposerStoreTest {
     }
 
     @Test
+    fun `a prompt stays the to-do it is until it's cleared or sent`() = runTest {
+        val store = composer(link, media)
+        store.applyRemoteDraft("Fix the cart", 1, "mac", isSeed = false, todo = "a")
+        store.setText("Repair the basket")
+        assertEquals("a", store.current.activeTab.todo)
+
+        store.newTab()
+        store.setText("yes, go ahead")
+        assertEquals("another prompt is no to-do's", null, store.current.activeTab.todo)
+        store.afterSend()
+        assertEquals("a", store.current.activeTab.todo)
+
+        store.setText("  ")
+        store.setText("Something else")
+        assertEquals(null, store.current.activeTab.todo)
+    }
+
+    @Test
+    fun `a prompt let go of on the Mac is no longer the to-do here`() = runTest {
+        val store = composer(link, media)
+        store.applyRemoteDraft("Fix the cart", 1, "mac", isSeed = true, todo = "a")
+        assertEquals("a", store.current.activeTab.todo)
+        store.applyRemoteDraft("Fix the cart", 2, "mac", isSeed = false)
+        assertEquals("Fix the cart" to null, store.current.text to store.current.activeTab.todo)
+        store.applyRemoteDraft("Fix the cart", 3, "mac", isSeed = true, todo = "a")
+        assertEquals("a", store.current.activeTab.todo)
+    }
+
+    @Test
     fun `uploads resolve by reqId whatever order replies come in`() = runTest {
         val store = composer(link, media)
         store.addImage(PickedUri("img:one"))

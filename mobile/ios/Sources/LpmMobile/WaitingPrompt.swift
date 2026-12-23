@@ -6,6 +6,8 @@ import SwiftUI
 struct WaitingPrompt: Identifiable, Equatable {
     let id = UUID()
     let text: String
+    /// The to-do it is, if any, which runs once it goes in.
+    var todo: String?
     var queuedAt = Date()
     var expired = false
 }
@@ -35,8 +37,8 @@ extension ComposerStore {
     /// bracketed paste, before the paste lands.
     private static let afterSeed: TimeInterval = 0.5
 
-    func queue(_ text: String) {
-        let prompt = WaitingPrompt(text: text)
+    func queue(_ text: String, todo: String? = nil) {
+        let prompt = WaitingPrompt(text: text, todo: todo)
         waiting.append(prompt)
         armWaitingExpiry(prompt.id)
     }
@@ -53,13 +55,14 @@ extension ComposerStore {
     func editWaiting(_ id: UUID) {
         guard let prompt = waiting.first(where: { $0.id == id }) else { return }
         waiting.removeAll { $0.id == id }
-        takeBack(prompt.text)
+        takeBack(prompt.text, todo: prompt.todo)
     }
 
     /// Words back in the field, in a tab of their own when it holds a draft.
-    func takeBack(_ words: String) {
+    func takeBack(_ words: String, todo: String? = nil) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { newTab() }
         text = words
+        tabs[activeIndex].todo = todo
     }
 
     func retryWaiting(_ id: UUID) {
@@ -75,7 +78,7 @@ extension ComposerStore {
     private func sendWaiting() {
         guard let model else { return }
         while let prompt = waiting.first(where: { !$0.expired }) {
-            guard model.submit(termId, prompt.text) else {
+            guard model.submit(termId, prompt.text, todo: prompt.todo) else {
                 if model.connection == .ready {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sendWaiting() }
                 }

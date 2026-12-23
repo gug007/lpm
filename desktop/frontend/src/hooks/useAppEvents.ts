@@ -29,6 +29,7 @@ import type { SpawnTask } from "../types";
 import { useTalkStore } from "../store/talk";
 import { fullTalkPlan, type TalkPlan } from "../talk/plan";
 import { runTalkPlan } from "../talk/run";
+import { runTodoTabRequest, todoLeftTab, type TodoTabRequest } from "../todoTab";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { announceJobResult } from "../jobResultToast";
 import { isPeerName, peerSlugOf, stripMarker } from "../peer/markers";
@@ -207,10 +208,13 @@ export function useAppEvents(): void {
           confirmed?: boolean;
           // A plan a phone's Talk sheet approved (PROTOCOL.md "Talk").
           talk?: TalkPlan;
+          // A to-do for a tab that's open, from a phone or `lpm todo run --tab`.
+          todoTab?: TodoTabRequest;
         } & RemoteTabRequest
       > = (await RemoteTakeRunActions().catch(() => [])) ?? [];
       for (const req of pending) {
         if (req?.talk) void runTalkPlan(fullTalkPlan(req.talk)).then((end) => end.done || !end.error || toast.error(end.error));
+        else if (req?.todoTab) void runTodoTabRequest(req.todoTab);
         else if (req?.project)
           triggerRemoteAction(req.project, req.action ?? null, req.inputValues, req.confirmed, {
             agent: req.agent,
@@ -317,7 +321,8 @@ export function useAppEvents(): void {
       "remote-composer-draft",
       (payload: { id: string; text: string; rev: number }) => {
         if (payload?.id !== undefined && typeof payload.text === "string") {
-          applyRemoteDraft(payload.id, payload.text, terminalTarget(payload.id)?.historyKey);
+          const freed = applyRemoteDraft(payload.id, payload.text, terminalTarget(payload.id)?.historyKey);
+          if (freed) todoLeftTab(freed, payload.id);
         }
       },
     );

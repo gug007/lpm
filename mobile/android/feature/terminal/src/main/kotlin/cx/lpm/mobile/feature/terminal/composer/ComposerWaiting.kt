@@ -18,7 +18,9 @@ data class WaitingPrompt(
     val text: String,
     val queuedAt: Long,
     val expired: Boolean = false,
-    val id: String = UUID.randomUUID().toString()
+    val id: String = UUID.randomUUID().toString(),
+    /** The to-do it is, if any, which runs once it goes in. */
+    val todo: String? = null
 )
 
 /**
@@ -47,10 +49,10 @@ internal class ComposerWaiting(
     }
 
     /** A send that couldn't go out now: true when it waits for the Mac instead. */
-    fun queueIfAway(text: String): Boolean {
+    fun queueIfAway(text: String, todo: String? = null): Boolean {
         val store = store ?: return false
         if (terminals?.promptCanWait(termId) != true) return false
-        val prompt = WaitingPrompt(text, store.now())
+        val prompt = WaitingPrompt(text, store.now(), todo = todo)
         store.update { it.copy(waiting = it.waiting + prompt) }
         armExpiry(store, prompt.id)
         return true
@@ -63,6 +65,7 @@ internal class ComposerWaiting(
         drop(store, id)
         if (store.current.text.isNotBlank()) store.newTab()
         store.setText(prompt.text)
+        store.nameTodo(prompt.todo)
     }
 
     fun retry(id: String) {
@@ -84,7 +87,7 @@ internal class ComposerWaiting(
         val store = store ?: return
         while (true) {
             val prompt = store.current.waiting.firstOrNull { !it.expired } ?: return
-            if (terminals?.submit(termId, prompt.text) != true) {
+            if (terminals?.submit(termId, prompt.text, todo = prompt.todo) != true) {
                 if (linkReady()) {
                     scope.launch {
                         delay(RETRY_MS)

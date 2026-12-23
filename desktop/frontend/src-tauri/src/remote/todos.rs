@@ -20,6 +20,11 @@ pub(super) const NEXT_ON_FEATURE: &str = "todosNextOn";
 /// `todoRun` takes `tab`: the phone sent the to-do to that tab's agent itself.
 pub(super) const RUN_IN_TAB_FEATURE: &str = "todoRunInTab";
 
+/// `todoRun` takes `where: "tab"` with `tab`: the Mac puts the to-do in that
+/// open tab's prompt box, to be read and sent there, or with `send` hands it
+/// to the tab's agent.
+pub(super) const RUN_OPEN_TAB_FEATURE: &str = "todoRunOpenTab";
+
 fn frame(snapshot: &Value) -> Value {
     json!({ "t": "todos", "rev": snapshot["rev"], "items": snapshot["items"] })
 }
@@ -65,14 +70,91 @@ fn waiting(store: &TodoStore, v: &Value) -> Result<Todo, String> {
 }
 
 /// A to-do the phone sent to the agent of tab `tab` itself: it shows Running
-/// on that tab until the agent finishes, as one run from a desktop chat does.
+/// on that tab until the agent finishes, as one run from a desktop chat does. One
+/// that waited in that tab's prompt box keeps its place, which can be a tab of
+/// another project.
 fn run_here(todo: &Todo, agent: &str, tab: &str) -> TodoChange {
+    let waited = todo.tab.rsplit_once('|').is_some_and(|(_, id)| id == tab);
+    let at = match waited {
+        true => todo.tab.clone(),
+        false => format!("{}|{tab}", todo.project),
+    };
     TodoChange {
         status: Some(TodoStatus::Running),
         agent: Some(agent.to_string()),
-        tab: Some(format!("{}|{tab}", todo.project)),
+        tab: Some(at),
         ..TodoChange::default()
     }
+}
+
+/// The id of the tab of `project` running an agent that `want` names among its
+/// `terminals`: by its id, else by its name as the tab strip shows it, exactly
+/// before ignoring case, as `lpm send` finds one. A name several tabs share is
+/// refused with their ids.
+fn agent_tab(terminals: &[Value], want: &str, project: &str) -> Result<String, String> {
+    let agents: Vec<(String, String)> = terminals
+        .iter()
+        .filter(|t| !field(t, "cli").is_empty() && t.get("agentEnded") != Some(&json!(true)))
+        .map(|t| (field(t, "id"), field(t, "label")))
+        .collect();
+    let name = want.trim();
+    let named = |same: &dyn Fn(&str) -> bool| -> Vec<&(String, String)> {
+        agents.iter().filter(|(_, label)| same(label)).collect()
+    };
+    let mut found: Vec<_> = agents.iter().filter(|(id, _)| id == name).collect();
+    if found.is_empty() {
+        found = named(&|label| label == name);
+    }
+    if found.is_empty() {
+        found = named(&|label| label.to_lowercase() == name.to_lowercase());
+    }
+    match found[..] {
+        [(id, _)] => Ok(id.clone()),
+        [] => Err(format!(
+            "No agent tab called \"{want}\" is open in {project}."
+        )),
+        _ => {
+            let tabs: Vec<String> = found
+                .iter()
+                .map(|(id, label)| format!("  {id}  {label}"))
+                .collect();
+            Err(format!(
+                "\"{want}\" is ambiguous — name one by its id:\n{}",
+                tabs.join("\n")
+            ))
+        }
+    }
+}
+
+/// What the main window is asked to do with a to-do for an open tab: put it
+/// in the tab's prompt box, where sending it runs it, or send it there now.
+fn open_tab_request(todo: &Todo, tab: &str, send: bool) -> Value {
+    json!({ "todoTab": { "id": todo.id, "project": todo.project, "tab": tab, "send": send } })
+}
+
+fn main_window(app: &AppHandle) -> Result<(), String> {
+    match app.get_window("main") {
+        Some(_) => Ok(()),
+        None => Err(format!(
+            "Open the lpm app on your {MACHINE} to run a to-do."
+        )),
+    }
+}
+
+fn run_in_open_tab(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    store: &TodoStore,
+    v: &Value,
+) -> Result<(), String> {
+    let todo = waiting(store, v)?;
+    main_window(app)?;
+    let want = field(v, "tab");
+    let terminals = super::project_terminals(app, hub, &todo.project);
+    let tab = agent_tab(&terminals, &want, &todo.project)?;
+    let send = v.get("send").and_then(Value::as_bool).unwrap_or(false);
+    super::queue_run_action(hub, app, open_tab_request(&todo, &tab, send));
+    Ok(())
 }
 
 fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
@@ -89,10 +171,13 @@ fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
     })
 }
 
-/// `v` names the to-do (`id`), the `agent` and `where` it runs, or the `tab`
-/// the phone already sent it to.
+/// `v` names the to-do (`id`), the `agent` and `where` it runs, the open `tab`
+/// to put it in (`where` "tab"), or the `tab` the phone already sent it to.
 pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
     let store = app.state::<TodoStore>();
+    if field(v, "where") == "tab" {
+        return run_in_open_tab(hub, app, &store, v);
+    }
     if let Some(tab) = v
         .get("tab")
         .and_then(Value::as_str)
@@ -102,11 +187,7 @@ pub(super) fn run(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), Str
         let change = run_here(&todo, &field(v, "agent"), tab);
         return store.update(app, &todo.id, change).map(drop);
     }
-    if app.get_window("main").is_none() {
-        return Err(format!(
-            "Open the lpm app on your {MACHINE} to run a to-do."
-        ));
-    }
+    main_window(app)?;
     let plan = run_plan(&store, v)?;
     let ctx = super::talk::context(app, TalkCan::ALL);
     let plan = serde_json::to_value(&plan).map_err(|e| e.to_string())?;
@@ -184,6 +265,54 @@ mod tests {
         assert!(change_of(&json!({ "status": "running" })).is_err());
     }
 
+    fn open_tabs() -> Vec<Value> {
+        vec![
+            json!({ "id": "shop-1", "label": "Terminal", "cli": "" }),
+            json!({ "id": "shop-2", "label": "Claude", "cli": "claude" }),
+            json!({ "id": "shop-3", "label": "Claude", "cli": "claude" }),
+            json!({ "id": "shop-4", "label": "Fix the cart", "cli": "codex" }),
+            json!({ "id": "shop-5", "label": "Gemini", "cli": "gemini", "agentEnded": true }),
+            json!({ "id": "shop-6", "label": "fix the cart", "cli": "claude" }),
+            json!({ "id": "shop-7", "label": "Codex", "cli": "codex" }),
+        ]
+    }
+
+    #[test]
+    fn an_open_tab_is_found_by_its_id_or_its_name_among_agent_tabs() {
+        let find = |want: &str| agent_tab(&open_tabs(), want, "shop").ok();
+        assert_eq!(find("shop-3").as_deref(), Some("shop-3"));
+        assert_eq!(find(" CODEX ").as_deref(), Some("shop-7"));
+        assert_eq!(find("Fix the cart").as_deref(), Some("shop-4"));
+        assert_eq!(find("fix the cart").as_deref(), Some("shop-6"));
+        for want in ["Terminal", "shop-1", "shop-5", "gemini", ""] {
+            assert_eq!(
+                agent_tab(&open_tabs(), want, "shop"),
+                Err(format!("No agent tab called \"{want}\" is open in shop."))
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_several_tabs_share_is_refused_with_their_ids() {
+        assert_eq!(
+            agent_tab(&open_tabs(), "claude", "shop"),
+            Err(
+                "\"claude\" is ambiguous — name one by its id:\n  shop-2  Claude\n  shop-3  Claude"
+                    .into()
+            )
+        );
+        assert!(agent_tab(&open_tabs(), "FIX THE CART", "shop").is_err());
+    }
+
+    #[test]
+    fn a_to_do_for_an_open_tab_waits_there_unless_asked_to_send() {
+        let todo = crate::todos_model::new_todo("a".into(), "shop", "Fix the cart", 1).unwrap();
+        assert_eq!(
+            open_tab_request(&todo, "shop-3", false),
+            json!({ "todoTab": { "id": "a", "project": "shop", "tab": "shop-3", "send": false } })
+        );
+    }
+
     #[test]
     fn a_run_in_a_tab_marks_it_running_on_that_tab() {
         let todo = crate::todos_model::new_todo("a".into(), "shop", "Fix the cart", 1).unwrap();
@@ -191,5 +320,14 @@ mod tests {
         assert_eq!(c.status, Some(TodoStatus::Running));
         assert_eq!(c.agent.as_deref(), Some("claude"));
         assert_eq!(c.tab.as_deref(), Some("shop|shop-3"));
+    }
+
+    #[test]
+    fn a_to_do_sent_from_the_tab_it_waited_in_runs_there() {
+        let mut todo = crate::todos_model::new_todo("a".into(), "shop", "Fix the cart", 1).unwrap();
+        todo.tab = "blog|blog-2".into();
+        let at = |tab: &str| run_here(&todo, "claude", tab).tab;
+        assert_eq!(at("blog-2").as_deref(), Some("blog|blog-2"));
+        assert_eq!(at("shop-3").as_deref(), Some("shop|shop-3"));
     }
 }

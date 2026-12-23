@@ -7,9 +7,11 @@ import cx.lpm.mobile.core.data.client.todoMove
 import cx.lpm.mobile.core.data.client.todoRemove
 import cx.lpm.mobile.core.data.client.todoRun
 import cx.lpm.mobile.core.data.client.todoRunInTab
+import cx.lpm.mobile.core.data.client.todoRunOpenTab
 import cx.lpm.mobile.core.data.client.todoUpdate
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.Todo
@@ -34,6 +36,11 @@ data class TodosState(
     val takesDay: Boolean = false,
     /** A to-do sent to a tab's agent from the phone can show Running on that tab. */
     val runsInTabs: Boolean = false,
+    /**
+     * The Mac can put a to-do in a tab that's open; an older one would take the tab
+     * for one the phone had already sent it to.
+     */
+    val sendsToOpenTabs: Boolean = false,
     val items: List<Todo> = emptyList(),
     val loaded: Boolean = false,
     /** Why the last change didn't go through, for an alert. */
@@ -68,13 +75,15 @@ class TodosStore(private val session: MacSession) : SessionStore {
         val available = client.hostFeatures.contains(LpmClient.TODOS_FEATURE)
         val takesDay = client.hostFeatures.contains(LpmClient.TODOS_NEXT_ON_FEATURE)
         val runsInTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_IN_TAB_FEATURE)
+        val sendsToOpenTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_OPEN_TAB_FEATURE)
         mutable.update {
             if (available) {
                 it.copy(
                     available = true,
                     unsupported = false,
                     takesDay = takesDay,
-                    runsInTabs = runsInTabs
+                    runsInTabs = runsInTabs,
+                    sendsToOpenTabs = sendsToOpenTabs
                 )
             } else {
                 TodosState(unsupported = true)
@@ -132,6 +141,28 @@ class TodosStore(private val session: MacSession) : SessionStore {
     fun runInTab(todo: Todo, agent: String, tab: String) {
         mutable.update { it.copy(error = null, feedback = it.feedback.next(Haptic.Success)) }
         client?.todoRunInTab(todo.id, agent, tab)
+    }
+
+    /**
+     * To the open tab [tab]: it waits in that tab's prompt box on the Mac, or with
+     * [send] goes to the tab's agent at once.
+     */
+    fun runInOpenTab(todo: Todo, tab: String, send: Boolean) {
+        mutable.update { it.copy(error = null, feedback = it.feedback.next(Haptic.Success)) }
+        client?.todoRunOpenTab(todo.id, tab, send)
+    }
+
+    /**
+     * The prompt that is to-do [id] went out of tab [tab]: it shows Running there, unless
+     * it has been run or ticked off since.
+     */
+    fun noteSent(id: String, tab: String) {
+        if (!state.value.runsInTabs) return
+        val todo = state.value.items.firstOrNull { it.id == id } ?: return
+        if (todo.status != Todo.Status.Todo) return
+        val tabs = session.store<TerminalsStore>().state.value.terminals.values
+        val cli = tabs.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == tab } }?.cli
+        runInTab(todo, cli.orEmpty().ifEmpty { todo.agent }, tab)
     }
 
     fun clearError() {

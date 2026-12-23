@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.reqIdString
+import cx.lpm.mobile.core.model.string
 
 internal val composerParsers = parsers {
     put("slash") { o ->
@@ -44,7 +45,8 @@ internal val composerParsers = parsers {
             id = o.str("id"),
             text = o.str("text"),
             rev = o.int("rev") ?: 0,
-            origin = o.str("origin")
+            origin = o.str("origin"),
+            todo = o.string("todo")
         )
     }
     put("historyQuery") { o ->

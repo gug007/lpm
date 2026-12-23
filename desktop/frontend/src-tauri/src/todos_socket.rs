@@ -27,6 +27,10 @@ struct Ask {
     agent: String,
     #[serde(rename = "where")]
     place: String,
+    /// An open agent tab of the to-do's project, by name or id.
+    tab: String,
+    /// With `tab`: to its agent now, rather than its prompt box.
+    send: bool,
 }
 
 fn ask_of(args: &[String]) -> Option<Ask> {
@@ -119,6 +123,10 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
             let v = json!({ "id": ask.id, "agent": agent, "where": ask.place });
             crate::remote::run_todo(app, &v).map(|()| ask.id)
         }
+        "runInTab" => {
+            let v = json!({ "id": ask.id, "where": "tab", "tab": ask.tab, "send": ask.send });
+            crate::remote::run_todo(app, &v).map(|()| ask.id)
+        }
         other => Err(format!(
             "\"{other}\" isn't something lpm can do with a to-do."
         )),
@@ -136,7 +144,7 @@ mod tests {
     #[test]
     fn only_a_list_changes_nothing() {
         assert!(reads_only(&line(json!({ "op": "list" }))));
-        for op in ["add", "edit", "move", "remove", "run", ""] {
+        for op in ["add", "edit", "move", "remove", "run", "runInTab", ""] {
             assert!(!reads_only(&line(json!({ "op": op }))), "{op}");
         }
         assert!(!reads_only(&[]));

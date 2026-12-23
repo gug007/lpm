@@ -3,12 +3,12 @@ import { useState } from "react";
 import { count } from "../../count";
 import { useComposerStore } from "../../store/composer";
 import { useReviewComments, useSavedCount } from "../../store/reviewComments";
-import { useTerminalTargets } from "../../store/terminalTargets";
+import { agentTargets, useTerminalTargets } from "../../store/terminalTargets";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
-import { agentTargets, copyReviewComments, sendReviewComments, targetName } from "./sendReviewComments";
+import { copyReviewComments, sendReviewComments, targetName } from "./sendReviewComments";
 
 const NO_AGENT = "No agent is running in this project. Start one, then send.";
 

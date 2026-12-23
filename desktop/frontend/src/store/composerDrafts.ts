@@ -12,6 +12,7 @@ import {
 } from "./composerDraftPersist";
 import { forgetChips } from "./composerChipMemory";
 import { setComposerWriting } from "./composerWriting";
+import { showDraftOnPhone } from "./phoneDraft";
 
 // One recalled (already-sent) message: the tokenized text plus the token→path
 // map, so Arrow-Up recall rebuilds image chips exactly like the history popover.
@@ -32,6 +33,8 @@ export interface ComposerInputTab {
   // The unsent draft Arrow-Up recall stepped off, restored when the cursor comes
   // back down past the newest message (the field is its only other copy).
   stash: ComposerHistoryEntry | null;
+  // The to-do this prompt was put here for: sending it runs that to-do.
+  todoId?: string;
 }
 
 export interface ComposerDraft {
@@ -51,6 +54,7 @@ function cloneTab(tab: ComposerInputTab): ComposerInputTab {
     imgCounter: tab.imgCounter,
     histIdx: tab.histIdx,
     stash: tab.stash ? { text: tab.stash.text, images: { ...tab.stash.images } } : null,
+    todoId: tab.todoId,
   };
 }
 
@@ -89,10 +93,16 @@ function activeTabOf(draft: ComposerDraft): ComposerInputTab | undefined {
   return draft.tabs.find((t) => t.id === draft.activeTabId) ?? draft.tabs[0];
 }
 
-/** What the prompt on screen in a terminal's composer says. */
-export function activeDraftText(terminalId: string, historyKey?: string): string {
+/** The prompt on screen in a terminal's composer. */
+export function activePrompt(terminalId: string, historyKey?: string): ComposerInputTab | undefined {
   const draft = loadComposerDraft(terminalId, historyKey);
-  return (draft && activeTabOf(draft)?.text) ?? "";
+  return draft && activeTabOf(draft);
+}
+
+/** Whether a prompt in a terminal's composer is the to-do `todoId`. */
+export function composerHoldsTodo(terminalId: string, historyKey: string, todoId: string): boolean {
+  const draft = drafts.get(terminalId) ?? (historyKey === terminalId ? undefined : loadPersistedDraft(historyKey));
+  return draft?.tabs.some((tab) => tab.todoId === todoId) ?? false;
 }
 
 // loadComposerDraft hands back a deep clone so each composer owns an isolated
@@ -141,29 +151,35 @@ export function subscribeRemoteDraft(terminalId: string, cb: RemoteDraftCallback
 // re-parks the draft, and may drop the apply if the user is actively typing);
 // otherwise the parked draft, or the one kept on disk since before a relaunch, is
 // updated in place so the text is there when the composer next mounts.
-export function applyRemoteDraft(terminalId: string, text: string, historyKey?: string): void {
+//
+// Returns the to-do an input held and no longer does, the phone having emptied
+// it where no composer was mounted to notice.
+export function applyRemoteDraft(terminalId: string, text: string, historyKey?: string): string | undefined {
   const cb = remoteDraftSubs.get(terminalId);
   if (cb) {
     cb(text);
-    return;
+    return undefined;
   }
   const durable = historyKey === terminalId ? undefined : historyKey;
   const draft = loadComposerDraft(terminalId, durable);
   const active = draft && activeTabOf(draft);
   if (active) {
+    const freed = text.trim() === "" ? active.todoId : undefined;
     Object.assign(active, { text, histIdx: -1, stash: null });
+    if (freed) active.todoId = undefined;
     saveComposerDraft(terminalId, draft, durable);
-    return;
+    return freed;
   }
   const tab = createInputTab();
   tab.text = text;
   saveComposerDraft(terminalId, { tabs: [tab], activeTabId: tab.id, history: draft?.history ?? [] }, durable);
+  return undefined;
 }
 
 // A prompt handed to this terminal from another composer ("move to another
 // tab"). Unlike a remote draft it never overwrites what is already typed there:
 // it arrives as its own prepared prompt, so the target keeps whatever it had.
-type InboundPromptCallback = (text: string, images: Record<string, string>) => void;
+type InboundPromptCallback = (text: string, images: Record<string, string>, todoId?: string) => void;
 const inboundPromptSubs = new Map<string, InboundPromptCallback>();
 
 export function subscribeInboundPrompt(terminalId: string, cb: InboundPromptCallback): () => void {
@@ -173,9 +189,10 @@ export function subscribeInboundPrompt(terminalId: string, cb: InboundPromptCall
   };
 }
 
-export function tabFromPrompt(text: string, images: Record<string, string>): ComposerInputTab {
+export function tabFromPrompt(text: string, images: Record<string, string>, todoId?: string): ComposerInputTab {
   const tab = createInputTab();
   tab.text = text;
+  tab.todoId = todoId;
   for (const [token, path] of Object.entries(images)) {
     const n = Number(token);
     if (!Number.isFinite(n) || !path) continue;
@@ -197,18 +214,22 @@ export function tabFromPrompt(text: string, images: Record<string, string>): Com
 // this one's parked copy and is overwritten when that window next saves. A tab
 // mounted here — the ordinary case — goes through the callback instead and is
 // never affected.
+//
+// `todoId` names the to-do the prompt is (todoTab.ts).
 export function deliverPromptDraft(
   terminalId: string,
   historyKey: string,
   text: string,
   images: Record<string, string>,
+  todoId?: string,
 ): void {
   const cb = inboundPromptSubs.get(terminalId);
   if (cb) {
-    cb(text, images);
+    cb(text, images, todoId);
     return;
   }
-  const tab = tabFromPrompt(text, images);
+  showDraftOnPhone(terminalId, text, todoId);
+  const tab = tabFromPrompt(text, images, todoId);
   // A tab old enough to predate history keys falls back to its pty id, which Rust
   // re-mints every launch — durable storage under that key would resurface this
   // prompt in whatever tab inherits the id next, so it stays in memory only.

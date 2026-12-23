@@ -70,6 +70,7 @@ mod conversation;
 mod copy_scripts;
 mod dialog;
 mod dictation;
+mod drafts;
 mod duplicate;
 mod file_write;
 mod generate;
@@ -289,6 +290,7 @@ const PHONE_FEATURES: &[&str] = &[
     todos::FEATURE,
     todos::NEXT_ON_FEATURE,
     todos::RUN_IN_TAB_FEATURE,
+    todos::RUN_OPEN_TAB_FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
@@ -444,15 +446,6 @@ impl Ring {
     }
 }
 
-// The plain text of a terminal composer's active input, mirrored between the
-// desktop and paired phones. `rev` is the globally monotonic revision the entry
-// was last written at (see `draft_rev`), so a stale frame is dropped and a
-// re-created draft never appears older than a prior clear.
-struct DraftEntry {
-    text: String,
-    rev: u64,
-}
-
 #[derive(Default)]
 struct HubInner {
     spent_code: Mutex<Option<spent_code::SpentCode>>,
@@ -495,16 +488,7 @@ struct HubInner {
     // Live terminal id -> tab emoji (from the frontend tab tree), so the phone can
     // show the same per-terminal tab icon the desktop does. Empty when unset.
     emojis: Mutex<HashMap<String, String>>,
-    // Live terminal id -> the composer's active-input draft text, synced both ways
-    // between the desktop composer and paired phones. Cleared when the text goes
-    // empty; the seed carries the stored draft so a reconnecting/opening phone
-    // restores it.
-    drafts: Mutex<HashMap<String, DraftEntry>>,
-    // Monotonic revision stamped on every draft write (desktop or phone). Global
-    // rather than per-terminal so a draft that was cleared and later re-typed still
-    // gets a strictly larger rev than the clear, keeping last-writer-wins ordering
-    // even though the cleared entry was removed from the map.
-    draft_rev: AtomicU64,
+    drafts: Mutex<drafts::Drafts>,
     // project -> the ORDERED terminal ids in that project's tab tree (desktop tab
     // order), replaced on each frontend push. The phone's terminal list is emitted
     // in this order and scoped to it (intersected with live PTYs), so it matches
@@ -1078,28 +1062,6 @@ pub(crate) fn broadcast_frame(app: &AppHandle, val: Value) {
     if let Some(hub) = app.try_state::<RemoteHub>() {
         broadcast(hub.inner(), val);
     }
-}
-
-/// Record a composer draft for a terminal and return the revision to broadcast.
-/// Non-empty text is stored; empty text clears the entry (and returns `None` when
-/// there was nothing to clear, so callers skip a pointless broadcast). Every real
-/// write consumes a fresh global revision.
-fn record_draft(hub: &RemoteHub, id: &str, text: &str) -> Option<u64> {
-    let mut map = hub.inner.drafts.lock().unwrap();
-    if text.is_empty() && map.remove(id).is_none() {
-        return None;
-    }
-    let rev = hub.inner.draft_rev.fetch_add(1, Ordering::Relaxed) + 1;
-    if !text.is_empty() {
-        map.insert(
-            id.to_string(),
-            DraftEntry {
-                text: text.to_string(),
-                rev,
-            },
-        );
-    }
-    Some(rev)
 }
 
 /// Fan out a terminal's new control owner to paired phones. Called from
@@ -3392,8 +3354,8 @@ fn handle_msg(
                 }
             };
             let mut seed = json!({ "t": "seed", "id": id, "cols": cols, "rows": rows, "data": data, "off": off, "reset": reset, "owner": crate::control::owner_json(&owner) });
-            if let Some(d) = hub.inner.drafts.lock().unwrap().get(&id) {
-                seed["draft"] = json!({ "text": d.text, "rev": d.rev });
+            if let Some(draft) = drafts::held(hub, &id) {
+                seed["draft"] = draft;
             }
             send(ws, seed)?;
             if chat {
@@ -3815,14 +3777,10 @@ fn handle_msg(
         "composerDraft" => {
             if let Some(id) = str_field("id") {
                 let text = str_field("text").unwrap_or_default();
-                if let Some(rev) = record_draft(hub, &id, &text) {
-                    broadcast(
-                        hub,
-                        json!({ "t": "composerDraft", "id": id, "text": text, "rev": rev, "origin": device_id }),
-                    );
+                if let Some(draft) = drafts::mirror(hub, &id, &text, None, device_id) {
                     let _ = app.emit(
                         "remote-composer-draft",
-                        json!({ "id": id, "text": text, "rev": rev }),
+                        json!({ "id": id, "text": text, "rev": draft["rev"] }),
                     );
                 }
             }
@@ -7179,19 +7137,18 @@ pub fn remote_set_terminal_labels(
 }
 
 /// The desktop composer pushes its active-input text here (debounced) so paired
-/// phones mirror it. Stores the draft, then broadcasts it to every client tagged
-/// `origin: "mac"` so the phone knows the change is not its own echo.
+/// phones mirror it, with the to-do the prompt is, if any.
 #[tauri::command]
-pub fn remote_set_composer_draft(hub: State<'_, RemoteHub>, id: String, text: String) {
+pub fn remote_set_composer_draft(
+    hub: State<'_, RemoteHub>,
+    id: String,
+    text: String,
+    todo: Option<String>,
+) {
     if id.is_empty() {
         return;
     }
-    if let Some(rev) = record_draft(&hub, &id, &text) {
-        broadcast(
-            &hub,
-            json!({ "t": "composerDraft", "id": id, "text": text, "rev": rev, "origin": "mac" }),
-        );
-    }
+    drafts::mirror(&hub, &id, &text, Some(&todo.unwrap_or_default()), "mac");
 }
 
 /// Async (like every command below that touches the config file) so a save that

@@ -1,19 +1,43 @@
 import type { AgentState } from "./agentStatus";
-import { projectAgentRows } from "./sidebarAgents";
+import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import { useAppStore } from "./store/app";
+import { useTerminalTargets } from "./store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
 import { updateTodo, useTodos } from "./store/todos";
-import { readTodoTabRef, type Todo } from "./todos";
+import { tabHoldingTodo } from "./todoTab";
+import { readTodoTabRef, todoTabClosed, type Todo } from "./todos";
 
 // A run whose agent never got a tab (the project couldn't open it) goes back
 // to To do after this long.
 const NO_TAB_MS = 2 * 60 * 1000;
-// A closed tab isn't taken for a finished run until the run is this old: the
-// tab list can lag the moment it opened.
+// A closed tab isn't taken for a finished run until the run is this old, nor
+// does a to-do waiting in one let go before: the tab list can lag the moment a
+// tab opened, and is empty while its project restores its tabs.
 const CLOSED_GRACE_MS = 15 * 1000;
+// A turn is the run's own when it began no earlier than this before the run
+// did: a to-do sent to a tab is marked running a moment after it's sent.
+const TURN_SLACK_MS = 10 * 1000;
+// How long the end of a turn that was under way when the to-do was sent waits
+// for the agent to start on the to-do, which it took as its next prompt.
+const NEXT_TURN_MS = 20 * 1000;
+
+type TabTurn = Pick<SidebarAgentRow, "state" | "since" | "until">;
+
+// What a tab's turn says about a run. A tab that was open before the to-do was
+// sent there may still show the turn before it: one that ended earlier isn't
+// the run's unless the agent was seen at work since (a paired computer's clock
+// can be behind), nor is a problem that was showing already.
+export function runState(turn: TabTurn, runAt: number, now: number, sawWork: boolean): AgentState | null {
+  const before = turn.since !== null && turn.since < runAt - TURN_SLACK_MS;
+  if (turn.state === "error") return before ? null : "error";
+  if (turn.state !== "done") return turn.state;
+  const until = turn.until ?? now;
+  if (until < runAt) return sawWork ? "done" : null;
+  return before && now - until < NEXT_TURN_MS ? null : "done";
+}
 
 export interface RunSighting {
-  // The agent's state in the to-do's tab, when it reports one.
+  // The agent's state in the to-do's tab, when it reports one for this run.
   state: AgentState | null;
   // Whether that tab is still open; null when nothing says.
   tabOpen: boolean | null;
@@ -39,20 +63,31 @@ function sighting(todo: Todo, worked: Set<string>, now: number): RunSighting | n
   const project = useAppStore.getState().projects.find((p) => p.name === ref.project);
   const titles = knownTabTitles(ref.project);
   const row = project ? projectAgentRows(project, now, titles ?? {}).find((r) => r.terminalId === ref.tab) : undefined;
-  const state = row?.state ?? null;
+  const state = row ? runState(row, todo.runAt, now, worked.has(todo.id)) : null;
   if (state === "working" || state === "needs-you") worked.add(todo.id);
   return { state, tabOpen: titles ? ref.tab in titles : null, sawWork: worked.has(todo.id) };
 }
 
-// Follows every running to-do's agent from the stores the sidebar reads. Does
-// nothing while no to-do runs, or while what it reads hasn't changed; the
-// timer re-reads anyway, since a run's grace periods pass with time alone.
+// The to-dos waiting unsent in the prompt box of a tab that is no longer open.
+export function strandedTodos(items: Todo[], openTabs: Record<string, Record<string, string>>): Todo[] {
+  return items.filter((t) => t.status === "todo" && todoTabClosed(t.tab, openTabs));
+}
+
+// Follows every running to-do's agent from the stores the sidebar reads, and the
+// waiting ones whose tab is gone: to the tab that came back in its place after a
+// restart, or out of a tab that was closed. Runs are looked at only when
+// what it reads has changed; the timer re-reads anyway, since grace periods pass
+// with time alone.
 export function watchTodoRuns(): () => void {
   const worked = new Set<string>();
   const asked = new Set<string>();
+  // When each stranded to-do was first seen so, and those being placed anew.
+  const stranded = new Map<string, number>();
+  const placing = new Set<string>();
   let inputs: unknown[] = [];
   const check = (force = false) => {
     const { items } = useTodos.getState();
+    place(items);
     const running = items.filter((t) => t.status === "running");
     const live = new Set(running.map((t) => t.id));
     for (const set of [worked, asked]) for (const id of set) if (!live.has(id)) set.delete(id);
@@ -69,11 +104,28 @@ export function watchTodoRuns(): () => void {
       void updateTodo(todo.id, { status: verdict }).catch(() => asked.delete(todo.id));
     }
   };
+  const place = (items: Todo[]) => {
+    const gone = strandedTodos(items, useTerminalTitles.getState().byProject);
+    for (const id of stranded.keys()) if (!gone.some((t) => t.id === id)) stranded.delete(id);
+    const now = Date.now();
+    for (const { id } of gone) {
+      const since = stranded.get(id) ?? now;
+      stranded.set(id, since);
+      if (placing.has(id)) continue;
+      const tab = tabHoldingTodo(id);
+      if (!tab && now - since < CLOSED_GRACE_MS) continue;
+      placing.add(id);
+      void updateTodo(id, { tab })
+        .catch(() => undefined)
+        .finally(() => placing.delete(id));
+    }
+  };
   check();
   const stops = [
     useAppStore.subscribe((s, prev) => s.projects !== prev.projects && check()),
     useTodos.subscribe((s, prev) => s.items !== prev.items && check()),
     useTerminalTitles.subscribe((s, prev) => s.byProject !== prev.byProject && check()),
+    useTerminalTargets.subscribe((s, prev) => s.byProject !== prev.byProject && check()),
   ];
   const timer = setInterval(() => check(true), 30 * 1000);
   return () => {

@@ -98,3 +98,20 @@ fn the_json_keeps_the_apps_fields_and_adds_the_section() {
     assert_eq!(held["title"], "held0000-1 title");
     assert_eq!(held["nextOn"], "2026-12-29");
 }
+
+#[test]
+fn a_todo_waiting_in_a_tabs_prompt_box_says_so() {
+    let item = |status: &str, tab: &str| {
+        json!({ "id": "aaaa0000-1", "project": "app", "text": "Fix the cart", "status": status,
+                "agent": "claude", "tab": tab, "createdAt": 1, "runAt": 1 })
+    };
+    let todos = read(&json!([
+        item("todo", "app|app-3"),
+        item("todo", ""),
+        item("running", "app|app-3"),
+    ]));
+    let states: Vec<String> = todos.iter().map(|t| t.state(TODAY, 1)).collect();
+    assert_eq!(states[0], "waiting in a tab");
+    assert!(states[1].starts_with("added "), "{}", states[1]);
+    assert!(states[2].starts_with("claude started "), "{}", states[2]);
+}

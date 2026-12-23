@@ -14,7 +14,7 @@ vi.mock("../../store/terminalTargets", () => ({
   },
 }));
 
-const { agentTargets, sendReviewComments } = await import("./sendReviewComments");
+const { sendReviewComments } = await import("./sendReviewComments");
 
 const claude: TerminalTargetInfo = { id: "t1", label: "", emoji: "", historyKey: "h1", agent: "claude" };
 
@@ -73,12 +73,5 @@ describe("sendReviewComments", () => {
     sent.ok = false;
     expect(sendReviewComments("p", claude)).toBe(false);
     expect(projectComments("p")).toHaveLength(1);
-  });
-
-  it("offers only tabs whose agent is still running", () => {
-    const shell = { ...claude, id: "t2", agent: "" };
-    const ended = { ...claude, id: "t3", ended: true };
-    expect(agentTargets([claude, shell, ended]).map((t) => t.id)).toEqual(["t1"]);
-    expect(agentTargets(undefined)).toEqual([]);
   });
 });

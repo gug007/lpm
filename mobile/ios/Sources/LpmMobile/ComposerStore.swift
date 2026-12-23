@@ -51,10 +51,15 @@ struct Attachment: Identifiable {
 /// (the tab strip), each edited independently.
 struct ComposerTab: Identifiable {
     let id = UUID()
-    var text: String = ""
+    var text: String = "" {
+        didSet { if todo != nil, text.allSatisfy(\.isWhitespace) { todo = nil } }
+    }
     var attachments: [Attachment] = []
     /// The sent prompt this one takes the place of.
     var editing: ComposerEditing?
+    /// The to-do this prompt is, put in the tab's prompt box to be read and sent:
+    /// sending it runs that to-do. A prompt that was cleared is nobody's.
+    var todo: String?
 
     var preview: String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -228,6 +233,7 @@ final class ComposerStore: ObservableObject {
         tabs = other.tabs.map { old in
             var tab = ComposerTab()
             tab.text = old.text
+            tab.todo = old.todo
             tab.attachments = old.attachments.filter { $0.macPath != nil }
             return tab
         }
@@ -423,17 +429,19 @@ final class ComposerStore: ObservableObject {
     /// Apply a draft mirrored from the Mac. Drops a stale/own-echo frame, and — when
     /// the user is focused and typing here — yields to them. A `seed`-carried draft
     /// only fills the active input when it's empty, so a reconnect never clobbers a
-    /// prompt in progress.
-    func applyRemoteDraft(text: String, rev: Int, origin: String, isSeed: Bool) {
+    /// prompt in progress. `todo` is the to-do the prompt is, if it is one.
+    func applyRemoteDraft(text: String, rev: Int, origin: String, isSeed: Bool, todo: String?) {
         if rev <= lastAppliedDraftRev { return }
         lastAppliedDraftRev = rev
         if let mine = model?.selfDeviceId, !mine.isEmpty, origin == mine { return }
         if isEditorFocused, Date().timeIntervalSince(lastLocalEditAt) < 1.5 { return }
-        if isSeed, !(tabs.indices.contains(activeIndex) && tabs[activeIndex].text.isEmpty) { return }
+        guard tabs.indices.contains(activeIndex) else { return }
+        if isSeed, !tabs[activeIndex].text.isEmpty, tabs[activeIndex].text != text { return }
         draftSendWork?.cancel()
         draftSendWork = nil
         applyingRemote = true
-        setText(text, tabId: activeTab.id)
+        tabs[activeIndex].text = text
+        tabs[activeIndex].todo = todo
         applyingRemote = false
     }
 

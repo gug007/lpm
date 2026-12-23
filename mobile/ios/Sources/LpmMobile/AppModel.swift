@@ -1854,12 +1854,14 @@ final class AppModel {
     /// false — so the composer keeps the text — when it can't go out now: no live
     /// link (keystrokes are never replayed later), a link still being checked
     /// after the app came back, or no screen showing the terminal. With `stay`, the
-    /// terminal's chat doesn't scroll to it.
-    func submit(_ id: String, _ text: String, stay: Bool = false) -> Bool {
+    /// terminal's chat doesn't scroll to it. `todo` is the to-do the message is, put
+    /// in this tab's prompt box: it shows Running here.
+    func submit(_ id: String, _ text: String, stay: Bool = false, todo: String? = nil) -> Bool {
         guard connection == .ready, client?.isVerifying != true, endedTerminals[id] == nil,
               let screen = terminalScreens.current(id) else { return false }
         screen.submit(runsOpenCode(id) ? OpenCodePrompt.shutFileList(text) : text)
         conversations.noteSent(id, text, stay: stay)
+        if let todo { todos.noteSent(todo, in: id) }
         return true
     }
 
@@ -3504,8 +3506,8 @@ final class AppModel {
             self.transformRoutes[reqId] = nil
             if let termId { self.composerStores[termId]?.finishTransform(reqId: reqId, ok: ok) }
         }
-        c.onComposerDraft = { [weak self] id, text, rev, origin, isSeed in
-            self?.composerStores[id]?.applyRemoteDraft(text: text, rev: rev, origin: origin, isSeed: isSeed)
+        c.onComposerDraft = { [weak self] id, text, rev, origin, isSeed, todo in
+            self?.composerStores[id]?.applyRemoteDraft(text: text, rev: rev, origin: origin, isSeed: isSeed, todo: todo)
         }
         c.onServices = { [weak self] project, running, services, error in
             guard let self, error == nil else { return }

@@ -119,6 +119,12 @@ class ComposerStore internal constructor(
         s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(editing = edit) })
     }
 
+    /** Ties the prompt on screen to the to-do it is, taken back into the field. */
+    fun nameTodo(todo: String?) = update { s ->
+        if (s.activeIndex !in s.tabs.indices) return@update s
+        s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(todo = todo) })
+    }
+
     /**
      * Cancel on an edit: the message box goes back to what it held before the prompt came
      * in, as the desktop's Cancel puts the bubble back.
@@ -159,7 +165,7 @@ class ComposerStore internal constructor(
 
     private fun writeActive(text: String) = update { s ->
         if (s.activeIndex !in s.tabs.indices) return@update s
-        s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(text = text) })
+        s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.saying(text) })
     }
 
     // MARK: tabs
@@ -194,6 +200,7 @@ class ComposerStore internal constructor(
         val tabs = other.current.tabs.map { old ->
             ComposerTab(
                 text = old.text,
+                todo = old.todo,
                 attachments = old.attachments.filter {
                     it.macPath != null
                 }
@@ -238,24 +245,33 @@ class ComposerStore internal constructor(
      * Apply a draft mirrored from the Mac. Drops a stale frame or this phone's own
      * echo, yields to someone focused and typing here, and a draft carried by a
      * `seed` only fills an empty input, so a reconnect never clobbers a prompt in
-     * progress.
+     * progress. [todo] is the to-do the prompt is, if it is one.
      */
-    fun applyRemoteDraft(text: String, rev: Int, origin: String, isSeed: Boolean) {
+    fun applyRemoteDraft(
+        text: String,
+        rev: Int,
+        origin: String,
+        isSeed: Boolean,
+        todo: String? = null
+    ) {
         if (rev <= lastAppliedDraftRev) return
         lastAppliedDraftRev = rev
         val mine = link.selfDeviceId
         if (!mine.isNullOrEmpty() && origin == mine) return
         if (isEditorFocused && now() - lastLocalEditAt < TYPING_GRACE_MS) return
-        if (isSeed && current.tabs.getOrNull(current.activeIndex)?.text?.isEmpty() != true) return
+        val typed = current.tabs.getOrNull(current.activeIndex)?.text ?: return
+        if (isSeed && typed.isNotEmpty() && typed != text) return
         draftSend?.cancel()
         draftSend = null
-        setText(text, current.activeTab.id)
+        update { s ->
+            s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(text = text, todo = todo) })
+        }
     }
 
     /** Write text to a tab by id; dropped if the tab is gone. */
     internal fun setText(text: String, tabId: String?) = update { s ->
         val index = s.tabs.indexOfFirst { it.id == tabId }
-        if (index < 0) s else s.copy(tabs = s.tabs.replaced(index) { it.copy(text = text) })
+        if (index < 0) s else s.copy(tabs = s.tabs.replaced(index) { it.saying(text) })
     }
 
     /** The terminal went away or the session ended: stop timers and uploads, drop copies. */

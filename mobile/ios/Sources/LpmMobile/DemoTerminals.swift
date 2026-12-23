@@ -44,7 +44,7 @@ extension DemoServer {
                 "data": term.buffer, "owner": self.demoOwner,
             ]
             if let draft = self.world.composerDrafts[id], !draft.text.isEmpty {
-                reply["draft"] = ["text": draft.text, "rev": draft.rev]
+                reply["draft"] = draft.wire
             }
             self.push(reply)
             self.pushTerminalRun(id)
@@ -178,12 +178,10 @@ extension DemoServer {
         register("composerDraft") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }
             let text = o["text"] as? String ?? ""
-            self.world.composerDraftRev += 1
-            let rev = self.world.composerDraftRev
-            if text.isEmpty { self.world.composerDrafts[id] = nil }
-            else { self.world.composerDrafts[id] = DemoWorld.ComposerDraft(text: text, rev: rev) }
-            self.push(["t": "composerDraft", "id": id, "text": text,
-                       "rev": rev, "origin": DemoServer.deviceId])
+            let held = self.world.composerDrafts[id]?.todo
+            let blank = text.allSatisfy(\.isWhitespace)
+            self.mirrorDraft(id, text, from: DemoServer.deviceId, todo: blank ? nil : held)
+            if blank, let held { self.letTodoGo(held, from: id) }
         }
         register("transform") { [weak self] o in
             guard let self else { return }
@@ -946,6 +944,14 @@ extension DemoServer {
 
     private func setBuffer(_ id: String, _ text: String) {
         updateTerminal(id) { $0.buffer = text }
+    }
+
+    /// What a tab's prompt box holds, changed on `origin` and mirrored to every device.
+    func mirrorDraft(_ id: String, _ text: String, from origin: String, todo: String?) {
+        world.composerDraftRev += 1
+        let draft = DemoWorld.ComposerDraft(text: text, rev: world.composerDraftRev, todo: todo)
+        world.composerDrafts[id] = text.isEmpty ? nil : draft
+        push(draft.wire.merging(["t": "composerDraft", "id": id, "origin": origin]) { _, new in new })
     }
 
     func demoTerminal(_ id: String) -> DemoWorld.Terminal? {

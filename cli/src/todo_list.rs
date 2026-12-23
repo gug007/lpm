@@ -26,12 +26,14 @@ pub struct Todo {
     pub text: String,
     status: String,
     agent: String,
+    /// The tab it runs in, or waits in to be sent; "" for none.
+    pub tab: String,
     /// The day it waits for, "YYYY-MM-DD", or "" for any day.
     next_on: String,
     /// The day it moved to the top, its own having come.
     came_up: String,
     created_at: i64,
-    updated_at: i64,
+    pub updated_at: i64,
     pub run_at: i64,
     done_at: i64,
     rank: i64,
@@ -58,6 +60,7 @@ pub fn read(items: &Value) -> Vec<Todo> {
                 text: text("text"),
                 status: text("status"),
                 agent: text("agent"),
+                tab: text("tab"),
                 next_on: text("nextOn"),
                 came_up: text("cameUp"),
                 created_at: num("createdAt"),
@@ -88,6 +91,11 @@ impl Todo {
         }
     }
 
+    /// Unsent in an open tab's prompt box (`lpm todo run --tab`).
+    fn waits_in_tab(&self) -> bool {
+        self.status == "todo" && !self.tab.is_empty()
+    }
+
     fn held(&self) -> bool {
         self.status == "todo" && !self.next_on.is_empty()
     }
@@ -107,6 +115,7 @@ impl Todo {
             "review" => format!("{} finished", self.agent),
             "running" => format!("{} started {}", self.agent, relative(self.run_at, now)),
             "done" => format!("done {}", relative(self.done_at, now)),
+            _ if self.waits_in_tab() => "waiting in a tab".into(),
             _ if self.held() => format!("next on {}", day_label(&self.next_on, today)),
             _ if self.came_up == today => "for today".into(),
             _ => format!("added {}", relative(self.created_at, now)),

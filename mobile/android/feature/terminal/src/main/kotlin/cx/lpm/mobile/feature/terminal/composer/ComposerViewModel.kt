@@ -516,7 +516,16 @@ class ComposerViewModel @AssistedInject constructor(
         way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend)
     ): Boolean {
-        if (!dispatch(body, onSend, way, reply)) return false
+        if (!dispatch(
+                body,
+                onSend,
+                way,
+                reply,
+                todo = store?.current?.activeTab?.todo
+            )
+        ) {
+            return false
+        }
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
@@ -530,14 +539,16 @@ class ComposerViewModel @AssistedInject constructor(
     /**
      * Sends a prompt, or has it wait on the Mac, or with [waits] on the phone; false when it
      * can't go. Every message sent now comes through here, and while the agent's question
-     * waits it stays, as Enter in the terminal would pick the highlighted answer.
+     * waits it stays, as Enter in the terminal would pick the highlighted answer. [todo] is
+     * the to-do the prompt is, which runs once it's sent.
      */
     private fun dispatch(
         body: String,
         onSend: ((String) -> Unit)?,
         way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend),
-        waits: Boolean = true
+        waits: Boolean = true,
+        todo: String? = null
     ): Boolean {
         if (way != SendWay.WhenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
         when {
@@ -548,9 +559,9 @@ class ComposerViewModel @AssistedInject constructor(
                 return askAnswer.hold()
             }
 
-            sendNow(body, onSend, stay = way == SendWay.Staying) -> noteSent(body)
+            sendNow(body, onSend, stay = way == SendWay.Staying, todo) -> noteSent(body)
 
-            waits && waiting.queueIfAway(body) -> Unit
+            waits && waiting.queueIfAway(body, todo) -> Unit
 
             else -> {
                 warning.value = R.string.composer_not_sent
@@ -560,7 +571,12 @@ class ComposerViewModel @AssistedInject constructor(
         return true
     }
 
-    private fun sendNow(text: String, onSend: ((String) -> Unit)?, stay: Boolean): Boolean {
+    private fun sendNow(
+        text: String,
+        onSend: ((String) -> Unit)?,
+        stay: Boolean,
+        todo: String?
+    ): Boolean {
         if (onSend != null) {
             onSend(text)
             return true
@@ -568,7 +584,7 @@ class ComposerViewModel @AssistedInject constructor(
         val agent = conversations?.state?.value?.openAgents?.get(target.termId)
             ?.takeIf { inChat.value && it.working && terminalCli() == "claude" }
         val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
-        return terminals?.submit(target.termId, sent, stay) == true
+        return terminals?.submit(target.termId, sent, stay, todo) == true
     }
 
     /** /rewind or /status sent while the tab shows its chat, which answers it there. */

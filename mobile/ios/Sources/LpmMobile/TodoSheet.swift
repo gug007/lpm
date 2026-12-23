@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One to-do, opened from the list: its prompt, and Run with the agent and
-/// place picked — or, once it has run, its tab and Done.
+/// place picked, or Send to a tab that's open — or, once it has run, its tab
+/// and Done.
 struct TodoSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,11 +11,21 @@ struct TodoSheet: View {
 
     @State private var agent = ""
     @State private var place = "here"
+    @State private var openTab = ""
+    @State private var sendNow = false
     @State private var preview: FilePreviewTarget?
 
+    private static let openTabPlace = "tab"
     private static let places: [(id: String, label: String)] = [
         ("here", "New Tab"), ("copy", "Duplicate"), ("worktree", "Worktree"),
     ]
+
+    private var places: [(id: String, label: String)] {
+        model.todos.sendsToOpenTabs ? Self.places + [(Self.openTabPlace, "Open Tab")] : Self.places
+    }
+
+    private var toOpenTab: Bool { place == Self.openTabPlace }
+    private var agentTabs: [TerminalInfo] { model.agentTabs(todo.project) }
 
     private var macName: String { model.link.macLabel }
 
@@ -55,6 +66,7 @@ struct TodoSheet: View {
                     }
                 }
                 if todo.status == .todo && !todo.project.isEmpty {
+                    if let ref = latest.waitingTab { waitingSection(ref) }
                     runSections
                 } else if todo.status == .todo {
                     Section {
@@ -79,8 +91,19 @@ struct TodoSheet: View {
                 if model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
                 if agent.isEmpty { agent = agents.first?.id ?? "claude" }
             }
+            // Only once they're needed: the Mac answers by starting the project's
+            // saved tabs again when it hasn't yet.
+            .onChange(of: toOpenTab) { _, picking in
+                if picking { model.loadTerminals(todo.project) }
+            }
+            .onChange(of: latest.waitingTab?.project, initial: true) { _, project in
+                if let project { model.loadTerminals(project) }
+            }
             .onChange(of: agents.map(\.id)) { _, ids in
                 if !ids.contains(agent) { agent = ids.first ?? agent }
+            }
+            .onChange(of: agentTabs.map(\.id), initial: true) { _, ids in
+                if !ids.contains(openTab) { openTab = ids.first ?? "" }
             }
             .todoErrorAlert(model.todos)
             .sheet(item: $preview) { FilePreviewSheet(target: $0).environment(model) }
@@ -102,35 +125,76 @@ struct TodoSheet: View {
     }
 
     @ViewBuilder private var runSections: some View {
-        Section("Run With") {
-            if agents.isEmpty {
-                ProgressView()
-            } else {
-                Picker("Agent", selection: $agent) {
-                    ForEach(agents) { Text($0.label).tag($0.id) }
+        if toOpenTab {
+            openTabSection
+        } else {
+            Section("Run With") {
+                if agents.isEmpty {
+                    ProgressView()
+                } else {
+                    Picker("Agent", selection: $agent) {
+                        ForEach(agents) { Text($0.label).tag($0.id) }
+                    }
                 }
             }
         }
         Section("Where") {
             Picker("Where", selection: $place) {
-                ForEach(Self.places, id: \.id) { Text($0.label).tag($0.id) }
+                ForEach(places, id: \.id) { Text($0.label).tag($0.id) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
         }
     }
 
+    /// The project's open agent tabs, as the Mac's "Send to an open tab" lists them.
+    @ViewBuilder private var openTabSection: some View {
+        Section {
+            if model.terminals[todo.project] == nil {
+                ProgressView()
+            } else if agentTabs.isEmpty {
+                Text("No agent tab is open yet. Run the to-do to start one.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("Tab", selection: $openTab) {
+                    ForEach(agentTabs) { Text($0.label).tag($0.id) }
+                }
+                Toggle("Send Now", isOn: $sendNow)
+            }
+        } header: {
+            Text("Send To")
+        } footer: {
+            if !agentTabs.isEmpty {
+                Text(sendNow ? "It goes to the tab's agent at once."
+                             : "It waits in the tab's prompt box. Read it there, then send it to run it.")
+            }
+        }
+    }
+
+    private func waitingSection(_ ref: (project: String, tab: String)) -> some View {
+        Section {
+            Button("Open Tab") { onOpenTab(ref) }
+        } footer: {
+            Text("Waiting in \(model.todoTabName(ref)), unsent. Send it there to run it.")
+        }
+    }
+
     private var runButton: some View {
         Button {
-            model.todos.run(todo, agent: agent, place: place)
+            if toOpenTab {
+                model.todos.run(todo, openTab: openTab, send: sendNow)
+            } else {
+                model.todos.run(todo, agent: agent, place: place)
+            }
             dismiss()
         } label: {
-            Label("Run on \(macName)", systemImage: "play.fill")
+            Label(toOpenTab ? "Send to an Open Tab" : "Run on \(macName)",
+                  systemImage: toOpenTab ? "arrowshape.turn.up.right.fill" : "play.fill")
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent)
-        .disabled(agent.isEmpty || !model.link.isReady)
+        .disabled((toOpenTab ? openTab.isEmpty : agent.isEmpty) || !model.link.isReady)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .background(.bar)

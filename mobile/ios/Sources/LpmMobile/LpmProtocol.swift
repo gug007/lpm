@@ -887,6 +887,12 @@ enum Wire {
         json(["t": "todoRun", "id": id, "agent": agent, "tab": tab])
     }
 
+    /// For a tab that's open: the Mac puts it in the tab's prompt box, or with
+    /// `send` hands it to the tab's agent.
+    static func todoRun(id: String, openTab: String, send: Bool) -> String {
+        json(["t": "todoRun", "id": id, "where": "tab", "tab": openTab, "send": send])
+    }
+
     // MARK: lock or sleep (a Mac whose `features` has "power")
 
     static func power() -> String { json(["t": "power"]) }
@@ -1151,7 +1157,7 @@ enum Wire {
         // position after `data` (nil from a Mac too old to send one, which turns
         // stream tracking off). See `output`.
         case seed(id: String, cols: Int, rows: Int, data: String, owner: ControlOwner?,
-                  draftText: String?, draftRev: Int, off: Int?, reset: Bool)
+                  draftText: String?, draftRev: Int, draftTodo: String?, off: Int?, reset: Bool)
         case control(id: String, owner: ControlOwner?)
         // `off` is the byte-stream position after this chunk, so the phone can tell
         // a chunk a seed already covered from one that follows a dropped frame.
@@ -1331,8 +1337,9 @@ enum Wire {
         case transformDone(reqId: String, ok: Bool)
         // A composer draft mirrored from the Mac. `origin` is "mac" for a
         // desktop-typed draft or the sending phone's deviceId (so we drop our own
-        // echo); `rev` is the monotonic revision for stale-frame rejection.
-        case composerDraft(id: String, text: String, rev: Int, origin: String)
+        // echo); `rev` is the monotonic revision for stale-frame rejection; `todo`
+        // the to-do the prompt is, if it is one.
+        case composerDraft(id: String, text: String, rev: Int, origin: String, todo: String?)
         case services(project: String, running: Bool, services: [ServiceInfo], error: String?)
         case serviceLogs(project: String, paneIndex: Int, text: String?, error: String?)
         // A polled background-action snapshot; `snapshot` is nil once the run has
@@ -1632,6 +1639,7 @@ enum Wire {
                              owner: ControlOwner(obj["owner"]),
                              draftText: draft?["text"] as? String,
                              draftRev: draft?["rev"] as? Int ?? 0,
+                             draftTodo: draft?["todo"] as? String,
                              off: obj["off"] as? Int,
                              reset: obj["reset"] as? Bool ?? true)
             case "control":
@@ -2022,7 +2030,8 @@ enum Wire {
                 return .composerDraft(id: obj["id"] as? String ?? "",
                                       text: obj["text"] as? String ?? "",
                                       rev: obj["rev"] as? Int ?? 0,
-                                      origin: obj["origin"] as? String ?? "")
+                                      origin: obj["origin"] as? String ?? "",
+                                      todo: obj["todo"] as? String)
             case "services":
                 let ok = obj["ok"] as? Bool ?? false
                 return .services(project: obj["project"] as? String ?? "",

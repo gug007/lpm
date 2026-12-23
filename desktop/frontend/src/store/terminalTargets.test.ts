@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onPromptSent } from "../conversation/pending";
-import { provideDeliverToPane, registerProjectSubmit, sendToTerminal } from "./terminalTargets";
+import { agentTargets, provideDeliverToPane, registerProjectSubmit, sendToTerminal } from "./terminalTargets";
+
+describe("agentTargets", () => {
+  it("offers only tabs whose agent is still running", () => {
+    const claude = { id: "t1", label: "", emoji: "", historyKey: "h1", agent: "claude" };
+    const shell = { ...claude, id: "t2", agent: "" };
+    const ended = { ...claude, id: "t3", ended: true };
+    expect(agentTargets([claude, shell, ended]).map((t) => t.id)).toEqual(["t1"]);
+    expect(agentTargets(undefined)).toEqual([]);
+  });
+});
 
 afterEach(() => {
   registerProjectSubmit("__global__", null);

@@ -4,7 +4,7 @@ import { Modal } from "./ui/Modal";
 import { XIcon } from "./icons";
 import { useAppStore } from "../store/app";
 import { useGlobalAgentStatus } from "../store/globalAgentStatus";
-import { useTerminalTargets } from "../store/terminalTargets";
+import { agentTargets, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { derivePaneStatus } from "../hooks/usePaneStatus";
 import { type AgentState } from "../agentStatus";
@@ -34,9 +34,15 @@ interface SendToTerminalModalProps {
   sourceAgent: string;
   busy: boolean;
   onPick: (row: SendTargetRow, mode: SendTargetMode) => void;
+  // The prompt is a to-do (TodoTabPicker): only tabs running an agent are
+  // offered, none to open, and a pick waits in the tab's input to be read first.
+  forTodo?: boolean;
 }
 
 const VERB = { send: "send", move: "move to input" } as const;
+
+const agentTabsOnly = (byProject: Record<string, TerminalTargetInfo[]>) =>
+  Object.fromEntries(Object.entries(byProject).map(([project, tabs]) => [project, agentTargets(tabs)]));
 
 export function SendToTerminalModal({
   open,
@@ -47,6 +53,7 @@ export function SendToTerminalModal({
   sourceAgent,
   busy,
   onPick,
+  forTodo = false,
 }: SendToTerminalModalProps) {
   const hasImages = prompt.imageCount > 0;
   const [query, setQuery] = useState("");
@@ -54,7 +61,8 @@ export function SendToTerminalModal({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const byProject = useTerminalTargets((s) => s.byProject);
+  const everyTab = useTerminalTargets((s) => s.byProject);
+  const byProject = useMemo(() => (forTodo ? agentTabsOnly(everyTab) : everyTab), [forTodo, everyTab]);
   const projects = useAppStore((s) => s.projects);
   const mru = useAppStore((s) => s.mruProjects);
   const globalEntries = useGlobalAgentStatus((s) => s.entries);
@@ -87,7 +95,7 @@ export function SendToTerminalModal({
     };
   }, [open]);
 
-  const newTab = useMemo(() => (open ? newTabAgent(sourceAgent) : undefined), [open, sourceAgent]);
+  const newTab = useMemo(() => (open && !forTodo ? newTabAgent(sourceAgent) : undefined), [open, forTodo, sourceAgent]);
   const groups = useMemo(
     () =>
       buildSendTargets({
@@ -128,7 +136,7 @@ export function SendToTerminalModal({
   // Sending ends in a carriage return; into a permission prompt that is an answer
   // to it, so those tabs lead with the verb that types nothing.
   const primaryFor = (row: SendTargetRow): SendTargetMode =>
-    !row.launch && states.get(row.terminalId) === "needs-you" ? "move" : "send";
+    forTodo || (!row.launch && states.get(row.terminalId) === "needs-you") ? "move" : "send";
 
   // Keep the highlighted row in view as the arrows walk past the fold.
   useEffect(() => {
@@ -171,7 +179,9 @@ export function SendToTerminalModal({
       contentClassName="w-[460px] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
     >
       <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Send to another tab</h3>
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+          {forTodo ? "Send to an open tab" : "Send to another tab"}
+        </h3>
         <button
           type="button"
           onClick={onClose}
@@ -209,7 +219,9 @@ export function SendToTerminalModal({
           <div className="px-4 py-3 text-[13px] text-[var(--text-muted)]">
             {query.trim()
               ? "No matches"
-              : "Nothing to send to yet."}
+              : forTodo
+                ? "No agent tab is open yet. Run the to-do to start one."
+                : "Nothing to send to yet."}
           </div>
         )}
         {groups.map((group, i) => (
@@ -222,7 +234,9 @@ export function SendToTerminalModal({
             <div className="flex items-baseline gap-1.5 px-4 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
               <span className="truncate">{group.projectLabel}</span>
               {group.projectName === sourceProject && (
-                <span className="shrink-0 normal-case tracking-normal">this project</span>
+                <span className="shrink-0 normal-case tracking-normal">
+                  {forTodo ? "the to-do's project" : "this project"}
+                </span>
               )}
               {hostOf(group.projectName) && (
                 <span className="shrink-0 normal-case tracking-normal">
@@ -239,6 +253,7 @@ export function SendToTerminalModal({
                 disabled={busy || blocked(row)}
                 blockedReason={blocked(row) ? MACHINE.AnotherMachine : undefined}
                 primary={primaryFor(row)}
+                otherLabel={forTodo ? "Send now" : undefined}
                 onPick={pick}
                 onHover={() => setCursor(rows.indexOf(row))}
               />

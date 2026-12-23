@@ -171,6 +171,7 @@ mod config_cmds;
 mod config_edit;
 mod configclassify;
 mod configwatch;
+mod conptyhost;
 #[cfg(any(windows, test))]
 mod conptyreply;
 mod control;
