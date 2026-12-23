@@ -23,6 +23,9 @@ import { MainTopBar } from "./components/MainTopBar";
 import { useProjectsSync } from "./hooks/useProjectsSync";
 import { useAmbientAppEvents } from "./hooks/useAppEvents";
 import { useGlobalAgentStatusSync } from "./hooks/useGlobalTerminalStatus";
+import { useKeptTerminals } from "./hooks/useKeptTerminals";
+import { useRowFetchLayout } from "./hooks/useSidebarRowLayout";
+import { layoutShows } from "./sidebarRowLayout";
 import { useProjectWatcher } from "./hooks/useProjectWatcher";
 import { useKeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { useIsFullscreen } from "./hooks/useIsFullscreen";
@@ -96,6 +99,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
 
   const project = projects.find((p) => p.name === projectName);
   useProjectWatcher(project?.root);
+  useKeptTerminals(projects, layoutShows(useRowFetchLayout(), "agents"));
 
   const parentProject = findParentProject(project, projects);
 

@@ -6,7 +6,7 @@
 ; path, and the next lpm start writes them again.
 Var LpmRemoved
 !macro NSIS_HOOK_PREUNINSTALL
-  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro LPM_CLOSE_APP
   ${If} $UpdateMode = 1
   ${OrIf} $EXEDIR == $INSTDIR
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --remove-agent-hooks'
@@ -16,6 +16,7 @@ Var LpmRemoved
     DeleteRegKey HKCU "Software\lpm"
     StrCpy $LpmRemoved 1
   ${EndIf}
+  !insertmacro LPM_END_HELPERS
 !macroend
 
 ; A removal asks why on lpm.cx, unless it runs without a window. The page sends
@@ -42,8 +43,8 @@ Var LpmRemoved
   ${EndIf}
 !macroend
 
-; Kills only the exe at the full path it is given, so a dev build or another
-; copy of lpm keeps running. Tauri's installer passes that path, not a file name.
+; Ends only the exe at the full path it is given, so a dev build or another
+; copy of lpm keeps running.
 Var LpmAppExe
 Var LpmAppKill
 Var LpmAppCount
@@ -113,24 +114,34 @@ FunctionEnd
   !endif
 !macroend
 
-; lpm-cli.exe beside the app runs only as an agent hook or statusline
-; forwarder, which ends in milliseconds; one stuck on a pipe that never closes
-; would keep the file locked. Tauri checks the app right before it writes or
-; deletes the files, so the hook runs end there too, without asking.
-!macro LPM_END_CLI_HOOKS
+; What runs from the app's folder besides the app. lpm-cli.exe runs only as an
+; agent hook or statusline forwarder, which ends in milliseconds; one stuck on a
+; pipe that never closes would keep the file locked. conpty\OpenConsole.exe
+; hosts a terminal the app had to run itself (the rest run from a copy in
+; ~/.lpm/bin), and outlives the app by as long as the terminal's programs take
+; to close. Both end without asking, after the app and right before Tauri
+; writes or deletes the files.
+!macro LPM_END_HELPERS
   StrCpy $LpmAppExe "$INSTDIR\lpm-cli.exe"
+  !insertmacro LPM_APP_PROCESSES 1
+  StrCpy $LpmAppExe "$INSTDIR\conpty\OpenConsole.exe"
   !insertmacro LPM_APP_PROCESSES 1
 !macroend
 
-!macroundef CheckIfAppIsRunning
-!macro CheckIfAppIsRunning executablePath productName
-  nsis_tauri_utils::StrReplace "$(appRunning)" "{{product_name}}" "${productName}"
+; Tauri's own check, which follows each of these hooks, asks the Restart
+; Manager who has the app's exe open. On Windows on ARM that includes the
+; system's x64 translation cache for as long as the app runs, a service no
+; installer may close, and the check gives up with "Insufficient permissions".
+; So the app is closed here first, by its full path, and Tauri's check finds
+; nothing.
+!macro LPM_CLOSE_APP
+  nsis_tauri_utils::StrReplace "$(appRunning)" "{{product_name}}" "${PRODUCTNAME}"
   Pop $R1
-  nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "{{product_name}}" "${productName}"
+  nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "{{product_name}}" "${PRODUCTNAME}"
   Pop $R2
-  nsis_tauri_utils::StrReplace "$(failedToKillApp)" "{{product_name}}" "${productName}"
+  nsis_tauri_utils::StrReplace "$(failedToKillApp)" "{{product_name}}" "${PRODUCTNAME}"
   Pop $R3
-  StrCpy $LpmAppExe "${executablePath}"
+  StrCpy $LpmAppExe "$INSTDIR\${MAINBINARYNAME}.exe"
   !insertmacro LPM_APP_PROCESSES 0
   ${If} $LpmAppCount > 0
     ${IfNot} ${Silent}
@@ -154,5 +165,9 @@ FunctionEnd
       Abort $R3
     ${EndIf}
   ${EndIf}
-  !insertmacro LPM_END_CLI_HOOKS
+  !insertmacro LPM_END_HELPERS
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro LPM_CLOSE_APP
 !macroend

@@ -53,11 +53,13 @@ pub fn start(app: &AppHandle) {
     if keeps_finished(&config::load_settings()) {
         restore(&store, read());
     }
+    super::schedules::restore(&store);
     std::thread::spawn(move || {
         while rx.recv().is_ok() {
             std::thread::sleep(SAVE_AFTER);
             while rx.try_recv().is_ok() {}
             save(&store);
+            super::schedules::save(&store);
         }
     });
     app.listen("status-changed", |_| changed());

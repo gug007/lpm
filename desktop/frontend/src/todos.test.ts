@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runVerdict } from "./todoRunWatch";
+import { runState, runVerdict, strandedTodos } from "./todoRunWatch";
 import {
   moveAnchor,
   placedTodos,
@@ -11,6 +11,7 @@ import {
   todoTabRef,
   todoText,
   todoTitle,
+  waitingTab,
   type Todo,
 } from "./todos";
 
@@ -113,6 +114,46 @@ describe("runs", () => {
     expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 1000)).toBeNull();
     expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 60_000)).toBe("review");
     expect(runVerdict(running, { state: null, tabOpen: null, sawWork: false }, 60_000)).toBeNull();
+  });
+
+  // A to-do sent at 100s to a tab that was open already.
+  const RUN_AT = 100_000;
+
+  it("doesn't take the tab's turn before the to-do for the run's", () => {
+    expect(runState({ state: "done", since: 40_000, until: 60_000 }, RUN_AT, 101_000, false)).toBeNull();
+    expect(runState({ state: "done", since: null, until: 60_000 }, RUN_AT, 101_000, false)).toBeNull();
+    expect(runState({ state: "error", since: 60_000 }, RUN_AT, 101_000, false)).toBeNull();
+  });
+
+  it("takes the turn that began with the to-do", () => {
+    expect(runState({ state: "working", since: 99_000 }, RUN_AT, 101_000, false)).toBe("working");
+    expect(runState({ state: "done", since: 99_000, until: 160_000 }, RUN_AT, 161_000, true)).toBe("done");
+    expect(runState({ state: "done", since: null, until: 160_000 }, RUN_AT, 161_000, false)).toBe("done");
+    expect(runState({ state: "error", since: 130_000 }, RUN_AT, 131_000, true)).toBe("error");
+  });
+
+  it("trusts having seen the agent work over a clock that runs behind", () => {
+    expect(runState({ state: "done", since: 70_000, until: 95_000 }, RUN_AT, 161_000, true)).toBe("done");
+  });
+
+  it("waits for the next turn when one was under way as the to-do was sent", () => {
+    const underWay = { state: "done" as const, since: 40_000, until: 120_000 };
+    expect(runState(underWay, RUN_AT, 125_000, true)).toBeNull();
+    expect(runState(underWay, RUN_AT, 150_000, true)).toBe("done");
+  });
+
+  it("finds the to-dos waiting in a tab that was closed", () => {
+    const waiting = todo({ id: "w", tab: "saas-app|t-3" });
+    const elsewhere = todo({ id: "e", tab: "api|t-1" });
+    const open = { "saas-app": { "t-1": "Claude" } };
+    expect(strandedTodos([waiting, elsewhere, running, todo({ id: "p" })], open)).toEqual([waiting]);
+    expect(strandedTodos([waiting], { "saas-app": { "t-3": "Claude" } })).toEqual([]);
+  });
+
+  it("reads as waiting in its tab until it runs", () => {
+    expect(waitingTab(todo({ tab: "saas-app|t-3" }))).toEqual({ project: "saas-app", tab: "t-3" });
+    expect(waitingTab(todo({}))).toBeNull();
+    expect(waitingTab(running)).toBeNull();
   });
 
   it("goes back to To do when no tab ever opened", () => {

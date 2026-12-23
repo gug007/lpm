@@ -111,11 +111,15 @@ class InboundComposerTest {
     @Test
     fun composerDraft() {
         assertEquals(
-            Inbound.ComposerDraft("t-1", "half a thought", 12, "mac"),
+            Inbound.ComposerDraft("t-1", "half a thought", 12, "mac", null),
             Inbound.parse(
                 """{ "t": "composerDraft", "id": "t-1", "text": "half a thought", "rev": 12, "origin": "mac" }"""
             )
         )
+        val todo = decode<Inbound.ComposerDraft>(
+            """{ "t": "composerDraft", "id": "t-1", "text": "Fix it", "rev": 13, "origin": "mac", "todo": "a" }"""
+        )
+        assertEquals("a", todo.todo)
     }
 
     @Test

@@ -14,13 +14,13 @@ interface ProjectSubpageProps {
   // Controls for the page's content, on a row of their own under the header.
   toolbar?: ReactNode;
   // false when the page lays out its own body under the header (an editor
-  // that fills the height, a list over a docked composer).
+  // that fills the height).
   scroll?: boolean;
   children: ReactNode;
 }
 
-// A project's own page in place of its terminals (Config, Notes, AI
-// Instructions): one header, column and spacing for all of them.
+// A project's own page in place of its terminals (Config, AI Instructions):
+// one header, column and spacing for all of them.
 export function ProjectSubpage({
   back,
   title,

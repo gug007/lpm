@@ -38,6 +38,7 @@ internal val terminalParsers = parsers {
             owner = ControlOwner.parse(o["owner"]),
             draftText = draft?.string("text"),
             draftRev = draft?.int("rev") ?: 0,
+            draftTodo = draft?.string("todo"),
             off = o.long("off"),
             reset = o.bool("reset") ?: true
         )

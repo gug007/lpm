@@ -113,7 +113,7 @@ describe("a card with a problem", () => {
       kind: "limit",
     });
     await act(async () => buttons()[1].click());
-    expect(world.ok).toHaveBeenCalledWith("saas-app", "max2", "tab");
+    expect(world.ok).toHaveBeenCalledWith(["saas-app"], "max2", "tab");
     expect(world.move).toHaveBeenCalledWith("saas-app", ["t1"], "max2");
   });
 

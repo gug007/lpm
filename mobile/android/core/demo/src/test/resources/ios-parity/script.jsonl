@@ -1065,6 +1065,15 @@
 {"at": 105700, "frame": {"t": "shareEdit", "share": "demo-share-1", "op": "stop"}}
 {"at": 105800, "frame": {"t": "todoRun", "id": "todo-new-2", "agent": "claude", "where": "here"}}
 {"at": 105800, "frame": {"t": "tabShares"}}
+{"at": 105900, "frame": {"t": "todoRun", "id": "todo-new-3", "where": "tab", "tab": "nope"}}
+{"at": 105910, "frame": {"t": "todoRun", "id": "todo-new-3", "where": "tab", "tab": "demo-storefront-2"}}
+{"at": 105911, "frame": {"t": "composerDraft", "id": "demo-storefront-2", "text": "Reworded on the phone"}}
+{"at": 105912, "frame": {"t": "sub", "id": "demo-storefront-2"}}
+{"at": 105913, "frame": {"t": "composerDraft", "id": "demo-storefront-2", "text": ""}}
+{"at": 105914, "frame": {"t": "todoRun", "id": "todo-new-3", "where": "tab", "tab": "demo-storefront-2"}}
+{"at": 105920, "frame": {"t": "todoRun", "id": "todo-new-3", "agent": "gemini", "tab": "demo-storefront-2"}}
+{"at": 105921, "frame": {"t": "composerDraft", "id": "demo-storefront-2", "text": ""}}
+{"at": 105930, "frame": {"t": "todoRun", "id": "todo-new-1", "where": "tab", "tab": "demo-storefront-4", "send": true}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Also bump the version"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Then open a PR", "reqId": "q2"}}
 {"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "nope", "text": "Lost"}}

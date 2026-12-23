@@ -7,13 +7,16 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.TodoSection
+import cx.lpm.mobile.core.model.agentTabs
 import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import dagger.assisted.Assisted
@@ -41,6 +44,10 @@ data class TodosUiState(
     val available: Boolean = false,
     /** A to-do can wait for a day on this Mac. */
     val takesDay: Boolean = false,
+    /** This Mac can put a to-do in a tab that's open. */
+    val sendsToOpenTabs: Boolean = false,
+    /** Project name to its open tabs, once the Mac has listed them. */
+    val tabs: Map<String, List<TerminalInfo>> = emptyMap(),
     val loaded: Boolean = false,
     val scope: TodoScope = TodoScope.All,
     val chips: List<TodoChip> = emptyList(),
@@ -59,6 +66,16 @@ data class TodosUiState(
     /** A to-do's project as the list names it: the Inbox, or the project's label. */
     fun projectTitle(name: String): String =
         if (name.isEmpty()) TodoListing.INBOX else projectTitles[name] ?: name
+
+    /**
+     * The open tabs of [project] that run an agent, where a to-do can be sent; null
+     * until the Mac has listed them.
+     */
+    fun agentTabs(project: String): List<TerminalInfo>? = tabs[project]?.agentTabs()
+
+    /** The name of the tab a to-do waits in, when the Mac has listed it. */
+    fun tabName(ref: Pair<String, String>): String? =
+        tabs[ref.first]?.firstOrNull { it.id == ref.second }?.label
 }
 
 /**
@@ -116,11 +133,14 @@ class TodosViewModel @AssistedInject constructor(
         macFacts(s),
         s.store<TodosStore>().state,
         s.store<AgentLaunchStore>().state.map { it.options }.distinctUntilChanged(),
+        s.store<TerminalsStore>().state.map { it.terminals }.distinctUntilChanged(),
         scope
-    ) { mac, todo, agents, shown ->
+    ) { mac, todo, agents, tabs, shown ->
         TodosUiState(
             available = todo.available,
             takesDay = todo.takesDay,
+            sendsToOpenTabs = todo.sendsToOpenTabs,
+            tabs = tabs,
             loaded = todo.loaded,
             scope = shown,
             chips = chips(todo.items, mac.order, mac.titles),
@@ -187,6 +207,15 @@ class TodosViewModel @AssistedInject constructor(
 
     fun run(todo: Todo, agent: String, place: String) {
         todos?.run(todo, agent, place)
+    }
+
+    fun runInOpenTab(todo: Todo, tab: String, send: Boolean) {
+        todos?.runInOpenTab(todo, tab, send)
+    }
+
+    /** Asks the Mac for [project]'s open tabs, for a to-do that can go to one. */
+    fun loadTabs(project: String) {
+        sessions[key.session]?.store<TerminalsStore>()?.loadTerminals(project)
     }
 
     fun clearError() {

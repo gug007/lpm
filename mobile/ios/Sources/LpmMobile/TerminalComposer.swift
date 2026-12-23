@@ -290,7 +290,7 @@ struct TerminalComposer: View {
     // MARK: dictation
 
     private var dictation: DictationStore { model.dictation }
-    private var dictationOwner: String { "composer:" + termId }
+    private var dictationOwner: String { ComposerStore.dictationOwner(termId) }
     private var takeActive: Bool { dictation.isActive(dictationOwner) }
     private var stripShown: Bool { takeActive || dictation.failure(dictationOwner) != nil }
     private var hasText: Bool { !store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -589,6 +589,7 @@ struct TerminalComposer: View {
     // (visually inline); expanded trades them for a reserved bottom row.
     private var unifiedField: some View {
         fieldStack
+            .offset(y: oneLineDrop)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
             .padding(.trailing, isExpanded ? 6 + fullToggleSpace
@@ -598,7 +599,7 @@ struct TerminalComposer: View {
             .overlay(alignment: .bottomLeading) {
                 leadingControl
                     .padding(.leading, 6)
-                    .padding(.bottom, isExpanded ? 2 : 1)
+                    .padding(.bottom, controlsBottom)
             }
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 0) {
@@ -609,7 +610,7 @@ struct TerminalComposer: View {
                     trailingControls
                 }
                 .padding(.trailing, 6)
-                .padding(.bottom, isExpanded ? 2 : 1)
+                .padding(.bottom, controlsBottom)
             }
             .overlay(alignment: .topTrailing) {
                 if showsFullToggle { fullToggle }
@@ -627,7 +628,7 @@ struct TerminalComposer: View {
                                    onRetry: startDictation)
                         .frame(height: 36)
                         .padding(.horizontal, 46)
-                        .padding(.bottom, isExpanded ? 2 : 1)
+                        .padding(.bottom, controlsBottom)
                 }
             }
             .background(fieldGround)
@@ -663,6 +664,16 @@ struct TerminalComposer: View {
         if shownText.contains("\n") { return true }
         guard containerWidth > 0, singleLineHeight > 0 else { return false }
         return measuredTextHeight > singleLineHeight + 1
+    }
+
+    // One line's controls sit in the pill's middle, however tall larger text makes
+    // it; a longer message keeps them on a row of their own under it.
+    private var controlsBottom: CGFloat { isExpanded ? 2 : (fieldHeight - 36) / 2 }
+
+    // The field's slack is all under its text, so half of it goes over one line to
+    // put it in the pill's middle with the controls.
+    private var oneLineDrop: CGFloat {
+        isExpanded ? 0 : (fieldHeight - 16 - max(singleLineHeight, 20)) / 2
     }
 
     // Pill width minus the compact side gutters (44 each: edge inset + a 36pt
@@ -1116,7 +1127,7 @@ struct TerminalComposer: View {
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String, _ way: SendWay = .now) {
-        guard dispatch(body, way) else { return }
+        guard dispatch(body, way, todo: store.activeTab.todo) else { return }
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -1138,11 +1149,12 @@ struct TerminalComposer: View {
     }
 
     /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
-    private func dispatch(_ body: String, _ way: SendWay = .now) -> Bool {
+    /// `todo` is the to-do the prompt is, which runs once it's sent.
+    private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil) -> Bool {
         if way == .whenDone {
             model.queued.queue(project: project, terminal: termId, text: body)
         } else {
-            switch sendNow(body, stay: way == .staying) {
+            switch sendNow(body, stay: way == .staying, todo: todo) {
             case .sent:
                 store.noteSent(body, label: label)
             case .held:
@@ -1152,7 +1164,7 @@ struct TerminalComposer: View {
                     toast = ComposerToast(text: notSentWarning)
                     return false
                 }
-                store.queue(body)
+                store.queue(body, todo: todo)
             }
         }
         Haptics.tap()
@@ -1175,7 +1187,7 @@ struct TerminalComposer: View {
     /// Types a prompt into the terminal. While the agent waits on a question this
     /// message box knows of, it's held instead: pasted there, Enter would pick the
     /// highlighted answer.
-    private func sendNow(_ text: String, stay: Bool = false) -> SendNow {
+    private func sendNow(_ text: String, stay: Bool = false, todo: String? = nil) -> SendNow {
         if let onSend {
             onSend(text)
             return .sent
@@ -1194,7 +1206,7 @@ struct TerminalComposer: View {
             return .held
         }
         let text = forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
-        return model.submit(termId, text, stay: stay) ? .sent : .offline
+        return model.submit(termId, text, stay: stay, todo: todo) ? .sent : .offline
     }
 
     /// /rewind or /status sent while the tab shows its chat, which answers it there.

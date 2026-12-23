@@ -49,6 +49,9 @@ export interface TerminalInstance {
   // a restart opens the shell instead of bringing the agent back. resumeCmd is
   // kept so a closed tab still files the conversation under past sessions.
   agentEnded?: boolean;
+  // Its agent has told lpm what it is doing, so having nothing to say means it
+  // is idle. Kept while the terminal lives; a fresh one has yet to say.
+  agentReports?: boolean;
   // The agent a command typed into this tab as it opened launches, until the
   // agent names its conversation; some never do. Not kept over a restart, which
   // brings back a shell.
@@ -90,7 +93,7 @@ export interface TerminalInstance {
   // the agent's conversation title, which the fork shares, takes over the label.
   forkOf?: TabFork;
   // Absent == terminal; the other kinds render in-pane views without a PTY.
-  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls" | "pull" | "app";
+  kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "notes" | "pulls" | "pull" | "app";
   // The pull request a "pull" tab shows the changes of.
   pull?: PullTabSeed;
 }
@@ -162,6 +165,7 @@ export function makeTerminal(
     startCmd?: string;
     resumeCmd?: string;
     agentEnded?: boolean;
+    agentReports?: boolean;
     launchedCli?: string;
     actionName?: string;
     shell?: string;
@@ -190,6 +194,7 @@ export function makeTerminal(
     ...(opts?.startCmd ? { startCmd: opts.startCmd } : {}),
     ...(opts?.resumeCmd ? { resumeCmd: opts.resumeCmd } : {}),
     ...(opts?.agentEnded ? { agentEnded: true } : {}),
+    ...(opts?.agentReports ? { agentReports: true } : {}),
     ...(opts?.launchedCli ? { launchedCli: opts.launchedCli } : {}),
     ...(opts?.actionName ? { actionName: opts.actionName } : {}),
     ...(opts?.shell ? { shell: opts.shell } : {}),
@@ -298,6 +303,10 @@ export function makeCommands(id: string, label = "Skills"): TerminalInstance {
 
 export function makeTodos(id: string, label = "To-dos"): TerminalInstance {
   return { id, label, kind: "todos" };
+}
+
+export function makeNotes(id: string, label = "Notes"): TerminalInstance {
+  return { id, label, kind: "notes" };
 }
 
 export function makePulls(id: string, label = "Pull requests"): TerminalInstance {

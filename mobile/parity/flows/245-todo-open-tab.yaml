@@ -1,0 +1,69 @@
+# A to-do sent to a tab that's open: it waits in that tab's prompt box, unsent, and
+# the list and its sheet say where. Sent from there, it runs, and the list says so.
+appId: cx.lpm.mobile
+name: 245-todo-open-tab
+tags: [demo, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "To-dos.*"
+- extendedWaitUntil:
+    visible: "Add retries to the Stripe webhook"
+    timeout: 5000
+- tapOn: "Add retries to the Stripe webhook"
+- extendedWaitUntil:
+    visible: "Run on Demo Mac"
+    timeout: 5000
+- tapOn: "Open Tab"
+- extendedWaitUntil:
+    visible: "Send to an Open Tab"
+    timeout: 5000
+- assertVisible: "Send Now"
+- assertNotVisible: "Run on Demo Mac"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-open-tab
+- tapOn:
+    text: "Send to an Open Tab"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Waiting in a tab"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-waiting
+- tapOn: "Add retries to the Stripe webhook"
+- extendedWaitUntil:
+    visible: "Waiting in .*, unsent. Send it there to run it."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-waiting-sheet
+- tapOn: "Open Tab"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-in-the-tab
+- tapOn:
+    text: "Send"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-sent
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Add CSV export to orders"
+    timeout: 5000
+- assertNotVisible: "Waiting in a tab"
+- extendedWaitUntil:
+    visible: "Needs your review"
+    timeout: 5000
+- tapOn: "Add retries to the Stripe webhook"
+- extendedWaitUntil:
+    visible: "Mark Done"
+    timeout: 5000
+- assertVisible: "Open Tab"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-ran

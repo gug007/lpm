@@ -18,6 +18,11 @@ export function knownStatusEntries(projectName: string): StatusEntry[] | null {
   return project && !project.statusUnknown ? (project.statusEntries ?? []) : null;
 }
 
+// The project's terminals whose agent will start on something by itself.
+export function scheduledPanesOf(projectName: string): ReadonlySet<string> {
+  return new Set(useAppStore.getState().projects.find((p) => p.name === projectName)?.scheduledPanes);
+}
+
 export async function refreshStatusEntries(projectName: string): Promise<void> {
   if (projectName === GLOBAL_TERMINALS_KEY) await useGlobalAgentStatus.getState().refresh();
   else await useAppStore.getState().refreshProjects();

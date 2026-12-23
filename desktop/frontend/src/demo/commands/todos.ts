@@ -134,7 +134,8 @@ export const todoCommands: CommandMap = {
     if (c.text !== undefined) t.text = cleanText(c.text);
     if (c.project !== undefined) t.project = String(c.project).trim();
     if (c.agent !== undefined) t.agent = c.agent;
-    if (c.tab !== undefined) t.tab = c.tab;
+    const letsGo = c.tab === "" && c.status === undefined;
+    if (c.tab !== undefined && (!letsGo || t.status === "todo")) t.tab = c.tab;
     if (c.nextOn !== undefined) {
       t.nextOn = c.nextOn;
       t.cameUp = "";

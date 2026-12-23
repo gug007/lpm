@@ -44,11 +44,27 @@ afterEach(() => {
 it("opens the list a project menu asks for, on the project's own accounts", () => {
   act(() => root.render(<ClaudeAccountDialogs />));
   expect(document.body.textContent).toBe("");
-  act(() => useClaudePoolStore.getState().openListDialog("web"));
+  act(() => useClaudePoolStore.getState().openListDialog(["web"]));
   expect(document.body.textContent).toContain("Claude accounts for web");
   const ticked = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="Use ${name}"]`)!.checked;
   expect(ticked("Work")).toBe(true);
   expect(ticked("Main login")).toBe(false);
   act(() => useClaudePoolStore.getState().closeListDialog());
   expect(document.body.textContent).toBe("");
+});
+
+it("starts from the list several projects share, and from none when they differ", () => {
+  const web = { name: "web", claudeAccounts: ["work"] } as ProjectInfo;
+  const copy = { name: "web-2", parentName: "web" } as ProjectInfo;
+  useAppStore.setState({ projects: [web, copy, { ...web, name: "api" }, { name: "docs" } as ProjectInfo] });
+  act(() => root.render(<ClaudeAccountDialogs />));
+  const work = () => document.querySelector<HTMLInputElement>('input[aria-label="Use Work"]')!;
+  act(() => useClaudePoolStore.getState().openListDialog(["web", "api"]));
+  expect(document.body.textContent).toContain("Claude accounts for 2 projects");
+  expect(work().checked).toBe(true);
+  act(() => useClaudePoolStore.getState().openListDialog(["web", "web-2"]));
+  expect(work().checked).toBe(true);
+  act(() => useClaudePoolStore.getState().openListDialog(["web", "docs"]));
+  expect(work().checked).toBe(false);
+  act(() => useClaudePoolStore.getState().closeListDialog());
 });

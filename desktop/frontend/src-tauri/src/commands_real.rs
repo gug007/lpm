@@ -10,7 +10,8 @@ use tauri::{Emitter, Manager, State};
 
 /// Overwrite a ProjectInfo's `statusEntries` ([] by default) with the live
 /// per-pane status rows so badges render, and `seenEntries` with the finished
-/// agents already opened. Keyed by the project file name.
+/// agents already opened. `scheduledPanes` names the terminals whose agent will
+/// wake itself up. Keyed by the project file name.
 pub(crate) fn inject_status(p: &mut Value, status: &StatusStore) {
     if let Some(name) = p.get("name").and_then(|n| n.as_str()).map(String::from) {
         if let Ok(v) = serde_json::to_value(status.list(&name)) {
@@ -19,6 +20,7 @@ pub(crate) fn inject_status(p: &mut Value, status: &StatusStore) {
         if let Ok(v) = serde_json::to_value(status.seen_list(&name)) {
             p["seenEntries"] = v;
         }
+        p["scheduledPanes"] = json!(status.scheduled_panes(&name));
     }
 }
 

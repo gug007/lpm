@@ -52,6 +52,32 @@ fn running_stamps_its_start_and_keeps_its_tab_until_done() {
 }
 
 #[test]
+fn a_waiting_todo_notes_the_tab_it_sits_in_and_a_run_keeps_its_own() {
+    let tab = |tab: &str| TodoChange {
+        tab: Some(tab.into()),
+        ..TodoChange::default()
+    };
+    let mut t = todo(TodoStatus::Todo);
+    apply(&mut t, tab("saas-app|t-2"), 2).unwrap();
+    assert_eq!(
+        (t.status, t.run_at, t.tab.as_str()),
+        (TodoStatus::Todo, 0, "saas-app|t-2")
+    );
+    apply(&mut t, tab(""), 3).unwrap();
+    assert_eq!(t.tab, "");
+
+    let sent = TodoChange {
+        tab: Some("saas-app|t-2".into()),
+        ..to(TodoStatus::Running)
+    };
+    apply(&mut t, sent, 4).unwrap();
+    apply(&mut t, tab(""), 5).unwrap();
+    assert_eq!(t.tab, "saas-app|t-2");
+    apply(&mut t, tab("saas-app|t-9"), 6).unwrap();
+    assert_eq!(t.tab, "saas-app|t-9");
+}
+
+#[test]
 fn done_stamps_when_and_undoing_it_clears_that() {
     let mut t = todo(TodoStatus::Review);
     apply(&mut t, to(TodoStatus::Done), 30).unwrap();

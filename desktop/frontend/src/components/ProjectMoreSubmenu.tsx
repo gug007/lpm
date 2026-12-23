@@ -9,13 +9,13 @@ import {
   SettingsIcon,
   SparkleIcon,
 } from "./icons";
-import { ClaudeAccountSubmenu, type ClaudeOwnChoice } from "./ClaudeAccountSubmenu";
+import { ClaudeAccountSubmenu } from "./ClaudeAccountSubmenu";
 import { CodexAccountSubmenu } from "./CodexAccountSubmenu";
 import { BetaBadge } from "./ui/BetaBadge";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuSubmenu } from "./ui/ContextMenuSubmenu";
-import type { ClaudeAccountChoice } from "../types";
+import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import type { SideBySideMenuItem } from "../hooks/useSideBySideMenu";
 import { chordLabel } from "../keys";
 import { openRowLayoutDialog } from "../store/rowLayoutDialog";
@@ -29,15 +29,9 @@ export interface ProjectMoreSubmenuProps {
   canSelect: boolean;
   removeDisabled: boolean;
   sideBySideItems: SideBySideMenuItem[];
-  // The project's own Claude account choice (and its parent's), and the ways
-  // to change it.
-  claudeChoice?: ClaudeOwnChoice;
-  parentClaudeChoice?: ClaudeOwnChoice;
-  onPickClaudeAccount: (choice: ClaudeAccountChoice) => void;
-  onChooseClaudeAccounts: () => void;
-  onManageClaudeAccounts: () => void;
-  // The same for Codex: an account id, "" for the main login, or undefined when
-  // the project sets none, which picking null brings back.
+  claude: ClaudeAccountMenu;
+  // The project's own Codex account: an id, "" for the main login, or undefined
+  // when it sets none, which picking null brings back.
   codexAccount?: string;
   parentCodexAccount?: string;
   onPickCodexAccount: (account: string | null) => void;
@@ -63,11 +57,7 @@ export function ProjectMoreSubmenu({
   canSelect,
   removeDisabled,
   sideBySideItems,
-  claudeChoice,
-  parentClaudeChoice,
-  onPickClaudeAccount,
-  onChooseClaudeAccounts,
-  onManageClaudeAccounts,
+  claude,
   codexAccount,
   parentCodexAccount,
   onPickCodexAccount,
@@ -108,18 +98,7 @@ export function ProjectMoreSubmenu({
         onClick={close(openRowLayoutDialog)}
       />
       <ContextMenuSeparator />
-      {!sshRemote && (
-        <ClaudeAccountSubmenu
-          projectName={projectName}
-          own={claudeChoice}
-          isCopy={isDuplicate}
-          parent={parentClaudeChoice}
-          onPick={onPickClaudeAccount}
-          onChooseList={onChooseClaudeAccounts}
-          onManage={onManageClaudeAccounts}
-          onClose={onClose}
-        />
-      )}
+      {!sshRemote && <ClaudeAccountSubmenu {...claude.items} onClose={onClose} />}
       {!sshRemote && (
         <CodexAccountSubmenu
           projectName={projectName}
@@ -127,7 +106,7 @@ export function ProjectMoreSubmenu({
           isCopy={isDuplicate}
           parent={parentCodexAccount}
           onPick={onPickCodexAccount}
-          onManage={onManageClaudeAccounts}
+          onManage={claude.items.onManage}
           onClose={onClose}
         />
       )}

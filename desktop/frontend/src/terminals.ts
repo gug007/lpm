@@ -17,6 +17,8 @@ export interface PersistedTab {
   resumeCmd?: string;
   // Its agent was quit: restore opens a plain shell (see TerminalInstance).
   agentEnded?: boolean;
+  // Its agent reports to lpm (see TerminalInstance).
+  agentReports?: boolean;
   actionName?: string;
   // A plain terminal's shell (see TerminalInstance).
   shell?: string;

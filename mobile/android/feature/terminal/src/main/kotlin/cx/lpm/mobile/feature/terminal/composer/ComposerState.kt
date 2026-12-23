@@ -50,8 +50,16 @@ data class ComposerTab(
     val attachments: List<Attachment> = emptyList(),
     val id: String = UUID.randomUUID().toString(),
     /** The sent prompt this one takes the place of: Send rewinds Claude Code to before it. */
-    val editing: ComposerEdit? = null
+    val editing: ComposerEdit? = null,
+    /**
+     * The to-do this prompt is, put in the tab's prompt box to be read and sent: sending it
+     * runs that to-do.
+     */
+    val todo: String? = null
 ) {
+    /** This prompt saying [text]; one that was cleared is no to-do's. */
+    fun saying(text: String) = copy(text = text, todo = todo.takeIf { text.isNotBlank() })
+
     val preview: String
         get() {
             val trimmed = text.trim()

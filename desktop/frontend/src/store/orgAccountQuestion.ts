@@ -11,9 +11,9 @@ import { useClaudePoolStore } from "./claudePool";
 import { useMachineClaudeStore } from "./machineClaude";
 import { getSettings } from "./settings";
 
-// What would run on the account: a project's new sessions, one conversation
+// What would run on the account: projects' new sessions, one conversation
 // moving over, or an automation.
-export type OrgAccountUse = { kind: "project"; projectName: string } | { kind: "tab" } | { kind: "automation" };
+export type OrgAccountUse = { kind: "project"; projectNames: string[] } | { kind: "tab" } | { kind: "automation" };
 
 export interface OrgAccountQuestion {
   // The account's name.
@@ -36,13 +36,18 @@ function accountsOn(slug: string | null): Machine | undefined {
   };
 }
 
-// An account already allowed to take turns is no news, nor is one `inUse` there.
-function ask(slug: string | null, account: string, use: OrgAccountUse, inUse: (machine: Machine) => boolean): Promise<boolean> {
+// An account already allowed to take turns is no news. `useOn` says what would
+// start using it there, or null when that already does.
+function ask(
+  slug: string | null,
+  account: string,
+  useOn: (machine: Machine) => OrgAccountUse | null,
+): Promise<boolean> {
   const machine = accountsOn(slug);
   const pool = machine?.pool;
-  if (!machine || !pool || machine.askOrg === false || !needsAllowing(pool, account) || inUse(machine)) {
-    return Promise.resolve(true);
-  }
+  if (!machine || !pool || machine.askOrg === false || !needsAllowing(pool, account)) return Promise.resolve(true);
+  const use = useOn(machine);
+  if (!use) return Promise.resolve(true);
   answerOrgAccountQuestion(false);
   return new Promise((answer) => {
     useOrgAccountQuestion.setState({
@@ -53,15 +58,20 @@ function ask(slug: string | null, account: string, use: OrgAccountUse, inUse: (m
 
 const registered = (machine: Machine) => machine.accounts.map((a) => a.id);
 
-/** Whether to go on and use `account` in the project, for its new sessions or
- *  one conversation. An account that can bill the organization it belongs to is
- *  asked about first, unless the project's sessions run on it anyway. */
-export function okToUseAccount(projectName: string, account: string, kind: "project" | "tab"): Promise<boolean> {
-  return ask(peerSlugOf(projectName), account, kind === "tab" ? { kind } : { kind, projectName }, (machine) => {
+/** Whether to go on and use `account` in the projects, all on one machine, for
+ *  their new sessions or one conversation. An account that can bill the
+ *  organization it belongs to is asked about first, once, for the projects whose
+ *  sessions don't run on it anyway. */
+export function okToUseAccount(projectNames: string[], account: string, kind: "project" | "tab"): Promise<boolean> {
+  return ask(peerSlugOf(projectNames[0]), account, (machine) => {
     const projects = useAppStore.getState().projects;
-    const project = projects.find((p) => p.name === projectName);
-    const now = project ? projectAccount(project, projects, machine.pool, registered(machine)) : null;
-    return (now ?? MAIN_LOGIN) === account;
+    const joining = projectNames.filter((name) => {
+      const project = projects.find((p) => p.name === name);
+      const now = project ? projectAccount(project, projects, machine.pool, registered(machine)) : null;
+      return (now ?? MAIN_LOGIN) !== account;
+    });
+    if (joining.length === 0) return null;
+    return kind === "tab" ? { kind } : { kind, projectNames: joining };
   });
 }
 
@@ -75,12 +85,10 @@ export function okToAutomateOn(
   scope: JobScope,
 ): Promise<boolean> {
   const account = choice || MAIN_LOGIN;
-  return ask(
-    host,
-    account,
-    { kind: "automation" },
-    (machine) =>
-      choice === saved || account === jobDefaultAccount(scope, useAppStore.getState().projects, registered(machine)),
+  return ask(host, account, (machine) =>
+    choice === saved || account === jobDefaultAccount(scope, useAppStore.getState().projects, registered(machine))
+      ? null
+      : { kind: "automation" },
   );
 }
 

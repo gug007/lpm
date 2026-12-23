@@ -12,7 +12,10 @@ use crate::util::{print_json, read_stdin};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
+/// How long the window gets to open a tab, making the duplicate or worktree first.
 const START_WAIT: Duration = Duration::from_secs(90);
+/// How long it gets to take a to-do to a tab that's already open.
+const TAB_WAIT: Duration = Duration::from_secs(15);
 
 struct Reply {
     raw: Value,
@@ -132,6 +135,8 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
             agent,
             duplicate,
             worktree,
+            tab,
+            send,
             json,
         } => {
             let place = match (duplicate, worktree) {
@@ -141,11 +146,31 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
             };
             let todos = ask(ctx, json!({ "op": "list" }))?.todos;
             let todo = todo_list::find(&todos, &id)?;
+            if let Some(tab) = tab {
+                ask(
+                    ctx,
+                    json!({ "op": "runInTab", "id": todo.id, "tab": tab, "send": send }),
+                )?;
+                let late = format!("{} hasn't reached the tab", todo.short_id());
+                let reply = wait_until(ctx, todo, TAB_WAIT, &late, |t| match send {
+                    true => t.run_at > todo.run_at,
+                    false => !t.tab.is_empty() && t.updated_at > todo.updated_at,
+                })?;
+                return say(&reply, json, |t| match send {
+                    true => format!("sent {} to {tab} in {}", t.short_id(), t.place()),
+                    false => format!(
+                        "{} waits in {tab}'s prompt box in {}: send it there to run it",
+                        t.short_id(),
+                        t.place()
+                    ),
+                });
+            }
             ask(
                 ctx,
                 json!({ "op": "run", "id": todo.id, "agent": agent.unwrap_or_default(), "where": place }),
             )?;
-            let reply = started(ctx, todo)?;
+            let late = format!("no agent has started on {}", todo.short_id());
+            let reply = wait_until(ctx, todo, START_WAIT, &late, |t| t.run_at > todo.run_at)?;
             say(&reply, json, |t| {
                 format!("started {} in {}", t.short_id(), t.place())
             })
@@ -193,21 +218,25 @@ fn find(ctx: &Ctx, id: &str) -> Result<String, RunError> {
     Ok(todo_list::find(&todos, id)?.id.clone())
 }
 
-/// The list once `todo` has an agent on it: the app's window opens the tab, and
-/// makes the duplicate or worktree first, after it has answered the request.
-fn started(ctx: &Ctx, todo: &Todo) -> Result<Reply, RunError> {
-    let deadline = Instant::now() + START_WAIT;
+/// The list once `there` holds for `todo`: the app's window does the work after
+/// it has answered the request.
+fn wait_until(
+    ctx: &Ctx,
+    todo: &Todo,
+    wait: Duration,
+    late: &str,
+    there: impl Fn(&Todo) -> bool,
+) -> Result<Reply, RunError> {
+    let deadline = Instant::now() + wait;
     loop {
         let mut reply = ask(ctx, json!({ "op": "list" }))?;
-        let now = reply.todos.iter().find(|t| t.id == todo.id);
-        if now.is_some_and(|t| t.run_at > todo.run_at) {
+        if reply.todos.iter().any(|t| t.id == todo.id && there(t)) {
             reply.raw["id"] = json!(todo.id);
             return Ok(reply);
         }
         if Instant::now() >= deadline {
             return Err(RunError::Internal(format!(
-                "no agent has started on {} yet — the lpm window says why",
-                todo.short_id()
+                "{late} yet — the lpm window says why"
             )));
         }
         std::thread::sleep(Duration::from_millis(500));

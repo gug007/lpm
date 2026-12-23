@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ answer: vi.fn() }));
 vi.mock("../../bridge/commands", () => ({}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../store/app", () => ({
-  useAppStore: (select: (state: unknown) => unknown) => select({ projects: [{ name: "storefront" }] }),
+  useAppStore: (select: (state: unknown) => unknown) => select({ projects: [{ name: "storefront" }, { name: "api" }] }),
 }));
 vi.mock("../hooks/useClaudeAccountsOf", () => ({
   useKnownClaudeAccountsOf: () => ({
@@ -25,10 +25,20 @@ vi.mock("../store/claudeAccountPick", async (original) => ({
   answerTabAccountQuestion: mocks.answer,
 }));
 
-import { useTabAccountQuestion } from "../store/claudeAccountPick";
+import { useTabAccountQuestion, type ProjectTabsOnAccount } from "../store/claudeAccountPick";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { ClaudeTabAccountQuestion } from "./ClaudeTabAccountQuestion";
+
+const STOREFRONT: ProjectTabsOnAccount = {
+  projectName: "storefront",
+  tabs: [
+    { id: "t1", from: "work" },
+    { id: "t2", from: "work" },
+    { id: "t3", from: "side" },
+  ],
+  selected: "t1",
+};
 
 let host: HTMLDivElement;
 let root: Root;
@@ -53,15 +63,10 @@ beforeEach(() => {
   });
   useTabAccountQuestion.setState({
     question: {
-      projectName: "storefront",
+      projectNames: ["storefront"],
       choice: { kind: "pin", id: "side" },
       account: "side",
-      tabs: [
-        { id: "t1", from: "work" },
-        { id: "t2", from: "work" },
-        { id: "t3", from: "side" },
-      ],
-      selected: "t1",
+      asked: [STOREFRONT],
     },
   });
   act(() => root.render(<ClaudeTabAccountQuestion />));
@@ -117,5 +122,27 @@ describe("ClaudeTabAccountQuestion", () => {
     act(() => button("Cancel").click());
     expect(useTabAccountQuestion.getState().question).toBeNull();
     expect(mocks.answer).not.toHaveBeenCalled();
+  });
+
+  it("groups the tabs of several projects, and ticks them all at once", () => {
+    act(() =>
+      useTabAccountQuestion.setState({
+        question: {
+          projectNames: ["storefront", "api", "docs"],
+          choice: { kind: "pin", id: "side" },
+          account: "side",
+          asked: [STOREFRONT, { projectName: "api", tabs: [{ id: "t4", from: null }], selected: null }],
+        },
+      }),
+    );
+    const text = document.body.textContent;
+    expect(text).toContain("New Claude sessions in 3 projects will start on Personal.");
+    expect(text).toContain("storefrontFix checkout rounding");
+    expect(text).toContain("apiClaudeAnother account · idle");
+    act(() => button("Select all").click());
+    act(() => button("Move 3 tabs").click());
+    expect(mocks.answer).toHaveBeenCalledWith(["t1", "t2", "t4"]);
+    act(() => button("Select none").click());
+    expect(button("Move tabs").disabled).toBe(true);
   });
 });

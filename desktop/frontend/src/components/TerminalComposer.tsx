@@ -213,6 +213,8 @@ import { addTodo, openTodosView } from "../store/todos";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
+import { ComposerTodoStrip } from "./ComposerTodoStrip";
+import { todoLeftTab, todoSentIn, todoStillWaits, todoWentTo } from "../todoTab";
 import { ComposerAskBanner } from "./ComposerAskBanner";
 import { ComposerQueue } from "./ComposerQueue";
 import { isImeComposing } from "../imeComposing";
@@ -615,6 +617,29 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // common case — never re-renders this component (see refreshTabView).
   const [tabView, setTabView] = useState<ComposerTabView[]>([]);
   const [activeTabId, setActiveTabId] = useState("");
+  // The to-do the prompt on screen was put here for (todoTab.ts).
+  const [todoHere, setTodoHere] = useState<string | null>(null);
+  // A prompt cleared or closed unsent no longer holds its to-do.
+  const dropTodo = useCallback(
+    (tab: ComposerInputTab) => {
+      if (!tab.todoId) return;
+      todoLeftTab(tab.todoId, terminalId);
+      tab.todoId = undefined;
+    },
+    [terminalId],
+  );
+  // Its to-do, off a prompt that leaves here sent.
+  const takeTodo = (id: string): string | undefined => {
+    const tab = tabs.current.find((t) => t.id === id);
+    const todoId = tab?.todoId;
+    if (tab) tab.todoId = undefined;
+    return todoId;
+  };
+  const detachTodo = () => {
+    const tab = tabs.current.find((t) => t.id === activeId.current);
+    if (tab) dropTodo(tab);
+    syncState();
+  };
   // -1 means "the live draft"; 0..n-1 index into history, newest first.
   const histIdx = useRef(-1);
   // The draft recall stepped off, held until the cursor returns to -1.
@@ -643,7 +668,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // just applied, and `lastLocalEditAt` lets a locally-typing user win over a
   // racing remote apply.
   const remoteDraftTimer = useRef<number | null>(null);
-  const pendingRemoteDraft = useRef<string | null>(null);
+  const pendingRemoteDraft = useRef<{ text: string; todoId?: string } | null>(null);
   const [remoteEcho] = useState(() => new RemoteDraftEcho());
   const lastLocalEditAt = useRef(0);
   const flushRemoteDraft = useCallback(() => {
@@ -651,17 +676,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       clearTimeout(remoteDraftTimer.current);
       remoteDraftTimer.current = null;
     }
-    const text = pendingRemoteDraft.current;
-    if (text === null) return;
+    const draft = pendingRemoteDraft.current;
+    if (draft === null) return;
     pendingRemoteDraft.current = null;
-    void RemoteSetComposerDraft(terminalId, text).catch(() => {});
+    void RemoteSetComposerDraft(terminalId, draft.text, draft.todoId).catch(() => {});
   }, [terminalId]);
   const pushRemoteDraft = useCallback(
-    (text: string) => {
+    (text: string, todoId?: string) => {
       if (isRemotePeer || launching) return;
-      if (!remoteEcho.sends(text)) return;
+      if (!remoteEcho.sends(text, todoId)) return;
       lastLocalEditAt.current = Date.now();
-      pendingRemoteDraft.current = text;
+      pendingRemoteDraft.current = { text, todoId };
       if (remoteDraftTimer.current !== null) clearTimeout(remoteDraftTimer.current);
       remoteDraftTimer.current = window.setTimeout(flushRemoteDraft, 250);
     },
@@ -721,6 +746,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const next = list.map((t) => ({ id: t.id, label: multi ? previewLabel(t.text, t.imagePaths) : "" }));
     setTabView((prev) => (sameTabView(prev, next) ? prev : next));
     setActiveTabId(activeId.current);
+    setTodoHere(list.find((t) => t.id === activeId.current)?.todoId ?? null);
   }, [reportUnsent, terminalId]);
 
   // Swap a stored tab into the live editor + refs, making it the active one.
@@ -850,6 +876,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // every prepared prompt survives a terminal switch.
     const active = tabs.current.find((t) => t.id === activeId.current);
     if (active) {
+      if (active.todoId && value.trim() === "") dropTodo(active);
       active.text = value;
       active.imagePaths = new Map(imagePaths.current);
       active.imgCounter = imgCounter.current;
@@ -867,10 +894,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     );
     // Mirror the active tab's text to a paired phone (debounced; suppressed when it
     // matches a draft we just applied from the phone, to avoid a feedback loop).
-    pushRemoteDraft(value);
+    pushRemoteDraft(value, active?.todoId);
     refreshTabView();
     hydrateChips();
-  }, [terminalId, historyKey, refreshTabView, hydrateChips, pushRemoteDraft]);
+  }, [terminalId, historyKey, refreshTabView, hydrateChips, pushRemoteDraft, dropTodo]);
 
   // Apply an inbound remote draft (typed on the phone) to the live editor. Dropped
   // when the user is actively typing here (focused and edited within 1.5s) so the
@@ -882,7 +909,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       if (!editor) return;
       const focusedHere = document.activeElement === editor;
       if (focusedHere && Date.now() - lastLocalEditAt.current < 1500) return;
-      remoteEcho.applied(text);
+      const held = tabs.current.find((t) => t.id === activeId.current)?.todoId;
+      remoteEcho.applied(text, text.trim() === "" ? undefined : held);
       if (text === serializeEditor(editor)) return;
       setEditorContent(editor, text);
       chipFieldMentions(editor);
@@ -896,15 +924,16 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // in the field: it arrives as its own prepared prompt, and only becomes the one
   // on screen when the user isn't mid-sentence in this one.
   useEffect(() => {
-    return subscribeInboundPrompt(terminalId, (text: string, images: Record<string, string>) => {
+    return subscribeInboundPrompt(terminalId, (text: string, images: Record<string, string>, todoId?: string) => {
       const editor = editorRef.current;
       if (!editor) return;
+      // Read before syncState, which stamps the same clock for its own push.
+      const typingHere = document.activeElement === editor && Date.now() - lastLocalEditAt.current < 1500;
       // Park the visible prompt first, exactly as opening a new input does, so
       // nothing typed here is lost by the arrival.
       syncState();
-      const tab = tabFromPrompt(text, images);
+      const tab = tabFromPrompt(text, images, todoId);
       tabs.current.push(tab);
-      const typingHere = document.activeElement === editor && Date.now() - lastLocalEditAt.current < 1500;
       // The field also isn't ours to swap while an action is rewriting it.
       if (!typingHere && !rewriting()) loadTab(tab);
       refreshTabView();
@@ -961,10 +990,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // the start of the strip, not the end.
   const removeTabAt = useCallback(
     (idx: number, wasActive: boolean) => {
-      tabs.current.splice(idx, 1);
+      const [gone] = tabs.current.splice(idx, 1);
+      if (gone) dropTodo(gone);
       if (wasActive) loadTab(tabs.current[Math.max(0, idx - 1)]);
     },
-    [loadTab],
+    [loadTab, dropTodo],
   );
 
   // Discard a prepared prompt. The last tab can't be closed (the strip hides at
@@ -1443,6 +1473,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     sending.current.set(sentId, serializeEditor(editor));
     try {
       if (!(await submitHere(text, images, sentId, stay))) return false;
+      const todoId = takeTodo(sentId);
+      if (todoId) todoSentIn(todoId, projectName, terminalId, agentName);
       noteSlashSent(text);
       settleSent(sentId, editor, text, images);
       return true;
@@ -1717,12 +1749,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     sending.current.set(sentId, serializeEditor(editor));
     setSendingAway(true);
+    const held = tabs.current.find((t) => t.id === sentId)?.todoId;
+    const todoId = todoStillWaits(held) ? held : undefined;
     try {
       if (row.launch) {
-        startPromptInNewTab(row.projectName, row.launch, text, images);
+        startPromptInNewTab(row.projectName, { ...row.launch, todoId }, text, images);
         rememberSent(text, images);
       } else if (mode === "move") {
-        deliverPromptDraft(row.terminalId, row.historyKey, text, images);
+        deliverPromptDraft(row.terminalId, row.historyKey, text, images, todoId);
       } else {
         const payload = await buildTerminalPayload(row.terminalId, text, images);
         if (!sendToTerminal(row.projectName, row.terminalId, payload)) {
@@ -1744,6 +1778,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           images,
         });
       }
+      const gone = takeTodo(sentId);
+      if (gone) todoWentTo(gone, row, mode);
       finishSend(sentId, editor);
       setSendTarget(null);
       toast.success(sentToastText(row, mode), {
@@ -2874,6 +2910,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             {hint.text}
           </div>
         )}
+        <ComposerTodoStrip todoId={todoHere} projectName={projectName} terminalId={terminalId} onDetach={detachTodo} />
         <SendLaterStrip historyKey={historyKey} />
         <ComposerToolbar
           boxRef={containerRef}

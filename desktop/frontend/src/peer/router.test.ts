@@ -148,6 +148,15 @@ describe("translateResult", () => {
     expect(p.statusEntries[1].paneID).toBeUndefined();
   });
 
+  it("prefixes the terminals with something scheduled", () => {
+    const [p, older] = translateResult("list_projects", A, [
+      proj({ name: "app", scheduledPanes: ["app-3"] }),
+      proj({ name: "api" }),
+    ]) as ProjectInfo[];
+    expect(p.scheduledPanes).toEqual([prefixName(A, "app-3")]);
+    expect(older.scheduledPanes).toBeUndefined();
+  });
+
   it("translates a single project for get_project", () => {
     const result = translateResult("get_project", A, proj({ name: "app", root: "/r" })) as ProjectInfo;
     expect(result.name).toBe(prefixName(A, "app"));

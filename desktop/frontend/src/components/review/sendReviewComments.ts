@@ -8,11 +8,6 @@ import { useAppStore } from "../../store/app";
 import { savedComments, sendSaved } from "../../store/reviewComments";
 import { sendToTerminal, type TerminalTargetInfo } from "../../store/terminalTargets";
 
-/** The tabs comments can go to: those with an agent still running. */
-export function agentTargets(targets: readonly TerminalTargetInfo[] | undefined): TerminalTargetInfo[] {
-  return (targets ?? []).filter((t) => !!t.agent && !t.ended);
-}
-
 export function targetName(target: TerminalTargetInfo): string {
   return target.label || providerMeta(target.agent ?? "unknown").short;
 }

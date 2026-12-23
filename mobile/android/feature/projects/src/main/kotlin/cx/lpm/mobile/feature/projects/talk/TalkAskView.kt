@@ -120,6 +120,7 @@ internal fun TalkAskView(
                         meter = dictation.meter,
                         ink = colors.label,
                         onRetry = startDictation,
+                        onResend = dictation.resend,
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)

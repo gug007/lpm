@@ -47,6 +47,7 @@ function open(props: Partial<Parameters<typeof ClaudeAccountSubmenu>[0]> = {}) {
     root.render(
       <ClaudeAccountSubmenu
         projectName="web"
+        own={{ kind: "main" }}
         isCopy={false}
         onPick={onPick}
         onChooseList={onChooseList}
@@ -82,6 +83,7 @@ describe("ClaudeAccountSubmenu", () => {
       root.render(
         <ClaudeAccountSubmenu
           projectName="web"
+          own={{ kind: "main" }}
           isCopy={false}
           onPick={() => {}}
           onChooseList={() => {}}
@@ -93,7 +95,7 @@ describe("ClaudeAccountSubmenu", () => {
     expect(host.textContent).toBe("");
   });
 
-  it("checks the main accounts when a project sets neither key", () => {
+  it("checks the main accounts for a project on them", () => {
     open();
     expect(checked("Main accounts")).toBe(true);
     expect(checked("Main login only")).toBe(false);
@@ -102,14 +104,14 @@ describe("ClaudeAccountSubmenu", () => {
   });
 
   it("checks the pinned account and flags one that is signed out", () => {
-    open({ own: { claudeAccount: "side" } });
+    open({ own: { kind: "pin", id: "side" } });
     expect(checked("Side")).toBe(true);
     expect(checked("Main accounts")).toBe(false);
     expect(row("Side").textContent).toContain("Not signed in");
   });
 
   it("shows a pin whose account was removed, and what it uses now", () => {
-    const { onPick, onClose } = open({ own: { claudeAccount: "gone" } });
+    const { onPick, onClose } = open({ own: { kind: "pin", id: "gone" } });
     expect(checked("Removed account")).toBe(true);
     expect(row("Removed account").textContent).toContain("uses main login");
     expect(checked("Main login only")).toBe(false);
@@ -119,12 +121,12 @@ describe("ClaudeAccountSubmenu", () => {
   });
 
   it("has no removed account to show for a pin that still works", () => {
-    open({ own: { claudeAccount: "work" } });
+    open({ own: { kind: "pin", id: "work" } });
     expect(host.textContent).not.toContain("Removed account");
   });
 
   it("checks the main login when it is pinned", () => {
-    const { onPick } = open({ own: { claudeAccount: "" } });
+    const { onPick } = open({ own: { kind: "pin", id: "" } });
     expect(checked("Main login only")).toBe(true);
     expect(checked("Main accounts")).toBe(false);
     act(() => row("Main accounts").click());
@@ -132,7 +134,7 @@ describe("ClaudeAccountSubmenu", () => {
   });
 
   it("lets a copy follow its parent", () => {
-    const { onPick, onClose } = open({ isCopy: true, parent: { claudeAccount: "work" } });
+    const { onPick, onClose } = open({ isCopy: true, own: { kind: "parent" }, parent: { kind: "pin", id: "work" } });
     expect(checked("Same as parent")).toBe(true);
     expect(checked("Main accounts")).toBe(false);
     expect(row("Same as parent").textContent).toContain("Work");
@@ -142,17 +144,22 @@ describe("ClaudeAccountSubmenu", () => {
   });
 
   it("checks the main accounts on a copy that left its parent's choice", () => {
-    open({ isCopy: true, own: { claudeAccounts: [] } });
+    open({ isCopy: true, own: { kind: "main" } });
     expect(checked("Main accounts")).toBe(true);
     expect(checked("Same as parent")).toBe(false);
   });
 
   it("checks and opens the project's own list", () => {
-    const { onChooseList } = open({ own: { claudeAccounts: ["work", "default"] } });
+    const { onChooseList } = open({ own: { kind: "list", ids: ["work", "default"] } });
     expect(checked("Choose accounts…")).toBe(true);
     expect(row("Choose accounts…").textContent).toContain("Work, Main login");
     act(() => row("Choose accounts…").click());
     expect(onChooseList).toHaveBeenCalled();
+  });
+
+  it("checks nothing for projects that differ", () => {
+    open({ own: null, isCopy: true, parent: null });
+    expect(host.querySelectorAll("button[aria-current]")).toHaveLength(0);
   });
 
   it("shows each account's usage as the sidebar does: the weekly number, both limits in words", () => {
@@ -175,7 +182,7 @@ describe("ClaudeAccountSubmenu", () => {
   });
 
   it("fills the row in use and tags it, and no other", () => {
-    open({ own: { claudeAccount: "work" } });
+    open({ own: { kind: "pin", id: "work" } });
     const filled = [...host.querySelectorAll("button[aria-current]")];
     expect(filled).toEqual([row("Work")]);
     expect(row("Work").textContent).toContain("in use");

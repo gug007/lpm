@@ -33,6 +33,11 @@ function savedPinnedTabs(panes: PersistedPaneNode | undefined): PinnedAgentTab[]
   return tabs;
 }
 
+/** The tabs its own computer says an agent quit in. One that quit before the
+ *  project opened here never says so to this window. */
+export const quitTabs = (hosted: readonly ProjectTab[] | undefined): Set<string | null> =>
+  new Set(hosted?.flatMap((t) => (t.ended ? [t.id] : [])));
+
 /** A project's pinned agent tabs: the live ones its open tab strip publishes
  *  (`targets`), else those the connected computer it's on listed (`hosted`),
  *  else those its saved tabs list. */
@@ -45,8 +50,7 @@ export function pinnedAgentTabsOf(
     return { tabs: hosted.filter((t) => t.pinned && t.cli), live: hosted.some((t) => t.id !== null && t.cli) };
   }
   if (!targets) return { tabs: savedPinnedTabs(getProjectTerminals(project).panes), live: false };
-  // An agent quit before its project opened here never says so to this window.
-  const quit = new Set(hosted?.flatMap((t) => (t.ended ? [t.id] : [])));
+  const quit = quitTabs(hosted);
   const tabs = targets.flatMap((t) =>
     t.pinned && t.agent
       ? [{ id: t.id, key: t.historyKey, title: t.label, cli: t.agent, ended: t.ended === true || quit.has(t.id) }]

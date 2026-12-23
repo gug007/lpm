@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const notes = vi.hoisted(() => ({
   list: vi.fn(),
+  create: vi.fn(),
   search: vi.fn(),
   rename: vi.fn(),
   pin: vi.fn(),
@@ -13,27 +14,31 @@ const notes = vi.hoisted(() => ({
 
 vi.mock("../../bridge/commands", () => ({
   NotesListChats: notes.list,
+  NotesCreateChat: notes.create,
   NotesSearch: notes.search,
   NotesRenameChat: notes.rename,
   NotesSetChatPinned: notes.pin,
   NotesListMessages: () => Promise.resolve([]),
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
-vi.mock("../fileDrop", () => ({ registerFileDropHandler: () => () => {} }));
+vi.mock("../fileDrop", () => ({ registerFileDropHandler: () => () => {}, pointInBox: () => false }));
 vi.mock("./ChatList", () => ({
   ChatList: ({
     chats,
+    activeId,
     onSearch,
     onRename,
     onPin,
   }: {
     chats: { id: string }[];
+    activeId: string | null;
     onSearch: () => void;
     onRename: (id: string, title: string) => void;
     onPin: (id: string, pinned: boolean) => void;
   }) => (
     <>
       <output>{chats.map((c) => c.id).join(",")}</output>
+      <samp>{activeId}</samp>
       <button onClick={onSearch}>search</button>
       <button onClick={() => onRename("a", "Ops")}>rename</button>
       <button onClick={() => onPin("b", true)}>pin</button>
@@ -41,7 +46,7 @@ vi.mock("./ChatList", () => ({
   ),
 }));
 
-import { NotesView } from "./NotesView";
+import { NotesView, activeChatStorageKey } from "./NotesView";
 
 const hit = (snippet: string) => ({ id: snippet, chatId: "a", chatTitle: "General", snippet, ts: "2026-12-21T10:00:00Z" });
 
@@ -67,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  window.localStorage.clear();
   client.clear();
   vi.useRealTimers();
   vi.clearAllMocks();
@@ -78,7 +84,7 @@ async function open() {
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <NotesView projectName="web" visible back={{ label: "web", onClick: () => {} } as never} />
+        <NotesView projectName="web" visible />
       </QueryClientProvider>,
     ),
   );
@@ -131,6 +137,38 @@ it("moves a pinned chat to the top of the list", async () => {
   await click("pin");
   expect(notes.pin).toHaveBeenCalledWith("web", "b", true);
   expect(host.querySelector("output")?.textContent).toBe("b,a");
+});
+
+it("comes back to the chat it was on when its tab is mounted again", async () => {
+  window.localStorage.setItem(activeChatStorageKey("web"), "b");
+  await open();
+  expect(host.querySelector("samp")?.textContent).toBe("b");
+  act(() => root.unmount());
+  root = createRoot(host);
+  await open();
+  expect(host.querySelector("samp")?.textContent).toBe("b");
+});
+
+it("opens the first chat when the one it was on is gone", async () => {
+  window.localStorage.setItem(activeChatStorageKey("web"), "deleted-elsewhere");
+  await open();
+  expect(host.querySelector("samp")?.textContent).toBe("a");
+});
+
+it("makes a project's first chat once when two of its Notes tabs open together", async () => {
+  notes.list.mockResolvedValue([]);
+  notes.create.mockResolvedValue({ id: "g", title: "General", createdAt: 0, updatedAt: 0, pinned: false });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <NotesView projectName="web" visible />
+        <NotesView projectName="web" visible />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle();
+  expect(notes.create).toHaveBeenCalledTimes(1);
+  expect(notes.create).toHaveBeenCalledWith("web", "General");
 });
 
 it("says why notes that can't be opened are missing", async () => {

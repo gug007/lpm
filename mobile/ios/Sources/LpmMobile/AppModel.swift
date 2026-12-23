@@ -548,7 +548,7 @@ final class AppModel {
                   client.hostFeatures.contains(LpmClient.dictationFeature) else {
                 return SpeechDictationEngine()
             }
-            let engine = ComputerDictationEngine(client: client, hint: hint)
+            let engine = ComputerDictationEngine(link: client, hint: hint)
             computerDictation = engine
             return engine
         }
@@ -1427,6 +1427,7 @@ final class AppModel {
         finishPendingTabClose()
         finishPendingAgentArchive()
         endVisit()
+        computerDictation?.macLeft()
         client?.disconnect()
         client = nil
         probeGeneration += 1
@@ -1854,12 +1855,14 @@ final class AppModel {
     /// false — so the composer keeps the text — when it can't go out now: no live
     /// link (keystrokes are never replayed later), a link still being checked
     /// after the app came back, or no screen showing the terminal. With `stay`, the
-    /// terminal's chat doesn't scroll to it.
-    func submit(_ id: String, _ text: String, stay: Bool = false) -> Bool {
+    /// terminal's chat doesn't scroll to it. `todo` is the to-do the message is, put
+    /// in this tab's prompt box: it shows Running here.
+    func submit(_ id: String, _ text: String, stay: Bool = false, todo: String? = nil) -> Bool {
         guard connection == .ready, client?.isVerifying != true, endedTerminals[id] == nil,
               let screen = terminalScreens.current(id) else { return false }
         screen.submit(runsOpenCode(id) ? OpenCodePrompt.shutFileList(text) : text)
         conversations.noteSent(id, text, stay: stay)
+        if let todo { todos.noteSent(todo, in: id) }
         return true
     }
 
@@ -2509,6 +2512,7 @@ final class AppModel {
     /// a while to confirm, then reload so a close that failed shows the tab again.
     func awaitClosedTerminal(_ project: String, id: String) {
         composerStores[id] = nil
+        dictation.abandon(ComposerStore.dictationOwner(id))
         closingTimeout.arm(id, seconds: 10) { [weak self] in
             guard let self, self.closingTerminals[project]?.contains(id) == true else { return }
             self.closingTerminals[project]?.remove(id)
@@ -2998,6 +3002,7 @@ final class AppModel {
                 self.tellWhen.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)
                 self.queued.noteReady(features: c.hostFeatures)
+                if c.hostFeatures.contains(LpmClient.dictationFeature) { self.computerDictation?.linkReady(c) }
                 // Demo Mode has no APNs identity and no relay — skip push registration.
                 if !self.demoMode && !self.isVisit {
                     self.requestPushRegistration()
@@ -3504,8 +3509,8 @@ final class AppModel {
             self.transformRoutes[reqId] = nil
             if let termId { self.composerStores[termId]?.finishTransform(reqId: reqId, ok: ok) }
         }
-        c.onComposerDraft = { [weak self] id, text, rev, origin, isSeed in
-            self?.composerStores[id]?.applyRemoteDraft(text: text, rev: rev, origin: origin, isSeed: isSeed)
+        c.onComposerDraft = { [weak self] id, text, rev, origin, isSeed, todo in
+            self?.composerStores[id]?.applyRemoteDraft(text: text, rev: rev, origin: origin, isSeed: isSeed, todo: todo)
         }
         c.onServices = { [weak self] project, running, services, error in
             guard let self, error == nil else { return }

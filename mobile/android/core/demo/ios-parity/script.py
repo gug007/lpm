@@ -1022,6 +1022,18 @@ at(105500, 'todoUpdate', id='todo-5', status='done'); at(105500, 'todoUpdate', i
 at(105600, 'todoUpdate', id='todo-5', nextOn='')
 at(105700, 'todoUpdate', id='todo-8', nextOn='2026-10-16')
 at(105800, 'todoRun', id='todo-new-2', agent='claude', where='here')
+# A to-do for a tab that's open: refused where no agent tab has that id, else it waits in
+# the tab's prompt box (the tab's draft) until it's sent from there, or goes at once
+at(105900, 'todoRun', id='todo-new-3', where='tab', tab='nope')
+at(105910, 'todoRun', id='todo-new-3', where='tab', tab='demo-storefront-2')
+# The draft names the to-do while the phone rewords it, and lets it go once it's cleared
+at(105911, 'composerDraft', id='demo-storefront-2', text='Reworded on the phone')
+at(105912, 'sub', id='demo-storefront-2')
+at(105913, 'composerDraft', id='demo-storefront-2', text='')
+at(105914, 'todoRun', id='todo-new-3', where='tab', tab='demo-storefront-2')
+at(105920, 'todoRun', id='todo-new-3', agent='gemini', tab='demo-storefront-2')
+at(105921, 'composerDraft', id='demo-storefront-2', text='')
+at(105930, 'todoRun', id='todo-new-1', where='tab', tab='demo-storefront-4', send=True)
 # Queued prompts: two held for a Claude tab, one for a tab that's gone, Send now on the
 # first, and the second going in once Claude is done with it
 at(106000, 'queuePrompt', project='storefront', terminalId='demo-storefront-3', text='Also bump the version')

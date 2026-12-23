@@ -233,6 +233,7 @@ sealed interface Inbound {
         val owner: ControlOwner?,
         val draftText: String?,
         val draftRev: Int,
+        val draftTodo: String?,
         val off: Long?,
         val reset: Boolean
     ) : Inbound
@@ -497,9 +498,15 @@ sealed interface Inbound {
     data class TransformDone(val reqId: String, val ok: Boolean) : Inbound
 
     // `origin` is "mac" or the sending phone's deviceId (so we drop our own echo);
-    // `rev` is the monotonic revision for stale-frame rejection.
-    data class ComposerDraft(val id: String, val text: String, val rev: Int, val origin: String) :
-        Inbound
+    // `rev` is the monotonic revision for stale-frame rejection; `todo` the to-do the
+    // prompt is, if it is one.
+    data class ComposerDraft(
+        val id: String,
+        val text: String,
+        val rev: Int,
+        val origin: String,
+        val todo: String?
+    ) : Inbound
 
     data class Services(
         val project: String,

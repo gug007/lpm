@@ -100,7 +100,8 @@ class TalkSheetPartsTest {
                     meter = DictationMeter(),
                     start = { events += "dictate" },
                     stop = {},
-                    cancel = {}
+                    cancel = {},
+                    resend = {}
                 ),
                 actions = TalkSheetActions(
                     makePlan = { events += "make plan" },

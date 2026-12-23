@@ -52,6 +52,12 @@ impl Harness {
         let frame = self.phone.recv_timeout(Duration::from_secs(5)).unwrap();
         serde_json::from_str(&frame).unwrap()
     }
+
+    fn assert_closed(&mut self) {
+        let mut line = String::new();
+        let read = self.voice.read_line(&mut line).unwrap();
+        assert_eq!(read, 0, "the socket closes");
+    }
 }
 
 #[test]
@@ -99,12 +105,7 @@ fn a_refused_start_reaches_the_phone_and_ends_the_take() {
     h.answer(json!({ "id": 1, "ok": false, "error": { "code": "busy", "message": "Busy." } }));
     h.answer(json!({ "event": "state", "state": "idle" }));
     assert_eq!(h.frame()["code"], "busy");
-    let mut line = String::new();
-    assert_eq!(
-        h.voice.read_line(&mut line).unwrap(),
-        0,
-        "the socket closes"
-    );
+    h.assert_closed();
 }
 
 #[test]
@@ -134,11 +135,36 @@ fn stopping_closes_the_socket_without_a_report() {
     let mut h = take();
     h.request();
     h.stop.store(true, Ordering::SeqCst);
-    let mut line = String::new();
-    assert_eq!(
-        h.voice.read_line(&mut line).unwrap(),
-        0,
-        "the socket closes"
-    );
+    h.assert_closed();
     assert!(h.phone.recv_timeout(Duration::from_millis(200)).is_err());
+}
+
+#[test]
+fn a_phones_new_take_waits_for_the_one_its_lost_link_left_open() {
+    let mut old = take();
+    old.request();
+    let (holding, released) = mpsc::channel::<()>();
+    let latest = |stop: &Arc<AtomicBool>, released| Latest {
+        stop: stop.clone(),
+        released,
+    };
+    let (other, new) = (Arc::default(), Arc::default());
+    assert!(end_previous("phone-back", latest(&old.stop, released)).is_none());
+    assert!(end_previous("another-phone", latest(&other, mpsc::channel().1)).is_none());
+
+    let turn = Turn {
+        previous: end_previous("phone-back", latest(&new, mpsc::channel().1)),
+        _holding: mpsc::channel().0,
+    };
+    let (waited, waiting) = mpsc::channel();
+    std::thread::spawn(move || {
+        turn.wait();
+        waited.send(()).unwrap();
+    });
+    old.assert_closed();
+    assert!(waiting.recv_timeout(Duration::from_millis(100)).is_err());
+    drop(holding);
+    waiting.recv_timeout(Duration::from_secs(1)).unwrap();
+    assert!(!new.load(Ordering::SeqCst));
+    assert!(!other.load(Ordering::SeqCst));
 }

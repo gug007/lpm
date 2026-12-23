@@ -2,7 +2,9 @@ import { toast } from "../notifications/toast";
 import { SetClaudeAccountChoice } from "../../bridge/commands";
 import { accountLabel } from "../claudePoolText";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
+import { listPhrase } from "../cronDescribe";
 import { peerSlugOf } from "../peer/markers";
+import { projectsText } from "../projectsText";
 import type { ClaudeAccount, ClaudeAccountChoice } from "../types";
 import { useAccountsStore } from "./accounts";
 import { useAppStore } from "./app";
@@ -23,17 +25,23 @@ function choiceText(choice: ClaudeAccountChoice, accounts?: ClaudeAccount[]): st
   }
 }
 
+// Sets the choice for projects on one machine and returns those it was set for.
 // Sessions already running keep the login they started with, so the toast
 // speaks of new ones.
-export async function setClaudeAccountChoice(name: string, choice: ClaudeAccountChoice): Promise<boolean> {
-  const project = displayNameForProjectName(name, useAppStore.getState().projects);
-  try {
-    await SetClaudeAccountChoice(name, choice);
-  } catch (err) {
-    toast.error(`Failed to change the Claude account for ${project}: ${String(err)}`);
-    return false;
+export async function setClaudeAccountChoice(names: string[], choice: ClaudeAccountChoice): Promise<string[]> {
+  const { projects, holdProjectsRefresh } = useAppStore.getState();
+  const release = holdProjectsRefresh();
+  const results = await Promise.allSettled(names.map((name) => SetClaudeAccountChoice(name, choice)));
+  release();
+  const changed = names.filter((_, i) => results[i].status === "fulfilled");
+  const failed = names.filter((_, i) => results[i].status === "rejected");
+  if (failed.length > 0) {
+    const reason = results.find((r) => r.status === "rejected")?.reason;
+    const which = listPhrase(failed.map((name) => displayNameForProjectName(name, projects)));
+    toast.error(`Failed to change the Claude account for ${which}: ${String(reason)}`);
   }
-  const machine = peerSlugOf(name);
+  if (changed.length === 0) return changed;
+  const machine = peerSlugOf(changed[0]);
   let accounts: ClaudeAccount[] | undefined;
   if (machine) {
     const found = await useMachineClaudeStore.getState().load(machine).catch(() => null);
@@ -42,8 +50,8 @@ export async function setClaudeAccountChoice(name: string, choice: ClaudeAccount
     void useAccountsStore.getState().refreshStatuses();
     void useClaudePoolStore.getState().hydrate();
   }
-  toast.success(`New Claude sessions in ${project} use ${choiceText(choice, accounts)}`);
-  return true;
+  toast.success(`New Claude sessions in ${projectsText(changed, projects)} use ${choiceText(choice, accounts)}`);
+  return changed;
 }
 
 // The accounts of this Mac, or of the paired machine `machine`.

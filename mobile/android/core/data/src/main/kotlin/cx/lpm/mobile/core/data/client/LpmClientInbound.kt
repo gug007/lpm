@@ -119,7 +119,7 @@ internal fun LpmClient.dispatch(frame: Inbound) {
             onSeed?.invoke(frame.id, frame.cols, frame.rows, frame.data, frame.reset)
             onDrew?.invoke(frame.id)
             frame.draftText?.let {
-                onComposerDraft?.invoke(frame.id, it, frame.draftRev, "mac", true)
+                onComposerDraft?.invoke(frame.id, it, frame.draftRev, "mac", true, frame.draftTodo)
             }
         }
 

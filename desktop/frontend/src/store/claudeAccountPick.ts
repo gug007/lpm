@@ -13,13 +13,19 @@ export interface ClaudeTabOnAccount {
   from: string | null;
 }
 
-export interface TabAccountQuestion {
+// A project's Claude tabs, in tab-strip order.
+export interface ProjectTabsOnAccount {
   projectName: string;
-  choice: ClaudeAccountChoice;
-  // The account picked, and the project's Claude tabs in tab-strip order.
-  account: string;
   tabs: ClaudeTabOnAccount[];
   selected: string | null;
+}
+
+export interface TabAccountQuestion {
+  // Every project the account was picked for, and those of them to ask about.
+  projectNames: string[];
+  asked: ProjectTabsOnAccount[];
+  choice: ClaudeAccountChoice;
+  account: string;
 }
 
 interface TabAccountQuestionState {
@@ -28,36 +34,43 @@ interface TabAccountQuestionState {
 
 export const useTabAccountQuestion = create<TabAccountQuestionState>(() => ({ question: null }));
 
-/** Picks the account a project's new Claude sessions use. Picking one account
- *  while some of the project's Claude tabs run on another first asks which of
- *  them move too, and picking one an organization may pay for asks about that
- *  before anything else. */
-export async function pickClaudeAccount(projectName: string, choice: ClaudeAccountChoice): Promise<void> {
-  if (choice.kind === "pin" && !(await okToUseAccount(projectName, choice.id || MAIN_LOGIN, "project"))) return;
-  const open = useProjectClaudeTabs.getState().byProject[projectName];
-  if (choice.kind === "pin" && open?.ids.length) {
+async function tabsOnAccounts(projectName: string): Promise<ProjectTabsOnAccount> {
+  const { ids = [], selected = null } = useProjectClaudeTabs.getState().byProject[projectName] ?? {};
+  const tabs = await Promise.all(
+    ids.map(async (id) => ({ id, from: await TerminalClaudeAccount(id).then((a) => a || null, () => null) })),
+  );
+  return { projectName, tabs, selected };
+}
+
+/** Picks the account new Claude sessions use in the projects, all on one
+ *  machine. Picking one account while some of their Claude tabs run on another
+ *  first asks which of those move too, and picking one an organization may pay
+ *  for asks about that before anything else. */
+export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAccountChoice): Promise<void> {
+  if (projectNames.length === 0) return;
+  if (choice.kind === "pin") {
     const account = choice.id || MAIN_LOGIN;
-    const froms = await Promise.all(
-      open.ids.map((id) => TerminalClaudeAccount(id).then((a) => a || null, () => null)),
-    );
-    const tabs = open.ids.map((id, i) => ({ id, from: froms[i] }));
-    if (tabs.some((t) => t.from !== account)) {
-      useTabAccountQuestion.setState({
-        question: { projectName, choice, account, tabs, selected: open.selected },
-      });
+    if (!(await okToUseAccount(projectNames, account, "project"))) return;
+    const open = await Promise.all(projectNames.map(tabsOnAccounts));
+    const asked = open.filter((p) => p.tabs.some((t) => t.from !== account));
+    if (asked.length > 0) {
+      useTabAccountQuestion.setState({ question: { projectNames, asked, choice, account } });
       return;
     }
   }
-  await setClaudeAccountChoice(projectName, choice);
+  await setClaudeAccountChoice(projectNames, choice);
 }
 
 export async function answerTabAccountQuestion(moveIds: string[]): Promise<void> {
   const { question } = useTabAccountQuestion.getState();
   if (!question) return;
   useTabAccountQuestion.setState({ question: null });
-  const { projectName, choice, account } = question;
-  if (!(await setClaudeAccountChoice(projectName, choice)) || moveIds.length === 0) return;
-  requestClaudeTabMoves(projectName, moveIds, account);
+  const { projectNames, asked, choice, account } = question;
+  const changed = await setClaudeAccountChoice(projectNames, choice);
+  for (const { projectName, tabs } of asked) {
+    const ids = tabs.filter((t) => moveIds.includes(t.id)).map((t) => t.id);
+    if (ids.length > 0 && changed.includes(projectName)) requestClaudeTabMoves(projectName, ids, account);
+  }
 }
 
 export function dismissTabAccountQuestion(): void {

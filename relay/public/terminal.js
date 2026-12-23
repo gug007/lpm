@@ -1,5 +1,6 @@
 import { Terminal } from "./vendor/xterm.mjs";
 import { Unicode11Addon } from "./vendor/addon-unicode11.mjs";
+import { isColorReport } from "./replies.js";
 import { hostSize } from "./size.js";
 
 // The shared tab, drawn at the host's columns and rows (the host's own view keeps
@@ -24,7 +25,9 @@ export function createTerminal(host, onInput) {
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = "11";
   term.open(host);
-  term.onData(onInput);
+  term.onData((data) => {
+    if (!isColorReport(data)) onInput(data);
+  });
   term.onBinary(onInput);
 
   const frame = host.parentElement;

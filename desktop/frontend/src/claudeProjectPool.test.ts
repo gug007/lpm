@@ -15,7 +15,7 @@ vi.mock("../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
 }));
 
-import { projectAccount, projectPool } from "./claudeProjectPool";
+import { effectiveChoice, ownChoice, projectAccount, projectPool } from "./claudeProjectPool";
 import type { ClaudePool, PoolView } from "./store/claudePool";
 import type { ProjectInfo } from "./types";
 
@@ -26,6 +26,32 @@ const pool = { active: true, pools: [MAIN, API] } as unknown as ClaudePool;
 function project(fields: Partial<ProjectInfo>): ProjectInfo {
   return { name: "api", isRemote: false, ...fields } as ProjectInfo;
 }
+
+describe("ownChoice", () => {
+  it("reads the pin first, then the list, then neither", () => {
+    expect(ownChoice(project({ claudeAccount: "", claudeAccounts: ["side"] }))).toEqual({ kind: "pin", id: "" });
+    expect(ownChoice(project({ claudeAccounts: ["side"] }))).toEqual({ kind: "list", ids: ["side"] });
+    expect(ownChoice(project({}))).toEqual({ kind: "main" });
+  });
+
+  it("has a copy follow its parent until it sets a key, even an empty list", () => {
+    expect(ownChoice(project({ parentName: "web" }))).toEqual({ kind: "parent" });
+    expect(ownChoice(project({ parentName: "web", claudeAccounts: [] }))).toEqual({ kind: "main" });
+  });
+});
+
+describe("effectiveChoice", () => {
+  const copy = project({ name: "api-2", parentName: "api" });
+
+  it("goes by the parent for a copy that follows it", () => {
+    expect(effectiveChoice(copy, [project({ claudeAccount: "work" }), copy])).toEqual({ kind: "pin", id: "work" });
+  });
+
+  it("goes by the main accounts when the parent sets nothing or is gone", () => {
+    expect(effectiveChoice(copy, [project({}), copy])).toEqual({ kind: "main" });
+    expect(effectiveChoice(copy, [copy])).toEqual({ kind: "main" });
+  });
+});
 
 describe("projectPool", () => {
   it("has no pool for a pinned project", () => {

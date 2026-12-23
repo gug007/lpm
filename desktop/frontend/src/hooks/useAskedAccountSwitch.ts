@@ -8,7 +8,7 @@ type Switch = (terminalId: string, account: string, label?: string) => Promise<v
 export function useAskedAccountSwitch(projectName: string, move: Switch): Switch {
   return useCallback(
     async (terminalId, account, label) => {
-      if (await okToUseAccount(projectName, account, "tab")) await move(terminalId, account, label);
+      if (await okToUseAccount([projectName], account, "tab")) await move(terminalId, account, label);
     },
     [projectName, move],
   );

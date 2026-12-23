@@ -100,6 +100,8 @@ fun ProjectTodosSection(
             today = localDay(now),
             actions = TodoSheetActions(
                 run = { agent, place -> viewModel.run(openTodo, agent, place) },
+                runInOpenTab = { tab, send -> viewModel.runInOpenTab(openTodo, tab, send) },
+                loadTabs = viewModel::loadTabs,
                 setDone = { viewModel.setDone(openTodo, it) },
                 setNextOn = { viewModel.setNextOn(openTodo, it) },
                 openTab = { tabProject, tab ->

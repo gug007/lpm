@@ -13,7 +13,7 @@ export interface Todo {
   text: string;
   status: TodoStatus;
   agent: string;
-  // The tab its agent runs in, while it runs.
+  // The tab its agent runs in, or whose prompt box it waits in to be sent.
   tab: string;
   createdAt: number;
   updatedAt: number;
@@ -138,4 +138,17 @@ export function readTodoTabRef(ref: string): { project: string; tab: string } | 
 
 export function todoHasTab(todo: Todo): boolean {
   return readTodoTabRef(todo.tab) !== null;
+}
+
+// The tab a waiting to-do sits in, unsent.
+export function waitingTab(todo: Todo): { project: string; tab: string } | null {
+  return todo.status === "todo" ? readTodoTabRef(todo.tab) : null;
+}
+
+// Whether the tab `ref` names is known to be closed: its project is open in this
+// window (`openTabs`, useTerminalTitles' byProject) and doesn't list it.
+export function todoTabClosed(ref: string, openTabs: Record<string, Record<string, string>>): boolean {
+  const at = readTodoTabRef(ref);
+  const tabs = at && openTabs[at.project];
+  return !!tabs && !(at.tab in tabs);
 }

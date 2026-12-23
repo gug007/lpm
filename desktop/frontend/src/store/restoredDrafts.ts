@@ -1,6 +1,6 @@
-import { RemoteSetComposerDraft } from "../../bridge/commands";
 import { peerSlugOf } from "../peer/markers";
-import { activeDraftText } from "./composerDrafts";
+import { activePrompt } from "./composerDrafts";
+import { showDraftOnPhone } from "./phoneDraft";
 
 const told = new Set<string>();
 
@@ -10,6 +10,6 @@ const told = new Set<string>();
 export function tellPhoneOfDraft(terminalId: string, historyKey: string): void {
   if (told.has(terminalId) || peerSlugOf(terminalId) !== null) return;
   told.add(terminalId);
-  const text = activeDraftText(terminalId, historyKey);
-  if (text) void RemoteSetComposerDraft(terminalId, text).catch(() => {});
+  const prompt = activePrompt(terminalId, historyKey);
+  if (prompt?.text) showDraftOnPhone(terminalId, prompt.text, prompt.todoId);
 }

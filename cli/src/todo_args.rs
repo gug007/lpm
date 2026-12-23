@@ -68,7 +68,9 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
-    #[command(about = "Start an agent on a to-do in a new terminal tab")]
+    #[command(
+        about = "Start an agent on a to-do in a new terminal tab, or hand it to a tab that's open"
+    )]
     Run {
         id: String,
         #[arg(
@@ -84,6 +86,19 @@ pub enum Command {
         duplicate: bool,
         #[arg(long, help = "In a Git worktree of the project made for it")]
         worktree: bool,
+        #[arg(
+            long,
+            value_name = "NAME",
+            conflicts_with_all = ["agent", "duplicate", "worktree"],
+            help = "In an open agent tab of its project, by the tab's name or id: it waits in that tab's prompt box to be read and sent"
+        )]
+        tab: Option<String>,
+        #[arg(
+            long,
+            requires = "tab",
+            help = "With --tab, send it to the tab's agent now"
+        )]
+        send: bool,
         #[arg(long)]
         json: bool,
     },

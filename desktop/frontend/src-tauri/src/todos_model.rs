@@ -127,7 +127,12 @@ pub fn apply(todo: &mut Todo, change: TodoChange, now: i64) -> Result<(), String
         next.agent = agent;
     }
     if let Some(tab) = change.tab {
-        next.tab = tab;
+        // An empty tab alone lets a waiting to-do go from the prompt box it sat
+        // in. One that was sent from there meanwhile keeps the tab it runs in.
+        let lets_go = tab.is_empty() && change.status.is_none();
+        if !lets_go || next.status == TodoStatus::Todo {
+            next.tab = tab;
+        }
     }
     if let Some(day) = change.next_on {
         next.next_on = clean_day(&day)?;

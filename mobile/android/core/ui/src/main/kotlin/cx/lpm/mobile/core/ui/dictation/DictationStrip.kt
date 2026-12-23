@@ -74,11 +74,12 @@ fun DictationStrip(
     meter: DictationMeter,
     ink: Color,
     onRetry: () -> Unit,
+    onResend: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val failure = state.failure(owner)
     if (failure != null) {
-        DictationNotice(failure, ink, onRetry, modifier)
+        DictationNotice(failure, ink, onRetry, onResend.takeIf { state.canResend(owner) }, modifier)
         return
     }
     val label = stringResource(
@@ -119,6 +120,7 @@ private fun DictationNotice(
     failure: DictationFailure,
     ink: Color,
     onRetry: () -> Unit,
+    onResend: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -136,7 +138,9 @@ private fun DictationNotice(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        if (failure.canRetry) {
+        if (onResend != null) {
+            NoticeAction(R.string.ui_dictation_try_again, ink, onResend)
+        } else if (failure.canRetry) {
             NoticeAction(R.string.ui_dictation_record_again, ink, onRetry)
         } else if (failure == DictationFailure.Denied) {
             NoticeAction(R.string.ui_dictation_open_settings, ink) { context.openAppSettings() }

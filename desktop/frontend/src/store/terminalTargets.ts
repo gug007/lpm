@@ -27,6 +27,8 @@ export interface TerminalTargetInfo {
   pinned?: boolean;
   // Its agent was quit and the tab is a plain shell now.
   ended?: boolean;
+  // Its agent has told lpm what it is doing, so with no status it is idle.
+  reports?: boolean;
   // The conversation its Chat view reads, where that's readable from here.
   chat?: AgentSessionRef | null;
 }
@@ -63,6 +65,11 @@ export function terminalTarget(terminalId: string): TerminalTargetInfo | null {
   return null;
 }
 
+/** The tabs a prompt can go to an agent in: those with one still running. */
+export function agentTargets(targets: readonly TerminalTargetInfo[] | undefined): TerminalTargetInfo[] {
+  return (targets ?? []).filter((t) => !!t.agent && !t.ended);
+}
+
 function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean {
   return (
     a.length === b.length &&
@@ -75,6 +82,7 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.agent === b[i].agent &&
         t.pinned === b[i].pinned &&
         t.ended === b[i].ended &&
+        t.reports === b[i].reports &&
         sameChat(t.chat, b[i].chat),
     )
   );

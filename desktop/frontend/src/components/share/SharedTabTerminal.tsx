@@ -11,6 +11,7 @@ import { useTerminalFontSize } from "../../hooks/useTerminalFontSize";
 import { useTerminalTheme } from "../../hooks/useTerminalTheme";
 import { getTerminalThemeColors, terminalXtermTheme } from "../../terminal-themes";
 import { nextFontSize, type FitState } from "../../share/fitFont";
+import { isColorReport } from "../terminal/colorReport";
 import { deliverInput, type DeliveryTarget } from "../terminal/deliverInput";
 import { bufferToPlainText } from "../terminal/consoleActions";
 import { screenDialog } from "../terminal/screenDialog";
@@ -140,7 +141,9 @@ export function SharedTabTerminal({
     const input = (d: string) => {
       if (canTypeRef.current) sendTerminalInput(terminalId, d).catch(() => {});
     };
-    const onData = term.onData(input);
+    const onData = term.onData((d) => {
+      if (!isColorReport(d)) input(d);
+    });
     const onBinary = term.onBinary(input);
     term.attachCustomKeyEventHandler((e) => !handleMacLineEdit(e, term));
 

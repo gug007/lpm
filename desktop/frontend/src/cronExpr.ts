@@ -4,6 +4,8 @@
 // matches either restricted day field. The editor validates and previews with
 // this, so its messages match what saving would hear back.
 
+import { clockTimes } from "./jobsClock";
+
 export type CronField = "minute" | "hour" | "dom" | "month" | "dow";
 
 export const CRON_FIELDS: CronField[] = ["minute", "hour", "dom", "month", "dow"];
@@ -190,19 +192,9 @@ export function cronDayMatches(spec: CronSpec, day: Date): boolean {
   return spec.domAny || spec.dowAny ? dom && dow : dom || dow;
 }
 
-// A day's runs as epoch seconds. A time the clock skips at a DST change runs
-// when the clock reaches it, like the scheduler does.
 function dayRuns(spec: CronSpec, day: Date): number[] {
-  const hours = [...spec.sets.hour].sort((a, b) => a - b);
-  const minutes = [...spec.sets.minute].sort((a, b) => a - b);
-  const out: number[] = [];
-  for (const h of hours) {
-    for (const m of minutes) {
-      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime() / 1000;
-      if (out[out.length - 1] !== at) out.push(at);
-    }
-  }
-  return out;
+  const minutes = [...spec.sets.minute];
+  return clockTimes(day.getTime(), [...spec.sets.hour].flatMap((h) => minutes.map((m) => h * 60 + m)));
 }
 
 function addDays(day: Date, n: number): Date {

@@ -607,6 +607,10 @@ class LpmClient internal constructor(
         // `tab` on `todoRun`: a to-do the phone sent to that tab's agent itself.
         const val TODO_RUN_IN_TAB_FEATURE = "todoRunInTab"
 
+        // `where: "tab"` on `todoRun`: the Mac puts a to-do in an open tab's prompt
+        // box, or sends it to the tab's agent.
+        const val TODO_RUN_OPEN_TAB_FEATURE = "todoRunOpenTab"
+
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.
         const val QUEUED_PROMPTS_FEATURE = "queuedPrompts"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { toast } from "../notifications/toast";
 import {
@@ -21,15 +21,14 @@ import {
   NotesSearch,
   NotesSetChatPinned,
 } from "../../bridge/commands";
-import { registerFileDropHandler } from "../fileDrop";
+import { pointInBox, registerFileDropHandler } from "../fileDrop";
 import { main, notes } from "../../bridge/models";
 import { SearchIcon } from "./icons";
 import { base64ToBytes, bytesToBase64 } from "../download";
 import { ChatList } from "./ChatList";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { EmptyState } from "./ui/EmptyState";
-import type { PageBack } from "./ui/PageHeader";
-import { ProjectSubpage, SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
+import { SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
 import { NoteRow } from "./notes/NoteRow";
 import { NotesChatSwitcher } from "./notes/NotesChatSwitcher";
 import { NotesComposer, type PendingAttachment } from "./notes/NotesComposer";
@@ -49,7 +48,6 @@ type NotesPages = InfiniteData<notes.Message[], string>;
 interface NotesViewProps {
   projectName: string;
   visible: boolean;
-  back: PageBack;
 }
 
 function chatsKey(projectName: string) {
@@ -72,10 +70,19 @@ export function activeChatStorageKey(projectName: string) {
 // personal layout choice, not a workspace attribute.
 const SIDEBAR_COLLAPSED_KEY = "notes:sidebarCollapsed";
 
-export function NotesView({ projectName, visible, back }: NotesViewProps) {
+// Memoised: the tab stays mounted while hidden, under a pane that re-renders
+// with every change to the project's tabs.
+export const NotesView = memo(function NotesView({ projectName, visible }: NotesViewProps) {
   const qc = useQueryClient();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [pending, setPending] = useState<PendingAttachment[]>([]);
-  const [activeChatID, setActiveChatID] = useState<string | null>(null);
+  const [pickedChatID, setActiveChatID] = useState<string | null>(() =>
+    window.localStorage.getItem(activeChatStorageKey(projectName)),
+  );
+  // A tab remounted in the background (its pane split) waits to be looked at
+  // before it draws its notes, which each load their attachments.
+  const [shown, setShown] = useState(visible);
+  if (visible && !shown) setShown(true);
   // null = user hasn't explicitly chosen yet, so fall back to the
   // chat-count heuristic (collapsed when there's fewer than 2 chats).
   const [sidebarPref, setSidebarPref] = useState<boolean | null>(() => {
@@ -124,13 +131,15 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
   // async image decodes growing content after the initial scroll. Cleared
   // when the user scrolls away from the bottom.
   const pinToBottomRef = useRef(false);
-  // Latch the auto-seed so StrictMode's effect double-invoke (and the window
-  // before the mutation registers as pending) can't create two "General" chats.
-  const seededChatForProject = useRef<string | null>(null);
 
   const chatsQuery = useQuery({
     queryKey: chatsKey(projectName),
-    queryFn: async () => (await NotesListChats(projectName)) ?? [],
+    // A project's first open makes its "General" chat here, so every Notes tab
+    // of the project shares the one request.
+    queryFn: async () => {
+      const listed = (await NotesListChats(projectName)) ?? [];
+      return listed.length > 0 ? listed : [await NotesCreateChat(projectName, "General")];
+    },
     enabled: visible,
     staleTime: 60_000,
   });
@@ -139,23 +148,10 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
     [chatsQuery.data],
   );
 
-  // NotesView isn't remounted across projects (no key prop), so re-seed from
-  // storage on every project change rather than in a useState initializer.
-  useEffect(() => {
-    setActiveChatID(
-      window.localStorage.getItem(activeChatStorageKey(projectName)),
-    );
-    seededChatForProject.current = null;
-  }, [projectName]);
-
-  // Fall back to the most-recent chat if the stored one no longer exists
-  // (deleted elsewhere, or first ever load for this project).
-  useEffect(() => {
-    if (chats.length === 0) return;
-    const stillExists =
-      activeChatID && chats.some((c) => c.id === activeChatID);
-    if (!stillExists) setActiveChatID(chats[0].id);
-  }, [chats, activeChatID]);
+  // The first chat stands in when the picked one no longer exists (deleted
+  // elsewhere, or first ever load for this project).
+  const activeChatID =
+    chats.length === 0 || chats.some((c) => c.id === pickedChatID) ? pickedChatID : chats[0].id;
 
   useEffect(() => {
     if (activeChatID) {
@@ -349,16 +345,15 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
 
   useEffect(() => {
     if (!visible) return;
-    return registerFileDropHandler(`notes:${projectName}`, (x, y, paths) => {
-      const el = document.elementFromPoint(x, y);
-      if (!el?.closest(`[data-notes-drop="${projectName}"]`)) return false;
+    return registerFileDropHandler("notes", (x, y, paths) => {
+      if (!pointInBox(rootRef.current, x, y)) return false;
       // No chat selected → nothing to attach to. Consume the drop so it
       // doesn't cascade to another handler with the wrong target.
       if (!activeChatID) return true;
       addPaths(paths);
       return true;
     });
-  }, [visible, projectName, addPaths, activeChatID]);
+  }, [visible, addPaths, activeChatID]);
 
   // Pending attachments belong to the chat the user was composing for. If
   // they switch chats, drop the pending so they can't be sent to the wrong
@@ -461,16 +456,6 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
     onError: (err) => toast.error(`New chat: ${err}`),
   });
 
-  // Seed a "General" chat the first time a project's notes are opened.
-  // Gated on success (not just settled) so a failed chats fetch doesn't
-  // create a chat against a broken backend.
-  useEffect(() => {
-    if (!chatsQuery.isSuccess || chats.length > 0) return;
-    if (seededChatForProject.current === projectName) return;
-    seededChatForProject.current = projectName;
-    createChatMutation.mutate("General");
-  }, [chatsQuery.isSuccess, chats.length, createChatMutation, projectName]);
-
   // The chat list stays in reach beside open search results.
   const refreshSearch = () => void qc.invalidateQueries({ queryKey: ["notes", projectName, "search"] });
 
@@ -526,6 +511,9 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
           onSuccess: () => {
             sent();
             setPending([]);
+            // Lets go of the attachments' bytes, which the mutation would hold
+            // for as long as the tab stays open.
+            addMutation.reset();
           },
         },
       );
@@ -536,14 +524,15 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
   // Stable message-row callbacks so NoteRow's memo holds when NotesView
   // re-renders. chatID comes from the message, not the active selection, so
   // edits/deletes land in the correct chat even if the user switches mid-flight.
+  const editMessage = editMutation.mutate;
+  const deleteMessage = deleteMutation.mutate;
   const handleSaveMessage = useCallback(
-    (id: string, chatID: string, text: string) =>
-      editMutation.mutate({ id, chatID, text }),
-    [editMutation],
+    (id: string, chatID: string, text: string) => editMessage({ id, chatID, text }),
+    [editMessage],
   );
   const handleDeleteMessage = useCallback(
-    (id: string, chatID: string) => deleteMutation.mutate({ id, chatID }),
-    [deleteMutation],
+    (id: string, chatID: string) => deleteMessage({ id, chatID }),
+    [deleteMessage],
   );
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -581,8 +570,10 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
   const effectiveCollapsed = sidebarPref ?? chats.length < 2;
   const createChat = () => createChatMutation.mutate("New chat");
 
-  const headerActions = effectiveCollapsed && chats.length > 0 && (
-    <>
+  // The chat list's stand-in: always while the list is collapsed, and in a pane
+  // too narrow to hold the list beside the notes.
+  const chatBar = chats.length > 0 && (
+    <div className={`flex shrink-0 items-center justify-end gap-2 pt-3 ${effectiveCollapsed ? "" : "@min-[36rem]/notes:hidden"}`}>
       <button type="button" onClick={openSearch} className={`${BTN_SECONDARY} flex items-center gap-1.5`}>
         <SearchIcon />
         Search
@@ -594,7 +585,7 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
         onCreate={createChat}
         onShowList={() => setSidebarCollapsed(false)}
       />
-    </>
+    </div>
   );
 
   const composer = (
@@ -614,106 +605,98 @@ export function NotesView({ projectName, visible, back }: NotesViewProps) {
 
   return (
     <div
-      data-notes-drop={projectName}
-      className="flex min-h-0 flex-1 flex-col bg-[var(--bg-primary)]"
+      ref={rootRef}
+      className="@container/notes flex min-h-0 flex-1 flex-col bg-[var(--bg-primary)]"
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
       }}
       onDrop={handleDrop}
     >
-      <ProjectSubpage
-        back={back}
-        title="Notes"
-        icon={MessageSquare}
-        description="Commands, credentials and context for this project that don't belong in the repo."
-        actions={headerActions}
-        scroll={false}
-      >
-        <div className={`${SUBPAGE_COLUMN} flex min-h-0 flex-1 gap-4`}>
-          {!effectiveCollapsed && chats.length > 0 && (
-            <ChatList
-              chats={chats}
-              activeId={activeChatID}
-              onSelect={setActiveChatID}
-              onCreate={createChat}
-              onSearch={openSearch}
-              onRename={(id, title) => renameChatMutation.mutate({ id, title })}
-              onPin={(id, pinned) => pinChatMutation.mutate({ id, pinned })}
-              onDelete={(id) => deleteChatMutation.mutate(id)}
-              onCollapse={() => setSidebarCollapsed(true)}
-              canDelete={chats.length > 1}
+      <div className={`${SUBPAGE_COLUMN} flex min-h-0 flex-1 gap-4`}>
+        {!effectiveCollapsed && chats.length > 0 && (
+          <ChatList
+            chats={chats}
+            activeId={activeChatID}
+            onSelect={setActiveChatID}
+            onCreate={createChat}
+            onSearch={openSearch}
+            onRename={(id, title) => renameChatMutation.mutate({ id, title })}
+            onPin={(id, pinned) => pinChatMutation.mutate({ id, pinned })}
+            onDelete={(id) => deleteChatMutation.mutate(id)}
+            onCollapse={() => setSidebarCollapsed(true)}
+            canDelete={chats.length > 1}
+          />
+        )}
+
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          {chatBar}
+          {searchOpen && (
+            <NotesSearchBar
+              inputRef={searchInputRef}
+              value={searchText}
+              onChange={setSearchText}
+              onClose={closeSearch}
             />
           )}
-
-          <div className="relative flex min-w-0 flex-1 flex-col">
-            {searchOpen && (
-              <NotesSearchBar
-                inputRef={searchInputRef}
-                value={searchText}
-                onChange={setSearchText}
-                onClose={closeSearch}
-              />
-            )}
-            {searchOn && (
-              <NotesSearchResults
-                query={trimmedSearch}
-                hits={hits}
-                pending={searchQuery.isPending}
-                error={searchQuery.isError ? searchQuery.error : null}
-                highlighter={highlighter}
-                onPick={jumpToMessage}
-              />
-            )}
-            <div
-              ref={listRef}
-              onScroll={handleScroll}
-              className={`-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-3 ${searchOn ? "hidden" : ""}`}
-            >
-              {chatsQuery.isError ? (
-                <NotesUnavailable error={chatsQuery.error} />
-              ) : isEmpty ? (
-                <div className="flex flex-1 items-center justify-center">
-                  <EmptyState
-                    icon={<MessageSquare size={20} strokeWidth={1.8} />}
-                    title="Knowledge you can't commit"
-                    body="Credentials, commands, context, screenshots: the stuff you'd otherwise lose in a DM to yourself. End-to-end encrypted, and it never leaves this device."
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-col">
-                  {query.hasNextPage && (
-                    <div className="mb-2 text-center text-[11px] text-[var(--text-muted)]">
-                      {query.isFetchingNextPage ? "Loading older notes…" : "Scroll up for older notes"}
+          {searchOn && (
+            <NotesSearchResults
+              query={trimmedSearch}
+              hits={hits}
+              pending={searchQuery.isPending}
+              error={searchQuery.isError ? searchQuery.error : null}
+              highlighter={highlighter}
+              onPick={jumpToMessage}
+            />
+          )}
+          <div
+            ref={listRef}
+            onScroll={handleScroll}
+            className={`-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-3 ${searchOn ? "hidden" : ""}`}
+          >
+            {chatsQuery.isError ? (
+              <NotesUnavailable error={chatsQuery.error} />
+            ) : isEmpty ? (
+              <div className="flex flex-1 items-center justify-center">
+                <EmptyState
+                  icon={<MessageSquare size={20} strokeWidth={1.8} />}
+                  title="Knowledge you can't commit"
+                  body="Credentials, commands, context, screenshots: the stuff you'd otherwise lose in a DM to yourself. End-to-end encrypted, and it never leaves this device."
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col">
+                {query.hasNextPage && (
+                  <div className="mb-2 text-center text-[11px] text-[var(--text-muted)]">
+                    {query.isFetchingNextPage ? "Loading older notes…" : "Scroll up for older notes"}
+                  </div>
+                )}
+                {shown && groups.map(({ key, label, items }) => (
+                  <div key={key}>
+                    <NotesDaySeparator label={label} />
+                    <div className="flex flex-col gap-0.5">
+                      {items.map((m) => (
+                        <NoteRow
+                          key={m.id}
+                          message={m}
+                          projectName={projectName}
+                          highlight={m.id === highlightID}
+                          onSave={handleSaveMessage}
+                          onDelete={handleDeleteMessage}
+                        />
+                      ))}
                     </div>
-                  )}
-                  {groups.map(({ key, label, items }) => (
-                    <div key={key}>
-                      <NotesDaySeparator label={label} />
-                      <div className="flex flex-col gap-0.5">
-                        {items.map((m) => (
-                          <NoteRow
-                            key={m.id}
-                            message={m}
-                            projectName={projectName}
-                            highlight={m.id === highlightID}
-                            onSave={handleSaveMessage}
-                            onDelete={handleDeleteMessage}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="pb-5 pt-2">{composer}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+          <div className="pb-5 pt-2">{composer}</div>
         </div>
-      </ProjectSubpage>
+      </div>
     </div>
   );
-}
+});
 
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);

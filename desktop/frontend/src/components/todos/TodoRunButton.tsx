@@ -3,8 +3,10 @@ import { ChevronDown, Copy, FolderGit2, Play } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import { rememberTodoAgent, runTodo, runTodoIn } from "../../todoRun";
 import type { Todo } from "../../todos";
+import { ForwardIcon } from "../icons";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { TodoAgentMenu } from "./TodoAgentMenu";
+import { TodoTabPicker } from "./TodoTabPicker";
 import { shortAgent, TODO_RUN_CARET, TODO_RUN_FACE } from "./todoStyles";
 
 interface TodoRunButtonProps {
@@ -16,9 +18,10 @@ interface TodoRunButtonProps {
 }
 
 // Run, naming the agent it starts, with a menu beside it to run with another
-// agent or in a duplicate or worktree of the project instead.
+// agent, in a duplicate or worktree of the project, or in a tab that's open.
 export function TodoRunButton({ todo, agent, shown }: TodoRunButtonProps) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const runWith = (next: string) => {
     setOpen(false);
     rememberTodoAgent(next);
@@ -29,6 +32,7 @@ export function TodoRunButton({ todo, agent, shown }: TodoRunButtonProps) {
     void runTodoIn(todo, agent, place);
   };
   return (
+    <>
     <TodoAgentMenu
       open={open}
       onClose={() => setOpen(false)}
@@ -38,7 +42,7 @@ export function TodoRunButton({ todo, agent, shown }: TodoRunButtonProps) {
         <div
           ref={ref}
           className={`inline-flex h-7 shrink-0 items-stretch ${
-            shown || open ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+            shown || open || picking ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
           }`}
         >
           <button type="button" onClick={() => runWith(agent)} title={`Run with ${agentName(agent)}`} className={TODO_RUN_FACE}>
@@ -70,6 +74,18 @@ export function TodoRunButton({ todo, agent, shown }: TodoRunButtonProps) {
         icon={<FolderGit2 size={13} strokeWidth={1.5} />}
         onClick={() => runIn("worktree")}
       />
+      <div className="my-1 h-px bg-[var(--border)]" />
+      <ContextMenuItem
+        label="Send to an open tab"
+        description="Waits in its prompt box to be sent"
+        icon={<ForwardIcon size={13} />}
+        onClick={() => {
+          setOpen(false);
+          setPicking(true);
+        }}
+      />
     </TodoAgentMenu>
+    {picking && <TodoTabPicker todo={todo} onClose={() => setPicking(false)} />}
+    </>
   );
 }

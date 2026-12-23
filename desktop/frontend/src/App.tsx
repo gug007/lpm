@@ -75,6 +75,9 @@ import { useUpdateNote } from "./hooks/useUpdateNote";
 import { useActionErrorToasts } from "./hooks/useActionErrorToasts";
 import { useProjectWatcher } from "./hooks/useProjectWatcher";
 import { useOriginStatusPoller } from "./hooks/useOriginStatusPoller";
+import { useKeptTerminals } from "./hooks/useKeptTerminals";
+import { useRowFetchLayout } from "./hooks/useSidebarRowLayout";
+import { layoutShows } from "./sidebarRowLayout";
 import { useRowDetailsPollers } from "./hooks/useRowDetailsPollers";
 import { SidebarRowLayoutDialog } from "./components/SidebarRowLayoutDialog";
 import { useMergedCopiesPoller } from "./hooks/useMergedCopiesPoller";
@@ -320,6 +323,8 @@ export default function App() {
   useProjectWatcher(view === "projects" ? selectedProject?.root : null);
   useOriginStatusPoller(projects, checkOrigin);
   useRowDetailsPollers(projects);
+  // Connected computers are told of these agents whatever this one's rows show.
+  useKeptTerminals(projects, layoutShows(useRowFetchLayout(), "agents") || peerState.host.devices.length > 0);
   useMergedCopiesPoller(projects, checkOrigin);
 
   useEffect(() => {

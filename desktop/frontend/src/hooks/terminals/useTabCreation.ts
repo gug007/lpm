@@ -36,6 +36,7 @@ import {
   makeCommands,
   makePull,
   makePulls,
+  makeNotes,
   makeTodos,
   makeApp,
   type AppTabSeed,
@@ -557,6 +558,14 @@ export function useTabCreation({
     [addTerminal, forward],
   );
 
+  const addNotesToPane = useCallback(
+    (paneId?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("addNotesToPane", paneId);
+      addTerminal(makeNotes(nextId("notes")), paneId);
+    },
+    [addTerminal, forward],
+  );
+
   // Pull requests tabs have no PTY either — they render the project's open ones.
   const addPullsToPane = useCallback(
     (paneId?: string) => {
@@ -601,6 +610,7 @@ export function useTabCreation({
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addNotesToPane,
     addPullsToPane,
     addPullToPane,
   };

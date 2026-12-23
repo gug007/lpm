@@ -1,7 +1,13 @@
 import { ALL_SERVICES, type PaneLeaf, type TerminalInstance } from "../../paneTree";
 
-// Tabs that ⌘⇧M / ⌘⇧K / ⌘⇧E / ⌘⇧J / ⌘⇧O, or a pane toolbar button, toggle on and off.
-export type UtilityTabKind = "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "pulls";
+// Tabs that ⌘⇧M / ⌘⇧K / ⌘⇧E / ⌘⇧J / ⌘⇧O / ⌘⇧N, or a pane toolbar button, toggle on and off.
+export const UTILITY_TAB_KINDS = ["memory", "toolkit", "files", "automations", "commands", "todos", "notes", "pulls"] as const;
+
+export type UtilityTabKind = (typeof UTILITY_TAB_KINDS)[number];
+
+export function utilityKindOf(tab: TerminalInstance | null): UtilityTabKind | null {
+  return UTILITY_TAB_KINDS.find((kind) => kind === tab?.kind) ?? null;
+}
 
 // The header entry the toggle was pressed from — a terminal tab, or the service
 // log the pane was showing.

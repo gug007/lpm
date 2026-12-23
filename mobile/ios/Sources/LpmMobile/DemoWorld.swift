@@ -246,6 +246,14 @@ struct DemoWorld {
     struct ComposerDraft {
         var text: String
         var rev: Int
+        /// The to-do the prompt is, if it is one.
+        var todo: String?
+
+        var wire: [String: Any] {
+            var o: [String: Any] = ["text": text, "rev": rev]
+            if let todo { o["todo"] = todo }
+            return o
+        }
     }
 
     // Mirrored composer drafts keyed by terminal id. `composerDraftRev` is globally

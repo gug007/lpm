@@ -10,8 +10,10 @@ interface SendTargetItemProps {
   disabled: boolean;
   // Why this tab can't take the prompt, shown in place of the agent's state.
   blockedReason?: string;
-  // What clicking the row does. The other verb sits in the trailing button.
+  // What clicking the row does. The other verb sits in the trailing button,
+  // under `otherLabel` when the usual word for it doesn't fit.
   primary: "send" | "move";
+  otherLabel?: string;
   onPick: (row: SendTargetRow, mode: "send" | "move") => void;
   onHover: () => void;
 }
@@ -29,6 +31,7 @@ export function SendTargetItem({
   disabled,
   blockedReason,
   primary,
+  otherLabel,
   onPick,
   onHover,
 }: SendTargetItemProps) {
@@ -75,7 +78,7 @@ export function SendTargetItem({
             primary === "move" || active ? "" : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          {OTHER_LABEL[primary]}
+          {otherLabel ?? OTHER_LABEL[primary]}
         </button>
       )}
     </div>

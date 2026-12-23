@@ -245,7 +245,15 @@ internal class DemoWorld(val clock: Clock) {
     // the markdown a real transcript would hold.
     val agentAnswers = mutableMapOf<String, MutableList<AgentAnswer>>()
 
-    data class ComposerDraft(val text: String, val rev: Int)
+    /** [todo] is the to-do the prompt is, if it is one. */
+    data class ComposerDraft(val text: String, val rev: Int, val todo: String? = null) {
+        val wire: Dict
+            get() = buildMap {
+                put("text", text)
+                put("rev", rev)
+                if (todo != null) put("todo", todo)
+            }
+    }
 
     // Mirrored composer drafts keyed by terminal id. `composerDraftRev` is globally
     // monotonic (like the Mac hub's) so a re-typed draft always outranks a prior one.

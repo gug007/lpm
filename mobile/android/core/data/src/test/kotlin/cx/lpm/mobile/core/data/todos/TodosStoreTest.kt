@@ -26,11 +26,16 @@ class TodosStoreTest {
         }
     }
 
-    private fun TestScope.ready(offered: Boolean = true, takesDay: Boolean = true): Fixture {
+    private fun TestScope.ready(
+        offered: Boolean = true,
+        takesDay: Boolean = true,
+        runsInTabs: Boolean = false
+    ): Fixture {
         val h = SessionHarness(this)
         val features = buildList {
             if (offered) add(LpmClient.TODOS_FEATURE)
             if (offered && takesDay) add(LpmClient.TODOS_NEXT_ON_FEATURE)
+            if (runsInTabs) add(LpmClient.TODO_RUN_IN_TAB_FEATURE)
         }
         return Fixture(h, h.connectReady(features))
     }
@@ -71,6 +76,27 @@ class TodosStoreTest {
         assertEquals("That to-do is gone.", f.state.error)
         f.store.clearError()
         assertNull(f.state.error)
+    }
+
+    @Test
+    fun `a prompt that is a to-do runs it on the tab it was sent from`() = runTest {
+        val f = ready(runsInTabs = true)
+        f.receive(list(1, todo("a", 0), todo("b", 1, "running")))
+        f.receive(
+            """{"t":"terminals","project":"web","terminals":""" +
+                """[{"id":"web-2","project":"web","label":"Codex","cli":"codex"}]}"""
+        )
+        f.store.noteSent("b", "web-2")
+        f.store.noteSent("gone", "web-2")
+        assertTrue("one that ran or is gone starts nothing", f.socket.sentOf("todoRun").isEmpty())
+
+        f.store.noteSent("a", "web-2")
+        val run = f.socket.sentOf("todoRun").single()
+        assertEquals(
+            listOf("a", "codex", "web-2"),
+            listOf("id", "agent", "tab").map { run.string(it) }
+        )
+        assertNull(run.string("where"))
     }
 
     @Test

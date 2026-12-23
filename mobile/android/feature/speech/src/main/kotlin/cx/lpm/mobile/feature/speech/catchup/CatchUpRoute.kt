@@ -58,7 +58,8 @@ fun CatchUpRoute(
             meter = viewModel.meter,
             start = reply,
             stop = viewModel::stopTake,
-            cancel = viewModel::cancelTake
+            cancel = viewModel::cancelTake,
+            resend = viewModel::resendTake
         ),
         actions = CatchUpActions(
             close = onDismiss,

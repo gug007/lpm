@@ -1,48 +1,46 @@
 import { useEffect, useState } from "react";
 import { accountLabel } from "../claudePoolText";
 import { useKnownClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
+import { projectsText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { answerTabAccountQuestion, dismissTabAccountQuestion, useTabAccountQuestion } from "../store/claudeAccountPick";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
-import { useTerminalTitles } from "../store/terminalTitles";
+import { ClaudeTabAccountList } from "./ClaudeTabAccountList";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
+import { TEXT_ACTION } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
-/** Asked when one account is picked for a project whose Claude tabs run on
- *  another: every such tab, the selected one ticked, to move along with the
- *  pick, or none to keep the account for new sessions only. */
+/** Asked when one account is picked for projects whose Claude tabs run on
+ *  another: every such tab, each project's selected one ticked, to move along
+ *  with the pick, or none to keep the account for new sessions only. */
 export function ClaudeTabAccountQuestion() {
   const question = useTabAccountQuestion((s) => s.question);
-  const projectName = question?.projectName ?? null;
   const projects = useAppStore((s) => s.projects);
-  const machine = useKnownClaudeAccountsOf(projectName);
-  const titles = useTerminalTitles((s) => (projectName ? s.byProject[projectName] : undefined));
-  const working = useProjectClaudeTabs((s) => (projectName ? s.byProject[projectName]?.working : undefined));
+  const machine = useKnownClaudeAccountsOf(question?.projectNames[0] ?? null);
   const [ticked, setTicked] = useState<string[]>([]);
+  const interrupts = useProjectClaudeTabs((s) =>
+    question?.asked.some((p) => s.byProject[p.projectName]?.working.some((id) => ticked.includes(id))),
+  );
 
   useEffect(() => {
-    const selected = question?.tabs.find((t) => t.id === question.selected && t.from !== question.account);
-    setTicked(selected ? [selected.id] : []);
+    const selected = question?.asked.flatMap((p) =>
+      p.tabs.filter((t) => t.id === p.selected && t.from !== question.account),
+    );
+    setTicked(selected?.map((t) => t.id) ?? []);
   }, [question]);
 
   if (!question) return null;
 
+  const { projectNames, asked, account } = question;
   const label = (id: string) => accountLabel(id, machine?.pool ?? null, machine?.accounts);
-  const to = label(question.account);
-  const project = displayNameForProjectName(question.projectName, projects);
-  const isWorking = (id: string) => working?.includes(id) ?? false;
+  const to = label(account);
+  const several = projectNames.length > 1;
   const toggle = (id: string) =>
     setTicked((was) => (was.includes(id) ? was.filter((t) => t !== id) : [...was, id]));
-  const moving = question.tabs.filter((t) => ticked.includes(t.id)).map((t) => t.id);
-  const order = Object.keys(titles ?? {});
-  const names = question.tabs.map((t) => titles?.[t.id] || "Claude");
-  // New Claude tabs share a name until their conversation gets a title, so
-  // repeats say where the tab sits in the strip.
-  const nameOf = (i: number) =>
-    names.filter((n) => n === names[i]).length > 1 && order.includes(question.tabs[i].id)
-      ? `${names[i]} · tab ${order.indexOf(question.tabs[i].id) + 1}`
-      : names[i];
-  const count = moving.length;
+  const movable = asked.flatMap((p) => p.tabs.filter((t) => t.from !== account).map((t) => t.id));
+  const count = ticked.length;
+  const all = count === movable.length;
+  const bulk = several && movable.length > 1;
 
   return (
     <ConfirmDialog
@@ -52,40 +50,32 @@ export function ClaudeTabAccountQuestion() {
       body={
         <>
           <p>
-            New Claude sessions in {project} will start on {to}. Tick the tabs that should move too.
+            New Claude sessions in {projectsText(projectNames, projects)} will start on {to}. Tick the tabs that should
+            move too.
           </p>
-          <div className="mt-3 overflow-hidden rounded-lg border border-[var(--border)]">
-            {question.tabs.map((t, i) => {
-              const already = t.from === question.account;
-              const selected = t.id === question.selected;
-              return (
-                <label
-                  key={t.id}
-                  className={`flex items-center gap-2.5 px-3 py-2 ${i > 0 ? "border-t border-[var(--border)]" : ""} ${selected ? "bg-[var(--bg-secondary)]" : ""} ${already ? "text-[var(--text-muted)]" : "cursor-pointer text-[var(--text-primary)]"}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={already || ticked.includes(t.id)}
-                    disabled={already}
-                    onChange={() => toggle(t.id)}
-                    className="accent-[var(--text-primary)]"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{nameOf(i)}</span>
-                  {selected && (
-                    <span className="rounded bg-[var(--bg-active)] px-1.5 py-px text-[10px] text-[var(--text-primary)]">
-                      Selected
-                    </span>
-                  )}
-                  <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-                    {already
-                      ? `Already on ${to}`
-                      : `${t.from ? label(t.from) : "Another account"} · ${isWorking(t.id) ? "working" : "idle"}`}
-                  </span>
-                </label>
-              );
-            })}
+          {bulk && (
+            <div className="mt-2 flex justify-end">
+              <button type="button" onClick={() => setTicked(all ? [] : movable)} className={TEXT_ACTION}>
+                {all ? "Select none" : "Select all"}
+              </button>
+            </div>
+          )}
+          <div
+            className={`${bulk ? "mt-1" : "mt-3"} max-h-[45vh] divide-y divide-[var(--border)] overflow-y-auto rounded-lg border border-[var(--border)]`}
+          >
+            {asked.map((p) => (
+              <ClaudeTabAccountList
+                key={p.projectName}
+                project={p}
+                heading={several ? displayNameForProjectName(p.projectName, projects) : undefined}
+                account={account}
+                labelOf={label}
+                ticked={ticked}
+                onToggle={toggle}
+              />
+            ))}
           </div>
-          {moving.some(isWorking) && (
+          {interrupts && (
             <p className="mt-2 text-xs text-[var(--text-muted)]">
               A tab where Claude is working has its turn interrupted, then picks up on {to}.
             </p>
@@ -96,7 +86,7 @@ export function ClaudeTabAccountQuestion() {
       onSecondary={() => void answerTabAccountQuestion([])}
       confirmLabel={count === 0 ? "Move tabs" : count === 1 ? "Move 1 tab" : `Move ${count} tabs`}
       confirmDisabled={count === 0}
-      onConfirm={() => void answerTabAccountQuestion(moving)}
+      onConfirm={() => void answerTabAccountQuestion(ticked)}
       onCancel={dismissTabAccountQuestion}
     />
   );

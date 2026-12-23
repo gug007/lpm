@@ -43,7 +43,8 @@ impl StatusStore {
                 revs.insert((to.to_string(), key.clone()), rev);
             }
         }
-        !keys.is_empty() || !seen.is_empty()
+        let scheduled = self.rehome_schedule(pane_id, to);
+        !keys.is_empty() || !seen.is_empty() || scheduled
     }
 }
 

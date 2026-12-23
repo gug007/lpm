@@ -24,6 +24,7 @@
     <string name="todos_next_on">Next on %1$s</string>
     <string name="todos_next_on_today">Next on today</string>
     <string name="todos_today">Today</string>
+    <string name="todos_waiting_in_tab">Waiting in a tab</string>
     <string name="todo_title">To-do</string>
     <string name="todo_done">Done</string>
     <string name="todo_run_with">Run With</string>
@@ -35,6 +36,15 @@
     <string name="todo_run_on">Run on %1$s</string>
     <string name="todo_no_project">Pick a project for this to-do on the Mac before running it.</string>
     <string name="todo_open_tab">Open Tab</string>
+    <string name="todo_send_to">Send To</string>
+    <string name="todo_tab">Tab</string>
+    <string name="todo_send_now">Send Now</string>
+    <string name="todo_no_agent_tab">No agent tab is open yet. Run the to-do to start one.</string>
+    <string name="todo_tab_sends_now">It goes to the tab\'s agent at once.</string>
+    <string name="todo_tab_waits">It waits in the tab\'s prompt box. Read it there, then send it to run it.</string>
+    <string name="todo_send_to_open_tab">Send to an Open Tab</string>
+    <string name="todo_waiting_in">Waiting in %1$s, unsent. Send it there to run it.</string>
+    <string name="todo_a_tab">a tab</string>
     <string name="todo_where_mac">%1$s · %2$s</string>
     <string name="todo_new_cancel">Cancel</string>
     <string name="todo_new_save">Save</string>

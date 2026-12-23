@@ -169,6 +169,8 @@ export interface TerminalViewHandle {
   // computer's tab here (agentMoves.ts).
   remoteContinueOn(id: string, slug: string): Promise<void>;
   remoteCloseOthers(id: string): void;
+  // Closes these agents' tabs behind one undo, the ones still idle.
+  closeIdleTabs(ids: string[]): Promise<void>;
   remoteCloseWhenDone(id: string): void;
   remoteCloseOthersWhenDone(id: string): void;
   remoteKeepOpen(id: string): void;
@@ -191,6 +193,8 @@ export interface TerminalViewHandle {
   liveAgentSessions(): Map<string, string>;
   // Open (or focus) the session-memory tab, from the sidebar context menu.
   openMemory(): void;
+  // Open (or focus) the Notes tab, from the sidebar context menu or the palette.
+  openNotesTab(): Promise<void>;
   // Open (or focus) the Automations tab, for `lpm automations open`.
   openAutomationsTab(): Promise<void>;
   // A page of one of the project's servers, in the Browser tab already on it
@@ -290,12 +294,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     addAutomationsToPane,
     addCommandsToPane,
     addTodosToPane,
+    addNotesToPane,
     addPullsToPane,
     openPullTab,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
     openTodosTab,
+    openNotesTab,
     openBrowserTab,
     openAppTab,
     closeTerminal,
@@ -315,6 +321,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     remoteForkTerminal,
     remoteForkIntoCopy,
     remoteCloseOthers,
+    closeIdleTabs,
     remoteCloseWhenDone,
     remoteCloseOthersWhenDone,
     remoteKeepOpen,
@@ -597,6 +604,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         agent: t.cli,
         pinned: t.pinned,
         ended: terminalTabs[i]?.agentEnded === true,
+        reports: terminalTabs[i]?.agentReports === true,
         chat: tabChatOf(terminalTabs[i], projectName, sessionsReachable),
       })),
     );
@@ -711,6 +719,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const openTodosInPane = useCallback(
     (paneId: string) => focusOrAddUtility(paneId, "todos", addTodosToPane),
     [focusOrAddUtility, addTodosToPane],
+  );
+  const openNotesInPane = useCallback(
+    (paneId: string) => focusOrAddUtility(paneId, "notes", addNotesToPane),
+    [focusOrAddUtility, addNotesToPane],
   );
   const openPullsInPane = useCallback(
     (paneId: string) => focusOrAddUtility(paneId, "pulls", addPullsToPane),
@@ -912,11 +924,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         automations: openAutomationsInPane,
         commands: openCommandsInPane,
         todos: openTodosInPane,
+        notes: openNotesInPane,
         pulls: openPullsInPane,
       }[kind];
       toggleUtilityTab(kind, open, paneId);
     },
-    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane, openPullsInPane],
+    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane, openNotesInPane, openPullsInPane],
   );
 
   const findInPane = useCallback(
@@ -968,6 +981,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       { key: "i", meta: true },
       { key: "r", meta: true, shift: true },
       { key: "m", meta: true, shift: true },
+      { key: "n", meta: true, shift: true },
       { key: "k", meta: true, shift: true },
       { key: "e", meta: true, shift: true },
       { key: "j", meta: true, shift: true },
@@ -983,6 +997,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       if (matched.key === "-") return onZoomOut();
       if (matched.key === "r") return toggleFilesView("changes");
       if (matched.key === "m") return toggleUtilityTab("memory", openMemoryInPane);
+      if (matched.key === "n") {
+        if (duplicateProject) toggleUtilityTab("notes", openNotesInPane);
+        return;
+      }
       if (matched.key === "k") return toggleUtilityTab("toolkit", openToolkitInPane);
       if (matched.key === "e") return toggleFilesView("files");
       if (matched.key === "o") return toggleUtilityTab("commands", openCommandsInPane);
@@ -1269,6 +1287,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteContinueInAgent,
       remoteContinueOn,
       remoteCloseOthers,
+      closeIdleTabs,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
       remoteKeepOpen,
@@ -1284,6 +1303,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       copyLastAnswer: setCopyRequest,
       liveAgentSessions,
       openMemory,
+      openNotesTab,
       openAutomationsTab,
       openBrowserAt: openBrowserTab,
       openAppTab,
@@ -1306,6 +1326,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteContinueInAgent,
       remoteContinueOn,
       remoteCloseOthers,
+      closeIdleTabs,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
       remoteKeepOpen,
@@ -1320,6 +1341,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       focusTerminalById,
       liveAgentSessions,
       openMemory,
+      openNotesTab,
       openAutomationsTab,
       openBrowserTab,
       openAppTab,
@@ -1385,6 +1407,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddAutomations={hasAutomations ? openAutomationsInPane : undefined}
             onAddCommands={openCommandsInPane}
             onAddTodos={openTodosInPane}
+            onAddNotes={duplicateProject ? openNotesInPane : undefined}
             onAddPulls={duplicateProject ? openPullsInPane : undefined}
             onReadPull={openPullTab}
             onAddFiles={showFilesInPane}

@@ -53,7 +53,7 @@ export function applyAgentSessionEvent(
     ...pane,
     tabs: pane.tabs.map((tab) =>
       tab.id === payload.paneId
-        ? withAgentSession(tab, { provider: payload.provider, sessionId: payload.sessionId })
+        ? { ...withAgentSession(tab, { provider: payload.provider, sessionId: payload.sessionId }), agentReports: true }
         : tab,
     ),
   }));

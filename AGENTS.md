@@ -46,8 +46,9 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
 - Check every Rust change for Windows with
   `AWS_LC_SYS_PREBUILT_NASM=1 cargo check --target x86_64-pc-windows-gnu`
   (needs `brew install mingw-w64`, the rustup target, a placeholder
-  `binaries/lpm-cli-x86_64-pc-windows-gnu.exe`, and
-  `node scripts/build-tailnet.mjs x86_64-pc-windows-gnu`)
+  `binaries/lpm-cli-x86_64-pc-windows-gnu.exe`,
+  `node scripts/build-tailnet.mjs x86_64-pc-windows-gnu`, and
+  `node scripts/stage-conpty.mjs x86_64-pc-windows-gnu`)
 - One React component per file
 - Keep files focused: don't grow a file past ~400 lines — put new features in their own module
 - Agents tab chat (`src/components/conversation/`, `agent_conversation*.rs`) must stay fast and easy on the battery. Prioritize performance when making changes to the Agents tab chat. Keep the chat fast, responsive, and efficient with battery usage.

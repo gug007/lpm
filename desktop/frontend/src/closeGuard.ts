@@ -5,7 +5,8 @@ import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import type { StatusEntry } from "./types";
 import type { BusyAgentPlace } from "./updateBusyAgents";
 
-/** What was asked to close while its agents were mid-task, and the ways on. */
+/** What was asked to close while its agents were, or may be, mid-task, and the
+ *  ways on. */
 export interface CloseQuestion {
   what: "tab" | "others" | "pane";
   /** One per tab with an agent in it. */
@@ -14,6 +15,9 @@ export interface CloseQuestion {
   closeWhenDone: () => void;
   /** Set when it is already waiting for its agents: takes that back. */
   keepOpen?: () => void;
+  /** Its agent never reported, so it may be mid-task or not: there is no
+   *  "when done" to wait for. */
+  unsure?: boolean;
 }
 
 interface CloseGuardState {

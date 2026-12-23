@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Tauri's beforeBuildCommand: the CLI sidecar, the Tailscale sidecar and the
-// frontend don't depend on each other, so they build at the same time instead
-// of one after another. Each output line is prefixed with the build it came
+// Tauri's beforeBuildCommand: the CLI sidecar, the Tailscale sidecar, the
+// console host a Windows build ships and the frontend don't depend on each
+// other, so they build at the same time instead of one after another. Each output line is prefixed with the build it came
 // from, and the command fails if any of them does.
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +12,7 @@ const frontendDir = join(resolve(dirname(fileURLToPath(import.meta.url)), ".."),
 const builds = {
   cli: "npm run build:cli",
   tailnet: "npm run build:tailnet",
+  conpty: "npm run build:conpty",
   frontend: "npm run build",
 };
 

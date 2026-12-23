@@ -87,6 +87,8 @@ fun TodosRoute(
             remove = viewModel::remove,
             moveToTop = viewModel::moveToTop,
             run = viewModel::run,
+            runInOpenTab = viewModel::runInOpenTab,
+            loadTabs = viewModel::loadTabs,
             openTab = onOpenTab,
             clearError = viewModel::clearError,
             media = media
@@ -105,6 +107,8 @@ class TodosActions(
     val remove: (Todo) -> Unit = {},
     val moveToTop: (Todo) -> Unit = {},
     val run: (Todo, agent: String, place: String) -> Unit = { _, _, _ -> },
+    val runInOpenTab: (Todo, tab: String, send: Boolean) -> Unit = { _, _, _ -> },
+    val loadTabs: (project: String) -> Unit = {},
     val openTab: (project: String, terminalId: String) -> Unit = { _, _ -> },
     val clearError: () -> Unit = {},
     val media: ConversationMediaActions = ConversationMediaActions()
@@ -238,6 +242,8 @@ fun TodosScreen(
             today = localDay(now),
             actions = TodoSheetActions(
                 run = { agent, place -> actions.run(openTodo, agent, place) },
+                runInOpenTab = { tab, send -> actions.runInOpenTab(openTodo, tab, send) },
+                loadTabs = actions.loadTabs,
                 setDone = { actions.setDone(openTodo, it) },
                 setNextOn = { actions.setNextOn(openTodo, it) },
                 openTab = { project, tab ->

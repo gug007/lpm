@@ -128,14 +128,16 @@ fn child_frame(key: &str, child: &str, phase: &str, env: &HookEnv) -> String {
 
 /// The Stop's report, with the task list it stopped beside (an empty one
 /// included), as the sh form sends it: for the app to tell a build it will be
-/// woken by from a server, and to see which sub-agents are still alive.
+/// woken by from a server, and to see which sub-agents are still alive. A session
+/// that will wake itself up (/loop, a scheduled task) says so.
 fn stop_report(payload: &Value) -> String {
     let status = stop_status(payload);
-    let tasks = payload.get("background_tasks").and_then(Value::as_array);
-    match tasks {
-        Some(tasks) => format!("{status} --bg-hex={}", hex(Value::Array(tasks.clone()).to_string().as_bytes())),
-        None => status.to_string(),
-    }
+    let list = |name: &str| payload.get(name).and_then(Value::as_array);
+    let tasks = list("background_tasks")
+        .map(|tasks| format!(" --bg-hex={}", hex(Value::Array(tasks.clone()).to_string().as_bytes())))
+        .unwrap_or_default();
+    let scheduled = if list("session_crons").is_some_and(|crons| !crons.is_empty()) { " --scheduled" } else { "" };
+    format!("{status}{tasks}{scheduled}")
 }
 
 fn hex(bytes: &[u8]) -> String {

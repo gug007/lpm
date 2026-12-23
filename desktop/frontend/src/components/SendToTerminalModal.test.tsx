@@ -24,7 +24,8 @@ vi.mock("../store/app", () => ({
   useAppStore: (select: (state: unknown) => unknown) =>
     select({ projects: mocks.projects, mruProjects: mocks.mru }),
 }));
-vi.mock("../store/terminalTargets", () => ({
+vi.mock("../store/terminalTargets", async (original) => ({
+  ...(await original<typeof import("../store/terminalTargets")>()),
   useTerminalTargets: (select: (state: unknown) => unknown) =>
     select({ byProject: mocks.byProject }),
 }));
@@ -208,6 +209,41 @@ describe("SendToTerminalModal", () => {
       expect.objectContaining({ terminalId: "web-1" }),
       "move",
     );
+  });
+
+  describe("for a to-do", () => {
+    const agentTab = (id: string, label: string, agent: string) => ({ ...tab(id, label), agent });
+
+    beforeEach(() => {
+      mocks.byProject = {
+        api: [agentTab("api-1", "Claude", "claude"), tab("api-2", "Shell")],
+        web: [agentTab("web-1", "Codex", "codex"), { ...agentTab("web-2", "Old chat", "claude"), ended: true }],
+      };
+    });
+
+    it("offers only the open tabs running an agent, the to-do's project first", async () => {
+      await render({ forTodo: true, sourceProject: "web", sourceTerminalId: "" });
+      expect(rowLabels()).toEqual(["Codex", "Claude"]);
+      expect(document.body.textContent).toContain("Send to an open tab");
+      expect(document.body.textContent).toContain("the to-do's project");
+    });
+
+    it("puts it in the tab's input on a click, and sends at once from the second button", async () => {
+      await render({ forTodo: true, sourceTerminalId: "" });
+      click(rowButtons().find((b) => (b.textContent ?? "").includes("Claude")));
+      expect(mocks.pick).toHaveBeenLastCalledWith(expect.objectContaining({ terminalId: "api-1" }), "move");
+
+      const now = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Send now");
+      click(now);
+      expect(mocks.pick).toHaveBeenLastCalledWith(expect.objectContaining({ terminalId: "api-1" }), "send");
+    });
+
+    it("says so when no agent tab is open", async () => {
+      mocks.byProject = { api: [tab("api-2", "Shell")] };
+      await render({ forTodo: true, sourceTerminalId: "" });
+      expect(rowLabels()).toEqual([]);
+      expect(document.body.textContent).toContain("No agent tab is open yet.");
+    });
   });
 
   it("filters by tab name", async () => {

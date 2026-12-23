@@ -50,4 +50,15 @@ sealed interface WireTodos {
         put("agent", agent)
         put("tab", tab)
     }
+
+    /**
+     * For the open tab [tab]: the Mac puts it in the tab's prompt box, or with [send]
+     * hands it to the tab's agent; only where `features` has "todoRunOpenTab".
+     */
+    fun todoRunOpenTab(id: String, tab: String, send: Boolean): String = frame("todoRun") {
+        put("id", id)
+        put("where", "tab")
+        put("tab", tab)
+        put("send", send)
+    }
 }

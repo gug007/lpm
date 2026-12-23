@@ -55,6 +55,7 @@ private val MicRoom = 36.dp + DictationMicGap
 private val SideGutter = 44.dp
 private val StripInset = 46.dp
 private val StripHeight = 36.dp
+private val ControlSeat = 36.dp
 
 // The text keeps clear of the expand button, which appears at the third row.
 private val ToggleSpace = 30.dp
@@ -148,7 +149,14 @@ internal fun ComposerPill(
         tween(EXPAND_MS),
         label = "bottom"
     )
-    val controlsBottom = if (expanded) 2.dp else 1.dp
+    // One line's controls sit in the pill's middle, however tall a larger font makes
+    // it; a longer message keeps them on a row of their own under it.
+    val oneLine = with(density) { measurer.measure(" ", style).size.height.toDp() }
+    val controlsBottom by animateDpAsState(
+        if (expanded) 2.dp else (oneLine + TextTop + TextBottom - ControlSeat) / 2,
+        tween(EXPAND_MS),
+        label = "controls"
+    )
     Box(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)

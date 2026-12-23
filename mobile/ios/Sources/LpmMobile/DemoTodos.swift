@@ -166,9 +166,23 @@ extension DemoServer {
                 return self.pushTodos(error: "Pick a project for this to-do before running it.")
             }
             let now = Int(Date().timeIntervalSince1970 * 1000)
+            let want = o["tab"] as? String ?? ""
+            if o["where"] as? String == "tab" {
+                guard let tab = self.world.terminals[todo.project]?.first(where: { $0.id == want && !$0.cli.isEmpty }) else {
+                    return self.pushTodos(error: "No agent tab called \"\(want)\" is open in \(todo.project).")
+                }
+                self.world.todos[at].tab = "\(todo.project)|\(tab.id)"
+                guard o["send"] as? Bool == true else {
+                    self.world.todos[at].updatedAt = now
+                    self.mirrorDraft(tab.id, todo.text, from: "mac", todo: todo.id)
+                    return self.todosChanged()
+                }
+                self.world.todos[at].agent = tab.cli
+            } else {
+                self.world.todos[at].agent = o["agent"] as? String ?? "claude"
+                if !want.isEmpty { self.world.todos[at].tab = "\(todo.project)|\(want)" }
+            }
             self.world.todos[at].status = "running"
-            self.world.todos[at].agent = o["agent"] as? String ?? "claude"
-            if let tab = o["tab"] as? String, !tab.isEmpty { self.world.todos[at].tab = "\(todo.project)|\(tab)" }
             self.world.todos[at].runAt = now
             self.world.todos[at].nextOn = ""
             self.world.todos[at].updatedAt = now
@@ -182,6 +196,15 @@ extension DemoServer {
                 self.todosChanged()
             }
         }
+    }
+
+    /// A prompt that was a to-do was cleared unsent, so it waits in no tab.
+    func letTodoGo(_ id: String, from tab: String) {
+        guard let at = world.todos.firstIndex(where: { $0.id == id }), world.todos[at].status == "todo",
+              world.todos[at].tab.hasSuffix("|\(tab)") else { return }
+        world.todos[at].tab = ""
+        world.todos[at].updatedAt = Int(Date().timeIntervalSince1970 * 1000)
+        todosChanged()
     }
 
     private func todosChanged() {

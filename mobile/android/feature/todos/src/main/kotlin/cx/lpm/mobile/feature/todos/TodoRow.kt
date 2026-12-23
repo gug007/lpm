@@ -41,6 +41,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
+import cx.lpm.mobile.core.model.waitingTab
 import cx.lpm.mobile.core.ui.providerMeta
 
 /** What a row's controls do. */
@@ -152,7 +153,11 @@ private fun StandingText(todo: Todo, now: Long) {
 
         Todo.Status.Done -> TodoListing.age(todo.doneAt, now)
 
-        Todo.Status.Todo -> TodoListing.age(todo.createdAt, now)
+        Todo.Status.Todo -> if (todo.waitingTab == null) {
+            TodoListing.age(todo.createdAt, now)
+        } else {
+            stringResource(R.string.todos_waiting_in_tab)
+        }
     }
     Text(
         text = text,

@@ -13,18 +13,19 @@ export function useRemoteTerminalOps(projectName: string, terminalRef: RefObject
   useEffect(() => {
     if (!pending || pending.projectName !== projectName || consumed.current === pending.nonce) return;
     consumed.current = pending.nonce;
-    const { op, id, label, emoji, order, account, at } = pending;
+    const { op, id, label, emoji, ids, account, at } = pending;
     clear();
     const view = terminalRef.current;
     if (op === "close") view?.remoteCloseTerminal(id);
     else if (op === "rename") view?.remoteRenameTerminal(id, label, emoji);
     else if (op === "title") view?.remoteRestoreTitle(id);
     else if (op === "pin") view?.remoteTogglePin(id);
-    else if (op === "reorder") view?.remoteReorderTerminals(order);
+    else if (op === "reorder") view?.remoteReorderTerminals(ids);
     else if (op === "restart") view?.remoteRestartTerminal(id);
     else if (op === "fork") view?.remoteForkTerminal(id, at);
     else if (op === "forkCopy") view?.remoteForkIntoCopy(id, at);
     else if (op === "closeOthers") view?.remoteCloseOthers(id);
+    else if (op === "closeIdle") void view?.closeIdleTabs(ids);
     else if (op === "closeWhenDone") view?.remoteCloseWhenDone(id);
     else if (op === "closeOthersWhenDone") view?.remoteCloseOthersWhenDone(id);
     else if (op === "keepOpen") view?.remoteKeepOpen(id);

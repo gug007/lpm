@@ -35,12 +35,17 @@ export async function runTodoInTab(
   tab: string,
   agent: string,
   send: (text: string) => boolean,
-): Promise<void> {
-  if (!send(todo.text)) return;
+): Promise<boolean> {
+  return send(todo.text) && markTodoRunning(todo.id, project, tab, agent);
+}
+
+export async function markTodoRunning(id: string, project: string, tab: string, agent: string): Promise<boolean> {
   try {
-    await updateTodo(todo.id, { status: "running", agent, tab: todoTabRef(project, tab) });
+    await updateTodo(id, { status: "running", agent, tab: todoTabRef(project, tab) });
+    return true;
   } catch (e) {
     toast.error(`Couldn't mark the to-do as running: ${errorText(e)}`);
+    return false;
   }
 }
 

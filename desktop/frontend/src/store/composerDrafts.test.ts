@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const push = vi.hoisted(() => vi.fn((_id: string, _text: string, _todo?: string) => Promise.resolve()));
+vi.mock("../../bridge/commands", () => ({ RemoteSetComposerDraft: push }));
+
 class MemoryStorage {
   private map = new Map<string, string>();
   get length(): number {
@@ -27,6 +30,7 @@ let store: MemoryStorage;
 // Drafts and the inbound-prompt subscriptions live in module scope, so each test
 // gets a fresh copy of the module.
 beforeEach(() => {
+  push.mockClear();
   vi.useFakeTimers();
   store = new MemoryStorage();
   vi.stubGlobal("localStorage", store);
@@ -109,6 +113,56 @@ describe("deliverPromptDraft", () => {
     vi.advanceTimersByTime(500);
 
     expect(persist.loadPersistedDraft("hk-1")?.tabs.map((t) => t.text)).toEqual(["moved in"]);
+  });
+
+  it("hands a to-do's prompt over with the to-do it stands for", async () => {
+    const m = await import("./composerDrafts");
+    const seen: Array<string | undefined> = [];
+    m.subscribeInboundPrompt("term-1", (_text, _images, todoId) => seen.push(todoId));
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    m.deliverPromptDraft("term-1", "hk-1", "just words", {});
+
+    expect(seen).toEqual(["todo-1", undefined]);
+  });
+
+  it("shows a phone a parked prompt, unless a composer or another computer does", async () => {
+    const m = await import("./composerDrafts");
+    m.deliverPromptDraft("term-1", "hk-1", "moved in", {});
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    expect(push.mock.calls).toEqual([
+      ["term-1", "moved in", undefined],
+      ["term-1", "Fix the cart", "todo-1"],
+    ]);
+
+    m.subscribeInboundPrompt("term-2", () => undefined);
+    m.deliverPromptDraft("term-2", "hk-2", "moved in", {});
+    m.deliverPromptDraft("peer-0a1b2c3d-pty-3", "hk-3", "moved in", {});
+    expect(push).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the to-do on a parked prompt through a restart", async () => {
+    const persist = await import("./composerDraftPersist");
+    const m = await import("./composerDrafts");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    vi.advanceTimersByTime(500);
+
+    expect(m.loadComposerDraft("term-1")?.tabs[0].todoId).toBe("todo-1");
+    expect(persist.loadPersistedDraft("hk-1")?.tabs[0].todoId).toBe("todo-1");
+
+    // The tab comes back under a new id, its prompt only on disk.
+    expect(m.composerHoldsTodo("term-9", "hk-1", "todo-1")).toBe(true);
+    expect(m.composerHoldsTodo("term-9", "hk-1", "todo-2")).toBe(false);
+    expect(m.composerHoldsTodo("hk-1", "hk-1", "todo-1")).toBe(false);
+  });
+
+  it("lets the to-do go when a phone empties the prompt with no composer mounted", async () => {
+    const m = await import("./composerDrafts");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+
+    expect(m.applyRemoteDraft("term-1", "Fix the cart today", "hk-1")).toBeUndefined();
+    expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].todoId).toBe("todo-1");
+    expect(m.applyRemoteDraft("term-1", "", "hk-1")).toBe("todo-1");
+    expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].todoId).toBeUndefined();
   });
 
   it("stops delivering once the composer unsubscribes", async () => {
@@ -259,13 +313,13 @@ describe("applyRemoteDraft", () => {
     vi.runAllTimers();
     vi.resetModules();
     const again = await import("./composerDrafts");
-    expect(again.activeDraftText("pty-20", "hk-1")).toBe("Write the release note for 2.4");
+    expect(again.activePrompt("pty-20", "hk-1")?.text).toBe("Write the release note for 2.4");
   });
 
   it("starts a prompt where nothing was written", async () => {
     const m = await import("./composerDrafts");
     m.applyRemoteDraft("pty-1", "hello", "hk-1");
-    expect(m.activeDraftText("pty-1")).toBe("hello");
+    expect(m.activePrompt("pty-1")?.text).toBe("hello");
   });
 
   it("hands a mounted composer the text", async () => {

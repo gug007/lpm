@@ -30,7 +30,6 @@ import {
   type TerminalInstance,
   makePaneLeaf,
   isTerminalTab,
-  collectPanes,
   findPane,
   firstPaneId,
   siblingPaneId,
@@ -44,6 +43,7 @@ import { busyTabs } from "../../closeGuard";
 import { withoutCloseWhenDone } from "../../closeWhenDone";
 import { paneClosedMessage } from "../../paneCloseSummary";
 import { projectStatusEntries } from "../../projectStatusEntries";
+import { focusAfter, takeTabs } from "../../tabTake";
 import { nextId, appendTerminal, resolveActiveAfterClose } from "./util";
 import { onTerminalsClosed } from "../../sendLater/closeout";
 import { usePaneClose } from "./usePaneClose";
@@ -128,6 +128,19 @@ export function useTabClose({
     [recordClosingTabs, projectName],
   );
 
+  // The teardown a held close put off, once nothing can bring the tabs back.
+  const endTabs = useCallback(
+    (tabs: TerminalInstance[], ...toastIds: string[]) => {
+      disposeTabs(tabs, true, true);
+      for (const t of tabs) {
+        disposeInteractivePaneSession(t.id);
+        forgetComposerDraft(t.id, t.historyKey);
+      }
+      for (const id of toastIds) toast.dismiss(id);
+    },
+    [disposeTabs],
+  );
+
   // Runs the deferred teardown once the undo window closes (toast auto-closed,
   // dismissed, or the project view unmounts). Idempotent: `takePendingClose`
   // claims the entry so a second trigger — sonner can fire onDismiss right after
@@ -137,12 +150,9 @@ export function useTabClose({
       const entry = takePendingClose(id);
       if (!entry || entry.finalized) return;
       entry.finalized = true;
-      disposeTabs([entry.tab], true, true);
-      disposeInteractivePaneSession(id);
-      forgetComposerDraft(id, entry.tab.historyKey);
-      toast.dismiss(entry.toastId);
+      endTabs([entry.tab], entry.toastId);
     },
-    [disposeTabs],
+    [endTabs],
   );
 
   // Restores a pending-close tab into the tree. The PTY and xterm buffer were
@@ -224,9 +234,6 @@ export function useTabClose({
     },
     [projectName, undoPendingClose, finalizePendingClose],
   );
-
-  const finalizePendingCloseRef = useRef(finalizePendingClose);
-  finalizePendingCloseRef.current = finalizePendingClose;
 
   const closeTerminal = useCallback(
     (
@@ -327,35 +334,10 @@ export function useTabClose({
     (ids: string[]) => {
       const current = treeRef.current;
       if (!current || IS_MIRROR_WINDOW) return;
-      const wanted = new Set(ids);
-      const panes = collectPanes(current);
-      const closing = panes.flatMap((p) => p.tabs.filter((t) => wanted.has(t.id)));
-      if (closing.length === 0) return;
-      disposeTabs(closing);
-      let next: PaneNode | null = current;
-      for (const pane of panes) {
-        if (!next) break;
-        const tabs = pane.tabs.filter((t) => !wanted.has(t.id));
-        if (tabs.length === pane.tabs.length) continue;
-        if (tabs.length === 0 && !pane.activeServiceName) {
-          next = removePane(next, pane.id);
-          continue;
-        }
-        const active = pane.tabs[pane.activeTabIdx];
-        const kept = active ? tabs.findIndex((t) => t.id === active.id) : -1;
-        next = mapPane(next, pane.id, (p) => ({
-          ...p,
-          tabs,
-          activeTabIdx: kept >= 0 ? kept : Math.max(0, tabs.length - 1),
-        }));
-      }
-      const focused = focusedRef.current;
-      const focus = !next
-        ? null
-        : focused && findPane(next, focused)
-          ? undefined
-          : firstPaneId(next);
-      applyTree(next, focus);
+      const { next, taken } = takeTabs(current, new Set(ids));
+      if (taken.length === 0) return;
+      disposeTabs(taken.flatMap((part) => part.tabs.map((t) => t.tab)));
+      applyTree(next, focusAfter(next, focusedRef.current));
     },
     [applyTree, disposeTabs],
   );
@@ -366,7 +348,7 @@ export function useTabClose({
     applyTree,
     forward,
     collapsePane,
-    disposeTabs,
+    endTabs,
   });
 
   // Owner-side resolvers for the mirror's id-addressed close actions: map the
@@ -390,13 +372,14 @@ export function useTabClose({
 
   // Teardown helper for the orchestrator's unmount effect: pending-close tabs
   // aren't in the tree, so the unmount's stop loop won't stop their PTYs —
-  // finalize each now so nothing orphans on unmount/quit. Whole panes go first,
-  // so their tabs are disposed with them rather than one by one.
+  // finalize them now so nothing orphans on unmount/quit. Whole panes go first,
+  // and the rest together, so history is written once rather than for each tab.
+  const endTabsRef = useRef(endTabs);
+  endTabsRef.current = endTabs;
   const finalizePendingClosesForProject = useCallback(() => {
     finalizePendingPaneClosesForProject();
-    for (const entry of pendingClosesForProject(projectName)) {
-      finalizePendingCloseRef.current(entry.tab.id);
-    }
+    const held = pendingClosesForProject(projectName).flatMap((e) => takePendingClose(e.tab.id) ?? []);
+    if (held.length > 0) endTabsRef.current(held.map((e) => e.tab), ...new Set(held.map((e) => e.toastId)));
   }, [projectName, finalizePendingPaneClosesForProject]);
 
   return {
@@ -406,6 +389,7 @@ export function useTabClose({
     closeTerminalById,
     closeOthersById,
     closeTerminalsById,
+    endTabs,
     finalizePendingClosesForProject,
   };
 }

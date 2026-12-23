@@ -1,6 +1,6 @@
 import YAML from "yaml";
 import { arrayMove } from "@dnd-kit/sortable";
-import { ACTION_SECTIONS, findActionSection, hasActionBody } from "./actionConfig";
+import { ACTION_SECTIONS, asMap, findActionSection, hasActionBody } from "./actionConfig";
 import type { StructuralOp } from "./actionsGesture";
 
 // What a single doc can't tell: menus merge their children across config files.
@@ -34,21 +34,6 @@ function ensureSection(doc: Doc, section: string): MapNode {
     node = doc.get(section, true);
   }
   return node as MapNode;
-}
-
-// A scalar shorthand (`name: cmd`) is widened to a map { cmd } so children
-// have somewhere to attach. Returns the map node to mutate.
-function asMap(doc: Doc, container: MapNode, key: string): MapNode {
-  const value = container.get(key, true);
-  if (YAML.isMap(value)) return value;
-  if (YAML.isScalar(value) && typeof value.value === "string") {
-    const widened = doc.createNode({ cmd: value.value }) as MapNode;
-    container.set(key, widened);
-    return widened;
-  }
-  const empty = doc.createNode({}) as MapNode;
-  container.set(key, empty);
-  return empty;
 }
 
 function childActionsMap(doc: Doc, parent: MapNode): MapNode {

@@ -100,8 +100,8 @@ interface ClaudePoolStore {
   dismissed: Record<string, string>;
   // Set while the consent dialog is open (from Settings or a project list).
   consentFor: ConsentRequest | null;
-  // The project whose account list dialog is open.
-  listDialogFor: string | null;
+  // The projects, all on one machine, whose account list dialog is open.
+  listDialogFor: string[] | null;
   hydrate: () => Promise<void>;
   update: (patch: PoolPatch) => Promise<void>;
   accept: (key: string) => Promise<void>;
@@ -109,7 +109,7 @@ interface ClaudePoolStore {
   resume: () => Promise<void>;
   askConsent: (request: ConsentRequest) => void;
   closeConsent: () => void;
-  openListDialog: (project: string) => void;
+  openListDialog: (projects: string[]) => void;
   closeListDialog: () => void;
 }
 
@@ -189,7 +189,7 @@ export const useClaudePoolStore = create<ClaudePoolStore>((set, get) => ({
 
   askConsent: (request) => set({ consentFor: request }),
   closeConsent: () => set({ consentFor: null }),
-  openListDialog: (project) => set({ listDialogFor: project }),
+  openListDialog: (projects) => set({ listDialogFor: projects }),
   closeListDialog: () => set({ listDialogFor: null }),
 }));
 

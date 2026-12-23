@@ -1271,8 +1271,8 @@ export function RemoteSetTerminalLabels(project, labels) {
 export function RemoteSetAgentOptions(agents) {
   return invoke("remote_set_agent_options", { agents });
 }
-export function RemoteSetComposerDraft(id, text) {
-  return invoke("remote_set_composer_draft", { id, text });
+export function RemoteSetComposerDraft(id, text, todo) {
+  return invoke("remote_set_composer_draft", { id, text, todo });
 }
 export function RemoteTakeRunActions() {
   return invoke("remote_take_run_actions");

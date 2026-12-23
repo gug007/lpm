@@ -5,6 +5,7 @@ import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { useTodosOpen } from "../store/todosOpen";
 import type { Todo } from "../todos";
+import { SidebarRowCountButton } from "./SidebarRowCountButton";
 import { SidebarTodosCard } from "./SidebarTodosCard";
 
 // Puts the project on screen with its To-dos tab up.
@@ -19,27 +20,20 @@ export function SidebarRowTodos({ todos, label }: { todos: Todo[]; label: string
   const ref = useRef<HTMLButtonElement>(null);
   const popup = useHoverPopup(ref);
   const project = todos[0]?.project ?? "";
-  const count = plural(todos.length, "to-do");
   return (
     <>
-      <button
+      <SidebarRowCountButton
         ref={ref}
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
+        popup={popup}
+        Icon={ListChecks}
+        iconSize={10}
+        count={todos.length}
+        ariaLabel={`${plural(todos.length, "to-do")} in ${label}`}
+        onClick={() => {
           popup.hide();
           openProjectTodos(project);
         }}
-        onPointerDown={(e) => e.stopPropagation()}
-        {...popup.trigger}
-        aria-label={`${count} in ${label}`}
-        aria-haspopup="dialog"
-        aria-expanded={popup.open}
-        className="inline-flex shrink-0 items-center gap-0.5 rounded px-0.5 tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-      >
-        <ListChecks size={10} aria-hidden />
-        {todos.length}
-      </button>
+      />
       {popup.open && (
         <SidebarTodosCard
           anchorRef={ref}

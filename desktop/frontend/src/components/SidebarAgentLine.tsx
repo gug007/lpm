@@ -1,15 +1,14 @@
 import { Archive, Pin, PinOff, Settings2 } from "lucide-react";
 import { useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
-import { PAUSED_TONE, pauseTooltip } from "../agentPause";
-import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../agentStatus";
+import { pauseTooltip } from "../agentPause";
+import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";
-import { PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
+import { agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
 import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
-import { AgentShellChip } from "./AgentShellChip";
-import { AgentStateIcon, MARK_SLOT } from "./AgentStateIcon";
-import { SidebarAgentElapsed } from "./SidebarAgentElapsed";
+import { MARK_SLOT } from "./AgentStateIcon";
+import { SidebarAgentEnd } from "./SidebarAgentEnd";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingLead } from "./SidebarReadingLead";
 import { END_BUTTON_CLASS, stopPointer } from "./sidebarRowClass";
@@ -128,9 +127,7 @@ export function SidebarAgentLine({
             project name above leaves the working state to it. Paused, it holds
             still. Once seen, it reads as the rest of the list does. */}
         <span
-          className={`min-w-0 flex-1 truncate ${reading ? READING_NAME_CLASS : ""} ${
-            seen || agent.state === "idle" ? "" : agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state]
-          }`}
+          className={`min-w-0 flex-1 truncate ${reading ? READING_NAME_CLASS : ""} ${agentNameTone(agent)}`}
         >
           {agent.title}
         </span>
@@ -145,9 +142,7 @@ export function SidebarAgentLine({
             +{agent.shared.length}
           </span>
         )}
-        {agent.pause ? (
-          <AgentShellChip pause={agent.pause} className={givesWay} />
-        ) : quiet ? (
+        {quiet && !agent.pause ? (
           // As wide as a mark with no clock, so the buttons still clear the name.
           <span
             className={`flex min-w-7 shrink-0 items-center justify-end gap-1.5 text-[var(--text-muted)] ${givesWay ?? ""}`}
@@ -158,16 +153,7 @@ export function SidebarAgentLine({
             </span>
           </span>
         ) : (
-          <>
-            <span className={`flex shrink-0 ${givesWay ?? ""}`}>
-              <AgentStateIcon state={agent.state} muted={seen} />
-            </span>
-            {/* Holds a sliver of room even with no clock, so the buttons that
-                take its place never sit over the name. */}
-            <span className={`min-w-1.5 ${givesWay ?? ""}`}>
-              <SidebarAgentElapsed agent={agent} />
-            </span>
-          </>
+          <SidebarAgentEnd agent={agent} className={givesWay} />
         )}
       </button>
       {reading && agent.terminalId && <SidebarReadingLead terminalId={agent.terminalId} lead={lead} />}

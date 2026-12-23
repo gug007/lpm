@@ -4,14 +4,15 @@
 // same ones the desktop recorder draws from. VoiceToText sends a take's events
 // only to the connection that started it, so each phone take holds a socket of
 // its own and never touches the desktop's. Closing that socket cancels the take,
-// which is how a phone that went away ends it.
+// which is how a phone that went away ends it. The phone keeps what was said, and
+// sends the take again once it is back.
 use super::RemoteWatch;
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// The phone may send `dictateStart`, `dictateAudio`, `dictateStop` and
 /// `dictateCancel`. Offered only while an installed VoiceToText takes audio from
@@ -28,6 +29,17 @@ const OUTDATED: &str = "Update VoiceToText to dictate from your phone.";
 const START_ID: u64 = 1;
 #[cfg(target_os = "macos")]
 const STOP_ID: u64 = 2;
+
+// Each phone's latest take, by device, to end it when that phone starts another. A
+// phone that lost its link is back long before the old socket is given up as dead,
+// and VoiceToText would refuse the take it sends again while the old one is open.
+static LATEST: LazyLock<Mutex<HashMap<String, Latest>>> = LazyLock::new(Mutex::default);
+
+struct Latest {
+    stop: Arc<AtomicBool>,
+    // Hangs up once the take has let go of VoiceToText.
+    released: Receiver<()>,
+}
 
 // `Started` and `Over` come from VoiceToText's side of a take.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -58,21 +70,30 @@ pub(super) fn available() -> bool {
 pub(super) fn handle(
     out: &SyncSender<String>,
     app: &AppHandle,
+    device_id: &str,
     watches: &mut HashMap<String, RemoteWatch>,
     t: &str,
     v: &Value,
 ) {
     let id = v.get("id").and_then(Value::as_str).unwrap_or_default();
     if t == "dictateStart" {
-        end(watches);
         let (feed, steps) = mpsc::channel();
+        let (holding, released) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
+        let latest = Latest {
+            stop: stop.clone(),
+            released,
+        };
+        let turn = Turn {
+            previous: end_previous(device_id, latest),
+            _holding: holding,
+        };
         let phone = Phone {
             id: id.to_string(),
             out: out.clone(),
         };
         let talk = (v.get("hint").and_then(Value::as_str) == Some("talk")).then(|| app.clone());
-        spawn_take(phone, talk, feed.clone(), steps, stop.clone());
+        spawn_take(phone, talk, feed.clone(), steps, stop.clone(), turn);
         let take = Take {
             id: id.to_string(),
             feed,
@@ -112,6 +133,31 @@ fn end(watches: &mut HashMap<String, RemoteWatch>) {
     }
 }
 
+fn end_previous(device_id: &str, take: Latest) -> Option<Receiver<()>> {
+    let mut latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    let previous = latest.insert(device_id.to_string(), take)?;
+    previous.stop.store(true, Ordering::SeqCst);
+    Some(previous.released)
+}
+
+// A take's place after the phone's last one: dropping it lets the next take start.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+struct Turn {
+    previous: Option<Receiver<()>>,
+    _holding: Sender<()>,
+}
+
+impl Turn {
+    #[cfg(target_os = "macos")]
+    fn wait(&self) {
+        // Longer than a take can sit in one write to VoiceToText.
+        const LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
+        if let Some(previous) = &self.previous {
+            let _ = previous.recv_timeout(LIMIT);
+        }
+    }
+}
+
 struct Phone {
     id: String,
     out: SyncSender<String>,
@@ -138,6 +184,7 @@ fn spawn_take(
     _: Sender<Step>,
     _: Receiver<Step>,
     _: Arc<AtomicBool>,
+    _: Turn,
 ) {
     phone.refuse(
         "unavailable",
@@ -159,18 +206,22 @@ fn spawn_take(
     feed: Sender<Step>,
     steps: Receiver<Step>,
     stop: Arc<AtomicBool>,
+    turn: Turn,
 ) {
     use crate::voicetotext_api::{self as api, Unavailable};
-    std::thread::spawn(move || match api::open() {
-        Ok(stream) => {
-            let vocabulary = talk.as_ref().map(talk_vocabulary).unwrap_or_default();
-            run_take(stream, phone, &vocabulary, feed, steps, stop)
+    std::thread::spawn(move || {
+        turn.wait();
+        match api::open() {
+            Ok(stream) => {
+                let vocabulary = talk.as_ref().map(talk_vocabulary).unwrap_or_default();
+                run_take(stream, phone, &vocabulary, feed, steps, stop)
+            }
+            Err(Unavailable::NotInstalled) => {
+                phone.refuse("unavailable", "VoiceToText is not installed.")
+            }
+            Err(Unavailable::Legacy) => phone.refuse("unavailable", OUTDATED),
+            Err(Unavailable::Failed(message)) => phone.refuse("unavailable", &message),
         }
-        Err(Unavailable::NotInstalled) => {
-            phone.refuse("unavailable", "VoiceToText is not installed.")
-        }
-        Err(Unavailable::Legacy) => phone.refuse("unavailable", OUTDATED),
-        Err(Unavailable::Failed(message)) => phone.refuse("unavailable", &message),
     });
 }
 

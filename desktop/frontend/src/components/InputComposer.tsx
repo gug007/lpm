@@ -141,6 +141,9 @@ interface InputComposerProps {
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
   tokenMenu?: ComposerTokenMenu;
+  // The first line is a title, as a to-do's is: AI actions keep it as written,
+  // unless it's too long to be one.
+  titled?: boolean;
 }
 
 function blobToBase64(blob: Blob): Promise<string | null> {
@@ -173,6 +176,7 @@ export function InputComposer({
   extraTools,
   disabled,
   tokenMenu,
+  titled,
 }: InputComposerProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -475,6 +479,7 @@ export function InputComposer({
         action,
         value,
         count,
+        titled,
         onText: (text) => replaceField(text, images),
         onVariants: (list) => {
           openedPicker = true;
@@ -483,7 +488,7 @@ export function InputComposer({
       });
       if (!openedPicker) endTransform();
     },
-    [aiCwd, ai, gen, replaceField, endTransform],
+    [aiCwd, ai, gen, replaceField, endTransform, titled],
   );
 
   const chooseVariant = useCallback(

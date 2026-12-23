@@ -18,14 +18,12 @@ import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
 import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { foldAgentRows } from "../sidebarPinnedAgents";
-import { type RemoteTerminalOp, useAppStore } from "../store/app";
+import { useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
-import { pickClaudeAccount } from "../store/claudeAccountPick";
-import { openClaudeAccountSettings } from "../store/claudeAccountPin";
-import { useClaudePoolStore } from "../store/claudePool";
 import { pickCodexAccount } from "../store/codexAccountPick";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useAgentsByProject } from "../hooks/useAgentsByProject";
+import { useClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import { EventsOn } from "../../bridge/runtime";
 import { GetVersion, SetClipboardText } from "../../bridge/commands";
 import {
@@ -37,7 +35,7 @@ import {
 } from "../types";
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
-import { askClose, busyInRow } from "../closeGuard";
+import { closeAgentTab } from "../agentTabClose";
 import { useArchiveAgentShortcut } from "../hooks/useArchiveAgentShortcut";
 import { useCollapsedAgents, useCollapsedDecks } from "../sidebarCollapsed";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
@@ -153,6 +151,7 @@ import { SidebarOriginMark } from "./SidebarOriginMark";
 import { AboutEditModal } from "./AboutEditModal";
 import { openAboutEditor } from "../store/aboutEditor";
 import { SidebarRowSide } from "./SidebarRowSide";
+import { SidebarRowAgents } from "./SidebarRowAgents";
 import { SidebarRowLinks } from "./SidebarRowLinks";
 import { SidebarRowTodos } from "./SidebarRowTodos";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
@@ -365,7 +364,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   // you to the project. Stable, so the agent list can skip re-rendering with the
   // rest of the sidebar.
   const openAgent = useCallback(
-    async (projectName: string, agent: SidebarAgentRow) => {
+    async (projectName: string, agent: Pick<SidebarAgentRow, "terminalId">) => {
       const id = agent.terminalId;
       if (!id) return onSelect(projectName);
       const where = projectWindow(projectName, detached, detachedSelf);
@@ -392,16 +391,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         });
         return;
       }
-      const run = (op: RemoteTerminalOp) =>
-        useAppStore.getState().triggerRemoteTerminalOp(projectName, op, id, "", []);
-      const busy = action === "close" ? busyInRow(agent) : null;
-      if (!busy) return run(action);
-      askClose({
-        what: "tab",
-        agents: [busy],
-        closeNow: () => run("close"),
-        closeWhenDone: () => run("closeWhenDone"),
-      });
+      if (action === "close") return closeAgentTab(projectName, id, agent);
+      useAppStore.getState().triggerRemoteTerminalOp(projectName, action, id, "", []);
     },
     [],
   );
@@ -755,6 +746,16 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     else setCreateFolder({ initialMembers: members });
     exitSelectMode();
   };
+  const claudeMenuNames = useMemo(
+    () => (selectMode ? selectedForDelete : new Set(contextMenu && [contextMenu.name])),
+    [selectMode, selectedForDelete, contextMenu],
+  );
+  const claudeMenu = useClaudeAccountMenu(
+    claudeMenuNames,
+    selectMode ? selectScope : contextSlug,
+    projects,
+    selectMode ? exitSelectMode : undefined,
+  );
   const toggleSelected = (name: string) =>
     setSelectedForDelete((prev) => {
       const next = new Set(prev);
@@ -1201,6 +1202,16 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         origin: <SidebarOriginMark root={project.root} />,
         prOpens: true,
         todos: rowData.todos?.length ? <SidebarRowTodos todos={rowData.todos} label={displayName} /> : undefined,
+        agents: rowData.agents?.length ? (
+          <SidebarRowAgents
+            project={project.name}
+            label={displayName}
+            agents={rowData.agents}
+            rows={agents}
+            known={!project.statusUnknown}
+            onOpen={openAgent}
+          />
+        ) : undefined,
         links: rowData.links && (
           <SidebarRowLinks
             project={project.name}
@@ -1929,6 +1940,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               onCreateGroupWith: createGroupWithSelection,
             }
           }
+          claude={claudeMenu}
           onRemove={removeSelection}
           onDone={exitSelectMode}
           onMenuOpenChange={setSelectionBarMenu}
@@ -1943,6 +1955,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             busy={removingNames.size > 0}
             groups={selectionGroups}
             anyInGroup={selectionInGroup}
+            claude={claudeMenu}
             onOpenSideBySide={openSelectionSideBySide}
             onDelete={removeSelection}
             deleteShortcut={deleteShortcut}
@@ -2005,11 +2018,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onEditWorkStatus={workStatusDialogs.openEdit}
             onRemoveWorkStatus={workStatusDialogs.confirmRemove}
             onReorderWorkStatuses={workStatusDialogs.reorder}
-            claudeChoice={contextProject ?? undefined}
-            parentClaudeChoice={projects.find((p) => p.name === contextProject?.parentName)}
-            onPickClaudeAccount={(choice) => void pickClaudeAccount(contextMenu.name, choice)}
-            onChooseClaudeAccounts={() => useClaudePoolStore.getState().openListDialog(contextMenu.name)}
-            onManageClaudeAccounts={() => openClaudeAccountSettings(peerSlugOf(contextMenu.name))}
+            claude={claudeMenu}
             codexAccount={contextProject?.codexAccount}
             parentCodexAccount={projects.find((p) => p.name === contextProject?.parentName)?.codexAccount}
             onPickCodexAccount={(account) => void pickCodexAccount(contextMenu.name, account)}

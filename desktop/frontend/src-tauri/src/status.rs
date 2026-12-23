@@ -13,6 +13,7 @@ use tauri::{Emitter, State};
 
 mod moving;
 pub mod saved;
+pub mod schedules;
 pub mod seen;
 pub mod unread;
 
@@ -210,6 +211,8 @@ pub struct StatusStore {
     // Kept apart from `entries` so nothing that reads those — badges, chimes,
     // notifications — hears of them again. Always locked after `entries`.
     seen: RwLock<Buckets>,
+    // Pane id -> the session on it that will wake itself up (schedules.rs).
+    scheduled: RwLock<HashMap<String, schedules::Scheduled>>,
 }
 
 /// How many reconnects the store remembers; past it, the oldest are forgotten.
@@ -553,7 +556,8 @@ impl StatusStore {
         self.release_pane(pane_id);
         let unseen =
             !pane_id.is_empty() && retain_in(&self.seen, project, |e| e.pane_id == pane_id);
-        self.retain_where(project, |e| e.pane_id == pane_id) || unseen
+        let unscheduled = self.unschedule_pane(pane_id);
+        self.retain_where(project, |e| e.pane_id == pane_id) || unseen || unscheduled
     }
 
     /// Keep a closing tab's statuses out of every list until the close is undone
@@ -588,7 +592,8 @@ impl StatusStore {
         }
         self.remember_move(old_pane_id, new_pane_id);
         let moved = repane_in(&self.entries, project, old_pane_id, new_pane_id);
-        repane_in(&self.seen, project, old_pane_id, new_pane_id) || moved
+        let scheduled = self.repane_schedule(old_pane_id, new_pane_id);
+        repane_in(&self.seen, project, old_pane_id, new_pane_id) || moved || scheduled
     }
 
     fn remember_move(&self, old_pane_id: &str, new_pane_id: &str) {

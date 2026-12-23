@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.client.sendInput
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.shutFileList
@@ -244,9 +245,10 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
      * paste when the program enabled that, then submits). False — so the composer
      * keeps the text — when it can't go out now: no live link (keystrokes are never
      * replayed), a link still being checked, or no screen showing the terminal. With
-     * [stay], the terminal's chat doesn't scroll to it.
+     * [stay], the terminal's chat doesn't scroll to it. [todo] is the to-do the message
+     * is, put in this tab's prompt box: it shows Running here.
      */
-    fun submit(id: String, text: String, stay: Boolean = false): Boolean {
+    fun submit(id: String, text: String, stay: Boolean = false, todo: String? = null): Boolean {
         val screen = screens.current(id)
         if (!session.state.value.isReady || client?.isVerifying == true ||
             screen == null
@@ -259,6 +261,9 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         }
         screen.submit(if (opencode) shutFileList(text) else text)
         onSubmitted?.invoke(id, text, stay)
+        if (todo != null) {
+            session.stores.filterIsInstance<TodosStore>().firstOrNull()?.noteSent(todo, id)
+        }
         return true
     }
 

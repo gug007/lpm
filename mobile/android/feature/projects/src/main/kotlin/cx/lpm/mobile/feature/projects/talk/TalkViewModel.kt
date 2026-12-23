@@ -185,6 +185,8 @@ class TalkViewModel @Inject constructor(
 
     fun cancelDictation() = dictation.cancel()
 
+    fun resendDictation() = dictation.resend()
+
     fun refuseDictation() = dictation.refuse(DICTATION_OWNER)
 
     fun abandonDictation() = dictation.abandon(DICTATION_OWNER)

@@ -85,6 +85,70 @@ class DemoTodosTest {
     }
 
     @Test
+    fun `one sent to an open tab waits in its prompt box until it's sent from there`() = runTest {
+        val demo = DemoHarness(this)
+        val tab = "demo-storefront-claude"
+        val frames = demo.exchange(
+            0.2,
+            "todoRun",
+            "id" to "todo-2",
+            "where" to "tab",
+            "tab" to tab,
+            "send" to false
+        )
+        val waiting = frames.single("todos").todo("todo-2")
+        assertEquals("todo", waiting.string("status"))
+        assertEquals("storefront|$tab", waiting.string("tab"))
+        val draft = frames.single("composerDraft")
+        assertEquals(waiting.string("text"), draft.string("text"))
+        assertEquals("todo-2", draft.string("todo"))
+
+        val reworded = demo.exchange(0.2, "composerDraft", "id" to tab, "text" to "Retry it")
+        assertEquals("todo-2", reworded.single("composerDraft").string("todo"))
+        assertTrue(reworded.none { it.t == "todos" })
+
+        val sent = demo.change("todoRun", "id" to "todo-2", "agent" to "claude", "tab" to tab)
+        assertEquals("running", sent.todo("todo-2").string("status"))
+        assertEquals("storefront|$tab", sent.todo("todo-2").string("tab"))
+    }
+
+    @Test
+    fun `clearing the prompt it waits in lets it go`() = runTest {
+        val demo = DemoHarness(this)
+        val tab = "demo-storefront-claude"
+        demo.change("todoRun", "id" to "todo-2", "where" to "tab", "tab" to tab, "send" to false)
+        val cleared = demo.exchange(0.2, "composerDraft", "id" to tab, "text" to "")
+        assertEquals(null, cleared.single("composerDraft").string("todo"))
+        val free = cleared.single("todos").todo("todo-2")
+        assertEquals("todo" to "", free.string("status") to free.string("tab"))
+    }
+
+    @Test
+    fun `send now runs it on that tab, and a tab with no agent is refused`() = runTest {
+        val demo = DemoHarness(this)
+        val refused = demo.change(
+            "todoRun",
+            "id" to "todo-5",
+            "where" to "tab",
+            "tab" to "demo-storefront-1",
+            "send" to true
+        )
+        assertEquals(
+            "No agent tab called \"demo-storefront-1\" is open in storefront.",
+            refused.string("error")
+        )
+        val running = demo.change(
+            "todoRun",
+            "id" to "todo-5",
+            "where" to "tab",
+            "tab" to "demo-storefront-claude",
+            "send" to true
+        )
+        assertEquals("running", running.todo("todo-5").string("status"))
+        assertEquals("claude", running.todo("todo-5").string("agent"))
+    }
+
+    @Test
     fun `what isn't a day is refused`() = runTest {
         val demo = DemoHarness(this)
         val refused = demo.change("todoUpdate", "id" to "todo-8", "nextOn" to "someday")

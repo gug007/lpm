@@ -16,6 +16,7 @@ interface PersistedTab {
   text: string;
   images: Record<string, string>;
   imgCounter: number;
+  todoId?: string;
 }
 
 interface PersistedDraft {
@@ -78,6 +79,7 @@ function collapseTab(tab: ComposerInputTab): PersistedTab {
       text: tab.stash?.text ?? "",
       images: { ...(tab.stash?.images ?? {}) },
       imgCounter: tab.imgCounter,
+      todoId: tab.todoId,
     };
   }
   return {
@@ -85,6 +87,7 @@ function collapseTab(tab: ComposerInputTab): PersistedTab {
     text: tab.text,
     images: Object.fromEntries(tab.imagePaths),
     imgCounter: tab.imgCounter,
+    todoId: tab.todoId,
   };
 }
 
@@ -174,6 +177,7 @@ export function loadPersistedDraft(historyKey: string): ComposerDraft | undefine
     imgCounter: t.imgCounter ?? 0,
     histIdx: -1,
     stash: null,
+    todoId: t.todoId,
   }));
   const activeTabId = tabs.some((t) => t.id === parsed.activeTabId)
     ? parsed.activeTabId

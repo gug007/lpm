@@ -74,14 +74,14 @@ describe("SidebarUsageAccountMenu", () => {
     const { item, onClose } = open();
     expect(item.textContent).toContain("New sessions in lpm");
     act(() => item.click());
-    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith("lpm", { kind: "pin", id: "side" });
+    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
     expect(onClose).toHaveBeenCalled();
   });
 
   it("pins the main login by its empty id", () => {
     const { item } = open("default", "Claude");
     act(() => item.click());
-    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith("lpm", { kind: "pin", id: "" });
+    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "" });
   });
 
   it("can't switch a project to the account it is already pinned to", () => {
@@ -106,7 +106,7 @@ describe("SidebarUsageAccountMenu", () => {
     expect(item.disabled).toBe(false);
     expect(item.textContent).toContain("New sessions in lpm");
     act(() => item.click());
-    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith("peer-abcdef12-lpm", { kind: "pin", id: "side" });
+    expect(mocks.pickClaudeAccount).toHaveBeenCalledWith(["peer-abcdef12-lpm"], { kind: "pin", id: "side" });
   });
 
   it("does nothing without a local project", () => {
